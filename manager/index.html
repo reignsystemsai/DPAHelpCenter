@@ -271,23 +271,20 @@
         </section>
 
         <section class="view" id="view-marketing">
-          <div class="page-head"><div><div class="eyebrow">Resend Campaign Center</div><h2>Marketing that follows readiness.</h2><p>Build sequences once, then automatically move buyers as their score changes.</p></div><button class="primary" data-toast="Campaign creation will be enabled after design approval.">+ NEW CAMPAIGN</button></div>
+          <div class="page-head"><div><div class="eyebrow">Resend Campaign Center</div><h2>Marketing that follows readiness.</h2><p>Build sequences once, then automatically move buyers as their score changes.</p></div></div>
           <div class="stats">
-            <article class="stat"><div class="stat-top"><span class="stat-label">Emails sent</span><span class="stat-icon">✉</span></div><div class="stat-value">1,284</div><div class="stat-sub">Last 30 days</div></article>
-            <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-top"><span class="stat-label">Delivered</span><span class="stat-icon">✓</span></div><div class="stat-value">98.7%</div><div class="stat-sub">1,267 successful deliveries</div></article>
-            <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-top"><span class="stat-label">Active sequences</span><span class="stat-icon">↻</span></div><div class="stat-value">4</div><div class="stat-sub">Score-based automation</div></article>
-            <article class="stat" style="--accent:#d22630;--tint:#fff0f1"><div class="stat-top"><span class="stat-label">Needs review</span><span class="stat-icon">!</span></div><div class="stat-value">7</div><div class="stat-sub">4 bounced · 3 complained</div></article>
+            <article class="stat"><div class="stat-top"><span class="stat-label">Emails sent</span><span class="stat-icon">✉</span></div><div class="stat-value" id="marketingSent">–</div><div class="stat-sub">Last 30 days</div></article>
+            <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-top"><span class="stat-label">Delivered</span><span class="stat-icon">✓</span></div><div class="stat-value" id="marketingDelivered">–</div><div class="stat-sub">Tracked by Resend</div></article>
+            <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-top"><span class="stat-label">Active sequences</span><span class="stat-icon">↻</span></div><div class="stat-value" id="marketingSequences">–</div><div class="stat-sub">Score-based automation</div></article>
+            <article class="stat" style="--accent:#d22630;--tint:#fff0f1"><div class="stat-top"><span class="stat-label">Needs review</span><span class="stat-icon">!</span></div><div class="stat-value" id="marketingReview">–</div><div class="stat-sub">Bounces, complaints and failures</div></article>
           </div>
           <div class="campaign-grid">
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">0–50</span><span class="pill green">Active</span></div><h3>Preparation Foundation</h3><p>Credit, DTI, employment and tax education based on each buyer’s missing areas.</p><div class="campaign-meta"><span>6 emails</span><span>312 enrolled</span></div><div class="campaign-progress"><i style="--width:72%"></i></div></article>
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">75%</span><span class="pill green">Active</span></div><h3>Almost Lender-Ready</h3><p>Finish the final preparation area, organize documents and return to PrepHub.</p><div class="campaign-meta"><span>4 emails</span><span>84 enrolled</span></div><div class="campaign-progress"><i style="--width:54%"></i></div></article>
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">100</span><span class="pill green">Active</span></div><h3>Ready Buyer Sequence</h3><p>Application instructions, document organization and partner matching.</p><div class="campaign-meta"><span>5 emails</span><span>38 enrolled</span></div><div class="campaign-progress"><i style="--width:88%"></i></div></article>
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">0–50</span><span class="pill">Sequence</span></div><h3>Preparation Foundation</h3><p>Credit, DTI, employment and tax education based on each buyer’s missing areas.</p></article>
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">75%</span><span class="pill">Sequence</span></div><h3>Almost Lender-Ready</h3><p>Finish the final preparation area, organize documents and return to PrepHub.</p></article>
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">100</span><span class="pill">Sequence</span></div><h3>Ready Buyer Sequence</h3><p>Application instructions, document organization and partner matching.</p></article>
           </div>
           <div class="two-col">
-            <section class="panel"><div class="panel-head"><div><h3>Recent Email Activity</h3><small>Resend delivery events stored with the buyer record.</small></div><button class="secondary" data-toast="A complete event log will be available after Resend is connected.">EVENT LOG</button></div><div class="table-wrap"><table><thead><tr><th>Recipient</th><th>Campaign</th><th>Status</th><th>Sent</th><th>Opened</th><th>Buyer score</th></tr></thead><tbody>
-              <tr><td><div class="person"><span class="person-avatar">OM</span><div><strong>Olivia M.</strong><small>olivia@example.com</small></div></div></td><td>Ready Buyer</td><td><span class="pill green">Delivered</span></td><td>Today 4:08 AM</td><td>Today 4:12 AM</td><td>100%</td></tr>
-              <tr><td><div class="person"><span class="person-avatar">MR</span><div><strong>Marcus R.</strong><small>marcus@example.com</small></div></div></td><td>Almost Ready</td><td><span class="pill blue">Sent</span></td><td>Today 3:42 AM</td><td>—</td><td>75%</td></tr>
-              <tr><td><div class="person"><span class="person-avatar">AS</span><div><strong>Alicia S.</strong><small>alicia@example.com</small></div></div></td><td>Preparation</td><td><span class="pill red">Bounced</span></td><td>Yesterday</td><td>—</td><td>50%</td></tr>
+            <section class="panel"><div class="panel-head"><div><h3>Recent Email Activity</h3><small>Resend delivery events stored with the buyer record.</small></div><button class="secondary" id="refreshMarketing">EVENT LOG</button></div><div class="table-wrap"><table><thead><tr><th>Recipient</th><th>Campaign</th><th>Status</th><th>Sent</th></tr></thead><tbody id="marketingActivity"><tr><td colspan="4">No Resend activity yet.</td></tr>
             </tbody></table></div></section>
             <section class="panel"><div class="panel-head"><div><h3>Sequence Rules</h3><small>Automation that reacts to buyer progress.</small></div></div><div class="activity">
               <div class="activity-item"><span class="activity-icon">1</span><div><strong>Score changes</strong><p>Remove buyer from the old sequence.</p></div></div>
@@ -295,6 +292,13 @@
               <div class="activity-item"><span class="activity-icon">3</span><div><strong>Buyer reaches 100%</strong><p>Start lender-ready and partner matching.</p></div></div>
             </div></section>
           </div>
+          <section class="panel"><div class="panel-head"><h3>Publisher details</h3></div>
+          <form class="webinar-form" id="publisherSettings"><div class="webinar-form-grid">
+            <div class="webinar-field"><label for="publisherName">Business name</label><input id="publisherName" maxlength="160" required></div>
+            <div class="webinar-field"><label for="publisherNmls">NMLS number</label><input id="publisherNmls" maxlength="80"></div>
+            <div class="webinar-field full"><label for="publisherAddress">Business mailing address</label><input id="publisherAddress" maxlength="300" autocomplete="street-address"></div>
+            <div class="webinar-field full"><label for="publisherSocial">Social links · one per line, Label | https://…</label><textarea id="publisherSocial" rows="3"></textarea></div>
+          </div><button class="primary" type="submit">Save publisher details</button></form></section>
         </section>
 
         <section class="view" id="view-webinar">
@@ -511,7 +515,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
-  <script>
+  <script src="/manager/webinar-upload.js"></script>
+<script>
     let buyers=[];
     let prepCustomers=[];
     let departmentLeads=[];
@@ -545,7 +550,7 @@
         supabaseClient.from("lead_notes").select("*").order("created_at",{ascending:false}),
         supabaseClient.from("lead_communications").select("*").order("occurred_at",{ascending:false}),
         supabaseClient.from("webinars").select("*").neq("status","archived").order("created_at",{ascending:true}),
-        supabaseClient.from("webinar_registrations").select("webinar_id,attended_at"),
+        supabaseClient.from("webinar_registrations").select("webinar_id,lead_id,session_at,attended_at,watched_percent,cta_clicked_at"),
         supabaseClient.from("site_daily_visitors").select("scope,last_seen_at"),
         supabaseClient.from("helux_cases").select("*").order("updated_at",{ascending:false}),
         supabaseClient.functions.invoke("manager-prephub-engagement",{body:{}})
@@ -555,7 +560,7 @@
       const operationsByLead=new Map((operationsResult.data||[]).map(item=>[item.lead_id,item])),membersById=new Map(managerMembers.map(item=>[item.user_id,item])),notesByLead=new Map(),communicationsByLead=new Map(),callsByLead=new Map();
       (notesResult.data||[]).forEach(note=>{if(!notesByLead.has(note.lead_id))notesByLead.set(note.lead_id,note)});liveCommunications.forEach(item=>{if(!communicationsByLead.has(item.lead_id))communicationsByLead.set(item.lead_id,[]);communicationsByLead.get(item.lead_id).push(item)});
       heluxCases.forEach(item=>{if(item.direction==="outbound"&&!callsByLead.has(item.lead_id))callsByLead.set(item.lead_id,item)});
-      const engagementByLead=new Map((engagementResult.data?.leads||[]).map(item=>[item.id,item]));const liveLeads=leadsResult.data||[];prepCustomers=liveLeads.map((lead,index)=>({...mapPrepCustomer(lead,index,operationsByLead),engagement:engagementByLead.get(lead.id),group:operationsByLead.get(lead.id)?.department_status?.prep_fields?.prep_group==="New Leads"&&(Date.parse(engagementByLead.get(lead.id)?.at)||0)<=(Date.parse(operationsByLead.get(lead.id)?.department_status?.prep_fields?.prep_group_updated_at)||0)?"New Leads":["DPA Transfers","DPA Transfer Leads"].includes(operationsByLead.get(lead.id)?.department_status?.prep_fields?.prep_group)?"DPA Transfers":operationsByLead.get(lead.id)?.department_status?.prep_fields?.prep_group==="Engaged Leads"?"Engaged Leads":engagementResult.error?"Engagement Unavailable":engagementByLead.get(lead.id)?.engaged?"Engaged Leads":"New Leads"}));departmentLeads=liveLeads.map((lead,index)=>mapLiveLead(lead,index,operationsByLead,membersById,notesByLead,communicationsByLead,callsByLead));buyers=departmentLeads.filter(lead=>lead.prequalScore===100);buyers.forEach(b=>b.score=documentReadiness(b));
+      const engagementByLead=new Map((engagementResult.data?.leads||[]).map(item=>[item.id,item]));const liveLeads=leadsResult.data||[];renderMarketing(liveLeads,communicationsResult.data||[],operationsResult.data||[]);loadPublisherSettings();prepCustomers=liveLeads.map((lead,index)=>({...mapPrepCustomer(lead,index,operationsByLead),engagement:engagementByLead.get(lead.id),group:operationsByLead.get(lead.id)?.department_status?.prep_fields?.prep_group==="New Leads"&&(Date.parse(engagementByLead.get(lead.id)?.at)||0)<=(Date.parse(operationsByLead.get(lead.id)?.department_status?.prep_fields?.prep_group_updated_at)||0)?"New Leads":["DPA Transfers","DPA Transfer Leads"].includes(operationsByLead.get(lead.id)?.department_status?.prep_fields?.prep_group)?"DPA Transfers":operationsByLead.get(lead.id)?.department_status?.prep_fields?.prep_group==="Engaged Leads"?"Engaged Leads":engagementResult.error?"Engagement Unavailable":engagementByLead.get(lead.id)?.engaged?"Engaged Leads":"New Leads"}));departmentLeads=liveLeads.map((lead,index)=>mapLiveLead(lead,index,operationsByLead,membersById,notesByLead,communicationsByLead,callsByLead));buyers=departmentLeads.filter(lead=>lead.prequalScore===100);buyers.forEach(b=>b.score=documentReadiness(b));
       Object.keys(heluxRecords).forEach(key=>heluxRecords[key].splice(0));heluxCases.forEach(item=>{const lead=liveLeads.find(candidate=>candidate.id===item.lead_id),key=`${item.direction}-${item.qualification==="qualified"?"q":"uq"}`;if(!lead||!heluxRecords[key])return;const group=item.do_not_call||item.sequence_status==="Do Not Call"?"Do Not Call":item.sequence_status==="Completed"?"Completed":item.callback_at||item.sequence_status==="Callback Scheduled"?"Callbacks":item.sequence_status==="Human Action"?"Agent Needed":"New Leads";heluxRecords[key].push({id:item.id,group,archived:Boolean(item.metadata?.archived_at||item.metadata?.deleted_at),lead:`${lead.first_name} ${lead.last_name}`.trim(),"Lead":`${lead.first_name} ${lead.last_name}`.trim(),"Case ID":item.metadata?.case_id||item.metadata?.call_id||item.id,"Callback At":dateTime(item.callback_at),"Max Attempts":item.max_attempts,"Next Action":item.metadata?.next_action||item.sequence_status,"Last Call":dateTime(item.last_call_at),"Owner":membersById.get(operationsByLead.get(lead.id)?.owner_user_id)?.display_name||"—","Priority":item.priority,"Lead ID":lead.lead_id,"Call Summary":item.call_summary||"—","Has_Realtor":item.metadata?.has_realtor||"—","Applied_With_Lender":item.metadata?.applied_with_lender||"—","App_Started_Confirm":operationsByLead.get(lead.id)?.app_started?"Done":"Working on it","Time_frame":item.metadata?.time_frame||"—","Attempts Used":item.attempts_used,"Business Outcome":item.business_outcome||"—","Sequence Status":item.sequence_status,"Next Call":dateTime(item.next_call_at),"Phone":lead.phone,"Last Call Result":item.last_call_result||"—","Consent":item.consent,"AI Agent":item.ai_agent,"Do Not Call":item.do_not_call?"Yes":"No","Time Zone":item.metadata?.time_zone||"America/New_York"})});
       trashedItems=[...(operationsResult.data||[]).filter(item=>item.deleted_at).map(item=>{const lead=liveLeads.find(candidate=>candidate.id===item.lead_id);return {kind:"lead",id:item.lead_id,name:lead?`${lead.first_name||""} ${lead.last_name||""}`.trim():"Deleted buyer",board:"PrepHub / Departments",deletedAt:item.deleted_at}}),...heluxCases.filter(item=>item.metadata?.deleted_at).map(item=>{const lead=liveLeads.find(candidate=>candidate.id===item.lead_id),key=`${item.direction}-${item.qualification==="qualified"?"q":"uq"}`;return {kind:"helux",id:item.id,name:lead?`${lead.first_name||""} ${lead.last_name||""}`.trim():"Deleted call record",board:heluxBoardConfigs[key]?.title||"Helux Workforce",deletedAt:item.metadata.deleted_at}})].sort((a,b)=>new Date(b.deletedAt)-new Date(a.deletedAt));renderTrash();
       if(webinarsResult.data?.length){const registrationStats=new Map();(registrationsResult.data||[]).forEach(item=>{const stats=registrationStats.get(item.webinar_id)||{registrations:0,attendance:0};stats.registrations+=1;if(item.attended_at)stats.attendance+=1;registrationStats.set(item.webinar_id,stats)});webinars=webinarsResult.data.map(row=>Object.assign(mapDatabaseWebinar(row),registrationStats.get(row.id)||{registrations:0,attendance:0}));activeWebinarId=webinars.some(item=>item.id===activeWebinarId)?activeWebinarId:webinars[0].id}
@@ -1025,6 +1030,41 @@
     function bindToasts(){document.querySelectorAll("[data-toast]").forEach(btn=>{if(!btn.dataset.bound){btn.dataset.bound="1";btn.addEventListener("click",()=>showToast(btn.dataset.toast))}})}
     const webinarValueFields={title:"webinarTitle",mode:"webinarMode",frequency:"webinarFrequency",startMinute:"webinarStartMinute",timezone:"webinarTimezone",duration:"webinarDuration",capacity:"webinarCapacity",host:"webinarHost",hostTitle:"webinarHostTitle",videoUrl:"webinarVideo",path:"webinarPath",replay:"webinarReplay",description:"webinarDescription",ctaMinute:"webinarCtaMinute",ctaText:"webinarCtaText",ctaUrl:"webinarCtaUrl",redirect:"webinarRedirect"};
     const webinarCheckFields={alwaysOn:"webinarAlwaysOn",countdown:"webinarCountdown",lateJoin:"webinarLateJoin",chat:"webinarChat",captions:"webinarCaptions",phoneRequired:"webinarPhoneRequired",sourceTracking:"webinarSourceTracking"};
+    function renderMarketing(leads,communications,operations){
+      const emails=communications.filter(item=>item.channel==="email"&&item.provider==="resend"&&item.direction==="outbound"&&item.provider_message_id&&Date.parse(item.occurred_at)>Date.now()-30*86400000);
+      const delivered=emails.filter(item=>["delivered","opened","clicked"].includes(item.status)).length;
+      document.getElementById("marketingSent").textContent=emails.length;
+      const deliveredMetric=document.getElementById("marketingDelivered");
+      if(deliveredMetric)deliveredMetric.textContent=emails.length?Math.round(1000*delivered/emails.length)/10+"%":"–";
+      document.getElementById("marketingSequences").textContent=new Set(operations.filter(item=>!item.archived_at&&!item.deleted_at).map(item=>item.drip_campaign).filter(Boolean)).size;
+      document.getElementById("marketingReview").textContent=emails.filter(item=>item.status==="failed").length;
+      const people=new Map(leads.map(lead=>[lead.id,lead]));
+      document.getElementById("marketingActivity").innerHTML=emails.slice(0,30).map(item=>`<tr><td>${safeText(people.get(item.lead_id)?.email||"Customer")}</td><td>${safeText(item.subject||item.template_key)}</td><td>${safeText(item.metadata?.resend_event||item.status)}</td><td>${safeText(new Date(item.occurred_at).toLocaleString())}</td></tr>`).join("")||'<tr><td colspan="4">No Resend activity in the last 30 days.</td></tr>';
+    }
+    document.getElementById("refreshMarketing").addEventListener("click",()=>loadManagerData().catch(error=>showToast(error.message)));
+    async function loadPublisherSettings(){
+      const {data,error}=await supabaseClient.from("prephub_publisher_settings").select("*").eq("id",true).single();
+      if(error||!data)return;
+      document.getElementById("publisherName").value=data.business_name;
+      document.getElementById("publisherNmls").value=data.nmls;
+      document.getElementById("publisherAddress").value=data.mailing_address;
+      document.getElementById("publisherSocial").value=data.social_links.map(link=>link.label+" | "+link.url).join("\n");
+    }
+    document.getElementById("publisherSettings").addEventListener("submit",async event=>{
+      event.preventDefault();
+      try{
+        const read=id=>document.getElementById(id).value.trim();
+        const links=read("publisherSocial").split("\n").filter(Boolean).map(line=>{
+          const [label,raw]=line.split("|").map(part=>part.trim());
+          const url=new URL(raw);
+          if(!label||url.protocol!=="https:"||url.username||url.password)throw Error("Use one label and HTTPS URL per line.");
+          return {label:label.slice(0,60),url:url.href};
+        });
+        const {error}=await supabaseClient.from("prephub_publisher_settings").update({business_name:read("publisherName"),nmls:read("publisherNmls"),mailing_address:read("publisherAddress"),social_links:links}).eq("id",true);
+        if(error)throw error;
+        showToast("Publisher details saved.");
+      }catch(error){showToast(error.message);}
+    });
     function activeWebinar(){return webinars.find(webinar=>webinar.id===activeWebinarId)||webinars[0]}
     function webinarPublicUrl(webinar){return `https://www.dpahelpcenter.com/webinar/${webinar.id}`}
     function webinarPreviewUrl(webinar){return new URL(`/webinar/${webinar.id}`,window.location.origin).href}
@@ -1033,7 +1073,23 @@
     function mapDatabaseWebinar(row){const settings=row.settings||{};return {id:row.id,title:row.title,status:row.status,mode:row.mode,frequency:row.frequency,alwaysOn:row.always_on,startMinute:String(row.start_minute),timezone:row.timezone,duration:`${row.duration_minutes} minutes`,capacity:row.capacity||"",host:row.host_name,hostTitle:row.host_title,avatar:"",avatarName:row.avatar_path?.split("/").pop()||"",avatarPath:row.avatar_path||"",videoFileName:row.video_path?.split("/").pop()||"",videoPath:row.video_path||"",videoUrl:row.video_url||"",videoStatus:row.video_path||row.video_url?"Video saved in Supabase.":"",path:row.registration_path,replay:row.replay_hours?`Available for ${row.replay_hours} hours`:"No replay",description:row.description,ctaMinute:`${row.cta_minute} minutes`,ctaText:row.cta_text,ctaUrl:row.cta_url,redirect:row.redirect_url,countdown:settings.countdown!==false,lateJoin:settings.lateJoin!==false,chat:settings.chat!==false,captions:settings.captions!==false,phoneRequired:Boolean(settings.phoneRequired),sourceTracking:settings.sourceTracking!==false,registrations:Number(settings.registrations)||0,attendance:Number(settings.attendance)||0}}
     function webinarPayload(webinar){return {id:webinar.id,title:webinar.title,status:webinar.status,mode:webinar.mode,frequency:webinar.frequency,always_on:webinar.alwaysOn,start_minute:Number(webinar.startMinute)||0,timezone:webinar.timezone,duration_minutes:Number.parseInt(webinar.duration,10)||30,capacity:webinar.capacity?Number(webinar.capacity):null,host_name:webinar.host,host_title:webinar.hostTitle,avatar_path:webinar.avatarPath||null,video_path:webinar.videoPath||null,video_url:webinar.videoUrl||null,registration_path:webinar.path,replay_hours:webinar.replay.includes("No replay")?0:Number.parseInt(webinar.replay,10)||24,description:webinar.description,cta_minute:Number.parseInt(webinar.ctaMinute,10)||15,cta_text:webinar.ctaText,cta_url:webinar.ctaUrl,redirect_url:webinar.redirect||"",settings:{countdown:webinar.countdown,lateJoin:webinar.lateJoin,chat:webinar.chat,captions:webinar.captions,phoneRequired:webinar.phoneRequired,sourceTracking:webinar.sourceTracking,registrations:webinar.registrations||0,attendance:webinar.attendance||0},created_by:managerSession?.user?.id||null}}
     async function persistWebinars(){if(!managerSession)return;const webinar=activeWebinar();const {error}=await supabaseClient.from("webinars").upsert(webinarPayload(webinar));if(error){showToast(`Webinar was not saved: ${error.message}`);throw error}}
-    async function uploadWebinarAsset(file,bucket,kind){const webinar=activeWebinar(),safeName=file.name.replace(/[^a-z0-9._-]/gi,"-").toLowerCase(),path=`${webinar.id}/${Date.now()}-${safeName}`,result=await supabaseClient.storage.from(bucket).upload(path,file,{contentType:file.type,upsert:false});if(result.error)throw result.error;if(kind==="video"){webinar.videoPath=path;webinar.videoFileName=file.name;webinar.videoUrl="";webinar.videoStatus="Video uploaded securely to Supabase."}else{webinar.avatarPath=path;webinar.avatarName=file.name;webinar.avatar=URL.createObjectURL(file)}await persistWebinars();syncWebinarForm();renderWebinarLibrary()}
+    async function uploadWebinarAsset(file,bucket,kind){
+      const webinar=activeWebinar(),safeName=file.name.replace(/[^a-z0-9._-]/gi,"-").toLowerCase(),path=`${webinar.id}/${crypto.randomUUID()}-${safeName}`;
+      if(kind==="video"){
+        const {data}=await supabaseClient.auth.getSession();
+        if(!data.session)throw Error("Sign in to upload webinar files.");
+        await window.uploadWebinarVideo({supabaseUrl:SUPABASE_URL,token:data.session.access_token,path,file,
+          onProgress:percent=>document.getElementById("webinarVideoFileName").textContent=`Uploading ${file.name} · ${percent}%`});
+        webinar.videoPath=path;webinar.videoFileName=file.name;webinar.videoUrl="";webinar.videoStatus="Video uploaded securely to Supabase.";
+      }else{
+        const {error}=await supabaseClient.storage.from(bucket).upload(path,file,{contentType:file.type,upsert:false});
+        if(error)throw error;
+        webinar.avatarPath=path;webinar.avatarName=file.name;webinar.avatar=URL.createObjectURL(file);
+      }
+      const {error}=await supabaseClient.from("webinars").upsert(webinarPayload(webinar));
+      if(error)throw error;
+      syncWebinarForm();renderWebinarLibrary();
+    }
     function nextWebinarSession(webinar){if(webinar.status!=="active"||!webinar.frequency.includes("hour"))return null;const minute=Number(webinar.startMinute||0),interval=webinar.frequency.includes("2 hours")?2:1,next=new Date();next.setSeconds(0,0);if(next.getMinutes()>=minute)next.setHours(next.getHours()+1);next.setMinutes(minute);if(interval===2&&next.getHours()%2!==0)next.setHours(next.getHours()+1);return next}
     function formatWebinarNext(webinar){const next=nextWebinarSession(webinar);if(!next)return "Not scheduled";return new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"2-digit"}).format(next)}
     function renderWebinarLibrary(){
@@ -1050,8 +1106,21 @@
     async function duplicateActiveWebinar(){await saveWebinarFromForm(false);const source=activeWebinar(),copy={...source,id:crypto.randomUUID(),title:`${source.title} Copy`,status:"draft",registrations:0,attendance:0,avatar:source.avatar||""};webinars.push(copy);activeWebinarId=copy.id;await persistWebinars();syncWebinarForm();renderWebinarLibrary();showToast("Webinar duplicated with its own live record.")}
     async function archiveActiveWebinar(){const webinar=activeWebinar();if(!webinar)return;webinar.status="archived";await persistWebinars();webinars=webinars.filter(item=>item.id!==webinar.id);if(!webinars.length){const replacement=webinarTemplate();webinars.push(replacement);activeWebinarId=replacement.id;await persistWebinars()}else activeWebinarId=webinars[0].id;syncWebinarForm();renderWebinarLibrary();showToast(`${webinar.title} was archived.`)}
     async function deleteActiveWebinar(){const webinar=activeWebinar();if(!webinar)return;if(!window.confirm(`Permanently delete "${webinar.title}" and its registration history? This cannot be undone.`))return;const {error}=await supabaseClient.from("webinars").delete().eq("id",webinar.id);if(error){showToast(`Webinar was not deleted: ${error.message}`);return}webinars=webinars.filter(item=>item.id!==webinar.id);if(!webinars.length){const replacement=webinarTemplate();webinars.push(replacement);activeWebinarId=replacement.id;await persistWebinars()}else activeWebinarId=webinars[0].id;syncWebinarForm();renderWebinarLibrary();showToast(`${webinar.title} was permanently deleted.`)}
-    async function submitWebinarVideo(){const webinar=activeWebinar(),value=document.getElementById("webinarVideo").value.trim();if(!value){showToast("Paste a video URL first.");return}try{const url=new URL(value);if(!/^https?:$/.test(url.protocol))throw new Error();webinar.videoUrl=value;webinar.videoPath="";webinar.videoFileName="";webinar.videoStatus="Video URL saved in Supabase.";await persistWebinars();syncWebinarForm();renderWebinarLibrary();showToast("Webinar video added.")}catch(error){showToast(error.message?.includes("Webinar")?error.message:"Enter a complete YouTube, Vimeo, or hosted-video URL.")}}
-    async function activateWebinar(){await saveWebinarFromForm(false);const webinar=activeWebinar();if(!webinar.title){showToast("Add a webinar title first.");return}if(!webinar.videoUrl&&!webinar.videoPath){showToast("Upload a webinar video or add its URL first.");return}webinar.status="active";await persistWebinars();syncWebinarForm();renderWebinarLibrary();showToast(`${webinar.title} is live every hour, 24/7/365.`)}
+    async function submitWebinarVideo(){const webinar=activeWebinar(),value=document.getElementById("webinarVideo").value.trim();if(!value){showToast("Paste a video URL first.");return}try{const url=new URL(value);if(url.protocol!=="https:"||url.username||url.password)throw new Error();webinar.videoUrl=value;webinar.videoPath="";webinar.videoFileName="";webinar.videoStatus="Video URL saved in Supabase.";await persistWebinars();syncWebinarForm();renderWebinarLibrary();showToast("Webinar video added.")}catch(error){showToast(error.message?.includes("Webinar")?error.message:"Enter a complete YouTube, Vimeo, or hosted-video URL.")}}
+    async function activateWebinar(){
+      try{
+        await saveWebinarFromForm(false);
+        const webinar=activeWebinar();
+        if(!webinar.title)throw Error("Add a webinar title first.");
+        if(!webinar.videoUrl&&!webinar.videoPath)throw Error("Upload a webinar video or add its URL first.");
+        const {error}=await supabaseClient.from("webinars").upsert(webinarPayload({...webinar,status:"active",mode:"Automated replay",frequency:"Every hour — 24/7/365",
+          alwaysOn:true,timezone:"Viewer local time",duration:"30 minutes",replay:"Available for 24 hours",ctaMinute:"15 minutes",
+          ctaText:"LOG IN TO PREPHUB",ctaUrl:"https://www.dpahelpcenter.com/prephub",lateJoin:true}));
+        if(error)throw error;
+        await loadManagerData();
+        showToast(`${webinar.title} is live every hour.`);
+      }catch(error){showToast(error.message);}
+    }
     askDaisy.addEventListener("click",startDaisyVoice);
     document.getElementById("archiveWebinar").addEventListener("click",archiveActiveWebinar);
     document.getElementById("deleteWebinar").addEventListener("click",deleteActiveWebinar);
