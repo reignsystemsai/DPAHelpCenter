@@ -55,3 +55,6 @@ body[data-role="host"] #whiteboard { touch-action:none; cursor:crosshair; }
 #attendee-count { color:#4a5977; font-size:.9rem; font-weight:650; margin-left:.5rem; }
 .live-announcement { position:sticky; bottom:12px; z-index:5; display:flex; align-items:center; gap:12px; justify-content:space-between; background:white; border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin-top:16px; box-shadow:0 4px 18px #081f5c22; }
 .live-announcement .controls { margin:0; }
+.live-offline { max-width:640px; margin:clamp(48px,12vh,112px) auto 0; padding:clamp(28px,6vw,54px) 20px; text-align:center; }
+.live-offline h1 { margin:0 0 24px; }
+.offline-watch-link { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:10px 20px; border-radius:9px; color:white; font-weight:700; text-decoration:none; }

@@ -6,11 +6,11 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>Live webinar | DPA Help Center</title>
-  <link rel="stylesheet" href="/webinar/live/room.css?v=studio-2">
+  <link rel="stylesheet" href="/webinar/live/room.css?v=offline-1">
   <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js" integrity="sha384-mgnUpkmaZcOb1YpuYfvc9oPtGiRL7gqnGGzj6BUPIv1Sd4MuYXyl0CJ0hYjGUg0z" crossorigin="anonymous"></script>
 
   <script defer src="/webinar/live/controls.js?v=studio-2"></script>
-  <script defer src="/webinar/live/room.js?v=studio-2"></script>
+  <script defer src="/webinar/live/room.js?v=offline-1"></script>
 </head>
 <body data-role="attendee">
   <header><div><strong>DPA Help Center</strong></div></header>
@@ -18,7 +18,11 @@
     <span id="state" class="state">Connecting</span>
     <h1 id="title">Live webinar</h1>
     <p id="status" class="status" role="status">Opening the room…</p>
-    <section class="panel" aria-label="Webinar player">
+    <section id="live-offline" class="panel live-offline" aria-labelledby="live-offline-title" hidden>
+      <h1 id="live-offline-title">Doug isn’t live right now</h1>
+      <a class="primary offline-watch-link" href="/webinar/7cc7ff7d-cba0-4192-88cb-ce6870ad9152">Watch the PrepHub webinar</a>
+    </section>
+    <section id="attendee-player" class="panel" aria-label="Webinar player" hidden>
       <div class="preview" id="preview"><p id="empty">Waiting for the host.</p></div>
       <div class="controls"><button type="button" id="audio" class="primary" hidden>Tap to enable sound</button><span id="audio-status" role="status"></span></div>
     </section>
