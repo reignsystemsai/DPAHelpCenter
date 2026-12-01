@@ -54,6 +54,7 @@
 
     const setup = await hostRequest("setup");
     $("title").textContent = setup.title;
+    window.PrepHubWebinarBrand?.apply(webinarId, setup.title, $("title"));
     const attendeeLink = new URL("/webinar/live/", location.origin);
     attendeeLink.searchParams.set("id", webinarId);
     attendeeLink.hash = new URLSearchParams({ invite: setup.invite }).toString();
@@ -575,7 +576,10 @@
       try {
         const result = await request("status");
         lastStatusAt = performance.now();
-        $("title").textContent = result.title;
+        if ($("title").textContent !== result.title) {
+          $("title").textContent = result.title;
+          window.PrepHubWebinarBrand?.apply(webinarId, result.title, $("title"));
+        }
         if (result.state === "live") {
           showOffline(false);
           if(!kit)throw Error("The video player could not load. Refresh the page to try again.");
