@@ -69,6 +69,27 @@ Deno.serve(async (request) => {
       }
       if (request.method === "GET") return new Response('<!doctype html><meta charset="utf-8"><title>Unsubscribe from PrepHub</title><h1>Unsubscribe from PrepHub emails</h1><form method="post"><button>Unsubscribe</button></form>', { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
     }
+    if (action === "recording-progress" && request.method === "POST") {
+      const raw = await request.text();
+      if (raw.length > 2048) return json({error:"Invalid watch progress."},413);
+      const progress = (() => { try { return JSON.parse(raw); } catch { return null; } })();
+      if (!progress || !uuid.test(progress.webinar_id) || !uuid.test(progress.watch_id)) {
+        return json({error:"Invalid watch progress."},400);
+      }
+      const accessToken = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+      const user = accessToken ? (await db.auth.getUser(accessToken)).data.user : null;
+      const {data,error} = await db.rpc("record_webinar_recording_progress",{
+        p_webinar:progress.webinar_id,
+        p_watch:progress.watch_id,
+        p_seconds:Math.min(86400,Math.max(0,Math.floor(Number(progress.seconds)||0))),
+        p_user:user?.id ?? null,
+        p_cta:clean(progress.cta_id,40)||null,
+        p_position:Math.min(86400,Math.max(0,Math.floor(Number(progress.position)||0))),
+        p_token:typeof progress.token==="string"&&uuid.test(progress.token)?progress.token:null,
+      });
+      if (error) throw error;
+      return json({ok:data},data ? 200 : 404);
+    }
     if (action === "watch-session" && request.method === "POST") {
       if (Number(request.headers.get("content-length")) > 2048) return json({error:"Invalid watch session."},413);
       const visit = await request.json().catch(() => null);
