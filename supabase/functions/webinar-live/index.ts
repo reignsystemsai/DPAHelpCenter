@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-import { AccessToken, RoomServiceClient, TrackSource } from "npm:livekit-server-sdk@2.20.1";
+import { AccessToken, ParticipantInfo_State, RoomServiceClient, TrackSource } from "npm:livekit-server-sdk@2.20.1";
 
-import { clean, emptyActivity, InvalidAction, publicActivity, updateActivity } from "./interaction.ts";
+import { type Activity, clean, emptyActivity, InvalidAction, publicActivity, updateActivity } from "./interaction.ts";
 
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 
@@ -97,7 +97,7 @@ Deno.serve(async (request) => {
     // A participant's public LiveKit identity must not reveal their action credential.
     const guestHash = guest ? new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(`${webinarId}:${guest}`))) : null;
     const identity = ownerId || (guestHash ? "viewer-"+Array.from(guestHash,x=>x.toString(16).padStart(2,"0")).join("").slice(0,40) : "");
-    const activity = { ...emptyActivity(), ...room.activity };
+    const activity: Activity = { ...emptyActivity(), ...room.activity };
     const payload = body.payload && typeof body.payload === "object" ? body.payload : {};
     const saveActivity = async () => {
       const { data, error } = await rooms().update({ activity, activity_version:room.activity_version+1 })
@@ -202,7 +202,7 @@ Deno.serve(async (request) => {
       const participants = await provider.rooms.listParticipants(roomName);
       return send({ activity:publicActivity(activity,ownerId,true),
         microphone:participants.some(p=>p.identity===ownerId && p.tracks.some(t=>t.source===TrackSource.MICROPHONE&&!t.muted)),
-        attendees:participants.filter(p=>p.identity.startsWith("viewer-")).map(p=>({ identity:p.identity, name:p.name || "Attendee" })) });
+        attendees:participants.filter(p=>p.identity!==ownerId && p.state===ParticipantInfo_State.ACTIVE).map(p=>({ identity:p.identity, name:activity.messages.findLast(message=>message.sender===p.identity)?.name || p.name || "Attendee" })) });
     }
     if (action==="host-action") {
       updateActivity(activity,clean(body.command,40),payload,ownerId,true);

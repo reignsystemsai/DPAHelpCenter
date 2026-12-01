@@ -8,6 +8,14 @@
   const kit = window.LivekitClient;
   const host = document.body.dataset.role === "host";
   const guest = host ? null : crypto.randomUUID();
+  const nameKey=`live-webinar-name:${webinarId}`;
+  let attendeeName="";
+  if(!host){try{attendeeName=sessionStorage.getItem(nameKey)||""}catch{}}
+  function setAttendeeName(name){
+    attendeeName=name;
+    try{sessionStorage.setItem(nameKey,name)}catch{}
+  }
+
 
 
   const setStatus = (text) => { $("status").textContent = text; };
@@ -22,7 +30,7 @@
     const response = await fetch(`${supabaseUrl}/functions/v1/webinar-live`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ action, webinarId, session, payload, command:payload.command, ...(host ? {} : { invite, guest, name:$("display-name")?.value }) }),
+      body: JSON.stringify({ action, webinarId, session, payload, command:payload.command, ...(host ? {} : { invite, guest, name:attendeeName }) }),
       signal: signal || AbortSignal.timeout(12_000),
     });
     const result = await response.json().catch(() => ({}));
@@ -39,8 +47,37 @@
     const screen = $("preview").querySelector('[data-source="screen_share"]');
     camera?.classList.toggle("camera-small", !!screen);
     if(!host)$("preview").classList.toggle("attendee-camera-only",Boolean(camera&&!screen));
-    $("empty").hidden = !!(camera || screen);
+    const preview=$("preview"), fullView=$("full-view");
+    const hasVideo=Boolean(preview.querySelector("video"));
+    $("empty").hidden = hasVideo;
+    if(!hasVideo&&(preview.classList.contains("expanded-view")||document.fullscreenElement===preview))closeFullView();
+    fullView.hidden=!hasVideo;
+
   }
+
+  const preview=$("preview"), fullView=$("full-view");
+  function updateFullView(){
+    const expanded=document.fullscreenElement===preview||preview.classList.contains("expanded-view");
+    fullView.textContent=expanded?"Exit full view":"Full view";
+    fullView.setAttribute("aria-pressed",String(expanded));
+  }
+  function closeFullView(){
+    if(document.fullscreenElement===preview)void document.exitFullscreen().catch(()=>{});
+    preview.classList.remove("expanded-view");
+    document.body.classList.remove("full-view-open");
+    updateFullView();
+  }
+  fullView.addEventListener("click",async()=>{
+    if(fullView.getAttribute("aria-pressed")==="true"){closeFullView();return}
+    if(preview.requestFullscreen){
+      try{await preview.requestFullscreen();updateFullView();return}catch{}
+    }
+    preview.classList.add("expanded-view");
+    document.body.classList.add("full-view-open");
+    updateFullView();
+  });
+  document.addEventListener("fullscreenchange",updateFullView);
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&preview.classList.contains("expanded-view"))closeFullView()});
 
   async function openHost() {
     const supabase = window.supabase.createClient(supabaseUrl, publicKey);
@@ -279,13 +316,23 @@
         render();
       }
     });
+    let knownAttendeeNames=new Map();
+    function currentAttendees(target){
+      return Array.from(target.remoteParticipants.values(),person=>({
+        identity:person.identity,name:knownAttendeeNames.get(person.identity)||person.name||"Attendee",
+      }));
+    }
+    function refreshPresence(target){
+      if(live&&room===target&&target.remoteParticipants)controls.setAttendees(currentAttendees(target));
+    }
     async function refreshControls() {
       if(!live)return;
       const session=currentSession;
       try {
         const result=await hostRequest("host-status",session);
         if(live && session===currentSession){
-          controls.render(result.activity,result.attendees);
+          knownAttendeeNames=new Map(result.attendees.map(person=>[person.identity,person.name]));
+          controls.render(result.activity,room?.remoteParticipants?currentAttendees(room):result.attendees);
           const label=result.microphone?"Microphone confirmed in the broadcast.":captures.has(source.Microphone)
             ?"Microphone selected. Waiting for LiveKit to confirm the track.":"Microphone off.";
           if($("microphone-status").textContent!==label)$("microphone-status").textContent=label;
@@ -295,6 +342,9 @@
     }
     function watchHostRoom(target) {
       const attached=new Map();
+      target.on(kit.RoomEvent.ParticipantConnected,()=>refreshPresence(target))
+        .on(kit.RoomEvent.ParticipantDisconnected,()=>refreshPresence(target))
+        .on(kit.RoomEvent.Reconnected,()=>refreshPresence(target));
       target.on(kit.RoomEvent.TrackSubscribed,track=>{
         if(room!==target)return;
         const element=track.attach();
@@ -337,6 +387,8 @@
         await hostRequest("transfer-commit",oldSession,{target:connection.session});
         room=nextRoom;
         currentSession=connection.session;
+        knownAttendeeNames=new Map();
+        refreshPresence(nextRoom);
         published=nextPublished;
         void oldRoom.disconnect(false).catch(()=>{});
         setStatus("Attendees are reconnecting on the same link.");
@@ -489,7 +541,7 @@
         stageTracks=[];
       }
     };
-    const controls=window.createLiveWebinarControls({host:false,stage,send:(action,payload)=>request(action,{session,payload})});
+    const controls=window.createLiveWebinarControls({host:false,stage,getName:()=>attendeeName,setName:setAttendeeName,send:(action,payload)=>request(action,{session,payload})});
     const elements = new Map();
     let watchId=crypto.randomUUID(),watchRequest=null,watchRecorded=false,watchRetryAt=0,inBroadcast=false;
     function recordLiveWatch(){
