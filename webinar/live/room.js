@@ -554,7 +554,7 @@
       const priority=Boolean(offerId||flush);
       if(!session||(!elements.size&&!offerId)||(!priority&&(watchRequest||Date.now()<nextWatchPulse)))return;
       const sentId=watchId;
-      const request=fetch(`${supabaseUrl}/functions/v1/webinar-public?action=watch-session`,{
+      const request=fetch(`${supabaseUrl}/functions/v1/webinar-live-activity`,{
         method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
         body:JSON.stringify({webinar_id:webinarId,watch_id:sentId,kind:"live",session,invite,
           personal:personal||undefined,seconds:watchSeconds(),offer_id:offerId}),
