@@ -1,0 +1,144 @@
+.manager-nav-parent {
+  gap: 12px;
+  font-size: 15px;
+}
+
+.manager-nav-parent::after,
+.manager-settings-group > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  margin-left: auto;
+}
+
+.manager-nav-parent[aria-expanded="true"]::after,
+.manager-settings-group[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.manager-nav-parent.manager-section-active:not(.active) {
+  background: rgba(255, 255, 255, .12);
+  color: white;
+}
+
+.manager-subnav {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0 18px;
+  padding-left: 9px;
+  border-left: 1px solid rgba(255, 255, 255, .3);
+}
+
+.manager-subnav[hidden] { display: none; }
+.manager-subnav .manager-subnav-item { font-size: 14px; padding: 9px 11px; }
+.manager-organized-header .top-title h1 { font-size: 25px; }
+.manager-organized-header .top-title p { font-size: 14px; }
+
+.manager-organized {
+  width: min(100%, 1140px);
+  font-size: 16px;
+}
+
+.manager-organized p,
+.manager-organized .webinar-field label,
+.manager-organized .webinar-field input,
+.manager-organized .webinar-field select,
+.manager-organized .webinar-field textarea,
+.manager-organized .webinar-share input,
+.manager-organized .webinar-share label,
+.manager-organized .campaign p,
+.manager-organized .webinar-check strong,
+.manager-organized .sequence-row strong,
+.manager-organized .webinar-library-card strong { font-size: 16px; }
+
+.manager-organized small,
+.manager-organized .stat-label,
+.manager-organized .stat-sub,
+.manager-organized .webinar-library-card small,
+.manager-organized .video-upload-copy span,
+.manager-organized .route-step span,
+.manager-organized .system-card span,
+.manager-organized th,
+.manager-organized td { font-size: 14px; }
+
+.manager-organized .panel-head h3 { font-size: 20px; }
+.manager-organized .page-head h2 { font-size: 23px; }
+.manager-organized .primary,
+.manager-organized .secondary,
+.manager-organized .video-upload-button,
+.manager-organized .presenter-upload label { font-size: 15px; min-height: 44px; }
+.manager-organized .webinar-library-card { flex-basis: 300px; min-width: 0; }
+.manager-organized .webinar-share { grid-column: 1 / -1; }
+.manager-organized .video-upload { flex-wrap: wrap; }
+.manager-organized .webinar-form-grid > * { min-width: 0; }
+
+.manager-settings-group { margin-top: 12px; }
+.manager-settings-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  list-style: none;
+  padding: 15px 20px;
+  min-height: 56px;
+  color: var(--navy);
+  font-size: 18px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.manager-settings-group > summary::-webkit-details-marker { display: none; }
+.manager-settings-group > summary:hover { background: var(--soft); }
+.manager-settings-group[open] > summary { border-bottom: 1px solid var(--line); }
+.manager-settings-content { padding: 18px 20px; }
+.manager-settings-content > .webinar-form,
+.manager-settings-content > .webinar-checklist,
+.manager-settings-content > .webinar-system,
+.manager-settings-content > .webinar-route,
+.manager-settings-content > .webinar-sequence { padding: 0; }
+.manager-settings-content > .webinar-checklist:not(:first-child) { margin-top: 18px; }
+.manager-action-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.manager-webinar-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+.manager-webinar-status {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.manager-webinar-status > :first-child { display: none; }
+.manager-webinar-footer .webinar-actions { margin: 0; }
+.manager-analytics-select { padding: 16px 20px; margin-bottom: 15px; display: grid; gap: 6px; }
+.manager-analytics-select label { color: var(--navy); font-weight: 750; }
+.manager-analytics-select select { width: min(100%, 380px); min-height: 42px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--navy); padding: 6px 10px; }
+.manager-webinar-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.manager-organized :is(summary, button, select, input, textarea):focus-visible,
+.manager-nav-group button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+
+@media (max-width: 1100px) {
+  .manager-nav-group { display: flex; align-items: flex-start; gap: 4px; }
+  .manager-subnav { display: flex; align-self: center; margin: 0; padding-left: 4px; }
+  .manager-subnav .manager-subnav-item { white-space: nowrap; }
+}
+
+@media (max-width: 650px) {
+  .manager-organized-header .top-title h1 { font-size: 20px; }
+  .manager-organized .webinar-form-grid { grid-template-columns: 1fr; }
+  .manager-organized .webinar-share-row,
+  .manager-organized .video-url-row { display: flex; flex-wrap: wrap; }
+  .manager-organized .webinar-library-card { flex-basis: min(300px, 85%); }
+  .manager-organized .webinar-actions { flex-wrap: wrap; }
+}
