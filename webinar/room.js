@@ -4,7 +4,7 @@
   const id = params.get("id") || location.pathname.split("/webinar/")[1]?.replace(/\/$/, "") || "";
   const el = id => document.getElementById(id);
   const pretty = new Intl.DateTimeFormat(undefined, { weekday:"short", hour:"numeric", minute:"2-digit", timeZoneName:"short" });
-  let token = params.get("room") || "", webinar, room, watched = 0, openTimer, livePlayer;
+  let token = new URLSearchParams(location.hash.slice(1)).get("room") || params.get("room") || "", webinar, room, watched = 0, openTimer, livePlayer;
   let lastMediaTime = null, lastWallTime = null;
   const settingsUrl = new URL(API);
   const source = params.get("utm_source") || (document.referrer ? new URL(document.referrer).hostname : "direct");
@@ -48,7 +48,32 @@
     el("session").textContent = "Hourly sessions · " + webinar.duration_minutes + " minutes · Times shown in your time zone";
     el("phone").required = webinar.phone_required;
   }
+  let instantPosition = 0;
+  const shown = new Set();
+  function reportInstant(ctaId) {
+    if (!token || !livePlayer) return;
+    const completed = livePlayer instanceof HTMLVideoElement && livePlayer.ended && watched >= livePlayer.duration - 1;
+    const seconds = completed ? webinar.duration_seconds : Math.floor(watched);
+    void post(endpoint("instant-progress"),{token,seconds,cta_id:ctaId,position:Math.floor(instantPosition)},true).catch(() => undefined);
+  }
+  function renderTimedButtons(position) {
+    for (const item of webinar.timed_buttons || []) {
+      if (!item || shown.has(item.id) || position < item.at || !item.label || !item.href) continue;
+      let url;
+      try { url = new URL(item.href, location.origin); } catch { continue; }
+      if (url.protocol !== "https:" || url.username || url.password) continue;
+      shown.add(item.id);
+      const anchor = document.createElement("a");
+      anchor.className = "cta show";
+      anchor.href = url;
+      anchor.textContent = item.label;
+      anchor.rel = "noreferrer";
+      anchor.addEventListener("click", () => reportInstant(item.id));
+      el("timedButtons").append(anchor);
+    }
+  }
   function report(cta = false) {
+    if (webinar?.on_demand) return reportInstant();
     if (!token || !livePlayer) return Promise.resolve();
     return post(endpoint("progress"),{token,seconds:Math.floor(watched),cta},true).catch(() => undefined);
   }
@@ -62,6 +87,11 @@
     }
     lastMediaTime = mediaTime;
     lastWallTime = now;
+    if (webinar.on_demand) {
+      instantPosition = mediaTime;
+      renderTimedButtons(mediaTime);
+      return;
+    }
     if (mediaTime >= webinar.cta_minute*60 || watched >= webinar.cta_minute*60) el("cta").classList.add("show");
   }
   function script(url) {
@@ -75,7 +105,7 @@
     if (livePlayer) return;
     const url = new URL(raw);
     if (url.protocol !== "https:") throw new Error("Webinar video is unavailable.");
-    const elapsed = Date.now()<room.end ? Math.max(0, Math.floor((Date.now()-room.start)/1000)) : 0;
+    const elapsed = !webinar.on_demand && Date.now()<room.end ? Math.max(0, Math.floor((Date.now()-room.start)/1000)) : 0;
     const frame = document.createElement("iframe");
     frame.title = webinar.title;
     frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
@@ -112,9 +142,23 @@
       video.controls = true; video.playsInline = true; video.src = raw;
       video.addEventListener("loadedmetadata",() => {if (elapsed < video.duration) video.currentTime=elapsed;},{once:true});
       video.addEventListener("seeking",() => {lastMediaTime=null;});
-      video.addEventListener("timeupdate",() => {if (!video.paused) updateProgress(video.currentTime);});
+      video.addEventListener("timeupdate",() => {
+        if (webinar.on_demand) {
+          watched = 0;
+          for (let i=0;i<video.played.length;i++) watched += video.played.end(i)-video.played.start(i);
+          instantPosition = video.currentTime;
+          renderTimedButtons(instantPosition);
+        } else if (!video.paused) updateProgress(video.currentTime);
+      });
+      if (webinar.on_demand) {
+        video.addEventListener("ended", () => { renderTimedButtons(webinar.duration_seconds); reportInstant(); });
+        video.addEventListener("pause", () => reportInstant());
+      }
       video.addEventListener("error",showPlaybackError);
       el("video").replaceChildren(video); livePlayer = video;
+      if (webinar.on_demand) void video.play().catch(() => {
+        el("roomMessage").textContent = "Press play to watch now.";
+      });
     }
     setInterval(() => {if (watched >= 1) report();},5000);
   }
@@ -135,6 +179,15 @@
       el("avatar").replaceChildren(avatar);
     }
     el("loading").hidden=true;
+    if (webinar.on_demand) {
+      el("hero").hidden=true;
+      el("registration").hidden=true;
+      el("room").classList.add("open");
+      el("roomMessage").textContent="Watch now";
+      renderTimedButtons(0);
+      player(webinar.video_url).catch(showPlaybackError);
+      return;
+    }
     el("hero").hidden=false;
     renderSessions();
     if (!room) return;
