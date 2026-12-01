@@ -490,6 +490,19 @@
     };
     const controls=window.createLiveWebinarControls({host:false,stage,send:(action,payload)=>request(action,{session,payload})});
     const elements = new Map();
+    let watchId=crypto.randomUUID(),watchRequest=null,watchRecorded=false,watchRetryAt=0,inBroadcast=false;
+    function recordLiveWatch(){
+      if(!session||!elements.size||watchRecorded||watchRequest||Date.now()<watchRetryAt)return;
+      const sentId=watchId;
+      watchRequest=fetch(`${supabaseUrl}/functions/v1/webinar-public?action=watch-session`,{
+        method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
+        body:JSON.stringify({webinar_id:webinarId,watch_id:sentId,kind:"live",session,invite}),
+      }).then(response=>{
+        if(!response.ok)throw Error("Unable to record live watch.");
+        if(sentId===watchId)watchRecorded=true;
+      }).catch(()=>{watchRetryAt=Date.now()+3000;}).finally(()=>{watchRequest=null;});
+    }
+
 
     function remove(track) {
       elements.get(track)?.remove();
@@ -525,6 +538,7 @@
         elements.set(track, element);
         if(track.kind==="audio")$("remote-audio").append(element);
         else $("preview").append(element);
+        recordLiveWatch();
         updatePreview();
       });
       nextRoom.on(kit.RoomEvent.TrackUnsubscribed, remove);
@@ -581,12 +595,14 @@
           window.PrepHubWebinarBrand?.apply(webinarId, result.title, $("title"));
         }
         if (result.state === "live") {
+          inBroadcast=true;
           showOffline(false);
           if(!kit)throw Error("The video player could not load. Refresh the page to try again.");
           const player=$("attendee-player");
           if(player)player.hidden=false;
           if (session !== result.session || !room) await connect(result.session);
           controls.render(result.activity);
+          recordLiveWatch();
           setState("live", "Live");
           $("empty").textContent = "The broadcast is live. Video appears when the host turns it on.";
           setStatus("You're in the live webinar.");
@@ -594,6 +610,12 @@
           disconnect();
           controls.render(null);
           showOffline(true);
+          if(inBroadcast){
+            inBroadcast=false;
+            watchId=crypto.randomUUID();
+            watchRecorded=false;
+            watchRetryAt=0;
+          }
           const ended = result.state === "ended";
           setState(result.state, ended ? "Ended" : "Waiting");
           $("empty").textContent = ended ? "This broadcast has ended." : "Waiting for the host.";

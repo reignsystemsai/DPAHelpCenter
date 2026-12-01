@@ -69,6 +69,22 @@ Deno.serve(async (request) => {
       }
       if (request.method === "GET") return new Response('<!doctype html><meta charset="utf-8"><title>Unsubscribe from PrepHub</title><h1>Unsubscribe from PrepHub emails</h1><form method="post"><button>Unsubscribe</button></form>', { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
     }
+    if (action === "watch-session" && request.method === "POST") {
+      if (Number(request.headers.get("content-length")) > 2048) return json({error:"Invalid watch session."},413);
+      const visit = await request.json().catch(() => null);
+      if (!visit || typeof visit.webinar_id !== "string" || !uuid.test(visit.webinar_id) ||
+          typeof visit.watch_id !== "string" || !uuid.test(visit.watch_id) ||
+          !["on_demand","live"].includes(visit.kind)) return json({error:"Invalid watch session."},400);
+      const live = visit.kind === "live";
+      if (live && (typeof visit.session !== "string" || !uuid.test(visit.session) ||
+                   typeof visit.invite !== "string" || !uuid.test(visit.invite))) return json({error:"Invalid live room."},400);
+      const { data, error } = await db.rpc("record_webinar_watch_session", {
+        p_webinar:visit.webinar_id,p_kind:visit.kind,p_watch:visit.watch_id,
+        p_room:live ? visit.session : null,p_invite:live ? visit.invite : null,
+      });
+      if(error)throw error;
+      return json({ok:data},data ? 200 : 404);
+    }
     const { data: settings, error: settingsError } = await db.from("prephub_publisher_settings").select("*").eq("id", true).single();
     if (settingsError) throw settingsError;
     if (action === "settings" && request.method === "GET") return json({ settings: publicSettings(settings) });
