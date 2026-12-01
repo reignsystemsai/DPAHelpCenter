@@ -1,4 +1,4 @@
-window.createLiveWebinarControls = function ({ host, send, stage }) {
+window.createLiveWebinarControls = function ({ host, send, stage, getName, setName }) {
   const $ = id => document.getElementById(id);
   const create = (tag,text) => {
     const node=document.createElement(tag);
@@ -31,7 +31,7 @@ window.createLiveWebinarControls = function ({ host, send, stage }) {
     }
   }
   function render(next,people) {
-    if(!next){$("interactions").hidden=true;if(!host)$("live-announcement").hidden=true;state=null;stamp={};attendees=[];return}
+    if(!next){$("interactions").hidden=true;if(!host){$("live-announcement").hidden=true;$("offer-popup").hidden=true;$("chat-name-dialog").close()}state=null;stamp={};attendees=[];return}
     state=next;
     if(people)attendees=people;
     $("interactions").hidden=false;
@@ -41,6 +41,7 @@ window.createLiveWebinarControls = function ({ host, send, stage }) {
         const row=create("li");
         row.append(create("strong",item.type==="question"?item.name+" asked":item.name),document.createTextNode(" "+item.text));
         if(item.answer)row.append(create("p","Host answer: "+item.answer));
+        if(host&&item.type==="chat"&&item.name!=="Host")row.append(button("Mark as question",()=>command("mark-question",{id:item.id})));
         if(host&&item.type==="question"&&!item.dismissed){
           const form=create("form");
           form.className="controls";
@@ -62,12 +63,23 @@ window.createLiveWebinarControls = function ({ host, send, stage }) {
     }
     if(changed("strokes",state.strokes)){strokes=state.strokes;paint()}
     if(changed("offer",state.offer)){
-      const target=$("offer-view");
-      target.replaceChildren();
-      if(state.offer){
-        const link=create("a",state.offer.label);
-        link.href=state.offer.url;link.className="live-offer primary";link.target="_blank";link.rel="noopener noreferrer";
-        target.append(link);
+      const offer=state.offer;
+      if(host){
+        const target=$("offer-view");
+        target.replaceChildren();
+        if(offer){
+          const link=create("a",offer.label);
+          link.href=offer.url;link.target="_blank";link.rel="noopener noreferrer";
+          target.append(create("p",offer.headline),link);
+        }
+      }else{
+        const popup=$("offer-popup"),link=$("offer-button");
+        popup.hidden=!offer;
+        if(offer){
+          $("offer-headline").textContent=offer.headline;
+          link.textContent=offer.label;
+          link.href=offer.url;
+        }else link.removeAttribute("href");
       }
     }
     const p=state.poll;
@@ -100,14 +112,9 @@ window.createLiveWebinarControls = function ({ host, send, stage }) {
         if(!host&&p.submitted)poll.append(create("p","Response received."));
       }
     }
-    if(!host && changed("announcement",[state.offer,p?.open?p.title:null])){
+    if(!host && changed("announcement",p?.open&&!p.submitted?[p.title,p.type]:null)){
       const panel=$("live-announcement"), items=$("announcement-items");
       items.replaceChildren();
-      if(state.offer){
-        const link=create("a",state.offer.label);
-        link.href=state.offer.url;link.className="live-offer primary";link.target="_blank";link.rel="noopener noreferrer";
-        items.append(link);
-      }
       if(p?.open&&!p.submitted)items.append(button(p.type==="survey"?"Open survey":"Vote in poll",()=>{
         $("poll-view").closest("details").open=true;
         $("poll-view").scrollIntoView({block:"center"});
@@ -150,10 +157,30 @@ window.createLiveWebinarControls = function ({ host, send, stage }) {
     return queued;
   }
   const command=(name,payload={})=>run(()=>send(host?"host-action":"guest-action",{...payload,command:name}));
-  $("message-form").addEventListener("submit",async event=>{
+  const sendMessage=async()=>{
+    if(await command("chat",{text:$("message").value,name:getName?.()}))$("message").value="";
+  };
+  $("message-form").addEventListener("submit",event=>{
     event.preventDefault();
-    if(await command(event.submitter?.value||"chat",{text:$("message").value,name:$("display-name")?.value}))$("message").value="";
+    if(!host&&!getName()){
+      $("chat-name-dialog").showModal();
+      $("chat-name").focus();
+      return;
+    }
+    void sendMessage();
   });
+  if(!host){
+    $("cancel-chat-name").addEventListener("click",()=>$("chat-name-dialog").close());
+    $("chat-name-form").addEventListener("submit",event=>{
+      event.preventDefault();
+      const name=$("chat-name").value.trim();
+      if(!name)return;
+      setName(name);
+      $("chat-name-dialog").close();
+      void sendMessage();
+    });
+    $("dismiss-offer").addEventListener("click",()=>{$("offer-popup").hidden=true});
+  }
   if(host){
     $("filter-form").addEventListener("submit",event=>{event.preventDefault();void command("filter",{words:$("filter-words").value})});
     $("poll-form").addEventListener("submit",event=>{
@@ -163,7 +190,7 @@ window.createLiveWebinarControls = function ({ host, send, stage }) {
     $("close-poll").addEventListener("click",()=>command("close-poll"));
     $("offer-form").addEventListener("submit",event=>{
       event.preventDefault();
-      void command("offer",{label:$("offer-label").value,url:$("offer-url").value});
+      void command("offer",{headline:$("offer-headline").value,label:$("offer-label").value,url:$("offer-url").value});
     });
     $("hide-offer").addEventListener("click",()=>command("hide-offer"));
     $("clear-board").addEventListener("click",()=>command("clear-board"));

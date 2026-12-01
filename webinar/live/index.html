@@ -6,11 +6,11 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>Live webinar | DPA Help Center</title>
-  <link rel="stylesheet" href="/webinar/live/room.css?v=studio-2">
+  <link rel="stylesheet" href="/webinar/live/room.css?v=studio-3">
   <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js" integrity="sha384-mgnUpkmaZcOb1YpuYfvc9oPtGiRL7gqnGGzj6BUPIv1Sd4MuYXyl0CJ0hYjGUg0z" crossorigin="anonymous"></script>
 
-  <script defer src="/webinar/live/controls.js?v=studio-2"></script>
-  <script defer src="/webinar/live/room.js?v=studio-2"></script>
+  <script defer src="/webinar/live/controls.js?v=studio-3"></script>
+  <script defer src="/webinar/live/room.js?v=studio-3"></script>
 </head>
 <body data-role="attendee">
   <header><div><strong>DPA Help Center</strong></div></header>
@@ -19,29 +19,37 @@
     <h1 id="title">Live webinar</h1>
     <p id="status" class="status" role="status">Opening the room…</p>
     <section class="panel" aria-label="Webinar player">
-      <div class="preview" id="preview"><p id="empty">Waiting for the host.</p></div>
+      <div class="preview" id="preview"><p id="empty">Waiting for the host.</p><button id="full-view" class="full-view" type="button" aria-pressed="false" hidden>Full view</button></div>
       <div class="controls"><button type="button" id="audio" class="primary" hidden>Tap to enable sound</button><span id="audio-status" role="status"></span></div>
     </section>
     <div id="remote-audio" aria-hidden="true"></div>
     <section id="live-announcement" class="live-announcement" hidden aria-label="Live announcement">
       <div id="announcement-items" class="controls"></div><button type="button" id="dismiss-announcement">Dismiss</button>
     </section>
+    <aside id="offer-popup" class="offer-popup panel" aria-labelledby="offer-headline" hidden>
+      <h2 id="offer-headline"></h2>
+      <a id="offer-button" class="live-offer primary" target="_blank" rel="noopener noreferrer"></a>
+      <div><button type="button" id="dismiss-offer">Dismiss</button></div>
+    </aside>
+    <dialog id="chat-name-dialog" class="panel" aria-labelledby="chat-name-title">
+      <form id="chat-name-form">
+        <h2 id="chat-name-title">What should we call you?</h2>
+        <label>First name <input id="chat-name" maxlength="35" autocomplete="given-name" required></label>
+        <div class="controls"><button type="submit" class="primary">Continue</button><button id="cancel-chat-name" type="button">Cancel</button></div>
+      </form>
+    </dialog>
     <section class="live-controls" id="interactions" hidden aria-label="Live room control panel">
       <p id="activity-status" role="status"></p>
-      <details class="panel" open><summary>Chat and questions</summary>
+      <details class="panel" open><summary>Chat</summary>
         <ul id="messages" class="live-messages" aria-live="polite"></ul>
         <form id="message-form" class="controls">
-          <input id="display-name" maxlength="35" aria-label="Your display name" placeholder="Display name"><input id="message" maxlength="400" required aria-label="Message" placeholder="Write a message">
-          <button type="submit" value="chat">Send chat</button><button type="submit" value="question">Ask a question</button>
+          <input id="message" maxlength="400" required aria-label="Message" placeholder="Write a message">
+          <button type="submit">Send chat</button>
         </form>
 
       </details>
-      <details class="panel" open><summary>Polls and surveys</summary>
+      <details class="panel" open><summary>Polls</summary>
         <div id="poll-view"></div>
-
-      </details>
-      <details class="panel" open><summary>Offer</summary>
-        <div id="offer-view"></div>
 
       </details>
       <details class="panel" open><summary>Whiteboard</summary>

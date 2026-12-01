@@ -8,6 +8,14 @@
   const kit = window.LivekitClient;
   const host = document.body.dataset.role === "host";
   const guest = host ? null : crypto.randomUUID();
+  const nameKey=`live-webinar-name:${webinarId}`;
+  let attendeeName="";
+  if(!host){try{attendeeName=sessionStorage.getItem(nameKey)||""}catch{}}
+  function setAttendeeName(name){
+    attendeeName=name;
+    try{sessionStorage.setItem(nameKey,name)}catch{}
+  }
+
 
 
   const setStatus = (text) => { $("status").textContent = text; };
@@ -22,7 +30,7 @@
     const response = await fetch(`${supabaseUrl}/functions/v1/webinar-live`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ action, webinarId, session, payload, command:payload.command, ...(host ? {} : { invite, guest, name:$("display-name")?.value }) }),
+      body: JSON.stringify({ action, webinarId, session, payload, command:payload.command, ...(host ? {} : { invite, guest, name:attendeeName }) }),
       signal: signal || AbortSignal.timeout(12_000),
     });
     const result = await response.json().catch(() => ({}));
@@ -38,8 +46,37 @@
     const camera = $("preview").querySelector('[data-source="camera"]');
     const screen = $("preview").querySelector('[data-source="screen_share"]');
     camera?.classList.toggle("camera-small", !!screen);
-    $("empty").hidden = !!(camera || screen);
+    const preview=$("preview"), fullView=$("full-view");
+    const hasVideo=Boolean(preview.querySelector("video"));
+    $("empty").hidden = hasVideo;
+    if(!hasVideo&&(preview.classList.contains("expanded-view")||document.fullscreenElement===preview))closeFullView();
+    fullView.hidden=!hasVideo;
+
   }
+
+  const preview=$("preview"), fullView=$("full-view");
+  function updateFullView(){
+    const expanded=document.fullscreenElement===preview||preview.classList.contains("expanded-view");
+    fullView.textContent=expanded?"Exit full view":"Full view";
+    fullView.setAttribute("aria-pressed",String(expanded));
+  }
+  function closeFullView(){
+    if(document.fullscreenElement===preview)void document.exitFullscreen().catch(()=>{});
+    preview.classList.remove("expanded-view");
+    document.body.classList.remove("full-view-open");
+    updateFullView();
+  }
+  fullView.addEventListener("click",async()=>{
+    if(fullView.getAttribute("aria-pressed")==="true"){closeFullView();return}
+    if(preview.requestFullscreen){
+      try{await preview.requestFullscreen();updateFullView();return}catch{}
+    }
+    preview.classList.add("expanded-view");
+    document.body.classList.add("full-view-open");
+    updateFullView();
+  });
+  document.addEventListener("fullscreenchange",updateFullView);
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&preview.classList.contains("expanded-view"))closeFullView()});
 
   async function openHost() {
     const supabase = window.supabase.createClient(supabaseUrl, publicKey);
@@ -487,7 +524,7 @@
         stageTracks=[];
       }
     };
-    const controls=window.createLiveWebinarControls({host:false,stage,send:(action,payload)=>request(action,{session,payload})});
+    const controls=window.createLiveWebinarControls({host:false,stage,getName:()=>attendeeName,setName:setAttendeeName,send:(action,payload)=>request(action,{session,payload})});
     const elements = new Map();
 
     function remove(track) {

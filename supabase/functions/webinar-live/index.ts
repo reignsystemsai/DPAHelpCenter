@@ -202,7 +202,7 @@ Deno.serve(async (request) => {
       const participants = await provider.rooms.listParticipants(roomName);
       return send({ activity:publicActivity(activity,ownerId,true),
         microphone:participants.some(p=>p.identity===ownerId && p.tracks.some(t=>t.source===TrackSource.MICROPHONE&&!t.muted)),
-        attendees:participants.filter(p=>p.identity.startsWith("viewer-")).map(p=>({ identity:p.identity, name:p.name || "Attendee" })) });
+        attendees:participants.filter(p=>p.identity.startsWith("viewer-")).map(p=>({ identity:p.identity, name:activity.messages.findLast(message=>message.sender===p.identity)?.name || p.name || "Attendee" })) });
     }
     if (action==="host-action") {
       updateActivity(activity,clean(body.command,40),payload,ownerId,true);

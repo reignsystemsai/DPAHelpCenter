@@ -8,7 +8,7 @@ type Poll = { title: string; type: "poll" | "survey"; options: string[]; open: b
 
 export type Activity = {
   messages: Message[]; strokes: Stroke[]; filters: string[]; blocked: string[];
-  offer: { label: string; url: string } | null;
+  offer: { id: string; headline: string; label: string; url: string } | null;
   poll: Poll | null;
   spotlight: { identity: string; accepted: boolean } | null;
 };
@@ -56,7 +56,8 @@ export function updateActivity(a: Activity, command: string, payload: Record<str
     if (!message) throw new InvalidAction("Enter your message.");
     const at = Date.now();
     if (!host && a.messages.some(item => item.sender === identity && at-item.at<2000)) throw new InvalidAction("Please wait before posting again.", 429);
-    const name = host ? "Host" : moderate(text("name", 35), words) || "Attendee";
+    const guestName=moderate(text("name",35),words);
+    const name=host?"Host":guestName&&!/^host$/i.test(guestName)?guestName:"Attendee";
     const entry: Message = { id:crypto.randomUUID(), name, text:message, type:command, at, sender:identity };
     a.messages = [...a.messages, entry].slice(-80);
     return;
@@ -78,6 +79,12 @@ export function updateActivity(a: Activity, command: string, payload: Record<str
   }
   if (!host) throw new InvalidAction("Host privileges are required.", 403);
   switch (command) {
+    case "mark-question": {
+      const message=a.messages.find(item=>item.id===payload.id && item.type==="chat" && item.sender!==identity);
+      if(!message)throw new InvalidAction("That message is unavailable.",409);
+      message.type="question";
+      break;
+    }
     case "answer-question":
     case "dismiss-question": {
       const question=a.messages.find(item=>item.id===payload.id && item.type==="question");
@@ -116,11 +123,12 @@ export function updateActivity(a: Activity, command: string, payload: Record<str
       if (a.poll) a.poll.open = false;
       break;
     case "offer": {
+      const headline=text("headline",140);
       const label = text("label",100);
       let url: URL;
-      try { url = new URL(text("url",500),"https://www.dpahelpcenter.com"); } catch { throw new InvalidAction("Enter a valid offer link."); }
-      if (!label || !text("url",500) || url.protocol!=="https:" || url.username || url.password) throw new InvalidAction("Enter an offer label and a secure link.");
-      a.offer = { label, url:url.href };
+      try { url = new URL(text("url",500)); } catch { throw new InvalidAction("Enter a valid offer link."); }
+      if (!headline || !label || url.protocol!=="https:" || url.username || url.password) throw new InvalidAction("Enter a headline, button text, and a secure link.");
+      a.offer = { id:crypto.randomUUID(),headline,label,url:url.href };
       break;
     }
     case "hide-offer":
