@@ -7,6 +7,8 @@
   const $ = (id) => document.getElementById(id);
   const kit = window.LivekitClient;
   const host = document.body.dataset.role === "host";
+  const guest = host ? null : crypto.randomUUID();
+
 
   const setStatus = (text) => { $("status").textContent = text; };
   function setState(name, label) {
@@ -16,11 +18,11 @@
   async function request(action, options = {}) {
     const headers = { apikey: publicKey, "Content-Type": "application/json" };
     if (options.bearer) headers.Authorization = `Bearer ${options.bearer}`;
-    const { signal, session } = options;
+    const { signal, session, payload = {} } = options;
     const response = await fetch(`${supabaseUrl}/functions/v1/webinar-live`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ action, webinarId, session, ...(host ? {} : { invite }) }),
+      body: JSON.stringify({ action, webinarId, session, payload, command:payload.command, ...(host ? {} : { invite, guest, name:$("display-name")?.value }) }),
       signal: signal || AbortSignal.timeout(12_000),
     });
     const result = await response.json().catch(() => ({}));
@@ -41,13 +43,13 @@
 
   async function openHost() {
     const supabase = window.supabase.createClient(supabaseUrl, publicKey);
-    const hostRequest = async (action, session) => {
+    const hostRequest = async (action, session, payload) => {
       const { data } = await supabase.auth.getSession();
       if (!data.session) {
         $("sign-in").hidden = false;
         throw new Error("Sign in to open your private Live Room.");
       }
-      return request(action, { session, bearer: data.session.access_token });
+      return request(action, { session, payload, bearer: data.session.access_token });
     };
 
     const setup = await hostRequest("setup");
@@ -58,8 +60,15 @@
     $("attendee-link").value = attendeeLink.href;
     $("share").hidden = false;
     $("studio").hidden = false;
+    $("media-tools").hidden = false;
 
     const captures = new Map();
+    let published = new Map();
+    let processor, processorTrack, imageUrl, clip, clipUrl;
+    let interactionsTimer;
+    let moving=false;
+    const controls=window.createLiveWebinarControls({host:true,send:(action,payload)=>hostRequest(action,currentSession,payload)});
+
     const source = kit.Track.Source;
     const controlSources = {
       camera: [source.Camera],
@@ -70,6 +79,21 @@
     let live = false;
     let busy = false;
     let lostUpdates = 0;
+    const media=navigator.mediaDevices;
+    const deviceControls={camera:"videoinput",microphone:"audioinput"};
+    async function listDevices() {
+      const devices=await media?.enumerateDevices?.().catch(()=>[]) || [];
+      for(const [id,kind] of Object.entries(deviceControls)){
+        const select=$(`${id}-device`), previous=select.value;
+        const inputs=devices.filter(device=>device.kind===kind&&device.deviceId&&device.deviceId!=="default");
+        select.replaceChildren(new Option("System default",""),...inputs.map((device,index)=>
+          new Option(device.label || `${id==="camera"?"Camera":"Microphone"} ${index+1}`,device.deviceId)));
+        select.value=inputs.some(device=>device.deviceId===previous)?previous:"";
+      }
+    }
+    void listDevices();
+    media?.addEventListener("devicechange",listDevices);
+
 
     function render() {
       for (const [id, sources] of Object.entries(controlSources)) {
@@ -77,22 +101,46 @@
         $(id).setAttribute("aria-pressed", String(enabled));
         $(id).disabled = busy || (id === "screen" && !navigator.mediaDevices?.getDisplayMedia);
       }
+      for(const id of Object.keys(deviceControls)){
+        $(`${id}-device`).disabled=busy || captures.has(controlSources[id][0]);
+      }
       $("go").hidden = live;
       $("go").disabled = busy || !setup.configured || captures.size === 0;
       $("end").hidden = !live;
       $("end").disabled = busy;
+      $("panic").hidden = !live;
+      $("panic").disabled = busy || moving;
+      $("clip").disabled = !live || !!clip || captures.has(source.ScreenShare);
+      $("stop-clip").hidden = !clip;
+      $("background").disabled = !captures.has(source.Camera) || moving;
+      $("background-image").hidden = $("background").value !== "replace";
+
       updatePreview();
     }
 
+    async function publish(mediaSource, track, target = room, entries = published) {
+      const publication = await target.localParticipant.publishTrack(track, { source:mediaSource });
+      if (!publication.track) throw Error(`Couldn’t publish ${mediaSource===source.Microphone?"the microphone":mediaSource}.`);
+      entries.set(mediaSource,publication.track);
+    }
     function removeCapture(mediaSource) {
       const track = captures.get(mediaSource);
       if (!track) return;
       captures.delete(mediaSource);
       $("preview").querySelector(`[data-source="${mediaSource}"]`)?.remove();
+      const outbound=published.get(mediaSource);
+      published.delete(mediaSource);
+      if(room&&outbound)void room.localParticipant.unpublishTrack(outbound,true).catch(()=>{});
+      if(mediaSource===source.Camera){
+        const wrapper=processorTrack;
+        processor=processorTrack=null;
+        if(wrapper)void wrapper.stopProcessor().catch(()=>{}).finally(()=>wrapper.stop());
+        if(imageUrl)URL.revokeObjectURL(imageUrl);
+        imageUrl=null;
+        $("background").value="off";
+      }
       track.stop();
-      if (room) void room.localParticipant.unpublishTrack(track, false).catch(() => {});
     }
-
     function storeCapture(mediaSource, track) {
       captures.set(mediaSource, track);
       track.addEventListener("ended", () => {
@@ -114,6 +162,11 @@
 
     async function stopBroadcast(message, closeForGuests = true) {
       clearInterval(heartbeat);
+      clearTimeout(interactionsTimer);
+      controls.render(null);
+      $("microphone-status").textContent="";
+      $("stage-monitor").replaceChildren();
+      stopClip();
       const previousRoom = room;
       const previousSession = currentSession;
       room = null;
@@ -124,6 +177,7 @@
       setState("ready", "Private preview");
       setStatus(message);
       render();
+      published.clear();
       if (previousRoom) void previousRoom.disconnect().catch(() => {});
       if (previousSession && closeForGuests) {
         try {
@@ -138,7 +192,7 @@
       lostUpdates = 0;
       let sending = false;
       heartbeat = setInterval(async () => {
-        if (sending) return;
+        if (sending || moving) return;
         sending = true;
         const session = currentSession;
         try {
@@ -164,16 +218,19 @@
         busy = true;
         render();
         try {
+          const deviceId=$(`${id}-device`)?.value;
+          const constraints=deviceId?{deviceId:{exact:deviceId}}:true;
           const stream = id === "screen"
-            ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
-            : await navigator.mediaDevices.getUserMedia({ video: id === "camera", audio: id === "microphone" });
+            ? await media.getDisplayMedia({ video: true, audio: true })
+            : await media.getUserMedia({ video: id === "camera" ? constraints : false, audio: id === "microphone" ? constraints : false });
+          void listDevices();
           for (const track of stream.getTracks()) {
             storeCapture(sources[track.kind === "audio" && id === "screen" ? 1 : 0], track);
           }
           if (live) {
             for (const mediaSource of sources) {
               const track = captures.get(mediaSource);
-              if (track) await room.localParticipant.publishTrack(track, { source: mediaSource });
+              if (track) await publish(mediaSource,track);
             }
           }
           setStatus(live ? "Attendees can watch the broadcast." : setup.configured
@@ -183,7 +240,7 @@
           for (const mediaSource of sources) removeCapture(mediaSource);
           setStatus(error.name === "NotAllowedError"
             ? "Browser permission was declined or the device picker was closed."
-            : "That device could not be shared. Check your browser permissions and try again.");
+            : "That device could not be shared. Choose another camera or microphone and try again.");
         } finally {
           busy = false;
           render();
@@ -201,18 +258,17 @@
         currentSession = connection.session;
         const nextRoom = new kit.Room();
         room = nextRoom;
-        nextRoom.on(kit.RoomEvent.Disconnected, () => {
-          if (live && room === nextRoom) void stopBroadcast("The broadcast disconnected.");
-        });
+        watchHostRoom(nextRoom);
         await nextRoom.connect(connection.url, connection.token);
         for (const [mediaSource, track] of captures) {
-          await nextRoom.localParticipant.publishTrack(track, { source: mediaSource });
+          await publish(mediaSource,mediaSource===source.Camera&&processorTrack?processorTrack:track,nextRoom);
         }
         await hostRequest("go-live", currentSession);
         live = true;
         setState("live", "Live");
         setStatus("Attendees can watch the broadcast.");
         beginHeartbeat();
+        void refreshControls();
       } catch (error) {
         if (currentSession) await stopBroadcast(error.message);
         else setStatus(error.message);
@@ -220,6 +276,162 @@
         busy = false;
         render();
       }
+    });
+    async function refreshControls() {
+      if(!live)return;
+      const session=currentSession;
+      try {
+        const result=await hostRequest("host-status",session);
+        if(live && session===currentSession){
+          controls.render(result.activity,result.attendees);
+          const label=result.microphone?"Microphone confirmed in the broadcast.":captures.has(source.Microphone)
+            ?"Microphone selected. Waiting for LiveKit to confirm the track.":"Microphone off.";
+          if($("microphone-status").textContent!==label)$("microphone-status").textContent=label;
+        }
+      }catch{}
+      if(live)interactionsTimer=setTimeout(refreshControls,2500);
+    }
+    function watchHostRoom(target) {
+      const attached=new Map();
+      target.on(kit.RoomEvent.TrackSubscribed,track=>{
+        if(room!==target)return;
+        const element=track.attach();
+        $("stage-monitor").append(element);
+        attached.set(track,element);
+      }).on(kit.RoomEvent.TrackUnsubscribed,track=>{
+        attached.get(track)?.remove();
+        track.detach();
+        attached.delete(track);
+      }).on(kit.RoomEvent.Disconnected,()=>{
+        for(const [track,element] of attached){ element.remove();track.detach() }
+        if(live&&!moving&&room===target)void stopBroadcast("The broadcast disconnected.");
+      });
+    }
+    $("panic").addEventListener("click",async()=>{
+      if(!live||moving)return;
+      if(clip && !captures.has(source.Camera) && !captures.has(source.Microphone)){
+        setStatus("Turn on your camera or microphone before moving the room.");
+        return;
+      }
+      stopClip();
+      moving=true;
+      busy=true;
+      render();
+      setStatus("Preparing a replacement room…");
+      const oldRoom=room, oldSession=currentSession;
+      const nextRoom=new kit.Room();
+      const nextPublished=new Map(), clones=[];
+      try {
+        const connection=await hostRequest("transfer-prepare",oldSession);
+        watchHostRoom(nextRoom);
+        await nextRoom.connect(connection.url,connection.token);
+        for(const [mediaSource,track] of captures) {
+          const input=published.get(mediaSource)?.mediaStreamTrack || track;
+          if(input.readyState==="ended")continue;
+          const copy=input.clone();
+          clones.push(copy);
+          await publish(mediaSource,copy,nextRoom,nextPublished);
+        }
+        await hostRequest("transfer-commit",oldSession,{target:connection.session});
+        room=nextRoom;
+        currentSession=connection.session;
+        published=nextPublished;
+        void oldRoom.disconnect(false).catch(()=>{});
+        setStatus("Attendees are reconnecting on the same link.");
+      }catch(error){
+        for(const track of clones)track.stop();
+        void nextRoom.disconnect().catch(()=>{});
+        setStatus(error.message);
+        if(oldRoom.state==="disconnected")await stopBroadcast("The original connection was lost.");
+      }finally{
+        moving=false;
+        busy=false;
+        render();
+      }
+    });
+    async function changeBackground() {
+      const mode=$("background").value;
+      const raw=captures.get(source.Camera);
+      const file=$("background-image").files[0];
+      if(!raw || (mode==="replace"&&!file) || moving)return;
+      const status=$("media-status");
+      try {
+        if(!processor && mode==="off")return;
+        const api=await import("https://cdn.jsdelivr.net/npm/@livekit/track-processors@0.8.3/+esm");
+        if(!api.supportsBackgroundProcessors())throw Error("This browser doesn’t support camera backgrounds.");
+        if(raw!==captures.get(source.Camera))return;
+        if(!processor){
+          const track=new kit.LocalVideoTrack(raw,undefined,true);
+          const effect=api.BackgroundProcessor({mode:"disabled"});
+          await track.setProcessor(effect);
+          if(raw!==captures.get(source.Camera)){await track.stopProcessor();return}
+          processorTrack=track;
+          processor=effect;
+          if(live){
+            const previous=published.get(source.Camera);
+            if(previous)await room.localParticipant.unpublishTrack(previous,false);
+            await publish(source.Camera,track);
+          }
+          const preview=$("preview").querySelector('[data-source="camera"]');
+          if(preview)track.attach(preview);
+        }
+        if(file && mode==="replace" && file.size>10_000_000)throw Error("Choose a background image under 10 MB.");
+        const nextUrl=mode==="replace" ? URL.createObjectURL(file) : null;
+        try {
+          await processor.switchTo(mode==="blur"?{mode:"background-blur",blurRadius:12}
+            :mode==="replace"?{mode:"virtual-background",imagePath:nextUrl}:{mode:"disabled"});
+        }catch(error){if(nextUrl)URL.revokeObjectURL(nextUrl);throw error}
+        if(imageUrl)URL.revokeObjectURL(imageUrl);
+        imageUrl=nextUrl;
+        status.textContent="";
+      } catch (error) { status.textContent=error.message || "The camera background couldn’t be applied."; }
+    }
+    $("background").addEventListener("change",()=>{render();void changeBackground()});
+    $("background-image").addEventListener("change",()=>void changeBackground());
+    function stopClip() {
+      if(!clip)return;
+      const player=clip;
+      clip=null;
+      player.pause();
+      for(const item of [source.ScreenShare,source.ScreenShareAudio])removeCapture(item);
+      player.removeAttribute("src");
+      player.load();
+      URL.revokeObjectURL(clipUrl);
+      clipUrl=null;
+      player.remove();
+      render();
+    }
+    $("stop-clip").addEventListener("click",stopClip);
+    $("clip").addEventListener("change",async event=>{
+      const file=event.target.files[0];
+      event.target.value="";
+      if(!file||!live||captures.has(source.ScreenShare)||clip)return;
+      try{
+        const video=document.createElement("video");
+        const capture=video.captureStream || video.mozCaptureStream;
+        if(!capture)throw Error("This browser can’t share video clips. Use screen sharing for this clip.");
+        clip=video;clipUrl=URL.createObjectURL(file);
+        video.src=clipUrl;
+        video.playsInline=true;
+        video.muted=true;
+        video.hidden=true;
+        document.body.append(video);
+        video.addEventListener("ended",stopClip,{once:true});
+        await video.play();
+        const stream=capture.call(video);
+        const tracks=stream.getTracks();
+        if(!tracks.some(track=>track.kind==="video"))throw Error("This clip couldn’t be captured.");
+        for(const track of tracks){
+          const mediaSource=track.kind==="video"?source.ScreenShare:source.ScreenShareAudio;
+          storeCapture(mediaSource,track);
+          await publish(mediaSource,track);
+        }
+        $("media-status").textContent="The clip is playing for attendees.";
+      }catch(error){
+        stopClip();
+        $("media-status").textContent=error.message;
+      }
+      render();
     });
     $("end").addEventListener("click", () => void stopBroadcast("Broadcast ended."));
     $("copy").addEventListener("click", async () => {
@@ -241,6 +453,41 @@
     let room, session, connectedAt;
     let lastStatusAt = performance.now();
     let closed = false;
+    let stageTracks=[];
+    let entering=false;
+    const stage={
+      async accept(){
+        if(!room||entering)return;
+        entering=true;
+        const target=room, stageSession=session;
+        try{
+          const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+          if(room!==target){for(const track of stream.getTracks())track.stop();return}
+          stageTracks=stream.getTracks();
+          const result=await request("stage-answer",{session:stageSession,payload:{accept:true}});
+          if(room!==target){stage.sync(false);return}
+          for(const track of stageTracks)await target.localParticipant.publishTrack(track,{source:track.kind==="audio"?kit.Track.Source.Microphone:kit.Track.Source.Camera});
+          return result;
+        }catch(error){
+          stage.sync(false);
+          await request("stage-answer",{session:stageSession,payload:{accept:false}}).catch(()=>{});
+          throw error;
+        }finally{entering=false}
+      },
+      async decline(){
+        stage.sync(false);
+        return request("stage-answer",{session,payload:{accept:false}});
+      },
+      sync(enabled){
+        if(enabled)return;
+        for(const track of stageTracks){
+          if(room)void room.localParticipant.unpublishTrack(track,true).catch(()=>{});
+          track.stop();
+        }
+        stageTracks=[];
+      }
+    };
+    const controls=window.createLiveWebinarControls({host:false,stage,send:(action,payload)=>request(action,{session,payload})});
     const elements = new Map();
 
     function remove(track) {
@@ -251,10 +498,12 @@
     }
 
     function disconnect() {
+      stage.sync(false);
       const previousRoom = room;
       room = null;
       session = null;
       $("audio").hidden = true;
+      $("audio-status").textContent="";
       for (const track of elements.keys()) remove(track);
       if (previousRoom) void previousRoom.disconnect().catch(() => {});
     }
@@ -263,20 +512,23 @@
       disconnect();
       const connection = await request("join");
       if (closed || connection.session !== expectedSession) return;
+      $("audio").textContent="Tap to enable sound";
       const nextRoom = new kit.Room({ adaptiveStream: true });
       room = nextRoom;
       session = connection.session;
-      nextRoom.on(kit.RoomEvent.TrackSubscribed, (track, publication) => {
+      nextRoom.on(kit.RoomEvent.TrackSubscribed, (track, publication, participant) => {
         if (room !== nextRoom) return;
         const element = track.attach();
-        element.dataset.source = publication.source;
+        if(participant.identity.startsWith("viewer-"))element.classList.add("spotlight-video");
+        else element.dataset.source = publication.source;
         elements.set(track, element);
-        $("preview").append(element);
+        if(track.kind==="audio")$("remote-audio").append(element);
+        else $("preview").append(element);
         updatePreview();
       });
       nextRoom.on(kit.RoomEvent.TrackUnsubscribed, remove);
       nextRoom.on(kit.RoomEvent.AudioPlaybackStatusChanged, () => {
-        if (room === nextRoom) $("audio").hidden = nextRoom.canPlaybackAudio;
+        if(room===nextRoom && !nextRoom.canPlaybackAudio)$("audio").hidden=false;
       });
       nextRoom.on(kit.RoomEvent.Disconnected, () => {
         if (room === nextRoom) disconnect();
@@ -284,7 +536,7 @@
       try {
         await nextRoom.connect(connection.url, connection.token);
         connectedAt = performance.now();
-        $("audio").hidden = nextRoom.canPlaybackAudio;
+        $("audio").hidden = false;
       } catch (error) {
         disconnect();
         throw error;
@@ -293,8 +545,15 @@
 
     $("audio").addEventListener("click", async () => {
       if (!room) return;
-      await room.startAudio().catch(() => {});
-      $("audio").hidden = !room || room.canPlaybackAudio;
+      const current=room;
+      try{
+        await current.startAudio();
+        if(room!==current)return;
+        $("audio-status").textContent=current.canPlaybackAudio?"Sound enabled.":"Tap again to enable sound.";
+        $("audio").textContent=current.canPlaybackAudio?"Enable sound again":"Tap to enable sound";
+      }catch{
+        if(room===current)$("audio-status").textContent="Sound is still blocked. Tap again to retry.";
+      }
     });
     window.addEventListener("pagehide", (event) => {
       if (!event.persisted) {
@@ -310,11 +569,13 @@
         $("title").textContent = result.title;
         if (result.state === "live") {
           if (session !== result.session || !room) await connect(result.session);
+          controls.render(result.activity);
           setState("live", "Live");
           $("empty").textContent = "The broadcast is live. Video appears when the host turns it on.";
           setStatus("You're in the live webinar.");
         } else {
           disconnect();
+          controls.render(null);
           const ended = result.state === "ended";
           setState(result.state, ended ? "Ended" : "Waiting");
           $("empty").textContent = ended ? "This broadcast has ended." : "Waiting for the host.";
@@ -323,19 +584,20 @@
       } catch (error) {
         if ([400, 404].includes(error.status)) {
           disconnect();
+          controls.render(null);
           setState("unavailable", "Unavailable");
           $("empty").textContent = "The attendee link is unavailable.";
           setStatus("Use the current attendee link from your host.");
           return;
         }
-        if (performance.now() - Math.max(lastStatusAt, connectedAt || 0) > 75_000) disconnect();
+        if (performance.now() - Math.max(lastStatusAt, connectedAt || 0) > 75_000) {disconnect();controls.render(null)}
         if (!room) {
           setState("connecting", "Reconnecting");
           $("empty").textContent = "Waiting to reconnect.";
           setStatus("The room will retry automatically.");
         }
       }
-      if (!closed) setTimeout(poll, room ? 4_000 : 5_000);
+      if (!closed) setTimeout(poll, room ? 2_000 : 5_000);
     }
 
     if (!webinarId || !invite) {

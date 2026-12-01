@@ -6,10 +6,11 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>Live Room | DPA Help Center</title>
-  <link rel="stylesheet" href="/webinar/live/room.css">
+  <link rel="stylesheet" href="/webinar/live/room.css?v=studio-2">
   <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js" integrity="sha384-mgnUpkmaZcOb1YpuYfvc9oPtGiRL7gqnGGzj6BUPIv1Sd4MuYXyl0CJ0hYjGUg0z" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js" integrity="sha384-l8ah+VgaWtk1mvOe9VC+OirC6qHFF4yH7l7mKRidV9MSti3E9F463bMp6ZVN4kuC" crossorigin="anonymous"></script>
-  <script defer src="/webinar/live/room.js"></script>
+  <script defer src="/webinar/live/controls.js?v=studio-2"></script>
+  <script defer src="/webinar/live/room.js?v=studio-2"></script>
 </head>
 <body data-role="host">
   <header><div><strong>DPA Help Center</strong><a href="/manager/?view=webinar">Back to Webinar</a></div></header>
@@ -22,19 +23,57 @@
       <h2>Camera and screen preview</h2>
       <div class="preview" id="preview"><p id="empty">Turn on your camera or share your screen to preview it here.</p></div>
       <div class="controls">
-        <button type="button" id="camera" aria-pressed="false">Camera</button>
-        <button type="button" id="microphone" aria-pressed="false">Microphone</button>
+        <label>Camera <select id="camera-device"><option value="">System default</option></select></label>
+        <label>Microphone <select id="microphone-device"><option value="">System default</option></select></label>
+        <button type="button" id="camera" aria-pressed="false">Toggle camera</button>
+        <button type="button" id="microphone" aria-pressed="false">Toggle microphone</button>
         <button type="button" id="screen" aria-pressed="false">Share screen</button>
       </div>
+      <p id="microphone-status" role="status"></p>
       <div class="controls">
         <button type="button" id="go" class="primary" disabled>Go live</button>
+        <button type="button" id="panic" class="danger" hidden>Move everyone to a new room</button>
         <button type="button" id="end" class="primary" hidden>End broadcast</button>
       </div>
     </section>
+    <section class="panel" id="media-tools" hidden>
+      <h2>Media</h2>
+      <div class="controls">
+        <label>Camera background <select id="background"><option value="off">Off</option><option value="blur">Blur</option><option value="replace">Custom image</option></select></label>
+        <input type="file" id="background-image" accept="image/png,image/jpeg,image/webp" aria-label="Custom background image" hidden>
+        <label>Video clip <input type="file" id="clip" accept="video/mp4,video/webm,video/quicktime"></label>
+        <button type="button" id="stop-clip" hidden>Stop clip</button>
+      </div>
+      <p id="media-status" role="status"></p>
+    </section>
     <section id="share" class="panel" hidden>
-      <h2><label for="attendee-link">Attendee link</label></h2>
+      <h2><label for="attendee-link">Permanent attendee link</label></h2>
       <div class="controls"><input id="attendee-link" type="url" readonly><button type="button" id="copy">Copy link</button></div>
       <p id="copy-status" role="status"></p>
+    </section>
+    <section class="live-controls" id="interactions" hidden aria-label="Live room control panel">
+      <p id="activity-status" role="status"></p>
+      <details class="panel" open><summary>Chat and questions</summary>
+        <ul id="messages" class="live-messages" aria-live="polite"></ul>
+        <form id="message-form" class="controls">
+          <input id="message" maxlength="400" required aria-label="Message" placeholder="Write a message">
+          <button type="submit" value="chat">Send chat</button><button type="submit" value="question">Ask a question</button>
+        </form>
+        <form id="filter-form" class="controls"><label>Extra blocked words <input id="filter-words" maxlength="500" placeholder="Separate with commas"></label><button type="submit">Save filter</button></form>
+      </details>
+      <details class="panel" open><summary>Polls and surveys</summary>
+        <div id="poll-view"></div>
+        <form id="poll-form" class="controls"><label>Type <select id="poll-type"><option value="poll">Poll</option><option value="survey">Survey</option></select></label><input id="poll-title" aria-label="Poll question" placeholder="Question" maxlength="200" required><textarea id="poll-options" aria-label="Poll options" placeholder="One option per line" maxlength="500"></textarea><button type="submit">Open to attendees</button><button type="button" id="close-poll">Close responses</button></form>
+      </details>
+      <details class="panel" open><summary>Offer</summary>
+        <div id="offer-view"></div>
+        <form id="offer-form" class="controls"><input id="offer-label" maxlength="100" aria-label="Offer label" value="LOG IN TO PREPHUB" required><input id="offer-url" maxlength="500" aria-label="Offer link" value="/prephub/" required><button type="submit">Push offer</button><button type="button" id="hide-offer">Hide offer</button></form>
+      </details>
+      <details class="panel" open><summary>Whiteboard</summary>
+        <canvas id="whiteboard" width="800" height="400" aria-label="Live whiteboard"></canvas>
+        <div class="controls"><label>Ink <select id="board-color"><option value="#081f5c">Navy</option><option value="#d22630">Red</option><option value="#087b61">Green</option></select></label><button type="button" id="clear-board">Clear board</button></div>
+      </details>
+      <details class="panel" open><summary>Attendees and spotlight <span id="attendee-count">0 live</span></summary><ul id="attendees"></ul><button type="button" id="end-spotlight">End spotlight</button><div id="stage-monitor" class="stage"></div></details>
     </section>
   </main>
 </body>

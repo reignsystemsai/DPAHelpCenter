@@ -1,0 +1,203 @@
+window.createLiveWebinarControls = function ({ host, send, stage }) {
+  const $ = id => document.getElementById(id);
+  const create = (tag,text) => {
+    const node=document.createElement(tag);
+    if(text)node.textContent=text;
+    return node;
+  };
+  const button = (label,action) => {
+    const b=create("button",label);
+    b.type="button";
+    b.addEventListener("click",action);
+    return b;
+  };
+  let state, attendees=[], strokes=[], drawing=null, stamp={}, queued=Promise.resolve();
+  const canvas=$("whiteboard"), context=canvas.getContext("2d");
+  function changed(key,value) {
+    const next=JSON.stringify(value);
+    if(stamp[key]===next)return false;
+    stamp[key]=next;
+    return true;
+  }
+  function paint() {
+    context.clearRect(0,0,canvas.width,canvas.height);
+    context.lineCap="round";
+    context.lineWidth=4;
+    for(const {color,points} of drawing?[...strokes,drawing]:strokes) {
+      context.strokeStyle=color;
+      context.beginPath();
+      points.forEach(([x,y],index)=>context[index?"lineTo":"moveTo"](x*canvas.width,y*canvas.height));
+      context.stroke();
+    }
+  }
+  function render(next,people) {
+    if(!next){$("interactions").hidden=true;if(!host)$("live-announcement").hidden=true;state=null;stamp={};attendees=[];return}
+    state=next;
+    if(people)attendees=people;
+    $("interactions").hidden=false;
+    if(!$("messages").contains(document.activeElement)&&changed("messages",state.messages)){
+      const pane=$("messages");
+      pane.replaceChildren(...state.messages.map(item=>{
+        const row=create("li");
+        row.append(create("strong",item.type==="question"?item.name+" asked":item.name),document.createTextNode(" "+item.text));
+        if(item.answer)row.append(create("p","Host answer: "+item.answer));
+        if(host&&item.type==="question"&&!item.dismissed){
+          const form=create("form");
+          form.className="controls";
+          const input=create("input");
+          input.required=true;input.maxLength=400;input.setAttribute("aria-label","Answer to "+item.name);
+          const submit=create("button","Answer");
+          submit.type="submit";
+          form.append(input,submit,button("Dismiss",()=>command("dismiss-question",{id:item.id})));
+          form.addEventListener("submit",event=>{event.preventDefault();void command("answer-question",{id:item.id,answer:input.value})});
+          row.append(form);
+        }
+        if(host&&item.dismissed)row.append(create("small"," Dismissed"));
+        if(host&&item.name!=="Host")row.append(
+          button("Remove",()=>command("delete-message",{id:item.id})),
+          button("Block sender",()=>command("block-sender",{id:item.id})));
+        return row;
+      }));
+      pane.scrollTop=pane.scrollHeight;
+    }
+    if(changed("strokes",state.strokes)){strokes=state.strokes;paint()}
+    if(changed("offer",state.offer)){
+      const target=$("offer-view");
+      target.replaceChildren();
+      if(state.offer){
+        const link=create("a",state.offer.label);
+        link.href=state.offer.url;link.className="live-offer primary";link.target="_blank";link.rel="noopener noreferrer";
+        target.append(link);
+      }
+    }
+    const p=state.poll;
+    if(changed("poll",host?p:p&&{...p,count:undefined})){
+      const poll=$("poll-view");
+      poll.replaceChildren();
+      if(p){
+        poll.append(create("p",p.title));
+        if(host||!p.open)poll.append(create("p",p.count+" responses"));
+        if(host&&p.responses?.length){
+          const list=create("ul");
+          list.append(...p.responses.map(value=>create("li",value)));
+          poll.append(list);
+        }
+        if(p.totals){
+          const list=create("ul");
+          list.append(...p.options.map((label,i)=>create("li",label+" · "+p.totals[i])));
+          poll.append(list);
+        }
+        if(!host&&p.open&&!p.submitted){
+          const fields=create("div");
+          fields.className="controls";
+          if(p.type==="survey"){
+            const answer=create("textarea");
+            answer.maxLength=280;answer.setAttribute("aria-label","Survey response");
+            fields.append(answer,button("Submit answer",()=>command("vote",{answer:answer.value})));
+          }else fields.append(...p.options.map((label,index)=>button(label,()=>command("vote",{index}))));
+          poll.append(fields);
+        }
+        if(!host&&p.submitted)poll.append(create("p","Response received."));
+      }
+    }
+    if(!host && changed("announcement",[state.offer,p?.open?p.title:null])){
+      const panel=$("live-announcement"), items=$("announcement-items");
+      items.replaceChildren();
+      if(state.offer){
+        const link=create("a",state.offer.label);
+        link.href=state.offer.url;link.className="live-offer primary";link.target="_blank";link.rel="noopener noreferrer";
+        items.append(link);
+      }
+      if(p?.open&&!p.submitted)items.append(button(p.type==="survey"?"Open survey":"Vote in poll",()=>{
+        $("poll-view").closest("details").open=true;
+        $("poll-view").scrollIntoView({block:"center"});
+        $("poll-view").querySelector("button,textarea")?.focus();
+        panel.hidden=true;
+      }));
+      panel.hidden=!items.childElementCount;
+    }
+    if(host){
+      $("attendee-count").textContent=attendees.length+" live";
+      if(changed("people",[attendees,state.spotlight])){
+        $("attendees").replaceChildren(...attendees.map(person=>{
+          const row=create("li",person.name+" · "+person.identity.slice(-4));
+          const invite=button("Invite on camera",()=>run(()=>send("stage-invite",{identity:person.identity})));
+          invite.disabled=Boolean(state.spotlight);
+          row.append(invite);return row;
+        }));
+        $("end-spotlight").disabled=!state.spotlight;
+      }
+      if(changed("filters",state.filters)&&document.activeElement!==$("filter-words"))$("filter-words").value=state.filters.join(", ");
+    }else{
+      $("stage-invitation").hidden=!state.invited;
+      $("leave-stage").hidden=!state.onStage;
+      stage.sync(state.onStage);
+    }
+  }
+  function run(action) {
+    const execute=async()=>{
+      try {
+        const result=await action();
+        $("activity-status").textContent="";
+        if(result?.activity)render(result.activity);
+        return true;
+      } catch(error) {
+        $("activity-status").textContent=error.message;
+        return false;
+      }
+    };
+    queued=queued.then(execute,execute);
+    return queued;
+  }
+  const command=(name,payload={})=>run(()=>send(host?"host-action":"guest-action",{...payload,command:name}));
+  $("message-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(await command(event.submitter?.value||"chat",{text:$("message").value,name:$("display-name")?.value}))$("message").value="";
+  });
+  if(host){
+    $("filter-form").addEventListener("submit",event=>{event.preventDefault();void command("filter",{words:$("filter-words").value})});
+    $("poll-form").addEventListener("submit",event=>{
+      event.preventDefault();
+      void command("open-poll",{title:$("poll-title").value,type:$("poll-type").value,options:$("poll-options").value});
+    });
+    $("close-poll").addEventListener("click",()=>command("close-poll"));
+    $("offer-form").addEventListener("submit",event=>{
+      event.preventDefault();
+      void command("offer",{label:$("offer-label").value,url:$("offer-url").value});
+    });
+    $("hide-offer").addEventListener("click",()=>command("hide-offer"));
+    $("clear-board").addEventListener("click",()=>command("clear-board"));
+    $("end-spotlight").addEventListener("click",()=>run(()=>send("stage-end",{})));
+    const point=event=>{
+      const rect=canvas.getBoundingClientRect();
+      return [(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height].map(value=>+Math.max(0,Math.min(1,value)).toFixed(4));
+    };
+    canvas.addEventListener("pointerdown",event=>{
+      if(drawing)return;
+      canvas.setPointerCapture(event.pointerId);
+      drawing={color:$("board-color").value,points:[point(event)]};
+      paint();
+    });
+    canvas.addEventListener("pointermove",event=>{
+      if(!drawing)return;
+      drawing.points.push(point(event));
+      paint();
+    });
+    canvas.addEventListener("pointerup",event=>{
+      if(!drawing)return;
+      drawing.points.push(point(event));
+      const {color,points}=drawing;
+      const step=Math.max(1,Math.ceil(points.length/44));
+      drawing=null;
+      paint();
+      void command("stroke",{color,points:points.filter((_,i)=>i%step===0||i===points.length-1)});
+    });
+    canvas.addEventListener("pointercancel",()=>{drawing=null;paint()});
+  }else{
+    $("dismiss-announcement").addEventListener("click",()=>{$("live-announcement").hidden=true});
+    $("accept-stage").addEventListener("click",()=>run(stage.accept));
+    $("decline-stage").addEventListener("click",()=>run(stage.decline));
+    $("leave-stage").addEventListener("click",()=>run(stage.decline));
+  }
+  return { render };
+};
