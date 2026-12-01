@@ -38,6 +38,7 @@
     const camera = $("preview").querySelector('[data-source="camera"]');
     const screen = $("preview").querySelector('[data-source="screen_share"]');
     camera?.classList.toggle("camera-small", !!screen);
+    if(!host)$("preview").classList.toggle("attendee-camera-only",Boolean(camera&&!screen));
     $("empty").hidden = !!(camera || screen);
   }
 
@@ -577,6 +578,28 @@
       }
     });
 
+    let recordingCheckAt=0;
+    async function updateOfflineRecordingLink(){
+      const link=$("offline-watch-link");
+      if(!link||Date.now()<recordingCheckAt)return;
+      recordingCheckAt=Date.now()+30_000;
+      const api=new URL(`${supabaseUrl}/functions/v1/webinar-public`);
+      api.searchParams.set("id",webinarId);
+      try{
+        const response=await fetch(api,{signal:AbortSignal.timeout(5000)});
+        if(response.status===404){link.hidden=true;return;}
+        if(!response.ok)return;
+        const {webinar}=await response.json();
+        if(webinar?.id!==webinarId||!webinar.on_demand||!webinar.video_url){
+          link.hidden=true;
+          return;
+        }
+        link.href=`/webinar/${encodeURIComponent(webinarId)}`;
+        link.textContent=webinar.title.startsWith("PREP HUB")?"Watch the PREP HUB webinar":`Watch ${webinar.title}`;
+        link.hidden=false;
+      }catch{}
+    }
+
     function showOffline(offline) {
       const screen=$("live-offline"), player=$("attendee-player");
       // During rollout an older attendee page can still reference this script.
@@ -610,6 +633,7 @@
           disconnect();
           controls.render(null);
           showOffline(true);
+          void updateOfflineRecordingLink();
           if(inBroadcast){
             inBroadcast=false;
             watchId=crypto.randomUUID();
