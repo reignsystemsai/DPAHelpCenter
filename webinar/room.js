@@ -60,20 +60,11 @@
     el("session").textContent = "Hourly sessions · " + webinar.duration_minutes + " minutes · Times shown in your time zone";
     el("phone").required = webinar.phone_required;
   }
-  let watchId=crypto.randomUUID(), watchRequest=null, watchRecorded=false, watchEnded=false, watchRetryAt=0;
-  function recordWatch(){
-    if(watchRecorded||watchRequest||Date.now()<watchRetryAt)return;
-    const sentId=watchId;
-    watchRequest=post(endpoint("watch-session"),{webinar_id:webinar.id,watch_id:sentId,kind:"on_demand"},true)
-      .then(()=>{if(sentId===watchId)watchRecorded=true;})
-      .catch(()=>{watchRetryAt=Date.now()+3000;}).finally(()=>{watchRequest=null;});
-  }
+  let watchId=crypto.randomUUID(), watchEnded=false;
   function replayStarted(){
     if(!watchEnded)return;
     watchEnded=false;
     watchId=crypto.randomUUID();
-    watchRecorded=false;
-    watchRetryAt=0;
   }
   let instantPosition = 0;
   const shown = new Set();
@@ -82,10 +73,9 @@
     const completed = livePlayer instanceof HTMLVideoElement && livePlayer.ended && watched >= livePlayer.duration - 1;
     const seconds = completed ? webinar.duration_seconds : Math.floor(watched);
     const progress = {seconds,cta_id:ctaId,position:Math.floor(instantPosition)};
-    const report = token
-      ? post(endpoint("instant-progress"),{token,...progress},true)
-      : post(endpoint("recording-progress"),{webinar_id:webinar.id,watch_id:watchId,...progress},true,prepHubSessionToken());
-    void report.catch(() => undefined);
+    void post(endpoint("recording-progress"),{webinar_id:webinar.id,watch_id:watchId,token,...progress},true,token?"":prepHubSessionToken())
+      .catch(() => undefined);
+    if (token) void post(endpoint("instant-progress"),{token,...progress},true).catch(() => undefined);
   }
   function renderTimedButtons(position) {
     for (const item of webinar.timed_buttons || []) {
@@ -121,7 +111,6 @@
     if (webinar.on_demand) {
       instantPosition = mediaTime;
       renderTimedButtons(mediaTime);
-      if(watched>=1)recordWatch();
       return;
     }
     if (mediaTime >= webinar.cta_minute*60 || watched >= webinar.cta_minute*60) el("cta").classList.add("show");
@@ -213,18 +202,16 @@
       video.addEventListener("loadedmetadata",() => {if (elapsed < video.duration) video.currentTime=elapsed;},{once:true});
       video.addEventListener("seeking",() => {lastMediaTime=null;});
       video.addEventListener("timeupdate",() => {
-        if (webinar.on_demand) {
-          watched = 0;
-          for (let i=0;i<video.played.length;i++) watched += video.played.end(i)-video.played.start(i);
-          if(!video.paused&&!video.seeking&&watched>=1)recordWatch();
+        if (!video.paused&&!video.seeking) updateProgress(video.currentTime);
+        else if (webinar.on_demand) {
           instantPosition = video.currentTime;
           renderTimedButtons(instantPosition);
-        } else if (!video.paused) updateProgress(video.currentTime);
+        }
       });
       if (webinar.on_demand) {
-        video.addEventListener("playing",replayStarted);
-        video.addEventListener("ended", () => { if(watched>=1)recordWatch(); watchEnded=true; renderTimedButtons(webinar.duration_seconds); reportInstant(); });
-        video.addEventListener("pause", () => reportInstant());
+        video.addEventListener("playing", () => {lastMediaTime=null;replayStarted();});
+        video.addEventListener("ended", () => {renderTimedButtons(webinar.duration_seconds);reportInstant();watchEnded=true;watched=0;lastMediaTime=null;});
+        video.addEventListener("pause", () => {reportInstant();lastMediaTime=null;});
       }
       video.addEventListener("error",showPlaybackError);
       el("video").replaceChildren(video); livePlayer = video;

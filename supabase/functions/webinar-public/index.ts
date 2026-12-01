@@ -85,6 +85,7 @@ Deno.serve(async (request) => {
         p_user:user?.id ?? null,
         p_cta:clean(progress.cta_id,40)||null,
         p_position:Math.min(86400,Math.max(0,Math.floor(Number(progress.position)||0))),
+        p_token:typeof progress.token==="string"&&uuid.test(progress.token)?progress.token:null,
       });
       if (error) throw error;
       return json({ok:data},data ? 200 : 404);

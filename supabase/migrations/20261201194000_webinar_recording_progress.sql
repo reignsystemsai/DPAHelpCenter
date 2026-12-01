@@ -2,7 +2,7 @@ alter table public.webinar_watch_sessions
   add column if not exists recorded_clicks jsonb not null default '{}'::jsonb;
 
 create or replace function public.record_webinar_recording_progress(
-  p_webinar uuid, p_watch uuid, p_seconds integer, p_user uuid, p_cta text, p_position integer
+  p_webinar uuid, p_watch uuid, p_seconds integer, p_user uuid, p_cta text, p_position integer, p_token uuid
 ) returns boolean language plpgsql set search_path='' as $$
 declare
   webinar public.webinars%rowtype;
@@ -17,14 +17,20 @@ begin
     and (video_path is not null or video_url is not null);
   if not found then return false; end if;
 
-  select lead.id into viewer
-  from auth.users account
-  join public.prephub_leads lead on lower(lead.email)=lower(account.email)
-    and (lead.user_id is null or lead.user_id=account.id)
-  left join public.lead_operations op on op.lead_id=lead.id
-  where account.id=p_user and account.email_confirmed_at is not null
-    and op.archived_at is null and op.deleted_at is null and op.purging_at is null
-  order by lead.created_at desc,lead.id limit 1;
+  if p_token is not null then
+    select registration.lead_id into viewer from public.webinar_registrations registration
+    where registration.webinar_id=p_webinar and registration.access_token=p_token;
+    if not found then return false; end if;
+  else
+    select lead.id into viewer
+    from auth.users account
+    join public.prephub_leads lead on lower(lead.email)=lower(account.email)
+      and (lead.user_id is null or lead.user_id=account.id)
+    left join public.lead_operations op on op.lead_id=lead.id
+    where account.id=p_user and account.email_confirmed_at is not null
+      and op.archived_at is null and op.deleted_at is null and op.purging_at is null
+    order by lead.created_at desc,lead.id limit 1;
+  end if;
 
   duration := coalesce(webinar.duration_seconds,webinar.duration_minutes*60);
   seconds := least(duration,greatest(0,p_seconds));
@@ -47,9 +53,9 @@ begin
 end;
 $$;
 
-revoke all on function public.record_webinar_recording_progress(uuid,uuid,integer,uuid,text,integer)
+revoke all on function public.record_webinar_recording_progress(uuid,uuid,integer,uuid,text,integer,uuid)
 from public, anon, authenticated;
-grant execute on function public.record_webinar_recording_progress(uuid,uuid,integer,uuid,text,integer)
+grant execute on function public.record_webinar_recording_progress(uuid,uuid,integer,uuid,text,integer,uuid)
 to service_role;
 grant update on public.webinar_watch_sessions to service_role;
 
