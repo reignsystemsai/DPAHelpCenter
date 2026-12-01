@@ -562,12 +562,25 @@
       }
     });
 
+    function showOffline(offline) {
+      const screen=$("live-offline"), player=$("attendee-player");
+      // During rollout an older attendee page can still reference this script.
+      if(!screen||!player)return;
+      screen.hidden=!offline;
+      for(const id of ["state","title","status"])$(id).hidden=offline;
+      if(offline)player.hidden=true;
+    }
+
     async function poll() {
       try {
         const result = await request("status");
         lastStatusAt = performance.now();
         $("title").textContent = result.title;
         if (result.state === "live") {
+          showOffline(false);
+          if(!kit)throw Error("The video player could not load. Refresh the page to try again.");
+          const player=$("attendee-player");
+          if(player)player.hidden=false;
           if (session !== result.session || !room) await connect(result.session);
           controls.render(result.activity);
           setState("live", "Live");
@@ -576,6 +589,7 @@
         } else {
           disconnect();
           controls.render(null);
+          showOffline(true);
           const ended = result.state === "ended";
           setState(result.state, ended ? "Ended" : "Waiting");
           $("empty").textContent = ended ? "This broadcast has ended." : "Waiting for the host.";
@@ -583,6 +597,7 @@
         }
       } catch (error) {
         if ([400, 404].includes(error.status)) {
+          showOffline(false);
           disconnect();
           controls.render(null);
           setState("unavailable", "Unavailable");
@@ -592,9 +607,12 @@
         }
         if (performance.now() - Math.max(lastStatusAt, connectedAt || 0) > 75_000) {disconnect();controls.render(null)}
         if (!room) {
+          showOffline(false);
+          const player=$("attendee-player");
+          if(player)player.hidden=true;
           setState("connecting", "Reconnecting");
           $("empty").textContent = "Waiting to reconnect.";
-          setStatus("The room will retry automatically.");
+          setStatus(!kit ? "The video player could not load. Refresh the page to try again." : "The room will retry automatically.");
         }
       }
       if (!closed) setTimeout(poll, room ? 2_000 : 5_000);
@@ -609,7 +627,7 @@
     await poll();
   }
 
-  if (!kit) {
+  if (host && !kit) {
     setState("unavailable", "Unavailable");
     setStatus("The video player could not load. Refresh the page to try again.");
     return;
