@@ -201,6 +201,7 @@
     if (!room && token) throw Error("This webinar room link is invalid.");
     showLinks(response.settings);
     el("title").textContent = el("roomTitle").textContent = webinar.title;
+    window.PrepHubWebinarBrand?.apply(webinar.id, webinar.title, el("title"), el("roomTitle"));
     el("description").textContent = webinar.description;
     el("host").textContent = webinar.host_name;
     el("hostTitle").textContent = webinar.host_title;

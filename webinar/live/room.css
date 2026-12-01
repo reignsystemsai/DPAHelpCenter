@@ -58,3 +58,5 @@ body[data-role="host"] #whiteboard { touch-action:none; cursor:crosshair; }
 .live-offline { max-width:640px; margin:clamp(48px,12vh,112px) auto 0; padding:clamp(28px,6vw,54px) 20px; text-align:center; }
 .live-offline h1 { margin:0 0 24px; }
 .offline-watch-link { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:10px 20px; border-radius:9px; color:white; font-weight:700; text-decoration:none; }
+.prep-hub-wordmark { color:#081f5c; font-weight:850; white-space:nowrap; }
+.prep-hub-wordmark > span { color:#d22630; }
