@@ -847,14 +847,23 @@ app.innerHTML=`
 <div class="dpa-benefit"><span>&#10003;</span> Programs vary by lender and county</div>
 </div>
 
-<div class="dpa-note">Put your information here to get help.</div>
+<div class="dpa-question-kicker">DPA Help Center</div>
+<div class="dpa-question">Your contact information</div>
 <div class="dpa-fields">
 <input id="firstName" class="dpa-field" type="text" placeholder="First Name" oninput="dpaValidateLead()">
 <input id="lastName" class="dpa-field" type="text" placeholder="Last Name" oninput="dpaValidateLead()">
 <input id="email" class="dpa-field" type="email" placeholder="Email Address" oninput="dpaValidateLead()">
-<input id="phone" class="dpa-field" type="tel" placeholder="Phone Number" oninput="dpaValidateLead()">
+<input id="phone" class="dpa-field" type="tel" placeholder="Phone Number" aria-label="Phone Number" autocomplete="tel" oninput="dpaValidateLead()">
 </div>
-<div class="dpa-sms-consent" id="sms-consent"><input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()" aria-describedby="smsPolicyLinks"><label for="smsOptIn"><span id="voiceDisclosure" data-version="2026-11-05">I agree to be called.</span> <span id="smsDisclosure" data-version="2026-10-22">I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.</span> <span id="smsPolicyLinks">Read our <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a> and <a href="/sms-terms/" target="_blank" rel="noopener">SMS Terms</a>.</span></label></div>
+<div class="dpa-sms-consent" id="call-consent">
+<input id="voiceOptIn" type="checkbox" onchange="dpaValidateLead()">
+<label id="voiceDisclosure" data-version="2026-12-01" for="voiceOptIn">I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided.</label>
+</div>
+<div class="dpa-sms-consent" id="sms-consent">
+<input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()" aria-describedby="smsPolicyLinks">
+<div><label id="smsDisclosure" data-version="2026-12-01" for="smsOptIn">I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.</label>
+<span id="smsPolicyLinks"><a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a> | <a href="/sms-terms/" target="_blank" rel="noopener">SMS Terms</a></span></div>
+</div>
 <button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>YES, I WANT HELP</button>
 </div>
 
@@ -1225,8 +1234,8 @@ first_name:leadData.first_name||"",
 last_name:leadData.last_name||"",
 email:leadData.email||"",
 phone:(leadData.phone||"").replace(/\D/g,""),
-voice_consent:{requested:leadData.voice_call_requested===true,disclosure_version:"2026-11-05",capture_method:"optional_web_checkbox"},
-sms_consent:{opted_in:document.getElementById("smsOptIn")?.checked===true,disclosure_version:"2026-10-22",disclosure_text:document.getElementById("smsDisclosure")?.textContent||"",source_url:window.location.origin+window.location.pathname,client_submitted_at:new Date().toISOString()},
+voice_consent:{requested:document.getElementById("voiceOptIn")?.checked===true,disclosure_version:document.getElementById("voiceDisclosure").dataset.version,capture_method:"optional_web_checkbox"},
+sms_consent:{opted_in:document.getElementById("smsOptIn")?.checked===true,disclosure_version:document.getElementById("smsDisclosure").dataset.version,disclosure_text:document.getElementById("smsDisclosure")?.textContent||"",source_url:window.location.origin+window.location.pathname,client_submitted_at:new Date().toISOString()},
 readiness_score:Number(leadData.readiness_score)||0,
 credit_score:Number(leadData.credit_score)||0,
 household_income:Number(leadData.household_income)||0,
@@ -1592,7 +1601,7 @@ calculateScore();
 const destination=buildResultsUrl();
 
 qualificationSubmitted=true;
-leadData.voice_call_requested=document.getElementById("smsOptIn")?.checked===true;
+leadData.voice_call_requested=document.getElementById("voiceOptIn")?.checked===true;
 leadData.final_submitted=true;
 leadData.final_submitted_at=new Date().toISOString();
 leadData.submission_stage=leadData.readiness_score===100?"Submit Final - Qualification Qualified":"Submit Final - Redirected To Results Page";

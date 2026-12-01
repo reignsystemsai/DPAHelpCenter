@@ -66,46 +66,6 @@ const taskCatalog = {
   },
 } as const;
 
-const HELUX_BASE_URL = clean(
-  Deno.env.get("HELUX_BASE_URL") || "https://helux-os.onrender.com",
-  500,
-).replace(/\/+$/, "");
-
-async function forwardToHelux(payload: Record<string, unknown>) {
-  const apiKey = clean(Deno.env.get("HELUX_API_KEY"), 500);
-  if (!apiKey) {
-    console.error("HELUX forwarding skipped: HELUX_API_KEY is missing.");
-    return { ok: false, status: "not_configured" };
-  }
-
-  try {
-    const response = await fetch(`${HELUX_BASE_URL}/api/v1/leads`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-helux-key": apiKey,
-      },
-      body: JSON.stringify({...payload,call_controller:"prephub-auto-call"}),
-      signal: AbortSignal.timeout(8000),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      console.error("HELUX forwarding failed", response.status, result);
-      return { ok: false, status: `http_${response.status}` };
-    }
-    return {
-      ok: true,
-      status: result.duplicate ? "duplicate" : "submitted",
-      monday_prephub_sync: result.monday_prephub_sync?.status || null,
-      monday_dpa_sync: result.monday_dpa_sync?.status || null,
-      ai_outbound_call: result.ai_outbound_call?.status || null,
-    };
-  } catch (error) {
-    console.error("HELUX forwarding failed", error);
-    return { ok: false, status: "request_failed" };
-  }
-}
-
 function readyEmailHtml(firstName: string, loginUrl: string) {
   const safeFirstName = escapeHtml(firstName);
   const safeLoginUrl = escapeHtml(loginUrl);
@@ -604,37 +564,6 @@ Deno.serve(async (req: Request) => {
     // a browser navigation. The worker cron also picks up any pending request.
     let autoCall:any={status:'not_requested'};
     try{autoCall=await enqueueIntakeCall(supabase,lead.id);if(autoCall.job_id&&autoCall.status==='pending')EdgeRuntime.waitUntil(runIntakeCalls(supabase,autoCall.job_id).catch(error=>console.error('Intake call remains recorded for reconciliation',error.message)));}catch(error){console.error('Intake call enrollment unavailable',error instanceof Error?error.message:'Unknown');autoCall={status:'needs_review'};}
-    const syncHelux = async () => {
-    const helux = await forwardToHelux(payload);
-
-    await supabase.from("helux_cases").upsert({
-      lead_id: lead.id,
-      direction: "outbound",
-      qualification: score === 100 ? "qualified" : "unqualified",
-      ai_agent: "Daisy",
-      sequence_status: helux.ok ? "Calling" : "Ready",
-      priority: score === 100 ? "High" : "Normal",
-      max_attempts: 5,
-      consent: "Confirmed",
-      metadata: {
-        time_zone: clean(payload.time_zone || "America/New_York", 100),
-        source: clean(payload.source || "DPA Help Center", 200),
-        helux_status: helux.status,
-      },
-    }, { onConflict: "lead_id,direction,qualification" });
-
-    await supabase.from("integration_events").insert({
-      lead_id: lead.id,
-      integration: "helux_monday",
-      event_type: "lead_intake",
-      status: helux.ok ? "succeeded" : "failed",
-      request_payload: { lead_id: leadId, readiness_score: score, route: clean(payload.route, 250) },
-      response_payload: helux,
-      error_message: helux.ok ? "" : helux.status,
-      attempted_at: new Date().toISOString(),
-    });
-
-    };
     const sendResultsEmail = async () => {
     const redirectTo = `https://www.dpahelpcenter.com/prephub?lead=${encodeURIComponent(leadId)}`;
     const userData = {
@@ -697,7 +626,7 @@ Deno.serve(async (req: Request) => {
     };
     // Lead + call request are durable already. External systems must not keep
     // a buyer on the saving screen or delay the independent call worker.
-    EdgeRuntime.waitUntil(Promise.allSettled([syncHelux(), sendResultsEmail()]).then(results => {
+    EdgeRuntime.waitUntil(Promise.allSettled([sendResultsEmail()]).then(results => {
       for (const result of results) if (result.status === 'rejected') console.error('Intake background delivery failed', result.reason instanceof Error ? result.reason.message : 'Unknown');
     }));
     return json({ok:true,lead_id:leadId,email_sent:false,email_status:'queued',auto_call:autoCall},200,origin);
@@ -706,5 +635,3 @@ Deno.serve(async (req: Request) => {
     return json({ error: "We could not save your PrepHub plan. Please try again." }, 500, origin);
   }
 });
-
-
