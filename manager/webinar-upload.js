@@ -1,7 +1,7 @@
 window.uploadWebinarVideo = async function ({ supabaseUrl, token, path, file, onProgress }) {
   const type = ({mp4:"video/mp4",mov:"video/quicktime",webm:"video/webm"})[file.name.split(".").pop().toLowerCase()];
-  if (!type || file.size===0) throw Error("Select a nonempty MP4, MOV, or WebM file.");
-  if (file.size>1073741824) throw Error("The webinar upload limit is 1 GB.");
+  if (!type || file.size===0) throw new DOMException("Choose a nonempty MP4, MOV, or WebM file.", "InvalidWebinarVideo");
+  if (file.size>1073741824) throw new DOMException("Choose a video under 1 GB.", "InvalidWebinarVideo");
   const host = new URL(supabaseUrl).hostname.replace(".supabase.co",".storage.supabase.co");
   const endpoint = new URL("https://"+host+"/storage/v1/upload/resumable");
   const headers = { Authorization:"Bearer "+token, "Tus-Resumable":"1.0.0" };
@@ -17,10 +17,25 @@ window.uploadWebinarVideo = async function ({ supabaseUrl, token, path, file, on
   let offset=0, retries=0;
   while (offset<file.size) {
     const chunk = file.slice(offset,offset+6*1024*1024);
-    const response = await fetch(upload,{method:"PATCH",headers:{...headers,"Upload-Offset":String(offset),
-      "Content-Type":"application/offset+octet-stream"},body:chunk}).catch(()=>null);
+    const response = await new Promise(resolve=>{
+      const request=new XMLHttpRequest();
+      request.open("PATCH",upload);
+      for(const [name,value] of Object.entries({...headers,"Upload-Offset":String(offset),
+        "Content-Type":"application/offset+octet-stream"}))request.setRequestHeader(name,value);
+      request.upload.addEventListener("progress",event=>{
+        onProgress?.(Math.floor(100*(offset+event.loaded)/file.size));
+      });
+      request.addEventListener("load",()=>resolve({
+        ok:request.status>=200&&request.status<300,
+        status:request.status,
+        offset:request.getResponseHeader("Upload-Offset")
+      }));
+      request.addEventListener("error",()=>resolve(null));
+      request.addEventListener("abort",()=>resolve(null));
+      request.send(chunk);
+    });
     if (response?.ok) {
-      const next=Number(response.headers.get("Upload-Offset"));
+      const next=Number(response.offset);
       if (next!==offset+chunk.size) throw Error("Storage reported an unexpected upload size.");
       offset=next; retries=0; onProgress?.(Math.floor(100*offset/file.size));
     } else {
