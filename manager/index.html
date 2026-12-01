@@ -166,6 +166,14 @@
 #callScriptLibrary #callScriptStatus{font-size:11px;color:#68758f;margin:12px 0 16px}
 #callScriptLibrary .table-wrap{scrollbar-width:thin}
 </style><style>.prep-group .credit-group-title,.prep-group .credit-collapse,.prep-group .workflow-toggle,.prep-group .workflow-toggle.active{color:var(--group)}.prep-group .credit-grid-row.selected{box-shadow:inset 4px 0 var(--group)}.prep-group.collapsed>p{display:none}.prep-group .credit-group-title{grid-template-columns:210px max-content}.prep-group .credit-collapse{white-space:nowrap}</style><style>@media(min-width:761px){.sidebar .nav{gap:5px;max-height:calc(100vh - 270px);overflow-y:auto;align-content:start}.sidebar .nav-btn{padding:10px 14px;min-height:42px}}</style><style>#prepBoard{padding:16px;background:linear-gradient(135deg,#f6f8fc,#fff)}#prepBoard .prep-group{border:1px solid var(--line);border-radius:15px;margin-bottom:18px;box-shadow:0 4px 16px #081f5c08;overflow:hidden;background:#fff}.trash-actions{display:flex;gap:8px;padding:12px 0}.trash-check{margin-right:12px}</style><style>.trash-actions button{border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 12px;color:var(--navy);font:inherit;font-size:11px;font-weight:800;cursor:pointer}.trash-actions #trashEmpty,.trash-permanent{color:#c8102e}.trash-row{grid-template-columns:18px minmax(0,1fr) auto auto;gap:10px}.trash-check{margin:0;flex-shrink:0}.trash-actions{padding:12px 22px;margin:0}.trash-permanent{background:#fff0f2;border:1px solid #f2c7cf;color:#b22239}.trash-permanent:hover{background:#c8102e;color:#fff}.trash-copy{min-width:0}.trash-restore{flex-shrink:0}.trash-row button:disabled,.trash-actions button:disabled{opacity:.5;cursor:wait}</style><link rel="stylesheet" href="/manager/workflow-dashboard.css?v=20261105-worklist-stop-v3"><link rel="stylesheet" href="/manager/webinar-layout.css">
+<style>
+#webinarVideoPreview{width:min(820px,calc(100% - 32px));max-height:calc(100% - 32px);border:1px solid var(--line);border-radius:18px;padding:20px;color:var(--navy)}
+#webinarVideoPreview::backdrop{background:rgba(8,31,92,.65)}
+.webinar-video-preview-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.webinar-video-preview-head h2{font-size:clamp(18px,4vw,24px);margin:0;overflow-wrap:anywhere}
+#webinarVideoPreviewStatus:empty{display:none}
+#webinarVideoPlayer{width:100%;max-height:65vh;margin-top:16px;background:var(--navy);border-radius:10px}
+</style>
 </head>
 <body class="auth-pending">
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
@@ -315,7 +323,7 @@
             <div class="panel-head"><h3>Title and video</h3><span class="pill amber" id="webinarDraftPill">Draft</span></div>
             <div class="webinar-form">
               <div class="webinar-form-grid"><div class="webinar-field full"><label for="webinarTitle">Webinar title</label><input id="webinarTitle" value="First-Time Homebuyer Readiness Webinar"></div>
-<div class="webinar-field full"><label>Upload webinar video</label><div class="video-upload"><input id="webinarVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"><label class="video-upload-button" for="webinarVideoFile">Choose Video</label><div class="video-upload-copy"><strong id="webinarUploadStatus" role="status">No video selected</strong><span>MP4, WebM, or MOV.</span></div></div></div>
+<div class="webinar-field full"><label>Upload webinar video</label><div class="video-upload"><input id="webinarVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"><label class="video-upload-button" for="webinarVideoFile">Choose Video</label><div class="video-upload-copy"><strong id="webinarUploadStatus" role="status">No video selected</strong><span>MP4, WebM, or MOV.</span></div><button class="secondary" id="previewWebinarVideo" type="button" hidden>Preview video</button></div></div>
 <div class="webinar-field full"><label for="webinarVideo">Or use a webinar video URL</label><div class="video-url-row"><input id="webinarVideo" type="url" placeholder="Paste the hosted webinar video link"><button class="primary" id="submitWebinarVideo" type="button">ADD VIDEO</button></div><small>YouTube, Vimeo, or a direct hosted-video URL.</small></div></div>
             </div>
           </section>
@@ -429,6 +437,14 @@
           <section class="panel"><div class="panel-head"><div><h3 id="heluxBoardTitle">Helux Workforce - Outbound (Q)</h3><small>Five call-control groups, 24 fields, and no subitems.</small></div></div><div class="helux-board" id="heluxBoard"></div></section>
         </section>
       </div>
+      <dialog id="webinarVideoPreview" class="webinar-video-preview" aria-labelledby="webinarVideoPreviewTitle">
+        <div class="webinar-video-preview-head">
+          <h2 id="webinarVideoPreviewTitle">Video preview</h2>
+          <form method="dialog"><button type="submit" class="secondary">Close</button></form>
+        </div>
+        <p id="webinarVideoPreviewStatus" role="status"></p>
+        <video id="webinarVideoPlayer" controls playsinline preload="metadata" hidden></video>
+      </dialog>
     </main>
   </div>
 
@@ -1070,6 +1086,40 @@
     function mapDatabaseWebinar(row){const settings=row.settings||{};return {id:row.id,title:row.title,status:row.status,mode:row.mode,frequency:row.frequency,alwaysOn:row.always_on,startMinute:String(row.start_minute),timezone:row.timezone,duration:`${row.duration_minutes} minutes`,capacity:row.capacity||"",host:row.host_name,hostTitle:row.host_title,avatar:"",avatarName:row.avatar_path?.split("/").pop()||"",avatarPath:row.avatar_path||"",videoPath:row.video_path||"",videoUrl:row.video_url||"",path:row.registration_path,replay:row.replay_hours?`Available for ${row.replay_hours} hours`:"No replay",description:row.description,ctaMinute:`${row.cta_minute} minutes`,ctaText:row.cta_text,ctaUrl:row.cta_url,redirect:row.redirect_url,countdown:settings.countdown!==false,lateJoin:settings.lateJoin!==false,chat:settings.chat!==false,captions:settings.captions!==false,phoneRequired:Boolean(settings.phoneRequired),sourceTracking:settings.sourceTracking!==false,registrations:Number(settings.registrations)||0,attendance:Number(settings.attendance)||0}}
     function webinarPayload(webinar){return {id:webinar.id,title:webinar.title,status:webinar.status,mode:webinar.mode,frequency:webinar.frequency,always_on:webinar.alwaysOn,start_minute:Number(webinar.startMinute)||0,timezone:webinar.timezone,duration_minutes:Number.parseInt(webinar.duration,10)||30,capacity:webinar.capacity?Number(webinar.capacity):null,host_name:webinar.host,host_title:webinar.hostTitle,avatar_path:webinar.avatarPath||null,video_path:webinar.videoPath||null,video_url:webinar.videoUrl||null,registration_path:webinar.path,replay_hours:webinar.replay.includes("No replay")?0:Number.parseInt(webinar.replay,10)||24,description:webinar.description,cta_minute:Number.parseInt(webinar.ctaMinute,10)||15,cta_text:webinar.ctaText,cta_url:webinar.ctaUrl,redirect_url:webinar.redirect||"",settings:{countdown:webinar.countdown,lateJoin:webinar.lateJoin,chat:webinar.chat,captions:webinar.captions,phoneRequired:webinar.phoneRequired,sourceTracking:webinar.sourceTracking,registrations:webinar.registrations||0,attendance:webinar.attendance||0},created_by:managerSession?.user?.id||null}}
     async function persistWebinars(){if(!managerSession)return;const webinar=activeWebinar();const {error}=await supabaseClient.from("webinars").upsert(webinarPayload(webinar));if(error){showToast(`Webinar was not saved: ${error.message}`);throw error}}
+    const webinarVideoPreview=document.getElementById("webinarVideoPreview");
+    const webinarVideoPlayer=document.getElementById("webinarVideoPlayer");
+    const webinarVideoPreviewStatus=document.getElementById("webinarVideoPreviewStatus");
+    let previewRequest=0;
+    async function openWebinarVideoPreview(){
+      const {title,videoPath}=activeWebinar();
+      if(!videoPath||webinarVideoPreview.open)return;
+      const request=++previewRequest;
+      document.getElementById("webinarVideoPreviewTitle").textContent=title;
+      webinarVideoPreviewStatus.textContent="Opening video…";
+      webinarVideoPreview.showModal();
+      try{
+        const {data,error}=await supabaseClient.storage.from("webinar-videos").createSignedUrl(videoPath,900);
+        if(!webinarVideoPreview.open||request!==previewRequest)return;
+        if(error||!data?.signedUrl)throw Error("No playable video");
+        webinarVideoPlayer.src=data.signedUrl;
+        webinarVideoPlayer.hidden=false;
+        webinarVideoPreviewStatus.textContent="";
+        await webinarVideoPlayer.play().catch(()=>{});
+      }catch{
+        if(webinarVideoPreview.open&&request===previewRequest)webinarVideoPreviewStatus.textContent="The preview couldn’t load. Close it and try again.";
+      }
+    }
+    webinarVideoPlayer.addEventListener("error",()=>{
+      if(webinarVideoPreview.open)webinarVideoPreviewStatus.textContent="The video couldn’t play in this browser.";
+    });
+    webinarVideoPreview.addEventListener("close",()=>{
+      previewRequest++;
+      webinarVideoPlayer.pause();
+      webinarVideoPlayer.removeAttribute("src");
+      webinarVideoPlayer.hidden=true;
+      webinarVideoPlayer.load();
+    });
+    document.getElementById("previewWebinarVideo").addEventListener("click",openWebinarVideoPreview);
     const webinarUploadStates=new Map();
     function renderWebinarUploadStatus(){
       const webinar=activeWebinar(),state=webinarUploadStates.get(webinar.id);
@@ -1079,6 +1129,7 @@
       const status=document.getElementById("webinarUploadStatus");
       if(status.textContent!==message)status.textContent=message;
       document.getElementById("webinarVideoFile").disabled=uploading;
+      document.getElementById("previewWebinarVideo").hidden=!webinar.videoPath||uploading;
       document.getElementById("submitWebinarVideo").disabled=uploading;
     }
     async function uploadWebinarFile(file){
