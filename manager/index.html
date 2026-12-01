@@ -345,10 +345,11 @@
 <div class="webinar-share"><label for="webinarShareUrl" id="webinarWatchLinkLabel">On-demand link</label><div class="webinar-share-row"><input id="webinarShareUrl" type="url" readonly><button class="secondary" id="copyWebinarLink" type="button">Copy watch link</button><button class="primary" id="openWebinarLink" type="button">Open watch page</button></div><small id="webinarWatchAvailability"></small></div>
 <div class="webinar-share"><label for="webinarLiveShareUrl">Live Room attendee link</label><div class="webinar-share-row"><input id="webinarLiveShareUrl" type="url" readonly placeholder="Loading this webinar’s attendee link"><button class="secondary" id="copyWebinarLiveLink" type="button" disabled>Copy Live Room link</button></div><small id="webinarLiveAvailability" role="status">This permanent link is only for this webinar’s live audience.</small></div>
 <div class="webinar-field full"><label for="webinarDescription">Registration-page message</label><textarea id="webinarDescription">Learn how to prepare your credit, documents, debt-to-income, and next steps before applying for a home loan.</textarea></div></div></div></details>
-          <details class="panel manager-settings-group"><summary>Personal watch link</summary>
+          <details class="panel manager-settings-group"><summary>Personal attendee links</summary>
             <div class="manager-settings-content">
               <div class="webinar-field"><label for="webinarWatchLead">PrepHub lead</label><select id="webinarWatchLead"></select></div>
-              <div class="manager-action-row"><button type="button" class="secondary" id="copyWebinarWatchLink">Copy personal link</button></div>
+              <div class="manager-action-row"><button type="button" class="secondary" id="copyWebinarWatchLink">Copy personal watch link</button><button type="button" class="secondary" id="copyWebinarPersonalLiveLink">Copy personal Live Room link</button></div>
+              <p>Use a personal link when you want activity tied to this lead.</p>
               <p id="webinarWatchLinkStatus" role="status"></p>
             </div>
           </details>
@@ -418,7 +419,7 @@
             <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-top"><span class="stat-label">Live joins</span></div><div class="stat-value" id="webinarLiveWatchMetric">—</div><div class="stat-sub">Live Room visits that received the broadcast</div></article>
           </div>
           <section class="panel" style="margin-top:15px">
-            <div class="panel-head"><div><h3>Lead watch activity</h3></div><button type="button" class="secondary" id="refreshWebinarActivity">Refresh</button></div>
+            <div class="panel-head"><div><h3>Lead follow-up</h3><small id="webinarOfferTotal">Live offer clicks across all viewers: —</small></div><button type="button" class="secondary" id="refreshWebinarActivity">Refresh</button></div>
             <div id="webinarLeadAnalytics" class="table-wrap"></div>
           </section>
         </section>
@@ -1115,6 +1116,21 @@
     });
     function activeWebinar(){return webinars.find(webinar=>webinar.id===activeWebinarId)||webinars[0]}
     const webinarLiveLinks=new Map();
+    function getWebinarLiveLink(webinar){
+      let link=webinarLiveLinks.get(webinar.id);
+      if(!link){
+        link=supabaseClient.functions.invoke("webinar-live",{body:{action:"setup",webinarId:webinar.id}})
+          .then(({data,error})=>{
+            if(error||!data?.invite)throw Error("Unavailable");
+            const url=new URL("/webinar/live/","https://www.dpahelpcenter.com");
+            url.searchParams.set("id",webinar.id);
+            url.hash=new URLSearchParams({invite:data.invite}).toString();
+            return url.href;
+          }).catch(error=>{webinarLiveLinks.delete(webinar.id);throw error;});
+        webinarLiveLinks.set(webinar.id,link);
+      }
+      return link;
+    }
     async function syncWebinarShareLinks(webinar){
       const instant=webinar.mode==="Watch now / on-demand";
       document.getElementById("webinarShareUrl").value=webinarPublicUrl(webinar);
@@ -1132,27 +1148,14 @@
         status.textContent="This permanent link is only for this webinar’s live audience.";
       }
       if(!input.closest("details").open||!managerSession)return;
-      let link=webinarLiveLinks.get(webinar.id);
-      if(!link){
-        link=supabaseClient.functions.invoke("webinar-live",{body:{action:"setup",webinarId:webinar.id}})
-          .then(({data,error})=>{
-            if(error||!data?.invite)throw Error("Unavailable");
-            const url=new URL("/webinar/live/","https://www.dpahelpcenter.com");
-            url.searchParams.set("id",webinar.id);
-            url.hash=new URLSearchParams({invite:data.invite}).toString();
-            return url.href;
-          });
-        webinarLiveLinks.set(webinar.id,link);
-      }
       try{
-        const url=await link;
+        const url=await getWebinarLiveLink(webinar);
         if(input.dataset.webinar!==webinar.id)return;
         input.value=url;
         copy.disabled=false;
         if(status.textContent==="Couldn’t load the Live Room link. Try reopening this section.")
           status.textContent="This permanent link is only for this webinar’s live audience.";
       }catch{
-        webinarLiveLinks.delete(webinar.id);
         if(input.dataset.webinar===webinar.id)status.textContent="Couldn’t load the Live Room link. Try reopening this section.";
       }
     }
@@ -1404,25 +1407,34 @@
     document.getElementById("copyWebinarLink").addEventListener("click",async()=>{await navigator.clipboard.writeText(webinarPublicUrl(activeWebinar()));showToast("Webinar watch link copied.")});
     document.getElementById("openWebinarLink").addEventListener("click",()=>window.open(location.hostname.includes("onrender.com")?webinarPreviewUrl(activeWebinar()):webinarPublicUrl(activeWebinar()),"_blank","noopener"));
     function webinarActivityTable(rows,forLead=false){
-      return rows.length?`<table><thead><tr><th>${forLead?"Webinar":"Lead"}</th><th>Watched</th><th>Buttons clicked</th><th>PrepHub sign-in afterward</th></tr></thead><tbody>${rows.map(row=>{
-        const clicks=Object.entries(row.clicks||{}).map(([key,item])=>safeText(item?.label||key)).join(", ");
+      return rows.length?`<table><thead><tr><th>${forLead?"Webinar":"Lead"}</th><th>Recording watched</th><th>Live joins and time</th><th>Recording buttons</th><th>Live offers clicked</th><th>PREPHUB sign-in after watching</th></tr></thead><tbody>${rows.map(row=>{
         const name=forLead?row.title:prepCustomers.find(lead=>lead.dbId===row.lead_id)?.name||row.first_name;
-        return `<tr><td>${safeText(name)}</td><td>${Number(row.watched_percent)}%</td><td>${clicks||"—"}</td><td>${row.prephub_login_at?safeText(dateTime(row.prephub_login_at)):"—"}</td></tr>`;
-      }).join("")}</tbody></table>`:"<p>No webinar activity recorded.</p>";
+        const seconds=Number(row.live_seconds)||0;
+        const duration=seconds?`${Math.floor(seconds/60)}m ${seconds%60}s`:"—";
+        const live=Number(row.live_joins)?`${Number(row.live_joins)} · ${duration}`:"—";
+        const offers=Number(row.live_clicks)?`${Number(row.live_clicks)} · ${safeText((row.live_buttons||[]).join(", "))}`:"—";
+        return `<tr><td>${safeText(name)}</td><td>${row.watched_percent==null?"—":`${Number(row.watched_percent)}%`}</td><td>${live}</td><td>${safeText((row.recorded_buttons||[]).join(", "))||"—"}</td><td>${offers}</td><td>${row.prephub_login_at?safeText(dateTime(row.prephub_login_at)):"—"}</td></tr>`;
+      }).join("")}</tbody></table>`:"<p>No identified watch activity yet.</p>";
     }
     async function loadWebinarActivity(target,params,forLead=false){
+      const request=crypto.randomUUID();
+      target.dataset.request=request;
       target.textContent="Loading watch activity…";
-      const {data,error}=await supabaseClient.rpc("webinar_lead_activity",params);
+      const {data,error}=await supabaseClient.rpc("webinar_lead_follow_up",params);
+      if(target.dataset.request!==request)return;
       target.innerHTML=error?"<p>Watch activity couldn’t load. Try again.</p>":webinarActivityTable(data||[],forLead);
     }
     async function refreshWebinarAnalytics(){
       const webinarId=activeWebinar().id;
-      const [totals]=await Promise.all([
+      const [totals,clicks]=await Promise.all([
         supabaseClient.rpc("webinar_watch_totals"),
+        supabaseClient.rpc("webinar_live_offer_total",{p_webinar:webinarId}),
         loadWebinarActivity(document.getElementById("webinarLeadAnalytics"),{p_webinar:webinarId})
       ]);
       applyWebinarWatchTotals(totals);
       renderWebinarWatchMetrics(activeWebinar());
+      if(activeWebinar().id===webinarId)document.getElementById("webinarOfferTotal").textContent=
+        "Live offer clicks across all viewers: "+(clicks.error?"—":Number(clicks.data||0));
       renderWebinarLibrary();
     }
     document.getElementById("refreshWebinarActivity").addEventListener("click",refreshWebinarAnalytics);
@@ -1444,6 +1456,23 @@
         await navigator.clipboard.writeText(link.href);
         status.textContent="Personal watch link copied.";
       }catch{status.textContent="The personal link couldn’t be copied. Try again."}
+    });
+    document.getElementById("copyWebinarPersonalLiveLink").addEventListener("click",async()=>{
+      const webinar=activeWebinar(),lead=document.getElementById("webinarWatchLead").value;
+      const status=document.getElementById("webinarWatchLinkStatus");
+      if(!lead){status.textContent="Choose a PrepHub lead.";return}
+      try{
+        const [{data,error},liveUrl]=await Promise.all([
+          supabaseClient.rpc("issue_webinar_live_link",{p_webinar:webinar.id,p_lead:lead}),
+          getWebinarLiveLink(webinar)
+        ]);
+        if(error||!data)throw Error("Unavailable");
+        const link=new URL(liveUrl),fragment=new URLSearchParams(link.hash.slice(1));
+        fragment.set("personal",data);
+        link.hash=fragment.toString();
+        await navigator.clipboard.writeText(link.href);
+        status.textContent="Personal Live Room link copied.";
+      }catch{status.textContent="The personal Live Room link couldn’t be copied. Try again."}
     });
     const webinarSectionButtons=document.querySelectorAll("[data-webinar-pane]");
     webinarSectionButtons.forEach(button=>button.addEventListener("click",()=>{

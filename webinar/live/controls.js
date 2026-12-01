@@ -1,4 +1,4 @@
-window.createLiveWebinarControls = function ({ host, send, stage, getName, setName }) {
+window.createLiveWebinarControls = function ({ host, send, stage, getName, setName, onOfferClick }) {
   const $ = id => document.getElementById(id);
   const create = (tag,text) => {
     const node=document.createElement(tag);
@@ -185,6 +185,9 @@ window.createLiveWebinarControls = function ({ host, send, stage, getName, setNa
       setName(name);
       $("chat-name-dialog").close();
       void sendMessage();
+    });
+    $("offer-button").addEventListener("click",()=>{
+      if(state?.offer?.id)onOfferClick?.(state.offer.id);
     });
     $("dismiss-offer").addEventListener("click",()=>{$("offer-popup").hidden=true});
   }
