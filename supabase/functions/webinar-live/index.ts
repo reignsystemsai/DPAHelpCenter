@@ -1,11 +1,15 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { AccessToken, RoomServiceClient, TrackSource } from "npm:livekit-server-sdk@2.20.1";
 
+import { clean, emptyActivity, InvalidAction, publicActivity, updateActivity } from "./interaction.ts";
+
+declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
+
 const origins = new Set(["https://www.dpahelpcenter.com", "https://dpahelpcenter.com"]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const attendeeActions = new Set(["status", "join"]);
-const hostActions = new Set(["setup", "start", "go-live", "heartbeat", "end"]);
-const fields = "invite_key,session_id,host_id,state,lease_until";
+const attendeeActions = new Set(["status", "join", "guest-action", "stage-answer"]);
+const hostActions = new Set(["setup", "start", "go-live", "heartbeat", "end", "host-status", "host-action", "stage-invite", "stage-end", "transfer-prepare", "transfer-commit"]);
+const fields = "invite_key,session_id,host_id,state,lease_until,activity,activity_version,next_session_id";
 const leaseDeadline = () => new Date(Date.now() + 75_000).toISOString();
 const service = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -19,13 +23,13 @@ function streamingService() {
   return { url, key, secret, rooms: new RoomServiceClient(url.replace(/^wss:/, "https:"), key, secret) };
 }
 
-async function roomToken(provider: NonNullable<ReturnType<typeof streamingService>>, room: string, identity: string, host: boolean) {
-  const token = new AccessToken(provider.key, provider.secret, { identity, ttl: "2m" });
+async function roomToken(provider: NonNullable<ReturnType<typeof streamingService>>, room: string, identity: string, host: boolean, name?: string) {
+  const token = new AccessToken(provider.key, provider.secret, { identity, name, ttl: "2m" });
   token.addGrant({
     room,
     roomJoin: true,
     canPublish: host,
-    canSubscribe: !host,
+    canSubscribe: true,
     canPublishData: false,
     ...(host ? { canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO] } : {}),
   });
@@ -89,6 +93,19 @@ Deno.serve(async (request) => {
     const { data: room, error: loadError } = await lookup.maybeSingle();
     if (loadError) throw loadError;
     if (!room) return fail("This room is unavailable.", 404);
+    const guest = typeof body.guest === "string" && uuid.test(body.guest) ? body.guest : "";
+    // A participant's public LiveKit identity must not reveal their action credential.
+    const guestHash = guest ? new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(`${webinarId}:${guest}`))) : null;
+    const identity = ownerId || (guestHash ? "viewer-"+Array.from(guestHash,x=>x.toString(16).padStart(2,"0")).join("").slice(0,40) : "");
+    const activity = { ...emptyActivity(), ...room.activity };
+    const payload = body.payload && typeof body.payload === "object" ? body.payload : {};
+    const saveActivity = async () => {
+      const { data, error } = await rooms().update({ activity, activity_version:room.activity_version+1 })
+        .eq("webinar_id",webinarId).eq("session_id",room.session_id).eq("state","live").eq("activity_version",room.activity_version)
+        .gt("lease_until",new Date().toISOString()).select("activity_version").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new InvalidAction("Room changed. Try again.",409);
+    };
     const liveLease = Date.parse(room.lease_until) > Date.now();
     const roomName = `dpa-${room.session_id}`;
 
@@ -100,13 +117,54 @@ Deno.serve(async (request) => {
           .eq("id", webinarId).maybeSingle();
         if (error) throw error;
         if (!webinar || webinar.status === "archived") return fail("This webinar is unavailable.", 404);
-        return send({ title: webinar.title, state, session: state === "live" ? room.session_id : null });
+        return send({ title: webinar.title, state, session: state === "live" ? room.session_id : null,
+          activity: state === "live" ? publicActivity(activity,identity,false) : null });
       }
       if (state !== "live" || !provider) return fail("The broadcast is waiting for the host.", 409);
+      if ((action === "guest-action" || action === "stage-answer") && (!identity || session!==room.session_id))
+        return fail("This room has changed.",409);
+      if (action === "guest-action") {
+        await provider.rooms.getParticipant(roomName,identity);
+        updateActivity(activity,clean(body.command,40),payload,identity,false);
+        await saveActivity();
+        return send({ activity:publicActivity(activity,identity,false) });
+      }
+      if (action === "stage-answer") {
+        if (activity.spotlight?.identity !== identity || activity.blocked.includes(identity)) return fail("That invitation is no longer active.",409);
+        const accepted = payload.accept === true;
+        const revoke = () => provider.rooms.updateParticipant(roomName,identity,{
+          permission:{canSubscribe:true,canPublish:false,canPublishData:false},
+        }).catch(()=>{});
+        if (!accepted) await revoke();
+        activity.spotlight = accepted ? { identity, accepted:true } : null;
+        await saveActivity();
+        if (accepted) {
+          try{
+            await provider.rooms.updateParticipant(roomName,identity,{permission:{
+              canSubscribe:true,canPublish:true,canPublishData:false,
+              canPublishSources:[TrackSource.CAMERA,TrackSource.MICROPHONE],
+            }});
+            const {data: active,error}=await rooms().select("activity,session_id,state").eq("webinar_id",webinarId).single();
+            if(error || active.session_id!==session || active.state!=="live" ||
+               active.activity?.spotlight?.identity!==identity || !active.activity.spotlight.accepted) {
+              throw new InvalidAction("That invitation is no longer active.",409);
+            }
+          }catch(error){
+            await revoke();
+            const {data:latest}=await rooms().select("activity,activity_version").eq("webinar_id",webinarId).eq("session_id",session).maybeSingle();
+            if(latest?.activity?.spotlight?.identity===identity && latest.activity.spotlight.accepted){
+              await rooms().update({activity:{...latest.activity,spotlight:null},activity_version:latest.activity_version+1})
+                .eq("webinar_id",webinarId).eq("session_id",session).eq("activity_version",latest.activity_version);
+            }
+            throw error;
+          }
+        }
+        return send({ activity:publicActivity(activity,identity,false) });
+      }
       const { data: webinar, error } = await service.from("webinars").select("status").eq("id", webinarId).maybeSingle();
       if (error) throw error;
       if (!webinar || webinar.status === "archived") return fail("This webinar is unavailable.", 404);
-      return send({ ...await roomToken(provider, roomName, `viewer-${crypto.randomUUID()}`, false), session: room.session_id });
+      return send({ ...await roomToken(provider,roomName,identity || `viewer-${crypto.randomUUID()}`,false,clean(body.name,35)||"Attendee"), session:room.session_id });
     }
 
     if (action === "end") {
@@ -128,7 +186,7 @@ Deno.serve(async (request) => {
       const nextSession = crypto.randomUUID();
       const credentials = await roomToken(provider, `dpa-${nextSession}`, ownerId, true);
       const { data, error } = await rooms().update({
-        state: "starting", session_id: nextSession, host_id: ownerId, lease_until: leaseDeadline(),
+        state: "starting", session_id: nextSession, host_id: ownerId, lease_until: leaseDeadline(), activity:emptyActivity(), activity_version:0, next_session_id:null,
       }).eq("webinar_id", webinarId).lte("lease_until", new Date().toISOString()).select("session_id").maybeSingle();
       if (error) throw error;
       if (!data) return fail("A host is already setting up or broadcasting this webinar.", 409);
@@ -138,6 +196,57 @@ Deno.serve(async (request) => {
 
     if (!liveLease || room.session_id !== session || room.host_id !== ownerId) {
       return fail("This host session has ended.", 409);
+    }
+    if (room.state !== "live" && !["go-live","heartbeat"].includes(action)) return fail("Go live to use this control.",409);
+    if (action==="host-status") {
+      const participants = await provider.rooms.listParticipants(roomName);
+      return send({ activity:publicActivity(activity,ownerId,true),
+        microphone:participants.some(p=>p.identity===ownerId && p.tracks.some(t=>t.source===TrackSource.MICROPHONE&&!t.muted)),
+        attendees:participants.filter(p=>p.identity.startsWith("viewer-")).map(p=>({ identity:p.identity, name:p.name || "Attendee" })) });
+    }
+    if (action==="host-action") {
+      updateActivity(activity,clean(body.command,40),payload,ownerId,true);
+      await saveActivity();
+      return send({ activity:publicActivity(activity,ownerId,true) });
+    }
+    if (action==="stage-invite" || action==="stage-end") {
+      const previous = activity.spotlight;
+      if (action==="stage-invite") {
+        const target = clean(payload.identity,60);
+        if (!/^viewer-[0-9a-f]{40}$/.test(target) || activity.blocked.includes(target)) return fail("Choose a connected attendee.",400);
+        await provider.rooms.getParticipant(roomName,target);
+        if (previous) return fail("End the current invitation first.",409);
+        activity.spotlight={identity:target,accepted:false};
+        await saveActivity();
+      } else if (previous) {
+        activity.spotlight=null;
+        await provider.rooms.updateParticipant(roomName,previous.identity,{permission:{canSubscribe:true,canPublish:false,canPublishData:false}})
+          .catch(async()=>{ await provider.rooms.removeParticipant(roomName,previous.identity).catch(()=>{}); });
+        await saveActivity();
+      }
+      return send({ activity:publicActivity(activity,ownerId,true) });
+    }
+    if (action==="transfer-prepare") {
+      const target = crypto.randomUUID();
+      const {data,error}=await rooms().update({next_session_id:target}).eq("webinar_id",webinarId)
+        .eq("session_id",session).eq("state","live").select("next_session_id").maybeSingle();
+      if (error) throw error;
+      if (!data) return fail("The room changed.",409);
+      return send({ ...await roomToken(provider,`dpa-${target}`,ownerId,true), session:target });
+    }
+    if (action==="transfer-commit") {
+      const target=clean(payload.target,36);
+      if (!target || target!==room.next_session_id) return fail("That transfer expired.",409);
+      const participant=await provider.rooms.getParticipant(`dpa-${target}`,ownerId);
+      if (!participant.tracks.some(track=>!track.muted)) return fail("The fallback room is not ready.",409);
+      activity.spotlight=null;
+      const patch={session_id:target,next_session_id:null,activity,activity_version:room.activity_version+1,lease_until:leaseDeadline()};
+      const {data,error}=await rooms().update(patch).eq("webinar_id",webinarId).eq("session_id",session)
+        .eq("next_session_id",target).eq("state","live").eq("activity_version",room.activity_version).select("session_id").maybeSingle();
+      if (error) throw error;
+      if (!data) return fail("The room changed. Try again.",409);
+      EdgeRuntime.waitUntil(provider.rooms.deleteRoom(roomName).catch(()=>{}));
+      return send({session:target});
     }
     if (action === "go-live") {
       const participant = await provider.rooms.getParticipant(roomName, ownerId);
@@ -152,7 +261,8 @@ Deno.serve(async (request) => {
     if (error) throw error;
     if (!data) return fail("This host session has ended.", 409);
     return send(data);
-  } catch {
+  } catch (error) {
+    if (error instanceof InvalidAction) return fail(error.message,error.status);
     return fail("The live room could not complete that request. Try again.", 502);
   }
 });
