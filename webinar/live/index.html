@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Live webinar | DPA Help Center</title>
+  <link rel="stylesheet" href="/webinar/live/room.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js" integrity="sha384-mgnUpkmaZcOb1YpuYfvc9oPtGiRL7gqnGGzj6BUPIv1Sd4MuYXyl0CJ0hYjGUg0z" crossorigin="anonymous"></script>
+
+  <script defer src="/webinar/live/room.js"></script>
+</head>
+<body data-role="attendee">
+  <header><div><strong>DPA Help Center</strong></div></header>
+  <main>
+    <span id="state" class="state">Connecting</span>
+    <h1 id="title">Live webinar</h1>
+    <p id="status" class="status" role="status">Opening the room…</p>
+    <section class="panel" aria-label="Webinar player">
+      <div class="preview" id="preview"><p id="empty">Waiting for the host.</p></div>
+      <div class="controls"><button type="button" id="audio" class="primary" hidden>Turn on sound</button></div>
+    </section>
+  </main>
+</body>
+</html>
