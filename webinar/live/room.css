@@ -82,3 +82,5 @@ body[data-role="host"] #whiteboard { touch-action:none; cursor:crosshair; }
 #attendee-player .preview.attendee-camera-only:is(:fullscreen,.expanded-view) > video[data-source="camera"] {
   height:100%; object-fit:contain;
 }
+
+.offline-watch-link.prep-hub-watch-link { display:inline-block; background:white; border:2px solid #d22630; color:#081f5c; }

@@ -647,7 +647,8 @@
           return;
         }
         link.href=`/webinar/${encodeURIComponent(webinarId)}`;
-        link.textContent=webinar.title.startsWith("PREP HUB")?"Watch the PREP HUB webinar":`Watch ${webinar.title}`;
+        if(!window.PrepHubWebinarBrand?.applyWatchLink(webinarId,link))
+          link.textContent=`Watch ${webinar.title}`;
         link.hidden=false;
       }catch{}
     }
