@@ -35,8 +35,9 @@ window.createLiveWebinarControls = function ({ host, send, stage, getName, setNa
     state=next;
     if(people)attendees=people;
     $("interactions").hidden=false;
-    if(!$("messages").contains(document.activeElement)&&changed("messages",state.messages)){
-      const pane=$("messages");
+    const pane=$("messages"), active=document.activeElement;
+    const editingAnswer=pane.contains(active)&&active.matches("input,textarea")&&active.value;
+    if(!editingAnswer&&changed("messages",state.messages)){
       pane.replaceChildren(...state.messages.map(item=>{
         const row=create("li");
         row.append(create("strong",item.type==="question"?item.name+" asked":item.name),document.createTextNode(" "+item.text));
@@ -50,7 +51,13 @@ window.createLiveWebinarControls = function ({ host, send, stage, getName, setNa
           const submit=create("button","Answer");
           submit.type="submit";
           form.append(input,submit,button("Dismiss",()=>command("dismiss-question",{id:item.id})));
-          form.addEventListener("submit",event=>{event.preventDefault();void command("answer-question",{id:item.id,answer:input.value})});
+          form.addEventListener("submit",async event=>{
+            event.preventDefault();
+            if(await command("answer-question",{id:item.id,answer:input.value})){
+              input.value="";
+              if(state)render(state);
+            }
+          });
           row.append(form);
         }
         if(host&&item.dismissed)row.append(create("small"," Dismissed"));
