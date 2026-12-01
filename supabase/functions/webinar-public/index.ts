@@ -75,6 +75,17 @@ Deno.serve(async (request) => {
 
     const body = request.method === "POST" ? await request.json() : null;
     const token = clean(body?.token || url.searchParams.get("room"), 36);
+    if (action === "instant-progress" && request.method === "POST") {
+      if (!uuid.test(token)) return json({ error: "Invalid room" }, 400);
+      const { data, error } = await db.rpc("record_webinar_instant", {
+        p_token: token,
+        p_seconds: Math.min(86400, Math.max(0, Math.floor(Number(body.seconds) || 0))),
+        p_cta: clean(body.cta_id, 40) || null,
+        p_position: Math.min(86400, Math.max(0, Math.floor(Number(body.position) || 0))),
+      });
+      if (error) throw error;
+      return json({ ok: data }, data ? 200 : 404);
+    }
     if (action === "progress" && request.method === "POST") {
       if (!uuid.test(token)) return json({ error: "Invalid room" }, 400);
       const { data, error } = await db.rpc("record_prephub_webinar", {
@@ -90,17 +101,20 @@ Deno.serve(async (request) => {
       registration = result.data;
     }
     let id = clean(body?.webinar_id || url.searchParams.get("id"), 36);
+    if (token && (!registration || (uuid.test(id) && id !== registration.webinar_id))) return json({ error: "This webinar link is invalid." }, 404);
     if (registration) id = registration.webinar_id;
     let query = db.from("webinars").select("*").eq("status", "active");
     query = uuid.test(id) ? query.eq("id", id) : query.eq("registration_path", id === "" ? "/webinar" : "/" + id);
     const { data: webinar, error } = await query.maybeSingle();
     if (error) throw error;
     if (!webinar || !(webinar.video_path || webinar.video_url)) return json({ error: "This webinar is not currently available." }, 404);
-    const duration = webinar.duration_minutes * 60000;
+    const instant = webinar.settings?.playback === "instant";
+    const durationSeconds = webinar.duration_seconds ?? webinar.duration_minutes * 60;
+    const duration = durationSeconds * 1000;
     const now = Date.now();
     const start = registration ? Date.parse(registration.session_at) : NaN;
     const end = start + duration;
-    const canWatch = Boolean(registration && now >= start && now < end + webinar.replay_hours * 3600000);
+    const canWatch = instant || Boolean(registration && now >= start && now < end + webinar.replay_hours * 3600000);
     if (request.method === "GET") {
       let video = "";
       if (canWatch) {
@@ -116,6 +130,8 @@ Deno.serve(async (request) => {
         settings: publicSettings(settings),
         webinar: { id: webinar.id, title: webinar.title, description: webinar.description, host_name: webinar.host_name,
           host_title: webinar.host_title, start_minute: webinar.start_minute, duration_minutes: webinar.duration_minutes,
+          on_demand: instant, duration_seconds: durationSeconds,
+          timed_buttons: instant && Array.isArray(webinar.settings?.timed_buttons) ? webinar.settings.timed_buttons.slice(0, 12) : [],
           late_join: webinar.settings?.lateJoin !== false, phone_required: Boolean(webinar.settings?.phoneRequired),
           cta_minute: webinar.cta_minute, cta_text: webinar.cta_text, cta_url: "/prephub",
           video_url: video, avatar_url: avatar?.data?.signedUrl || "" },
@@ -123,6 +139,7 @@ Deno.serve(async (request) => {
       });
     }
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    if (instant) return json({ error: "This webinar is available on demand." }, 405);
     const email = clean(body.email).toLowerCase();
     const firstName = clean(body.first_name, 100);
     const phone = clean(body.phone, 30).replace(/\D/g, "");
