@@ -165,7 +165,7 @@
 #callScriptLibrary .detail-grid label{display:grid;gap:6px;font-size:11px;color:#4f5c75}
 #callScriptLibrary #callScriptStatus{font-size:11px;color:#68758f;margin:12px 0 16px}
 #callScriptLibrary .table-wrap{scrollbar-width:thin}
-</style><style>.prep-group .credit-group-title,.prep-group .credit-collapse,.prep-group .workflow-toggle,.prep-group .workflow-toggle.active{color:var(--group)}.prep-group .credit-grid-row.selected{box-shadow:inset 4px 0 var(--group)}.prep-group.collapsed>p{display:none}.prep-group .credit-group-title{grid-template-columns:210px max-content}.prep-group .credit-collapse{white-space:nowrap}</style><style>@media(min-width:761px){.sidebar .nav{gap:5px;max-height:calc(100vh - 270px);overflow-y:auto;align-content:start}.sidebar .nav-btn{padding:10px 14px;min-height:42px}}</style><style>#prepBoard{padding:16px;background:linear-gradient(135deg,#f6f8fc,#fff)}#prepBoard .prep-group{border:1px solid var(--line);border-radius:15px;margin-bottom:18px;box-shadow:0 4px 16px #081f5c08;overflow:hidden;background:#fff}.trash-actions{display:flex;gap:8px;padding:12px 0}.trash-check{margin-right:12px}</style><style>.trash-actions button{border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 12px;color:var(--navy);font:inherit;font-size:11px;font-weight:800;cursor:pointer}.trash-actions #trashEmpty,.trash-permanent{color:#c8102e}.trash-row{grid-template-columns:18px minmax(0,1fr) auto auto;gap:10px}.trash-check{margin:0;flex-shrink:0}.trash-actions{padding:12px 22px;margin:0}.trash-permanent{background:#fff0f2;border:1px solid #f2c7cf;color:#b22239}.trash-permanent:hover{background:#c8102e;color:#fff}.trash-copy{min-width:0}.trash-restore{flex-shrink:0}.trash-row button:disabled,.trash-actions button:disabled{opacity:.5;cursor:wait}</style><link rel="stylesheet" href="/manager/workflow-dashboard.css?v=20261105-worklist-stop-v3"><link rel="stylesheet" href="/manager/webinar-marketing-layout.css">
+</style><style>.prep-group .credit-group-title,.prep-group .credit-collapse,.prep-group .workflow-toggle,.prep-group .workflow-toggle.active{color:var(--group)}.prep-group .credit-grid-row.selected{box-shadow:inset 4px 0 var(--group)}.prep-group.collapsed>p{display:none}.prep-group .credit-group-title{grid-template-columns:210px max-content}.prep-group .credit-collapse{white-space:nowrap}</style><style>@media(min-width:761px){.sidebar .nav{gap:5px;max-height:calc(100vh - 270px);overflow-y:auto;align-content:start}.sidebar .nav-btn{padding:10px 14px;min-height:42px}}</style><style>#prepBoard{padding:16px;background:linear-gradient(135deg,#f6f8fc,#fff)}#prepBoard .prep-group{border:1px solid var(--line);border-radius:15px;margin-bottom:18px;box-shadow:0 4px 16px #081f5c08;overflow:hidden;background:#fff}.trash-actions{display:flex;gap:8px;padding:12px 0}.trash-check{margin-right:12px}</style><style>.trash-actions button{border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 12px;color:var(--navy);font:inherit;font-size:11px;font-weight:800;cursor:pointer}.trash-actions #trashEmpty,.trash-permanent{color:#c8102e}.trash-row{grid-template-columns:18px minmax(0,1fr) auto auto;gap:10px}.trash-check{margin:0;flex-shrink:0}.trash-actions{padding:12px 22px;margin:0}.trash-permanent{background:#fff0f2;border:1px solid #f2c7cf;color:#b22239}.trash-permanent:hover{background:#c8102e;color:#fff}.trash-copy{min-width:0}.trash-restore{flex-shrink:0}.trash-row button:disabled,.trash-actions button:disabled{opacity:.5;cursor:wait}</style><link rel="stylesheet" href="/manager/workflow-dashboard.css?v=20261105-worklist-stop-v3"><link rel="stylesheet" href="/manager/webinar-layout.css">
 </head>
 <body class="auth-pending">
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
@@ -200,14 +200,8 @@
         <button class="nav-btn" data-view="review">Review Department</button>
         <button class="nav-btn nav-placeholder" type="button" disabled aria-disabled="true">Solar Department<span class="nav-placeholder-tag">Later</span></button>
         <div class="nav-divider" aria-hidden="true"></div>
-        <div class="manager-nav-group">
-          <button class="nav-btn manager-nav-parent" type="button" data-view="marketing" aria-expanded="false" aria-controls="marketing-submenu">Marketing</button>
-          <div class="manager-subnav" id="marketing-submenu" hidden><button class="nav-btn manager-subnav-item" type="button" data-view="marketing-analytics" data-parent-view="marketing">Analytics</button></div>
-        </div>
-        <div class="manager-nav-group">
-          <button class="nav-btn manager-nav-parent" type="button" data-view="webinar" aria-expanded="false" aria-controls="webinar-submenu">Webinar</button>
-          <div class="manager-subnav" id="webinar-submenu" hidden><button class="nav-btn manager-subnav-item" type="button" data-view="webinar-follow-up" data-parent-view="webinar">Follow-up</button><button class="nav-btn manager-subnav-item" type="button" data-view="webinar-analytics" data-parent-view="webinar">Analytics</button></div>
-        </div>
+        <button class="nav-btn" data-view="marketing">Marketing</button>
+        <button class="nav-btn" data-view="webinar">Webinar</button>
         <button class="nav-btn" data-view="partners">Partners</button><button class="nav-btn" data-view="scripts">Scripts</button>
       </nav>
       <div class="side-card">
@@ -277,40 +271,44 @@
           <section class="panel"><div class="panel-head"><div><h3>PrepHub</h3><small>Leads and preparation workflow.</small></div></div><div class="credit-board" id="prepBoard"></div></section>
         </section>
 
-        <section class="view manager-organized" id="view-marketing">
-          <div class="page-head manager-page-actions"><h2>Email campaigns</h2></div>
-          <div class="campaign-grid">
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">0–50</span><span class="pill">Sequence</span></div><h3>Preparation Foundation</h3><p>Credit, DTI, employment and tax education based on each buyer’s missing areas.</p></article>
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">75%</span><span class="pill">Sequence</span></div><h3>Almost Lender-Ready</h3><p>Finish the final preparation area, organize documents and return to PrepHub.</p></article>
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">100</span><span class="pill">Sequence</span></div><h3>Ready Buyer Sequence</h3><p>Application instructions, document organization and partner matching.</p></article>
-          </div>
-          <details class="panel manager-settings-group"><summary>Sequence rules</summary>
-<div class="manager-settings-content"><div class="activity">
-              <div class="activity-item"><span class="activity-icon">1</span><div><strong>Score changes</strong><p>Remove buyer from the old sequence.</p></div></div>
-              <div class="activity-item"><span class="activity-icon">2</span><div><strong>New focus areas</strong><p>Enroll in the matching preparation track.</p></div></div>
-              <div class="activity-item"><span class="activity-icon">3</span><div><strong>Buyer reaches 100%</strong><p>Start lender-ready and partner matching.</p></div></div>
-            </div></div></details>
-          <details class="panel manager-settings-group"><summary>Publisher details</summary>
-<div class="manager-settings-content"><form class="webinar-form" id="publisherSettings"><div class="webinar-form-grid">
-            <div class="webinar-field"><label for="publisherName">Business name</label><input id="publisherName" maxlength="160" required></div>
-            <div class="webinar-field"><label for="publisherNmls">NMLS number</label><input id="publisherNmls" maxlength="80"></div>
-            <div class="webinar-field full"><label for="publisherAddress">Business mailing address</label><input id="publisherAddress" maxlength="300" autocomplete="street-address"></div>
-            <div class="webinar-field full"><label for="publisherSocial">Social links · one per line, Label | https://…</label><textarea id="publisherSocial" rows="3"></textarea></div>
-          </div><button class="primary" type="submit">Save publisher details</button></form></div></details>
-        </section>
-
-        <section class="view manager-organized" id="view-marketing-analytics">
+        <section class="view" id="view-marketing">
+          <div class="page-head"><div><div class="eyebrow">Resend Campaign Center</div><h2>Marketing that follows readiness.</h2><p>Build sequences once, then automatically move buyers as their score changes.</p></div></div>
           <div class="stats">
             <article class="stat"><div class="stat-top"><span class="stat-label">Emails sent</span><span class="stat-icon">✉</span></div><div class="stat-value" id="marketingSent">–</div><div class="stat-sub">Last 30 days</div></article>
             <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-top"><span class="stat-label">Delivered</span><span class="stat-icon">✓</span></div><div class="stat-value" id="marketingDelivered">–</div><div class="stat-sub">Tracked by Resend</div></article>
             <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-top"><span class="stat-label">Active sequences</span><span class="stat-icon">↻</span></div><div class="stat-value" id="marketingSequences">–</div><div class="stat-sub">Score-based automation</div></article>
             <article class="stat" style="--accent:#d22630;--tint:#fff0f1"><div class="stat-top"><span class="stat-label">Needs review</span><span class="stat-icon">!</span></div><div class="stat-value" id="marketingReview">–</div><div class="stat-sub">Bounces, complaints and failures</div></article>
           </div>
-          <section class="panel"><div class="panel-head"><div><h3>Recent Email Activity</h3><small>Resend delivery events stored with the buyer record.</small></div><button class="secondary" id="refreshMarketing">EVENT LOG</button></div><div class="table-wrap"><table><thead><tr><th>Recipient</th><th>Campaign</th><th>Status</th><th>Sent</th></tr></thead><tbody id="marketingActivity"><tr><td colspan="4">No Resend activity yet.</td></tr>
+          <div class="campaign-grid">
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">0–50</span><span class="pill">Sequence</span></div><h3>Preparation Foundation</h3><p>Credit, DTI, employment and tax education based on each buyer’s missing areas.</p></article>
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">75%</span><span class="pill">Sequence</span></div><h3>Almost Lender-Ready</h3><p>Finish the final preparation area, organize documents and return to PrepHub.</p></article>
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">100</span><span class="pill">Sequence</span></div><h3>Ready Buyer Sequence</h3><p>Application instructions, document organization and partner matching.</p></article>
+          </div>
+          <div class="two-col">
+            <section class="panel"><div class="panel-head"><div><h3>Recent Email Activity</h3><small>Resend delivery events stored with the buyer record.</small></div><button class="secondary" id="refreshMarketing">EVENT LOG</button></div><div class="table-wrap"><table><thead><tr><th>Recipient</th><th>Campaign</th><th>Status</th><th>Sent</th></tr></thead><tbody id="marketingActivity"><tr><td colspan="4">No Resend activity yet.</td></tr>
             </tbody></table></div></section>
+            <section class="panel"><div class="panel-head"><div><h3>Sequence Rules</h3><small>Automation that reacts to buyer progress.</small></div></div><div class="activity">
+              <div class="activity-item"><span class="activity-icon">1</span><div><strong>Score changes</strong><p>Remove buyer from the old sequence.</p></div></div>
+              <div class="activity-item"><span class="activity-icon">2</span><div><strong>New focus areas</strong><p>Enroll in the matching preparation track.</p></div></div>
+              <div class="activity-item"><span class="activity-icon">3</span><div><strong>Buyer reaches 100%</strong><p>Start lender-ready and partner matching.</p></div></div>
+            </div></section>
+          </div>
+          <section class="panel"><div class="panel-head"><h3>Publisher details</h3></div>
+          <form class="webinar-form" id="publisherSettings"><div class="webinar-form-grid">
+            <div class="webinar-field"><label for="publisherName">Business name</label><input id="publisherName" maxlength="160" required></div>
+            <div class="webinar-field"><label for="publisherNmls">NMLS number</label><input id="publisherNmls" maxlength="80"></div>
+            <div class="webinar-field full"><label for="publisherAddress">Business mailing address</label><input id="publisherAddress" maxlength="300" autocomplete="street-address"></div>
+            <div class="webinar-field full"><label for="publisherSocial">Social links · one per line, Label | https://…</label><textarea id="publisherSocial" rows="3"></textarea></div>
+          </div><button class="primary" type="submit">Save publisher details</button></form></section>
         </section>
 
         <section class="view manager-organized" id="view-webinar">
+          <nav class="webinar-section-nav" aria-label="Webinar sections">
+            <button class="secondary" type="button" data-webinar-pane="setup" aria-pressed="true" aria-controls="webinar-pane-setup">Setup</button>
+            <button class="secondary" type="button" data-webinar-pane="follow-up" aria-pressed="false" aria-controls="webinar-pane-follow-up">Follow-up</button>
+            <button class="secondary" type="button" data-webinar-pane="analytics" aria-pressed="false" aria-controls="webinar-pane-analytics">Analytics</button>
+          </nav>
+          <section id="webinar-pane-setup">
           <div class="page-head manager-page-actions"><h2>Setup</h2><button class="secondary" id="newWebinar" type="button">+ New webinar</button></div>
           <section class="panel" style="margin-bottom:15px"><div class="panel-head"><div><h3>Webinar Library</h3></div><span class="pill blue" id="webinarLibraryCount">1 webinar</span></div><div class="webinar-library" id="webinarLibrary"></div></section>
           <section class="panel manager-webinar-setup">
@@ -338,6 +336,12 @@
 <div class="manager-settings-content"><div class="webinar-form-grid"><div class="webinar-field"><label for="webinarPath">Registration page</label><input id="webinarPath" value="/webinar"></div>
 <div class="webinar-share"><label for="webinarShareUrl">Your webinar ad link</label><div class="webinar-share-row"><input id="webinarShareUrl" type="url" readonly><button class="secondary" id="copyWebinarLink" type="button">COPY LINK</button><button class="primary" id="openWebinarLink" type="button">OPEN PAGE</button></div><small>Use this exact URL in Instagram, Facebook, Google, email, or text campaigns. Every webinar gets a separate link.</small></div>
 <div class="webinar-field full"><label for="webinarDescription">Registration-page message</label><textarea id="webinarDescription">Learn how to prepare your credit, documents, debt-to-income, and next steps before applying for a home loan.</textarea></div></div></div></details>
+          <details class="panel manager-settings-group"><summary>Live Room</summary>
+            <div class="manager-settings-content">
+              <p>Preview your camera and microphone, share your screen, and broadcast to attendees using a separate link.</p>
+              <div class="manager-action-row"><button class="secondary" id="openWebinarLiveRoom" type="button">Open Live Room</button></div>
+            </div>
+          </details>
           <details class="panel manager-settings-group"><summary>Room and call to action</summary>
 <div class="manager-settings-content"><div class="webinar-form-grid"><div class="webinar-field"><label for="webinarCtaMinute">Show offer at</label><select id="webinarCtaMinute"><option>5 minutes</option><option>10 minutes</option><option>15 minutes</option><option>20 minutes</option><option>End of webinar</option></select></div>
 <div class="webinar-field"><label for="webinarCtaText">Offer button</label><input id="webinarCtaText" value="LOG IN TO PREPHUB"></div>
@@ -359,7 +363,7 @@
           </div>
         </section>
 
-        <section class="view manager-organized" id="view-webinar-follow-up">
+        <section id="webinar-pane-follow-up" hidden>
           <details class="panel manager-settings-group"><summary>Webinar automation</summary>
 <div class="manager-settings-content"><div class="webinar-sequence">
                   <div class="sequence-row"><span class="sequence-time">REGISTERED</span><div><strong>Confirmation + calendar link</strong><small>Send the personal join link immediately.</small></div><span class="sequence-channel">EMAIL</span></div>
@@ -383,13 +387,15 @@
 <div class="manager-settings-content"><div class="webinar-system"><div class="system-card"><b>Render</b><span>Hosts the webinar room, registration page, and secure server actions.</span></div><div class="system-card"><b>Supabase</b><span>Stores schedules, registrations, attendance, questions, and PrepHub routing.</span></div><div class="system-card"><b>OpenAI</b><span>Powers buyer Q&amp;A, summaries, and readiness-specific follow-up.</span></div><div class="system-card"><b>Resend + Helux</b><span>Sends email reminders and supports approved Daisy follow-up calls.</span></div></div></div></details>
         </section>
 
-        <section class="view manager-organized" id="view-webinar-analytics">
+        <section id="webinar-pane-analytics" hidden>
           <div class="panel manager-analytics-select"><label for="webinarAnalyticsSelect">Webinar</label><select id="webinarAnalyticsSelect"></select></div>
           <div class="stats manager-webinar-metrics"><article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-top"><span class="stat-label">Registrations</span></div><div class="stat-value" id="webinarRegistrationMetric">0</div><div class="stat-sub">Selected webinar</div></article><article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-top"><span class="stat-label">Attendance</span></div><div class="stat-value" id="webinarAttendanceMetric">0</div><div class="stat-sub">Selected webinar</div></article></div>
           <section class="panel" style="margin-top:15px">
             <div class="panel-head"><div><h3>Upcoming Registrations</h3><small>Every registrant will remain linked to the permanent PrepHub Lead ID.</small></div><button class="secondary" data-toast="Registration export will be enabled after Supabase is connected.">EXPORT</button></div>
             <div class="table-wrap"><table><thead><tr><th>Name</th><th>Lead ID</th><th>Email</th><th>Session</th><th>Readiness</th><th>Attendance</th><th>Follow-up</th></tr></thead></table><div class="webinar-empty"><strong>No webinar registrations yet</strong>Registrations will appear here after the webinar is published.</div></div>
           </section>
+        </section>
+
         </section>
 
         <section class="view" id="view-scripts"><section class="panel" id="callScriptLibrary" style="margin-bottom:24px"><div class="panel-head"><div><h3>Scripts</h3><small>Saved wording by preparation section · Edit, reuse, or delete scripts.</small></div><button class="secondary" id="newCallScript" type="button">+ New script</button><button class="secondary" id="refreshCallScripts" type="button">Refresh scripts</button></div><div style="padding:18px"><div class="filters" style="margin-bottom:16px"><button class="secondary" data-script-direction="inbound" aria-pressed="false" type="button">Inbound scripts</button><button class="secondary" data-script-direction="outbound" aria-pressed="true" type="button">Outbound scripts</button></div><div class="filters" style="margin-bottom:16px"><input id="callScriptSearch" placeholder="Search scripts" aria-label="Search call scripts"><select id="callScriptCategory" aria-label="Script category"><option value="">All categories</option></select><select id="callScriptView" aria-label="Script status"><option value="saved">Saved scripts</option><option value="archived">Archived scripts</option><option value="deleted">Deleted scripts</option></select></div><p id="callScriptStatus" role="status">Open Scripts to load your saved scripts.</p><div id="callScriptList"></div></div></section></section><section class="view" id="view-partners">
@@ -600,11 +606,8 @@
       tax:["Tax Department","Tax-filing readiness, active work and PrepHub return routing."],
       review:["Review Department","Employment, income, DTI, co-signer, tax and credit readiness review."],
       prephub:["PrepHub Readiness Center","Every customer, readiness score and department record."],
-      marketing:["Marketing Center",""],
-      "marketing-analytics":["Marketing analytics","Email delivery and activity."],
+      marketing:["Marketing Center","Readiness-based email campaigns powered by Resend."],
       webinar:["Webinar Center",""],
-      "webinar-follow-up":["Webinar follow-up","Automation and buyer routing."],
-      "webinar-analytics":["Webinar analytics","Registrations and attendance."],
       scripts:["Scripts","Inbound and outbound scripts, saved versions and call preparation."],
       partners:["Partner Network","Agent profiles, routing, territories and performance."],
       ai:["Helux Workforce","Outbound call control, callbacks, outcomes, consent, and human handoffs."]
@@ -1010,24 +1013,10 @@
     function startDaisyVoice(){if(window.ManagerDaisy)window.ManagerDaisy.open(true);else showToast("Daisy is loading. Please try again.")}
 
     document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>{
-      if(btn.classList.contains("manager-nav-parent")&&btn.classList.contains("active")&&btn.getAttribute("aria-expanded")==="true"){
-        btn.setAttribute("aria-expanded","false");
-        document.getElementById(btn.getAttribute("aria-controls")).hidden=true;
-        return;
-      }
       document.querySelectorAll(".nav-btn,.view").forEach(el=>el.classList.remove("active"));
-      const group = btn.dataset.parentView || btn.dataset.view;
-      document.querySelectorAll(".manager-nav-parent").forEach(parent=>{
-        const expanded=parent.dataset.view===group;
-        parent.setAttribute("aria-expanded",String(expanded));
-        parent.classList.toggle("manager-section-active",expanded);
-        document.getElementById(parent.getAttribute("aria-controls")).hidden=!expanded;
-      });
       if(btn.dataset.heluxNav)activeHeluxBoard=btn.dataset.heluxNav;
       btn.classList.add("active"); document.getElementById(`view-${btn.dataset.view}`).classList.add("active");
       document.getElementById("topTitle").textContent=btn.dataset.heluxNav?heluxBoardConfigs[activeHeluxBoard].title:titles[btn.dataset.view][0]; document.getElementById("topSub").textContent=titles[btn.dataset.view][1];
-      document.getElementById("topSub").hidden=!titles[btn.dataset.view][1];
-      document.querySelector(".topbar").classList.toggle("manager-organized-header",group==="webinar"||group==="marketing");
       if(btn.dataset.view==="credit")renderCredit();if(btn.dataset.view==="tax")renderTax();if(btn.dataset.view==="review")renderReview();if(btn.dataset.view==="prephub")renderPrep();if(btn.dataset.view==="ai")renderHelux();updateBatchBar();
       window.scrollTo({top:0,behavior:"smooth"});
     }));
@@ -1152,6 +1141,20 @@
     document.getElementById("submitWebinarVideo").addEventListener("click",submitWebinarVideo);
     document.getElementById("copyWebinarLink").addEventListener("click",async()=>{await navigator.clipboard.writeText(webinarPublicUrl(activeWebinar()));showToast("Webinar ad link copied.")});
     document.getElementById("openWebinarLink").addEventListener("click",()=>window.open(location.hostname.includes("onrender.com")?webinarPreviewUrl(activeWebinar()):webinarPublicUrl(activeWebinar()),"_blank","noopener"));
+    const webinarSectionButtons=document.querySelectorAll("[data-webinar-pane]");
+    webinarSectionButtons.forEach(button=>button.addEventListener("click",()=>{
+      webinarSectionButtons.forEach(item=>{
+        const selected=item===button;
+        item.setAttribute("aria-pressed",String(selected));
+        document.getElementById(item.getAttribute("aria-controls")).hidden=!selected;
+      });
+    }));
+    document.getElementById("openWebinarLiveRoom").addEventListener("click",()=>{
+      const url=new URL("/manager/live-room/",location.origin);
+      url.searchParams.set("id",activeWebinar().id);
+      window.open(url,"_blank","noopener");
+    });
+    if(new URLSearchParams(location.search).get("view")==="webinar")document.querySelector('[data-view="webinar"]').click();
     document.getElementById("webinarAnalyticsSelect").addEventListener("change",event=>selectWebinar(event.target.value));
     document.getElementById("publishWebinar").addEventListener("click",activateWebinar);
     document.getElementById("webinarVideoFile").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;document.getElementById("webinarVideoFileName").textContent=`Uploading ${file.name}…`;try{await uploadWebinarAsset(file,"webinar-videos","video");document.getElementById("webinarVideo").value="";showToast(`${file.name} uploaded securely.`)}catch(error){showToast(`Video upload failed: ${error.message}`)}});

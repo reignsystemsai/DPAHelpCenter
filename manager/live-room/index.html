@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Live Room | DPA Help Center</title>
+  <link rel="stylesheet" href="/webinar/live/room.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js" integrity="sha384-mgnUpkmaZcOb1YpuYfvc9oPtGiRL7gqnGGzj6BUPIv1Sd4MuYXyl0CJ0hYjGUg0z" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js" integrity="sha384-l8ah+VgaWtk1mvOe9VC+OirC6qHFF4yH7l7mKRidV9MSti3E9F463bMp6ZVN4kuC" crossorigin="anonymous"></script>
+  <script defer src="/webinar/live/room.js"></script>
+</head>
+<body data-role="host">
+  <header><div><strong>DPA Help Center</strong><a href="/manager/?view=webinar">Back to Webinar</a></div></header>
+  <main>
+    <span id="state" class="state">Connecting</span>
+    <h1 id="title">Live Room</h1>
+    <p id="status" class="status" role="status">Opening the room…</p>
+    <p id="sign-in" hidden><a href="/manager/">Sign in to the Manager</a>, then reopen Live Room from your webinar.</p>
+    <section id="studio" class="panel" hidden aria-label="Host controls">
+      <h2>Camera and screen preview</h2>
+      <div class="preview" id="preview"><p id="empty">Turn on your camera or share your screen to preview it here.</p></div>
+      <div class="controls">
+        <button type="button" id="camera" aria-pressed="false">Camera</button>
+        <button type="button" id="microphone" aria-pressed="false">Microphone</button>
+        <button type="button" id="screen" aria-pressed="false">Share screen</button>
+      </div>
+      <div class="controls">
+        <button type="button" id="go" class="primary" disabled>Go live</button>
+        <button type="button" id="end" class="primary" hidden>End broadcast</button>
+      </div>
+    </section>
+    <section id="share" class="panel" hidden>
+      <h2><label for="attendee-link">Attendee link</label></h2>
+      <div class="controls"><input id="attendee-link" type="url" readonly><button type="button" id="copy">Copy link</button></div>
+      <p id="copy-status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,36 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, system-ui, sans-serif;
+  color: #081f5c;
+  background: #f4f7fb;
+  --navy: #081f5c;
+  --red: #bb2130;
+  --line: #d5deeb;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+header { background: white; border-bottom: 1px solid var(--line); }
+header div, main { width: min(100% - 32px, 1000px); margin-inline: auto; }
+header div { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+header a, main a { color: var(--navy); text-underline-offset: .2em; }
+main { padding-block: 28px 40px; }
+h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); margin: 10px 0; line-height: 1.13; overflow-wrap: anywhere; }
+h2 { font-size: 1.125rem; margin: 0 0 12px; }
+p { line-height: 1.55; }
+.panel { border: 1px solid var(--line); background: white; border-radius: 16px; padding: clamp(14px, 3vw, 24px); margin-top: 20px; }
+.preview { display: grid; place-items: center; position: relative; overflow: hidden; border-radius: 12px; aspect-ratio: 16 / 9; background: #e8eff9; color: var(--navy); }
+.preview p { padding: 16px; text-align: center; }
+.preview video { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
+.preview video.camera-small { inset: auto 3% 4% auto; width: 24%; height: auto; max-height: 40%; border: 2px solid white; border-radius: 8px; background: var(--navy); z-index: 1; }
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+button, input { font: inherit; min-height: 44px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 13px; }
+input { color: var(--navy); width: min(100%, 550px); }
+button { color: var(--navy); background: white; font-weight: 650; cursor: pointer; }
+button[aria-pressed="true"] { border-color: var(--navy); background: #e8eff9; }
+button:disabled { opacity: .53; cursor: default; }
+.primary { background: var(--red); color: white; border-color: var(--red); }
+:focus-visible { outline: 3px solid #195bb4; outline-offset: 3px; }
+.status { min-height: 1.55em; }
+.state { display: inline-block; padding: 5px 10px; border-radius: 100px; background: #e8eff9; font-weight: 650; }
+.state[data-state="live"] { background: var(--red); color: white; }
