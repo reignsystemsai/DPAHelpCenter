@@ -165,7 +165,8 @@
 #callScriptLibrary .detail-grid label{display:grid;gap:6px;font-size:11px;color:#4f5c75}
 #callScriptLibrary #callScriptStatus{font-size:11px;color:#68758f;margin:12px 0 16px}
 #callScriptLibrary .table-wrap{scrollbar-width:thin}
-</style><style>.prep-group .credit-group-title,.prep-group .credit-collapse,.prep-group .workflow-toggle,.prep-group .workflow-toggle.active{color:var(--group)}.prep-group .credit-grid-row.selected{box-shadow:inset 4px 0 var(--group)}.prep-group.collapsed>p{display:none}.prep-group .credit-group-title{grid-template-columns:210px max-content}.prep-group .credit-collapse{white-space:nowrap}</style><style>@media(min-width:761px){.sidebar .nav{gap:5px;max-height:calc(100vh - 270px);overflow-y:auto;align-content:start}.sidebar .nav-btn{padding:10px 14px;min-height:42px}}</style><style>#prepBoard{padding:16px;background:linear-gradient(135deg,#f6f8fc,#fff)}#prepBoard .prep-group{border:1px solid var(--line);border-radius:15px;margin-bottom:18px;box-shadow:0 4px 16px #081f5c08;overflow:hidden;background:#fff}.trash-actions{display:flex;gap:8px;padding:12px 0}.trash-check{margin-right:12px}</style><style>.trash-actions button{border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 12px;color:var(--navy);font:inherit;font-size:11px;font-weight:800;cursor:pointer}.trash-actions #trashEmpty,.trash-permanent{color:#c8102e}.trash-row{grid-template-columns:18px minmax(0,1fr) auto auto;gap:10px}.trash-check{margin:0;flex-shrink:0}.trash-actions{padding:12px 22px;margin:0}.trash-permanent{background:#fff0f2;border:1px solid #f2c7cf;color:#b22239}.trash-permanent:hover{background:#c8102e;color:#fff}.trash-copy{min-width:0}.trash-restore{flex-shrink:0}.trash-row button:disabled,.trash-actions button:disabled{opacity:.5;cursor:wait}</style><link rel="stylesheet" href="/manager/workflow-dashboard.css?v=20261105-worklist-stop-v3"></head>
+</style><style>.prep-group .credit-group-title,.prep-group .credit-collapse,.prep-group .workflow-toggle,.prep-group .workflow-toggle.active{color:var(--group)}.prep-group .credit-grid-row.selected{box-shadow:inset 4px 0 var(--group)}.prep-group.collapsed>p{display:none}.prep-group .credit-group-title{grid-template-columns:210px max-content}.prep-group .credit-collapse{white-space:nowrap}</style><style>@media(min-width:761px){.sidebar .nav{gap:5px;max-height:calc(100vh - 270px);overflow-y:auto;align-content:start}.sidebar .nav-btn{padding:10px 14px;min-height:42px}}</style><style>#prepBoard{padding:16px;background:linear-gradient(135deg,#f6f8fc,#fff)}#prepBoard .prep-group{border:1px solid var(--line);border-radius:15px;margin-bottom:18px;box-shadow:0 4px 16px #081f5c08;overflow:hidden;background:#fff}.trash-actions{display:flex;gap:8px;padding:12px 0}.trash-check{margin-right:12px}</style><style>.trash-actions button{border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 12px;color:var(--navy);font:inherit;font-size:11px;font-weight:800;cursor:pointer}.trash-actions #trashEmpty,.trash-permanent{color:#c8102e}.trash-row{grid-template-columns:18px minmax(0,1fr) auto auto;gap:10px}.trash-check{margin:0;flex-shrink:0}.trash-actions{padding:12px 22px;margin:0}.trash-permanent{background:#fff0f2;border:1px solid #f2c7cf;color:#b22239}.trash-permanent:hover{background:#c8102e;color:#fff}.trash-copy{min-width:0}.trash-restore{flex-shrink:0}.trash-row button:disabled,.trash-actions button:disabled{opacity:.5;cursor:wait}</style><link rel="stylesheet" href="/manager/workflow-dashboard.css?v=20261105-worklist-stop-v3"><link rel="stylesheet" href="/manager/webinar-marketing-layout.css">
+</head>
 <body class="auth-pending">
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
     <form class="auth-card" id="managerLoginForm">
@@ -199,8 +200,14 @@
         <button class="nav-btn" data-view="review">Review Department</button>
         <button class="nav-btn nav-placeholder" type="button" disabled aria-disabled="true">Solar Department<span class="nav-placeholder-tag">Later</span></button>
         <div class="nav-divider" aria-hidden="true"></div>
-        <button class="nav-btn" data-view="marketing">Marketing</button>
-        <button class="nav-btn" data-view="webinar">Webinar</button>
+        <div class="manager-nav-group">
+          <button class="nav-btn manager-nav-parent" type="button" data-view="marketing" aria-expanded="false" aria-controls="marketing-submenu">Marketing</button>
+          <div class="manager-subnav" id="marketing-submenu" hidden><button class="nav-btn manager-subnav-item" type="button" data-view="marketing-analytics" data-parent-view="marketing">Analytics</button></div>
+        </div>
+        <div class="manager-nav-group">
+          <button class="nav-btn manager-nav-parent" type="button" data-view="webinar" aria-expanded="false" aria-controls="webinar-submenu">Webinar</button>
+          <div class="manager-subnav" id="webinar-submenu" hidden><button class="nav-btn manager-subnav-item" type="button" data-view="webinar-follow-up" data-parent-view="webinar">Follow-up</button><button class="nav-btn manager-subnav-item" type="button" data-view="webinar-analytics" data-parent-view="webinar">Analytics</button></div>
+        </div>
         <button class="nav-btn" data-view="partners">Partners</button><button class="nav-btn" data-view="scripts">Scripts</button>
       </nav>
       <div class="side-card">
@@ -270,131 +277,115 @@
           <section class="panel"><div class="panel-head"><div><h3>PrepHub</h3><small>Leads and preparation workflow.</small></div></div><div class="credit-board" id="prepBoard"></div></section>
         </section>
 
-        <section class="view" id="view-marketing">
-          <div class="page-head"><div><div class="eyebrow">Resend Campaign Center</div><h2>Marketing that follows readiness.</h2><p>Build sequences once, then automatically move buyers as their score changes.</p></div></div>
+        <section class="view manager-organized" id="view-marketing">
+          <div class="page-head manager-page-actions"><h2>Email campaigns</h2></div>
+          <div class="campaign-grid">
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">0–50</span><span class="pill">Sequence</span></div><h3>Preparation Foundation</h3><p>Credit, DTI, employment and tax education based on each buyer’s missing areas.</p></article>
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">75%</span><span class="pill">Sequence</span></div><h3>Almost Lender-Ready</h3><p>Finish the final preparation area, organize documents and return to PrepHub.</p></article>
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">100</span><span class="pill">Sequence</span></div><h3>Ready Buyer Sequence</h3><p>Application instructions, document organization and partner matching.</p></article>
+          </div>
+          <details class="panel manager-settings-group"><summary>Sequence rules</summary>
+<div class="manager-settings-content"><div class="activity">
+              <div class="activity-item"><span class="activity-icon">1</span><div><strong>Score changes</strong><p>Remove buyer from the old sequence.</p></div></div>
+              <div class="activity-item"><span class="activity-icon">2</span><div><strong>New focus areas</strong><p>Enroll in the matching preparation track.</p></div></div>
+              <div class="activity-item"><span class="activity-icon">3</span><div><strong>Buyer reaches 100%</strong><p>Start lender-ready and partner matching.</p></div></div>
+            </div></div></details>
+          <details class="panel manager-settings-group"><summary>Publisher details</summary>
+<div class="manager-settings-content"><form class="webinar-form" id="publisherSettings"><div class="webinar-form-grid">
+            <div class="webinar-field"><label for="publisherName">Business name</label><input id="publisherName" maxlength="160" required></div>
+            <div class="webinar-field"><label for="publisherNmls">NMLS number</label><input id="publisherNmls" maxlength="80"></div>
+            <div class="webinar-field full"><label for="publisherAddress">Business mailing address</label><input id="publisherAddress" maxlength="300" autocomplete="street-address"></div>
+            <div class="webinar-field full"><label for="publisherSocial">Social links · one per line, Label | https://…</label><textarea id="publisherSocial" rows="3"></textarea></div>
+          </div><button class="primary" type="submit">Save publisher details</button></form></div></details>
+        </section>
+
+        <section class="view manager-organized" id="view-marketing-analytics">
           <div class="stats">
             <article class="stat"><div class="stat-top"><span class="stat-label">Emails sent</span><span class="stat-icon">✉</span></div><div class="stat-value" id="marketingSent">–</div><div class="stat-sub">Last 30 days</div></article>
             <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-top"><span class="stat-label">Delivered</span><span class="stat-icon">✓</span></div><div class="stat-value" id="marketingDelivered">–</div><div class="stat-sub">Tracked by Resend</div></article>
             <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-top"><span class="stat-label">Active sequences</span><span class="stat-icon">↻</span></div><div class="stat-value" id="marketingSequences">–</div><div class="stat-sub">Score-based automation</div></article>
             <article class="stat" style="--accent:#d22630;--tint:#fff0f1"><div class="stat-top"><span class="stat-label">Needs review</span><span class="stat-icon">!</span></div><div class="stat-value" id="marketingReview">–</div><div class="stat-sub">Bounces, complaints and failures</div></article>
           </div>
-          <div class="campaign-grid">
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">0–50</span><span class="pill">Sequence</span></div><h3>Preparation Foundation</h3><p>Credit, DTI, employment and tax education based on each buyer’s missing areas.</p></article>
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">75%</span><span class="pill">Sequence</span></div><h3>Almost Lender-Ready</h3><p>Finish the final preparation area, organize documents and return to PrepHub.</p></article>
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">100</span><span class="pill">Sequence</span></div><h3>Ready Buyer Sequence</h3><p>Application instructions, document organization and partner matching.</p></article>
-          </div>
-          <div class="two-col">
-            <section class="panel"><div class="panel-head"><div><h3>Recent Email Activity</h3><small>Resend delivery events stored with the buyer record.</small></div><button class="secondary" id="refreshMarketing">EVENT LOG</button></div><div class="table-wrap"><table><thead><tr><th>Recipient</th><th>Campaign</th><th>Status</th><th>Sent</th></tr></thead><tbody id="marketingActivity"><tr><td colspan="4">No Resend activity yet.</td></tr>
+          <section class="panel"><div class="panel-head"><div><h3>Recent Email Activity</h3><small>Resend delivery events stored with the buyer record.</small></div><button class="secondary" id="refreshMarketing">EVENT LOG</button></div><div class="table-wrap"><table><thead><tr><th>Recipient</th><th>Campaign</th><th>Status</th><th>Sent</th></tr></thead><tbody id="marketingActivity"><tr><td colspan="4">No Resend activity yet.</td></tr>
             </tbody></table></div></section>
-            <section class="panel"><div class="panel-head"><div><h3>Sequence Rules</h3><small>Automation that reacts to buyer progress.</small></div></div><div class="activity">
-              <div class="activity-item"><span class="activity-icon">1</span><div><strong>Score changes</strong><p>Remove buyer from the old sequence.</p></div></div>
-              <div class="activity-item"><span class="activity-icon">2</span><div><strong>New focus areas</strong><p>Enroll in the matching preparation track.</p></div></div>
-              <div class="activity-item"><span class="activity-icon">3</span><div><strong>Buyer reaches 100%</strong><p>Start lender-ready and partner matching.</p></div></div>
-            </div></section>
-          </div>
-          <section class="panel"><div class="panel-head"><h3>Publisher details</h3></div>
-          <form class="webinar-form" id="publisherSettings"><div class="webinar-form-grid">
-            <div class="webinar-field"><label for="publisherName">Business name</label><input id="publisherName" maxlength="160" required></div>
-            <div class="webinar-field"><label for="publisherNmls">NMLS number</label><input id="publisherNmls" maxlength="80"></div>
-            <div class="webinar-field full"><label for="publisherAddress">Business mailing address</label><input id="publisherAddress" maxlength="300" autocomplete="street-address"></div>
-            <div class="webinar-field full"><label for="publisherSocial">Social links · one per line, Label | https://…</label><textarea id="publisherSocial" rows="3"></textarea></div>
-          </div><button class="primary" type="submit">Save publisher details</button></form></section>
         </section>
 
-        <section class="view" id="view-webinar">
-          <div class="page-head"><div><div class="eyebrow">Recurring Buyer Education</div><h2>Webinar <span>Center</span></h2><p>Build multiple automated webinars that run every hour, capture every registrant, and route each buyer back into PrepHub.</p></div><div class="webinar-page-actions"><button class="secondary" id="archiveWebinar" type="button">ARCHIVE</button><button class="secondary" id="deleteWebinar" type="button">DELETE</button><button class="secondary" id="duplicateWebinar" type="button">DUPLICATE</button><button class="secondary" id="newWebinar" type="button">+ NEW WEBINAR</button><button class="primary" id="publishWebinar" type="button">PUBLISH WEBINAR</button></div></div>
-          <div class="stats">
-            <article class="stat" style="--accent:#d22630;--tint:#fff0f1"><div class="stat-top"><span class="stat-label">Webinar status</span></div><div class="stat-value" id="webinarStatusMetric">SETUP</div><div class="stat-sub" id="webinarStatusSub">Not published</div></article>
-            <article class="stat" style="--accent:#0057b8;--tint:#edf4ff"><div class="stat-top"><span class="stat-label">Next session</span></div><div class="stat-value" id="webinarNextMetric" style="font-size:20px">Not scheduled</div><div class="stat-sub" id="webinarNextSub">Complete setup to activate</div></article>
-            <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-top"><span class="stat-label">Registrations</span></div><div class="stat-value" id="webinarRegistrationMetric">0</div><div class="stat-sub">Selected webinar</div></article>
-            <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-top"><span class="stat-label">Attendance</span></div><div class="stat-value" id="webinarAttendanceMetric">0</div><div class="stat-sub">Selected webinar</div></article>
-          </div>
-
-          <section class="panel" style="margin-bottom:15px"><div class="panel-head"><div><h3>Webinar Library</h3><small>Create, duplicate, and manage separate webinars with different videos, presenters, schedules, and follow-up rules.</small></div><span class="pill blue" id="webinarLibraryCount">1 webinar</span></div><div class="webinar-library" id="webinarLibrary"></div></section>
-
-          <div class="webinar-layout">
-            <div class="webinar-stack">
-              <section class="panel">
-                <div class="panel-head"><div><h3>Recurring Webinar Setup</h3><small>Each webinar keeps its own video, presenter, hourly schedule, room settings, and follow-up.</small></div><span class="pill amber" id="webinarDraftPill">Draft</span></div>
-                <div class="webinar-subtabs"><button class="webinar-subtab active" type="button">Setup</button><button class="webinar-subtab" type="button">Registration</button><button class="webinar-subtab" type="button">Room</button><button class="webinar-subtab" type="button">Emails</button><button class="webinar-subtab" type="button">Analytics</button></div>
-                <div class="webinar-form">
-                  <div class="webinar-form-grid">
-                    <div class="webinar-field full"><label for="webinarTitle">Webinar title</label><input id="webinarTitle" value="First-Time Homebuyer Readiness Webinar"></div>
-                    <div class="webinar-field"><label for="webinarMode">Run mode</label><select id="webinarMode"><option>Automated replay</option><option>Live with replay</option><option>Live only</option></select><small>Automated replay gives every session the same presentation.</small></div>
-                    <div class="webinar-field"><label for="webinarFrequency">Schedule</label><select id="webinarFrequency"><option>Every hour — 24/7/365</option><option>Every 2 hours — 24/7/365</option><option>Daily</option><option>Weekly</option><option>Custom schedule</option></select><small>Hourly sessions automatically roll forward all day, every day.</small></div>
-                    <div class="webinar-field full"><div class="toggle-row"><div><strong>Always-on registration</strong><small>Show the next available session automatically in the visitor's local time.</small></div><label class="toggle"><input id="webinarAlwaysOn" type="checkbox" checked><span></span></label></div></div>
-                    <div class="webinar-field"><label for="webinarStartMinute">Hourly start</label><select id="webinarStartMinute"><option value="0">Top of every hour · :00</option><option value="15">Quarter past · :15</option><option value="30">Half past · :30</option><option value="45">Quarter to · :45</option></select></div>
-                    <div class="webinar-field"><label for="webinarTimezone">Display time zone</label><select id="webinarTimezone"><option>Viewer local time</option><option>Eastern Time</option><option>Central Time</option><option>Mountain Time</option><option>Pacific Time</option></select></div>
-                    <div class="webinar-field"><label for="webinarDuration">Duration</label><select id="webinarDuration"><option>30 minutes</option><option>45 minutes</option><option>60 minutes</option></select></div>
-                    <div class="webinar-field"><label for="webinarCapacity">Session capacity</label><input id="webinarCapacity" type="number" min="1" placeholder="No limit"></div>
-                    <div class="webinar-field full"><label>Presenter avatar</label><div class="presenter-upload"><div class="presenter-preview" id="webinarPresenterPreview">DD</div><div><input id="webinarPresenterFile" type="file" accept="image/png,image/jpeg,image/webp"><label for="webinarPresenterFile">Upload Avatar</label><small id="webinarPresenterFileName">Use a different presenter image for each webinar.</small></div></div></div>
-                    <div class="webinar-field"><label for="webinarHost">Presenter name</label><input id="webinarHost" value="Down Payment Doug"></div>
-                    <div class="webinar-field"><label for="webinarHostTitle">Presenter title</label><input id="webinarHostTitle" value="First-Time Homebuyer Specialist"></div>
-                    <div class="webinar-field full"><label>Upload webinar video</label><div class="video-upload"><input id="webinarVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"><label class="video-upload-button" for="webinarVideoFile">Choose Video</label><div class="video-upload-copy"><strong id="webinarVideoFileName">No video selected</strong><span>MP4, WebM, or MOV. The uploaded file will be stored securely when Supabase Storage is connected.</span></div></div></div>
-                    <div class="webinar-field full"><label for="webinarVideo">Or use a webinar video URL</label><div class="video-url-row"><input id="webinarVideo" type="url" placeholder="Paste the hosted webinar video link"><button class="primary" id="submitWebinarVideo" type="button">ADD VIDEO</button></div><small id="webinarVideoStatus">YouTube, Vimeo, or a direct hosted-video URL.</small></div>
-                    <div class="webinar-field"><label for="webinarPath">Registration page</label><input id="webinarPath" value="/webinar"></div>
-                    <div class="webinar-field"><label for="webinarReplay">Replay availability</label><select id="webinarReplay"><option>Available for 24 hours</option><option>Available for 48 hours</option><option>Available for 7 days</option><option>No replay</option></select></div>
-                    <div class="webinar-share"><label for="webinarShareUrl">Your webinar ad link</label><div class="webinar-share-row"><input id="webinarShareUrl" type="url" readonly><button class="secondary" id="copyWebinarLink" type="button">COPY LINK</button><button class="primary" id="openWebinarLink" type="button">OPEN PAGE</button></div><small>Use this exact URL in Instagram, Facebook, Google, email, or text campaigns. Every webinar gets a separate link.</small></div>
-                    <div class="webinar-field full"><label for="webinarDescription">Registration-page message</label><textarea id="webinarDescription">Learn how to prepare your credit, documents, debt-to-income, and next steps before applying for a home loan.</textarea></div>
-                    <div class="webinar-field"><label for="webinarCtaMinute">Show offer at</label><select id="webinarCtaMinute"><option>5 minutes</option><option>10 minutes</option><option>15 minutes</option><option>20 minutes</option><option>End of webinar</option></select></div>
-                    <div class="webinar-field"><label for="webinarCtaText">Offer button</label><input id="webinarCtaText" value="LOG IN TO PREPHUB"></div>
-                    <div class="webinar-field full"><label for="webinarCtaUrl">Offer destination</label><input id="webinarCtaUrl" type="url" placeholder="https://www.dpahelpcenter.com/prephub"></div>
-                    <div class="webinar-field full"><label for="webinarRedirect">Post-webinar redirect</label><input id="webinarRedirect" type="url" placeholder="Send attendees to PrepHub, an application, or a thank-you page"></div>
-                  </div>
-                  <div class="webinar-actions"><button class="secondary" id="saveWebinarDraft" type="button">SAVE DRAFT</button><button class="primary" id="activateWebinarSchedule" type="button">ACTIVATE 24/7 SCHEDULE</button></div>
-                </div>
-              </section>
-
-              <section class="panel">
-                <div class="panel-head"><div><h3>Buyer Routing</h3><small>Keep the webinar tied to the same PrepHub customer record and readiness score.</small></div></div>
-                <div class="webinar-route">
-                  <div class="route-step"><strong>0%</strong><span>Start PrepHub</span></div><div class="route-step"><strong>25%</strong><span>Build foundation</span></div><div class="route-step"><strong>50%</strong><span>Continue prep</span></div><div class="route-step"><strong>75%</strong><span>Finish file</span></div><div class="route-step"><strong>100%</strong><span>Start application</span></div>
-                </div>
-              </section>
+        <section class="view manager-organized" id="view-webinar">
+          <div class="page-head manager-page-actions"><h2>Setup</h2><button class="secondary" id="newWebinar" type="button">+ New webinar</button></div>
+          <section class="panel" style="margin-bottom:15px"><div class="panel-head"><div><h3>Webinar Library</h3></div><span class="pill blue" id="webinarLibraryCount">1 webinar</span></div><div class="webinar-library" id="webinarLibrary"></div></section>
+          <section class="panel manager-webinar-setup">
+            <div class="panel-head"><h3>Title and video</h3><span class="pill amber" id="webinarDraftPill">Draft</span></div>
+            <div class="webinar-form">
+              <div class="webinar-form-grid"><div class="webinar-field full"><label for="webinarTitle">Webinar title</label><input id="webinarTitle" value="First-Time Homebuyer Readiness Webinar"></div>
+<div class="webinar-field full"><label>Upload webinar video</label><div class="video-upload"><input id="webinarVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"><label class="video-upload-button" for="webinarVideoFile">Choose Video</label><div class="video-upload-copy"><strong id="webinarVideoFileName">No video selected</strong><span>MP4, WebM, or MOV.</span></div></div></div>
+<div class="webinar-field full"><label for="webinarVideo">Or use a webinar video URL</label><div class="video-url-row"><input id="webinarVideo" type="url" placeholder="Paste the hosted webinar video link"><button class="primary" id="submitWebinarVideo" type="button">ADD VIDEO</button></div><small id="webinarVideoStatus">YouTube, Vimeo, or a direct hosted-video URL.</small></div></div>
             </div>
+          </section>
+          <details class="panel manager-settings-group"><summary>Schedule and replay</summary>
+<div class="manager-settings-content"><div class="webinar-form-grid"><div class="webinar-field"><label for="webinarMode">Run mode</label><select id="webinarMode"><option>Automated replay</option><option>Live with replay</option><option>Live only</option></select><small>Automated replay gives every session the same presentation.</small></div>
+<div class="webinar-field"><label for="webinarFrequency">Schedule</label><select id="webinarFrequency"><option>Every hour — 24/7/365</option><option>Every 2 hours — 24/7/365</option><option>Daily</option><option>Weekly</option><option>Custom schedule</option></select><small>Hourly sessions automatically roll forward all day, every day.</small></div>
+<div class="webinar-field full"><div class="toggle-row"><div><strong>Always-on registration</strong><small>Show the next available session automatically in the visitor's local time.</small></div><label class="toggle"><input id="webinarAlwaysOn" type="checkbox" checked><span></span></label></div></div>
+<div class="webinar-field"><label for="webinarStartMinute">Hourly start</label><select id="webinarStartMinute"><option value="0">Top of every hour · :00</option><option value="15">Quarter past · :15</option><option value="30">Half past · :30</option><option value="45">Quarter to · :45</option></select></div>
+<div class="webinar-field"><label for="webinarTimezone">Display time zone</label><select id="webinarTimezone"><option>Viewer local time</option><option>Eastern Time</option><option>Central Time</option><option>Mountain Time</option><option>Pacific Time</option></select></div>
+<div class="webinar-field"><label for="webinarDuration">Duration</label><select id="webinarDuration"><option>30 minutes</option><option>45 minutes</option><option>60 minutes</option></select></div>
+<div class="webinar-field"><label for="webinarCapacity">Session capacity</label><input id="webinarCapacity" type="number" min="1" placeholder="No limit"></div>
+<div class="webinar-field"><label for="webinarReplay">Replay availability</label><select id="webinarReplay"><option>Available for 24 hours</option><option>Available for 48 hours</option><option>Available for 7 days</option><option>No replay</option></select></div></div></div></details>
+          <details class="panel manager-settings-group"><summary>Presenter</summary>
+<div class="manager-settings-content"><div class="webinar-form-grid"><div class="webinar-field full"><label>Presenter avatar</label><div class="presenter-upload"><div class="presenter-preview" id="webinarPresenterPreview">DD</div><div><input id="webinarPresenterFile" type="file" accept="image/png,image/jpeg,image/webp"><label for="webinarPresenterFile">Upload Avatar</label><small id="webinarPresenterFileName">Use a different presenter image for each webinar.</small></div></div></div>
+<div class="webinar-field"><label for="webinarHost">Presenter name</label><input id="webinarHost" value="Down Payment Doug"></div>
+<div class="webinar-field"><label for="webinarHostTitle">Presenter title</label><input id="webinarHostTitle" value="First-Time Homebuyer Specialist"></div></div></div></details>
+          <details class="panel manager-settings-group"><summary>Watch page and link</summary>
+<div class="manager-settings-content"><div class="webinar-form-grid"><div class="webinar-field"><label for="webinarPath">Registration page</label><input id="webinarPath" value="/webinar"></div>
+<div class="webinar-share"><label for="webinarShareUrl">Your webinar ad link</label><div class="webinar-share-row"><input id="webinarShareUrl" type="url" readonly><button class="secondary" id="copyWebinarLink" type="button">COPY LINK</button><button class="primary" id="openWebinarLink" type="button">OPEN PAGE</button></div><small>Use this exact URL in Instagram, Facebook, Google, email, or text campaigns. Every webinar gets a separate link.</small></div>
+<div class="webinar-field full"><label for="webinarDescription">Registration-page message</label><textarea id="webinarDescription">Learn how to prepare your credit, documents, debt-to-income, and next steps before applying for a home loan.</textarea></div></div></div></details>
+          <details class="panel manager-settings-group"><summary>Room and call to action</summary>
+<div class="manager-settings-content"><div class="webinar-form-grid"><div class="webinar-field"><label for="webinarCtaMinute">Show offer at</label><select id="webinarCtaMinute"><option>5 minutes</option><option>10 minutes</option><option>15 minutes</option><option>20 minutes</option><option>End of webinar</option></select></div>
+<div class="webinar-field"><label for="webinarCtaText">Offer button</label><input id="webinarCtaText" value="LOG IN TO PREPHUB"></div>
+<div class="webinar-field full"><label for="webinarCtaUrl">Offer destination</label><input id="webinarCtaUrl" type="url" placeholder="https://www.dpahelpcenter.com/prephub"></div>
+<div class="webinar-field full"><label for="webinarRedirect">Post-webinar redirect</label><input id="webinarRedirect" type="url" placeholder="Send attendees to PrepHub, an application, or a thank-you page"></div></div><div class="webinar-checklist"><label class="webinar-check"><input id="webinarCountdown" type="checkbox" checked><span><strong>Registration countdown</strong><small>Show the next hourly session and automatically roll to the following hour.</small></span></label>
+<label class="webinar-check"><input id="webinarLateJoin" type="checkbox" checked><span><strong>Allow late entry</strong><small>Place late attendees at the correct point in the current presentation.</small></span></label>
+<label class="webinar-check"><input id="webinarChat" type="checkbox" checked><span><strong>AI-moderated Q&amp;A</strong><small>Answer approved questions and escalate anything that needs a person.</small></span></label>
+<label class="webinar-check"><input id="webinarCaptions" type="checkbox" checked><span><strong>Captions and transcript</strong><small>Store the transcript with the webinar for search, summaries, and follow-up.</small></span></label>
+<label class="webinar-check"><input id="webinarPhoneRequired" type="checkbox"><span><strong>Require phone at registration</strong><small>Use only when Daisy or SMS follow-up is enabled and consent is recorded.</small></span></label>
+<label class="webinar-check"><input id="webinarSourceTracking" type="checkbox" checked><span><strong>Source and UTM tracking</strong><small>Keep the advertisement, campaign, and registration source with the buyer.</small></span></label></div></div></details>
+          <details class="panel manager-settings-group"><summary>More actions</summary>
+<div class="manager-settings-content"><div class="manager-action-row"><button class="secondary" id="duplicateWebinar" type="button">Duplicate</button><button class="secondary" id="archiveWebinar" type="button">Archive</button><button class="secondary" id="deleteWebinar" type="button">Delete</button></div></div></details>
+          <div class="manager-webinar-footer">
+            <div class="manager-webinar-status">
+              <span id="webinarStatusMetric">SETUP</span><span id="webinarStatusSub">Not published</span>
+              <strong id="webinarNextMetric">Not scheduled</strong><span id="webinarNextSub" hidden>Complete setup to activate</span>
+            </div>
+            <div class="webinar-actions"><button class="secondary" id="saveWebinarDraft" type="button">Save draft</button><button class="primary" id="publishWebinar" type="button">Publish webinar</button></div>
+          </div>
+        </section>
 
-            <div class="webinar-stack">
-              <section class="panel">
-                <div class="panel-head"><div><h3>Webinar Automation</h3><small>Messages and actions tied to each scheduled session.</small></div></div>
-                <div class="webinar-sequence">
+        <section class="view manager-organized" id="view-webinar-follow-up">
+          <details class="panel manager-settings-group"><summary>Webinar automation</summary>
+<div class="manager-settings-content"><div class="webinar-sequence">
                   <div class="sequence-row"><span class="sequence-time">REGISTERED</span><div><strong>Confirmation + calendar link</strong><small>Send the personal join link immediately.</small></div><span class="sequence-channel">EMAIL</span></div>
                   <div class="sequence-row"><span class="sequence-time">24 HOURS</span><div><strong>Session reminder</strong><small>Remind the buyer what they will learn.</small></div><span class="sequence-channel">EMAIL</span></div>
                   <div class="sequence-row"><span class="sequence-time">1 HOUR</span><div><strong>Join reminder</strong><small>Send the room link again before start.</small></div><span class="sequence-channel">EMAIL</span></div>
                   <div class="sequence-row"><span class="sequence-time">SESSION</span><div><strong>Attendance tracking</strong><small>Record joined, watched, questions, and completion.</small></div><span class="sequence-channel">LIVE</span></div>
                   <div class="sequence-row"><span class="sequence-time">AFTER</span><div><strong>Personalized next step</strong><small>Send PrepHub login or loan application based on readiness.</small></div><span class="sequence-channel">AI + EMAIL</span></div>
                   <div class="sequence-row"><span class="sequence-time">MISSED</span><div><strong>Replay + reschedule</strong><small>Offer the replay or the next recurring session.</small></div><span class="sequence-channel">EMAIL</span></div>
-                </div>
-              </section>
-
-              <section class="panel">
-                <div class="panel-head"><div><h3>AI Webinar Assistant</h3><small>OpenAI supports the buyer before, during, and after the presentation.</small></div><span class="pill blue">Ready to connect</span></div>
-                <div class="webinar-checklist">
-                  <label class="webinar-check"><input type="checkbox" checked><span><strong>Answer webinar questions</strong><small>Use approved DPA Help Center information and send uncertain questions to a human.</small></span></label>
+                </div></div></details>
+          <details class="panel manager-settings-group"><summary>Buyer routing</summary>
+<div class="manager-settings-content"><div class="webinar-route">
+                  <div class="route-step"><strong>0%</strong><span>Start PrepHub</span></div><div class="route-step"><strong>25%</strong><span>Build foundation</span></div><div class="route-step"><strong>50%</strong><span>Continue prep</span></div><div class="route-step"><strong>75%</strong><span>Finish file</span></div><div class="route-step"><strong>100%</strong><span>Start application</span></div>
+                </div></div></details>
+          <details class="panel manager-settings-group"><summary>AI webinar assistant</summary>
+<div class="manager-settings-content"><div class="webinar-checklist"><label class="webinar-check"><input type="checkbox" checked><span><strong>Answer webinar questions</strong><small>Use approved DPA Help Center information and send uncertain questions to a human.</small></span></label>
                   <label class="webinar-check"><input type="checkbox" checked><span><strong>Summarize buyer questions</strong><small>Attach the summary and follow-up needs to the PrepHub record.</small></span></label>
                   <label class="webinar-check"><input type="checkbox" checked><span><strong>Personalize the next step</strong><small>Route the buyer by readiness without claiming approval or verified eligibility.</small></span></label>
                   <label class="webinar-check"><input type="checkbox"><span><strong>Daisy follow-up</strong><small>Place a friendly follow-up call when the buyer requests help or misses the next step.</small></span></label>
-                </div>
-              </section>
+                </div></div></details>
+          <details class="panel manager-settings-group"><summary>System connections</summary>
+<div class="manager-settings-content"><div class="webinar-system"><div class="system-card"><b>Render</b><span>Hosts the webinar room, registration page, and secure server actions.</span></div><div class="system-card"><b>Supabase</b><span>Stores schedules, registrations, attendance, questions, and PrepHub routing.</span></div><div class="system-card"><b>OpenAI</b><span>Powers buyer Q&amp;A, summaries, and readiness-specific follow-up.</span></div><div class="system-card"><b>Resend + Helux</b><span>Sends email reminders and supports approved Daisy follow-up calls.</span></div></div></div></details>
+        </section>
 
-              <section class="panel">
-                <div class="panel-head"><div><h3>Room & Conversion Controls</h3><small>Core engagement settings used by leading automated webinar platforms.</small></div></div>
-                <div class="webinar-checklist">
-                  <label class="webinar-check"><input id="webinarCountdown" type="checkbox" checked><span><strong>Registration countdown</strong><small>Show the next hourly session and automatically roll to the following hour.</small></span></label>
-                  <label class="webinar-check"><input id="webinarLateJoin" type="checkbox" checked><span><strong>Allow late entry</strong><small>Place late attendees at the correct point in the current presentation.</small></span></label>
-                  <label class="webinar-check"><input id="webinarChat" type="checkbox" checked><span><strong>AI-moderated Q&amp;A</strong><small>Answer approved questions and escalate anything that needs a person.</small></span></label>
-                  <label class="webinar-check"><input id="webinarCaptions" type="checkbox" checked><span><strong>Captions and transcript</strong><small>Store the transcript with the webinar for search, summaries, and follow-up.</small></span></label>
-                  <label class="webinar-check"><input id="webinarPhoneRequired" type="checkbox"><span><strong>Require phone at registration</strong><small>Use only when Daisy or SMS follow-up is enabled and consent is recorded.</small></span></label>
-                  <label class="webinar-check"><input id="webinarSourceTracking" type="checkbox" checked><span><strong>Source and UTM tracking</strong><small>Keep the advertisement, campaign, and registration source with the buyer.</small></span></label>
-                </div>
-              </section>
-            </div>
-          </div>
-
-          <section class="panel" style="margin-top:15px">
-            <div class="panel-head"><div><h3>System Connections</h3><small>The services that power the recurring webinar.</small></div></div>
-            <div class="webinar-system"><div class="system-card"><b>Render</b><span>Hosts the webinar room, registration page, and secure server actions.</span></div><div class="system-card"><b>Supabase</b><span>Stores schedules, registrations, attendance, questions, and PrepHub routing.</span></div><div class="system-card"><b>OpenAI</b><span>Powers buyer Q&amp;A, summaries, and readiness-specific follow-up.</span></div><div class="system-card"><b>Resend + Helux</b><span>Sends email reminders and supports approved Daisy follow-up calls.</span></div></div>
-          </section>
-
+        <section class="view manager-organized" id="view-webinar-analytics">
+          <div class="panel manager-analytics-select"><label for="webinarAnalyticsSelect">Webinar</label><select id="webinarAnalyticsSelect"></select></div>
+          <div class="stats manager-webinar-metrics"><article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-top"><span class="stat-label">Registrations</span></div><div class="stat-value" id="webinarRegistrationMetric">0</div><div class="stat-sub">Selected webinar</div></article><article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-top"><span class="stat-label">Attendance</span></div><div class="stat-value" id="webinarAttendanceMetric">0</div><div class="stat-sub">Selected webinar</div></article></div>
           <section class="panel" style="margin-top:15px">
             <div class="panel-head"><div><h3>Upcoming Registrations</h3><small>Every registrant will remain linked to the permanent PrepHub Lead ID.</small></div><button class="secondary" data-toast="Registration export will be enabled after Supabase is connected.">EXPORT</button></div>
             <div class="table-wrap"><table><thead><tr><th>Name</th><th>Lead ID</th><th>Email</th><th>Session</th><th>Readiness</th><th>Attendance</th><th>Follow-up</th></tr></thead></table><div class="webinar-empty"><strong>No webinar registrations yet</strong>Registrations will appear here after the webinar is published.</div></div>
@@ -609,8 +600,11 @@
       tax:["Tax Department","Tax-filing readiness, active work and PrepHub return routing."],
       review:["Review Department","Employment, income, DTI, co-signer, tax and credit readiness review."],
       prephub:["PrepHub Readiness Center","Every customer, readiness score and department record."],
-      marketing:["Marketing Center","Readiness-based email campaigns powered by Resend."],
-      webinar:["Webinar Center","Buyer education and webinar management."],
+      marketing:["Marketing Center",""],
+      "marketing-analytics":["Marketing analytics","Email delivery and activity."],
+      webinar:["Webinar Center",""],
+      "webinar-follow-up":["Webinar follow-up","Automation and buyer routing."],
+      "webinar-analytics":["Webinar analytics","Registrations and attendance."],
       scripts:["Scripts","Inbound and outbound scripts, saved versions and call preparation."],
       partners:["Partner Network","Agent profiles, routing, territories and performance."],
       ai:["Helux Workforce","Outbound call control, callbacks, outcomes, consent, and human handoffs."]
@@ -1016,10 +1010,24 @@
     function startDaisyVoice(){if(window.ManagerDaisy)window.ManagerDaisy.open(true);else showToast("Daisy is loading. Please try again.")}
 
     document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>{
+      if(btn.classList.contains("manager-nav-parent")&&btn.classList.contains("active")&&btn.getAttribute("aria-expanded")==="true"){
+        btn.setAttribute("aria-expanded","false");
+        document.getElementById(btn.getAttribute("aria-controls")).hidden=true;
+        return;
+      }
       document.querySelectorAll(".nav-btn,.view").forEach(el=>el.classList.remove("active"));
+      const group = btn.dataset.parentView || btn.dataset.view;
+      document.querySelectorAll(".manager-nav-parent").forEach(parent=>{
+        const expanded=parent.dataset.view===group;
+        parent.setAttribute("aria-expanded",String(expanded));
+        parent.classList.toggle("manager-section-active",expanded);
+        document.getElementById(parent.getAttribute("aria-controls")).hidden=!expanded;
+      });
       if(btn.dataset.heluxNav)activeHeluxBoard=btn.dataset.heluxNav;
       btn.classList.add("active"); document.getElementById(`view-${btn.dataset.view}`).classList.add("active");
       document.getElementById("topTitle").textContent=btn.dataset.heluxNav?heluxBoardConfigs[activeHeluxBoard].title:titles[btn.dataset.view][0]; document.getElementById("topSub").textContent=titles[btn.dataset.view][1];
+      document.getElementById("topSub").hidden=!titles[btn.dataset.view][1];
+      document.querySelector(".topbar").classList.toggle("manager-organized-header",group==="webinar"||group==="marketing");
       if(btn.dataset.view==="credit")renderCredit();if(btn.dataset.view==="tax")renderTax();if(btn.dataset.view==="review")renderReview();if(btn.dataset.view==="prephub")renderPrep();if(btn.dataset.view==="ai")renderHelux();updateBatchBar();
       window.scrollTo({top:0,behavior:"smooth"});
     }));
@@ -1095,9 +1103,23 @@
     function renderWebinarLibrary(){
       const library=document.getElementById("webinarLibrary");
       library.innerHTML=webinars.map(webinar=>`<button class="webinar-library-card ${webinar.id===activeWebinarId?"active":""}" type="button" data-webinar-id="${webinar.id}"><span class="webinar-avatar">${webinar.avatar?`<img src="${webinar.avatar}" alt="">`:webinarInitials(webinar)}</span><span><strong>${safeText(webinar.title)}</strong><small>${safeText(webinar.frequency)} · ${webinar.registrations||0} registered</small><i class="webinar-card-status ${webinar.status}">${webinar.status}</i></span></button>`).join("")+`<button class="webinar-library-add" id="libraryNewWebinar" type="button">+ ADD WEBINAR</button>`;
-      library.querySelectorAll("[data-webinar-id]").forEach(button=>button.addEventListener("click",()=>{saveWebinarFromForm(false);activeWebinarId=button.dataset.webinarId;syncWebinarForm();renderWebinarLibrary()}));
+      library.querySelectorAll("[data-webinar-id]").forEach(button=>button.addEventListener("click",()=>selectWebinar(button.dataset.webinarId)));
       document.getElementById("libraryNewWebinar").addEventListener("click",createWebinar);
       document.getElementById("webinarLibraryCount").textContent=`${webinars.length} ${webinars.length===1?"webinar":"webinars"}`;
+      const analyticsSelect=document.getElementById("webinarAnalyticsSelect");
+      analyticsSelect.replaceChildren(...webinars.map(webinar=>new Option(webinar.title,webinar.id)));
+      analyticsSelect.value=activeWebinarId;
+    }
+    async function selectWebinar(id){
+      if(id===activeWebinarId||!webinars.some(webinar=>webinar.id===id))return;
+      try{
+        await saveWebinarFromForm(false);
+        activeWebinarId=id;
+        syncWebinarForm();
+      }catch{
+        // persistWebinars reports the save error and the current draft stays selected.
+      }
+      renderWebinarLibrary();
     }
     function syncWebinarMetrics(){const webinar=activeWebinar(),next=nextWebinarSession(webinar);document.getElementById("webinarStatusMetric").textContent=webinar.status==="active"?"ACTIVE":"SETUP";document.getElementById("webinarStatusSub").textContent=webinar.status==="active"?"Hourly schedule running":"Not published";document.getElementById("webinarNextMetric").textContent=formatWebinarNext(webinar);document.getElementById("webinarNextSub").textContent=next?"Every hour · 24/7/365":"Complete setup to activate";document.getElementById("webinarRegistrationMetric").textContent=webinar.registrations||0;document.getElementById("webinarAttendanceMetric").textContent=webinar.attendance||0;const pill=document.getElementById("webinarDraftPill");pill.textContent=webinar.status==="active"?"Active":"Draft";pill.classList.toggle("green",webinar.status==="active");pill.classList.toggle("amber",webinar.status!=="active")}
     function syncWebinarForm(){const webinar=activeWebinar();Object.entries(webinarValueFields).forEach(([key,id])=>{const field=document.getElementById(id);if(field)field.value=webinar[key]??""});Object.entries(webinarCheckFields).forEach(([key,id])=>{const field=document.getElementById(id);if(field)field.checked=Boolean(webinar[key])});document.getElementById("webinarShareUrl").value=webinarPublicUrl(webinar);document.getElementById("webinarVideoFileName").textContent=webinar.videoFileName||"No video selected";const videoStatus=document.getElementById("webinarVideoStatus");videoStatus.textContent=webinar.videoStatus||"YouTube, Vimeo, or a direct hosted-video URL.";videoStatus.classList.toggle("url-status",Boolean(webinar.videoStatus));document.getElementById("webinarPresenterFileName").textContent=webinar.avatarName||"Use a different presenter image for each webinar.";document.getElementById("webinarPresenterPreview").innerHTML=webinar.avatar?`<img src="${webinar.avatar}" alt="${safeText(webinar.host)}">`:webinarInitials(webinar);syncWebinarMetrics()}
@@ -1130,11 +1152,10 @@
     document.getElementById("submitWebinarVideo").addEventListener("click",submitWebinarVideo);
     document.getElementById("copyWebinarLink").addEventListener("click",async()=>{await navigator.clipboard.writeText(webinarPublicUrl(activeWebinar()));showToast("Webinar ad link copied.")});
     document.getElementById("openWebinarLink").addEventListener("click",()=>window.open(location.hostname.includes("onrender.com")?webinarPreviewUrl(activeWebinar()):webinarPublicUrl(activeWebinar()),"_blank","noopener"));
-    document.getElementById("activateWebinarSchedule").addEventListener("click",activateWebinar);
+    document.getElementById("webinarAnalyticsSelect").addEventListener("change",event=>selectWebinar(event.target.value));
     document.getElementById("publishWebinar").addEventListener("click",activateWebinar);
     document.getElementById("webinarVideoFile").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;document.getElementById("webinarVideoFileName").textContent=`Uploading ${file.name}…`;try{await uploadWebinarAsset(file,"webinar-videos","video");document.getElementById("webinarVideo").value="";showToast(`${file.name} uploaded securely.`)}catch(error){showToast(`Video upload failed: ${error.message}`)}});
     document.getElementById("webinarPresenterFile").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;try{await uploadWebinarAsset(file,"manager-avatars","avatar");showToast(`${file.name} saved as the presenter avatar.`)}catch(error){showToast(`Avatar upload failed: ${error.message}`)}});
-    document.querySelectorAll(".webinar-subtab").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll(".webinar-subtab").forEach(tab=>tab.classList.toggle("active",tab===button));showToast(`${button.textContent} settings selected.`)}));
     document.getElementById("addQualifiedLead").addEventListener("click",openLeadEntry);
     document.getElementById("leadEntryClose").addEventListener("click",closeLeadEntry);
     leadEntryLayer.addEventListener("click",e=>{if(e.target===leadEntryLayer)closeLeadEntry()});
