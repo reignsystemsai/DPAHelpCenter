@@ -28,6 +28,8 @@
         let url;
         try {url = new URL(link.url);} catch {continue;}
         if (url.protocol !== "https:" || url.username || url.password) continue;
+        const domain = url.hostname.toLowerCase();
+        if (webinar.on_demand && (domain === "instagram.com" || domain.endsWith(".instagram.com"))) continue;
         const anchor = document.createElement("a");
         anchor.href = url; anchor.textContent = link.label; anchor.target = "_blank"; anchor.rel = "noopener noreferrer";
         target.append(anchor," ");
@@ -101,6 +103,35 @@
     });
   }
   function showPlaybackError() { el("roomMessage").textContent = "The video could not start. Try reopening the room or using a supported browser."; }
+  async function startOnDemand(video) {
+    const sound = el("webinarSound");
+    const updateSoundButton = () => { sound.hidden = !video.muted || video.paused; };
+    video.addEventListener("volumechange", updateSoundButton);
+    video.addEventListener("playing", () => {
+      el("roomMessage").textContent = "";
+      updateSoundButton();
+    });
+    video.addEventListener("pause", updateSoundButton);
+    sound.addEventListener("click", () => {
+      video.muted = false;
+      updateSoundButton();
+    });
+    try {
+      await video.play();
+    } catch (error) {
+      if (error.name !== "NotAllowedError") {
+        showPlaybackError();
+        return;
+      }
+      video.muted = true;
+      try {
+        await video.play();
+      } catch (mutedError) {
+        if (mutedError.name === "NotAllowedError") el("roomMessage").textContent = "Press play to watch now.";
+        else showPlaybackError();
+      }
+    }
+  }
   async function player(raw) {
     if (livePlayer) return;
     const url = new URL(raw);
@@ -156,9 +187,7 @@
       }
       video.addEventListener("error",showPlaybackError);
       el("video").replaceChildren(video); livePlayer = video;
-      if (webinar.on_demand) void video.play().catch(() => {
-        el("roomMessage").textContent = "Press play to watch now.";
-      });
+      if (webinar.on_demand) void startOnDemand(video);
     }
     setInterval(() => {if (watched >= 1) report();},5000);
   }
@@ -168,6 +197,7 @@
     if (token) url.searchParams.set("room",token);
     const response = await request(url);
     webinar = response.webinar; room = response.room;
+    document.title = webinar.title + " | DPA Help Center";
     if (!room && token) throw Error("This webinar room link is invalid.");
     showLinks(response.settings);
     el("title").textContent = el("roomTitle").textContent = webinar.title;
