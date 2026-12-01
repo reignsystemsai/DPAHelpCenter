@@ -6,7 +6,7 @@
 <title>DPA Help Center | Down Payment Assistance</title>
 <meta name="description" content="Check your homebuyer preparation and explore down payment assistance options.">
 <style>html,body{margin:0;min-height:100%;background:#fff}</style>
-<link rel="stylesheet" href="/assets/dpa-design.css?v=20260930-preparation">
+<link rel="stylesheet" href="/assets/dpa-design.css?v=20261201-program-caps-contact">
 </head>
 <body>
 <div id="dpa-desktop-funnel">
@@ -569,7 +569,7 @@ border-radius:16px;
 .ga-glass-explore{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 22px;border:0;border-radius:12px;background:#D22630;color:#fff;font:900 16px/1.3 Inter,Arial,sans-serif;white-space:nowrap;cursor:pointer}.ga-glass-explore:focus-visible{outline:3px solid #081F5C;outline-offset:4px}@media(max-width:520px){.ga-glass-explore{font-size:14px;padding:12px 16px}}
 .ga-glass-copy{padding-left:20px;border-left:1px solid rgba(8,31,92,.25);font-size:17px;line-height:1.12;font-weight:900;color:#081F5C}
 .ga-primary{display:block;width:calc(100% - 36px);min-height:62px;margin:12px auto 26px;border:0;border-radius:17px;background:#D22630;color:#fff;font-size:17px;font-weight:950;letter-spacing:.8px;cursor:pointer;box-shadow:0 13px 26px rgba(210,38,48,.2)}
-.ga-programs{padding:0 18px 24px}.ga-programs h2{margin:0 0 14px;font-size:34px;line-height:1;font-weight:950;letter-spacing:-1.5px;color:#081F5C}
+.ga-header-phone{white-space:nowrap;color:#081F5C;text-decoration:underline;text-underline-offset:3px}.ga-program-list{display:grid;gap:20px}.ga-program-column{min-width:0}.ga-programs{padding:0 18px 24px}.ga-programs h2{margin:0 0 14px;font-size:34px;line-height:1;font-weight:950;letter-spacing:-1.5px;color:#081F5C}
 .ga-program{margin:0 0 10px;border:1px solid rgba(8,31,92,.08);border-radius:18px;background:#fff;box-shadow:0 10px 26px rgba(8,31,92,.07);overflow:hidden}
 .ga-program.active{border-color:rgba(0,87,184,.25);box-shadow:0 12px 28px rgba(8,31,92,.1)}
 .ga-program-toggle{display:grid;grid-template-columns:1fr 24px;align-items:center;gap:12px;width:100%;min-height:88px;padding:12px 16px;border:0;background:#fff;text-align:left;color:#081F5C;cursor:pointer}
@@ -735,7 +735,7 @@ function renderMain(){
 document.getElementById("dpa-desktop-funnel").classList.add("ga-mode");
 app.innerHTML=`
 <main class="ga-page" id="gaPage">
-<header class="ga-header"><div class="ga-brand-group"><div class="dpa-brand">DPA HELP CENTER</div><div class="dpa-left-kicker">Down Payment Assistance</div></div><span class="ga-header-rule" aria-hidden="true"></span><span class="ga-header-region">GEORGIA HOMEBUYERS</span></header>
+<header class="ga-header"><div class="ga-brand-group"><div class="dpa-brand">DPA HELP CENTER</div><div class="dpa-left-kicker">Down Payment Assistance</div></div><span class="ga-header-rule" aria-hidden="true"></span><a class="ga-header-region ga-header-phone" href="tel:+18333028953">(833) 302-8953</a></header>
 
 <section class="ga-hero">
 <div class="ga-hero-copy">
@@ -753,22 +753,15 @@ app.innerHTML=`
 <button type="button" class="ga-primary" onclick="dpaOpenGeorgiaMatch()">Learn More</button>
 </section>
 
-<section class="ga-entry-stage" id="gaEntryStage"><div class="ga-entry-toolbar"><button type="button" class="ga-entry-close" aria-label="Close question and browse programs" onclick="dpaCloseGeorgiaMatch()">Close <span aria-hidden="true">×</span></button></div><div class="ga-entry-program" id="gaEntryProgram"></div></section>
-
-<section class="ga-programs" id="gaPrograms">
-<h2>Georgia Homebuyer Programs</h2>
-<div class="ga-program-list">
-
-<article class="ga-program" id="gaStandard">
-<button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('gaStandard')">
-<span><span class="ga-program-name">Georgia Dream Standard</span></span><span class="ga-chevron">›</span>
-</button>
-<div class="ga-program-detail">
-<ul class="ga-facts"><li>5% of the purchase price, capped at $10,000.</li><li>Designed for eligible first-time buyers and certain other qualifying buyers.</li><li>May help with down payment and closing costs.</li></ul>
+<section class="ga-entry-stage" id="gaEntryStage"><div class="ga-entry-toolbar"><button type="button" class="ga-entry-close" aria-label="Close question and browse programs" onclick="dpaCloseGeorgiaMatch()">Close <span aria-hidden="true">×</span></button></div><div class="ga-entry-program" id="gaEntryProgram"></div>
 <div id="screenOne" class="dpa-step-screen show">
 <div class="dpa-question-kicker">Check Your Eligibility</div>
-<div class="dpa-question">Are you a first-time<br>homebuyer?</div>
-<div id="firstHomeBtns" class="dpa-btns">
+<div class="dpa-question">Where are you buying?</div>
+<div id="buyerStateBtns" class="dpa-btns">
+<button type="button" class="dpa-choice" onclick="dpaSelectState('FL')">Florida</button>
+<button type="button" class="dpa-choice" onclick="dpaSelectState('GA')">Georgia</button>
+</div>
+<div id="firstHomeBtns" class="dpa-btns" style="display:none">
 <button type="button" class="dpa-choice primary" onclick="dpaShowLocation()">YES</button>
 <button type="button" class="dpa-choice" onclick="dpaNoPath()">NO</button>
 </div>
@@ -781,48 +774,39 @@ app.innerHTML=`
 <button type="button" id="locationNextBtn" class="dpa-submit" onclick="dpaContinueFromLocation()" disabled>CONTINUE</button>
 </div>
 </div>
-<button type="button" id="gaStandardStart" class="ga-detail-cta" style="display:none" onclick="dpaOpenGeorgiaMatch('Georgia Dream Standard')">CHECK MY ELIGIBILITY</button>
-</div>
-</article>
+</section>
 
+<section class="ga-programs" id="gaPrograms">
+<div class="ga-program-list">
+<div class="ga-program-column">
+<h2>Florida Homebuyer Programs</h2>
+<article class="ga-program" id="flHeroes">
+<button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('flHeroes')"><span><span class="ga-program-name">Florida Hometown Heroes</span></span><span class="ga-program-cap">Up to $35,000</span><span class="ga-chevron">›</span></button>
+<div class="ga-program-detail"><ul class="ga-facts"><li>Down payment / closing cost assistance for eligible Florida homebuyers.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Florida Hometown Heroes', 'FL')">CHECK MY ELIGIBILITY</button></div>
+</article>
+<article class="ga-program" id="flOrange">
+<button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('flOrange')"><span><span class="ga-program-name">Orange County Down Payment Assistance</span><span class="ga-program-status">General applications paused</span></span><span class="ga-program-cap">Up to $70,000</span><span class="ga-chevron">›</span></button>
+<div class="ga-program-detail"><ul class="ga-facts"><li>Helps eligible first-time homebuyers purchase in Orange County, Florida. Assistance depends on household income and size.</li><li>General applications are paused. The county lists exceptions for certain newly built homes.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Orange County Down Payment Assistance', 'FL')">CHECK MY ELIGIBILITY</button></div>
+</article>
+</div>
+<div class="ga-program-column">
+<h2>Georgia Homebuyer Programs</h2>
 <article class="ga-program" id="gaPen">
 <button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('gaPen')">
-<span><span class="ga-program-name">Georgia Dream PEN</span></span><span class="ga-chevron">›</span>
+<span><span class="ga-program-name">Georgia Dream PEN</span></span><span class="ga-program-cap">Up to $12,500</span><span class="ga-chevron">›</span>
 </button>
-<div class="ga-program-detail"><ul class="ga-facts"><li>6% of the purchase price, capped at $12,500.</li><li>For eligible protectors, educators, healthcare workers, people in those industries, and active military members.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Georgia Dream PEN')">CHECK MY ELIGIBILITY</button></div>
+<div class="ga-program-detail"><ul class="ga-facts"><li>6% of the purchase price, capped at $12,500.</li><li>For eligible protectors, educators, healthcare workers, people in those industries, and active military members.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Georgia Dream PEN', 'GA')">CHECK MY ELIGIBILITY</button></div>
 </article>
 
 <article class="ga-program" id="gaChoice">
 <button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('gaChoice')">
-<span><span class="ga-program-name">Georgia Dream CHOICE</span></span><span class="ga-chevron">›</span>
+<span><span class="ga-program-name">Georgia Dream CHOICE</span></span><span class="ga-program-cap">Up to $12,500</span><span class="ga-chevron">›</span>
 </button>
-<div class="ga-program-detail"><ul class="ga-facts"><li>6% of the purchase price, capped at $12,500.</li><li>For eligible households with a family member living with a qualifying disability.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Georgia Dream CHOICE')">CHECK MY ELIGIBILITY</button></div>
-</article>
-
-<article class="ga-program" id="gaPeachPlus">
-<button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('gaPeachPlus')">
-<span><span class="ga-program-name">Peach Plus</span></span><span class="ga-chevron">›</span>
-</button>
-<div class="ga-program-detail"><ul class="ga-facts"><li>For eligible FHA or VA buyers, including repeat buyers.</li><li>Standard assistance is 3.5%, capped at $10,000; qualifying PEN or CHOICE assistance is 4%, capped at $12,500.</li><li>Higher income and purchase-price limits than traditional Georgia Dream.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Peach Plus')">CHECK MY ELIGIBILITY</button></div>
-</article>
-
-<article class="ga-program" id="gaPeachAdvantage">
-<button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('gaPeachAdvantage')">
-<span><span class="ga-program-name">Peach Advantage</span></span><span class="ga-chevron">›</span>
-</button>
-<div class="ga-program-detail"><ul class="ga-facts"><li>Conventional mortgage option for eligible first-time or repeat buyers.</li><li>Assistance ranges from 2% to 5% of the first loan amount.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Peach Advantage')">CHECK MY ELIGIBILITY</button></div>
-</article>
-
-<article class="ga-program" id="gaPeachSelect">
-<button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('gaPeachSelect')">
-<span><span class="ga-program-name">Peach Select VA</span></span><span class="ga-chevron">›</span>
-</button>
-<div class="ga-program-detail"><ul class="ga-facts"><li>VA mortgage option for eligible first-time or repeat buyers.</li><li>Offers a lower interest rate, with no down payment assistance from this program.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Peach Select VA')">CHECK MY ELIGIBILITY</button></div>
+<div class="ga-program-detail"><ul class="ga-facts"><li>6% of the purchase price, capped at $12,500.</li><li>For eligible households with a family member living with a qualifying disability.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Georgia Dream CHOICE', 'GA')">CHECK MY ELIGIBILITY</button></div>
 </article>
 </div>
-
+</div>
 <p class="ga-disclaimer">Assistance amounts vary by program. Eligibility, lender, location, and funding requirements apply.</p>
-
 </section>
 
 <div id="gaFunnelStage" class="ga-funnel-stage">
@@ -904,7 +888,7 @@ app.innerHTML=`
 </div>
 </div>
 </div>
-<footer class="dpa-legal"><span>The Down Payment Assistance Help Center LLC</span><a href="/privacy/">Privacy Policy</a><a href="/sms-terms/">SMS Terms &amp; Conditions</a><a href="mailto:info@dpahelpcenter.com">Contact</a></footer>
+<footer class="dpa-legal"><span>The Down Payment Assistance Help Center LLC</span><a href="/privacy/">Privacy Policy</a><a href="/sms-terms/">SMS Terms &amp; Conditions</a><details class="dpa-contact-menu"><summary>Contact</summary><div class="dpa-contact-options"><a href="tel:+18333028953">(833) 302-8953</a><a href="mailto:info@dpahelpcenter.com">info@dpahelpcenter.com</a></div></details></footer>
 </main>`;
 
 initMain();
@@ -1052,18 +1036,11 @@ let currentStep=1;
 const programEl=document.getElementById("desktopProgramNumber");
 
 
-const programList=document.querySelector('.ga-program-list');
-const programCards=Array.from(programList.children);
 const desktopPrograms=window.matchMedia('(min-width:900px)');
 function arrangeProgramColumns(){
 const hero=document.querySelector('.ga-hero'),copy=document.querySelector('.ga-hero-copy'),button=document.querySelector('.ga-primary'),photo=document.querySelector('.ga-photo');
-if(desktopPrograms.matches){
-copy.appendChild(button);
-const columns=[document.createElement('div'),document.createElement('div')];
-columns.forEach(column=>column.className='ga-program-column');
-programCards.forEach((card,index)=>columns[index%2].appendChild(card));
-programList.replaceChildren(...columns);
-}else{programList.replaceChildren(...programCards);hero.insertBefore(button,photo);}
+if(desktopPrograms.matches)copy.appendChild(button);
+else hero.insertBefore(button,photo);
 }
 arrangeProgramColumns();
 desktopPrograms.addEventListener('change',arrangeProgramColumns);
@@ -1093,22 +1070,18 @@ heading.focus({preventScroll:true});
 programs.scrollIntoView({behavior:"smooth",block:"start"});
 };
 
-window.dpaOpenGeorgiaMatch=function(program){
+window.dpaOpenGeorgiaMatch=function(program,programState){
 document.querySelectorAll(".ga-program").forEach(function(card){
 card.classList.remove("active");
 const toggle=card.querySelector(".ga-program-toggle");
 if(toggle)toggle.setAttribute("aria-expanded","false");
 });
 const entry=document.getElementById("gaEntryStage");
-entry.appendChild(document.getElementById("screenOne"));
-document.getElementById("gaStandardStart").style.display="block";
 const selected=document.getElementById("gaEntryProgram");
 selected.textContent=program||"";
+selected.dataset.state=programState||"";
 selected.classList.toggle("show",Boolean(program));
-document.getElementById("firstHomeBtns").style.display="grid";
-document.getElementById("locationBox").classList.remove("show");
-document.querySelector("#screenOne .dpa-question-kicker").textContent="CHECK YOUR ELIGIBILITY";
-document.querySelector("#screenOne .dpa-question").textContent="Are you a first-time homebuyer?";
+dpaResetStateChoice();
 window.dpaGoToStep(1);
 setTimeout(function(){entry.scrollIntoView({behavior:"smooth",block:"start"});},40);
 };
@@ -1130,7 +1103,8 @@ created_at:new Date().toISOString(),
 last_updated_at:"",
 submission_stage:"Started",
 submit_type:"",
-first_home:"yes",
+first_home:"",
+state:"",
 city:"",
 zip:"",
 home_price:400000,
@@ -1226,6 +1200,7 @@ last_updated_at:leadData.last_updated_at,
 submission_stage:leadData.submission_stage,
 submit_type:leadData.submit_type,
 first_home:leadData.first_home||"",
+state:leadData.state,
 city:leadData.city||"",
 zip:leadData.zip||"",
 home_price:Number(leadData.home_price)||0,
@@ -1302,32 +1277,57 @@ if(currentStep>1)dpaGoToStep(currentStep-1);
 else window.top.location.href=APPLICATION_URL;
 };
 
-window.dpaShowLocation=function(){
-leadData.first_home="yes";
-leadData.submission_stage="First Home Yes";
+const buyerStates={FL:"Florida",GA:"Georgia"};
+
+function dpaResetStateChoice(){
+leadData.state="";
+leadData.first_home="";
+document.getElementById("buyerStateBtns").style.display="grid";
 document.getElementById("firstHomeBtns").style.display="none";
-document.querySelector("#screenOne .dpa-question-kicker").textContent="YOUR LOCATION";
-document.querySelector("#screenOne .dpa-question").textContent="Where in Georgia would you like to own a home?";
-document.getElementById("locationBox").classList.add("show");
+document.getElementById("locationBox").classList.remove("show");
+document.querySelector("#screenOne .dpa-question-kicker").textContent="CHECK YOUR ELIGIBILITY";
+document.querySelector("#screenOne .dpa-question").textContent="Where are you buying?";
+}
+
+window.dpaSelectState=function(state){
+if(!Object.hasOwn(buyerStates,state))return;
+leadData.state=state;
+leadData.city="";
+leadData.zip="";
+document.getElementById("buyerCity").value="";
+document.getElementById("buyerZip").value="";
+document.getElementById("locationNextBtn").disabled=true;
+document.getElementById("locationNextBtn").classList.remove("ready");
+const program=document.getElementById("gaEntryProgram");
+program.classList.toggle("show",program.dataset.state===state);
+document.getElementById("buyerStateBtns").style.display="none";
+document.getElementById("firstHomeBtns").style.display="grid";
+document.querySelector("#screenOne .dpa-question-kicker").textContent=buyerStates[state];
+document.querySelector("#screenOne .dpa-question").textContent="Are you a first-time homebuyer?";
+document.querySelector("#firstHomeBtns button").focus({preventScroll:true});
 updateHiddenPayload();
 };
 
-window.dpaNoPath=function(){
-leadData.first_home="no";
-leadData.submission_stage="First Home No";
+function dpaSetFirstHome(answer){
+leadData.first_home=answer;
+leadData.submission_stage=answer==="yes"?"First Home Yes":"First Home No";
 document.getElementById("firstHomeBtns").style.display="none";
 document.querySelector("#screenOne .dpa-question-kicker").textContent="YOUR LOCATION";
-document.querySelector("#screenOne .dpa-question").textContent="Where in Georgia would you like to own a home?";
+document.querySelector("#screenOne .dpa-question").textContent="Where in "+buyerStates[leadData.state]+" would you like to own a home?";
 document.getElementById("locationBox").classList.add("show");
+document.getElementById("buyerCity").focus({preventScroll:true});
 updateHiddenPayload();
-};
+}
+
+window.dpaShowLocation=()=>dpaSetFirstHome("yes");
+window.dpaNoPath=()=>dpaSetFirstHome("no");
 
 window.dpaValidateLocation=function(){
 const c=document.getElementById("buyerCity").value.trim();
 const z=document.getElementById("buyerZip").value.replace(/\D/g,"").slice(0,5);
 document.getElementById("buyerZip").value=z;
 
-const ready=c.length>=2&&z.length===5;
+const ready=Object.hasOwn(buyerStates,leadData.state)&&c.length>=2&&z.length===5;
 const btn=document.getElementById("locationNextBtn");
 
 btn.disabled=!ready;
@@ -1341,6 +1341,7 @@ updateHiddenPayload();
 
 window.dpaContinueFromLocation=function(){
 dpaValidateLocation();
+if(document.getElementById("locationNextBtn").disabled)return;
 leadData.submission_stage="Location Submitted";
 updateHiddenPayload();
 dpaGoToStep(2);
