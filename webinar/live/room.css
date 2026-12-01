@@ -60,3 +60,12 @@ body[data-role="host"] #whiteboard { touch-action:none; cursor:crosshair; }
 .offline-watch-link { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:10px 20px; border-radius:9px; color:white; font-weight:700; text-decoration:none; }
 .prep-hub-wordmark { color:#081f5c; font-weight:850; white-space:nowrap; }
 .prep-hub-wordmark > span { color:#d22630; }
+#attendee-player .preview.attendee-camera-only { aspect-ratio:auto; }
+#attendee-player .preview.attendee-camera-only > video[data-source="camera"] {
+  position:relative; inset:auto; display:block; width:100%; height:auto;
+}
+@media (max-width:600px) {
+  #attendee-player { margin-inline:-16px; padding-inline:0; border-inline:0; border-radius:0; }
+  #attendee-player .preview { border-radius:0; }
+  #attendee-player > .controls { padding-inline:16px; }
+}

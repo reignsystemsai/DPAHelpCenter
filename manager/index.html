@@ -340,9 +340,10 @@
 <div class="manager-settings-content"><div class="webinar-form-grid"><div class="webinar-field full"><label>Presenter avatar</label><div class="presenter-upload"><div class="presenter-preview" id="webinarPresenterPreview">DD</div><div><input id="webinarPresenterFile" type="file" accept="image/png,image/jpeg,image/webp"><label for="webinarPresenterFile">Upload Avatar</label><small id="webinarPresenterFileName">Use a different presenter image for each webinar.</small></div></div></div>
 <div class="webinar-field"><label for="webinarHost">Presenter name</label><input id="webinarHost" value="Down Payment Doug"></div>
 <div class="webinar-field"><label for="webinarHostTitle">Presenter title</label><input id="webinarHostTitle" value="First-Time Homebuyer Specialist"></div></div></div></details>
-          <details class="panel manager-settings-group"><summary>Watch page and link</summary>
+          <details class="panel manager-settings-group"><summary>Watch page and links</summary>
 <div class="manager-settings-content"><div class="webinar-form-grid"><div class="webinar-field"><label for="webinarPath">Registration page</label><input id="webinarPath" value="/webinar"></div>
-<div class="webinar-share"><label for="webinarShareUrl">Your webinar ad link</label><div class="webinar-share-row"><input id="webinarShareUrl" type="url" readonly><button class="secondary" id="copyWebinarLink" type="button">COPY LINK</button><button class="primary" id="openWebinarLink" type="button">OPEN PAGE</button></div><small>Use this exact URL in Instagram, Facebook, Google, email, or text campaigns. Every webinar gets a separate link.</small></div>
+<div class="webinar-share"><label for="webinarShareUrl" id="webinarWatchLinkLabel">On-demand link</label><div class="webinar-share-row"><input id="webinarShareUrl" type="url" readonly><button class="secondary" id="copyWebinarLink" type="button">Copy watch link</button><button class="primary" id="openWebinarLink" type="button">Open watch page</button></div><small id="webinarWatchAvailability"></small></div>
+<div class="webinar-share"><label for="webinarLiveShareUrl">Live Room attendee link</label><div class="webinar-share-row"><input id="webinarLiveShareUrl" type="url" readonly placeholder="Loading this webinar’s attendee link"><button class="secondary" id="copyWebinarLiveLink" type="button" disabled>Copy Live Room link</button></div><small id="webinarLiveAvailability" role="status">This permanent link is only for this webinar’s live audience.</small></div>
 <div class="webinar-field full"><label for="webinarDescription">Registration-page message</label><textarea id="webinarDescription">Learn how to prepare your credit, documents, debt-to-income, and next steps before applying for a home loan.</textarea></div></div></div></details>
           <details class="panel manager-settings-group"><summary>Personal watch link</summary>
             <div class="manager-settings-content">
@@ -1113,6 +1114,48 @@
       }catch(error){showToast(error.message);}
     });
     function activeWebinar(){return webinars.find(webinar=>webinar.id===activeWebinarId)||webinars[0]}
+    const webinarLiveLinks=new Map();
+    async function syncWebinarShareLinks(webinar){
+      const instant=webinar.mode==="Watch now / on-demand";
+      document.getElementById("webinarShareUrl").value=webinarPublicUrl(webinar);
+      document.getElementById("webinarWatchLinkLabel").textContent=instant?"On-demand link":"Webinar watch page";
+      document.getElementById("webinarWatchAvailability").textContent=webinar.status==="active"
+        ?(instant?"Plays the recording immediately.":"Uses this webinar’s scheduled sessions.")
+        :"The watch page is available after you publish this webinar.";
+
+      const input=document.getElementById("webinarLiveShareUrl"),copy=document.getElementById("copyWebinarLiveLink");
+      const status=document.getElementById("webinarLiveAvailability");
+      if(input.dataset.webinar!==webinar.id){
+        input.dataset.webinar=webinar.id;
+        input.value="";
+        copy.disabled=true;
+        status.textContent="This permanent link is only for this webinar’s live audience.";
+      }
+      if(!input.closest("details").open||!managerSession)return;
+      let link=webinarLiveLinks.get(webinar.id);
+      if(!link){
+        link=supabaseClient.functions.invoke("webinar-live",{body:{action:"setup",webinarId:webinar.id}})
+          .then(({data,error})=>{
+            if(error||!data?.invite)throw Error("Unavailable");
+            const url=new URL("/webinar/live/","https://www.dpahelpcenter.com");
+            url.searchParams.set("id",webinar.id);
+            url.hash=new URLSearchParams({invite:data.invite}).toString();
+            return url.href;
+          });
+        webinarLiveLinks.set(webinar.id,link);
+      }
+      try{
+        const url=await link;
+        if(input.dataset.webinar!==webinar.id)return;
+        input.value=url;
+        copy.disabled=false;
+        if(status.textContent==="Couldn’t load the Live Room link. Try reopening this section.")
+          status.textContent="This permanent link is only for this webinar’s live audience.";
+      }catch{
+        webinarLiveLinks.delete(webinar.id);
+        if(input.dataset.webinar===webinar.id)status.textContent="Couldn’t load the Live Room link. Try reopening this section.";
+      }
+    }
     function webinarPublicUrl(webinar){return `https://www.dpahelpcenter.com/webinar/${webinar.id}`}
     function webinarPreviewUrl(webinar){return new URL(`/webinar/${webinar.id}`,window.location.origin).href}
     function safeText(value){return String(value||"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]))}
@@ -1322,7 +1365,7 @@
       document.getElementById("webinarLiveWatchMetric").textContent=webinar.liveWatchSessions??"—";
     }
     function syncWebinarMetrics(){const webinar=activeWebinar(),next=nextWebinarSession(webinar);renderWebinarWatchMetrics(webinar);document.getElementById("webinarStatusMetric").textContent=webinar.status==="active"?"ACTIVE":"SETUP";document.getElementById("webinarStatusSub").textContent=webinar.status==="active"?(webinar.mode==="Watch now / on-demand"?"Available on demand":"Hourly schedule running"):"Not published";document.getElementById("webinarNextMetric").textContent=formatWebinarNext(webinar);document.getElementById("webinarNextSub").textContent=next?"Every hour · 24/7/365":"Complete setup to activate";document.getElementById("webinarRegistrationMetric").textContent=webinar.registrations||0;document.getElementById("webinarAttendanceMetric").textContent=webinar.attendance||0;const pill=document.getElementById("webinarDraftPill");pill.textContent=webinar.status==="active"?"Active":"Draft";pill.classList.toggle("green",webinar.status==="active");pill.classList.toggle("amber",webinar.status!=="active")}
-    function syncWebinarForm(){const webinar=activeWebinar();Object.entries(webinarValueFields).forEach(([key,id])=>{const field=document.getElementById(id);if(field)field.value=webinar[key]??""});Object.entries(webinarCheckFields).forEach(([key,id])=>{const field=document.getElementById(id);if(field)field.checked=Boolean(webinar[key])});document.getElementById("webinarShareUrl").value=webinarPublicUrl(webinar);renderWebinarUploadStatus();renderExactDuration(webinar);renderWebinarTimedButtons(webinar);document.getElementById("webinarPresenterFileName").textContent=webinar.avatarName||"Use a different presenter image for each webinar.";document.getElementById("webinarPresenterPreview").innerHTML=webinar.avatar?`<img src="${webinar.avatar}" alt="${safeText(webinar.host)}">`:webinarInitials(webinar);syncWebinarMetrics()}
+    function syncWebinarForm(){const webinar=activeWebinar();Object.entries(webinarValueFields).forEach(([key,id])=>{const field=document.getElementById(id);if(field)field.value=webinar[key]??""});Object.entries(webinarCheckFields).forEach(([key,id])=>{const field=document.getElementById(id);if(field)field.checked=Boolean(webinar[key])});void syncWebinarShareLinks(webinar);renderWebinarUploadStatus();renderExactDuration(webinar);renderWebinarTimedButtons(webinar);document.getElementById("webinarPresenterFileName").textContent=webinar.avatarName||"Use a different presenter image for each webinar.";document.getElementById("webinarPresenterPreview").innerHTML=webinar.avatar?`<img src="${webinar.avatar}" alt="${safeText(webinar.host)}">`:webinarInitials(webinar);syncWebinarMetrics()}
     async function saveWebinarFromForm(notify=true){const webinar=activeWebinar();webinar.timedButtons=savedWebinarTimings(webinar);Object.entries(webinarValueFields).forEach(([key,id])=>{const field=document.getElementById(id);if(field)webinar[key]=field.value.trim?field.value.trim():field.value});Object.entries(webinarCheckFields).forEach(([key,id])=>{const field=document.getElementById(id);if(field)webinar[key]=field.checked});await persistWebinars();renderWebinarLibrary();syncWebinarMetrics();if(notify)showToast(`${webinar.title} saved to the live webinar library.`)}
     async function createWebinar(){await saveWebinarFromForm(false);const webinar=webinarTemplate();webinar.title=`Untitled Webinar ${webinars.length+1}`;webinar.path=`/webinar-${webinars.length+1}`;webinars.push(webinar);activeWebinarId=webinar.id;await persistWebinars();syncWebinarForm();renderWebinarLibrary();showToast("New webinar created in Supabase.")}
     async function duplicateActiveWebinar(){await saveWebinarFromForm(false);const source=activeWebinar(),copy={...source,id:crypto.randomUUID(),title:`${source.title} Copy`,status:"draft",registrations:0,attendance:0,watchSessions:0,liveWatchSessions:0,avatar:source.avatar||""};webinars.push(copy);activeWebinarId=copy.id;await persistWebinars();syncWebinarForm();renderWebinarLibrary();showToast("Webinar duplicated with its own live record.")}
@@ -1350,7 +1393,15 @@
     document.getElementById("duplicateWebinar").addEventListener("click",duplicateActiveWebinar);
     document.getElementById("saveWebinarDraft").addEventListener("click",()=>saveWebinarFromForm(true));
     document.getElementById("submitWebinarVideo").addEventListener("click",submitWebinarVideo);
-    document.getElementById("copyWebinarLink").addEventListener("click",async()=>{await navigator.clipboard.writeText(webinarPublicUrl(activeWebinar()));showToast("Webinar ad link copied.")});
+    document.getElementById("webinarLiveShareUrl").closest("details")
+      .addEventListener("toggle",()=>void syncWebinarShareLinks(activeWebinar()));
+    document.getElementById("copyWebinarLiveLink").addEventListener("click",async()=>{
+      const input=document.getElementById("webinarLiveShareUrl");
+      if(!input.value)return;
+      try{await navigator.clipboard.writeText(input.value);showToast("Live Room attendee link copied.")}
+      catch{input.select();showToast("Copy the selected Live Room link.")}
+    });
+    document.getElementById("copyWebinarLink").addEventListener("click",async()=>{await navigator.clipboard.writeText(webinarPublicUrl(activeWebinar()));showToast("Webinar watch link copied.")});
     document.getElementById("openWebinarLink").addEventListener("click",()=>window.open(location.hostname.includes("onrender.com")?webinarPreviewUrl(activeWebinar()):webinarPublicUrl(activeWebinar()),"_blank","noopener"));
     function webinarActivityTable(rows,forLead=false){
       return rows.length?`<table><thead><tr><th>${forLead?"Webinar":"Lead"}</th><th>Watched</th><th>Buttons clicked</th><th>PrepHub sign-in afterward</th></tr></thead><tbody>${rows.map(row=>{
