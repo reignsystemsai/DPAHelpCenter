@@ -3,7 +3,9 @@
   const publicKey = "sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk";
   const params = new URLSearchParams(location.search);
   const webinarId = params.get("id");
-  const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const invite = fragment.get("invite");
+  const personal = fragment.get("personal");
   const $ = (id) => document.getElementById(id);
   const kit = window.LivekitClient;
   const host = document.body.dataset.role === "host";
@@ -541,31 +543,46 @@
         stageTracks=[];
       }
     };
-    const controls=window.createLiveWebinarControls({host:false,stage,getName:()=>attendeeName,setName:setAttendeeName,send:(action,payload)=>request(action,{session,payload})});
+    const controls=window.createLiveWebinarControls({host:false,stage,getName:()=>attendeeName,setName:setAttendeeName,onOfferClick:offerId=>recordLiveWatch({offerId}),send:(action,payload)=>request(action,{session,payload})});
     const elements = new Map();
-    let watchId=crypto.randomUUID(),watchRequest=null,watchRecorded=false,watchRetryAt=0,inBroadcast=false;
-    function recordLiveWatch(){
-      if(!session||!elements.size||watchRecorded||watchRequest||Date.now()<watchRetryAt)return;
+    let watchId=crypto.randomUUID(), watchRequest=null, nextWatchPulse=0, inBroadcast=false;
+    let mediaStartedAt=null, accumulatedWatchTime=0;
+    function watchSeconds(){
+      return Math.floor((accumulatedWatchTime+(mediaStartedAt===null?0:performance.now()-mediaStartedAt))/1000);
+    }
+    function recordLiveWatch({offerId,flush=false}={}){
+      const priority=Boolean(offerId||flush);
+      if(!session||(!elements.size&&!offerId)||(!priority&&(watchRequest||Date.now()<nextWatchPulse)))return;
       const sentId=watchId;
-      watchRequest=fetch(`${supabaseUrl}/functions/v1/webinar-public?action=watch-session`,{
+      const request=fetch(`${supabaseUrl}/functions/v1/webinar-live-activity`,{
         method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
-        body:JSON.stringify({webinar_id:webinarId,watch_id:sentId,kind:"live",session,invite}),
+        body:JSON.stringify({webinar_id:webinarId,watch_id:sentId,kind:"live",session,invite,
+          personal:personal||undefined,seconds:watchSeconds(),offer_id:offerId}),
       }).then(response=>{
         if(!response.ok)throw Error("Unable to record live watch.");
-        if(sentId===watchId)watchRecorded=true;
-      }).catch(()=>{watchRetryAt=Date.now()+3000;}).finally(()=>{watchRequest=null;});
+        if(sentId===watchId)nextWatchPulse=Date.now()+15_000;
+      }).catch(()=>{
+        if(sentId===watchId)nextWatchPulse=Date.now()+3000;
+      }).finally(()=>{if(watchRequest===request)watchRequest=null;});
+      if(!priority)watchRequest=request;
     }
-
+    function stopMediaClock(){
+      if(mediaStartedAt===null)return;
+      accumulatedWatchTime+=performance.now()-mediaStartedAt;
+      mediaStartedAt=null;
+    }
 
     function remove(track) {
       elements.get(track)?.remove();
       track.detach();
       elements.delete(track);
+      if(!elements.size)stopMediaClock();
       updatePreview();
     }
 
     function disconnect() {
       stage.sync(false);
+      stopMediaClock();
       const previousRoom = room;
       room = null;
       session = null;
@@ -588,6 +605,7 @@
         const element = track.attach();
         if(participant.identity.startsWith("viewer-"))element.classList.add("spotlight-video");
         else element.dataset.source = publication.source;
+        if(!elements.size)mediaStartedAt=performance.now();
         elements.set(track, element);
         if(track.kind==="audio")$("remote-audio").append(element);
         else $("preview").append(element);
@@ -626,6 +644,7 @@
     window.addEventListener("pagehide", (event) => {
       if (!event.persisted) {
         closed = true;
+        recordLiveWatch({flush:true});
         disconnect();
       }
     });
@@ -690,8 +709,8 @@
           if(inBroadcast){
             inBroadcast=false;
             watchId=crypto.randomUUID();
-            watchRecorded=false;
-            watchRetryAt=0;
+            accumulatedWatchTime=0;
+            nextWatchPulse=0;
           }
           const ended = result.state === "ended";
           setState(result.state, ended ? "Ended" : "Waiting");
