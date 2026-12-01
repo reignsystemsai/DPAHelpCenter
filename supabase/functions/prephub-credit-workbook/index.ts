@@ -21,9 +21,21 @@ Deno.serve(async req=>{
   const user=await db.auth.getUser(token);if(user.error||!user.data.user)return reply({error:'Sign in to your PrepHub profile to continue'},401);
   const uid=user.data.user.id;
   let profileQuery=db.from('prephub_leads').select('*').eq('user_id',uid);if(body.lead_id)profileQuery=profileQuery.eq('lead_id',clean(body.lead_id,100));const profile=await profileQuery.order('created_at',{ascending:false}).limit(1).maybeSingle();if(profile.error)throw profile.error;if(!profile.data)return reply({error:'No PrepHub profile is linked to this account'},404);const lead=profile.data;
+  let planTarget=lead;
+  if(action==='load'||action==='plan'){
+   const target=await db.rpc('prephub_credit_plan_target',{p_profile:lead.id,p_user:uid});
+   if(target.error)throw target.error;
+   if(target.data && target.data!==lead.id){
+    const active=await db.from('prephub_leads').select('id,credit_plan_request').eq('id',target.data).single();
+    if(active.error)throw active.error;
+    planTarget=active.data;
+   }else if(!target.data && action==='plan'){
+    return reply({error:'Open your current PrepHub assessment before requesting a plan.'},409);
+   }
+  }
   if(action==='load'){
    const [workbook,reports]=await Promise.all([db.from('prephub_credit_workbooks').select('content,updated_at').eq('lead_id',lead.id).maybeSingle(),db.from('prephub_credit_reports').select('id,bureau,storage_path,extracted_text,reviewed_by_customer,created_at').eq('lead_id',lead.id).order('created_at',{ascending:false})]);if(workbook.error||reports.error)throw workbook.error||reports.error;
-   return reply({profile:{id:lead.id,first_name:lead.first_name,credit_plan_request:lead.credit_plan_request},workbook:workbook.data,reports:reports.data});
+   return reply({profile:{id:lead.id,first_name:lead.first_name,credit_plan_request:planTarget.credit_plan_request},workbook:workbook.data,reports:reports.data});
   }
   if(action==='save'){
    const content=body.content;if(!content||typeof content!=='object'||Array.isArray(content)||JSON.stringify(content).length>140000)return reply({error:'Invalid workbook content'},400);
@@ -31,8 +43,8 @@ Deno.serve(async req=>{
   }
   if(action==='plan'){
    const key=clean(body.plan_key,30);const plan=plans[key as keyof typeof plans];if(!plan)return reply({error:'Choose a valid plan'},400);
-   const existing=lead.credit_plan_request;if(existing?.plan_key===key&&existing?.status==='follow_up_needed')return reply({saved:true,request:existing});
-   const request={plan_key:key,...plan,payment_type:'one_time',payment_status:'not_collected',status:'follow_up_needed',call_type:'human_closing_call',requested_at:new Date().toISOString()};const result=await db.from('prephub_leads').update({credit_plan_request:request}).eq('id',lead.id).eq('user_id',uid).select('id').single();if(result.error)throw result.error;return reply({saved:true,request});
+   const existing=planTarget.credit_plan_request;if(existing?.plan_key===key&&existing?.status==='follow_up_needed')return reply({saved:true,request:existing});
+   const request={plan_key:key,...plan,payment_type:'one_time',payment_status:'not_collected',status:'follow_up_needed',call_type:'human_closing_call',requested_at:new Date().toISOString()};const result=await db.from('prephub_leads').update({credit_plan_request:request}).eq('id',planTarget.id).select('id').single();if(result.error)throw result.error;return reply({saved:true,request});
   }
   if(action==='report'){
    const bureau=clean(body.bureau,20);if(!['experian','equifax','transunion'].includes(bureau))return reply({error:'Choose a bureau'},400);

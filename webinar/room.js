@@ -19,7 +19,17 @@
     if (!response.ok) throw new Error(data.error || "Webinar service unavailable.");
     return data;
   }
-  const post = (url, data, keepalive = false) => request(url, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data), keepalive });
+  const post = (url, data, keepalive = false, bearer = "") => request(url, {
+    method:"POST",
+    headers:{"Content-Type":"application/json", ...(bearer ? {Authorization:"Bearer "+bearer} : {})},
+    body:JSON.stringify(data), keepalive
+  });
+  function prepHubSessionToken() {
+    try {
+      const session = JSON.parse(localStorage.getItem("dpa-prephub-auth-v2") || "null");
+      return session?.expires_at > Date.now()/1000 ? session.access_token : "";
+    } catch { return ""; }
+  }
   function showLinks(settings) {
     for (const target of [el("webinarSocial"),el("webinarRoomSocial")]) {
       target.replaceChildren();
@@ -68,10 +78,14 @@
   let instantPosition = 0;
   const shown = new Set();
   function reportInstant(ctaId) {
-    if (!token || !livePlayer) return;
+    if (!livePlayer || (watched < 1 && !ctaId)) return;
     const completed = livePlayer instanceof HTMLVideoElement && livePlayer.ended && watched >= livePlayer.duration - 1;
     const seconds = completed ? webinar.duration_seconds : Math.floor(watched);
-    void post(endpoint("instant-progress"),{token,seconds,cta_id:ctaId,position:Math.floor(instantPosition)},true).catch(() => undefined);
+    const progress = {seconds,cta_id:ctaId,position:Math.floor(instantPosition)};
+    const report = token
+      ? post(endpoint("instant-progress"),{token,...progress},true)
+      : post(endpoint("recording-progress"),{webinar_id:webinar.id,watch_id:watchId,...progress},true,prepHubSessionToken());
+    void report.catch(() => undefined);
   }
   function renderTimedButtons(position) {
     for (const item of webinar.timed_buttons || []) {
@@ -171,7 +185,8 @@
       await ready;
       const yt = new window.YT.Player(frame,{events:{
         onError:showPlaybackError,
-        onStateChange:event=>{if(webinar.on_demand&&event.data===0){watchEnded=true;watched=0;lastMediaTime=null;}
+        onStateChange:event=>{if(webinar.on_demand&&event.data===0){reportInstant();watchEnded=true;watched=0;lastMediaTime=null;}
+          if(webinar.on_demand&&event.data===2)reportInstant();
           if(webinar.on_demand&&event.data===1)replayStarted();}
       }});
       setInterval(() => {if (yt.getPlayerState?.()===1) updateProgress(yt.getCurrentTime());},500);
@@ -186,7 +201,10 @@
       if (!window.Vimeo?.Player) await script("https://player.vimeo.com/api/player.js");
       const vimeo = new window.Vimeo.Player(frame);
       vimeo.on("play", () => {lastMediaTime=null;if(webinar.on_demand)replayStarted();});
-      if(webinar.on_demand)vimeo.on("ended",()=>{watchEnded=true;watched=0;lastMediaTime=null;});
+      if(webinar.on_demand){
+        vimeo.on("ended",()=>{reportInstant();watchEnded=true;watched=0;lastMediaTime=null;});
+        vimeo.on("pause",()=>reportInstant());
+      }
       vimeo.on("timeupdate",event => updateProgress(event.seconds));
       if (elapsed) await vimeo.setCurrentTime(elapsed).catch(() => undefined);
     } else {
