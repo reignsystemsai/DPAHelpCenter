@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { renderNurtureEmail, templateKey, httpsUrl } from "../../../manager/nurture-templates.mjs";
+import { renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
 import { plan } from "./policy.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
 
@@ -25,7 +25,7 @@ async function blockedEmail(client:any,email:string) {
 }
 async function marketingDetails(client:any,email:string,key:string) {
   const publisher=check(await client.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single());
-  if(!publisher.mailing_address?.trim()||!Deno.env.get("PREPHUB_RESEND_WEBHOOK_SECRET"))throw Error("Marketing publisher or webhook is unconfigured");
+  if(!publisher.mailing_address?.trim())throw Error("Marketing publisher mailing address is missing");
   const unsubscribe=new URL(DB_URL+"/functions/v1/webinar-public");
   unsubscribe.search=new URLSearchParams({action:"unsubscribe",email:email.trim().toLowerCase(),sig:await signedOptOut(email.trim().toLowerCase(),key)}).toString();
   return {from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center PrepHub <ready@mail.dpahelpcenter.com>",
@@ -170,8 +170,7 @@ async function dispatch(job:any) {
   const section=({credit:"Credit",dti:"Income & Debts",job:"Work History",taxes:"Taxes",documents:"My Documents",savings:"Savings & Fees"} as Record<string,string>)[lead.next_section]||"your next section";
   const {subject,html}=renderNurtureEmail(key,{
     ...details,first:lead.first_name,state:String(lead.assessment?.state||"").toUpperCase(),
-    stage:job.stage,score:lead.current_readiness_score||0,section,pinned,login,video,finishReel:safeInstagram(settings.pinned_engaged),
-    community:job.stage==="applied"?httpsUrl(settings.community_url):""
+    stage:job.stage,score:lead.current_readiness_score||0,section,pinned,login,video,finishReel:safeInstagram(settings.pinned_engaged)
   },override||{});
   const finalSettings=await config();
   if(!finalSettings.enabled||finalSettings.paused||finalSettings.pilot_lead_id&&finalSettings.pilot_lead_id!==job.lead_id||await blockedEmail(db,lead.email)) {

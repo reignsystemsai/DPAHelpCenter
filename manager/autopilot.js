@@ -3,6 +3,12 @@ import { templates, templateKey, renderNurtureEmail } from "./nurture-templates.
 const controls = document.querySelector("#prephubAutopilot");
 const map = document.querySelector("#prephubNurtureMap");
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
+function emailPreviewImage(html) {
+  const content=new DOMParser().parseFromString(html,"text/html").body;
+  const markup=new XMLSerializer().serializeToString(content);
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="620" height="560" viewBox="0 0 620 560"><rect width="100%" height="100%" fill="white"/><foreignObject width="620" height="560">${markup}</foreignObject></svg>`;
+  return "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(svg);
+}
 const nowLabel = value => value ? new Date(value).toLocaleString() : "—";
 const lanes = [
   ["New lead", "new", [
@@ -18,9 +24,7 @@ const lanes = [
   ["Engaged", "engaged", [
     ["engaged","Email","After login · Next section video"],["completed","Email","After finishing a section · Updated score, next video, then FINISH on Instagram"],
     ["almost-ready","Email","At 75% · What happens at 100%"],["stalled-7","Daisy call","After 7 inactive days · #41–44 section next steps or #60 Progress Check"],
-    ["stalled-14","Daisy call","After 14 inactive days · #41–44 or #60"],["doug-credit","Task","Same day · Credit repair plan request"],
-    ["office-day","Email","24 hours before Office Hours · Schedule pending"],["office-hour","Email","1 hour before Office Hours · Schedule pending"],
-    ["office-text","Text","Office Hours reminders · Schedule and SMS release required"]
+    ["stalled-14","Daisy call","After 14 inactive days · #41–44 or #60"],["doug-credit","Task","Same day · Credit repair plan request"]
   ]],
   ["100% Ready", "ready", [
     ["ready","Email","Immediately at 100% · DPA webinar"],["ready-sms","Text","Immediately · DPA webinar, SMS consent and release required"],
@@ -32,8 +36,7 @@ const lanes = [
 ];
 const textSteps = {
   "welcome-sms":"DPA Help Center here. I sent you a short video to get started in PrepHub. Watch it here [video link]. Reply STOP to opt out or HELP for help.",
-  "ready-sms":"Doug at DPA Help Center here. Your PrepHub checklist is at 100%. Watch the DPA webinar here [video link]. Reply STOP to opt out or HELP for help.",
-  "office-text":"PrepHub Office Hours starts [time]. Bring a question and join here [room link]. Reply STOP to opt out or HELP for help."
+  "ready-sms":"Doug at DPA Help Center here. Your PrepHub checklist is at 100%. Watch the DPA webinar here [video link]. Reply STOP to opt out or HELP for help."
 };
 
 async function data(query) {
@@ -106,11 +109,11 @@ async function refresh() {
     });
     const matching = (job,key) => templateKey(job.step_key)===key || job.step_key.startsWith(key+"-") && !templates[key];
     const preview = (key,stage) => renderNurtureEmail(key,{
-      first:"Doug",stage,state:"FL",score:75,section:"My Documents",office:"6:00 p.m. Eastern",
+      first:"Doug",stage,state:"FL",score:75,section:"My Documents",
       video:key==="application"?"":"https://www.dpahelpcenter.com/prephub/video.html",
       login:"https://www.dpahelpcenter.com/prephub/",
       pinned:settings[["applied","ready"].includes(stage)?"pinned_application":stage==="new"?"pinned_new":"pinned_engaged"],
-      finishReel:settings.pinned_engaged,community:key==="application"?settings.community_url:"",
+      finishReel:settings.pinned_engaged,
       business:publisher.business_name,address:publisher.mailing_address,unsubscribe:"https://www.dpahelpcenter.com/"
     },records[key]);
     map.innerHTML=`<div class="panel-head"><div><h3>Nurture Map</h3><small>Explore each touch and preview the email buyers receive.</small></div><button type="button" class="secondary" id="nurtureRefresh">Refresh</button></div>
@@ -122,8 +125,10 @@ async function refresh() {
         const mail=channel==="Email"?preview(key,stage):null;
         return `<article style="margin:12px 0;padding:12px;border:1px solid #d7deed;border-radius:6px">
           <b>${esc(mail?.subject||channel)}</b><p>${esc(timing)}</p>${channel==="Text"?`<p>${esc(textSteps[key])}</p>`:""}
-          ${mail?`<button type="button" data-preview="${esc(key)}" data-stage="${esc(stage)}" class="secondary">Preview and edit</button>
-            <iframe title="${esc(mail.subject)} preview" loading="lazy" sandbox srcdoc="${esc(mail.html)}" tabindex="-1" aria-hidden="true" style="width:100%;height:110px;border:0;pointer-events:none"></iframe>`:""}
+          ${mail?`<button type="button" data-preview="${esc(key)}" data-stage="${esc(stage)}" class="secondary"
+            style="display:block;width:100%;padding:0;overflow:hidden" aria-label="Preview and edit ${esc(mail.subject)}">
+            <img alt="" src="${esc(emailPreviewImage(mail.html))}" loading="lazy" style="display:block;width:100%;height:132px;object-fit:cover;object-position:top">
+            <span style="display:block;padding:6px">Preview and edit</span></button>`:""}
           <small>${sent} sent · ${submitted} submitted · ${relevant.length} queued or recorded</small></article>`;
       }).join("")}</section>`).join("")}</div><dialog id="nurtureEdit"></dialog>`;
     map.querySelector("#nurtureRefresh").onclick=refresh;
