@@ -4,6 +4,26 @@ const PREPHUB = highlight("17928578454446765");
 const FL = highlight("18122212864960887");
 const GA = highlight("18142789264523778");
 const TESTIMONIES = highlight("18056056084730321");
+const FINISH_REEL = "https://www.instagram.com/reel/DgbuMNQxFR2/";
+const APPLICATION_REEL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
+const ASSISTANCE = {
+  FL: "up to $35,000 toward your down payment / closing costs",
+  GA: "up to $12,500 toward your down payment / closing costs",
+  neutral: "up to $35,000 in Florida and up to $12,500 in Georgia"
+};
+const SECTION_NAMES = new Map([
+  ["credit","Credit"],["dti","Income & Debts"],["job","Work History"],["taxes","Taxes"],
+  ["documents","My Documents"],["savings","Savings & Fees"]
+]);
+
+export function nurtureLeadContext(lead) {
+  return {
+    first:lead.first_name?.trim(), state:lead.nurture_state,
+    score:lead.current_readiness_score,
+    section:SECTION_NAMES.get(lead.next_section)||"your next section"
+  };
+}
+
 const TRUST = highlight("18022468886254249");
 
 export const templates = {
@@ -40,15 +60,17 @@ export function httpsUrl(value) {
 export function renderNurtureEmail(key, context, override = {}) {
   const defaults = templates[key];
   if (!defaults) throw Error("Unknown nurture template");
-  const fill = value => value.replace(/{{(score|section)}}/g,(_,token)=>String(context[token] ?? ""));
+  const fill = value => value.replace(/{{(first|score|section)}}/g,(_,token)=>String(context[token] ?? ""));
+  const state = context.state === "FL" || context.state === "GA" ? context.state : "neutral";
+  const assistance = ["welcome","ready"].includes(key) ? `Available assistance: ${ASSISTANCE[state]}, for those who qualify, program rules apply.` : "";
   const subject = fill(override.subject || defaults[0]);
   const preheader = fill(override.preheader || defaults[1]);
   const body = fill(override.body || defaults[2]);
   const action = (label,url) => httpsUrl(url) ? `<a href="${esc(httpsUrl(url))}">${esc(label)}</a>` : "";
   const stageLinks = [];
   if (["new","engaged"].includes(context.stage)) stageLinks.push(action("Watch the PrepHub highlight", PREPHUB));
-  if (context.state === "FL") stageLinks.push(action("Florida highlight",FL));
-  if (context.state === "GA") stageLinks.push(action("Georgia highlight",GA));
+  if (state !== "GA") stageLinks.push(action("Florida highlight",FL));
+  if (state !== "FL") stageLinks.push(action("Georgia highlight",GA));
   if (key === "welcome") stageLinks.push(action("Scam v. Real highlight",TRUST));
   if (key === "ready") stageLinks.push(action("Read buyer stories",TESTIMONIES));
   const main = action("Watch the video",context.video);
@@ -58,9 +80,10 @@ export function renderNurtureEmail(key, context, override = {}) {
     <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
     <div style="font-size:12px;letter-spacing:2px;font-weight:bold">DPA HELP CENTER</div>
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
+    ${assistance ? `<p>${esc(assistance)}</p>` : ""}
     ${main ? `<p style="background:#edf2fb;padding:16px;font-weight:bold">${main}</p>` : ""}
-    ${key === "application" && context.pinned ? `<p>If you’d like, ${action("comment APPLICATION on my pinned Reel",context.pinned)}.</p>` : ""}
-    ${milestone && context.finishReel ? `<p>Done? ${action("Comment FINISH on my pinned Reel",context.finishReel)}.</p>` : ""}
+    ${key === "application" ? `<p>If you’d like, ${action("comment APPLICATION on my pinned Reel 03 · Watch. Work. Win.",APPLICATION_REEL)}</p>` : ""}
+    ${milestone ? `<p>${key === "ready" ? "You finished PrepHub." : "Done?"} ${action("Comment FINISH on my pinned Reel 02 · Invited to PrepHub?",FINISH_REEL)}</p>` : ""}
     ${milestone && main ? "<p>Share this video with a friend who wants to buy a home.</p>" : ""}
     <p>${action(key === "application" ? "Return to your application" : "Log in to PrepHub",context.login)}</p>
     <p>Doug Thompson<br>DPA Help Center</p>
