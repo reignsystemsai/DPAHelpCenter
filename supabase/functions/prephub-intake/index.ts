@@ -3,6 +3,9 @@ import {intakeConsent,intakePhone} from '../_shared/intake-call-policy.ts';
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { normalizeSmsConsent } from "../_shared/sms-consent.ts";
+import { instagramIcon } from "./instagram-icon.ts";
+import { nurtureLeadContext, renderNurtureEmail, START_REEL } from "../../../manager/nurture-templates.mjs";
+import { signedOptOut } from "../_shared/webinar-email.ts";
 
 function cors(_origin: string | null) {
   return {
@@ -32,6 +35,18 @@ function escapeHtml(value: string) {
     "'": "&#39;",
   })[character]!);
 }
+
+const prepHubWebinarId = "7cc7ff7d-cba0-4192-88cb-ce6870ad9152";
+const prepHubWebinarUrl = `https://www.dpahelpcenter.com/webinar/${prepHubWebinarId}`;
+const prepHubWebinarButtonTitle = "See how to get to 100%";
+const prepHubWebinarButtonSubtitle = "Watch the 2-minute PREPHUB intro";
+const douglasInstagramUrl = "https://www.instagram.com/douglasrthompson/";
+const prepHubIntroduction = "PREPHUB turns your score into a personal plan for buying your first home. Watch the two-minute intro, then log in and take your first step.";
+const firstTimeBuyerPrograms = [
+  { state: "Florida", amount: "$35,000", name: "Florida Hometown Heroes" },
+  { state: "Georgia", amount: "$12,500", name: "Georgia Dream PEN/CHOICE" },
+];
+const assistanceAvailability = "Program rules and funding availability apply.";
 
 function bool(value: unknown): boolean | null {
   if (value === true || value === "Yes") return true;
@@ -66,98 +81,6 @@ const taskCatalog = {
   },
 } as const;
 
-function readyEmailHtml(firstName: string, loginUrl: string) {
-  const safeFirstName = escapeHtml(firstName);
-  const safeLoginUrl = escapeHtml(loginUrl);
-  return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Your PrepHub readiness results</title>
-  </head>
-  <body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#081f5c;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#eef2f8;">
-      <tr>
-        <td align="center" style="padding:24px 12px;">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;background:#ffffff;border-radius:20px;overflow:hidden;">
-            <tr>
-              <td align="center" style="padding:30px 24px 26px;background:#081f5c;color:#ffffff;">
-                <div style="font-size:26px;line-height:1.2;font-weight:900;letter-spacing:.8px;">DPA HELP CENTER</div>
-                <div style="width:138px;height:5px;margin:9px auto;background:#d22630;border-radius:99px;"></div>
-                <div style="margin-top:10px;font-size:11px;font-weight:800;letter-spacing:2.5px;color:#dce9ff;">HOMEBUYER PREPHUB</div>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:32px 30px 36px;">
-                <div style="font-size:11px;font-weight:900;letter-spacing:2px;text-transform:uppercase;color:#0057b8;">Your readiness results</div>
-                <h1 style="margin:9px 0 12px;font-size:31px;line-height:1.1;font-weight:900;color:#081f5c;">${safeFirstName}, you appear <span style="color:#d22630;">100% ready.</span></h1>
-                <p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#081f5c;">Now let&rsquo;s make you lender-ready.</p>
-                <p style="margin:0 0 22px;font-size:15px;line-height:1.55;color:#52617c;">Based on your responses, your homebuyer readiness score is <strong style="color:#0057b8;">100%</strong>. That means you may be ready to move forward&mdash;but your information and documents still need to be organized and reviewed.</p>
-
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 26px;background:#fff3f4;border-left:5px solid #d22630;border-radius:4px 16px 16px 4px;">
-                  <tr>
-                    <td style="padding:19px;">
-                      <div style="margin:0 0 9px;font-size:18px;font-weight:900;color:#081f5c;">Expect a call from Daisy</div>
-                      <p style="margin:0 0 10px;font-size:14px;line-height:1.55;color:#52617c;">You may have already received a call from Daisy, your first-time homebuyer assistant. If not, please answer when she calls from:</p>
-                      <div style="margin:2px 0 11px;font-size:22px;font-weight:900;color:#0057b8;">1-833-302-8953</div>
-                      <p style="margin:0;font-size:14px;line-height:1.55;color:#52617c;">Daisy will confirm your information and learn more about your homebuying goals. A DPA specialist will follow up after your call as we prepare to match you with programs offering up to $35,000 in down payment assistance that fit your needs.</p>
-                    </td>
-                  </tr>
-                </table>
-
-                <h2 style="margin:0 0 9px;font-size:21px;line-height:1.2;font-weight:900;color:#081f5c;">Build your lender-ready file</h2>
-                <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#52617c;">Your application is only the beginning. Inside PrepHub, upload and organize your:</p>
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;background:#f6f8fb;border-radius:16px;">
-                  <tr><td style="padding:18px 20px 7px;font-size:14px;font-weight:700;line-height:1.45;color:#263c68;">&#10003;&nbsp;&nbsp;Credit report</td></tr>
-                  <tr><td style="padding:7px 20px;font-size:14px;font-weight:700;line-height:1.45;color:#263c68;">&#10003;&nbsp;&nbsp;Pay stubs and income documents</td></tr>
-                  <tr><td style="padding:7px 20px;font-size:14px;font-weight:700;line-height:1.45;color:#263c68;">&#10003;&nbsp;&nbsp;Work and employment history</td></tr>
-                  <tr><td style="padding:7px 20px;font-size:14px;font-weight:700;line-height:1.45;color:#263c68;">&#10003;&nbsp;&nbsp;Tax returns</td></tr>
-                  <tr><td style="padding:7px 20px 18px;font-size:14px;font-weight:700;line-height:1.45;color:#263c68;">&#10003;&nbsp;&nbsp;Bank statements and supporting documents</td></tr>
-                </table>
-
-                <div style="margin:0 0 18px;padding:18px;border-radius:16px;background:#eef5ff;color:#203765;font-size:14px;line-height:1.55;"><strong>Save hours&mdash;even days.</strong> Keep everything together so your lender or real estate agent can quickly find information you previously submitted.</div>
-                <p style="margin:0 0 22px;font-size:13px;line-height:1.55;color:#52617c;">PrepHub will also provide a preliminary estimate of how much home you may be able to afford. This estimate is for preparation purposes and is not a loan approval.</p>
-                <div style="padding-top:22px;border-top:1px solid #e4e9f1;text-align:center;">
-                  <p style="margin:0 0 18px;font-size:15px;line-height:1.55;font-weight:700;color:#081f5c;">Complete your preparation, keep everything in one place, and stay ready throughout the homebuying process.</p>
-                  <a href="${safeLoginUrl}" style="display:block;padding:16px 18px;border-radius:13px;background:#081f5c;color:#ffffff;text-decoration:none;font-size:13px;font-weight:900;letter-spacing:.6px;">LOG IN TO MY HOMEBUYER PREPHUB</a>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td align="center" style="padding:19px 24px 22px;background:#f6f8fb;font-size:11px;line-height:1.5;color:#8792a6;">DPA Help Center &bull; Program availability and qualification requirements vary.</td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
-}
-
-function readyEmailText(firstName: string, loginUrl: string) {
-  return `${firstName}, you appear 100% ready.
-
-Now let's make you lender-ready.
-
-Based on your responses, your homebuyer readiness score is 100%. That means you may be ready to move forward, but your information and documents still need to be organized and reviewed.
-
-EXPECT A CALL FROM DAISY
-You may have already received a call from Daisy, your first-time homebuyer assistant. If not, please answer when she calls from 1-833-302-8953.
-
-Daisy will confirm your information and learn more about your homebuying goals. A DPA specialist will follow up after your call as we prepare to match you with programs offering up to $35,000 in down payment assistance that fit your needs.
-
-BUILD YOUR LENDER-READY FILE
-Inside PrepHub, upload and organize your credit report, pay stubs and income documents, work and employment history, tax returns, bank statements, and other supporting documents.
-
-Keeping everything together can save hours, or even days, when your lender or real estate agent needs something you previously submitted. PrepHub will also provide a preliminary estimate of how much home you may be able to afford. This estimate is for preparation purposes and is not a loan approval.
-
-LOG IN TO MY HOMEBUYER PREPHUB
-${loginUrl}
-
-DPA Help Center | Program availability and qualification requirements vary.`;
-}
-
 function preparationEmailHtml(
   firstName: string,
   score: number,
@@ -189,7 +112,7 @@ function preparationEmailHtml(
     : ["credit", "dti", "job", "taxes"];
   const focusRows = areas.map((key, index) => {
     const item = focusDetails[key];
-    const bottomPadding = index === areas.length - 1 ? "18px" : "9px";
+    const bottomPadding = index > 0 && index === areas.length - 1 ? "18px" : "9px";
     return `<tr>
       <td width="42" valign="top" style="padding:9px 0 ${bottomPadding} 18px;">
         <div style="width:32px;height:32px;line-height:32px;border-radius:50%;background:#081f5c;color:#ffffff;text-align:center;font-size:13px;font-weight:900;">${index + 1}</div>
@@ -199,7 +122,7 @@ function preparationEmailHtml(
         <div style="font-size:13px;line-height:1.5;color:#52617c;">${escapeHtml(item.description)}</div>
       </td>
     </tr>`;
-  }).join("");
+  });
 
   return `<!doctype html>
 <html lang="en">
@@ -214,24 +137,21 @@ function preparationEmailHtml(
         <td align="center" style="padding:24px 12px;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;background:#ffffff;border-radius:20px;overflow:hidden;">
             <tr>
-              <td align="center" style="padding:30px 24px 26px;background:#081f5c;color:#ffffff;">
-                <div style="font-size:26px;line-height:1.2;font-weight:900;letter-spacing:.8px;">DPA HELP CENTER</div>
-                <div style="width:138px;height:5px;margin:9px auto;background:#d22630;border-radius:99px;"></div>
-                <div style="margin-top:10px;font-size:11px;font-weight:800;letter-spacing:2.5px;color:#dce9ff;">HOMEBUYER PREPHUB</div>
+              <td align="center" style="padding:24px 20px 20px;background:#f6f8fb;border-bottom:1px solid #e4e9f1;">
+                <div style="font-size:40px;line-height:1.05;font-weight:900;letter-spacing:.5px;color:#081f5c;">PREP<span style="color:#d22630;">HUB</span></div>
+                <div style="margin-top:6px;font-size:13px;line-height:1.35;font-weight:700;color:#52617c;">by DPA Help Center</div>
               </td>
             </tr>
             <tr>
-              <td style="padding:32px 30px 36px;">
-                <div style="font-size:11px;font-weight:900;letter-spacing:2px;text-transform:uppercase;color:#0057b8;">Your personal preparation plan</div>
-                <h1 style="margin:9px 0 12px;font-size:30px;line-height:1.1;font-weight:900;color:#081f5c;">${safeFirstName}, you&rsquo;re not denied&mdash;<span style="color:#d22630;">you&rsquo;re just unprepared.</span></h1>
-                <p style="margin:0 0 22px;font-size:15px;line-height:1.55;color:#52617c;">Based on your responses, your homebuyer readiness score is <strong style="color:#0057b8;">${score}%</strong>. That is not a rejection. It is your starting point&mdash;and PrepHub gives you a clear path forward.</p>
+              <td style="padding:26px 30px 36px;">
+                <h1 style="margin:0 0 20px;font-size:30px;line-height:1.1;font-weight:900;color:#081f5c;">${safeFirstName}, you&rsquo;re not denied. <span style="color:#d22630;">You&rsquo;re just a little unprepared.</span></h1>
 
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 26px;background:#eef5ff;border-radius:16px;">
                   <tr>
                     <td style="padding:18px 20px;">
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                         <tr>
-                          <td style="font-size:13px;font-weight:900;color:#081f5c;">YOUR READINESS SCORE</td>
+                          <td style="font-size:16px;line-height:1.35;font-weight:900;color:#081f5c;">Your first-time homebuyer readiness score is</td>
                           <td align="right" style="font-size:24px;font-weight:900;color:#d22630;">${score}%</td>
                         </tr>
                       </table>
@@ -242,20 +162,31 @@ function preparationEmailHtml(
                   </tr>
                 </table>
 
-                <h2 style="margin:0 0 9px;font-size:21px;line-height:1.2;font-weight:900;color:#081f5c;">Your next focus areas</h2>
-                <p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#52617c;">Your plan is specific to the answers you provided. Start with these areas:</p>
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px;background:#f6f8fb;border-radius:16px;">
-                  ${focusRows}
+                <h2 style="margin:0 0 8px;font-size:24px;line-height:1.2;color:#081f5c;">You&rsquo;re closer than you think.</h2>
+                <p style="margin:0 0 15px;font-size:16px;line-height:1.5;color:#52617c;">${prepHubIntroduction}</p>
+                  <a href="${prepHubWebinarUrl}" style="display:block;margin:0 0 24px;padding:15px 10px;border-radius:10px;background:#d22630;color:#ffffff;text-align:center;text-decoration:none;line-height:1.3;">
+                    <strong style="display:block;font-size:20px;">${prepHubWebinarButtonTitle}</strong>
+                    <span style="display:block;margin-top:3px;font-size:14px;font-weight:700;">${prepHubWebinarButtonSubtitle}</span>
+                  </a>
+
+                <div style="margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#fff3f4;color:#203765;font-size:14px;line-height:1.45;">
+                  <h2 style="margin:0 0 8px;font-size:17px;color:#081f5c;">Down payment / closing costs assistance</h2>
+                  ${firstTimeBuyerPrograms.map(({ state, amount, name }) => `<p style="margin:0 0 6px;"><strong>${state} · Up to ${amount}</strong> through ${name} for those who qualify.</p>`).join("")}
+                  <p style="margin:0;font-size:13px;">${assistanceAvailability}</p>
+                </div>
+
+                <h2 style="margin:0 0 10px;font-size:19px;line-height:1.2;font-weight:900;color:#081f5c;">What to work on first</h2>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f6f8fb;border-radius:16px;">
+                  ${focusRows[0]}
+                  <tr>
+                    <td colspan="2" style="padding:3px 18px 14px;">
+                      <a href="${safeLoginUrl}" style="display:block;padding:12px;border:1px solid #081f5c;border-radius:10px;color:#081f5c;text-align:center;text-decoration:none;font-size:16px;line-height:1.3;font-weight:800;">Log in to PREPHUB</a>
+                    </td>
+                  </tr>
+                  ${focusRows.slice(1).join("")}
                 </table>
 
-                <h2 style="margin:0 0 9px;font-size:21px;line-height:1.2;font-weight:900;color:#081f5c;">PrepHub keeps you moving</h2>
-                <p style="margin:0 0 17px;font-size:15px;line-height:1.55;color:#52617c;">Organize your documents, prepare your credit, work on your debt-to-income position, and keep every step in one place so you never get lost in the process.</p>
-                <div style="margin:0 0 24px;padding:18px;border-radius:16px;background:#fff3f4;color:#203765;font-size:14px;line-height:1.55;"><strong style="color:#081f5c;">Your goal:</strong> complete your preparation, reach 100% readiness, and get matched with homebuying programs offering up to $35,000 in down payment assistance that fit your needs.</div>
-
-                <div style="padding-top:22px;border-top:1px solid #e4e9f1;text-align:center;">
-                  <p style="margin:0 0 18px;font-size:15px;line-height:1.55;font-weight:700;color:#081f5c;">Your plan is ready. Log in to PrepHub and begin your first preparation step now.</p>
-                  <a href="${safeLoginUrl}" style="display:block;padding:16px 18px;border-radius:13px;background:#d22630;color:#ffffff;text-decoration:none;font-size:13px;font-weight:900;letter-spacing:.6px;">LOG IN NOW</a>
-                </div>
+                <p style="margin:18px 0 0;text-align:center;"><a href="${douglasInstagramUrl}" aria-label="Instagram" style="display:inline-block;padding:8px;"><img src="cid:${instagramIcon.content_id}" alt="Instagram" width="30" height="30" style="display:block;border:0;"></a></p>
               </td>
             </tr>
             <tr>
@@ -284,22 +215,34 @@ function preparationEmailText(
   const areas: Array<keyof typeof taskCatalog> = focusAreas.length
     ? focusAreas
     : ["credit", "dti", "job", "taxes"];
-  const focusList = areas.map((key, index) => `${index + 1}. ${focusDetails[key]}`).join("\n");
+  const [firstFocus, ...otherFocus] = areas.map((key, index) => `${index + 1}. ${focusDetails[key]}`);
 
-  return `${firstName}, you're not denied—you're just unprepared.
+  return `PREPHUB by DPA Help Center
 
-Based on your responses, your homebuyer readiness score is ${score}%. That is not a rejection. It is your starting point, and PrepHub gives you a clear path forward.
+${firstName}, you're not denied. You're just a little unprepared.
 
-YOUR NEXT FOCUS AREAS
-${focusList}
+Your first-time homebuyer readiness score is ${score}%.
 
-PREPHUB KEEPS YOU MOVING
-Organize your documents, prepare your credit, work on your debt-to-income position, and keep every step in one place so you never get lost in the process.
+You’re closer than you think.
+${prepHubIntroduction}
 
-Your goal is to complete your preparation, reach 100% readiness, and get matched with homebuying programs offering up to $35,000 in down payment assistance that fit your needs.
+${prepHubWebinarButtonTitle}
+${prepHubWebinarButtonSubtitle}
+${prepHubWebinarUrl}
 
-LOG IN NOW
+DOWN PAYMENT / CLOSING COSTS ASSISTANCE
+${firstTimeBuyerPrograms.map(({ state, amount, name }) => `${state} · Up to ${amount} through ${name} for those who qualify.`).join("\n")}
+${assistanceAvailability}
+
+WHAT TO WORK ON FIRST
+${firstFocus}
+
+Log in to PREPHUB
 ${loginUrl}
+${otherFocus.length ? `\n${otherFocus.join("\n")}\n` : ""}
+
+Instagram
+${douglasInstagramUrl}
 
 Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary.`;
 }
@@ -311,6 +254,7 @@ async function sendPrepHubEmail(
   focusAreas: Array<keyof typeof taskCatalog>,
   loginUrl: string,
   idempotencyKey?: string,
+  dpaWelcome?: {subject:string;html:string},
 ) {
   const apiKey = clean(Deno.env.get("RESEND_API_KEY"), 500);
   if (!apiKey) {
@@ -328,21 +272,16 @@ async function sendPrepHubEmail(
         ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       },
       body: JSON.stringify({
-        from: "DPA Help Center PrepHub <ready@mail.dpahelpcenter.com>",
+        from: dpaWelcome ? "DPA Help Center <ready@mail.dpahelpcenter.com>" : "DPA Help Center PrepHub <ready@mail.dpahelpcenter.com>",
         to: [email],
         reply_to: "info@dpahelpcenter.com",
-        subject: score === 100
-          ? `${firstName}, you appear 100% ready—let's get you lender-ready`
-          : `${firstName}, your ${score}% PrepHub plan is ready`,
-        html: score === 100
-          ? readyEmailHtml(firstName, loginUrl)
-          : preparationEmailHtml(firstName, score, focusAreas, loginUrl),
-        text: score === 100
-          ? readyEmailText(firstName, loginUrl)
-          : preparationEmailText(firstName, score, focusAreas, loginUrl),
+        subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your ${score}% PrepHub plan is ready`,
+        html: dpaWelcome?.html || preparationEmailHtml(firstName, score, focusAreas, loginUrl).replace(
+          "</body>",`<p style="text-align:center"><a href="${START_REEL}">01 · START HERE</a></p></body>`),
+        ...(!dpaWelcome ? {text:preparationEmailText(firstName, score, focusAreas, loginUrl)+`\n\n01 · START HERE ${START_REEL}`} : {}),
         tags: [{
           name: "email_type",
-          value: score === 100 ? "prephub_ready_100" : "prephub_below_100",
+          value: dpaWelcome ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
         }],
       }),
     });
@@ -394,6 +333,19 @@ async function sendPrepHubLoginEmail(
   }
 }
 
+async function renderDpaIntakeWelcome(db:any, lead:any, email:string) {
+  const {data:publisher,error}=await db.from("prephub_publisher_settings")
+    .select("business_name,mailing_address").eq("id",true).single();
+  if(error||!publisher?.mailing_address)throw Error("DPA publisher is not configured");
+  const url=new URL(Deno.env.get("SUPABASE_URL")+"/functions/v1/webinar-public");
+  url.search=new URLSearchParams({action:"unsubscribe",email:email.trim().toLowerCase(),
+    sig:await signedOptOut(email.trim().toLowerCase(),Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)}).toString();
+  return renderNurtureEmail("dpa-welcome",{
+    ...nurtureLeadContext(lead),stage:"ready",login:"https://www.dpahelpcenter.com",
+    business:publisher.business_name,address:publisher.mailing_address,unsubscribe:url.href
+  });
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
@@ -427,7 +379,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: loginLead } = await supabase
         .from("prephub_leads")
-        .select("id,lead_id,first_name,current_readiness_score,focus_areas")
+        .select("id,lead_id,first_name,current_readiness_score,focus_areas,nurture_track,nurture_state")
         .eq("email", loginEmail)
         .match(payload.lead_id ? { lead_id: clean(payload.lead_id, 100) } : {})
         .order("updated_at", { ascending: false })
@@ -474,8 +426,9 @@ Deno.serve(async (req: Request) => {
 
       const actionLink = new URL(linkData.properties.action_link);
       actionLink.searchParams.set("redirect_to", redirectTo);
+      const welcomeScore = Number(loginLead.current_readiness_score) || 0;
       const sent = callerWelcome
-        ? await sendPrepHubEmail(loginEmail, clean(loginLead.first_name, 100) || "Homebuyer", Number(loginLead.current_readiness_score) || 0, loginFocusAreas.filter((area: string) => Object.hasOwn(taskCatalog, area)), actionLink.toString(), "daisy-welcome-" + payload.caller_action_id)
+        ? await sendPrepHubEmail(loginEmail, clean(loginLead.first_name, 100) || "Homebuyer", welcomeScore, loginFocusAreas.filter((area: string) => Object.hasOwn(taskCatalog, area)), actionLink.toString(), "daisy-welcome-" + payload.caller_action_id, loginLead.nurture_track==="dpa" ? await renderDpaIntakeWelcome(supabase,loginLead,loginEmail) : undefined)
         : await sendPrepHubLoginEmail(loginEmail, clean(loginLead.first_name, 100) || "Homebuyer", actionLink.toString());
       const accepted = sent.ok && (!callerWelcome || ("id" in sent && !!sent.id));
 
@@ -541,7 +494,7 @@ Deno.serve(async (req: Request) => {
         results_url: clean(payload.results_url, 1000),
         assessment: payload,
       }, { onConflict: "lead_id" })
-      .select("id")
+      .select("id,first_name,current_readiness_score,nurture_track,nurture_state")
       .single();
 
     if (leadError) throw leadError;
@@ -573,39 +526,28 @@ Deno.serve(async (req: Request) => {
       ...(score === 100 ? { support_phone: "1-833-302-8953" } : {}),
     };
 
-    let emailSent = false;
-    let emailStatus = "temporarily_unavailable";
-    let emailProviderId: string | null = null;
-
-    const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
-      type: "magiclink",
-      email,
-      options: { redirectTo, data: userData },
-    });
-
-    if (!linkError && linkData.properties?.action_link) {
-      const readinessEmail = await sendPrepHubEmail(
-        email,
-        firstName,
-        score,
-        focusAreas,
-        linkData.properties.action_link,
-      );
-      emailSent = readinessEmail.ok;
-      emailStatus = readinessEmail.status;
-      emailProviderId = "id" in readinessEmail && typeof readinessEmail.id === "string" ? readinessEmail.id : null;
-    } else {
-      console.warn("PrepHub login link could not be generated", linkError?.message || "missing_action_link");
+    const dpa=lead.nurture_track==="dpa";
+    const dpaWelcome=dpa ? await renderDpaIntakeWelcome(supabase,lead,email) : undefined;
+    let loginUrl="";
+    if(!dpa) {
+      const {data:linkData,error:linkError}=await supabase.auth.admin.generateLink({
+        type:"magiclink",email,options:{redirectTo,data:userData},
+      });
+      loginUrl=linkData?.properties?.action_link||"";
+      if(linkError||!loginUrl)console.warn("PrepHub login link could not be generated",linkError?.message||"missing_action_link");
     }
+    const result=dpa||loginUrl ? await sendPrepHubEmail(email,firstName,score,focusAreas,loginUrl,
+      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,dpaWelcome) : {ok:false,status:"temporarily_unavailable"};
+    const emailSent=result.ok,emailStatus=result.status,emailProviderId="id" in result ? result.id : null;
 
     await supabase.from("lead_communications").insert({
       lead_id: lead.id,
       channel: "email",
       direction: "outbound",
       provider: "resend",
-      template_key: score === 100 ? "prephub_ready_100" : "prephub_below_100",
-      subject: score === 100 ? `${firstName}, you appear 100% ready` : `${firstName}, your personal PrepHub plan is ready`,
-      summary: score === 100 ? "100% readiness and lender-file preparation email" : "Personal readiness preparation plan email",
+      template_key: dpa ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
+      subject: dpaWelcome?.subject || `${firstName}, your ${score}% PrepHub plan is ready`,
+      summary: dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,
       metadata: { email_status: emailStatus, readiness_score: score },

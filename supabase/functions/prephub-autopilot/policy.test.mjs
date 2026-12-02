@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { callGuard, callZone, federalHoliday, plan } from "./policy.mjs";
+import { nextPrepHubWebinar, webinarLabel } from "../../../manager/prephub-webinar-schedule.mjs";
 import { nurtureLeadContext, renderNurtureEmail, templates } from "../../../manager/nurture-templates.mjs";
 
 const createdAt = "2026-11-30T15:00:00Z";
@@ -59,7 +60,7 @@ test("reads actual campaign templates, substitutes safe values, and renders the 
     assert.match(result.html,/&lt;Doug&gt;/);
     assert.match(result.html,/NMLS #1577487.*Equal Housing Opportunity/);
     assert.match(result.html,/Unsubscribe/);
-    if(key==="application")assert.match(result.html,/comment APPLICATION on my pinned Reel/);
+    if(key==="application")assert.match(result.html,/Comment STARTED on this video/);
   }
 });
 
@@ -88,11 +89,44 @@ test("uses current lead fields and the approved pinned Reel targets", () => {
   const georgia=renderNurtureEmail("engaged",nurtureLeadContext(jordan));
   assert.match(florida.html,/Hi Alex,.*score is 42%\. Open Credit/);
   assert.match(georgia.html,/Hi Jordan,.*score is 86%\. Open Savings &amp; Fees/);
-  for (const key of ["completed","almost-ready","ready"]) {
-    const {html}=renderNurtureEmail(key,nurtureLeadContext(jordan));
-    assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/DgbuMNQxFR2\/">Comment FINISH on my pinned Reel 02 · Invited to PrepHub\?<\/a>/);
-    if(key==="ready")assert.match(html,/You finished PrepHub\. <a/);
+  for (const key of ["welcome","dpa-welcome"]) {
+    const {html}=renderNurtureEmail(key,nurtureLeadContext(alex));
+    assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/Dgbp_4iRogS\/">01 · START HERE<\/a>/);
+    assert.doesNotMatch(html,/Comment (PREPHUB|STARTED)/);
   }
-  const {html}=renderNurtureEmail("application",nurtureLeadContext(alex));
-  assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/Dgb3AwNxzg7\/">comment APPLICATION on my pinned Reel 03 · Watch\. Work\. Win\.<\/a>/);
+  for (const key of ["completed","almost-ready","webinar-live-7d","day-2"]) {
+    const {html}=renderNurtureEmail(key,nurtureLeadContext(jordan));
+    assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/DgbuMNQxFR2\/">Comment PREPHUB on this video<\/a>/);
+  }
+  for (const key of ["ready","application"]) {
+    const {html}=renderNurtureEmail(key,nurtureLeadContext(alex));
+    assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/Dgb3AwNxzg7\/">Comment STARTED on this video<\/a>/);
+  }
+});
+
+test("a DPA lead receives its own welcome and then a DPA follow-up", () => {
+  const dpa={...lead,track:"dpa",stage:"ready",dpaEnteredAt:"2026-12-02T15:00:00Z"};
+  const keys=(person,time)=>plan(person,Date.parse(time)).filter(j=>j.channel==="email").map(j=>j.key);
+  assert.deepEqual(keys(dpa,"2026-12-02T18:00:00Z"),["dpa-welcome"]);
+  assert.deepEqual(keys(dpa,"2026-12-04T15:00:00Z"),["dpa-welcome","ready"]);
+  assert.deepEqual(keys({...dpa,stage:"applied",applicationAt:"2026-12-03T12:00:00Z"},"2026-12-04T15:00:00Z"),["dpa-welcome","application"]);
+  assert.deepEqual(keys({...dpa,track:"prephub",stage:"new",createdAt:dpa.dpaEnteredAt},"2026-12-02T18:00:00Z"),["welcome"]);
+});
+
+test("monthly reminders use Eastern time, target PrepHub and expire before the next window", () => {
+  const winter=nextPrepHubWebinar(Date.parse("2026-12-02T20:00:00Z"));
+  assert.equal(new Date(winter).toISOString(),"2026-12-30T00:00:00.000Z");
+  assert.equal(webinarLabel(winter),"Tuesday, December 29, 2026 at 7:00 PM Eastern");
+  const summer=nextPrepHubWebinar(Date.parse("2027-07-01T12:00:00Z"));
+  assert.equal(new Date(summer).toISOString(),"2027-07-27T23:00:00.000Z");
+  const active={...lead,track:"prephub",stage:"engaged",lastActivity:"2026-12-20T12:00:00Z"};
+  for(const [hours,key] of [[168,"7d"],[24,"1d"],[1,"1h"]]){
+    const now=winter-hours*3600000;
+    assert.deepEqual(plan(active,now).filter(j=>j.key.startsWith("webinar-live-")).map(j=>[j.channel,j.key.split("-")[2]]),
+      [["email",key],["sms",key]]);
+    assert.equal(plan({...active,track:"dpa",stage:"ready"},now).some(j=>j.key.startsWith("webinar-live-")),false);
+  }
+  assert.equal(plan(active,winter).some(j=>j.key.startsWith("webinar-live-")),false);
+  const call=plan(active,Date.parse("2026-12-28T12:00:00Z")).find(j=>j.channel==="call");
+  assert.match(call.callNote,/December 29, 2026 at 7:00 PM Eastern/);
 });
