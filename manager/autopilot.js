@@ -50,15 +50,20 @@ async function refresh() {
   if(refreshing||!managerSession) return;
   refreshing=true;
   try {
-    const [settings, videos, savedCopy, webinars, jobs, progress, publisher] = await Promise.all([
+    const [settings, videos, savedCopy, webinars, jobs, progress, publisher, mailEvents, videoEvents] = await Promise.all([
       data(supabaseClient.from("prephub_autopilot_settings").select("*").single()),
       data(supabaseClient.from("prephub_autopilot_videos").select("*")),
       data(supabaseClient.from("prephub_autopilot_copy").select("*")),
       data(supabaseClient.from("webinars").select("id,title,settings,status").eq("status","active")),
-      data(supabaseClient.from("prephub_autopilot_jobs").select("step_key,lead_id,channel,status,due_at,detail,provider_id").order("due_at",{ascending:false}).limit(1000)),
+      data(supabaseClient.from("prephub_autopilot_jobs").select("step_key,lead_id,channel,status,due_at,detail,provider_id,video_slot").order("due_at",{ascending:false}).limit(1000)),
       data(supabaseClient.from("prephub_autopilot_leads").select("lead_id,stage,next_action_at,next_action_type,last_call_outcome,transfer_count,videos_watched,prephub_leads(first_name,last_name)").order("next_action_at").limit(150)),
-      data(supabaseClient.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single())
+      data(supabaseClient.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single()),
+      data(supabaseClient.from("lead_communications").select("provider_message_id,status").eq("channel","email").eq("provider","resend").like("template_key","prephub_autopilot_%").limit(1000)),
+      data(supabaseClient.from("prephub_autopilot_video_links").select("lead_id,slot,clicked_at,half_at").limit(1000))
     ]);
+    const mailByProvider = new Map(mailEvents.map(row=>[row.provider_message_id,row.status]));
+    const videoByLead = new Map(videoEvents.map(row=>[row.lead_id+"/"+row.slot,row]));
+    const watchedByLead = new Map(progress.map(row=>[row.lead_id,row.videos_watched||[]]));
     const records = Object.fromEntries(savedCopy.map(row=>[row.step_key,row]));
     const status = document.createElement("p");
     status.setAttribute("role","status");
@@ -116,12 +121,15 @@ async function refresh() {
       finishReel:settings.pinned_engaged,
       business:publisher.business_name,address:publisher.mailing_address,unsubscribe:"https://www.dpahelpcenter.com/"
     },records[key]);
-    map.innerHTML=`<div class="panel-head"><div><h3>Nurture Map</h3><small>Explore each touch and preview the email buyers receive.</small></div><button type="button" class="secondary" id="nurtureRefresh">Refresh</button></div>
+    map.innerHTML=`<div class="panel-head"><div><h3>Nurture Map</h3><small>Preview every touch. Instagram comments are visible on the Reel.</small></div><button type="button" class="secondary" id="nurtureRefresh">Refresh</button></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding:18px">
       ${lanes.map(([title,stage,steps])=>`<section><h4>${esc(title)}</h4>${steps.map(([key,channel,timing])=>{
         const relevant=jobs.filter(job=>matching(job,key));
         const sent=relevant.filter(job=>job.status==="sent").length;
         const submitted=relevant.filter(job=>job.status==="submitted").length;
+        const opened=relevant.filter(job=>["opened","clicked"].includes(mailByProvider.get(job.provider_id))).length;
+        const clicked=relevant.filter(job=>mailByProvider.get(job.provider_id)==="clicked"||videoByLead.get(job.lead_id+"/"+job.video_slot)?.clicked_at).length;
+        const watched=relevant.filter(job=>videoByLead.get(job.lead_id+"/"+job.video_slot)?.half_at||watchedByLead.get(job.lead_id)?.includes(job.video_slot)).length;
         const mail=channel==="Email"?preview(key,stage):null;
         return `<article style="margin:12px 0;padding:12px;border:1px solid #d7deed;border-radius:6px">
           <b>${esc(mail?.subject||channel)}</b><p>${esc(timing)}</p>${channel==="Text"?`<p>${esc(textSteps[key])}</p>`:""}
@@ -129,7 +137,7 @@ async function refresh() {
             style="display:block;width:100%;padding:0;overflow:hidden" aria-label="Preview and edit ${esc(mail.subject)}">
             <img alt="" src="${esc(emailPreviewImage(mail.html))}" loading="lazy" style="display:block;width:100%;height:132px;object-fit:cover;object-position:top">
             <span style="display:block;padding:6px">Preview and edit</span></button>`:""}
-          <small>${sent} sent · ${submitted} submitted · ${relevant.length} queued or recorded</small></article>`;
+          <small>${channel==="Email"?`${sent} sent · ${opened} opened · ${clicked} clicked · ${watched} watched`:channel==="Daisy call"?`${submitted} submitted`:`${sent} sent`} · ${relevant.length} queued or recorded</small></article>`;
       }).join("")}</section>`).join("")}</div><dialog id="nurtureEdit"></dialog>`;
     map.querySelector("#nurtureRefresh").onclick=refresh;
     const dialog=map.querySelector("dialog");
