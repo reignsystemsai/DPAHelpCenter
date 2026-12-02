@@ -19,17 +19,13 @@ export const templates = {
   completed: ["You moved up in PrepHub", "See your updated score and the next section to work on.", "You finished a section. Your PrepHub score is now {{score}}%. Take a minute to look at {{section}}, then pick the next item you can finish."],
   "almost-ready": ["You’re almost there", "See what happens when you reach 100% in PrepHub.", "You’ve put real work into your plan. Watch my video to see what happens at 100%, then go back to PrepHub and finish the last few items."],
   ready: ["You reached 100% in PrepHub", "Watch my down payment assistance webinar and see what’s next.", "You reached 100% on your PrepHub checklist. Now watch my DPA webinar. I’ll show you how we talk through down payment / closing costs assistance and what to have handy when we connect."],
-  application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you got started. You can return to your application when you’re ready. If you’d like, follow me on Instagram for the next homebuying walkthrough."],
-  "office-day": ["PrepHub Office Hours is tomorrow", "Bring one question about your homebuying plan.", "I’m opening the PrepHub live room for questions at {{office}}. Bring whatever’s holding you up, whether it’s a missing document or a task you aren’t sure how to finish."],
-  "office-hour": ["I’ll be in the PrepHub live room in an hour", "Join me with a question about your next step.", "PrepHub Office Hours starts at {{office}}. Come with one thing you want help with and I’ll walk through it with you."]
+  application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you got started. You can return to your application when you’re ready. If you’d like, follow me on Instagram for the next homebuying walkthrough."]
 };
 
 export function templateKey(step) {
   if (step.startsWith("month-email-")) return "monthly";
   if (step.startsWith("completed-")) return "completed";
   if (step.startsWith("engaged-")) return "engaged";
-  if (step.startsWith("office-day-")) return "office-day";
-  if (step.startsWith("office-hour-")) return "office-hour";
   return step;
 }
 
@@ -44,7 +40,7 @@ export function httpsUrl(value) {
 export function renderNurtureEmail(key, context, override = {}) {
   const defaults = templates[key];
   if (!defaults) throw Error("Unknown nurture template");
-  const fill = value => value.replace(/{{(score|section|office)}}/g,(_,token)=>String(context[token] ?? ""));
+  const fill = value => value.replace(/{{(score|section)}}/g,(_,token)=>String(context[token] ?? ""));
   const subject = fill(override.subject || defaults[0]);
   const preheader = fill(override.preheader || defaults[1]);
   const body = fill(override.body || defaults[2]);
@@ -55,7 +51,7 @@ export function renderNurtureEmail(key, context, override = {}) {
   if (context.state === "GA") stageLinks.push(action("Georgia highlight",GA));
   if (key === "welcome") stageLinks.push(action("Scam v. Real highlight",TRUST));
   if (key === "ready") stageLinks.push(action("Read buyer stories",TESTIMONIES));
-  const main = key.startsWith("office-") ? action("Join PrepHub Office Hours",context.video) : action("Watch the video",context.video);
+  const main = action("Watch the video",context.video);
   const milestone = ["completed","almost-ready","ready"].includes(key);
   return {subject, preheader, body, html:`
     <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:#16264d;line-height:1.55">
@@ -63,7 +59,6 @@ export function renderNurtureEmail(key, context, override = {}) {
     <div style="font-size:12px;letter-spacing:2px;font-weight:bold">DPA HELP CENTER</div>
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
     ${main ? `<p style="background:#edf2fb;padding:16px;font-weight:bold">${main}</p>` : ""}
-    ${context.community ? `<p>${action("Join the community",context.community)}</p>` : ""}
     ${key === "application" && context.pinned ? `<p>If you’d like, ${action("comment APPLICATION on my pinned Reel",context.pinned)}.</p>` : ""}
     ${milestone && context.finishReel ? `<p>Done? ${action("Comment FINISH on my pinned Reel",context.finishReel)}.</p>` : ""}
     ${milestone && main ? "<p>Share this video with a friend who wants to buy a home.</p>" : ""}
