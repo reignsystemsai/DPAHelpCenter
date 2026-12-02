@@ -848,6 +848,10 @@ app.innerHTML=`
 <div><label id="smsDisclosure" data-version="2026-12-01" for="smsOptIn">I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.</label>
 <span id="smsPolicyLinks"><a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a> | <a href="/sms-terms/" target="_blank" rel="noopener">SMS Terms</a></span></div>
 </div>
+<div class="dpa-sms-consent" id="marketing-email-consent">
+<input id="marketingEmailOptIn" type="checkbox">
+<label for="marketingEmailOptIn">Email me PrepHub tips, webinar invitations, and reminders from DPA Help Center. I can unsubscribe at any time.</label>
+</div>
 <button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>YES, I WANT HELP</button>
 </div>
 
@@ -1210,6 +1214,7 @@ last_name:leadData.last_name||"",
 email:leadData.email||"",
 phone:(leadData.phone||"").replace(/\D/g,""),
 voice_consent:{requested:document.getElementById("voiceOptIn")?.checked===true,disclosure_version:document.getElementById("voiceDisclosure").dataset.version,capture_method:"optional_web_checkbox"},
+marketing_email_consent:{opted_in:document.getElementById("marketingEmailOptIn")?.checked===true,version:"2026-12-02",capture_method:"optional_web_checkbox"},
 sms_consent:{opted_in:document.getElementById("smsOptIn")?.checked===true,disclosure_version:document.getElementById("smsDisclosure").dataset.version,disclosure_text:document.getElementById("smsDisclosure")?.textContent||"",source_url:window.location.origin+window.location.pathname,client_submitted_at:new Date().toISOString()},
 readiness_score:Number(leadData.readiness_score)||0,
 credit_score:Number(leadData.credit_score)||0,
