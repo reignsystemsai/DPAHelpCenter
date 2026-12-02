@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
+import { nurtureLeadContext, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
 import { plan } from "./policy.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
 
@@ -167,16 +167,22 @@ async function dispatch(job:any) {
   const pinned=safeInstagram(settings[["applied","ready"].includes(job.stage)?"pinned_application":job.stage==="new"?"pinned_new":"pinned_engaged"]);
   const key=templateKey(job.step_key);
   const override=check(await db.from("prephub_autopilot_copy").select("subject,preheader,body").eq("step_key",key).maybeSingle());
-  const section=({credit:"Credit",dti:"Income & Debts",job:"Work History",taxes:"Taxes",documents:"My Documents",savings:"Savings & Fees"} as Record<string,string>)[lead.next_section]||"your next section";
-  const {subject,html}=renderNurtureEmail(key,{
-    ...details,first:lead.first_name,state:String(lead.assessment?.state||"").toUpperCase(),
-    stage:job.stage,score:lead.current_readiness_score||0,section,pinned,login,video,finishReel:safeInstagram(settings.pinned_engaged)
-  },override||{});
-  const finalSettings=await config();
-  if(!finalSettings.enabled||finalSettings.paused||finalSettings.pilot_lead_id&&finalSettings.pilot_lead_id!==job.lead_id||await blockedEmail(db,lead.email)) {
-    await finish(job,"pending","Autopilot paused or recipient suppressed");
+  const [finalSettings,recipient]=await Promise.all([
+    config(),db.from("prephub_autopilot_snapshot").select("*").eq("id",job.lead_id).single().then(check)
+  ]);
+  if(!finalSettings.enabled||finalSettings.paused||finalSettings.pilot_lead_id&&finalSettings.pilot_lead_id!==job.lead_id) {
+    await finish(job,"pending","Autopilot paused");
     return;
   }
+  if(recipient.archived_at||recipient.deleted_at||recipient.purging_at||recipient.email!==lead.email||
+    describe(recipient,state,[]).stage!==job.stage||!marketingOptIn(recipient)||recipient.email_paused||
+    await blockedEmail(db,recipient.email)) {
+    await finish(job,"canceled","Lead stage or email permission changed");
+    return;
+  }
+  const {subject,html}=renderNurtureEmail(key,{
+    ...details,...nurtureLeadContext(recipient),stage:job.stage,pinned,login,video
+  },override||{});
   const response=await fetch("https://api.resend.com/emails",{
     method:"POST",signal:AbortSignal.timeout(10000),
     headers:{Authorization:"Bearer "+api,"Content-Type":"application/json","Idempotency-Key":"prephub-autopilot-"+job.id},

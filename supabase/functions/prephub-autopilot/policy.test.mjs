@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { callGuard, callZone, federalHoliday, plan } from "./policy.mjs";
-import { renderNurtureEmail, templates } from "../../../manager/nurture-templates.mjs";
+import { nurtureLeadContext, renderNurtureEmail, templates } from "../../../manager/nurture-templates.mjs";
 
 const createdAt = "2026-11-30T15:00:00Z";
 const lead = {createdAt,state:"FL",zip:"32839",stage:"new",voiceAllowed:true};
@@ -61,4 +61,38 @@ test("reads actual campaign templates, substitutes safe values, and renders the 
     assert.match(result.html,/Unsubscribe/);
     if(key==="application")assert.match(result.html,/comment APPLICATION on my pinned Reel/);
   }
+});
+
+test("renders the state amounts, qualification and matching highlights", () => {
+  const versions = [
+    ["FL", /up to \$35,000 toward your down payment \/ closing costs/, true, false],
+    ["GA", /up to \$12,500 toward your down payment \/ closing costs/, false, true],
+    [null, /up to \$35,000 in Florida and up to \$12,500 in Georgia/, true, true]
+  ];
+  for (const [state,amount,florida,georgia] of versions) {
+    for (const key of ["welcome","ready"]) {
+      const {html}=renderNurtureEmail(key,{state,address:"30 N Gould St, Ste R, Sheridan, WY 82801"});
+      assert.match(html,amount);
+      assert.match(html,/for those who qualify, program rules apply\./);
+      assert.equal(html.includes("Florida highlight"),florida);
+      assert.equal(html.includes("Georgia highlight"),georgia);
+      assert.match(html,/30 N Gould St, Ste R, Sheridan, WY 82801/);
+    }
+  }
+});
+
+test("uses current lead fields and the approved pinned Reel targets", () => {
+  const alex={first_name:"Alex",nurture_state:"FL",current_readiness_score:42,next_section:"credit"};
+  const jordan={first_name:"Jordan",nurture_state:"GA",current_readiness_score:86,next_section:"savings"};
+  const florida=renderNurtureEmail("engaged",nurtureLeadContext(alex));
+  const georgia=renderNurtureEmail("engaged",nurtureLeadContext(jordan));
+  assert.match(florida.html,/Hi Alex,.*score is 42%\. Open Credit/);
+  assert.match(georgia.html,/Hi Jordan,.*score is 86%\. Open Savings &amp; Fees/);
+  for (const key of ["completed","almost-ready","ready"]) {
+    const {html}=renderNurtureEmail(key,nurtureLeadContext(jordan));
+    assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/DgbuMNQxFR2\/">Comment FINISH on my pinned Reel 02 · Invited to PrepHub\?<\/a>/);
+    if(key==="ready")assert.match(html,/You finished PrepHub\. <a/);
+  }
+  const {html}=renderNurtureEmail("application",nurtureLeadContext(alex));
+  assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/Dgb3AwNxzg7\/">comment APPLICATION on my pinned Reel 03 · Watch\. Work\. Win\.<\/a>/);
 });
