@@ -1,0 +1,157 @@
+import { templates, templateKey, renderNurtureEmail } from "./nurture-templates.mjs";
+
+const controls = document.querySelector("#prephubAutopilot");
+const map = document.querySelector("#prephubNurtureMap");
+const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
+const nowLabel = value => value ? new Date(value).toLocaleString() : "—";
+const lanes = [
+  ["New lead", "new", [
+    ["welcome","Email","Immediately · PrepHub webinar, login, Instagram"],["welcome-sms","Text","Immediately · Webinar link, SMS consent and release required"],
+    ["welcome-call","Daisy call","Next permitted local window · #40 Orientation · voicemail"],
+    ["watch-no-login","Daisy call","Within 24 hours of 50% watched without a login · #40 Orientation"],
+    ["day-2","Email","Day 2 · Only if the webinar hasn’t been watched"],["day-3","Daisy call","Day 3 · Different time of day · #40 Orientation"],
+    ["day-5","Email","Day 5 · How to use PrepHub"],["day-10","Daisy call","Day 10 · Final voicemail of the early sequence · #40 Orientation"],
+    ["day-14","Email","Day 14 · PrepHub webinar"],["day-21","Email","Day 21 · How to use PrepHub"],["day-30","Email","Day 30 · Pinned PrepHub Reel"],
+    ["monthly","Email","Monthly · Video check-in"],["month-call","Daisy call","Monthly · Up to 6 months · #40 Orientation"],
+    ["welcome-back","Email","Existing lead · Welcome-back webinar"],["legacy-call","Daisy call","Existing lead · Two days after welcome-back email · #40 Orientation"]
+  ]],
+  ["Engaged", "engaged", [
+    ["engaged","Email","After login · Next section video"],["completed","Email","After finishing a section · Updated score, next video, then FINISH on Instagram"],
+    ["almost-ready","Email","At 75% · What happens at 100%"],["stalled-7","Daisy call","After 7 inactive days · #41–44 section next steps or #60 Progress Check"],
+    ["stalled-14","Daisy call","After 14 inactive days · #41–44 or #60"],["doug-credit","Task","Same day · Credit repair plan request"],
+    ["office-day","Email","24 hours before Office Hours · Schedule pending"],["office-hour","Email","1 hour before Office Hours · Schedule pending"],
+    ["office-text","Text","Office Hours reminders · Schedule and SMS release required"]
+  ]],
+  ["100% Ready", "ready", [
+    ["ready","Email","Immediately at 100% · DPA webinar"],["ready-sms","Text","Immediately · DPA webinar, SMS consent and release required"],
+    ["ready-call","Daisy call","Within one business day · #61 DPA Handoff"]
+  ]],
+  ["Application started", "applied", [
+    ["application","Email","On application start · Pinned Watch. Work. Win. Reel and optional APPLICATION comment"]
+  ]]
+];
+const textSteps = {
+  "welcome-sms":"DPA Help Center here. I sent you a short video to get started in PrepHub. Watch it here [video link]. Reply STOP to opt out or HELP for help.",
+  "ready-sms":"Doug at DPA Help Center here. Your PrepHub checklist is at 100%. Watch the DPA webinar here [video link]. Reply STOP to opt out or HELP for help.",
+  "office-text":"PrepHub Office Hours starts [time]. Bring a question and join here [room link]. Reply STOP to opt out or HELP for help."
+};
+
+async function data(query) {
+  const result=await query;
+  if(result.error) throw Error(result.error.message);
+  return result.data;
+}
+
+let refreshing=false;
+async function refresh() {
+  if(refreshing||!managerSession) return;
+  refreshing=true;
+  try {
+    const [settings, videos, savedCopy, webinars, jobs, progress, publisher] = await Promise.all([
+      data(supabaseClient.from("prephub_autopilot_settings").select("*").single()),
+      data(supabaseClient.from("prephub_autopilot_videos").select("*")),
+      data(supabaseClient.from("prephub_autopilot_copy").select("*")),
+      data(supabaseClient.from("webinars").select("id,title,settings,status").eq("status","active")),
+      data(supabaseClient.from("prephub_autopilot_jobs").select("step_key,lead_id,channel,status,due_at,detail,provider_id").order("due_at",{ascending:false}).limit(1000)),
+      data(supabaseClient.from("prephub_autopilot_leads").select("lead_id,stage,next_action_at,next_action_type,last_call_outcome,transfer_count,videos_watched,prephub_leads(first_name,last_name)").order("next_action_at").limit(150)),
+      data(supabaseClient.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single())
+    ]);
+    const records = Object.fromEntries(savedCopy.map(row=>[row.step_key,row]));
+    const status = document.createElement("p");
+    status.setAttribute("role","status");
+    function run(fn) {
+      return async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        form.querySelectorAll("input,button,select").forEach(input=>input.disabled=true);
+        status.textContent="Saving…";
+        try { await fn(event,form); refreshing=false; await refresh(); }
+        catch(error) { status.textContent=error.message; form.querySelectorAll("input,button,select").forEach(input=>input.disabled=false); }
+      };
+    }
+    async function updateSettings(fields) {
+      const changed=await data(supabaseClient.from("prephub_autopilot_settings").update(fields).eq("id",true).select("id"));
+      if(!changed.length) throw Error("Only a Manager owner can change Autopilot settings.");
+    }
+    controls.innerHTML=`<div class="panel-head"><div><h3>PrepHub Autopilot</h3><small>${settings.paused?"Paused":settings.enabled?"On":"Off"} · Last check ${esc(nowLabel(settings.last_heartbeat_at))}</small></div>
+      <form id="autopilotSwitch"><button class="secondary" type="submit" ${settings.production_released||settings.pilot_lead_id?"":"disabled"}>Turn ${settings.enabled?"off":"on"}</button></form>
+      <form id="autopilotPause"><button class="primary" style="background:#b21e2e;color:#fff" type="submit">${settings.paused?"Clear outreach pause":"Pause all outreach"}</button></form></div>
+      <div style="padding:0 20px 18px">
+      <p>Calls ${settings.calls_released?"released":"gated"} · SMS ${settings.sms_released?"released":"gated"} · ${settings.production_released?"Production released":settings.pilot_lead_id?"Test lead only":"Production activation pending"}</p>
+      <form id="autopilotWebinars"><label>DPA webinar <select name="webinar"><option value="">Choose an active on-demand webinar</option>${webinars.filter(row=>row.settings?.playback==="instant").map(row=>`<option value="${esc(row.id)}" ${row.id===settings.dpa_webinar?"selected":""}>${esc(row.title)}</option>`).join("")}</select></label> <button class="secondary">Save</button></form>
+      <details><summary>Video Library</summary><p>Upload one MP4 per slot. Empty slots use the introductory PrepHub webinar in email.</p>
+      <div style="display:grid;gap:10px">${videos.map(row=>`<form data-video="${esc(row.slot)}"><label><strong>${esc(row.title)}</strong> <small>${row.object_path?"Uploaded":"Uses introductory webinar"}</small> <input type="file" accept="video/mp4" name="video" required></label> <button class="secondary">Upload</button></form>`).join("")}</div></details>
+      <details><summary>Next steps and requests</summary><div style="overflow:auto"><table><thead><tr><th>Lead</th><th>Stage</th><th>Next step</th><th>Last call</th><th>Transfers</th></tr></thead><tbody>${progress.map(row=>`<tr><td>${esc([row.prephub_leads?.first_name,row.prephub_leads?.last_name].filter(Boolean).join(" "))}</td><td>${esc(row.stage)}</td><td>${esc(row.next_action_type||"")} ${esc(nowLabel(row.next_action_at))}</td><td>${esc(row.last_call_outcome||"—")}</td><td>${row.transfer_count}</td></tr>`).join("")}</tbody></table></div>
+      <ul>${jobs.filter(job=>job.channel==="task"&&job.status==="blocked").map(job=>`<li>${esc(job.detail)} · ${esc(nowLabel(job.due_at))}</li>`).join("")}</ul></details></div>`;
+    controls.append(status);
+    controls.querySelector("#autopilotSwitch").onsubmit=run(()=>updateSettings({enabled:!settings.enabled}));
+    controls.querySelector("#autopilotPause").onsubmit=run(()=>updateSettings({paused:!settings.paused}));
+    controls.querySelector("#autopilotWebinars").onsubmit=run((event,form)=>updateSettings({dpa_webinar:form.elements.webinar.value||null}));
+    controls.querySelectorAll("[data-video]").forEach(form=>{
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        const file=form.elements.video.files[0];
+        if(!file||file.type!=="video/mp4") {status.textContent="Choose an MP4 file.";return;}
+        const button=form.querySelector("button");
+        button.disabled=true;
+        try {
+          const slot=form.dataset.video;
+          const path=slot+"/"+crypto.randomUUID()+".mp4";
+          await data(supabaseClient.storage.from("prephub-nurture-videos").upload(path,file,{contentType:"video/mp4",upsert:false}));
+          const changed=await data(supabaseClient.from("prephub_autopilot_videos").update({object_path:path,updated_at:new Date().toISOString()}).eq("slot",slot).select("slot"));
+          if(!changed.length) throw Error("Only a Manager owner can update the Video Library.");
+          await refresh();
+        }catch(error){status.textContent=error.message;button.disabled=false;}
+      };
+    });
+    const matching = (job,key) => templateKey(job.step_key)===key || job.step_key.startsWith(key+"-") && !templates[key];
+    const preview = (key,stage) => renderNurtureEmail(key,{
+      first:"Doug",stage,state:"FL",score:75,section:"My Documents",office:"6:00 p.m. Eastern",
+      video:key==="application"?"":"https://www.dpahelpcenter.com/prephub/video.html",
+      login:"https://www.dpahelpcenter.com/prephub/",
+      pinned:settings[["applied","ready"].includes(stage)?"pinned_application":stage==="new"?"pinned_new":"pinned_engaged"],
+      finishReel:settings.pinned_engaged,community:key==="application"?settings.community_url:"",
+      business:publisher.business_name,address:publisher.mailing_address,unsubscribe:"https://www.dpahelpcenter.com/"
+    },records[key]);
+    map.innerHTML=`<div class="panel-head"><div><h3>Nurture Map</h3><small>Explore each touch and preview the email buyers receive.</small></div><button type="button" class="secondary" id="nurtureRefresh">Refresh</button></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding:18px">
+      ${lanes.map(([title,stage,steps])=>`<section><h4>${esc(title)}</h4>${steps.map(([key,channel,timing])=>{
+        const relevant=jobs.filter(job=>matching(job,key));
+        const sent=relevant.filter(job=>job.status==="sent").length;
+        const submitted=relevant.filter(job=>job.status==="submitted").length;
+        const mail=channel==="Email"?preview(key,stage):null;
+        return `<article style="margin:12px 0;padding:12px;border:1px solid #d7deed;border-radius:6px">
+          <b>${esc(mail?.subject||channel)}</b><p>${esc(timing)}</p>${channel==="Text"?`<p>${esc(textSteps[key])}</p>`:""}
+          ${mail?`<button type="button" data-preview="${esc(key)}" data-stage="${esc(stage)}" class="secondary">Preview and edit</button>
+            <iframe title="${esc(mail.subject)} preview" loading="lazy" sandbox srcdoc="${esc(mail.html)}" tabindex="-1" aria-hidden="true" style="width:100%;height:110px;border:0;pointer-events:none"></iframe>`:""}
+          <small>${sent} sent · ${submitted} submitted · ${relevant.length} queued or recorded</small></article>`;
+      }).join("")}</section>`).join("")}</div><dialog id="nurtureEdit"></dialog>`;
+    map.querySelector("#nurtureRefresh").onclick=refresh;
+    const dialog=map.querySelector("dialog");
+    map.querySelectorAll("[data-preview]").forEach(button=>button.onclick=()=>{
+      const {preview:key,stage}=button.dataset;
+      const mail=preview(key,stage);
+      const defaults=templates[key];
+      dialog.innerHTML=`<div style="width:min(660px,80vw)"><form method="dialog"><button type="submit">Close</button></form>
+      <h3>${esc(mail.subject)}</h3><p>${esc(mail.preheader)}</p><iframe title="Full email preview" sandbox srcdoc="${esc(mail.html)}" style="width:100%;height:330px;border:1px solid #d7deed"></iframe>
+      <form id="nurtureCopy"><label>Subject <input name="subject" required maxlength="150" value="${esc(records[key]?.subject||defaults[0])}"></label>
+      <label>Preheader <input name="preheader" required maxlength="240" value="${esc(records[key]?.preheader||defaults[1])}"></label>
+      <label style="display:block">Body <textarea name="body" required maxlength="4000" rows="5" style="width:100%">${esc(records[key]?.body||defaults[2])}</textarea></label>
+      <button type="submit" class="primary">Save copy</button><p role="status"></p></form></div>`;
+      dialog.querySelector("#nurtureCopy").onsubmit=async event=>{
+        event.preventDefault();
+        const form=event.currentTarget;
+        try {
+          await data(supabaseClient.from("prephub_autopilot_copy").upsert({step_key:key,...Object.fromEntries(new FormData(form))}));
+          dialog.close();await refresh();
+        }catch(error){form.querySelector("[role=status]").textContent=error.message;}
+      };
+      dialog.showModal();
+    });
+  } catch(error) {
+    controls.textContent="Could not load PrepHub Autopilot. "+error.message;
+    map.textContent="Could not load the Nurture Map.";
+  } finally { refreshing=false; }
+}
+window.addEventListener("prephub-manager-authenticated",refresh);
+refresh();

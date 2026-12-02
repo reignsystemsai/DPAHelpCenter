@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>PrepHub video | DPA Help Center</title>
+<style>
+body{margin:0;background:#fff;color:#081f5c;font:16px system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px}
+h1{font-size:clamp(26px,5vw,38px)}video{width:100%;background:#081f5c;border-radius:8px}
+a{color:#081f5c} .cta{display:inline-block;margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+  <strong>DPA HELP CENTER</strong><h1>Your PrepHub video</h1>
+  <p id="status" role="status">Opening your video…</p>
+  <video id="player" controls playsinline hidden></video>
+  <p><a class="cta" href="/prephub/">Log in to PrepHub</a></p>
+</main>
+<script type="module">
+const token=location.hash.slice(1);
+const status=document.getElementById("status"),player=document.getElementById("player");
+const api=new URL("https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-autopilot");
+api.search=new URLSearchParams({action:"video",token});
+let last=0,watched=0;
+function report(){
+  if(!Number.isFinite(player.duration))return;
+  watched=0;
+  for(let i=0;i<player.played.length;i++)watched+=player.played.end(i)-player.played.start(i);
+  void fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({seconds:watched,duration:player.duration}),keepalive:true}).catch(()=>{});
+}
+try{
+  const response=await fetch(api,{cache:"no-store"});
+  if(!response.ok)throw Error("Video unavailable");
+  const result=await response.json();
+  if(result.destination){location.replace(result.destination);}
+  else{
+    player.src=result.video;player.hidden=false;status.textContent="";
+    player.addEventListener("timeupdate",()=>{if(Date.now()-last>=5000){last=Date.now();report();}});
+    player.addEventListener("pause",report);player.addEventListener("ended",report);
+    window.addEventListener("pagehide",()=>{if(!player.hidden)report();});
+  }
+}catch{status.textContent="This video isn’t available. Open PrepHub to continue."}
+</script>
+</body>
+</html>

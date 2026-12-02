@@ -297,6 +297,7 @@
             <div><h3>Credit repair plan requests</h3><small id="prepCreditPlanCount" role="status">Loading requests…</small></div>
             <button type="button" class="secondary" id="openCreditPlanRequests">View requests</button>
           </div></section>
+          <section class="panel" id="prephubAutopilot"></section>
           <section class="panel"><div class="panel-head"><div><h3>PrepHub</h3><small>Leads and preparation workflow.</small></div></div><div class="credit-board" id="prepBoard"></div></section>
         </section>
 
@@ -308,6 +309,7 @@
             <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-top"><span class="stat-label">Active sequences</span><span class="stat-icon">↻</span></div><div class="stat-value" id="marketingSequences">–</div><div class="stat-sub">Score-based automation</div></article>
             <article class="stat" style="--accent:#d22630;--tint:#fff0f1"><div class="stat-top"><span class="stat-label">Needs review</span><span class="stat-icon">!</span></div><div class="stat-value" id="marketingReview">–</div><div class="stat-sub">Bounces, complaints and failures</div></article>
           </div>
+          <section class="panel" id="prephubNurtureMap"></section>
           <div class="campaign-grid">
             <article class="campaign"><div class="campaign-top"><span class="campaign-icon">0–50</span><span class="pill">Sequence</span></div><h3>Preparation Foundation</h3><p>Credit, DTI, employment and tax education based on each buyer’s missing areas.</p></article>
             <article class="campaign"><div class="campaign-top"><span class="campaign-icon">75%</span><span class="pill">Sequence</span></div><h3>Almost Lender-Ready</h3><p>Finish the final preparation area, organize documents and return to PrepHub.</p></article>
@@ -635,7 +637,7 @@
       if(!session){document.body.classList.add("auth-pending");document.getElementById("managerAuth").hidden=false;return false}
       const {data,error}=await supabaseClient.from("manager_members").select("user_id,active").eq("user_id",session.user.id).eq("active",true).maybeSingle();
       if(error||!data){await supabaseClient.auth.signOut();document.getElementById("managerAuthMessage").textContent="This account does not have Network Manager access.";return false}
-      managerSession=session;document.getElementById("managerAuth").hidden=true;document.body.classList.remove("auth-pending");await loadManagerData();return true;
+      managerSession=session;window.dispatchEvent(new Event("prephub-manager-authenticated"));document.getElementById("managerAuth").hidden=true;document.body.classList.remove("auth-pending");await loadManagerData();return true;
     }
     async function updateLeadOperation(b,changes){if(!b?.dbId)return;const {error}=await supabaseClient.from("lead_operations").update(changes).eq("lead_id",b.dbId);if(error){showToast(`Could not save: ${error.message}`);throw error}}
     async function bootstrapManager(){const {data}=await supabaseClient.auth.getSession();try{await authorizeManager(data.session)}catch(error){document.getElementById("managerAuthMessage").textContent=error.message||"Live data could not be loaded."}}
@@ -1593,5 +1595,6 @@
 <script src="/manager/live-call.js?v=20261022-fast-live"></script>
 <script src="/manager/daisy.js?v=20261022-command-context"></script>
 <script src="/manager/call-history.js?v=20261022-owner-recording"></script>
+<script src="/manager/autopilot.js?v=2" type="module"></script>
 <script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261106-resume-due-queue-v7"></script></body>
 </html>
