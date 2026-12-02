@@ -306,6 +306,7 @@
           <div class="stats">
             <article class="stat"><div class="stat-top"><span class="stat-label">Emails sent</span><span class="stat-icon">✉</span></div><div class="stat-value" id="marketingSent">–</div><div class="stat-sub">Last 30 days</div></article>
             <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-top"><span class="stat-label">Delivered</span><span class="stat-icon">✓</span></div><div class="stat-value" id="marketingDelivered">–</div><div class="stat-sub">Tracked by Resend</div></article>
+            <article class="stat" style="--accent:#1d4ed8;--tint:#edf4ff"><div class="stat-top"><span class="stat-label">Opened</span></div><div class="stat-value" id="marketingOpened">–</div><div class="stat-sub">Observed Resend open events</div></article>
             <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-top"><span class="stat-label">Active sequences</span><span class="stat-icon">↻</span></div><div class="stat-value" id="marketingSequences">–</div><div class="stat-sub">Score-based automation</div></article>
             <article class="stat" style="--accent:#d22630;--tint:#fff0f1"><div class="stat-top"><span class="stat-label">Needs review</span><span class="stat-icon">!</span></div><div class="stat-value" id="marketingReview">–</div><div class="stat-sub">Bounces, complaints and failures</div></article>
           </div>
@@ -1128,7 +1129,9 @@
       const delivered=emails.filter(item=>["delivered","opened","clicked"].includes(item.status)).length;
       document.getElementById("marketingSent").textContent=emails.length;
       const deliveredMetric=document.getElementById("marketingDelivered");
-      if(deliveredMetric)deliveredMetric.textContent=emails.length?Math.round(1000*delivered/emails.length)/10+"%":"–";
+      if(deliveredMetric)deliveredMetric.textContent=emails.length?`${delivered} / ${emails.length}`:"–";
+      const opened=emails.filter(item=>item.status==="opened"||item.metadata?.resend_open_seen===true).length;
+      document.getElementById("marketingOpened").textContent=emails.length?opened:"–";
       document.getElementById("marketingSequences").textContent=new Set(operations.filter(item=>!item.archived_at&&!item.deleted_at).map(item=>item.drip_campaign).filter(Boolean)).size;
       document.getElementById("marketingReview").textContent=emails.filter(item=>item.status==="failed").length;
       const people=new Map(leads.map(lead=>[lead.id,lead]));
