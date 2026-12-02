@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>PrepHub video | DPA Help Center</title>
+<title>PREPHUB video | DPA Help Center</title>
 <style>
 body{margin:0;background:#fff;color:#081f5c;font:16px system-ui,sans-serif}
 main{max-width:760px;margin:0 auto;padding:40px 20px}
@@ -14,10 +14,10 @@ a{color:#081f5c} .cta{display:inline-block;margin-top:16px}
 </head>
 <body>
 <main>
-  <strong>DPA HELP CENTER</strong><h1>Your PrepHub video</h1>
+  <strong>DPA HELP CENTER</strong><h1>Your PREPHUB video</h1>
   <p id="status" role="status">Opening your video…</p>
   <video id="player" controls playsinline hidden></video>
-  <p><a class="cta" href="/prephub/">Log in to PrepHub</a></p>
+  <p><a class="cta" href="/prephub/">Log in to PREPHUB</a></p>
 </main>
 <script type="module">
 const token=location.hash.slice(1);
@@ -43,7 +43,7 @@ try{
     player.addEventListener("pause",report);player.addEventListener("ended",report);
     window.addEventListener("pagehide",()=>{if(!player.hidden)report();});
   }
-}catch{status.textContent="This video isn’t available. Open PrepHub to continue."}
+}catch{status.textContent="This video isn’t available. Open PREPHUB to continue."}
 </script>
 </body>
 </html>

@@ -850,7 +850,7 @@ app.innerHTML=`
 </div>
 <div class="dpa-sms-consent" id="marketing-email-consent">
 <input id="marketingEmailOptIn" type="checkbox">
-<label for="marketingEmailOptIn">Email me PrepHub tips, webinar invitations, and reminders from DPA Help Center. I can unsubscribe at any time.</label>
+<label for="marketingEmailOptIn">Email me PREPHUB tips, webinar invitations, and reminders from DPA Help Center. I can unsubscribe at any time.</label>
 </div>
 <button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>YES, I WANT HELP</button>
 </div>
@@ -1264,7 +1264,7 @@ keepalive:true
 });
 
 const result=await response.json().catch(()=>({}));
-if(!response.ok)throw new Error(result.error||"PrepHub could not save your plan.");
+if(!response.ok)throw new Error(result.error||"PREPHUB could not save your plan.");
 try{
 localStorage.setItem("dpa_prephub_require_email","1");
 localStorage.setItem("dpa_prephub_email",leadData.email);
@@ -1623,7 +1623,7 @@ updateHiddenPayload();
 
 dpaGoToStep(4);
 document.getElementById("finalTitle").textContent="Saving your personal plan...";
-document.getElementById("resultsIntro").textContent="We’re saving your results. Your PrepHub sign-in email follows shortly.";
+document.getElementById("resultsIntro").textContent="We’re saving your results. Your PREPHUB sign-in email follows shortly.";
 
 let intakeResult={};
 try{
@@ -1645,10 +1645,10 @@ document.getElementById("beginAppBtn").style.display="block";
 document.getElementById("agentBtn").style.display="block";
 }else{
 document.getElementById("finalTitle").textContent="Your preparation plan is saved.";
-document.getElementById("finalScoreStatus").textContent="Opening PrepHub";
+document.getElementById("finalScoreStatus").textContent="Opening PREPHUB";
 document.getElementById("resultsIntro").textContent=leadData.voice_call_requested
-?"Now connecting you to a PrepHub specialist."
-:"Your PrepHub sign-in email is being prepared.";
+?"Now connecting you to a PREPHUB specialist."
+:"Your PREPHUB sign-in email is being prepared.";
 const next=new URL(destination,window.location.href);
 const first=buildDeficiencyList()[0]?.key;
 const views={credit:"credit",dti:"income",job:"employment",taxes:"taxes"};

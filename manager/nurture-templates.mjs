@@ -4,6 +4,13 @@ const PREPHUB = highlight("17928578454446765");
 const FL = highlight("18122212864960887");
 const GA = highlight("18142789264523778");
 const TESTIMONIES = highlight("18056056084730321");
+const APPLICATION_ACCESS_EMAIL = "mailto:info@dpahelpcenter.com?subject=DPA%20application%20access";
+
+// Preserve any URLs in saved copy while normalizing the brand in the surrounding text.
+export function brandPrepHub(value) {
+  return String(value ?? "").replace(/https?:\/\/[^\s<]+|\bprep[ -]?hub\b/gi,
+    match => /^https?:/i.test(match) ? match : "PREPHUB");
+}
 export const START_REEL = "https://www.instagram.com/reel/Dgbp_4iRogS/";
 const PREPHUB_REEL = "https://www.instagram.com/reel/DgbuMNQxFR2/";
 const DPA_REEL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
@@ -28,23 +35,23 @@ export function nurtureLeadContext(lead) {
 const TRUST = highlight("18022468886254249");
 
 export const templates = {
-  welcome: ["Welcome to PrepHub", "Watch my two-minute video and see where to start.", "I’m Doug Thompson. I made a short video to show you how PrepHub works. Watch it, then log in and find your first step. If you’re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
-  "day-2": ["Got two minutes for your homebuying plan?", "Here’s the short PrepHub video I sent.", "If you haven’t had a chance to watch the video, here it is again. It shows where to find your plan and what to do first. Start with one item you can get done today."],
-  "day-5": ["I’ll show you where to start in PrepHub", "Find your first task and see how to work through it.", "Open your plan, look for the first unfinished section, and use the tools there. Have a document ready? Upload it directly in PrepHub so it’s there when you need it."],
-  "day-14": ["One step closer to buying a home", "Open your plan and pick one task for this week.", "I know life gets busy. Give yourself a few minutes this week to open PrepHub and pick one thing you can finish. My short video will help you get started again."],
-  "day-21": ["Your documents have a home in PrepHub", "Start with one document you already have.", "Open My Documents and start with the item you already have handy. You can come back for the rest. If a task is holding you up, tap Get help with my plan and tell my team where you’re stuck."],
-  "day-30": ["Still planning to buy? I’m here to help", "Your PrepHub plan is there when you’re ready.", "If buying is still on your list, open your plan and see what’s next. Watch the video for a quick refresher, or tap Get help with my plan if you want my team to walk through it with you."],
-  monthly: ["How’s your homebuying plan coming along?", "Take a fresh look at your next step in PrepHub.", "A lot can change in a month. If your income, savings, or timeline changed, take a look at your plan and update anything that’s new. I’ve included a short video to help you get back into it."],
-  "welcome-back": ["Your PrepHub plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PrepHub. Your plan is ready for you whenever you have time to pick it up."],
-  engaged: ["Here’s your next step in PrepHub", "Use the tools in your next section to keep moving.", "Your PrepHub score is {{score}}%. Open {{section}} and work on the first item that’s still waiting. Watch the video if you’d like me to walk you through it."],
-  completed: ["You moved up in PrepHub", "See your updated score and the next section to work on.", "You finished a section. Your PrepHub score is now {{score}}%. Take a minute to look at {{section}}, then pick the next item you can finish."],
-  "almost-ready": ["You’re almost there", "See what happens when you reach 100% in PrepHub.", "You’ve put real work into your plan. Watch my video to see what happens at 100%, then go back to PrepHub and finish the last few items."],
-  "webinar-live-7d": ["I’m going live next week", "Join my monthly live PrepHub webinar.", "I’ll be live in the PrepHub room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
-  "webinar-live-1d": ["See you tomorrow in the PrepHub live room", "Bring your questions to my live webinar.", "Our monthly live PrepHub webinar is tomorrow, {{webinarDate}}. I’ll answer questions and help you plan your next step."],
-  "webinar-live-1h": ["I’m going live in one hour", "Open the PrepHub live room to join me.", "I go live at {{webinarDate}}. Come as you are, bring a question, and I’ll help you work through the next step."],
-  "dpa-welcome": ["Welcome to the DPA Help Center", "Start here and see what comes next with DPA.", "I’m Doug Thompson. You’re ready to start the next step with the DPA Help Center. Watch my Start Here video, then visit the DPA Help Center when you’re ready to move forward."],
-  ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you’re ready, visit the DPA Help Center to take your next step. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
-  application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you got started. You can return to your application when you’re ready. If you’d like, follow me on Instagram for the next homebuying walkthrough."]
+  welcome: ["Welcome to PREPHUB", "Watch my two-minute video and see where to start.", "I’m Doug Thompson. I made a short video to show you how PREPHUB works. Watch it, then log in and find your first step. If you’re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
+  "day-2": ["Got two minutes for your homebuying plan?", "Here’s the short PREPHUB video I sent.", "If you haven’t had a chance to watch the video, here it is again. It shows where to find your plan and what to do first. Start with one item you can get done today."],
+  "day-5": ["I’ll show you where to start in PREPHUB", "Find your first task and see how to work through it.", "Open your plan, look for the first unfinished section, and use the tools there. Have a document ready? Upload it directly in PREPHUB so it’s there when you need it."],
+  "day-14": ["One step closer to buying a home", "Open your plan and pick one task for this week.", "I know life gets busy. Give yourself a few minutes this week to open PREPHUB and pick one thing you can finish. My short video will help you get started again."],
+  "day-21": ["Your documents have a home in PREPHUB", "Start with one document you already have.", "Open My Documents and start with the item you already have handy. You can come back for the rest. If a task is holding you up, tap Get help with my plan and tell my team where you’re stuck."],
+  "day-30": ["Still planning to buy? I’m here to help", "Your PREPHUB plan is there when you’re ready.", "If buying is still on your list, open your plan and see what’s next. Watch the video for a quick refresher, or tap Get help with my plan if you want my team to walk through it with you."],
+  monthly: ["How’s your homebuying plan coming along?", "Take a fresh look at your next step in PREPHUB.", "A lot can change in a month. If your income, savings, or timeline changed, take a look at your plan and update anything that’s new. I’ve included a short video to help you get back into it."],
+  "welcome-back": ["Your PREPHUB plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PREPHUB. Your plan is ready for you whenever you have time to pick it up."],
+  engaged: ["Here’s your next step in PREPHUB", "Use the tools in your next section to keep moving.", "Your PREPHUB score is {{score}}%. Open {{section}} and work on the first item that’s still waiting. Watch the video if you’d like me to walk you through it."],
+  completed: ["You moved up in PREPHUB", "See your updated score and the next section to work on.", "You finished a section. Your PREPHUB score is now {{score}}%. Take a minute to look at {{section}}, then pick the next item you can finish."],
+  "almost-ready": ["You’re almost there", "See what happens when you reach 100% in PREPHUB.", "You’ve put real work into your plan. Watch my video to see what happens at 100%, then go back to PREPHUB and finish the last few items."],
+  "webinar-live-7d": ["I’m going live next week", "Join my monthly live PREPHUB webinar.", "I’ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
+  "webinar-live-1d": ["See you tomorrow in the PREPHUB live room", "Bring your questions to my live webinar.", "Our monthly live PREPHUB webinar is tomorrow, {{webinarDate}}. I’ll answer questions and help you plan your next step."],
+  "webinar-live-1h": ["I’m going live in one hour", "Open the PREPHUB live room to join me.", "I go live at {{webinarDate}}. Come as you are, bring a question, and I’ll help you work through the next step."],
+  "dpa-welcome": ["Welcome to the DPA Help Center", "Start here and see what comes next with DPA.", "I’m Doug Thompson. You’re ready to start the next step with the DPA Help Center. Watch my Start Here video, then email my team to ask for application access."],
+  ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you’re ready, ask my team for application access. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
+  application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you’re working on your application. If you need access or help continuing, email my team. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
 
 export function templateKey(step) {
@@ -67,7 +74,7 @@ export function httpsUrl(value) {
 export function renderNurtureEmail(key, context, override = {}) {
   const defaults = templates[key];
   if (!defaults) throw Error("Unknown nurture template");
-  const fill = value => value.replace(/{{(first|score|section|webinarDate)}}/g,(_,token)=>String(context[token] ?? ""));
+  const fill = value => brandPrepHub(value.replace(/{{(first|score|section|webinarDate)}}/g,(_,token)=>String(context[token] ?? "")));
   const state = context.state === "FL" || context.state === "GA" ? context.state : "neutral";
   const assistance = ["welcome","dpa-welcome","ready"].includes(key) ? `Available assistance: ${ASSISTANCE[state]}, for those who qualify, program rules apply.` : "";
   const subject = fill(override.subject || defaults[0]);
@@ -75,7 +82,7 @@ export function renderNurtureEmail(key, context, override = {}) {
   const body = fill(override.body || defaults[2]);
   const action = (label,url) => httpsUrl(url) ? `<a href="${esc(httpsUrl(url))}">${esc(label)}</a>` : "";
   const stageLinks = [];
-  if (["new","engaged"].includes(context.stage)) stageLinks.push(action("Watch the PrepHub highlight", PREPHUB));
+  if (["new","engaged"].includes(context.stage)) stageLinks.push(action("Watch the PREPHUB highlight", PREPHUB));
   if (state !== "GA") stageLinks.push(action("Florida highlight",FL));
   if (state !== "FL") stageLinks.push(action("Georgia highlight",GA));
   if (key === "welcome") stageLinks.push(action("Scam v. Real highlight",TRUST));
@@ -84,10 +91,10 @@ export function renderNurtureEmail(key, context, override = {}) {
   const dpa = ["dpa-welcome","ready","application"].includes(key);
   const reel = firstEmail ? ["01 · START HERE",START_REEL] : dpa ? ["03 · WATCH. WORK. WIN.",DPA_REEL] : ["02 · INVITED TO PREPHUB?",PREPHUB_REEL];
   const reminder = key.startsWith("webinar-live-");
-  const main = action(reminder ? "Join the PrepHub live room" : "Watch the video",context.video);
+  const main = action(reminder ? "Join the PREPHUB live room" : "Watch the video",context.video);
   const comment = firstEmail ? "" : dpa
     ? `<p>Started your application? ${action("Comment STARTED on this video",reel[1])}. My team will see it, welcome you into the community, and make sure you've got what you need for your next step.</p>`
-    : `<p>Working on your plan? ${action("Comment PREPHUB on this video",reel[1])} so we know you're in. You'll also get an invite to our monthly live PrepHub webinar, where I go live, answer your questions, and help you along your journey to your first home and down payment assistance.</p>`;
+    : `<p>Working on your plan? ${action("Comment PREPHUB on this video",reel[1])} so we know you're in. You'll also get an invite to our monthly live PREPHUB webinar, where I go live, answer your questions, and help you along your journey to your first home and down payment assistance.</p>`;
   return {subject, preheader, body, html:`
     <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:#16264d;line-height:1.55">
     <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
@@ -96,7 +103,9 @@ export function renderNurtureEmail(key, context, override = {}) {
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
     ${main ? `<p style="background:#edf2fb;padding:16px;font-weight:bold">${main}</p>` : ""}
     <p>${action(reel[0],reel[1])}</p>${comment}
-    <p>${action(dpa ? "Go to the DPA Help Center" : "Log in to PrepHub",context.login)}</p>
+    <p>${dpa
+      ? `<a href="${APPLICATION_ACCESS_EMAIL}">Ask for application access</a>`
+      : action("Log in to PREPHUB",context.login)}</p>
     <p>Doug Thompson<br>DPA Help Center</p>
     <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks].filter(Boolean).join(" · ")}</p>
     <p style="font-size:12px">${esc(context.business || "DPA Help Center")} · NMLS #1577487 · Equal Housing Opportunity<br>${esc(context.address)}</p>

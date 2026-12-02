@@ -19,8 +19,8 @@ q('#prep-login-close').addEventListener('click',()=>q('#prep-login-dialog').clos
 function lock(signedOut=false){
  connected=false;document.body.classList.add('prep-locked');
  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
- q('#prep-account-name').textContent='My PrepHub';q('#prep-account-logout').hidden=true;q('#prep-account-login').hidden=false;
- q('#prep-auth-title').textContent=signedOut?'Thank you for preparing with us.':'Your personal PrepHub';
+ q('#prep-account-name').textContent='My PREPHUB';q('#prep-account-logout').hidden=true;q('#prep-account-login').hidden=false;
+ q('#prep-auth-title').textContent=signedOut?'Thank you for preparing with us.':'Your personal PREPHUB';
  q('#prep-auth-copy').textContent=signedOut?'You’re signed out. Sign in with your secure email link to continue.':'Sign in with your secure email link to view your preparation plan.';
  window.PrepHubReadinessBaseline={};window.PrepHubReadinessScores={};window.PrepHubIntakeCredit=null;
 }
@@ -44,7 +44,7 @@ q('#prep-login-form').addEventListener('submit',async event=>{
  try{const email=q('#prep-login-email').value.trim().toLowerCase();const lead=params.get('lead')||localStorage.getItem('dpa_prephub_lead_id')||'';
  const response=await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-intake',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk',Authorization:'Bearer sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk'},body:JSON.stringify({action:'send_login',email,lead_id:lead})});
  const body=await response.json();if(!response.ok)throw new Error(body.error||'We could not send your login link. Please try again.');
- localStorage.setItem('dpa_prephub_email',email);localStorage.setItem('dpa_prephub_next_view',desired);status.textContent='Check your email for your secure PrepHub login link.';
+ localStorage.setItem('dpa_prephub_email',email);localStorage.setItem('dpa_prephub_next_view',desired);status.textContent='Check your email for your secure PREPHUB login link.';
  }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
 });
 function make(tag,text,className){const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;return el;}
@@ -54,7 +54,7 @@ async function refresh(){
  if(!connected){lock(params.has('signed_out'));return;}
  let query=client.from('prephub_leads').select('id,lead_id,first_name,credit_score,household_income,employment_history,tax_return_history,current_readiness_score,assessment').eq('user_id',data.session.user.id);const target=params.get('lead')||localStorage.getItem('dpa_prephub_lead_id');if(target)query=query.eq('lead_id',target);const result=await query.order('created_at',{ascending:false}).limit(1).maybeSingle();
  if(result.error)throw result.error;if(!result.data)throw new Error('Your account is connected, but no saved preparation profile was found. Call 1-833-302-8953 for help.');
- const profile=result.data;q('#prep-account-name').textContent=profile.first_name?profile.first_name+'’s PrepHub':'My PrepHub';q('#prep-account-status').textContent='Account connected · Save your work as you prepare.';
+ const profile=result.data;q('#prep-account-name').textContent=profile.first_name?profile.first_name+'’s PREPHUB':'My PREPHUB';q('#prep-account-status').textContent='Account connected · Save your work as you prepare.';
  window.PrepHubReadinessBaseline=window.PrepHubPreparation.baseline(profile);window.PrepHubIntakeCredit=profile.credit_score;
  window.dispatchEvent(new Event('prephub-assessment-loaded'));
 

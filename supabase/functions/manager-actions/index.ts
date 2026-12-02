@@ -45,7 +45,7 @@ Deno.serve(async (request) => {
   if (!resendKey) return response({ error: "Resend is not configured" }, 503);
   const firstName = escapeHtml(lead.first_name || "Homebuyer");
   const loginUrl = "https://www.dpahelpcenter.com/prephub";
-  const subject = `${lead.first_name || "Homebuyer"}, your PrepHub next steps`;
+  const subject = `${lead.first_name || "Homebuyer"}, your PREPHUB next steps`;
   const emailResponse = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type": "application/json" },
@@ -54,8 +54,8 @@ Deno.serve(async (request) => {
       reply_to: "help@dpahelpcenter.com",
       to: [lead.email],
       subject,
-      html: `<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,sans-serif;color:#081f5c"><div style="max-width:620px;margin:24px auto;background:#fff;border-radius:18px;overflow:hidden"><div style="padding:28px;background:#081f5c;color:#fff;text-align:center;font-size:24px;font-weight:900">DPA HELP <span style="color:#d22630">CENTER</span></div><div style="padding:30px"><h1 style="margin:0 0 12px;font-size:28px">Hi ${firstName},</h1><p style="color:#52617c;line-height:1.6">Your homebuyer preparation is waiting in PrepHub. Log in to review your preparation, organize your documents, and keep your next steps moving.</p><p style="color:#52617c;line-height:1.6">Your current preparation score is <strong>${Number(lead.current_readiness_score) || 0}%</strong>. This score supports preparation and is not a loan approval.</p><a href="${loginUrl}" style="display:block;margin-top:22px;padding:15px;border-radius:12px;background:#d22630;color:#fff;text-align:center;text-decoration:none;font-weight:900">LOG IN TO PREPHUB</a></div></div></body></html>`,
-      text: `Hi ${lead.first_name || "Homebuyer"},\n\nYour homebuyer preparation is waiting in PrepHub. Log in to review your preparation, organize your documents, and keep moving.\n\n${loginUrl}`,
+      html: `<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,sans-serif;color:#081f5c"><div style="max-width:620px;margin:24px auto;background:#fff;border-radius:18px;overflow:hidden"><div style="padding:28px;background:#081f5c;color:#fff;text-align:center;font-size:24px;font-weight:900">DPA HELP <span style="color:#d22630">CENTER</span></div><div style="padding:30px"><h1 style="margin:0 0 12px;font-size:28px">Hi ${firstName},</h1><p style="color:#52617c;line-height:1.6">Your homebuyer preparation is waiting in PREPHUB. Log in to review your preparation, organize your documents, and keep your next steps moving.</p><p style="color:#52617c;line-height:1.6">Your current preparation score is <strong>${Number(lead.current_readiness_score) || 0}%</strong>. This score supports preparation and is not a loan approval.</p><a href="${loginUrl}" style="display:block;margin-top:22px;padding:15px;border-radius:12px;background:#d22630;color:#fff;text-align:center;text-decoration:none;font-weight:900">LOG IN TO PREPHUB</a></div></div></body></html>`,
+      text: `Hi ${lead.first_name || "Homebuyer"},\n\nYour homebuyer preparation is waiting in PREPHUB. Log in to review your preparation, organize your documents, and keep moving.\n\n${loginUrl}`,
       tags: [{ name: "email_type", value: "manager_prep_followup" }],
     }),
   });
@@ -69,7 +69,7 @@ Deno.serve(async (request) => {
     provider: "resend",
     template_key: "manager_prep_followup",
     subject,
-    summary: "PrepHub follow-up sent from Network Manager",
+    summary: "PREPHUB follow-up sent from Network Manager",
     status: sent ? "sent" : "failed",
     provider_message_id: sent ? clean(emailResult.id, 250) || null : null,
     metadata: { initiated_by: authData.user.id },

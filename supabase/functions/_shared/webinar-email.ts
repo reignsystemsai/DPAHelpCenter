@@ -1,3 +1,4 @@
+const brandPrepHub=(value:string)=>value.replace(/\bprep[ -]?hub\b/gi,"PREPHUB");
 const site = "https://www.dpahelpcenter.com";
 const bytes = new TextEncoder();
 function base64Buffer(value: string) { return Uint8Array.from(atob(value), c => c.charCodeAt(0)); }
@@ -60,17 +61,17 @@ export async function sendWebinarMail(db: any, endpoint: URL, key: string, regis
       const calendar = new URL("https://calendar.google.com/calendar/render");
       const stamp = (date:Date) => date.toISOString().replace(/[-:]|\.\d+/g,"");
       calendar.search = new URLSearchParams({ action:"TEMPLATE", text:webinar.title, dates: stamp(starts)+"/"+stamp(ends), details:room }).toString();
-      const subjects: Record<string,string> = { confirmed:"Your PrepHub webinar registration", reminder_24h:"Tomorrow: your PrepHub webinar", reminder_1h:"In one hour: your PrepHub webinar", no_show:"Missed the PrepHub webinar? Watch the replay" };
+      const subjects: Record<string,string> = { confirmed:"Your PREPHUB webinar registration", reminder_24h:"Tomorrow: your PREPHUB webinar", reminder_1h:"In one hour: your PREPHUB webinar", no_show:"Missed the PREPHUB webinar? Watch the replay" };
       const subject = subjects[job.kind];
       const linkLabel = job.kind === "no_show" ? "Watch the replay" : "Open your webinar room";
       const social = safeSocial(settings.social_links).map((link: any) => `<a href="${escape(link.url)}">${escape(link.label)}</a>`).join(" · ");
       const message = job.kind === "no_show" ? "Your replay is available for 24 hours after your scheduled session." : "Your webinar room displays the session in your local time.";
-      const html = `<p>Hi ${escape(registration.first_name)},</p><p>${escape(webinar.title)}. ${message}</p><p><a href="${room}">${linkLabel}</a> · <a href="${escape(calendar.href)}">Add to calendar</a> · <a href="${site}/prephub">Log in to PrepHub</a></p><hr><p>${social}</p><p>${escape(settings.business_name)} · NMLS #${escape(settings.nmls)} · Equal Housing Opportunity<br>${escape(settings.mailing_address)}</p><p><a href="${escape(optOut.href)}">Unsubscribe</a> · <a href="${site}/privacy/">Privacy</a> · <a href="${site}/sms-terms/">SMS terms</a></p>`;
+      const html = `<p>Hi ${escape(registration.first_name)},</p><p>${escape(brandPrepHub(webinar.title))}. ${message}</p><p><a href="${room}">${linkLabel}</a> · <a href="${escape(calendar.href)}">Add to calendar</a> · <a href="${site}/prephub">Log in to PREPHUB</a></p><hr><p>${social}</p><p>${escape(settings.business_name)} · NMLS #${escape(settings.nmls)} · Equal Housing Opportunity<br>${escape(settings.mailing_address)}</p><p><a href="${escape(optOut.href)}">Unsubscribe</a> · <a href="${site}/privacy/">Privacy</a> · <a href="${site}/sms-terms/">SMS terms</a></p>`;
       const existing = await checked(await db.from("lead_communications").select("provider_message_id").eq("provider","resend").eq("template_key","webinar_"+job.kind).contains("metadata",{mail_job:job.id}).limit(1).maybeSingle());
       if (existing?.provider_message_id) { await finish({status:"sent",provider_id:existing.provider_message_id}); return; }
       const response = await fetch("https://api.resend.com/emails", {
         method:"POST", signal:AbortSignal.timeout(15000), headers:{ Authorization:"Bearer "+apiKey,"Content-Type":"application/json","Idempotency-Key":"prephub-webinar-"+job.id },
-        body:JSON.stringify({ from:Deno.env.get("RESEND_FROM_EMAIL") || "DPA Help Center PrepHub <ready@mail.dpahelpcenter.com>",
+        body:JSON.stringify({ from:brandPrepHub(Deno.env.get("RESEND_FROM_EMAIL") || "DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>"),
           to:[registration.email], reply_to:"info@dpahelpcenter.com", subject, html,
           headers:{"List-Unsubscribe":"<"+optOut.href+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"} }),
       });

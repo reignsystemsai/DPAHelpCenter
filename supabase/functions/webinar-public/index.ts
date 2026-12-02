@@ -67,7 +67,7 @@ Deno.serve(async (request) => {
         if ((request.headers.get("content-type") || "").includes("urlencoded")) return new Response("You have been unsubscribed.", { headers });
         return json({ ok: true });
       }
-      if (request.method === "GET") return new Response('<!doctype html><meta charset="utf-8"><title>Unsubscribe from PrepHub</title><h1>Unsubscribe from PrepHub emails</h1><form method="post"><button>Unsubscribe</button></form>', { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
+      if (request.method === "GET") return new Response('<!doctype html><meta charset="utf-8"><title>Unsubscribe from PREPHUB</title><h1>Unsubscribe from PREPHUB emails</h1><form method="post"><button>Unsubscribe</button></form>', { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
     }
     if (action === "recording-progress" && request.method === "POST") {
       const raw = await request.text();

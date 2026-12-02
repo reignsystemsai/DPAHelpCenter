@@ -129,7 +129,7 @@ function preparationEmailHtml(
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Your personal PrepHub plan</title>
+    <title>Your personal PREPHUB plan</title>
   </head>
   <body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#081f5c;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#eef2f8;">
@@ -272,10 +272,10 @@ async function sendPrepHubEmail(
         ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       },
       body: JSON.stringify({
-        from: dpaWelcome ? "DPA Help Center <ready@mail.dpahelpcenter.com>" : "DPA Help Center PrepHub <ready@mail.dpahelpcenter.com>",
+        from: dpaWelcome ? "DPA Help Center <ready@mail.dpahelpcenter.com>" : "DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>",
         to: [email],
         reply_to: "info@dpahelpcenter.com",
-        subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your ${score}% PrepHub plan is ready`,
+        subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your ${score}% PREPHUB plan is ready`,
         html: dpaWelcome?.html || preparationEmailHtml(firstName, score, focusAreas, loginUrl).replace(
           "</body>",`<p style="text-align:center"><a href="${START_REEL}">01 · START HERE</a></p></body>`),
         ...(!dpaWelcome ? {text:preparationEmailText(firstName, score, focusAreas, loginUrl)+`\n\n01 · START HERE ${START_REEL}`} : {}),
@@ -316,12 +316,12 @@ async function sendPrepHubLoginEmail(
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        from: "DPA Help Center PrepHub <ready@mail.dpahelpcenter.com>",
+        from: "DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>",
         to: [email],
         reply_to: "info@dpahelpcenter.com",
-        subject: "Your secure PrepHub login link",
-        html: `<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#081f5c;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" style="padding:24px 12px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#fff;border-radius:20px;overflow:hidden;"><tr><td align="center" style="padding:28px 24px;background:#081f5c;color:#fff;"><div style="font-size:25px;font-weight:900;">DPA HELP CENTER</div><div style="width:135px;height:5px;margin:9px auto;background:#d22630;border-radius:99px;"></div><div style="font-size:11px;font-weight:800;letter-spacing:2.4px;color:#dce9ff;">HOMEBUYER PREPHUB</div></td></tr><tr><td style="padding:32px 30px 36px;"><h1 style="margin:0 0 12px;font-size:28px;line-height:1.15;">${safeFirstName}, return to your PrepHub.</h1><p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#52617c;">Use the secure button below to continue your homebuyer preparation. This link can only be used once.</p><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td style="border-radius:10px;background:#d22630;"><a href="${safeLoginUrl}" style="display:inline-block;padding:15px 22px;color:#fff;text-decoration:none;font-size:14px;font-weight:900;">LOG IN TO MY HOMEBUYER PREPHUB</a></td></tr></table><p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#71809a;">If you did not request this link, you can ignore this email.</p></td></tr></table></td></tr></table></body></html>`,
-        text: `${firstName || "Homebuyer"}, return to your PrepHub.\n\nUse this secure one-time link to continue your homebuyer preparation:\n${loginUrl}\n\nIf you did not request this link, you can ignore this email.`,
+        subject: "Your secure PREPHUB login link",
+        html: `<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#081f5c;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" style="padding:24px 12px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#fff;border-radius:20px;overflow:hidden;"><tr><td align="center" style="padding:28px 24px;background:#081f5c;color:#fff;"><div style="font-size:25px;font-weight:900;">DPA HELP CENTER</div><div style="width:135px;height:5px;margin:9px auto;background:#d22630;border-radius:99px;"></div><div style="font-size:11px;font-weight:800;letter-spacing:2.4px;color:#dce9ff;">HOMEBUYER PREPHUB</div></td></tr><tr><td style="padding:32px 30px 36px;"><h1 style="margin:0 0 12px;font-size:28px;line-height:1.15;">${safeFirstName}, return to your PREPHUB.</h1><p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#52617c;">Use the secure button below to continue your homebuyer preparation. This link can only be used once.</p><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td style="border-radius:10px;background:#d22630;"><a href="${safeLoginUrl}" style="display:inline-block;padding:15px 22px;color:#fff;text-decoration:none;font-size:14px;font-weight:900;">LOG IN TO MY HOMEBUYER PREPHUB</a></td></tr></table><p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#71809a;">If you did not request this link, you can ignore this email.</p></td></tr></table></td></tr></table></body></html>`,
+        text: `${firstName || "Homebuyer"}, return to your PREPHUB.\n\nUse this secure one-time link to continue your homebuyer preparation:\n${loginUrl}\n\nIf you did not request this link, you can ignore this email.`,
         tags: [{ name: "email_type", value: "prephub_login_link" }],
       }),
     });
@@ -341,7 +341,7 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string) {
   url.search=new URLSearchParams({action:"unsubscribe",email:email.trim().toLowerCase(),
     sig:await signedOptOut(email.trim().toLowerCase(),Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)}).toString();
   return renderNurtureEmail("dpa-welcome",{
-    ...nurtureLeadContext(lead),stage:"ready",login:"https://www.dpahelpcenter.com",
+    ...nurtureLeadContext(lead),stage:"ready",
     business:publisher.business_name,address:publisher.mailing_address,unsubscribe:url.href
   });
 }
@@ -438,8 +438,8 @@ Deno.serve(async (req: Request) => {
         direction: "outbound",
         provider: "resend",
         template_key: "prephub_login_link",
-        subject: callerWelcome ? "Your PrepHub welcome and preparation plan" : "Your secure PrepHub login link",
-        summary: callerWelcome ? (accepted ? "Client-requested welcome email accepted by provider; delivery not confirmed" : "Client-requested welcome email failed or acceptance unconfirmed") : "Passwordless PrepHub login link",
+        subject: callerWelcome ? "Your PREPHUB welcome and preparation plan" : "Your secure PREPHUB login link",
+        summary: callerWelcome ? (accepted ? "Client-requested welcome email accepted by provider; delivery not confirmed" : "Client-requested welcome email failed or acceptance unconfirmed") : "Passwordless PREPHUB login link",
         status: accepted ? "sent" : "failed",
         provider_message_id: "id" in sent ? sent.id : null,
         metadata: { email_status: sent.status, ...(callerWelcome ? { daisy_call_action_id: payload.caller_action_id, client_requested: true, template: "welcome" } : {}) },
@@ -534,7 +534,7 @@ Deno.serve(async (req: Request) => {
         type:"magiclink",email,options:{redirectTo,data:userData},
       });
       loginUrl=linkData?.properties?.action_link||"";
-      if(linkError||!loginUrl)console.warn("PrepHub login link could not be generated",linkError?.message||"missing_action_link");
+      if(linkError||!loginUrl)console.warn("PREPHUB login link could not be generated",linkError?.message||"missing_action_link");
     }
     const result=dpa||loginUrl ? await sendPrepHubEmail(email,firstName,score,focusAreas,loginUrl,
       `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,dpaWelcome) : {ok:false,status:"temporarily_unavailable"};
@@ -546,7 +546,7 @@ Deno.serve(async (req: Request) => {
       direction: "outbound",
       provider: "resend",
       template_key: dpa ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
-      subject: dpaWelcome?.subject || `${firstName}, your ${score}% PrepHub plan is ready`,
+      subject: dpaWelcome?.subject || `${firstName}, your ${score}% PREPHUB plan is ready`,
       summary: dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,
@@ -573,7 +573,7 @@ Deno.serve(async (req: Request) => {
     }));
     return json({ok:true,lead_id:leadId,email_sent:false,email_status:'queued',auto_call:autoCall},200,origin);
   } catch (error) {
-    console.error("PrepHub intake failed", error);
-    return json({ error: "We could not save your PrepHub plan. Please try again." }, 500, origin);
+    console.error("PREPHUB intake failed", error);
+    return json({ error: "We could not save your PREPHUB plan. Please try again." }, 500, origin);
   }
 });

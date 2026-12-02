@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { nurtureLeadContext, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
+import { brandPrepHub, nurtureLeadContext, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
 import { plan } from "./policy.mjs";
 import { nextPrepHubWebinar, webinarLabel } from "../../../manager/prephub-webinar-schedule.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
@@ -29,7 +29,7 @@ async function marketingDetails(client:any,email:string,key:string) {
   if(!publisher.mailing_address?.trim())throw Error("Marketing publisher mailing address is missing");
   const unsubscribe=new URL(DB_URL+"/functions/v1/webinar-public");
   unsubscribe.search=new URLSearchParams({action:"unsubscribe",email:email.trim().toLowerCase(),sig:await signedOptOut(email.trim().toLowerCase(),key)}).toString();
-  return {from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center PrepHub <ready@mail.dpahelpcenter.com>",
+  return {from:brandPrepHub(Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>"),
     unsubscribe:unsubscribe.href,
     business:publisher.business_name,address:publisher.mailing_address};
 }
@@ -135,9 +135,9 @@ function recipientInTrack(lead:any,job:any,state:any) {
 
 async function liveRoomLink(settings:any) {
   const webinar=settings.intro_webinar;
-  if(!webinar)throw Error("PrepHub webinar is not configured");
+  if(!webinar)throw Error("PREPHUB webinar is not configured");
   const room=check(await db.from("webinar_live_rooms").select("invite_key").eq("webinar_id",webinar).maybeSingle());
-  if(!room?.invite_key)throw Error("PrepHub live room is not configured");
+  if(!room?.invite_key)throw Error("PREPHUB live room is not configured");
   return `${SITE}/webinar/live/?id=${encodeURIComponent(webinar)}#invite=${encodeURIComponent(room.invite_key)}`;
 }
 
@@ -167,7 +167,7 @@ async function sendWebinarSms(job:any,lead:any,settings:any,state:any) {
   const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${provider.account}/Messages.json`,{
     method:"POST",signal:AbortSignal.timeout(10000),headers:{Authorization:"Basic "+btoa(provider.account+":"+provider.token)},
     body:new URLSearchParams({To:to,MessagingServiceSid:provider.service,
-      Body:`DPA Help Center: Doug goes live in the PrepHub room ${event}. Join: ${link} Reply STOP to opt out.`})
+      Body:`DPA Help Center: Doug goes live in the PREPHUB room ${event}. Join: ${link} Reply STOP to opt out.`})
   });
   const receipt=await response.json();
   if(receipt.code===21610){
@@ -177,7 +177,7 @@ async function sendWebinarSms(job:any,lead:any,settings:any,state:any) {
   if(!response.ok||!receipt.sid)throw Error("Twilio acceptance unconfirmed");
   await finish(job,"sent",null,receipt.sid);
   check(await db.from("lead_communications").insert({lead_id:lead.id,channel:"sms",direction:"outbound",provider:"twilio",
-    template_key:"prephub_autopilot_"+job.step_key,subject:"Monthly PrepHub webinar reminder",status:"sent",
+    template_key:"prephub_autopilot_"+job.step_key,subject:"Monthly PREPHUB webinar reminder",status:"sent",
     provider_message_id:receipt.sid,metadata:{autopilot_job:job.id}}));
 }
 
@@ -233,7 +233,7 @@ async function dispatch(job:any) {
     await finish(job,"pending","Autopilot paused or recipient suppressed");
     return;
   }
-  const login=lead.nurture_track==="dpa"?SITE:job.step_key==="welcome"?check(await db.auth.admin.generateLink({
+  const login=lead.nurture_track==="dpa"?"":job.step_key==="welcome"?check(await db.auth.admin.generateLink({
     type:"magiclink",email:lead.email,options:{redirectTo:`${SITE}/prephub?lead=${encodeURIComponent(lead.lead_id)}`}
   })).properties?.action_link:`${SITE}/prephub?lead=${encodeURIComponent(lead.lead_id)}`;
   const key=templateKey(job.step_key);
@@ -331,5 +331,5 @@ Deno.serve(async (req:Request)=>{
     const secret=check(await db.rpc("prephub_autopilot_secret"));
     if(!secret||!same(req.headers.get("x-worker-secret")||"",secret))return json({error:"Unauthorized"},401);
     return json(await sweep());
-  }catch(error){console.error("PrepHub Autopilot request failed",error instanceof Error?error.message:"Unknown");return json({error:"Autopilot unavailable"},503);}
+  }catch(error){console.error("PREPHUB Autopilot request failed",error instanceof Error?error.message:"Unknown");return json({error:"Autopilot unavailable"},503);}
 });
