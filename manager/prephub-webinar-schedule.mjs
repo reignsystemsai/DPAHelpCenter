@@ -31,7 +31,7 @@ export function webinarLabel(timestamp) {
 }
 
 export function webinarCallNote(timestamp) {
-  return "Tell the lead: The next monthly live PrepHub webinar is "+webinarLabel(timestamp)+
+  return "Tell the lead: The next monthly live PREPHUB webinar is "+webinarLabel(timestamp)+
     ". Doug will answer questions about preparing for your first home and down payment assistance.";
 }
 
