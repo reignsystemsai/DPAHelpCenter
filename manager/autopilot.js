@@ -1,4 +1,5 @@
-import { templates, templateKey, nurtureLeadContext, renderNurtureEmail } from "./nurture-templates.mjs?v=2";
+import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs";
+import { templates, templateKey, nurtureLeadContext, renderNurtureEmail } from "./nurture-templates.mjs?v=3";
 
 const controls = document.querySelector("#prephubAutopilot");
 const map = document.querySelector("#prephubNurtureMap");
@@ -11,7 +12,7 @@ function emailPreviewImage(html) {
 }
 const nowLabel = value => value ? new Date(value).toLocaleString() : "—";
 const lanes = [
-  ["New lead", "new", [
+  ["PrepHub · New lead", "new", [
     ["welcome","Email","Immediately · PrepHub webinar, login, Instagram"],["welcome-sms","Text","Immediately · Webinar link, SMS consent and release required"],
     ["welcome-call","Daisy call","Next permitted local window · #40 Orientation · voicemail"],
     ["watch-no-login","Daisy call","Within 24 hours of 50% watched without a login · #40 Orientation"],
@@ -21,22 +22,27 @@ const lanes = [
     ["monthly","Email","Monthly · Video check-in"],["month-call","Daisy call","Monthly · Up to 6 months · #40 Orientation"],
     ["welcome-back","Email","Existing lead · Welcome-back webinar"],["legacy-call","Daisy call","Existing lead · Two days after welcome-back email · #40 Orientation"]
   ]],
-  ["Engaged", "engaged", [
-    ["engaged","Email","After login · Next section video"],["completed","Email","After finishing a section · Updated score, next video, then FINISH on Instagram"],
+  ["PrepHub · Engaged", "engaged", [
+    ["engaged","Email","After login · Next section video"],["completed","Email","After finishing a section · Updated score, next video and PREPHUB on Instagram"],
     ["almost-ready","Email","At 75% · What happens at 100%"],["stalled-7","Daisy call","After 7 inactive days · #41–44 section next steps or #60 Progress Check"],
     ["stalled-14","Daisy call","After 14 inactive days · #41–44 or #60"],["doug-credit","Task","Same day · Credit repair plan request"]
   ]],
-  ["100% Ready", "ready", [
-    ["ready","Email","Immediately at 100% · DPA webinar"],["ready-sms","Text","Immediately · DPA webinar, SMS consent and release required"],
+  ["PrepHub · Monthly live webinar", "engaged", webinarReminders.flatMap(reminder=>[
+    ["webinar-live-"+reminder.key,"Email",reminder.label+" · PrepHub track only"],
+    ["webinar-live-"+reminder.key+"-sms","Text",reminder.label+" · PrepHub track, separate SMS opt-in and release required"]
+  ])],
+  ["DPA · 100% Ready", "ready", [
+    ["dpa-welcome","Email","100% at intake or when a PrepHub lead reaches 100% · Reel 01"],
+    ["ready","Email","Two days after entering the DPA track · Reel 03 and STARTED"],
     ["ready-call","Daisy call","Within one business day · #61 DPA Handoff"]
   ]],
-  ["Application started", "applied", [
-    ["application","Email","On application start · Pinned Watch. Work. Win. Reel and optional APPLICATION comment"]
+  ["DPA · Application started", "applied", [
+    ["application","Email","After application start · Reel 03 and STARTED"]
   ]]
 ];
 const textSteps = {
   "welcome-sms":"DPA Help Center here. I sent you a short video to get started in PrepHub. Watch it here [video link]. Reply STOP to opt out or HELP for help.",
-  "ready-sms":"Doug at DPA Help Center here. Your PrepHub checklist is at 100%. Watch the DPA webinar here [video link]. Reply STOP to opt out or HELP for help."
+  ...Object.fromEntries(webinarReminders.map(reminder=>["webinar-live-"+reminder.key+"-sms","Reminder for the monthly live PrepHub webinar. Includes the PrepHub live room link and STOP instructions."]))
 };
 
 async function data(query) {
@@ -63,7 +69,7 @@ async function refresh() {
       data(supabaseClient.from("prephub_autopilot_copy").select("*")),
       data(supabaseClient.from("webinars").select("id,title,settings,status").eq("status","active")),
       data(supabaseClient.from("prephub_autopilot_jobs").select("step_key,lead_id,channel,status,due_at,detail,provider_id,video_slot").order("due_at",{ascending:false}).limit(1000)),
-      data(supabaseClient.from("prephub_autopilot_leads").select("lead_id,stage,next_action_at,next_action_type,last_call_outcome,transfer_count,videos_watched,prephub_leads(first_name,last_name,nurture_state)").order("next_action_at").limit(150)),
+      data(supabaseClient.from("prephub_autopilot_leads").select("lead_id,stage,next_action_at,next_action_type,last_call_outcome,transfer_count,videos_watched,prephub_leads(first_name,last_name,nurture_state,nurture_track)").order("next_action_at").limit(150)),
       data(supabaseClient.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single()),
       data(supabaseClient.from("lead_communications").select("provider_message_id,status").eq("channel","email").eq("provider","resend").like("template_key","prephub_autopilot_%").limit(1000)),
       data(supabaseClient.from("prephub_autopilot_video_links").select("lead_id,slot,clicked_at,half_at").limit(1000))
@@ -96,7 +102,7 @@ async function refresh() {
       <form id="autopilotWebinars"><label>DPA webinar <select name="webinar"><option value="">Choose an active on-demand webinar</option>${webinars.filter(row=>row.settings?.playback==="instant").map(row=>`<option value="${esc(row.id)}" ${row.id===settings.dpa_webinar?"selected":""}>${esc(row.title)}</option>`).join("")}</select></label> <button class="secondary">Save</button></form>
       <details><summary>Video Library</summary><p>Upload one MP4 per slot. Empty slots use the introductory PrepHub webinar in email.</p>
       <div style="display:grid;gap:10px">${videos.map(row=>`<form data-video="${esc(row.slot)}"><label><strong>${esc(row.title)}</strong> <small>${row.object_path?"Uploaded":"Uses introductory webinar"}</small> <input type="file" accept="video/mp4" name="video" required></label> <button class="secondary">Upload</button></form>`).join("")}</div></details>
-      <details><summary>Next steps and requests</summary><div style="overflow:auto"><table><thead><tr><th>Lead</th><th>State</th><th>Stage</th><th>Next step</th><th>Last call</th><th>Transfers</th></tr></thead><tbody>${progress.map(row=>`<tr><td>${esc([row.prephub_leads?.first_name,row.prephub_leads?.last_name].filter(Boolean).join(" "))}</td><td>${stateNames[row.prephub_leads?.nurture_state]||stateNames.neutral}</td><td>${esc(row.stage)}</td><td>${esc(row.next_action_type||"")} ${esc(nowLabel(row.next_action_at))}</td><td>${esc(row.last_call_outcome||"—")}</td><td>${row.transfer_count}</td></tr>`).join("")}</tbody></table></div>
+      <details><summary>Next steps and requests</summary><div style="overflow:auto"><table><thead><tr><th>Lead</th><th>State</th><th>Email track</th><th>Stage</th><th>Next step</th><th>Last call</th><th>Transfers</th></tr></thead><tbody>${progress.map(row=>`<tr><td>${esc([row.prephub_leads?.first_name,row.prephub_leads?.last_name].filter(Boolean).join(" "))}</td><td>${stateNames[row.prephub_leads?.nurture_state]||stateNames.neutral}</td><td>${row.prephub_leads?.nurture_track==="dpa"?"DPA":"PrepHub"}</td><td>${esc(row.stage)}</td><td>${esc(row.next_action_type||"")} ${esc(nowLabel(row.next_action_at))}</td><td>${esc(row.last_call_outcome||"—")}</td><td>${row.transfer_count}</td></tr>`).join("")}</tbody></table></div>
       <ul>${jobs.filter(job=>job.channel==="task"&&job.status==="blocked").map(job=>`<li>${esc(job.detail)} · ${esc(nowLabel(job.due_at))}</li>`).join("")}</ul></details></div>`;
     controls.append(status);
     controls.querySelector("#autopilotSwitch").onsubmit=run(()=>updateSettings({enabled:!settings.enabled}));
@@ -119,20 +125,25 @@ async function refresh() {
         }catch(error){status.textContent=error.message;button.disabled=false;}
       };
     });
-    const matching = (job,key) => templateKey(job.step_key)===key || job.step_key.startsWith(key+"-") && !templates[key];
+    const nextWebinar=nextPrepHubWebinar();
+    const matching = (job,key,channel) => {
+      if(job.channel!==({Email:"email",Text:"sms","Daisy call":"call",Task:"task"})[channel])return false;
+      return templateKey(job.step_key)===key.replace(/-sms$/,"")||job.step_key===key||job.step_key.startsWith(key+"-")&&!templates[key];
+    };
     const preview = (key,stage) => renderNurtureEmail(key,{
       ...nurtureLeadContext(previewProfiles[previewProfile]),stage,
-      video:key==="application"?"":"https://www.dpahelpcenter.com/prephub/video.html",
-      login:"https://www.dpahelpcenter.com/prephub/",
-      pinned:settings[["applied","ready"].includes(stage)?"pinned_application":stage==="new"?"pinned_new":"pinned_engaged"],
+      video:key.startsWith("webinar-live-")?"https://www.dpahelpcenter.com/webinar/live/":
+        ["ready","applied"].includes(stage)?"":"https://www.dpahelpcenter.com/prephub/video.html",
+      login:["ready","applied"].includes(stage)?"https://www.dpahelpcenter.com/":"https://www.dpahelpcenter.com/prephub/",
+      webinarDate:webinarLabel(nextWebinar),
       business:publisher.business_name,address:publisher.mailing_address,unsubscribe:"https://www.dpahelpcenter.com/"
     },records[key]);
-    map.innerHTML=`<div class="panel-head"><div><h3>Nurture Map</h3><small>Preview every touch. Instagram comments are visible on the Reel.</small></div><label>Preview as <select id="nurtureVariant" aria-label="Preview as">
+    map.innerHTML=`<div class="panel-head"><div><h3>Nurture Map</h3><small>Next live PrepHub webinar · ${esc(webinarLabel(nextWebinar))}</small></div><label>Preview as <select id="nurtureVariant" aria-label="Preview as">
       ${Object.entries(stateNames).map(([value,label])=>`<option value="${value}" ${value===previewProfile?"selected":""}>${label}</option>`).join("")}
       </select></label><button type="button" class="secondary" id="nurtureRefresh">Refresh</button></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding:18px">
       ${lanes.map(([title,stage,steps])=>`<section><h4>${esc(title)}</h4>${steps.map(([key,channel,timing])=>{
-        const relevant=jobs.filter(job=>matching(job,key));
+        const relevant=jobs.filter(job=>matching(job,key,channel));
         const sent=relevant.filter(job=>job.status==="sent").length;
         const submitted=relevant.filter(job=>job.status==="submitted").length;
         const opened=relevant.filter(job=>["opened","clicked"].includes(mailByProvider.get(job.provider_id))).length;
@@ -145,6 +156,7 @@ async function refresh() {
             style="display:block;width:100%;padding:0;overflow:hidden" aria-label="Preview and edit ${esc(mail.subject)}">
             <img alt="" src="${esc(emailPreviewImage(mail.html))}" loading="lazy" style="display:block;width:100%;height:132px;object-fit:cover;object-position:top">
             <span style="display:block;padding:6px">Preview and edit</span></button>`:""}
+          ${channel==="Daisy call"&&["new","engaged"].includes(stage)?`<p><small>${esc(webinarCallNote(nextWebinar))}</small></p>`:""}
           <small>${channel==="Email"?`${sent} sent · ${opened} opened · ${clicked} clicked · ${watched} watched`:channel==="Daisy call"?`${submitted} submitted`:`${sent} sent`} · ${relevant.length} queued or recorded</small></article>`;
       }).join("")}</section>`).join("")}</div><dialog id="nurtureEdit"></dialog>`;
     map.querySelector("#nurtureRefresh").onclick=refresh;

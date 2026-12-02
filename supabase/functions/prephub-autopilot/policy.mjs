@@ -1,3 +1,5 @@
+import { dueWebinarReminder, nextPrepHubWebinar, webinarCallNote } from "../../../manager/prephub-webinar-schedule.mjs";
+
 const DAY = 86400000;
 const HOUR = 3600000;
 const at = value => new Date(value).getTime();
@@ -72,20 +74,32 @@ const nextVideo = section => ({credit:"credit",dti:"dti",job:"job",taxes:"taxes"
 export function plan(lead, now) {
   if (lead.archived) return [];
   const created = at(lead.createdAt), age = (now-created)/DAY, pending = [];
+  const isDpa=lead.track==="dpa";
   const push = (key, channel, video, due, extras={}) => {
-    if (Number.isFinite(due) && due <= now) pending.push({key,channel,video,due:new Date(due).toISOString(),...extras});
+    if (!Number.isFinite(due)||due>now||extras.expires&&extras.expires<=now)return;
+    const callNote=channel==="call"&&!isDpa ? webinarCallNote(nextPrepHubWebinar(now)) : null;
+    pending.push({key,channel,video,due:new Date(due).toISOString(),callNote,...extras});
   };
   if (lead.creditRequestAt) push("doug-credit-"+lead.creditRequestAt,"task",null,at(lead.creditRequestAt));
-  if (lead.stage === "applied") {
-    push("application","email",null,at(lead.applicationAt) || created);
+  if (isDpa) {
+    const entered=at(lead.dpaEnteredAt||lead.createdAt);
+    const followUp=entered+2*DAY;
+    push("dpa-welcome","email",null,entered);
+    if (lead.stage === "applied") {
+      push("application","email",null,Math.max(at(lead.applicationAt||lead.createdAt),followUp));
+    } else {
+      push("ready","email",null,followUp);
+      if (!lead.handedOff) push("ready-call","call",null,entered,{script:61});
+    }
     return pending;
   }
-  if (lead.stage === "ready") {
-    const ready = at(lead.readyAt) || created;
-    push("ready","email","dpa_webinar",ready);
-    push("ready-sms","sms","dpa_webinar",ready);
-    if (!lead.handedOff) push("ready-call","call",null,ready,{script:61});
-    return pending;
+
+  const reminder=dueWebinarReminder(now,created);
+  if (reminder) {
+    const key="webinar-live-"+reminder.key+"-"+date(reminder.event);
+    for (const channel of ["email","sms"]) {
+      push(key+"-"+channel,channel,"prephub_live",reminder.due,{expires:reminder.expires});
+    }
   }
   if (lead.stage === "engaged") {
     const activity = at(lead.lastActivity), version = lead.progressKey || "initial";
@@ -125,7 +139,7 @@ export function plan(lead, now) {
     if (month <= 6) push("month-call-"+month,"call",null,due,{script:40,expires:due+30*DAY});
     if (legacy || month > 1) push("month-email-"+month,"email",month%2 ? "intro" : "how",due,{expires:due+30*DAY});
   }
-  return pending.filter(job=>!job.expires || job.expires>now);
+  return pending;
 }
 
 export const intervals = {DAY,HOUR};

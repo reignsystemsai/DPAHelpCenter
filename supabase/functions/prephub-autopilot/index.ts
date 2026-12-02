@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { nurtureLeadContext, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
 import { plan } from "./policy.mjs";
+import { nextPrepHubWebinar, webinarLabel } from "../../../manager/prephub-webinar-schedule.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
 
 const SITE = "https://www.dpahelpcenter.com";
@@ -57,10 +58,11 @@ function smsConsent(lead: any) {
 function describe(row: any, state: any, tasks: any[]) {
   const score=Number(row.current_readiness_score)||0;
   const activity=[row.claimed_at,row.last_seen_at,row.section_completed_at].filter(Boolean).sort().at(-1);
-  const stage=row.app_started?"applied":activity&&score>=100?"ready":activity?"engaged":"new";
+  const track=row.nurture_track;
+  const stage=track==="dpa"?(row.app_started?"applied":"ready"):activity?"engaged":"new";
   const history=tasks.filter(t=>t.channel==="email"&&t.status==="sent");
   const section=row.next_section||"documents";
-  return {stage,score,section,state:String(row.assessment?.state||"").toUpperCase(),zip:row.zip,
+  return {stage,track,dpaEnteredAt:row.dpa_entered_at,score,section,state:String(row.assessment?.state||"").toUpperCase(),zip:row.zip,
     createdAt:row.created_at, legacyAt:state?.legacy_at, applicationAt:row.operation_updated_at,
     readyAt:row.section_completed_at||row.claimed_at, archived:!!(row.archived_at||row.deleted_at||row.purging_at),
     watchedAt:row.watched_at,sectionCompletedAt:row.section_completed_at,lastActivity:activity,progressKey:[row.section_completed_at||"start",section,score].join("-"),
@@ -95,11 +97,14 @@ async function updatePlan(row: any, settings: any, now: number) {
     videos_watched:[...(row.watched_at?["intro"]:[]),...watched.map(x=>x.slot)]
   },{onConflict:"lead_id"}));
   check(await db.from("prephub_autopilot_jobs").update({status:"canceled",detail:"No longer in stage",updated_at:iso()})
-    .eq("lead_id",row.id).neq("stage",lead.stage).eq("status","pending"));
+    .eq("lead_id",row.id).neq("stage",lead.stage).eq("status","pending")
+    .not("step_key","like",lead.track==="dpa"&&lead.stage==="applied"?"dpa-welcome":"webinar-live-%"));
+  if(lead.track==="dpa")check(await db.from("prephub_autopilot_jobs").update({status:"canceled",detail:"Lead moved to DPA",updated_at:iso()})
+    .eq("lead_id",row.id).like("step_key","webinar-live-%").eq("status","pending"));
   const fresh=planned.filter(job=>!old.some(t=>t.step_key===job.key));
   if(fresh.length) check(await db.from("prephub_autopilot_jobs").upsert(fresh.map(j=>({
     lead_id:row.id,step_key:j.key,stage:lead.stage,channel:j.channel,video_slot:j.video,
-    script_number:j.script||null,voicemail:!!j.voicemail,alternate:!!j.alternate,
+    script_number:j.script||null,call_note:j.callNote||null,voicemail:!!j.voicemail,alternate:!!j.alternate,
     due_at:j.due,expires_at:j.expires?iso(j.expires):null
   })),{onConflict:"lead_id,step_key",ignoreDuplicates:true}));
 }
@@ -120,6 +125,62 @@ async function videoLink(lead:any, slot:string, settings:any) {
   return `${SITE}/prephub/video.html#${inserted.id}`;
 }
 
+function recipientInTrack(lead:any,job:any,state:any) {
+  if(lead.archived_at||lead.deleted_at||lead.purging_at)return false;
+  if(job.step_key.startsWith("webinar-live-"))return lead.nurture_track==="prephub"
+    && Date.parse(job.expires_at)>Date.now()&&job.step_key.includes(iso(nextPrepHubWebinar()).slice(0,10));
+  if(job.step_key==="dpa-welcome")return lead.nurture_track==="dpa";
+  return describe(lead,state,[]).stage===job.stage;
+}
+
+async function liveRoomLink(settings:any) {
+  const webinar=settings.intro_webinar;
+  if(!webinar)throw Error("PrepHub webinar is not configured");
+  const room=check(await db.from("webinar_live_rooms").select("invite_key").eq("webinar_id",webinar).maybeSingle());
+  if(!room?.invite_key)throw Error("PrepHub live room is not configured");
+  return `${SITE}/webinar/live/?id=${encodeURIComponent(webinar)}#invite=${encodeURIComponent(room.invite_key)}`;
+}
+
+function configuredSms() {
+  const account=Deno.env.get("TWILIO_ACCOUNT_SID"),token=Deno.env.get("TWILIO_AUTH_TOKEN");
+  const service=Deno.env.get("PREPHUB_TWILIO_MESSAGING_SERVICE_SID");
+  if(!account||!token||!service||Deno.env.get("PREPHUB_TWILIO_STOP_CONFIGURED")!=="true")return null;
+  return {account,token,service};
+}
+
+async function sendWebinarSms(job:any,lead:any,settings:any,state:any) {
+  const provider=configuredSms();
+  if(!provider||!settings.sms_released||!job.step_key.startsWith("webinar-live-")) {
+    await finish(job,"pending","SMS release pending");return;
+  }
+  const link=await liveRoomLink(settings);
+  const [current,recipient]=await Promise.all([config(),db.from("prephub_autopilot_snapshot").select("*").eq("id",job.lead_id).single().then(check)]);
+  if(!current.enabled||current.paused||!current.sms_released||current.pilot_lead_id&&current.pilot_lead_id!==job.lead_id) {
+    await finish(job,"pending","Autopilot paused or SMS release pending");return;
+  }
+  const to=phoneNumber(recipient.phone);
+  const permissions=check(await db.rpc("prephub_outreach_access",{p_phone:recipient.phone,p_channel:"sms"}));
+  if(!recipientInTrack(recipient,job,state)||recipient.call_paused||!smsConsent(recipient)||permissions!==true||!to) {
+    await finish(job,"canceled","No current SMS permission or lead moved");return;
+  }
+  const event=webinarLabel(nextPrepHubWebinar());
+  const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${provider.account}/Messages.json`,{
+    method:"POST",signal:AbortSignal.timeout(10000),headers:{Authorization:"Basic "+btoa(provider.account+":"+provider.token)},
+    body:new URLSearchParams({To:to,MessagingServiceSid:provider.service,
+      Body:`DPA Help Center: Doug goes live in the PrepHub room ${event}. Join: ${link} Reply STOP to opt out.`})
+  });
+  const receipt=await response.json();
+  if(receipt.code===21610){
+    check(await db.rpc("prephub_stop_phone",{p_phone:recipient.phone,p_source:"twilio_21610"}));
+    await finish(job,"canceled","Twilio reports STOP");return;
+  }
+  if(!response.ok||!receipt.sid)throw Error("Twilio acceptance unconfirmed");
+  await finish(job,"sent",null,receipt.sid);
+  check(await db.from("lead_communications").insert({lead_id:lead.id,channel:"sms",direction:"outbound",provider:"twilio",
+    template_key:"prephub_autopilot_"+job.step_key,subject:"Monthly PrepHub webinar reminder",status:"sent",
+    provider_message_id:receipt.sid,metadata:{autopilot_job:job.id}}));
+}
+
 async function finish(job:any,status:string,detail:string|null=null,provider:string|null=null) {
   check(await db.from("prephub_autopilot_jobs").update({
     status,detail,provider_id:provider,updated_at:iso()
@@ -134,7 +195,7 @@ async function dispatch(job:any) {
     await finish(job,"pending","Autopilot paused");
     return;
   }
-  if(lead.archived_at||lead.deleted_at||lead.purging_at||describe(lead,state,[]).stage!==job.stage) {
+  if(!recipientInTrack(lead,job,state)) {
     await finish(job,"canceled","Lead moved or was archived");
     return;
   }
@@ -142,17 +203,28 @@ async function dispatch(job:any) {
     await finish(job,"blocked","Doug credit repair follow-up");
     return;
   }
-  if(job.channel==="sms"||job.channel==="call") {
+  if(job.channel==="call") {
     // The release gates are not exposed to the Manager. Existing provider routes
     // need their own acceptance test before they can consume these jobs.
     await finish(job,"blocked","Provider dispatch has not been released");
     return;
   }
+  const reminder=job.step_key.startsWith("webinar-live-");
+  if (job.channel==="sms") {
+    await sendWebinarSms(job,lead,settings,state);
+    return;
+  }
+  if(["welcome","dpa-welcome"].includes(job.step_key)) {
+    const receipt=check(await db.from("lead_communications").select("provider_message_id")
+      .eq("lead_id",lead.id).eq("template_key",job.step_key==="welcome"?"prephub_intake_welcome":"prephub_intake_dpa_welcome")
+      .not("provider_message_id","is",null).in("status",["sent","delivered","opened","clicked"]).limit(1).maybeSingle());
+    if(receipt) { await finish(job,"sent","Intake already sent this welcome",receipt.provider_message_id);return; }
+  }
   if(!marketingOptIn(lead)||lead.email_paused||await blockedEmail(db,lead.email)) {
     await finish(job,"canceled","No current email permission");
     return;
   }
-  const video=job.video_slot ? await videoLink(lead,job.video_slot,settings) : "";
+  const video=reminder ? await liveRoomLink(settings) : job.video_slot ? await videoLink(lead,job.video_slot,settings) : "";
   const details=await marketingDetails(db,lead.email,SERVICE_KEY);
   const api=Deno.env.get("RESEND_API_KEY");
   if(!api) throw Error("Email provider unavailable");
@@ -161,10 +233,9 @@ async function dispatch(job:any) {
     await finish(job,"pending","Autopilot paused or recipient suppressed");
     return;
   }
-  const login=job.step_key==="welcome"?check(await db.auth.admin.generateLink({
+  const login=lead.nurture_track==="dpa"?SITE:job.step_key==="welcome"?check(await db.auth.admin.generateLink({
     type:"magiclink",email:lead.email,options:{redirectTo:`${SITE}/prephub?lead=${encodeURIComponent(lead.lead_id)}`}
   })).properties?.action_link:`${SITE}/prephub?lead=${encodeURIComponent(lead.lead_id)}`;
-  const pinned=safeInstagram(settings[["applied","ready"].includes(job.stage)?"pinned_application":job.stage==="new"?"pinned_new":"pinned_engaged"]);
   const key=templateKey(job.step_key);
   const override=check(await db.from("prephub_autopilot_copy").select("subject,preheader,body").eq("step_key",key).maybeSingle());
   const [finalSettings,recipient]=await Promise.all([
@@ -174,14 +245,14 @@ async function dispatch(job:any) {
     await finish(job,"pending","Autopilot paused");
     return;
   }
-  if(recipient.archived_at||recipient.deleted_at||recipient.purging_at||recipient.email!==lead.email||
-    describe(recipient,state,[]).stage!==job.stage||!marketingOptIn(recipient)||recipient.email_paused||
+  if(!recipientInTrack(recipient,job,state)||recipient.email!==lead.email||
+    !marketingOptIn(recipient)||recipient.email_paused||
     await blockedEmail(db,recipient.email)) {
     await finish(job,"canceled","Lead stage or email permission changed");
     return;
   }
   const {subject,html}=renderNurtureEmail(key,{
-    ...details,...nurtureLeadContext(recipient),stage:job.stage,pinned,login,video
+    ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});
   const response=await fetch("https://api.resend.com/emails",{
     method:"POST",signal:AbortSignal.timeout(10000),
@@ -213,7 +284,9 @@ async function sweep() {
     }
     if(rows.length<100)break;
   }
-  const jobs=check(await db.rpc("prephub_autopilot_claim",{p_channels:["email","task"],p_limit:6}));
+  const channels=["email","task"];
+  if (settings.sms_released&&configuredSms()) channels.push("sms");
+  const jobs=check(await db.rpc("prephub_autopilot_claim",{p_channels:channels,p_limit:6}));
   await Promise.all(jobs.map(async (job:any)=>{
     try{await dispatch(job);}catch(error){
       const reason=error instanceof Error?error.message:"Unconfirmed provider acceptance";

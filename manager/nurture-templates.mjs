@@ -4,8 +4,9 @@ const PREPHUB = highlight("17928578454446765");
 const FL = highlight("18122212864960887");
 const GA = highlight("18142789264523778");
 const TESTIMONIES = highlight("18056056084730321");
-const FINISH_REEL = "https://www.instagram.com/reel/DgbuMNQxFR2/";
-const APPLICATION_REEL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
+export const START_REEL = "https://www.instagram.com/reel/Dgbp_4iRogS/";
+const PREPHUB_REEL = "https://www.instagram.com/reel/DgbuMNQxFR2/";
+const DPA_REEL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
 const ASSISTANCE = {
   FL: "up to $35,000 toward your down payment / closing costs",
   GA: "up to $12,500 toward your down payment / closing costs",
@@ -38,11 +39,17 @@ export const templates = {
   engaged: ["Here’s your next step in PrepHub", "Use the tools in your next section to keep moving.", "Your PrepHub score is {{score}}%. Open {{section}} and work on the first item that’s still waiting. Watch the video if you’d like me to walk you through it."],
   completed: ["You moved up in PrepHub", "See your updated score and the next section to work on.", "You finished a section. Your PrepHub score is now {{score}}%. Take a minute to look at {{section}}, then pick the next item you can finish."],
   "almost-ready": ["You’re almost there", "See what happens when you reach 100% in PrepHub.", "You’ve put real work into your plan. Watch my video to see what happens at 100%, then go back to PrepHub and finish the last few items."],
-  ready: ["You reached 100% in PrepHub", "Watch my down payment assistance webinar and see what’s next.", "You reached 100% on your PrepHub checklist. Now watch my DPA webinar. I’ll show you how we talk through down payment / closing costs assistance and what to have handy when we connect."],
+  "webinar-live-7d": ["I’m going live next week", "Join my monthly live PrepHub webinar.", "I’ll be live in the PrepHub room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
+  "webinar-live-1d": ["See you tomorrow in the PrepHub live room", "Bring your questions to my live webinar.", "Our monthly live PrepHub webinar is tomorrow, {{webinarDate}}. I’ll answer questions and help you plan your next step."],
+  "webinar-live-1h": ["I’m going live in one hour", "Open the PrepHub live room to join me.", "I go live at {{webinarDate}}. Come as you are, bring a question, and I’ll help you work through the next step."],
+  "dpa-welcome": ["Welcome to the DPA Help Center", "Start here and see what comes next with DPA.", "I’m Doug Thompson. You’re ready to start the next step with the DPA Help Center. Watch my Start Here video, then visit the DPA Help Center when you’re ready to move forward."],
+  ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you’re ready, visit the DPA Help Center to take your next step. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
   application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you got started. You can return to your application when you’re ready. If you’d like, follow me on Instagram for the next homebuying walkthrough."]
 };
 
 export function templateKey(step) {
+  const live = /^webinar-live-(7d|1d|1h)(?:-|$)/.exec(step);
+  if (live) return "webinar-live-"+live[1];
   if (step.startsWith("month-email-")) return "monthly";
   if (step.startsWith("completed-")) return "completed";
   if (step.startsWith("engaged-")) return "engaged";
@@ -60,9 +67,9 @@ export function httpsUrl(value) {
 export function renderNurtureEmail(key, context, override = {}) {
   const defaults = templates[key];
   if (!defaults) throw Error("Unknown nurture template");
-  const fill = value => value.replace(/{{(first|score|section)}}/g,(_,token)=>String(context[token] ?? ""));
+  const fill = value => value.replace(/{{(first|score|section|webinarDate)}}/g,(_,token)=>String(context[token] ?? ""));
   const state = context.state === "FL" || context.state === "GA" ? context.state : "neutral";
-  const assistance = ["welcome","ready"].includes(key) ? `Available assistance: ${ASSISTANCE[state]}, for those who qualify, program rules apply.` : "";
+  const assistance = ["welcome","dpa-welcome","ready"].includes(key) ? `Available assistance: ${ASSISTANCE[state]}, for those who qualify, program rules apply.` : "";
   const subject = fill(override.subject || defaults[0]);
   const preheader = fill(override.preheader || defaults[1]);
   const body = fill(override.body || defaults[2]);
@@ -73,8 +80,14 @@ export function renderNurtureEmail(key, context, override = {}) {
   if (state !== "FL") stageLinks.push(action("Georgia highlight",GA));
   if (key === "welcome") stageLinks.push(action("Scam v. Real highlight",TRUST));
   if (key === "ready") stageLinks.push(action("Read buyer stories",TESTIMONIES));
-  const main = action("Watch the video",context.video);
-  const milestone = ["completed","almost-ready","ready"].includes(key);
+  const firstEmail = key === "welcome" || key === "dpa-welcome";
+  const dpa = ["dpa-welcome","ready","application"].includes(key);
+  const reel = firstEmail ? ["01 · START HERE",START_REEL] : dpa ? ["03 · WATCH. WORK. WIN.",DPA_REEL] : ["02 · INVITED TO PREPHUB?",PREPHUB_REEL];
+  const reminder = key.startsWith("webinar-live-");
+  const main = action(reminder ? "Join the PrepHub live room" : "Watch the video",context.video);
+  const comment = firstEmail ? "" : dpa
+    ? `<p>Started your application? ${action("Comment STARTED on this video",reel[1])}. My team will see it, welcome you into the community, and make sure you've got what you need for your next step.</p>`
+    : `<p>Working on your plan? ${action("Comment PREPHUB on this video",reel[1])} so we know you're in. You'll also get an invite to our monthly live PrepHub webinar, where I go live, answer your questions, and help you along your journey to your first home and down payment assistance.</p>`;
   return {subject, preheader, body, html:`
     <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:#16264d;line-height:1.55">
     <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
@@ -82,12 +95,10 @@ export function renderNurtureEmail(key, context, override = {}) {
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
     ${main ? `<p style="background:#edf2fb;padding:16px;font-weight:bold">${main}</p>` : ""}
-    ${key === "application" ? `<p>If you’d like, ${action("comment APPLICATION on my pinned Reel 03 · Watch. Work. Win.",APPLICATION_REEL)}</p>` : ""}
-    ${milestone ? `<p>${key === "ready" ? "You finished PrepHub." : "Done?"} ${action("Comment FINISH on my pinned Reel 02 · Invited to PrepHub?",FINISH_REEL)}</p>` : ""}
-    ${milestone && main ? "<p>Share this video with a friend who wants to buy a home.</p>" : ""}
-    <p>${action(key === "application" ? "Return to your application" : "Log in to PrepHub",context.login)}</p>
+    <p>${action(reel[0],reel[1])}</p>${comment}
+    <p>${action(dpa ? "Go to the DPA Help Center" : "Log in to PrepHub",context.login)}</p>
     <p>Doug Thompson<br>DPA Help Center</p>
-    <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks,action("Pinned video",context.pinned)].filter(Boolean).join(" · ")}</p>
+    <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks].filter(Boolean).join(" · ")}</p>
     <p style="font-size:12px">${esc(context.business || "DPA Help Center")} · NMLS #1577487 · Equal Housing Opportunity<br>${esc(context.address)}</p>
     <p style="font-size:12px">${action("Unsubscribe",context.unsubscribe)}</p></div>`};
 }
