@@ -34,6 +34,7 @@ function lock(signedOut=false){
  q('#prep-account-name').textContent='My PREPHUB';q('#prep-account-logout').hidden=true;q('#prep-account-login').hidden=false;
  q('#prep-auth-title').textContent=signedOut?'Thank you for preparing with us.':'Your personal PREPHUB';
  q('#prep-auth-copy').textContent=signedOut?'You’re signed out. Enter your email to return to your plan.':'Use the email from your homebuyer assessment.';
+ q('#prep-auth-screen')?.removeAttribute('hidden');
  if(inlineLogin){
   if(!emailInput.value)emailInput.value=localStorage.getItem('dpa_prephub_email')||'';
   inlineLogin.hidden=false;
@@ -100,7 +101,7 @@ async function init(){
  }
 
 }
-init().catch(async error=>{q('#prep-auth-copy').textContent=error.message;q('#prep-auth-title').textContent='We couldn’t open your preparation yet.';q('#prep-account-status').textContent=error.message;if(inlineLogin)inlineLogin.hidden=false;const current=await client.auth.getSession();if(!current.error){const signedIn=!!current.data?.session;q('#prep-account-login').hidden=signedIn;q('#prep-account-logout').hidden=!signedIn;}});
+init().catch(async error=>{q('#prep-auth-copy').textContent=error.message;q('#prep-auth-title').textContent='We couldn’t open your preparation yet.';q('#prep-account-status').textContent=error.message;q('#prep-auth-screen')?.removeAttribute('hidden');if(inlineLogin)inlineLogin.hidden=false;const current=await client.auth.getSession();if(!current.error){const signedIn=!!current.data?.session;q('#prep-account-login').hidden=signedIn;q('#prep-account-logout').hidden=!signedIn;}});
 })();
 
 (()=>{const s=document.createElement('script');s.src='/prephub/page-presence.js?v=20261020-live-guide-1';document.head.appendChild(s);})();
