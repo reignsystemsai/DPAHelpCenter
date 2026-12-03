@@ -82,10 +82,27 @@ async function tracking(sendTest:boolean){
   if(!row||!uuid.test(row.id))return json({ok:false,operation:"find_verified_sender",domain},409);
   const changed=await provider("/domains/"+row.id,{method:"PATCH",body:JSON.stringify({open_tracking:true,click_tracking:true})});
   if(!changed.ok)return json({ok:false,operation:"update_tracking",provider_status:changed.status},424);
-  const confirmed=await provider("/domains/"+row.id);
+  let confirmed=await provider("/domains/"+row.id);
+  if(confirmed.ok){
+    const first=await confirmed.clone().json();
+    if(first.open_tracking===false||first.click_tracking===false){
+      // Retry one feature at a time when the provider accepts a combined update without applying it.
+      for(const [field,camel] of [["open_tracking","openTracking"],["click_tracking","clickTracking"]]){
+        if(first[field]!==false)continue;
+        const retry=await provider("/domains/"+row.id,{method:"PATCH",body:JSON.stringify({[field]:true})});
+        if(!retry.ok)return json({ok:false,operation:"update_"+field,provider_status:retry.status},424);
+        const current=await provider("/domains/"+row.id);
+        if(current.ok&&(await current.json())[field]===false)
+          await provider("/domains/"+row.id,{method:"PATCH",body:JSON.stringify({[camel]:true})});
+      }
+      confirmed=await provider("/domains/"+row.id);
+    }
+  }
   if(!confirmed.ok)return json({ok:false,operation:"verify_tracking",provider_status:confirmed.status},424);
   const settings=await confirmed.json();
-  if(settings.open_tracking!==true||settings.click_tracking!==true)return json({ok:false,operation:"verify_tracking",domain},424);
+  const flags={open_tracking:settings.open_tracking??settings.openTracking??null,click_tracking:settings.click_tracking??settings.clickTracking??null};
+  const trackingConfirmed=flags.open_tracking===true&&flags.click_tracking===true;
+  if(!trackingConfirmed)return json({ok:false,operation:"verify_tracking",domain,...flags},424);
   const webhooks=await provider("/webhooks?limit=100");
   if(!webhooks.ok)return json({ok:false,operation:"list_webhooks",provider_status:webhooks.status},424);
   const hook=(await webhooks.json()).data?.find((item:any)=>item.endpoint===path&&item.status==="enabled");
@@ -95,7 +112,7 @@ async function tracking(sendTest:boolean){
     const updated=await provider("/webhooks/"+hook.id,{method:"PATCH",body:JSON.stringify({events:[...new Set([...(hook.events||[]),...wanted])]})});
     if(!updated.ok)return json({ok:false,operation:"subscribe_webhook",provider_status:updated.status},424);
   }
-  const proof={ok:true,domain,open_tracking:true,click_tracking:true,webhook_id:hook.id,webhook_events:wanted};
+  const proof={ok:true,domain,...flags,tracking_confirmed:trackingConfirmed,settings_write_status:changed.status,webhook_id:hook.id,webhook_events:wanted};
   if(!sendTest)return json(proof);
   const already=await db.from("lead_communications").select("provider_message_id").eq("template_key",qaTemplate).eq("subject",qaSubject).limit(1).maybeSingle();
   if(already.error)throw already.error;
