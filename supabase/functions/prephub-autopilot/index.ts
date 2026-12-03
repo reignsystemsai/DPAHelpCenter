@@ -47,6 +47,14 @@ function marketingOptIn(lead: any) {
   const c=lead.assessment?.marketing_email_consent;
   return c?.opted_in===true && c.version==="2026-12-02" && c.email===String(lead.email||"").trim().toLowerCase() && Number.isFinite(Date.parse(c.recorded_at));
 }
+function emailAllowed(lead:any,step:string) {
+  // Registration is also checked at dispatch. This exception is only for the
+  // requested live event reminders, not general nurture or marketing.
+  const instagram=lead.assessment?.manychat;
+  const requestedLive = instagram?.live_email===String(lead.email||"").trim().toLowerCase()
+    && Number.isFinite(Date.parse(instagram.live_requested_at));
+  return marketingOptIn(lead) || requestedLive && /^webinar-live-(?:1d|1h)-/.test(step);
+}
 function voiceConsent(lead: any) {
   const c=lead.assessment?.voice_consent;
   return c?.requested===true && c.disclosure_version==="2026-12-01" && c.capture_method==="optional_web_checkbox"
@@ -66,7 +74,7 @@ function describe(row: any, state: any, tasks: any[]) {
   const section=row.next_section||"documents";
   return {stage,track,dpaEnteredAt:row.dpa_entered_at,score,section,state:String(row.assessment?.state||"").toUpperCase(),zip:row.zip,
     createdAt:row.created_at, legacyAt:state?.legacy_at, applicationAt:row.operation_updated_at,
-    readyAt:row.section_completed_at||row.claimed_at, archived:!!(row.archived_at||row.deleted_at||row.purging_at),
+    readyAt:row.section_completed_at||row.claimed_at, archived:!!(row.archived_at||row.deleted_at||row.purging_at||row.assessment?.manychat?.is_test),
     watchedAt:row.watched_at,sectionCompletedAt:row.section_completed_at,lastActivity:activity,progressKey:[row.section_completed_at||"start",section,score].join("-"),
     creditRequestAt:row.credit_plan_request?.status==="follow_up_needed"?row.credit_plan_request.requested_at:null,
     handedOff:!!state?.transfer_count,voiceAllowed:voiceConsent(row)&&!row.call_paused,stopReason:state?.stop_reason,
@@ -88,7 +96,7 @@ async function updatePlan(row: any, settings: any, now: number) {
   const latestCall=calls[0];
   const work=lead.archived?[]:plan(lead,now);
   const planned=work.filter(j=>j.channel==="task"||j.channel==="call"&&lead.voiceAllowed&&!lead.stopReason||
-    j.channel==="email"&&marketingOptIn(row)&&!row.email_paused||j.channel==="sms"&&smsConsent(row));
+    j.channel==="email"&&emailAllowed(row,j.key)&&!row.email_paused||j.channel==="sms"&&smsConsent(row));
   const next=planned.find(job=>!old.some(t=>t.step_key===job.key&&["sent","submitted","canceled","needs_review"].includes(t.status)));
   check(await db.from("prephub_autopilot_leads").upsert({
     lead_id:row.id,stage:lead.stage,stop_reason:lead.stopReason||null,last_prephub_activity_at:lead.lastActivity||null,
@@ -128,7 +136,7 @@ async function videoLink(lead:any, slot:string, settings:any) {
 }
 
 function recipientInTrack(lead:any,job:any,state:any) {
-  if(lead.archived_at||lead.deleted_at||lead.purging_at)return false;
+  if(lead.archived_at||lead.deleted_at||lead.purging_at||lead.assessment?.manychat?.is_test)return false;
   if(job.step_key.startsWith("webinar-live-"))return lead.nurture_track==="prephub"
     && Date.parse(job.expires_at)>Date.now();
   if(job.step_key==="dpa-welcome")return lead.nurture_track==="dpa";
@@ -229,12 +237,13 @@ async function dispatch(job:any) {
     return;
   }
   if(["welcome","dpa-welcome"].includes(job.step_key)) {
+    const templates=job.step_key==="welcome"?["prephub_intake_welcome","prephub_manychat_welcome"]:["prephub_intake_dpa_welcome"];
     const receipt=check(await db.from("lead_communications").select("provider_message_id")
-      .eq("lead_id",lead.id).eq("template_key",job.step_key==="welcome"?"prephub_intake_welcome":"prephub_intake_dpa_welcome")
+      .eq("lead_id",lead.id).in("template_key",templates)
       .not("provider_message_id","is",null).in("status",["sent","delivered","opened","clicked"]).limit(1).maybeSingle());
     if(receipt) { await finish(job,"sent","Intake already sent this welcome",receipt.provider_message_id);return; }
   }
-  if(!marketingOptIn(lead)||lead.email_paused||await blockedEmail(db,lead.email)) {
+  if(!emailAllowed(lead,job.step_key)||lead.email_paused||await blockedEmail(db,lead.email)) {
     await finish(job,"canceled","No current email permission");
     return;
   }
@@ -267,7 +276,7 @@ async function dispatch(job:any) {
     return;
   }
   if(!recipientInTrack(recipient,job,state)||recipient.email!==lead.email||
-    !marketingOptIn(recipient)||recipient.email_paused||
+    !emailAllowed(recipient,job.step_key)||recipient.email_paused||
     await blockedEmail(db,recipient.email)) {
     await finish(job,"canceled","Lead stage or email permission changed");
     return;
