@@ -5,7 +5,7 @@ import {TEST_PHONE, HELP_TEXT, STOP_TEXT, START_TEXT, smsText, smsKeyword, local
 const url = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
 const hook = url + "/functions/v1/prephub-sms";
-const account = (Deno.env.get("TWILIO_ACCOUNT_SID") || "").trim();
+const envAccount = (Deno.env.get("TWILIO_ACCOUNT_SID") || "").trim();
 const token = (Deno.env.get("TWILIO_AUTH_TOKEN") || "").trim();
 const envService = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim();
 const providerHost = "https://messaging.twilio.com/v1/Services/";
@@ -21,14 +21,14 @@ async function rpc(name:string,args:Record<string,unknown>={}) {
   if(error)throw Error(name+":"+error.code);
   return data;
 }
-async function twilio(address:string,form?:Record<string,string>) {
+async function twilio(account:string,address:string,form?:Record<string,string>) {
   const res=await fetch(address,{method:form?"POST":"GET",signal:AbortSignal.timeout(9000),headers:{Authorization:"Basic "+btoa(account+":"+token)},body:form?new URLSearchParams(form):undefined});
   return {ok:res.ok,status:res.status,data:await res.json()};
 }
-async function send(job:any,service:string) {
+async function send(job:any,service:string,account:string) {
   let state="failed",sid=null,detail=null;
   try {
-    const receipt=await twilio(`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
+    const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
       To:job.phone,MessagingServiceSid:service,Body:smsText(job.kind,job.first_name),StatusCallback:hook+"?action=delivery",
     });
     sid=receipt.ok&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid)?receipt.data.sid:null;
@@ -45,6 +45,7 @@ Deno.serve(async req=>{
     const action=new URL(req.url).searchParams.get("action")||"inbound";
     const configuration=await rpc("prephub_sms_config");
     const service=envService||configuration.service;
+    const account=configuration.account?.trim()||envAccount;
     const webhook=action==="inbound"||action==="delivery";
     if(!webhook&&(!configuration.worker||!equal(req.headers.get("x-prephub-sms-key")||"",configuration.worker)))return json({error:"Unauthorized"},401);
     const missing=[
@@ -82,20 +83,20 @@ Deno.serve(async req=>{
     }
     if(action==="provider-check"||action==="configure-inbound"){
       const address=providerHost+service;
-      const current=await twilio(address);
-      const senders=await twilio(address+"/PhoneNumbers");
+      const current=await twilio(account,address);
+      const senders=await twilio(account,address+"/PhoneNumbers");
       if(!current.ok||!senders.ok||!senders.data.phone_numbers?.some((n:any)=>n.phone_number==="+16892681400"))
         return json({error:"Could not verify the approved sender in the Messaging Service",provider_status:current.status},409);
       const inbound=current.data.inbound_request_url;
       if(action==="provider-check")return json({ok:true,webhook:inbound===hook&&!current.data.use_inbound_webhook_on_number,existing_webhook:Boolean(inbound)});
       if(inbound&&inbound!==hook)return json({error:"Existing Messaging Service webhook requires coordination"},409);
-      const changed=await twilio(address,{InboundRequestUrl:hook,InboundMethod:"POST",UseInboundWebhookOnNumber:"false"});
+      const changed=await twilio(account,address,{InboundRequestUrl:hook,InboundMethod:"POST",UseInboundWebhookOnNumber:"false"});
       return json({ok:changed.ok&&changed.data.inbound_request_url===hook&&!changed.data.use_inbound_webhook_on_number},changed.ok?200:502);
     }
     if(action==="test"){
       const job=await rpc("prephub_sms_test",{p_phone:TEST_PHONE});
       if(!job)return json({error:"Test already attempted or Doug’s test lead is unavailable"},409);
-      return json(await send(job,service));
+      return json(await send(job,service,account));
     }
     if(action!=="work")return json({error:"Unknown action"},404);
     const jobs=await rpc("prephub_sms_claim");
@@ -106,7 +107,7 @@ Deno.serve(async req=>{
         await rpc("prephub_sms_defer",{p_id:job.id,p_due:next===null?null:new Date(next).toISOString(),p_reason:next===null?"Recipient time zone unverified":"Recipient quiet hours"});
         continue;
       }
-      if(await rpc("prephub_sms_eligible",{p_id:job.id}))await send(job,service);
+      if(await rpc("prephub_sms_eligible",{p_id:job.id}))await send(job,service,account);
       else await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Consent, cadence, registration, or release no longer valid"});
     }
     return json({ok:true,claimed:jobs.length});
