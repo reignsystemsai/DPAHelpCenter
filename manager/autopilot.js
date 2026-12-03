@@ -1,5 +1,5 @@
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
-import { templates, templateKey, nurtureLeadContext, renderNurtureEmail } from "./nurture-templates.mjs?v=5";
+import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=6";
 
 const controls = document.querySelector("#prephubAutopilot");
 const map = document.querySelector("#prephubNurtureMap");
@@ -13,14 +13,14 @@ function emailPreviewImage(html) {
 const nowLabel = value => value ? new Date(value).toLocaleString() : "—";
 const lanes = [
   ["PREPHUB · New lead", "new", [
-    ["welcome","Email","Immediately · PREPHUB webinar, login, Instagram"],["welcome-sms","Text","Immediately · Webinar link, SMS consent and release required"],
+    ["welcome","Email",`Immediately · PREPHUB webinar, login, ${REEL_01_LABEL}`],["welcome-sms","Text","Immediately · Webinar link, SMS consent and release required"],
     ["welcome-call","Daisy call","Next permitted local window · #40 Orientation · voicemail"],
     ["watch-no-login","Daisy call","Within 24 hours of 50% watched without a login · #40 Orientation"],
     ["day-2","Email","Day 2 · Only if the webinar hasn’t been watched"],["day-3","Daisy call","Day 3 · Different time of day · #40 Orientation"],
     ["day-5","Email","Day 5 · How to use PREPHUB"],["day-10","Daisy call","Day 10 · Final voicemail of the early sequence · #40 Orientation"],
     ["day-14","Email","Day 14 · PREPHUB webinar"],["day-21","Email","Day 21 · How to use PREPHUB"],["day-30","Email","Day 30 · Pinned PREPHUB Reel"],
     ["monthly","Email","Monthly · Video check-in"],["month-call","Daisy call","Monthly · Up to 6 months · #40 Orientation"],
-    ["welcome-back","Email","Existing lead · Welcome-back webinar"],["legacy-call","Daisy call","Existing lead · Two days after welcome-back email · #40 Orientation"]
+    ["welcome-back","Email",`Existing lead · Welcome-back webinar, ${REEL_01_LABEL}`],["legacy-call","Daisy call","Existing lead · Two days after welcome-back email · #40 Orientation"]
   ]],
   ["PREPHUB · Engaged", "engaged", [
     ["engaged","Email","After login · Next section video"],["completed","Email","After finishing a section · Updated score, next video and PREPHUB on Instagram"],
@@ -32,7 +32,7 @@ const lanes = [
     ["webinar-live-"+reminder.key+"-sms","Text",reminder.label+" · PREPHUB track, separate SMS opt-in and release required"]
   ])],
   ["DPA · 100% Ready", "ready", [
-    ["dpa-welcome","Email","100% at intake or when a PREPHUB lead reaches 100% · Reel 01"],
+    ["dpa-welcome","Email",`100% at intake or when a PREPHUB lead reaches 100% · ${REEL_01_LABEL}`],
     ["ready","Email","Two days after entering the DPA track · Reel 03 and STARTED"],
     ["ready-call","Daisy call","Within one business day · #61 DPA Handoff"]
   ]],
@@ -101,6 +101,7 @@ async function refresh() {
       <p>Calls ${settings.calls_released?"released":"gated"} · SMS ${settings.sms_released?"released":"gated"} · ${settings.production_released?"Production released":settings.pilot_lead_id?"Test lead only":"Production activation pending"}</p>
       <form id="autopilotWebinars"><label>DPA webinar <select name="webinar"><option value="">Choose an active on-demand webinar</option>${webinars.filter(row=>row.settings?.playback==="instant").map(row=>`<option value="${esc(row.id)}" ${row.id===settings.dpa_webinar?"selected":""}>${esc(row.title)}</option>`).join("")}</select></label> <button class="secondary">Save</button></form>
       <details><summary>Video Library</summary><p>Upload one MP4 per slot. Empty slots use the introductory PREPHUB webinar in email.</p>
+      <p><a href="${esc(REEL_01_URL)}" target="_blank" rel="noopener">${esc(REEL_01_LABEL)}</a> · Instagram Reel</p>
       <div style="display:grid;gap:10px">${videos.map(row=>`<form data-video="${esc(row.slot)}"><label><strong>${esc(row.title)}</strong> <small>${row.object_path?"Uploaded":"Uses introductory webinar"}</small> <input type="file" accept="video/mp4" name="video" required></label> <button class="secondary">Upload</button></form>`).join("")}</div></details>
       <details><summary>Next steps and requests</summary><div style="overflow:auto"><table><thead><tr><th>Lead</th><th>State</th><th>Email track</th><th>Stage</th><th>Next step</th><th>Last call</th><th>Transfers</th></tr></thead><tbody>${progress.map(row=>`<tr><td>${esc([row.prephub_leads?.first_name,row.prephub_leads?.last_name].filter(Boolean).join(" "))}</td><td>${stateNames[row.prephub_leads?.nurture_state]||stateNames.neutral}</td><td>${row.prephub_leads?.nurture_track==="dpa"?"DPA":"PREPHUB"}</td><td>${esc(row.stage)}</td><td>${esc(row.next_action_type||"")} ${esc(nowLabel(row.next_action_at))}</td><td>${esc(row.last_call_outcome||"—")}</td><td>${row.transfer_count}</td></tr>`).join("")}</tbody></table></div>
       <ul>${jobs.filter(job=>job.channel==="task"&&job.status==="blocked").map(job=>`<li>${esc(job.detail)} · ${esc(nowLabel(job.due_at))}</li>`).join("")}</ul></details></div>`;

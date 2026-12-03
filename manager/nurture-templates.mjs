@@ -11,7 +11,14 @@ export function brandPrepHub(value) {
   return String(value ?? "").replace(/https?:\/\/[^\s<]+|\bprep[ -]?hub\b/gi,
     match => /^https?:/i.test(match) ? match : "PREPHUB");
 }
-export const START_REEL = "https://www.instagram.com/reel/Dgbp_4iRogS/";
+export const REEL_01_URL = "https://www.instagram.com/reel/Dgbp_4iRogS/";
+export const REEL_01_LABEL = "01 · Watch this: GA $12,500 / FL $35,000";
+const reel01Intro = "Haven’t watched my first video yet?";
+const reel01Comment = "Comment $12,500 if you're in Georgia or 35K if you're in Florida.";
+const reel01Disclosure = "For those who qualify, program rules apply.";
+export const reel01EmailHtml = `<p>${reel01Intro} <a href="${REEL_01_URL}">Watch it here.</a> ${reel01Comment}<br><small>${reel01Disclosure}</small></p>`;
+export const reel01EmailText = `${reel01Intro} Watch it here: ${REEL_01_URL}\n${reel01Comment}\n${reel01Disclosure}`;
+const documentList = "photo ID, last 30 days of pay stubs, last 2 years of W-2s, last 2 years of tax returns, and last 2 months of bank statements";
 const PREPHUB_REEL = "https://www.instagram.com/reel/DgbuMNQxFR2/";
 const DPA_REEL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
 const ASSISTANCE = {
@@ -48,9 +55,9 @@ const testimonials = {
 export const templates = {
   welcome: ["Welcome to PREPHUB", "Watch my two-minute video and see where to start.", "I’m Doug Thompson. I made a short video to show you how PREPHUB works. Watch it, then log in and find your first step. If you’re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
   "day-2": ["Got two minutes for your homebuying plan?", "Here’s the short PREPHUB video I sent.", "If you haven’t had a chance to watch the video, here it is again. It shows where to find your plan and what to do first. Start with one item you can get done today."],
-  "day-5": ["I’ll show you where to start in PREPHUB", "Find your first task and see how to work through it.", "Open your plan, look for the first unfinished section, and use the tools there. Have a document ready? Upload it directly in PREPHUB so it’s there when you need it."],
+  "day-5": ["I’ll show you where to start in PREPHUB", "Find your first task and see how to work through it.", `Open your plan, look for the first unfinished section, and use the tools there. When you’re ready, upload your ${documentList} in My Documents.`],
   "day-14": ["One step closer to buying a home", "Open your plan and pick one task for this week.", "I know life gets busy. Give yourself a few minutes this week to open PREPHUB and pick one thing you can finish. My short video will help you get started again."],
-  "day-21": ["Your documents have a home in PREPHUB", "Start with one document you already have.", "Open My Documents and start with the item you already have handy. You can come back for the rest. If a task is holding you up, tap Get help with my plan and tell my team where you’re stuck."],
+  "day-21": ["Your documents have a home in PREPHUB", "Start with one document you already have.", `Open My Documents and start with one item you already have handy. Here’s what to upload: ${documentList}. You can come back for the rest. If a task is holding you up, tap Get help with my plan and tell my team where you’re stuck.`],
   "day-30": ["Still planning to buy? I’m here to help", "Your PREPHUB plan is there when you’re ready.", "If buying is still on your list, open your plan and see what’s next. Watch the video for a quick refresher, or tap Get help with my plan if you want my team to walk through it with you."],
   monthly: ["How’s your homebuying plan coming along?", "Take a fresh look at your next step in PREPHUB.", "A lot can change in a month. If your income, savings, or timeline changed, take a look at your plan and update anything that’s new. I’ve included a short video to help you get back into it."],
   "welcome-back": ["Your PREPHUB plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PREPHUB. Your plan is ready for you whenever you have time to pick it up."],
@@ -60,7 +67,7 @@ export const templates = {
   "webinar-live-7d": ["I’m going live next week", "Join my monthly live PREPHUB webinar.", "I’ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
   "webinar-live-1d": ["See you tomorrow in the PREPHUB live room", "Bring your questions to my live webinar.", "Our monthly live PREPHUB webinar is tomorrow, {{webinarDate}}. I’ll answer questions and help you plan your next step."],
   "webinar-live-1h": ["I’m going live in one hour", "Open the PREPHUB live room to join me.", "I go live at {{webinarDate}}. Come as you are, bring a question, and I’ll help you work through the next step."],
-  "dpa-welcome": ["Welcome to the DPA Help Center", "Start here and see what comes next with DPA.", "I’m Doug Thompson. You’re ready to start the next step with the DPA Help Center. Watch my Start Here video, then open your application to get started."],
+  "dpa-welcome": ["Welcome to the DPA Help Center", "See what comes next with DPA and watch my video about Florida and Georgia assistance.", "I’m Doug Thompson. You’re ready for the next step with the DPA Help Center. Use the button below when you’re ready to open your application."],
   ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you’re ready, sign in to start or resume your application. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
   application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you’re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
@@ -98,16 +105,16 @@ export function renderNurtureEmail(key, context, override = {}) {
   if (state !== "FL") stageLinks.push(action("Georgia highlight",GA));
   if (key === "welcome") stageLinks.push(action("Scam v. Real highlight",TRUST));
   if (key === "ready") stageLinks.push(action("Read buyer stories",TESTIMONIES));
-  const firstEmail = key === "welcome" || key === "dpa-welcome";
+  const linksReel01 = ["welcome","welcome-back","dpa-welcome"].includes(key);
   const dpa = ["dpa-welcome","ready","application"].includes(key);
-  const reel = firstEmail ? ["01 · START HERE",START_REEL] : dpa ? ["03 · WATCH. WORK. WIN.",DPA_REEL] : ["02 · INVITED TO PREPHUB?",PREPHUB_REEL];
+  const reel = dpa ? ["03 · WATCH. WORK. WIN.",DPA_REEL] : ["02 · INVITED TO PREPHUB?",PREPHUB_REEL];
   const testimonial = testimonials[key];
   const socialProof = testimonial ? `
     <p><strong>Real buyers, real results</strong><br>${action(...testimonial)}<br>
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
   const reminder = key.startsWith("webinar-live-");
   const main = action(reminder ? "Join the PREPHUB live room" : "Watch the video",context.video);
-  const comment = firstEmail ? "" : dpa
+  const comment = dpa
     ? `<p>Started your application? ${action("Comment STARTED on this video",reel[1])}. My team will see it, welcome you into the community, and make sure you've got what you need for your next step.</p>`
     : `<p>Working on your plan? ${action("Comment PREPHUB on this video",reel[1])} so we know you're in. You'll also get an invite to our monthly live PREPHUB webinar, where I go live, answer your questions, and help you along your journey to your first home and down payment assistance.</p>`;
   return {subject, preheader, body, html:`
@@ -118,7 +125,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
     ${main ? `<p style="background:#edf2fb;padding:16px;font-weight:bold">${main}</p>` : ""}
     ${socialProof}
-    <p>${action(reel[0],reel[1])}</p>${comment}
+    ${linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}
     <p>${dpa
       ? action("Start or resume your application",APPLICATION_URL)
       : action("Log in to PREPHUB",context.login)}</p>

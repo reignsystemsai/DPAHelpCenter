@@ -4,7 +4,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { normalizeSmsConsent } from "../_shared/sms-consent.ts";
 import { instagramIcon } from "./instagram-icon.ts";
-import { nurtureLeadContext, renderNurtureEmail, START_REEL } from "../../../manager/nurture-templates.mjs";
+import { nurtureLeadContext, reel01EmailHtml, reel01EmailText, renderNurtureEmail } from "../../../manager/nurture-templates.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
 
 function cors(_origin: string | null) {
@@ -186,6 +186,7 @@ function preparationEmailHtml(
                   ${focusRows.slice(1).join("")}
                 </table>
 
+                ${reel01EmailHtml}
                 <p style="margin:18px 0 0;text-align:center;"><a href="${douglasInstagramUrl}" aria-label="Instagram" style="display:inline-block;padding:8px;"><img src="cid:${instagramIcon.content_id}" alt="Instagram" width="30" height="30" style="display:block;border:0;"></a></p>
               </td>
             </tr>
@@ -244,6 +245,8 @@ ${otherFocus.length ? `\n${otherFocus.join("\n")}\n` : ""}
 Instagram
 ${douglasInstagramUrl}
 
+${reel01EmailText}
+
 Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary.`;
 }
 
@@ -276,9 +279,8 @@ async function sendPrepHubEmail(
         to: [email],
         reply_to: "info@dpahelpcenter.com",
         subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your ${score}% PREPHUB plan is ready`,
-        html: dpaWelcome?.html || preparationEmailHtml(firstName, score, focusAreas, loginUrl).replace(
-          "</body>",`<p style="text-align:center"><a href="${START_REEL}">01 · START HERE</a></p></body>`),
-        ...(!dpaWelcome ? {text:preparationEmailText(firstName, score, focusAreas, loginUrl)+`\n\n01 · START HERE ${START_REEL}`} : {}),
+        html: dpaWelcome?.html || preparationEmailHtml(firstName, score, focusAreas, loginUrl),
+        ...(!dpaWelcome ? {text:preparationEmailText(firstName, score, focusAreas, loginUrl)} : {}),
         tags: [{
           name: "email_type",
           value: dpaWelcome ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
