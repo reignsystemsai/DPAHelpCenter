@@ -10,7 +10,7 @@ const stages = [
 const scorecards = [
   ["Email", [["email_delivered","Delivered"],["email_opened","Opened"],["email_clicked","Clicked"],["video_watched","Videos watched"]]],
   ["Daisy", [["calls_placed","Placed"],["calls_answered","Answered"],["calls_voicemail","Voicemail"],["transfers_answered","Transfers answered"],["transfers_missed","Transfers missed"],["opt_out","Opt-outs"]]],
-  ["Text", [["texts_sent","Sent"]]],
+  ["Text", [["texts_sent","Sent"],["texts_delivered","Delivered"],["texts_replied","Replies"],["texts_opted_out","Opt-outs"]]],
   ["PREPHUB Live", [["live_invites","Invited"],["webinar_registered","Registered"],["webinar_attended","Attended"],["webinar_replays","Replay views"]]],
   ["Instagram", [["comment_start","START"],["comment_prephub","PREPHUB"],["comment_started","STARTED"]]]
 ];
@@ -91,6 +91,13 @@ async function load() {
       all.push(...data.slice(0,500));
       if(data.length<=500)break;
     }
+    if(all.length){
+      const {data:counts,error}=await supabaseClient.rpc("prephub_sms_manager_funnel",{p_leads:all.map(row=>row.lead_id)});
+      if(error)throw Error("Text activity could not be loaded. Try refreshing.");
+      const perLead=new Map(counts.map(item=>[item.lead_id,item]));
+      for(const row of all)Object.assign(row.channels,perLead.get(row.lead_id)||{});
+    }
+    if(request!==requested)return;
     rows=all;report();
     status.textContent=rows.length+" leads in this selection";
   } catch(error) {if(request===requested)status.textContent=error.message;}

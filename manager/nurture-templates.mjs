@@ -4,6 +4,7 @@ const PREPHUB = highlight("17928578454446765");
 const FL = highlight("18122212864960887");
 const GA = highlight("18142789264523778");
 const TESTIMONIES = highlight("18056056084730321");
+export const FIRST_TIME_HOMEBUYER_WEBINAR = "https://www.dpahelpcenter.com/webinar/0016b202-fa65-4d48-ba26-7dbbc2344bde";
 const APPLICATION_URL = "https://www.dpahelpcenter.com/application/";
 
 // Preserve any URLs in saved copy while normalizing the brand in the surrounding text.
@@ -114,7 +115,9 @@ export function renderNurtureEmail(key, context, override = {}) {
     <p><strong>Real buyers, real results</strong><br>${action(...testimonial)}<br>
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
   const reminder = key.startsWith("webinar-live-");
-  const main = action(reminder ? "Join the PREPHUB live room" : "Watch the video",context.video);
+  const main = key === "dpa-welcome"
+    ? action("Watch the First-Time Homebuyer Webinar",FIRST_TIME_HOMEBUYER_WEBINAR)
+    : action(reminder ? "Join the PREPHUB live room" : "Watch the video",context.video);
   const comment = dpa
     ? `<p>Started your application? ${action("Comment STARTED on this video",reel[1])}. My team will see it, welcome you into the community, and make sure you've got what you need for your next step.</p>`
     : `<p>Working on your plan? ${action("Comment PREPHUB on this video",reel[1])} so we know you're in. You'll also get an invite to our monthly live PREPHUB webinar, where I go live, answer your questions, and help you along your journey to your first home and down payment assistance.</p>`;

@@ -115,6 +115,10 @@ Deno.serve(async (req:Request)=>{
       p_request:request,p_lead:lead,p_event:lead.interest==="live"?new Date(nextPrepHubWebinar()).toISOString():null
     }));
     if (result.conflict) return json({ok:false,error:"Contact identifiers conflict with a saved record. Ask the Manager to review.",request_id:request},409);
+    if(lead.sms_consent&&!lead.is_test) checked(await db.rpc("prephub_sms_record_manychat",{
+      p_lead:result.lead_id,p_phone:lead.phone,p_contact:lead.manychat_contact_id,
+      p_version:lead.sms_consent.version,p_event_at:lead.sms_consent.selectedAt
+    }));
     if (!lead.is_test) EdgeRuntime.waitUntil(sweep().catch(()=>console.error("ManyChat mail remains queued",request)));
     return json(result);
   } catch {
