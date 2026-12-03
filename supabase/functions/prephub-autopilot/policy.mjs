@@ -1,4 +1,4 @@
-import { dueWebinarReminder, nextPrepHubWebinar, webinarCallNote } from "../../../manager/prephub-webinar-schedule.mjs";
+import { dueWebinarBuildup, dueWebinarReminder, nextPrepHubWebinar, webinarCallNote } from "../../../manager/prephub-webinar-schedule.mjs";
 
 const DAY = 86400000;
 const HOUR = 3600000;
@@ -94,13 +94,17 @@ export function plan(lead, now) {
     return pending;
   }
 
+  const buildup=dueWebinarBuildup(now,created);
+  if(buildup) push("webinar-live-build-"+buildup.key+"-"+date(buildup.event),"email","prephub_live",buildup.due,{expires:buildup.expires});
   const reminder=dueWebinarReminder(now,created);
-  if (reminder) {
+  if (reminder && reminder.key!=="7d") {
     const key="webinar-live-"+reminder.key+"-"+date(reminder.event);
     for (const channel of ["email","sms"]) {
       push(key+"-"+channel,channel,"prephub_live",reminder.due,{expires:reminder.expires});
     }
   }
+  const recent=nextPrepHubWebinar(now-36*HOUR);
+  if(recent<=now&&now<recent+10*60000) push("webinar-live-start-"+date(recent)+"-sms","sms","prephub_live",recent,{expires:recent+10*60000});
   if (lead.stage === "engaged") {
     const activity = at(lead.lastActivity), version = lead.progressKey || "initial";
     const video = nextVideo(lead.section);

@@ -4,6 +4,8 @@ import { brandPrepHub, nurtureLeadContext, renderNurtureEmail, templateKey } fro
 import { plan } from "./policy.mjs";
 import { nextPrepHubWebinar, webinarLabel } from "../../../manager/prephub-webinar-schedule.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
+import { MONTHLY_PHOTO, monthlyInvite } from "../_shared/prephub-monthly-live.ts";
+import { renderLivePiece, liveText } from "../../../webinar/prephub-live/templates.mjs";
 
 const SITE = "https://www.dpahelpcenter.com";
 const DB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -128,7 +130,7 @@ async function videoLink(lead:any, slot:string, settings:any) {
 function recipientInTrack(lead:any,job:any,state:any) {
   if(lead.archived_at||lead.deleted_at||lead.purging_at)return false;
   if(job.step_key.startsWith("webinar-live-"))return lead.nurture_track==="prephub"
-    && Date.parse(job.expires_at)>Date.now()&&job.step_key.includes(iso(nextPrepHubWebinar()).slice(0,10));
+    && Date.parse(job.expires_at)>Date.now();
   if(job.step_key==="dpa-welcome")return lead.nurture_track==="dpa";
   return describe(lead,state,[]).stage===job.stage;
 }
@@ -148,6 +150,12 @@ function configuredSms() {
   return {account,token,service};
 }
 
+async function monthlyRegistration(leadId:string,webinarId:string,event:number) {
+  return check(await db.from("webinar_registrations").select("id,phone,tracking,attended_at")
+    .eq("lead_id",leadId).eq("webinar_id",webinarId).eq("source","prephub-live")
+    .eq("session_at",iso(event)).limit(1).maybeSingle());
+}
+
 async function sendWebinarSms(job:any,lead:any,settings:any,state:any) {
   const provider=configuredSms();
   if(!provider||!settings.sms_released||!job.step_key.startsWith("webinar-live-")) {
@@ -163,11 +171,16 @@ async function sendWebinarSms(job:any,lead:any,settings:any,state:any) {
   if(!recipientInTrack(recipient,job,state)||recipient.call_paused||!smsConsent(recipient)||permissions!==true||!to) {
     await finish(job,"canceled","No current SMS permission or lead moved");return;
   }
-  const event=webinarLabel(nextPrepHubWebinar());
+  const reminder=job.step_key.match(/^webinar-live-(1d|1h|confirmed|start)-/)?.[1];
+  const event=nextPrepHubWebinar(Date.now()-(reminder==="start"?36*3600000:0));
+  const registration=await monthlyRegistration(lead.id,current.intro_webinar,event);
+  if(!reminder||!registration?.tracking?.webinar_sms_opt_in||phoneNumber(registration.phone)!==to) {
+    await finish(job,"canceled","No monthly webinar registration with text consent");return;
+  }
   const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${provider.account}/Messages.json`,{
     method:"POST",signal:AbortSignal.timeout(10000),headers:{Authorization:"Basic "+btoa(provider.account+":"+provider.token)},
     body:new URLSearchParams({To:to,MessagingServiceSid:provider.service,
-      Body:`DPA Help Center: Doug goes live in the PREPHUB room ${event}. Join: ${link} Reply STOP to opt out.`})
+      Body:liveText(reminder,event,link,"")})
   });
   const receipt=await response.json();
   if(receipt.code===21610){
@@ -209,7 +222,8 @@ async function dispatch(job:any) {
     await finish(job,"blocked","Provider dispatch has not been released");
     return;
   }
-  const reminder=job.step_key.startsWith("webinar-live-");
+  const buildup=job.step_key.match(/^webinar-live-build-(28d|21d|14d|7d)-/)?.[1];
+  const reminder=job.step_key.startsWith("webinar-live-")&&!buildup;
   if (job.channel==="sms") {
     await sendWebinarSms(job,lead,settings,state);
     return;
@@ -224,7 +238,14 @@ async function dispatch(job:any) {
     await finish(job,"canceled","No current email permission");
     return;
   }
-  const video=reminder ? await liveRoomLink(settings) : job.video_slot ? await videoLink(lead,job.video_slot,settings) : "";
+  const event=nextPrepHubWebinar();
+  if(buildup||reminder) {
+    const reserved=await monthlyRegistration(lead.id,settings.intro_webinar,event);
+    if(buildup?!!reserved:!reserved) {
+      await finish(job,"canceled",buildup?"Already registered":"No registration for this month's event");return;
+    }
+  }
+  const video=reminder ? await liveRoomLink(settings) : !buildup&&job.video_slot ? await videoLink(lead,job.video_slot,settings) : "";
   const details=await marketingDetails(db,lead.email,SERVICE_KEY);
   const api=Deno.env.get("RESEND_API_KEY");
   if(!api) throw Error("Email provider unavailable");
@@ -251,7 +272,9 @@ async function dispatch(job:any) {
     await finish(job,"canceled","Lead stage or email permission changed");
     return;
   }
-  const {subject,html}=renderNurtureEmail(key,{
+  const register=buildup?SITE+"/webinar/prephub-live/#invite="+encodeURIComponent(await monthlyInvite(recipient.id,event,SERVICE_KEY)):"";
+  const {subject,html}=buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:recipient.nurture_state,
+    register,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
     ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});
   const response=await fetch("https://api.resend.com/emails",{

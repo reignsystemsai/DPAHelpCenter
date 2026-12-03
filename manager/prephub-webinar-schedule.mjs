@@ -42,3 +42,20 @@ export function dueWebinarReminder(now, enrolledAt) {
   if(index<0||enrolledAt>schedule[index].due)return null;
   return {event,...schedule[index],expires:schedule[index+1]?.due??event};
 }
+
+
+export const webinarBuildup = [
+  {key:"28d",days:28,label:"4 weeks before"},
+  {key:"21d",days:21,label:"3 weeks before"},
+  {key:"14d",days:14,label:"2 weeks before"},
+  {key:"7d",days:7,label:"1 week before"}
+];
+
+export function dueWebinarBuildup(now,enrolledAt) {
+  const event=nextPrepHubWebinar(now);
+  const schedule=webinarBuildup.map(item=>({...item,due:event-item.days*24*HOUR}));
+  const index=schedule.findLastIndex(item=>item.due<=now);
+  if(index<0||enrolledAt>schedule[index].due)return null;
+  const expires=schedule[index+1]?.due??event-24*HOUR;
+  return now<expires?{...schedule[index],event,expires}:null;
+}

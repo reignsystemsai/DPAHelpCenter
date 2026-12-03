@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>PREPHUB Live campaign preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./live.css">
+<script type="module" src="./preview.mjs"></script>
+<style>
+header{text-align:center;padding:24px}header h1{font:700 36px Gelasio,Georgia,serif;margin:0}
+header p{color:#4a5a80}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 16px 18px}
+button{font:inherit;color:#081f5c;background:white;border:1px solid #b5c6e2;padding:8px 12px;border-radius:4px;cursor:pointer}
+button[aria-pressed=true]{background:#081f5c;color:white}article{width:min(100%,640px);margin:0 auto 30px}
+#envelope{background:#fff;padding:16px 20px;border-bottom:1px solid #c3cee6}#envelope p{margin:0 0 6px}
+iframe{display:block;width:100%;height:1080px;border:0}#piece{box-shadow:0 6px 24px #081f5c26}
+</style>
+</head>
+<body><header><h1>PREPHUB Live</h1><p id="preview-date"></p></header>
+<nav aria-label="Campaign pieces" id="pieces"></nav><article><div id="envelope" hidden></div><div id="piece"></div></article></body>
+</html>
