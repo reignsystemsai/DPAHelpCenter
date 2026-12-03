@@ -36,7 +36,7 @@
   document.body.append(dialog);
   const q=selector=>dialog.querySelector(selector);
   const start=q('[data-start]'),send=q('[data-send]'),notes=q('[data-notes]'),history=q('[data-history]'),status=q('[data-status]');
-  let current=null,busy=false;
+  let current=null,busy=false,starting=false,generation=0;
   const timestamp=value=>new Date(value).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'short',timeStyle:'short'});
   const option=(target,value,label)=>target.add(new Option(label,value));
   const fill=(target,items)=>{while(target.options.length>1)target.remove(1);for(const [value,label]of items)option(target,value,label);};
@@ -56,9 +56,11 @@
     return r.data;
   };
   const task=async (button,work)=>{
-    if(busy)return;
+    if(busy||starting)return;
+    const epoch=generation;
     busy=true;button.disabled=true;status.textContent='Working…';
-    try{await work();status.textContent='';}catch(error){status.textContent=error.message;}
+    try{await work(epoch);if(epoch===generation)status.textContent='';}
+    catch(error){if(epoch===generation)status.textContent=error.message;}
     finally{button.disabled=false;busy=false;}
   };
   const remember=session=>{
@@ -86,29 +88,52 @@
   }
   start.elements.mode.onchange=controls;
   start.elements.lead_id.onchange=controls;
-  start.onsubmit=event=>{
-    event.preventDefault();void task(event.submitter,async()=>{
-      const data=Object.fromEntries(new FormData(start));
-      if(data.mode==='inbound'){delete data.script_id;delete data.lead_id;}
-      show((await api({operation:'start',...data})).session);
-      send.elements.message.focus();
-    });
+  start.onsubmit=async event=>{
+    event.preventDefault();
+    if(starting)return;
+    const button=start.querySelector('button[type=submit]'),data=Object.fromEntries(new FormData(start));
+    const previousId=current?.id,epoch=++generation;
+    starting=true;button.disabled=true;current=null;
+    history.value='';send.reset();notes.reset();
+    q('[data-messages]').replaceChildren();q('[data-chat]').hidden=true;
+    status.textContent='Starting a fresh test…';
+    if(data.mode==='inbound'){delete data.script_id;delete data.lead_id;}
+    try{
+      const {session}=await api({operation:'start',...data});
+      if(epoch!==generation)return;
+      if(!session?.id||session.id===previousId)throw Error('Could not start a fresh test.');
+      show(session);
+      status.textContent='';
+      if(dialog.open)send.elements.message.focus();
+    }catch(error){if(epoch===generation)status.textContent=error.message;}
+    finally{starting=false;button.disabled=false;}
   };
   send.onsubmit=event=>{
     event.preventDefault();
-    const input=send.elements.message,value=input.value.trim();
-    if(!value||!current)return;
-    void task(event.submitter,async()=>{
-      show((await api({operation:'turn',id:current.id,message:value})).session);
+    const input=send.elements.message,value=input.value.trim(),id=current?.id;
+    if(!value||!id)return;
+    void task(event.submitter,async epoch=>{
+      const {session}=await api({operation:'turn',id,message:value});
+      if(epoch!==generation||current?.id!==id)return;
+      show(session);
       input.value='';if(!send.hidden)input.focus();
     });
   };
   notes.onsubmit=event=>{
-    event.preventDefault();if(!current)return;
-    void task(event.submitter,async()=>show((await api({operation:'notes',id:current.id,...Object.fromEntries(new FormData(notes))})).session));
+    event.preventDefault();
+    const id=current?.id;
+    if(!id)return;
+    void task(event.submitter,async epoch=>{
+      const {session}=await api({operation:'notes',id,...Object.fromEntries(new FormData(notes))});
+      if(epoch===generation&&current?.id===id)show(session);
+    });
   };
   q('[data-open-test]').onclick=event=>{
-    if(history.value)void task(event.currentTarget,async()=>show((await api({operation:'session',id:history.value})).session));
+    const id=history.value;
+    if(id)void task(event.currentTarget,async epoch=>{
+      const {session}=await api({operation:'session',id});
+      if(epoch===generation){send.reset();show(session);}
+    });
   };
   q('[data-close]').onclick=()=>dialog.close();
   async function open(){
