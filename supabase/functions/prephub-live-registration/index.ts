@@ -28,14 +28,18 @@ async function publicRegistration(req:Request,body:any) {
   const first=clean(body.firstName,81),email=clean(body.email,255).toLowerCase();
   if(!first||first.length>80||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return send({error:"Enter your first name and a valid email address."},400);
+  const rawPhone=clean(body.phone,31);
+  const phone=rawPhone.replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");
+  if(rawPhone.length>30||!/^[+0-9(). -]+$/.test(rawPhone)||!/^[2-9]\d{2}[2-9]\d{6}$/.test(phone))
+    return send({error:"Enter a valid 10-digit phone number."},400);
   const room=await liveRoom();
   if(!room)return send({error:"The live room is not ready yet. Please try again."},503);
   const ip=(req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")?.split(",").at(-1)||"unknown").trim();
   const hashed=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key+"|"+ip));
   const visitor=Array.from(new Uint8Array(hashed),byte=>byte.toString(16).padStart(2,"0")).join("");
-  const registration=check(await db.rpc("reserve_public_prephub_live",{
+  const registration=check(await db.rpc("reserve_public_prephub_live_with_phone",{
     p_webinar:room.id,p_event:new Date(event).toISOString(),p_email:email,p_first:first,p_question:clean(body.question,500),
-    p_instagram:body.source==="instagram",p_visitor:visitor
+    p_instagram:body.source==="instagram",p_visitor:visitor,p_phone:"+1"+phone
   }));
   if(registration.error==="registration_limit")return send({error:"Too many registrations. Please try again later."},429);
   if(registration.error)return send({error:"That registration could not be saved."},400);

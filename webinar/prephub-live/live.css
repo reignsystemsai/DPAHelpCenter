@@ -7,3 +7,57 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
   #register-live,#register-live>div,.registration header{padding-left:24px!important;padding-right:24px!important}
   #register-live>div{padding-left:0!important;padding-right:0!important;grid-template-columns:1fr!important}
 }
+
+.public-webinar {
+  --brand-red: #D22630;
+}
+.public-webinar a {
+  color: var(--brand-red);
+}
+.public-webinar input:not([type="checkbox"]),
+.public-webinar textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+}
+.public-webinar-phone {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+.public-webinar-phone input {
+  font: 16px Inter, Arial, sans-serif;
+  color: #081F5C;
+  padding: 12px 14px;
+  border: 1px solid #C3CEE6;
+  border-radius: 4px;
+}
+@media (max-width: 520px) {
+  .public-webinar > div > div:first-child,
+  .public-webinar #register-live {
+    padding: 26px 20px !important;
+  }
+  .public-webinar h1 {
+    font-size: clamp(30px, 9vw, 40px) !important;
+    overflow-wrap: anywhere;
+  }
+  .public-webinar #register-live {
+    gap: 16px !important;
+  }
+  .public-webinar #register-live [type="submit"] {
+    min-height: 50px;
+  }
+  .public-webinar #register-live a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .public-webinar #register-live button + div {
+    flex-wrap: wrap;
+    column-gap: 12px !important;
+    row-gap: 0 !important;
+  }
+}

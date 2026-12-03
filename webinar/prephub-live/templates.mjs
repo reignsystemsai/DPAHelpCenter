@@ -34,13 +34,21 @@ export function renderLivePiece(key,input) {
     highlight:link(highlight("17928578454446765"),"PREPHUB highlight")
   };
   let html=piece.html;
-  if(input.publicRegistration&&key==="register")
-    html=html.replace("You’re signed in from your email link, so we already have your details. Confirm and you’re in.",
-      "New to PREPHUB? Join me for a free walkthrough and bring your questions about getting ready to buy your first home. Enter your name and email to reserve your spot.");
+  if(input.publicRegistration&&key==="register") {
+    html=html.replace('id="register-live"', 'id="register-live" class="public-webinar-form"')
+      .replace('font-style: italic; font-weight: 600; color: #FF6B76','font-style: italic; font-weight: 600; color: #FFFFFF')
+      .replace('name="first_name"', 'name="first_name" maxlength="80" autocomplete="given-name"')
+      .replace('name="email"', 'name="email" maxlength="254" autocomplete="email"')
+      .replace('<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em">YOUR #1 QUESTION',
+        '<label class="public-webinar-phone">PHONE NUMBER<input type="tel" name="phone" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="(555) 123-4567" required></label><label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em">YOUR #1 QUESTION')
+      .replace('You’re signed in from your email link, so we already have your details. Confirm and you’re in.',
+        'New to PREPHUB? Join me for a free walkthrough and bring your questions about getting ready to buy your first home.');
+  }
   if(input.publicRegistration&&key==="confirmation")
-    html=html.replace("Log in to PREPHUB and look at your next step, so we can talk about it.",
-      "Bring a question about getting ready to buy your first home.")
-      .replace("I’ll remind you the day before and one hour before.","Save your join link or add the webinar to your calendar.");
+    html=html.replace('color: #FF6B76','color: #FFFFFF')
+      .replace('Log in to PREPHUB and look at your next step, so we can talk about it.',
+        'Bring a question about getting ready to buy your first home.')
+      .replace('I’ll remind you the day before and one hour before.','Save your join link or add the webinar to your calendar.');
   const content = render(html).replace(/\{\{(\w+)\}\}/g,(_,name)=>markup[name]??escape(name==="reel"?REEL_02:input[name]??""))
     .replaceAll("[First name]",escape(input.first||"there"));
   const preheader=piece.preheader?render(piece.preheader):"";
