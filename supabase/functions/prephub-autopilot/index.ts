@@ -261,7 +261,10 @@ async function dispatchCall(job:any,lead:any,state:any) {
   const script={...saved.content,recording_requested:true};
   const jobZone=callZone(recipient.state,recipient.zip);
   const zones=jobZone==="Florida/Conservative"?["America/New_York","America/Chicago"]:[jobZone];
-  const configPayload={script_id:saved.id,script_version:saved.version,call_mode:"prephub_followup",caller_settings:ready.settings};
+  const callerSettings=instagramWelcome
+    ? {...ready.settings,settings:{...ready.settings.settings,script_delivery:"verbatim"}}
+    : ready.settings;
+  const configPayload={script_id:saved.id,script_version:saved.version,call_mode:"prephub_followup",caller_settings:callerSettings};
   // Recheck the holiday and local window immediately before reserving the provider action.
   if(callGuard(recipient,attempts.map(a=>a.executed_at),Date.now(),job.alternate)){await deferCall(job,"Calling window or cadence changed");return;}
   const reservation=check(await db.rpc("prephub_autopilot_reserve_call",{p_job:job.id,p_phone:phone,p_payload:configPayload,p_zones:zones}));
@@ -283,7 +286,7 @@ async function dispatchCall(job:any,lead:any,state:any) {
       method:"POST",headers:{"Content-Type":"application/json","x-helux-key":Deno.env.get("HELUX_API_KEY")!},signal:AbortSignal.timeout(25000),
       body:JSON.stringify({action_id:job.id,lead_id:lead.lead_id,first_name:lead.first_name,phone,state:recipient.state,
         owner_authorized:true,permission_verified:true,authorization_source:"approved_prephub_autopilot",requested_by:reservation.owner,
-        call_mode:"prephub_followup",caller_settings:ready.settings,callback_url:CALL_RESULT,
+        call_mode:"prephub_followup",caller_settings:callerSettings,callback_url:CALL_RESULT,
         preparation_context:{intake:{state:recipient.state,zip:lead.zip},timezone:zones.length===1?zones[0]:"America/New_York"},
         script_sources:[{id:saved.id,version:saved.version,script_number:saved.script_number}],script
       })
