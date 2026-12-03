@@ -1,11 +1,12 @@
 import {renderLivePiece,liveCalendar} from "./templates.mjs";
-import {nextPrepHubWebinar,webinarLabel} from "../../manager/prephub-webinar-schedule.mjs";
+import {nextPrepHubWebinar} from "../../manager/prephub-webinar-schedule.mjs";
 
 const pane = document.querySelector("#live-registration");
 const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
 const preview = new URLSearchParams(location.search).get("preview")==="1";
 const service = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-live-registration";
 const event=nextPrepHubWebinar();
+const source=new URLSearchParams(location.search).get("utm_source")==="instagram"?"instagram":"website";
 
 async function request(action, extra = {}) {
   const response=await fetch(service,{
@@ -32,7 +33,7 @@ function renderRegistration(details) {
     const fields=Object.fromEntries(new FormData(form));
     try {
       const confirmation=preview ? {...details,join:"",...calendar}
-        : await request("register",{firstName:fields.first_name,email:fields.email,question:fields.question,smsConsent:fields.sms_consent==="on"});
+        : await request(invite?"register":"public_register",{firstName:fields.first_name,email:fields.email,question:fields.question,smsConsent:fields.sms_consent==="on",event:details.event,source});
       pane.innerHTML=renderLivePiece("confirmation",{...details,...calendar,...confirmation}).html;
     } catch(error) {
       status.textContent=error.message;
@@ -43,7 +44,4 @@ function renderRegistration(details) {
 
 if(preview) renderRegistration({event,first:"Jordan",email:"jordan@example.invalid",phone:"(555) 010-2020"});
 else if(invite) request("details").then(renderRegistration).catch(error=>{pane.querySelector("p").textContent=error.message;});
-else {
-  pane.innerHTML="<p><strong>PREPHUB Live with Doug</strong><br></p><p>Open your personal invitation to reserve a place.</p>";
-  pane.querySelector("strong").after(document.createTextNode(" · "+webinarLabel(event)));
-}
+else request("public_details").then(renderRegistration).catch(error=>{pane.querySelector("p").textContent=error.message;});

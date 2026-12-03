@@ -33,7 +33,15 @@ export function renderLivePiece(key,input) {
     follow:link(INSTAGRAM,"Follow me on Instagram"),
     highlight:link(highlight("17928578454446765"),"PREPHUB highlight")
   };
-  const content = render(piece.html).replace(/\{\{(\w+)\}\}/g,(_,name)=>markup[name]??escape(name==="reel"?REEL_02:input[name]??""))
+  let html=piece.html;
+  if(input.publicRegistration&&key==="register")
+    html=html.replace("You’re signed in from your email link, so we already have your details. Confirm and you’re in.",
+      "New to PREPHUB? Join me for a free walkthrough and bring your questions about getting ready to buy your first home. Enter your name and email to reserve your spot.");
+  if(input.publicRegistration&&key==="confirmation")
+    html=html.replace("Log in to PREPHUB and look at your next step, so we can talk about it.",
+      "Bring a question about getting ready to buy your first home.")
+      .replace("I’ll remind you the day before and one hour before.","Save your join link or add the webinar to your calendar.");
+  const content = render(html).replace(/\{\{(\w+)\}\}/g,(_,name)=>markup[name]??escape(name==="reel"?REEL_02:input[name]??""))
     .replaceAll("[First name]",escape(input.first||"there"));
   const preheader=piece.preheader?render(piece.preheader):"";
   return {
