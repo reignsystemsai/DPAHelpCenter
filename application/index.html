@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://fklchtsxahepzfzgcqdp.supabase.co; style-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Application | DPA Help Center</title>
+<link rel="stylesheet" href="/application/application.css">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js" integrity="sha384-qafw21c/iciq0VXsi9FzkfoQv5I/V0iqE4lSNcKXPnW9/UTJLnv5CcN4FHxVLnKg" crossorigin="anonymous"></script>
+<script defer src="/application/application.js"></script>
+</head>
+<body>
+<header><div class="wrap"><strong>DPA HELP <span>CENTER</span></strong><a href="/prephub/">My PREPHUB</a></div></header>
+<main class="wrap">
+  <section class="panel" id="intro">
+    <p class="kicker">PREPHUB</p>
+    <h1>Begin Your Application</h1>
+    <p id="opening">Checking your PREPHUB session…</p>
+    <a id="sign-in" href="/prephub/" hidden>Sign in to PREPHUB</a>
+  </section>
+  <div class="layout" id="workspace" hidden>
+    <nav class="panel" id="steps" aria-label="Application steps"></nav>
+    <form class="panel" id="editor" autocomplete="off">
+      <p class="kicker" id="progress"></p>
+      <h1 id="step-title" tabindex="-1"></h1>
+      <div id="fields"></div>
+      <div class="actions">
+        <button type="button" id="back">Back</button>
+        <button type="submit" id="next" class="primary">Save and continue</button>
+        <button type="button" id="save">Save and exit</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</main>
+</body>
+</html>

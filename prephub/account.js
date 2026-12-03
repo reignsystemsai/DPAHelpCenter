@@ -3,6 +3,7 @@
 const root=document.getElementById('homebuyer-credit-staging'),q=s=>root.querySelector(s),client=window.PrepHubAccount;
 const taxesScript=document.createElement('script');taxesScript.src='/prephub/taxes.js?v=20261105-tax-heading';const taxesReady=new Promise((resolve,reject)=>{taxesScript.onload=resolve;taxesScript.onerror=()=>reject(Error('Taxes could not load. Refresh to retry.'));});document.head.append(taxesScript);
 const params=new URLSearchParams(location.search),mapping={credit:'credit',dti:'income',job:'employment',taxes:'taxes'},paths={credit:'credit',dti:'income',employment:'employment',taxes:'taxes'};
+const applicationReturn=params.get('return_to')==='application';
 const requested=params.get('view')||paths[location.pathname.split('/').filter(Boolean)[0]]||null;
 const showView=window.PrepHubView.show;
 window.PrepHubView.show=function(view){showView(view);if(q('[data-panel="'+view+'"]')?.hidden===false){const url=new URL(location.href);url.searchParams.set('view',view);history.replaceState(null,'',url);}};
@@ -17,7 +18,7 @@ window.PrepHubRequireAccount=view=>{if(view==='overview'||connected)return true;
 q('#prep-account-login').addEventListener('click',()=>login());
 q('#prep-login-close').addEventListener('click',()=>q('#prep-login-dialog').close());
 function lock(signedOut=false){
- connected=false;document.body.classList.add('prep-locked');
+ connected=false;q('#prep-application-entry')?.setAttribute('hidden','');document.body.classList.add('prep-locked');
  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
  q('#prep-account-name').textContent='My PREPHUB';q('#prep-account-logout').hidden=true;q('#prep-account-login').hidden=false;
  q('#prep-auth-title').textContent=signedOut?'Thank you for preparing with us.':'Your personal PREPHUB';
@@ -41,8 +42,8 @@ window.addEventListener('pagehide',()=>document.body.classList.add('prep-locked'
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 q('#prep-login-form').addEventListener('submit',async event=>{
  event.preventDefault();const button=event.submitter,status=q('#prep-login-status');button.disabled=true;status.textContent='Sending your secure login link…';
- try{const email=q('#prep-login-email').value.trim().toLowerCase();const lead=params.get('lead')||localStorage.getItem('dpa_prephub_lead_id')||'';
- const response=await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-intake',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk',Authorization:'Bearer sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk'},body:JSON.stringify({action:'send_login',email,lead_id:lead})});
+ try{const email=q('#prep-login-email').value.trim().toLowerCase();const lead=params.get('lead')||(!applicationReturn&&localStorage.getItem('dpa_prephub_lead_id'))||'';
+ const response=await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-intake',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk',Authorization:'Bearer sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk'},body:JSON.stringify({action:'send_login',email,lead_id:lead,application_return:applicationReturn})});
  const body=await response.json();if(!response.ok)throw new Error(body.error||'We could not send your login link. Please try again.');
  localStorage.setItem('dpa_prephub_email',email);localStorage.setItem('dpa_prephub_next_view',desired);status.textContent='Check your email for your secure PREPHUB login link.';
  }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
@@ -51,10 +52,19 @@ function make(tag,text,className){const el=document.createElement(tag);el.textCo
 async function refresh(){
  const {data,error}=await client.auth.getSession();if(error)throw error;connected=!!data.session;
  q('#prep-account-login').hidden=connected;q('#prep-account-logout').hidden=!connected;
- if(!connected){lock(params.has('signed_out'));return;}
- let query=client.from('prephub_leads').select('id,lead_id,first_name,credit_score,household_income,employment_history,tax_return_history,current_readiness_score,assessment').eq('user_id',data.session.user.id);const target=params.get('lead')||localStorage.getItem('dpa_prephub_lead_id');if(target)query=query.eq('lead_id',target);const result=await query.order('created_at',{ascending:false}).limit(1).maybeSingle();
+ if(!connected){lock(params.has('signed_out'));if(applicationReturn)login();return;}
+ let query=client.from('prephub_leads').select('id,lead_id,first_name,credit_score,household_income,employment_history,tax_return_history,current_readiness_score,assessment,nurture_track').eq('user_id',data.session.user.id);const target=params.get('lead')||localStorage.getItem('dpa_prephub_lead_id');if(target)query=query.eq('lead_id',target);const result=await query.order('created_at',{ascending:false}).limit(1).maybeSingle();
  if(result.error)throw result.error;if(!result.data)throw new Error('Your account is connected, but no saved preparation profile was found. Call 1-833-302-8953 for help.');
- const profile=result.data;q('#prep-account-name').textContent=profile.first_name?profile.first_name+'’s PREPHUB':'My PREPHUB';q('#prep-account-status').textContent='Account connected · Save your work as you prepare.';
+ const profile=result.data;
+ const application = new URL('/application/',location.origin);
+ application.searchParams.set('lead',profile.lead_id);
+ if(applicationReturn&&profile.nurture_track==='dpa'){
+   location.replace(application.href);
+   return;
+ }
+ const entry=q('#prep-application-entry');
+ if(entry){entry.hidden=profile.nurture_track!=='dpa';entry.href=application.href;}
+ q('#prep-account-name').textContent=profile.first_name?profile.first_name+'’s PREPHUB':'My PREPHUB';q('#prep-account-status').textContent='Account connected · Save your work as you prepare.';
  window.PrepHubReadinessBaseline=window.PrepHubPreparation.baseline(profile);window.PrepHubIntakeCredit=profile.credit_score;
  window.dispatchEvent(new Event('prephub-assessment-loaded'));
 

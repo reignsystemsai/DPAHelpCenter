@@ -1,5 +1,5 @@
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
-import { templates, templateKey, nurtureLeadContext, renderNurtureEmail } from "./nurture-templates.mjs?v=4";
+import { templates, templateKey, nurtureLeadContext, renderNurtureEmail } from "./nurture-templates.mjs?v=5";
 
 const controls = document.querySelector("#prephubAutopilot");
 const map = document.querySelector("#prephubNurtureMap");

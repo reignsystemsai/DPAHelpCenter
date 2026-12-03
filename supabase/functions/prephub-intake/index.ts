@@ -410,6 +410,9 @@ Deno.serve(async (req: Request) => {
         lead: loginLead.lead_id,
         score: String(loginLead.current_readiness_score || 0),
       });
+      if (!callerWelcome && payload.application_return === true && loginLead.nurture_track === "dpa") {
+        loginParams.set("return_to", "application");
+      }
       const loginFocusAreas = Array.isArray(loginLead.focus_areas) ? loginLead.focus_areas : [];
       for (const key of loginFocusAreas) {
         if (["credit", "dti", "job", "taxes"].includes(key)) loginParams.set(key, "1");
