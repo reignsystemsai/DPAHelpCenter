@@ -145,7 +145,7 @@
       fill(history,result.sessions.map(s=>[s.id,timestamp(s.created_at)+' · '+s.label+' · '+s.verdict]));
       if(current)remember(current);
       fill(start.elements.script_id,result.scripts.map(s=>[s.id,'#'+s.script_number+' · '+s.title+' (v'+s.version+')']));
-      const preferred=result.scripts.find(s=>s.script_number===40);
+      const preferred=result.scripts.find(s=>s.script_number===63)||result.scripts.find(s=>s.script_number===40);
       if(preferred)start.elements.script_id.value=preferred.id;
       fill(start.elements.lead_id,result.leads.map(l=>[l.lead_id,l.first_name+' · '+l.lead_id]));
       status.textContent='';
