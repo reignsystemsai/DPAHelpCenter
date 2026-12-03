@@ -89,6 +89,7 @@ async function sweep() {
 }
 
 Deno.serve(async (req:Request)=>{
+  const receivedAt=Date.now();
   const request=crypto.randomUUID();
   const worker=new URL(req.url).searchParams.get("worker")==="1";
   try {
@@ -107,7 +108,7 @@ Deno.serve(async (req:Request)=>{
     const raw=await req.text();
     if (raw.length>8192) return await fail(request,400,"payload_too_large","JSON must be 8 KB or smaller.");
     let lead;
-    try { lead=normalizeManyChat(JSON.parse(raw)); }
+    try { lead=normalizeManyChat(JSON.parse(raw),receivedAt); }
     catch (error) {
       return await fail(request,400,"invalid_payload",error instanceof SyntaxError ? "Send valid JSON." : (error as Error).message);
     }
