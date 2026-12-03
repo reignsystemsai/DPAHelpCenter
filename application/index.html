@@ -7,26 +7,39 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://fklchtsxahepzfzgcqdp.supabase.co; style-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Application | DPA Help Center</title>
-<link rel="stylesheet" href="/application/application.css">
+<link rel="stylesheet" href="/application/application.css?v=2">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js" integrity="sha384-qafw21c/iciq0VXsi9FzkfoQv5I/V0iqE4lSNcKXPnW9/UTJLnv5CcN4FHxVLnKg" crossorigin="anonymous"></script>
-<script defer src="/application/application.js?v=2"></script>
+<script defer src="/application/application.js?v=3"></script>
 </head>
 <body>
 <header><div class="wrap"><strong>DPA HELP <span>CENTER</span></strong><a href="/">DPA Help Center home</a></div></header>
 <main class="wrap">
   <section class="panel" id="intro">
-    <p class="kicker">PREPHUB</p>
-    <h1>Begin Your Application</h1>
-    <p id="opening">Checking your PREPHUB session…</p>
-    <form id="application-sign-in" hidden>
-      <label class="field">Email address <input id="application-email" type="email" autocomplete="email" required></label>
-      <button class="primary" type="submit">Email me a sign-in code</button>
+    <div id="application-offer">
+      <h1>Get up to $35,000</h1>
+      <p class="assistance">Florida up to $35,000 and Georgia up to $12,500 toward your down payment / closing costs.</p>
+      <p class="qualification">For those who qualify. Program rules apply.</p>
+    </div>
+    <p id="opening">Start your DPA Help Center application below.</p>
+    <form id="application-start" method="post">
+      <div class="row">
+        <label class="field">First name <input name="firstName" autocomplete="given-name" maxlength="100" required></label>
+        <label class="field">Last name <input name="lastName" autocomplete="family-name" maxlength="100" required></label>
+        <label class="field">Email address <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        <label class="field">Phone number <input name="phone" type="tel" autocomplete="tel" maxlength="25" required></label>
+        <label class="field">State <select name="state" autocomplete="address-level1" required>
+          <option value="">Choose a state</option><option value="FL">Florida</option><option value="GA">Georgia</option>
+        </select></label>
+      </div>
+      <button class="primary" type="submit">Start my application</button>
     </form>
-    <form id="application-verify" hidden>
-      <label class="field">Sign-in code <input id="application-code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]+" required></label>
-      <button class="primary" type="submit">Open my application</button>
-      <button id="application-change-email" type="button">Change email or resend code</button>
-    </form>
+    <details id="application-resume">
+      <summary>Already started? Resume my application</summary>
+      <form method="post">
+        <label class="field">Email address <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        <button type="submit">Email my secure link</button>
+      </form>
+    </details>
     <p id="application-login-status" role="status"></p>
   </section>
   <div class="layout" id="workspace" hidden>

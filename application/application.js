@@ -238,7 +238,7 @@
   async function request(action,body = {}) {
     const response = await fetch(apiUrl+'/functions/v1/prephub-application',{
       method:'POST',credentials:'omit',cache:'no-store',
-      headers:{'Content-Type':'application/json',apikey:publishableKey,Authorization:'Bearer '+token},
+      headers:{'Content-Type':'application/json',apikey:publishableKey,...(token?{Authorization:'Bearer '+token}:{})},
       body:JSON.stringify({action,...body,...(coBorrowerOnly?{coBorrowerToken}: {})}),
     });
     const result = await response.json();
@@ -271,6 +271,7 @@
     draft = null;
     el('workspace').hidden = true;
     el('intro').hidden = false;
+    startForm.hidden=true;resume.hidden=true;el('application-offer').hidden=true;
     el('opening').textContent = coBorrowerOnly ? 'Your co-borrower information has been submitted. No credit report was pulled.' : 'Your application has been submitted. Your information is ready for review. No credit report was pulled.';
   }
   async function persist(target, exit = false, submit = false, redraw = true) {
@@ -307,11 +308,52 @@
     if(event==='TOKEN_REFRESHED') token=session?.access_token;
     if(event==='SIGNED_OUT') location.reload();
   });
+  const startForm = el('application-start');
+  const resume = el('application-resume');
+  const loginStatus = el('application-login-status');
+  const ref = params.get('lead') || '';
+  async function emailApplicationLink(event, action) {
+    event.preventDefault();
+    const submit = event.submitter;
+    submit.disabled = true;
+    loginStatus.textContent = 'Requesting your secure link…';
+    try {
+      const fields = Object.fromEntries(new FormData(event.currentTarget));
+      await request(action,fields);
+      loginStatus.textContent = action === 'start_intake'
+        ? 'Check your email for a secure link to continue your application. You can use this page to request a new link anytime.'
+        : 'If there is an application for this email, check your inbox for a secure resume link.';
+    } catch (error) {loginStatus.textContent=error.message;}
+    finally {submit.disabled=false;}
+  }
+  startForm.addEventListener('submit',event=>emailApplicationLink(event,'start_intake'));
+  resume.querySelector('form').addEventListener('submit',event=>emailApplicationLink(event,'resume_link'));
+
   (async()=>{
-    const {data} = await client.auth.getSession();
-    const ref = new URLSearchParams(location.search).get('lead') || '';
-    if (!data.session) {
+    const link = new URLSearchParams(location.hash.slice(1));
+    const emailToken = link.get('application_token');
+    let session;
+    let selectedLead;
+    if (emailToken && !coBorrowerOnly) {
+      history.replaceState(null,'',location.pathname+location.search);
+      el('opening').textContent = 'Opening your secure application…';
+      startForm.hidden = true;
+      resume.hidden = true;
+      const verified = await client.auth.verifyOtp({token_hash:emailToken,type:'email'});
+      if (verified.error || !verified.data.session) throw Error('This link could not be opened. Request a new secure link below.');
+      session=verified.data.session;
+      token=session.access_token;
+      const claimed=await request('redeem_start',{startId:link.get('request')});
+      selectedLead=claimed.leadId;
+    } else {
+      const {data} = await client.auth.getSession();
+      session=data.session;
+    }
+    if (!session) {
       if (coBorrowerOnly) {
+        startForm.hidden=true;
+        resume.hidden=true;
+        el('application-offer').hidden=true;
         el('opening').textContent = 'Enter the email address your co-borrower used to invite you.';
         const form=document.createElement('form');
         const input=document.createElement('input');
@@ -329,62 +371,11 @@
             note.textContent=error?'Could not send a sign-in link. Try again.':'Check your email for your secure sign-in link.';
           } catch {note.textContent='Could not send a sign-in link. Try again.';} finally {submit.disabled=false;}
         });
-        return;
       }
-      el('opening').textContent = 'Enter the email from your DPA Help Center readiness assessment to start or resume your application.';
-      const signIn = el('application-sign-in');
-      const verify = el('application-verify');
-      const note = el('application-login-status');
-      const emailInput = el('application-email');
-      const codeInput = el('application-code');
-      let email;
-      signIn.hidden = false;
-      signIn.addEventListener('submit',async event=>{
-        event.preventDefault();
-        const button=event.submitter;
-        button.disabled=true;
-        note.textContent='Requesting your sign-in code…';
-        try {
-          email=emailInput.value.trim().toLowerCase();
-          const response=await fetch(apiUrl+'/functions/v1/prephub-intake',{
-            method:'POST',credentials:'omit',
-            headers:{'Content-Type':'application/json',apikey:publishableKey},
-            body:JSON.stringify({action:'send_application_login',email,lead_id:ref})
-          });
-          if(!response.ok) {
-            const result=await response.json();
-            throw Error(result.error||'Could not send a code. Try again.');
-          }
-          signIn.hidden=true;
-          verify.hidden=false;
-          codeInput.focus();
-          note.textContent='If this email has a DPA application, we sent a sign-in code. Check your inbox and spam folder.';
-        } catch(error) {note.textContent=error.message;}
-        finally {button.disabled=false;}
-      });
-      verify.addEventListener('submit',async event=>{
-        event.preventDefault();
-        const button=event.submitter;
-        button.disabled=true;
-        try {
-          const {error}=await client.auth.verifyOtp({email,token:codeInput.value.trim(),type:'email'});
-          if(error) throw error;
-          location.reload();
-        } catch {
-          note.textContent='That code could not be verified. Try again or request a new code.';
-        } finally {button.disabled=false;}
-      });
-      el('application-change-email').addEventListener('click',()=>{
-        verify.hidden=true;
-        verify.reset();
-        signIn.hidden=false;
-        emailInput.focus();
-        note.textContent='';
-      });
       return;
     }
-    token=data.session.access_token;
-    const result=await request('load',{leadReference:ref});
+    token=session.access_token;
+    const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference:ref});
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
     if (!lender) skippedSteps.add(10);
     consent=result.consented;
@@ -394,5 +385,9 @@
     el('intro').hidden=true;
     el('workspace').hidden=false;
     render();
-  })().catch(error=>{el('opening').textContent=error.message;});
+  })().catch(error=>{
+    el('opening').textContent=error.message==='No application is linked to this account yet.'&&!coBorrowerOnly
+      ? 'Start your DPA Help Center application below.' : error.message;
+    if(!coBorrowerOnly){startForm.hidden=false;resume.hidden=false;}
+  });
 })();

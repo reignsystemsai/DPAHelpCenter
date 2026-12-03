@@ -84,6 +84,66 @@ function maskedCopy(payload: any) {
 }
 
 const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+async function sendApplicationLink(body: Record<string, unknown>, resume: boolean) {
+  const email = clean(body.email,254).toLowerCase();
+  if (!emailFormat.test(email)) throw new RequestError('Enter a valid email address.',400);
+  let details: Record<string,string> | null = null;
+  if (!resume) {
+    const firstName = clean(body.firstName,100);
+    const lastName = clean(body.lastName,100);
+    const phone = clean(body.phone,25).replace(/[^0-9]/g,'').replace(/^1(?=\d{10}$)/,'');
+    const state = clean(body.state,2).toUpperCase();
+    if (!firstName || !lastName || !/^[2-9]\d{2}[2-9]\d{6}$/.test(phone) || !['FL','GA'].includes(state)) {
+      throw new RequestError('Enter your name, a valid phone number, and Florida or Georgia.',400);
+    }
+    details = {firstName,lastName,phone:'+1'+phone,state};
+  }
+
+  if (resume) {
+    const existing = await db.from('prephub_leads').select('id').eq('email',email).limit(1).maybeSingle();
+    check(existing.error);
+    const pending = await db.from('prephub_application_starts').select('details').eq('email',email)
+      .not('details','is',null).gte('created_at',new Date(Date.now()-86_400_000).toISOString())
+      .order('created_at',{ascending:false}).limit(1).maybeSingle();
+    check(pending.error);
+    if (!existing.data && !pending.data) return;
+    details = pending.data?.details || null;
+  }
+
+  const cutoff = new Date(Date.now()-60_000).toISOString();
+  const recent = await db.from('prephub_application_starts').select('id').eq('email',email)
+    .gte('created_at',cutoff).limit(1).maybeSingle();
+  check(recent.error);
+  if (recent.data) return;
+
+  const apiKey = Deno.env.get('RESEND_API_KEY');
+  if (!apiKey) throw new RequestError('Secure email is temporarily unavailable.',503);
+  const pending = await db.from('prephub_application_starts').insert({email,details}).select('id').single();
+  check(pending.error);
+  try {
+    const {data,error}=await db.auth.admin.generateLink({type:'magiclink',email});
+    if (error || !data.properties?.hashed_token) throw Error('Could not generate an application link');
+    const link = new URL('https://www.dpahelpcenter.com/application/');
+    link.hash = new URLSearchParams({application_token:data.properties.hashed_token,request:pending.data.id}).toString();
+    const response = await fetch('https://api.resend.com/emails',{
+      method:'POST',signal:AbortSignal.timeout(8000),
+      headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json',
+        'Idempotency-Key':'dpa-application-access/'+pending.data.id},
+      body:JSON.stringify({
+        from:'DPA Help Center <ready@mail.dpahelpcenter.com>',to:[email],
+        subject:'Your secure DPA Help Center application link',
+        html:`<p>Use this one-time link to start or resume your DPA Help Center application.</p><p><a href="${link.href.replace(/&/g,'&amp;')}">Continue my application</a></p><p>If you did not request a link, you can ignore this email.</p>`,
+        text:'Start or resume your DPA Help Center application: '+link.href+'\n\nIf you did not request a link, you can ignore this email.'
+      })
+    });
+    if (!response.ok) throw Error('Could not send the application link');
+  } catch {
+    await db.from('prephub_application_starts').delete().eq('id',pending.data.id);
+    throw new RequestError('We could not send your secure link. Please try again.',503);
+  }
+}
+
 function revisionAndStep(body: any) {
   if (!Number.isSafeInteger(body.revision) || body.revision < 0) throw new RequestError('Invalid draft revision.',400);
   if (!Number.isInteger(body.step) || body.step < 0 || body.step > 11) throw new RequestError('Invalid application step.',400);
@@ -138,15 +198,27 @@ Deno.serve(async (req: Request) => {
     if (disclosuresUrl.protocol !== 'https:' || disclosuresUrl.username || disclosuresUrl.password) {
       throw new RequestError('Application disclosures are unavailable.',503);
     }
+    const raw = await req.text();
+    if (raw.length > 160000) throw new RequestError('Application data is too large.', 413);
+    let body: any;
+    try {body = JSON.parse(raw);} catch {throw new RequestError('Invalid request.', 400);}
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new RequestError('Invalid request.',400);
+    if (body.action === 'start_intake' || body.action === 'resume_link') {
+      await sendApplicationLink(body,body.action === 'resume_link');
+      return reply({ok:true});
+    }
     const token = req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
     if (!token) throw new RequestError('Sign in to continue.', 401);
     const {data: auth, error: authError} = await db.auth.getUser(token);
     if (authError || !auth.user) throw new RequestError('Sign in again to continue.', 401);
     const uid = auth.user.id;
-    const raw = await req.text();
-    if (raw.length > 160000) throw new RequestError('Application data is too large.', 413);
-    let body: any;
-    try {body = JSON.parse(raw);} catch {throw new RequestError('Invalid request.', 400);}
+    if (body.action === 'redeem_start') {
+      if (!uuid(body.startId)) throw new RequestError('Application link is invalid or expired.',404);
+      const redemption = await db.rpc('redeem_prephub_application_start',{p_start:body.startId,p_actor:uid});
+      if (redemption.error?.code === 'P0002') throw new RequestError('Application link is invalid or expired.',404);
+      check(redemption.error);
+      return reply({leadId:redemption.data});
+    }
     const configuredKey = Deno.env.get('PREPHUB_APPLICATION_ENCRYPTION_KEY');
     const storedKey = configuredKey ? null : await db.rpc('prephub_application_encryption_key');
     check(storedKey?.error);
@@ -226,7 +298,13 @@ Deno.serve(async (req: Request) => {
       return new Response(xml, {headers:{...headers,'Content-Type':'application/xml; charset=utf-8','Content-Disposition':'attachment; filename="mortgage-application.xml"'}});
     }
 
-    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price').eq('nurture_track','dpa');
+    const access = await db.from('prephub_application_access').select('lead_id').eq('user_id',uid).order('started_at',{ascending:false});
+    check(access.error);
+    const granted = access.data?.map(row=>row.lead_id).filter(uuid) || [];
+    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price');
+    leadQuery = granted.length
+      ? leadQuery.or('nurture_track.eq.dpa,id.in.('+granted.join(',')+')')
+      : leadQuery.eq('nurture_track','dpa');
     const verifiedEmail = auth.user.email_confirmed_at ? auth.user.email?.trim().toLowerCase() : '';
     if (verifiedEmail && body.action === 'load') {
       leadQuery = leadQuery.eq('email',verifiedEmail).or('user_id.is.null,user_id.eq.'+uid);
@@ -235,9 +313,10 @@ Deno.serve(async (req: Request) => {
     }
     if (uuid(body?.leadId)) leadQuery = leadQuery.eq('id',body.leadId);
     else if (clean(body?.leadReference, 100)) leadQuery = leadQuery.eq('lead_id',clean(body.leadReference, 100));
+    else if (granted.length) leadQuery = leadQuery.eq('id',granted[0]);
     const lead = await leadQuery.order('created_at',{ascending:false}).limit(1).maybeSingle();
     check(lead.error);
-    if (!lead.data) throw new RequestError('No DPA-ready assessment is linked to this account. Contact the DPA Help Center for help accessing your application.', 404);
+    if (!lead.data) throw new RequestError('No application is linked to this account yet.', 404);
     const record = lead.data;
     const operation = await db.from('lead_operations').select('archived_at,deleted_at').eq('lead_id',record.id).maybeSingle();
     check(operation.error);
