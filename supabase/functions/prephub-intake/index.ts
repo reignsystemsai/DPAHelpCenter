@@ -392,6 +392,13 @@ Deno.serve(async (req: Request) => {
 
       if (!loginLead) return json(callerWelcome ? { error: "Call recipient unavailable" } : { ok: true }, callerWelcome ? 404 : 200, origin);
       if (callerWelcome) {
+        const [{data: preferences,error: preferenceError},{data: operation,error: operationError}]=await Promise.all([
+          supabase.from("prephub_contact_preferences").select("email_paused").eq("lead_id",loginLead.id).maybeSingle(),
+          supabase.from("lead_operations").select("archived_at,deleted_at").eq("lead_id",loginLead.id).maybeSingle(),
+        ]);
+        if (preferenceError||operationError) return json({error:"Email preferences unavailable"},503,origin);
+        if (preferences?.email_paused||operation?.archived_at||operation?.deleted_at)
+          return json({error:"Email is paused or this lead is inactive"},403,origin);
         const prior = await supabase.from("lead_communications").select("provider_message_id").eq("lead_id", loginLead.id).eq("metadata->>daisy_call_action_id", payload.caller_action_id).eq("status", "sent").limit(1).maybeSingle();
         if (prior.error) return json({ error: "Email history unavailable" }, 503, origin);
         if (prior.data?.provider_message_id) return json({ ok: true, provider_accepted: true, duplicate: true }, 200, origin);
