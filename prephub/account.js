@@ -12,7 +12,18 @@ q('#prep-department').addEventListener('change',event=>window.PrepHubView.show(e
 let connected=false,desired=['overview','credit','income','employment','taxes','documents','savings'].includes(requested)?requested:null;
 const labels={credit:'Credit preparation',dti:'Income & DTI',job:'Employment history',taxes:'Taxes'};
 function score(value){const n=Math.max(0,Math.min(100,Number(value)||0));q('#prep-readiness-score').textContent=n+'%';q('#prep-readiness-copy').textContent=n===100?'Your assessment is ready for the next step. Continue preparing with your lender.':'Complete your remaining preparation areas and return to review your progress.';}
-function login(view){if(view)desired=view;q('#prep-login-dialog').showModal();q('#prep-login-email').focus();}
+const loginForm=q('#prep-login-form'),emailInput=q('#prep-login-email'),loginStatus=q('#prep-login-status');
+const inlineLogin=q('#prep-inline-login');
+if(inlineLogin)inlineLogin.append(loginForm,loginStatus);
+function login(view){
+ if(view)desired=view;
+ if(!inlineLogin){
+  const dialog=q('#prep-login-dialog');
+  if(!dialog.open)dialog.showModal();
+ }else inlineLogin.hidden=false;
+ if(!emailInput.value)emailInput.value=localStorage.getItem('dpa_prephub_email')||'';
+ emailInput.focus();
+}
 window.PrepHubSignIn=()=>login();
 window.PrepHubRequireAccount=view=>{if(view==='overview'||connected)return true;login(view);return false;};
 q('#prep-account-login').addEventListener('click',()=>login());
@@ -22,7 +33,11 @@ function lock(signedOut=false){
  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
  q('#prep-account-name').textContent='My PREPHUB';q('#prep-account-logout').hidden=true;q('#prep-account-login').hidden=false;
  q('#prep-auth-title').textContent=signedOut?'Thank you for preparing with us.':'Your personal PREPHUB';
- q('#prep-auth-copy').textContent=signedOut?'You’re signed out. Sign in with your secure email link to continue.':'Sign in with your secure email link to view your preparation plan.';
+ q('#prep-auth-copy').textContent=signedOut?'You’re signed out. Enter your email to return to your plan.':'Use the email from your homebuyer assessment.';
+ if(inlineLogin){
+  if(!emailInput.value)emailInput.value=localStorage.getItem('dpa_prephub_email')||'';
+  inlineLogin.hidden=false;
+ }
  window.PrepHubReadinessBaseline={};window.PrepHubReadinessScores={};window.PrepHubIntakeCredit=null;
 }
 window.PrepHubSignOut=async()=>{
@@ -36,17 +51,20 @@ window.PrepHubSignOut=async()=>{
 };
 q('#prep-account-logout').addEventListener('click',window.PrepHubSignOut);
 q('#prep-auth-retry').addEventListener('click',window.PrepHubSignOut);
-q('#prep-auth-signin').addEventListener('click',()=>login());
 client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')lock(true);});
 window.addEventListener('pagehide',()=>document.body.classList.add('prep-locked'));
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
-q('#prep-login-form').addEventListener('submit',async event=>{
- event.preventDefault();const button=event.submitter,status=q('#prep-login-status');button.disabled=true;status.textContent='Sending your secure login link…';
- try{const email=q('#prep-login-email').value.trim().toLowerCase();const lead=params.get('lead')||(!applicationReturn&&localStorage.getItem('dpa_prephub_lead_id'))||'';
+loginForm.addEventListener('submit',async event=>{
+ event.preventDefault();const button=event.submitter;button.disabled=true;loginStatus.textContent='Sending your sign-in link…';
+ try{const email=emailInput.value.trim().toLowerCase();
+ const rememberedEmail=(localStorage.getItem('dpa_prephub_email')||'').toLowerCase();
+ const lead=rememberedEmail===email?(params.get('lead')||(!applicationReturn&&localStorage.getItem('dpa_prephub_lead_id'))||''):'';
  const response=await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-intake',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk',Authorization:'Bearer sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk'},body:JSON.stringify({action:'send_login',email,lead_id:lead,application_return:applicationReturn})});
  const body=await response.json();if(!response.ok)throw new Error(body.error||'We could not send your login link. Please try again.');
- localStorage.setItem('dpa_prephub_email',email);localStorage.setItem('dpa_prephub_next_view',desired);status.textContent='Check your email for your secure PREPHUB login link.';
- }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+ if(rememberedEmail!==email)localStorage.removeItem('dpa_prephub_lead_id');
+ localStorage.setItem('dpa_prephub_email',email);localStorage.setItem('dpa_prephub_next_view',desired);
+ loginStatus.textContent='Check your email, then tap the sign-in button in the message.';
+ }catch(error){loginStatus.textContent=error.message;}finally{button.disabled=false;}
 });
 function make(tag,text,className){const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;return el;}
 async function refresh(){
@@ -82,7 +100,7 @@ async function init(){
  }
 
 }
-init().catch(async error=>{q('#prep-auth-copy').textContent=error.message;q('#prep-auth-title').textContent='We couldn’t open your preparation yet.';q('#prep-account-status').textContent=error.message;const current=await client.auth.getSession();if(!current.error){const signedIn=!!current.data?.session;q('#prep-account-login').hidden=signedIn;q('#prep-account-logout').hidden=!signedIn;}});
+init().catch(async error=>{q('#prep-auth-copy').textContent=error.message;q('#prep-auth-title').textContent='We couldn’t open your preparation yet.';q('#prep-account-status').textContent=error.message;if(inlineLogin)inlineLogin.hidden=false;const current=await client.auth.getSession();if(!current.error){const signedIn=!!current.data?.session;q('#prep-account-login').hidden=signedIn;q('#prep-account-logout').hidden=!signedIn;}});
 })();
 
 (()=>{const s=document.createElement('script');s.src='/prephub/page-presence.js?v=20261020-live-guide-1';document.head.appendChild(s);})();

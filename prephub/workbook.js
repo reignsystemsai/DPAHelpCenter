@@ -438,7 +438,31 @@ incomeUI=(()=>{
 employmentUI=window.PrepHubEmploymentFactory?.({edit(data){state.employment_history=data;dirty.add('employment_history');},save(){employmentUI?.validate();return save();},owner(){return session?.user?.id||null;}});
 renderAll();
 accountClient.auth.onAuthStateChange((event,next)=>{const previousOwner=session?.user?.id,nextOwner=next?.user?.id;if(previousOwner!==nextOwner){if(event==='SIGNED_OUT')clearDraft(previousOwner);state=emptyState();dirty.clear();editRevision++;profile=null;reports=[];autoReady=false;clearTimeout(saveTimer);renderAll();}session=next;syncSessionControls();if(next&&(event==='SIGNED_IN'||event==='INITIAL_SESSION'))setTimeout(()=>load().catch(error=>{q('#wb-account-status').textContent=error.message;setSaveStatus('Could not load saved preparation');}),0);});
-accountReady=(async()=>{if(localStorage.getItem('dpa_prephub_require_email')&&!emailReturn){await accountClient.auth.signOut({scope:'local'});}else if(emailReturn)localStorage.removeItem('dpa_prephub_require_email');const current=await accountClient.auth.getSession();session=current.data?.session||null;syncSessionControls();if(session){const lead=new URLSearchParams(location.search).get('lead')||localStorage.getItem('dpa_prephub_lead_id');if(lead){const claimed=await accountClient.rpc('claim_prephub_lead',{p_lead_id:lead});if(claimed.error)throw claimed.error;}}})();
+accountReady=(async()=>{
+ const current=await accountClient.auth.getSession();
+ if(current.error)throw current.error;
+ const existing=current.data?.session||null;
+ const intakeEmail=(localStorage.getItem('dpa_prephub_email')||'').trim().toLowerCase();
+ const sameBuyer=!!intakeEmail&&existing?.user?.email?.toLowerCase()===intakeEmail;
+ if(localStorage.getItem('dpa_prephub_require_email')&&!emailReturn&&existing&&!sameBuyer){
+  const result=await accountClient.auth.signOut({scope:'local'});
+  if(result.error)throw result.error;
+  session=null;
+ }else{
+  session=existing;
+ }
+ if(emailReturn||sameBuyer)localStorage.removeItem('dpa_prephub_require_email');
+ syncSessionControls();
+ if(session){
+  const lead=new URLSearchParams(location.search).get('lead')||localStorage.getItem('dpa_prephub_lead_id');
+  if(lead){
+   const claimed=await accountClient.rpc('claim_prephub_lead',{p_lead_id:lead});
+   if(claimed.error)throw claimed.error;
+   localStorage.setItem('dpa_prephub_lead_id',lead);
+  }
+  if(session.user.email)localStorage.setItem('dpa_prephub_email',session.user.email);
+ }
+})();
 window.PrepHubAccountReady=accountReady;
 accountReady.then(()=>{authSettled=true;syncSessionControls();if(session)load().catch(err=>{q('#wb-account-status').textContent=err.message;});}).catch(async()=>{const current=await accountClient.auth.getSession();session=current.data?.session||null;if(!current.error){authSettled=true;syncSessionControls();}setSaveStatus('Account could not finish loading · Refresh to retry');});
 
