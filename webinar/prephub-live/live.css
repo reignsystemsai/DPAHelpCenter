@@ -1,0 +1,9 @@
+body{margin:0;background:#eff5ff;color:#081f5c;font-family:Inter,Arial,sans-serif}
+a{color:#bd202a}
+.registration{max-width:640px;margin:clamp(0px,4vw,36px) auto;background:#fff;box-shadow:0 6px 24px #081f5c26}
+.registration>p{margin:0;padding:24px}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #2c64bf;outline-offset:3px}
+@media(max-width:520px){
+  #register-live,#register-live>div,.registration header{padding-left:24px!important;padding-right:24px!important}
+  #register-live>div{padding-left:0!important;padding-right:0!important;grid-template-columns:1fr!important}
+}

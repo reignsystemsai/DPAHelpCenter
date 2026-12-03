@@ -32,7 +32,7 @@ test("early, weekly, and monthly limits are applied independently", () => {
 });
 test("legacy lead gets a welcome-back, skips the early call sequence, and stops monthly calling", () => {
   const legacy={...lead,legacyAt:"2026-12-02T16:00:00Z"};
-  assert.deepEqual(plan(legacy,time("2026-12-02T16:00:00Z")).map(j=>j.key),["welcome-back"]);
+  assert.deepEqual(plan(legacy,time("2026-12-02T16:00:00Z")).filter(j=>!j.key.startsWith("webinar-live-")).map(j=>j.key),["welcome-back"]);
   assert.deepEqual(plan({...legacy,welcomeBackSentAt:legacy.legacyAt},time("2026-12-05T16:00:00Z")).filter(j=>j.channel==="call").map(j=>j.key),["legacy-call"]);
   const late=plan(legacy,time("2027-07-06T16:00:00Z"));
   assert.equal(late.some(j=>j.channel==="call"),false);
@@ -44,7 +44,7 @@ test("webinar watch adds a call and logging in replaces the new-lead sequence", 
   const actions=plan(watched,now).map(j=>j.key);
   assert.equal(actions.includes("watch-no-login"),true);
   assert.equal(actions.includes("day-2"),false);
-  const engaged=plan({...watched,stage:"engaged",lastActivity:"2026-12-02T15:45:00Z",score:75,section:"credit"},now);
+  const engaged=plan({...watched,stage:"engaged",lastActivity:"2026-12-02T15:45:00Z",score:75,section:"credit"},now).filter(j=>!j.key.startsWith("webinar-live-"));
   assert.deepEqual(engaged.map(j=>j.key),["engaged-initial","almost-ready"]);
   assert.equal(engaged[0].video,"credit");
 });
@@ -122,11 +122,13 @@ test("monthly reminders use Eastern time, target PrepHub and expire before the n
   const active={...lead,track:"prephub",stage:"engaged",lastActivity:"2026-12-20T12:00:00Z"};
   for(const [hours,key] of [[168,"7d"],[24,"1d"],[1,"1h"]]){
     const now=winter-hours*3600000;
-    assert.deepEqual(plan(active,now).filter(j=>j.key.startsWith("webinar-live-")).map(j=>[j.channel,j.key.split("-")[2]]),
-      [["email",key],["sms",key]]);
+    assert.deepEqual(plan(active,now).filter(j=>j.key.startsWith("webinar-live-")).map(j=>[j.channel,j.key.split("-").slice(2,key==="7d"?4:3).join("-")]),
+      key==="7d"?[["email","build-7d"]]:[["email",key],["sms",key]]);
     assert.equal(plan({...active,track:"dpa",stage:"ready"},now).some(j=>j.key.startsWith("webinar-live-")),false);
   }
-  assert.equal(plan(active,winter).some(j=>j.key.startsWith("webinar-live-")),false);
+  for(const days of [28,21,14,7])assert.ok(plan({...active,createdAt:"2026-11-01T00:00:00Z"},winter-days*86400000)
+    .some(job=>job.channel==="email"&&job.key.startsWith("webinar-live-build-"+days+"d-")));
+  assert.ok(plan(active,winter).some(j=>j.key.startsWith("webinar-live-start-")));
   const call=plan(active,Date.parse("2026-12-28T12:00:00Z")).find(j=>j.channel==="call");
   assert.match(call.callNote,/December 29, 2026 at 7:00 PM Eastern/);
 });

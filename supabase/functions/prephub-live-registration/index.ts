@@ -1,0 +1,87 @@
+import { createClient } from "npm:@supabase/supabase-js@2.112.3";
+import { MONTHLY_PHOTO, MONTHLY_SITE, readMonthlyInvite } from "../_shared/prephub-monthly-live.ts";
+import { signedOptOut } from "../_shared/webinar-email.ts";
+import { liveCalendar, renderLivePiece } from "../../../webinar/prephub-live/templates.mjs";
+
+const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const db=createClient(Deno.env.get("SUPABASE_URL")!,key,{auth:{persistSession:false}});
+const headers={"Access-Control-Allow-Origin":MONTHLY_SITE,"Access-Control-Allow-Methods":"GET,POST,OPTIONS",
+  "Access-Control-Allow-Headers":"content-type","Cache-Control":"no-store"};
+const send=(data:unknown,status=200)=>Response.json(data,{headers,status});
+const check=(result:any)=>{if(result.error)throw Error("PREPHUB Live storage unavailable");return result.data;};
+const clean=(input:unknown,length:number)=>typeof input==="string"?input.trim().slice(0,length):"";
+const route="/functions/v1/prephub-live-registration";
+
+Deno.serve(async req=>{
+  if(req.method==="OPTIONS")return new Response(null,{headers});
+  const url=new URL(req.url);
+  try {
+    const body=req.method==="POST"?await req.json():{};
+    if(req.method==="POST"&&body.action==="publish_photo"){
+      const secret=check(await db.rpc("prephub_autopilot_secret"));
+      if(!secret||req.headers.get("x-worker-secret")!==secret)return send({error:"Unauthorized"},401);
+      const photo=await fetch(MONTHLY_SITE+"/webinar/prephub-live/doug.jpg",{signal:AbortSignal.timeout(8000)});
+      if(!photo.ok||!photo.headers.get("content-type")?.includes("image/jpeg"))return send({error:"Published headshot unavailable"},503);
+      const image=await photo.arrayBuffer();
+      if(image.byteLength>204800)return send({error:"Headshot too large"},400);
+      check(await db.storage.from("prephub-live-brand").upload("doug.jpg",image,{contentType:"image/jpeg",upsert:true,cacheControl:"3600"}));
+      return send({ok:true,photo:MONTHLY_PHOTO});
+    }
+
+    const token=clean(req.method==="GET"?url.searchParams.get("invite"):body.invite,150);
+    const invite=await readMonthlyInvite(token,key);
+    if(!invite)return send({error:"This PREPHUB Live invitation is no longer available."},404);
+    if(req.method==="GET"&&url.searchParams.get("action")==="calendar"){
+      const {calendar}=liveCalendar(invite.event);
+      return new Response(decodeURIComponent(calendar.split(",")[1]),{headers:{...headers,
+        "Content-Type":"text/calendar; charset=utf-8","Content-Disposition":"attachment; filename=prephub-live.ics"}});
+    }
+    const lead=check(await db.from("prephub_autopilot_snapshot").select("id,first_name,email,phone,nurture_track,nurture_state,archived_at,deleted_at,purging_at")
+      .eq("id",invite.lead).maybeSingle());
+    if(!lead||lead.nurture_track!=="prephub"||lead.archived_at||lead.deleted_at||lead.purging_at)
+      return send({error:"This PREPHUB Live invitation is no longer available."},404);
+    if(body.action==="details")return send({first:lead.first_name,email:lead.email,phone:lead.phone,event:invite.event,photo:MONTHLY_PHOTO});
+    if(req.method!=="POST"||body.action!=="register")return send({error:"Invalid request."},400);
+    if(clean(body.email,254).toLowerCase()!==lead.email.toLowerCase())return send({error:"Use the email address on your invitation."},400);
+
+    const {intro_webinar}=check(await db.from("prephub_autopilot_settings").select("intro_webinar").single());
+    const room=check(await db.from("webinar_live_rooms").select("invite_key").eq("webinar_id",intro_webinar).maybeSingle());
+    if(!room?.invite_key)return send({error:"The live room is not ready yet. Please try again."},503);
+    const registration=check(await db.rpc("reserve_monthly_prephub_live",{p_webinar:intro_webinar,p_lead:lead.id,
+      p_event:new Date(invite.event).toISOString(),p_question:clean(body.question,500),p_sms:body.smsConsent===true&&!!lead.phone}));
+    if(!registration.duplicate&&body.smsConsent===true&&lead.phone&&invite.event>Date.now()) {
+      const cadence=check(await db.from("prephub_autopilot_leads").select("stage").eq("lead_id",lead.id).maybeSingle());
+      if(cadence) await db.from("prephub_autopilot_jobs").upsert({
+        lead_id:lead.id,step_key:"webinar-live-confirmed-"+new Date(invite.event).toISOString().slice(0,10)+"-sms",
+        stage:cadence.stage,channel:"sms",video_slot:"prephub_live",due_at:new Date().toISOString(),
+        expires_at:new Date(invite.event).toISOString()
+      },{onConflict:"lead_id,step_key",ignoreDuplicates:true});
+    }
+    const join=MONTHLY_SITE+"/webinar/live/?id="+encodeURIComponent(intro_webinar)+"#invite="+encodeURIComponent(room.invite_key);
+    const calendar=Deno.env.get("SUPABASE_URL")+route+"?action=calendar&invite="+encodeURIComponent(token);
+    const recorded=check(await db.from("lead_communications").select("id").eq("provider","resend")
+      .eq("template_key","prephub_live_confirmed").eq("metadata->>registration_id",registration.id).limit(1).maybeSingle());
+    let emailSent=!!recorded;
+    const resend=Deno.env.get("RESEND_API_KEY");
+    const publisher=check(await db.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single());
+    if(resend&&!emailSent) {
+      const unsubscribe=new URL(Deno.env.get("SUPABASE_URL")+"/functions/v1/webinar-public");
+      unsubscribe.search=new URLSearchParams({action:"unsubscribe",email:lead.email,sig:await signedOptOut(lead.email,key)}).toString();
+      const mail=renderLivePiece("confirmation",{event:invite.event,first:lead.first_name,state:lead.nurture_state,
+        join,calendar,unsubscribe:unsubscribe.href,photo:MONTHLY_PHOTO,address:publisher.mailing_address});
+      const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8000),
+        headers:{Authorization:"Bearer "+resend,"Content-Type":"application/json","Idempotency-Key":"monthly-live-confirmation/"+registration.id},
+        body:JSON.stringify({from:"DPA Help Center <ready@mail.dpahelpcenter.com>",to:[lead.email],subject:mail.subject,html:mail.html})});
+      if(response.ok) {
+        const delivered=await response.json();
+        await db.from("lead_communications").insert({lead_id:lead.id,provider:"resend",provider_message_id:delivered.id,
+          channel:"email",direction:"outbound",template_key:"prephub_live_confirmed",subject:mail.subject,status:"sent",
+          metadata:{registration_id:registration.id}});
+        emailSent=true;
+      }
+    }
+    return send({event:invite.event,first:lead.first_name,join,calendar,emailSent,photo:MONTHLY_PHOTO});
+  }catch{
+    return send({error:"We could not complete that request. Please try again."},503);
+  }
+});

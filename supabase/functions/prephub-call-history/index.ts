@@ -75,6 +75,10 @@ async function inboundDetails(providerId:string) {
   return json({ok:true,result:{
     ...twilio,transcript,provider_call_status:call?.status??null, outcome:call?.result?.final_outcome||call?.outcome||null,
     summary:call?.summary||call?.result?.call_summary||null,started_at:call?.started_at,completed_at:call?.completed_at,
+    doug_transfer_status:call?.result?.doug_transfer_status||null,
+    doug_transfer_answered_at:call?.result?.doug_transfer_answered_at||null,
+    daisy_dropped_at:call?.result?.daisy_dropped_at||null,
+    doug_transfer_seconds:call?.result?.doug_transfer_seconds??null,
     duration_seconds:twilio.duration_seconds??m?.duration_seconds??null,disconnect_reason:m?.disconnect_reason||null,
     recording_status:twilio.recording_count?"Twilio recording found":call?.result?.recording_url?"provider recording referenced":twilio.recording_count===0?"no Twilio recordings on this call leg":"no recording link reported"
   }});
