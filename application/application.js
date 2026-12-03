@@ -1,0 +1,354 @@
+(() => {
+  'use strict';
+  const apiUrl = 'https://fklchtsxahepzfzgcqdp.supabase.co';
+  const publishableKey = 'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk';
+  const el = id => document.getElementById(id);
+  if (!window.supabase) {
+    el('opening').textContent = 'The secure session could not load. Refresh to try again.';
+    return;
+  }
+  const client = window.supabase.createClient(apiUrl,publishableKey,{auth:{storageKey:'dpa-prephub-auth-v2'}});
+  const params = new URLSearchParams(location.search);
+  const coBorrowerToken = params.get('coBorrower');
+  const coBorrowerOnly = coBorrowerToken !== null;
+  const skippedSteps = new Set(coBorrowerOnly?[2,7]:[]);
+  let jointInvitation, jointSubmitted = false;
+  const steps = ['Privacy and electronic records','Borrower','Co-borrower','Address history','Employment and income','Assets and liabilities','Real estate owned','Loan and property','Declarations','Military service','Optional demographic information','Review and submit'];
+  const yesNo = ['Yes','No'];
+  const states = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
+  const occupancy = [['PrimaryResidence','Primary residence'],['SecondHome','Second home'],['Investment','Investment property']];
+  const address = [['street','Street address'],['unit','Unit'],['city','City'],['state','State',states],['postal','ZIP code']];
+  const contact = [['firstName','Legal first name'],['middleName','Middle name'],['lastName','Legal last name'],['suffix','Suffix'],['email','Email','email'],['phone','Phone','tel'],['birthDate','Date of birth','date'],['maritalStatus','Marital status',['Married','Separated','Unmarried']],['dependents','Number of dependents','integer']];
+  const questions = [
+    ['occupy','Will you occupy the property as your primary residence?'],['priorOwnership','Have you owned a property in the past three years?'],
+    ['sellerRelationship','Do you have a family or business relationship with the seller?'],['borrowedFunds','Are you borrowing any funds for this transaction that you have not disclosed?'],
+    ['otherMortgage','Are you applying for another mortgage before closing?'],['otherCredit','Are you applying for other credit before closing?'],
+    ['cleanEnergyLien','Will the property be subject to a priority clean-energy lien?'],['cosigned','Are you a co-signer or guarantor on debt not disclosed here?'],
+    ['judgments','Are there outstanding judgments against you?'],['delinquency','Are you delinquent or in default on a federal debt?'],
+    ['lawsuit','Are you in a lawsuit where you may have personal financial liability?'],['deedInLieu','Have you transferred title in lieu of foreclosure in the past seven years?'],
+    ['shortSale','Have you completed a short sale in the past seven years?'],['foreclosure','Has a property been foreclosed on in the past seven years?'],
+    ['bankruptcy','Have you declared bankruptcy in the past seven years?'],
+  ];
+  let token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, attested = false, busy = false;
+  const signIn = el('sign-in');
+  const fields = el('fields');
+  const editor = el('editor');
+  const status = el('status');
+
+  function node(tag,value,cls) {
+    const item = document.createElement(tag);
+    if (value) item.textContent = value;
+    if (cls) item.className = cls;
+    return item;
+  }
+  function button(label, action) {
+    const item = node('button',label);
+    item.type = 'button';
+    item.addEventListener('click',action);
+    return item;
+  }
+  function field(record,[key,label,type='text']) {
+    const wrapper = node('label',label,'field');
+    const input = document.createElement(Array.isArray(type) ? 'select' : 'input');
+    if (Array.isArray(type)) {
+      input.add(new Option('Choose…',''));
+      for (const entry of type) input.add(Array.isArray(entry) ? new Option(entry[1],entry[0]) : new Option(entry,entry));
+    } else {
+      input.type = ['money','integer'].includes(type) ? 'number' : type;
+      if (input.type === 'number') { input.min = '0'; input.step = type === 'integer' ? '1' : '0.01'; }
+      input.maxLength = type === 'password' ? 11 : 150;
+      if (type === 'password') input.inputMode = 'numeric';
+    }
+    input.value = record[key] ?? '';
+    input.addEventListener('input',()=>{record[key]=input.value;});
+    wrapper.append(input);
+    return wrapper;
+  }
+  function row(record,options) {
+    const container = node('div',null,'row');
+    options.forEach(option=>container.append(field(record,option)));
+    return container;
+  }
+  function checkbox(text,checked,toggle) {
+    const label = node('label',null,'check');
+    const input = document.createElement('input');
+    input.type = 'checkbox'; input.checked = checked;
+    input.addEventListener('change',()=>toggle(input.checked));
+    label.append(input,document.createTextNode(text));
+    return label;
+  }
+  function group(title) {
+    const box = node('fieldset');
+    box.append(node('legend',title));
+    return box;
+  }
+  function repeat(box,holder,key,title,options,seed = {}) {
+    holder[key] ||= [];
+    const current = holder[key];
+    box.append(node('h2',title));
+    current.forEach((entry,index)=>{
+      const item = group(title+' '+(index+1));
+      item.append(row(entry,options),button('Remove entry',()=>{current.splice(index,1);render();}));
+      box.append(item);
+    });
+    if (current.length < 16) box.append(button('Add '+title.toLowerCase(),()=>{current.push({...seed});render();}));
+  }
+  function applyForEach(renderPerson) {
+    draft.borrowers.slice(0,1).forEach((person,index)=>{
+      const box = group(index ? 'Co-borrower' : 'Borrower');
+      renderPerson(box,person); fields.append(box);
+    });
+  }
+  function voluntaryChoices(box,demo,key,title,values) {
+    const item = group(title);
+    const refusal = key+'Declined';
+    demo[key] ||= [];
+    values.forEach(([code,label]) => item.append(checkbox(label,demo[key].includes(code),checked=>{
+      demo[key] = demo[key].filter(value=>value!==code);
+      if (checked) {demo[key].push(code);demo[refusal]=false;}
+      render();
+    })));
+    item.append(checkbox('I do not wish to provide this information',!!demo[refusal],checked=>{
+      demo[refusal]=checked;
+      if (checked) {
+        demo[key]=[];
+        const related = key==='ethnicity' ? ['ethnicityOrigin','ethnicityOther'] : key==='race'
+          ? ['asianDesignation','pacificDesignation','tribe','asianOther','pacificOther'] : [];
+        related.forEach(field=>delete demo[field]);
+      }
+      render();
+    }));
+    box.append(item);
+  }
+  const stepViews = [
+    () => {
+      fields.append(node('p',lender ? 'Receiving lender: '+lender : 'Prepared for the DPA Help Center','note'),
+        node('p',lender ? 'This application saves information for the receiving lender’s review. PREPHUB does not pull credit reports.' : 'Your information is saved to your account. When you submit, the DPA Help Center team can review it. PREPHUB does not pull credit reports.'),
+        node('p',lender ? 'Read the lender’s disclosures before entering your information.' : 'Read our Privacy Policy before entering your information.'));
+      const privacy = node('a',lender ? 'Privacy and electronic records notices' : 'DPA Help Center Privacy Policy');
+      privacy.href = disclosuresUrl; privacy.target = '_blank'; privacy.rel = 'noopener noreferrer';
+      fields.append(privacy,checkbox(lender ? 'I have received the current disclosures and consent to use electronic records and signatures.' : 'I have read the Privacy Policy and agree to save and submit my information electronically to the DPA Help Center.',consent,checked=>{consent=checked;el('next').disabled=!checked;}));
+    },
+    () => {
+      const person=draft.borrowers[0];
+      fields.append(row(person,contact));
+      if (lender) fields.append(row(person,[['ssn',person.ssnOnFile?'Replace Social Security number (saved and masked)':'Social Security number','password']]));
+    },
+    () => {
+      const joint = draft.borrowers.length > 1;
+      fields.append(node('p','Your co-borrower signs in separately to submit their information. You can see their completion status here.'),
+        checkbox('I intend to apply jointly',joint,checked=>{
+          if (jointInvitation) {render();return;}
+          if (checked) draft.borrowers.push({});
+          else draft.borrowers.splice(1);
+          render();
+        }));
+      if (!joint) return;
+      const holder=draft.borrowers[1];
+      const email=row(holder,[['email','Co-borrower’s email address','email']]);
+      fields.append(email);
+      if (jointInvitation) {
+        email.querySelector('input').readOnly=true;
+        const url = new URL('/application/',location.origin);
+        url.searchParams.set('coBorrower',jointInvitation);
+        const share = document.createElement('input');
+        share.type='url';share.value=url.href;share.readOnly=true;share.setAttribute('aria-label','Co-borrower invitation link');
+        const copy = button('Copy invitation link',async()=>{
+          try {await navigator.clipboard.writeText(url.href);status.textContent='Invitation link copied.';}
+          catch {share.select();status.textContent='Copy the selected link to share it.';}
+        });
+        fields.append(node('p',jointSubmitted?'Co-borrower information submitted.':'Share this link with your co-borrower. It will only open for their verified email.'),share,copy);
+        if (!jointSubmitted) fields.append(button('Cancel invitation',async event=>{
+          const control=event.currentTarget;
+          control.disabled=true;
+          try {await request('cancelCoBorrower',{leadId});jointInvitation=undefined;render();}
+          catch(error){status.textContent=error.message;}
+          finally{control.disabled=false;}
+        }));
+      } else fields.append(button('Create co-borrower invitation',async event=>{
+        const control = event.currentTarget;
+        control.disabled=true;
+        try {
+          await persist(step,false,false,false);
+          const result = await request('inviteCoBorrower',{leadId});
+          jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
+          render();
+        } catch(error){status.textContent=error.message;}
+        finally{control.disabled=false;}
+      }));
+    },
+    () => applyForEach((box,p)=>repeat(box,p,'addresses','Residence',[
+      ['type','Residence type',['Current','Former','Mailing']],...address,['months','Months at address','integer'],['basis','Housing',['Own','Rent','LivingRentFree']],
+    ], {type:(p.addresses||[]).length?'Former':'Current'})),
+    () => applyForEach((box,p)=>{
+      repeat(box,p,'employment','Employment record',[['status','Status',['Current','Previous']],['name','Employer or business'],['position','Position'],['street','Employer address'],['phone','Employer phone','tel'],['start','Start date','date'],['end','End date','date'],['selfEmployed','Self-employed?',yesNo],['monthly','Gross monthly base income','money']],{status:(p.employment||[]).length?'Previous':'Current'});
+      box.append(node('p','Include alimony, child support, or separate maintenance only if you want it considered.'));
+      repeat(box,p,'otherIncome','Other income',[['type','Income source',[['SocialSecurity','Social Security'],['Pension','Pension'],['MilitaryEntitlements','Military entitlements'],['Alimony','Alimony'],['ChildSupport','Child support'],['Other','Other']]],['monthly','Monthly income','money']]);
+    }),
+    () => applyForEach((box,p)=>{
+      repeat(box,p,'assets','Asset',[['type','Type',[['CheckingAccount','Checking'],['SavingsAccount','Savings'],['RetirementFund','Retirement'],['Stocks','Stocks'],['Other','Other']]],['institution','Financial institution'],['value','Cash or market value','money']]);
+      repeat(box,p,'liabilities','Liability',[['type','Type',[['Installment','Installment'],['Revolving','Revolving'],['MortgageLoan','Mortgage'],['LeasePayment','Lease'],['Other','Other']]],['creditor','Creditor'],['balance','Unpaid balance','money'],['payment','Monthly payment','money']]);
+    }),
+    () => applyForEach((box,p)=>repeat(box,p,'properties','Property',[...address,['value','Estimated value','money'],['balance','Total mortgage balance','money'],['expenses','Monthly expenses','money'],['occupancy','Property use',occupancy],['disposition','Disposition',[['Retain','Retain'],['PendingSale','Pending sale'],['Sold','Sold']]]])),
+    () => fields.append(row(draft.loan,[['purpose','Loan purpose',[['Purchase','Purchase'],['Refinance','Refinance']]],['amount','Loan amount requested','money'],['value','Estimated property value','money'],['occupancy','Intended occupancy',occupancy],['units','Units','integer'],...address])),
+    () => applyForEach((box,p)=>{
+      p.declarations ||= {};
+      box.append(row(p.declarations,[['citizenship','Citizenship or residency',[['USCitizen','U.S. citizen'],['PermanentResidentAlien','Permanent resident'],['NonPermanentResidentAlien','Non-permanent resident']]],...questions.map(([key,label])=>[key,label,yesNo])]));
+    }),
+    () => applyForEach((box,p)=>box.append(row(p,[['militaryServed','Have you or your deceased spouse served in the U.S. Armed Forces?',yesNo],['militaryStatus','Service status',[['ActiveDuty','Active duty'],['Veteran','Veteran'],['ReserveNationalGuard','Reserve or National Guard'],['SurvivingSpouse','Surviving spouse']]]] ))),
+    () => {
+      fields.append(node('p','Federal law calls for collection of ethnicity, race and sex information to help ensure fair treatment of applicants and monitor compliance with fair lending and home mortgage disclosure laws.'),
+        node('p','You may choose whether to provide this information. You may select more than one ethnicity and more than one race. Federal law prohibits discrimination based on this information or on your decision about providing it.'),
+        node('p','When an application is taken in person and you decline to provide the information, federal rules require the lender to note ethnicity, race and sex based on visual observation or surname. This application is taken online.'));
+      const link = node('a','Official demographic notice and model form');
+      link.href = 'https://www.consumerfinance.gov/rules-policy/regulations/1003/b/';
+      link.target = '_blank';link.rel = 'noopener noreferrer';
+      fields.append(link);
+      applyForEach((box,p)=>{
+        p.demographics ||= {};
+        voluntaryChoices(box,p.demographics,'ethnicity','Ethnicity',[['HispanicOrLatino','Hispanic or Latino'],['NotHispanicOrLatino','Not Hispanic or Latino']]);
+        voluntaryChoices(box,p.demographics,'race','Race',[['AmericanIndianOrAlaskaNative','American Indian or Alaska Native'],['Asian','Asian'],['BlackOrAfricanAmerican','Black or African American'],['NativeHawaiianOrOtherPacificIslander','Native Hawaiian or Other Pacific Islander'],['White','White']]);
+        if (!p.demographics.ethnicityDeclined) {
+          voluntaryChoices(box,p.demographics,'ethnicityOrigin','Hispanic or Latino origin',[
+            ['Mexican','Mexican'],['PuertoRican','Puerto Rican'],['Cuban','Cuban'],['Other','Other Hispanic or Latino'],
+          ]);
+          box.append(row(p.demographics,[['ethnicityOther','Other Hispanic or Latino origin']]));
+        }
+        if (!p.demographics.raceDeclined) {
+          voluntaryChoices(box,p.demographics,'asianDesignation','Asian designation',[
+            ['AsianIndian','Asian Indian'],['Chinese','Chinese'],['Filipino','Filipino'],['Japanese','Japanese'],
+            ['Korean','Korean'],['Vietnamese','Vietnamese'],['OtherAsian','Other Asian'],
+          ]);
+          voluntaryChoices(box,p.demographics,'pacificDesignation','Native Hawaiian or Other Pacific Islander designation',[
+            ['NativeHawaiian','Native Hawaiian'],['GuamanianOrChamorro','Guamanian or Chamorro'],['Samoan','Samoan'],
+            ['OtherPacificIslander','Other Pacific Islander'],
+          ]);
+          box.append(row(p.demographics,[['tribe','Enrolled or principal tribe'],['asianOther','Other Asian designation'],['pacificOther','Other Pacific Islander designation']]));
+        }
+        voluntaryChoices(box,p.demographics,'sex','Sex',[['Female','Female'],['Male','Male']]);
+      });
+    },
+    () => {
+      fields.append(node('p','Use the section list to review your entries before submission. SSNs remain masked outside the entry fields.'),
+        node('p',lender ? 'Receiving lender: '+lender : 'Prepared for the DPA Help Center','note'),
+        node('p','Borrower: '+[draft.borrowers[0].firstName,draft.borrowers[0].lastName].filter(Boolean).join(' ')),
+        checkbox('I certify that the information is accurate to the best of my knowledge and intend to submit it for review.',attested,checked=>{attested=checked;el('next').disabled=!checked;}));
+    },
+  ];
+
+  async function request(action,body = {}) {
+    const response = await fetch(apiUrl+'/functions/v1/prephub-application',{
+      method:'POST',credentials:'omit',cache:'no-store',
+      headers:{'Content-Type':'application/json',apikey:publishableKey,Authorization:'Bearer '+token},
+      body:JSON.stringify({action,...body,...(coBorrowerOnly?{coBorrowerToken}: {})}),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'The application is unavailable. Try again later.');
+    return result;
+  }
+
+  function render() {
+    fields.replaceChildren();
+    el('steps').replaceChildren();
+    el('step-title').textContent = steps[step];
+    el('progress').textContent = 'Step '+steps.slice(0,step+1).filter((_,i)=>!skippedSteps.has(i)).length+' of '+(steps.length-skippedSteps.size);
+    steps.forEach((name,index)=>{
+      if (skippedSteps.has(index)) return;
+      const control = button(name,()=>persist(index));
+      control.disabled = !consent && index!==0;
+      if (index===step) control.setAttribute('aria-current','step');
+      el('steps').append(control);
+    });
+    el('back').disabled = step===0;
+    el('save').disabled = !consent;
+    el('next').textContent = step===steps.length-1?'Submit application':'Save and continue';
+    el('next').disabled = (!consent && step===0) || (!attested && step===steps.length-1);
+    stepViews[step]();
+    el('step-title').focus();
+  }
+  function receipt() {
+    editor.reset();
+    fields.replaceChildren();
+    draft = null;
+    el('workspace').hidden = true;
+    el('intro').hidden = false;
+    el('opening').textContent = coBorrowerOnly ? 'Your co-borrower information has been submitted. No credit report was pulled.' : 'Your application has been submitted. Your information is ready for review. No credit report was pulled.';
+  }
+  async function persist(target, exit = false, submit = false, redraw = true) {
+    if (busy || !consent) return;
+    busy = true;
+    status.textContent = 'Saving…';
+    const previousFocus = document.activeElement;
+    editor.inert = true;
+    el('steps').inert = true;
+    try {
+      const result = await request(submit?'submit':'save',{leadId, draft, step:target,revision,noticeVersion,consent,attested});
+      revision=result.revision;
+      if (result.submittedAt) {receipt();return;}
+      draft.borrowers.forEach(person=>{
+        if (person.ssn) {person.ssnOnFile = true;person.ssn = '';}
+      });
+      if (exit) {location.assign(coBorrowerOnly?location.pathname+location.search:'/prephub/');return;}
+      step=target;status.textContent='Saved';if(redraw)render();
+    } catch(error) {status.textContent=error.message;previousFocus?.focus?.();if(!redraw)throw error;}
+    finally {busy=false;editor.inert=false;el('steps').inert=false;}
+  }
+
+  function nextStep(direction) {
+    let target = step+direction;
+    while (skippedSteps.has(target)) target+=direction;
+    return Math.min(steps.length-1,Math.max(0,target));
+  }
+  editor.addEventListener('submit',evt=>{evt.preventDefault();persist(nextStep(1),false,step===steps.length-1);});
+  el('back').addEventListener('click',()=>persist(nextStep(-1)));
+  el('save').addEventListener('click',()=>persist(step,true));
+  window.addEventListener('pagehide',()=>{if (draft) {draft=null;fields.replaceChildren();} });
+  window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
+  client.auth.onAuthStateChange((event,session)=>{
+    if(event==='TOKEN_REFRESHED') token=session?.access_token;
+    if(event==='SIGNED_OUT') location.reload();
+  });
+  (async()=>{
+    const {data} = await client.auth.getSession();
+    const ref = new URLSearchParams(location.search).get('lead') || '';
+    if (!data.session) {
+      if (coBorrowerOnly) {
+        el('opening').textContent = 'Enter the email address your co-borrower used to invite you.';
+        const form=document.createElement('form');
+        const input=document.createElement('input');
+        input.type='email';input.required=true;input.autocomplete='email';
+        const label=node('label','Invited email address','field');label.append(input);
+        const submit=node('button','Send sign-in link');submit.type='submit';
+        const note=node('p');note.setAttribute('role','status');
+        form.append(label,submit,note);
+        el('intro').append(form);
+        form.addEventListener('submit',async event=>{
+          event.preventDefault();submit.disabled=true;
+          const email=input.value.trim().toLowerCase();
+          try {
+            const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:location.href}});
+            note.textContent=error?'Could not send a sign-in link. Try again.':'Check your email for your secure sign-in link.';
+          } catch {note.textContent='Could not send a sign-in link. Try again.';} finally {submit.disabled=false;}
+        });
+        return;
+      }
+      el('opening').textContent = 'Sign in with the email you used for your DPA Help Center readiness assessment to start or resume your application.';
+      const returnParams = new URLSearchParams({return_to:'application'});
+      if (/^DPA-[A-Za-z0-9-]+$/.test(ref)) returnParams.set('lead',ref);
+      signIn.href = '/prephub/?'+returnParams;
+      signIn.hidden=false;
+      return;
+    }
+    token=data.session.access_token;
+    const result=await request('load',{leadReference:ref});
+    ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
+    if (!lender) skippedSteps.add(10);
+    consent=result.consented;
+    jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
+    step=consent && !skippedSteps.has(result.step)?result.step:0;
+    if (result.submittedAt) {receipt();return;}
+    el('intro').hidden=true;
+    el('workspace').hidden=false;
+    render();
+  })().catch(error=>{el('opening').textContent=error.message;});
+})();

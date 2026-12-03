@@ -1670,14 +1670,9 @@ updateHiddenPayload();
 }
 
 window.dpaStartApplication=function(){
-leadData.route="application_started";
-leadData.submission_stage="Application Started";
-leadData.final_submitted=true;
-leadData.final_submitted_at=new Date().toISOString();
-
-sendPrepHubIntake("application_started").catch(function(error){console.log(error)});
-
-setTimeout(()=>{window.top.location.href=APPLICATION_URL},500);
+const url=new URL("/application/",window.location.origin);
+if(leadData.lead_id)url.searchParams.set("lead",leadData.lead_id);
+window.top.location.href=url.href;
 };
 
 document.getElementById("homePriceDisplay").textContent=fmt(leadData.home_price);
