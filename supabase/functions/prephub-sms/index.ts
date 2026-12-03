@@ -93,6 +93,24 @@ Deno.serve(async req=>{
       const changed=await twilio(account,address,{InboundRequestUrl:hook,InboundMethod:"POST",UseInboundWebhookOnNumber:"false"});
       return json({ok:changed.ok&&changed.data.inbound_request_url===hook&&!changed.data.use_inbound_webhook_on_number},changed.ok?200:502);
     }
+    if(action==="test-status"){
+      const job=await rpc("prephub_sms_test_context");
+      if(!job)return json({error:"No test attempt recorded"},404);
+      const query=new URLSearchParams({To:TEST_PHONE,From:"+16892681400",PageSize:"20"});
+      const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json?${query}`);
+      if(!receipt.ok||!Array.isArray(receipt.data.messages))return json({error:"Twilio message history unavailable"},502);
+      const timestamp=Date.parse(job.attempted_at);
+      const matches=receipt.data.messages.filter((m:any)=>m.account_sid===account&&m.messaging_service_sid===service&&
+        m.to===TEST_PHONE&&m.from==="+16892681400"&&/^SM[0-9a-f]{32}$/i.test(m.sid)&&
+        (job.provider_id?job.provider_id===m.sid:Math.abs(Date.parse(m.date_created)-timestamp)<120000&&m.body===smsText("welcome","Doug")));
+      if(matches.length!==1)return json({error:"Could not uniquely match the test message",matches:matches.length},409);
+      const message=matches[0];
+      if(job.status==="working")await rpc("prephub_sms_complete",{p_id:job.id,p_status:"sent",p_sid:message.sid,p_detail:null});
+      if(["delivered","failed","undelivered"].includes(message.status))await rpc("prephub_sms_delivery",{
+        p_sid:message.sid,p_status:message.status,p_code:message.error_code?String(message.error_code):null
+      });
+      return json({ok:true,status:message.status,provider_reference_present:true});
+    }
     if(action==="test"){
       const job=await rpc("prephub_sms_test",{p_phone:TEST_PHONE});
       if(!job)return json({error:"Test already attempted or Doug’s test lead is unavailable"},409);
