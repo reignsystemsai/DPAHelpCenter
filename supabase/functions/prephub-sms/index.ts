@@ -5,9 +5,9 @@ import {TEST_PHONE, HELP_TEXT, STOP_TEXT, START_TEXT, smsText, smsKeyword, local
 const url = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
 const hook = url + "/functions/v1/prephub-sms";
-const account = Deno.env.get("TWILIO_ACCOUNT_SID") || "";
-const token = Deno.env.get("TWILIO_AUTH_TOKEN") || "";
-const envService = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID");
+const account = (Deno.env.get("TWILIO_ACCOUNT_SID") || "").trim();
+const token = (Deno.env.get("TWILIO_AUTH_TOKEN") || "").trim();
+const envService = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim();
 const providerHost = "https://messaging.twilio.com/v1/Services/";
 const json = (data:unknown, status=200) => Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const twiml = (body="") => new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${body?`<Message>${body}</Message>`:""}</Response>`,{headers:{"Content-Type":"application/xml"}});
@@ -52,7 +52,13 @@ Deno.serve(async req=>{
       !token?"TWILIO_AUTH_TOKEN":null,
       !/^MG[0-9a-f]{32}$/i.test(service||"")?"TWILIO_MESSAGING_SERVICE_SID":null,
     ].filter(Boolean);
-    if(missing.length)return json(webhook?{error:"Twilio unavailable"}:{error:"Twilio configuration incomplete",missing},503);
+    if(missing.length){
+      const accountSidIssue=!account?"absent_or_blank":!account.startsWith("AC")?"wrong_prefix":account.length!==34?"wrong_length":"invalid_characters";
+      return json(webhook?{error:"Twilio unavailable"}:{
+        error:"Twilio configuration incomplete",missing,
+        ...(missing.includes("TWILIO_ACCOUNT_SID")?{account_sid_issue:accountSidIssue}:{})
+      },503);
+    }
     if(action==="inbound"||action==="delivery"){
       const limit=12000;
       if(Number(req.headers.get("content-length"))>limit)return json({error:"Request too large"},413);
