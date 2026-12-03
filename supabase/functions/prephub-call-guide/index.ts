@@ -24,9 +24,17 @@ Deno.serve(async req=>{
  const metadata={...normalizePresence(body),tax_draft:body.tab==='taxes'?normalizeTaxDraft(body.tax_draft,recentTaxYears()):null};const saved=await db.from('prephub_page_presence').upsert({...metadata,lead_id:lead.id,user_id:auth.data.user.id,seen_at:new Date().toISOString()},{onConflict:'lead_id,session_id'});if(saved.error)throw saved.error;
  return reply({saved:true});
  }
- if(!['read','outbound_snapshot'].includes(body.action))return reply({error:'Unsupported action'},400);
+ if(!['read','outbound_snapshot','authorize_outbound'].includes(body.action))return reply({error:'Unsupported action'},400);
  const expected=Deno.env.get('HELUX_API_KEY')||'',key=req.headers.get('x-helux-key')||'';
  if(!expected||!key||!equal(expected,key))return reply({error:'Caller authentication required'},401);
+ if(body.action==='authorize_outbound'){
+  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(body.action_id||'')))return reply({allowed:false},400);
+  const phone=phoneDigits(body.phone);
+  if(!/^[2-9]\d{9}$/.test(phone))return reply({allowed:false},400);
+  const {data,error}=await db.rpc('prephub_provider_dispatch_allowed',{p_action:body.action_id,p_phone:'+1'+phone});
+  if(error)return reply({allowed:false},503);
+  return reply({allowed:data===true});
+ }
  if(body.action==='outbound_snapshot'){
   const phone=phoneDigits(body.phone);
   if(!/^[2-9]\d{9}$/.test(phone))return reply({error:'Valid recipient phone required'},400);
