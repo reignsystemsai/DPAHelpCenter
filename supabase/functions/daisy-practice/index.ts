@@ -14,7 +14,7 @@ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,
 const text=(value:unknown,limit=100)=>String(value??"").trim().slice(0,limit);
 const ids=/^[a-f0-9-]{36}$/i;
 const testLeadFilter="lead_id.ilike.DPA-MC-TEST-%,lead_id.ilike.DPA-TEST-%,assessment->>is_test.eq.true";
-const selectLead="lead_id,first_name,nurture_state,current_readiness_score,focus_areas";
+const selectLead="id,lead_id,first_name,nurture_state,current_readiness_score,focus_areas,claimed_at";
 const cleanCaller=(value:unknown)=>{
   const input=text(value,1600);
   return /\b\d{3}-\d{2}-\d{4}\b|\b\d{10,19}\b|\b(?:ssn|social security|income|salary|i make|i earn|account number)\b.{0,45}(?:\d|thousand|hundred)/i.test(input)
@@ -108,10 +108,15 @@ Deno.serve(async req=>{
         const saved=take(await client.from("daisy_call_scripts").select("*").eq("id",body.script_id).eq("direction","outbound")
           .is("archived_at",null).is("deleted_at",null).maybeSingle());
         if(!saved)return json({error:"That outbound script is unavailable."},400);
-        const [script,settings]=await Promise.all([prepareScriptSequence(client,saved,lead),readCallerSettings(client)]);
+        const [script,settings,nextTask]=await Promise.all([
+          prepareScriptSequence(client,saved,lead),readCallerSettings(client),
+          lead.id?client.from("preparation_tasks").select("task_key").eq("lead_id",lead.id).eq("completed",false)
+            .order("position").limit(1).maybeSingle():Promise.resolve({data:null,error:null}),
+        ]);
         // Synthetic recipient context only. No phone, email, CRM records, or production action ID.
         payload={lead_id:"DPA-TEXT-TEST",first_name:text(lead.first_name,40)||name,state:lead.nurture_state||state,test_only:true,
-          script:script.content,script_sources:script.sources,preparation_areas:script.areas,preparation_sections:script.sections||[],
+          script:script.content,script_sources:script.sources,
+          prephub_snapshot:{logged_in:lead.id?!!lead.claimed_at:null,current_score:lead.current_readiness_score,next_section:take(nextTask)?.task_key||null},preparation_areas:script.areas,preparation_sections:script.sections||[],
           preparation_context:{intake:{first_name:text(lead.first_name,40)||name,state:lead.nurture_state||state,
             current_readiness_score:lead.current_readiness_score,focus_areas:lead.focus_areas||[]}},caller_settings:{version:settings.version,settings:settings.settings}};
         label="Outbound · "+payload.first_name+" · #"+saved.script_number+" "+saved.title;

@@ -19,6 +19,11 @@ export function scriptArea(script:any):string|null{
 }
 const spokenArea:Record<string,string>={Credit:'credit',Income:'income',DTI:'income and monthly debts','Work History':'work history',Taxes:'tax-filing history'};
 export function composePreparationScripts(primary:any,available:any[],lead:any){
+ if(primary.script_number===63)return {
+  content:personalizeScript({...primary.content,script_text:scriptText(primary.content)},lead),
+  sources:[{id:primary.id,version:primary.version,script_number:primary.script_number}],
+  areas:preparationAreas(lead),sections:[]
+ };
  // All standard preparation topics share the owner's approved orientation. Custom General calls retain their own scripts.
  const universal=available.find(s=>s.script_number===40&&scriptText(s.content).includes('[PrepHub:needs]')&&s.direction==='outbound'&&!s.archived_at&&!s.deleted_at);
  if(universal&&(primary.id===universal.id||['credit','income','income / dti','dti','work history','taxes'].includes(String(primary.category||'').toLowerCase()))){
