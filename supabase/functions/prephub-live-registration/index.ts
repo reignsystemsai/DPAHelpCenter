@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { MONTHLY_PHOTO, MONTHLY_SITE, readMonthlyInvite } from "../_shared/prephub-monthly-live.ts";
 import { signedOptOut } from "../_shared/webinar-email.ts";
+import { nextPrepHubWebinar } from "../../../manager/prephub-webinar-schedule.mjs";
 import { liveCalendar, renderLivePiece } from "../../../webinar/prephub-live/templates.mjs";
 
 const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -11,6 +12,59 @@ const send=(data:unknown,status=200)=>Response.json(data,{headers,status});
 const check=(result:any)=>{if(result.error)throw Error("PREPHUB Live storage unavailable");return result.data;};
 const clean=(input:unknown,length:number)=>typeof input==="string"?input.trim().slice(0,length):"";
 const route="/functions/v1/prephub-live-registration";
+
+async function liveRoom() {
+  const settings=check(await db.from("prephub_autopilot_settings").select("intro_webinar").single());
+  const id=settings?.intro_webinar;
+  if(!id)return null;
+  const room=check(await db.from("webinar_live_rooms").select("invite_key").eq("webinar_id",id).maybeSingle());
+  return room?.invite_key?{id,join:MONTHLY_SITE+"/webinar/live/?id="+encodeURIComponent(id)+"#invite="+encodeURIComponent(room.invite_key)}:null;
+}
+
+async function publicRegistration(req:Request,body:any) {
+  const event=nextPrepHubWebinar();
+  if(body.action==="public_details")return send({event,photo:MONTHLY_PHOTO,publicRegistration:true});
+  if(Number(body.event)!==event)return send({error:"The session date changed. Refresh the page to see the current webinar."},409);
+  const first=clean(body.firstName,81),email=clean(body.email,255).toLowerCase();
+  if(!first||first.length>80||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return send({error:"Enter your first name and a valid email address."},400);
+  const room=await liveRoom();
+  if(!room)return send({error:"The live room is not ready yet. Please try again."},503);
+  const ip=(req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")?.split(",").at(-1)||"unknown").trim();
+  const hashed=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key+"|"+ip));
+  const visitor=Array.from(new Uint8Array(hashed),byte=>byte.toString(16).padStart(2,"0")).join("");
+  const registration=check(await db.rpc("reserve_public_prephub_live",{
+    p_webinar:room.id,p_event:new Date(event).toISOString(),p_email:email,p_first:first,p_question:clean(body.question,500),
+    p_instagram:body.source==="instagram",p_visitor:visitor
+  }));
+  if(registration.error==="registration_limit")return send({error:"Too many registrations. Please try again later."},429);
+  if(registration.error)return send({error:"That registration could not be saved."},400);
+  const calendar=liveCalendar(event).calendar;
+  const resend=Deno.env.get("RESEND_API_KEY");
+  const suppressed=check(await db.from("prephub_email_suppressions").select("email").eq("email",email).maybeSingle());
+  let emailSent=false;
+  if(resend&&!suppressed&&!registration.duplicate){
+    try {
+      const publisher=check(await db.from("prephub_publisher_settings").select("mailing_address").eq("id",true).single());
+      const unsubscribe=new URL(Deno.env.get("SUPABASE_URL")+"/functions/v1/webinar-public");
+      unsubscribe.search=new URLSearchParams({action:"unsubscribe",email,sig:await signedOptOut(email,key)}).toString();
+      const mail=renderLivePiece("confirmation",{event,first,join:room.join,calendar,
+        unsubscribe:unsubscribe.href,photo:MONTHLY_PHOTO,address:publisher.mailing_address,publicRegistration:true});
+      const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8000),
+        headers:{Authorization:"Bearer "+resend,"Content-Type":"application/json","Idempotency-Key":"monthly-live-confirmation/"+registration.id},
+        body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
+          to:[email],subject:mail.subject,html:mail.html})});
+      if(response.ok){
+        emailSent=true;
+        const receipt=await response.json();
+        if(registration.lead_id)await db.from("lead_communications").insert({lead_id:registration.lead_id,
+          provider:"resend",provider_message_id:receipt.id,channel:"email",direction:"outbound",
+          template_key:"prephub_live_confirmed",subject:mail.subject,status:"sent",metadata:{registration_id:registration.id}});
+      }
+    }catch{console.warn("Public PREPHUB Live confirmation email unavailable");}
+  }
+  return send({event,first,join:room.join,calendar,emailSent,photo:MONTHLY_PHOTO,publicRegistration:true});
+}
 
 Deno.serve(async req=>{
   if(req.method==="OPTIONS")return new Response(null,{headers});
@@ -28,6 +82,7 @@ Deno.serve(async req=>{
       return send({ok:true,photo:MONTHLY_PHOTO});
     }
 
+    if(req.method==="POST"&&["public_details","public_register"].includes(body.action))return await publicRegistration(req,body);
     const token=clean(req.method==="GET"?url.searchParams.get("invite"):body.invite,150);
     const invite=await readMonthlyInvite(token,key);
     if(!invite)return send({error:"This PREPHUB Live invitation is no longer available."},404);
