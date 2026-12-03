@@ -9,16 +9,25 @@
 <title>Application | DPA Help Center</title>
 <link rel="stylesheet" href="/application/application.css">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js" integrity="sha384-qafw21c/iciq0VXsi9FzkfoQv5I/V0iqE4lSNcKXPnW9/UTJLnv5CcN4FHxVLnKg" crossorigin="anonymous"></script>
-<script defer src="/application/application.js"></script>
+<script defer src="/application/application.js?v=2"></script>
 </head>
 <body>
-<header><div class="wrap"><strong>DPA HELP <span>CENTER</span></strong><a href="/prephub/">My PREPHUB</a></div></header>
+<header><div class="wrap"><strong>DPA HELP <span>CENTER</span></strong><a href="/">DPA Help Center home</a></div></header>
 <main class="wrap">
   <section class="panel" id="intro">
     <p class="kicker">PREPHUB</p>
     <h1>Begin Your Application</h1>
     <p id="opening">Checking your PREPHUB session…</p>
-    <a id="sign-in" href="/prephub/" hidden>Sign in to PREPHUB</a>
+    <form id="application-sign-in" hidden>
+      <label class="field">Email address <input id="application-email" type="email" autocomplete="email" required></label>
+      <button class="primary" type="submit">Email me a sign-in code</button>
+    </form>
+    <form id="application-verify" hidden>
+      <label class="field">Sign-in code <input id="application-code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]+" required></label>
+      <button class="primary" type="submit">Open my application</button>
+      <button id="application-change-email" type="button">Change email or resend code</button>
+    </form>
+    <p id="application-login-status" role="status"></p>
   </section>
   <div class="layout" id="workspace" hidden>
     <nav class="panel" id="steps" aria-label="Application steps"></nav>
