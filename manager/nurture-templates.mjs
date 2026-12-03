@@ -53,6 +53,7 @@ const testimonials = {
 
 
 export const templates = {
+  "manychat-welcome": ["Welcome to the DPA Help Center", "Here are your next steps after our Instagram conversation.", "I’m Doug Thompson. Thanks for connecting with me on Instagram. When you’re ready, use the button below to open your application. If you’re still getting ready to buy, you can use PREPHUB to work through your next steps."],
   welcome: ["Welcome to PREPHUB", "Watch my two-minute video and see where to start.", "I’m Doug Thompson. I made a short video to show you how PREPHUB works. Watch it, then log in and find your first step. If you’re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
   "day-2": ["Got two minutes for your homebuying plan?", "Here’s the short PREPHUB video I sent.", "If you haven’t had a chance to watch the video, here it is again. It shows where to find your plan and what to do first. Start with one item you can get done today."],
   "day-5": ["I’ll show you where to start in PREPHUB", "Find your first task and see how to work through it.", `Open your plan, look for the first unfinished section, and use the tools there. When you’re ready, upload your ${documentList} in My Documents.`],
@@ -94,7 +95,7 @@ export function renderNurtureEmail(key, context, override = {}) {
   if (!defaults) throw Error("Unknown nurture template");
   const fill = value => brandPrepHub(value.replace(/{{(first|score|section|webinarDate)}}/g,(_,token)=>String(context[token] ?? "")));
   const state = context.state === "FL" || context.state === "GA" ? context.state : "neutral";
-  const assistance = ["welcome","dpa-welcome","ready"].includes(key) ? `Available assistance: ${ASSISTANCE[state]}, for those who qualify, program rules apply.` : "";
+  const assistance = ["welcome","dpa-welcome","ready","manychat-welcome"].includes(key) ? `Available assistance: ${ASSISTANCE[state]}, for those who qualify, program rules apply.` : "";
   const subject = fill(override.subject || defaults[0]);
   const preheader = fill(override.preheader || defaults[1]);
   const body = fill(override.body || defaults[2]);
@@ -105,7 +106,7 @@ export function renderNurtureEmail(key, context, override = {}) {
   if (state !== "FL") stageLinks.push(action("Georgia highlight",GA));
   if (key === "welcome") stageLinks.push(action("Scam v. Real highlight",TRUST));
   if (key === "ready") stageLinks.push(action("Read buyer stories",TESTIMONIES));
-  const linksReel01 = ["welcome","welcome-back","dpa-welcome"].includes(key);
+  const linksReel01 = ["welcome","welcome-back","dpa-welcome","manychat-welcome"].includes(key);
   const dpa = ["dpa-welcome","ready","application"].includes(key);
   const reel = dpa ? ["03 · WATCH. WORK. WIN.",DPA_REEL] : ["02 · INVITED TO PREPHUB?",PREPHUB_REEL];
   const testimonial = testimonials[key];
@@ -126,7 +127,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     ${main ? `<p style="background:#edf2fb;padding:16px;font-weight:bold">${main}</p>` : ""}
     ${socialProof}
     ${linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}
-    <p>${dpa
+    <p>${dpa || key==="manychat-welcome"
       ? action("Start or resume your application",APPLICATION_URL)
       : action("Log in to PREPHUB",context.login)}</p>
     <p>Doug Thompson<br>DPA Help Center</p>

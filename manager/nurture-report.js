@@ -133,7 +133,7 @@ async function open(id,name) {
   if (!dialog.open) dialog.showModal();
   try {
     const [track, progress, status] = await Promise.all([
-      supabaseClient.from("prephub_leads").select("nurture_track,email").eq("id",id).maybeSingle(),
+      supabaseClient.from("prephub_leads").select("nurture_track,email,assessment").eq("id",id).maybeSingle(),
       supabaseClient.from("prephub_autopilot_leads").select("legacy_at,next_action_at,next_action_type").eq("lead_id",id).maybeSingle(),
       supabaseClient.from("prephub_autopilot_jobs").select("step_key,due_at").eq("lead_id",id)
         .in("status",["pending","working"]).order("due_at").limit(1).maybeSingle()
@@ -144,6 +144,13 @@ async function open(id,name) {
     const registered = await supabaseClient.from("webinar_registrations").select("id",{count:"exact",head:true}).eq("lead_id",id);
     if (id!==leadId) return;
     if(registered.count) categories.push(tracks["webinar-registered"]);
+    const manyChat=track.data?.assessment?.manychat;
+    if(manyChat) {
+      categories.push("Instagram (ManyChat)");
+      if(manyChat.awaiting_readiness) categories.push("Readiness not scored");
+      if(manyChat.live_requested_at&&!registered.count) categories.push("PREPHUB Live registration requested");
+      if(manyChat.is_test) categories.push("Test lead");
+    }
     node("[data-membership]").textContent=categories.filter(Boolean).join(" · ");
     const due=status.data?.due_at||progress.data?.next_action_at;
     node("[data-up-next]").textContent=due ? "Next step · "+step(status.data?.step_key||progress.data?.next_action_type)+" · "+date(due) : "No next step scheduled";

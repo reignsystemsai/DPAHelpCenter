@@ -459,7 +459,7 @@ Deno.serve(async (req: Request) => {
       return json(callerWelcome ? { ok: true, provider_accepted: true, audit_saved: !audit.error } : { ok: true }, 200, origin);
     }
 
-    const leadId = clean(payload.lead_id, 100);
+    let leadId = clean(payload.lead_id, 100);
     const email = clean(payload.email, 320).toLowerCase();
     const firstName = clean(payload.first_name, 100);
     const lastName = clean(payload.last_name, 100);
@@ -469,6 +469,9 @@ Deno.serve(async (req: Request) => {
     if (!/^DPA-[A-Za-z0-9-]+$/.test(leadId)) return json({ error: "Invalid lead ID" }, 400, origin);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Valid email required" }, 400, origin);
     if (!firstName || !lastName || phone.length < 10) return json({ error: "Complete contact information required" }, 400, origin);
+    // The website form cannot set integration attribution or test flags.
+    delete payload.manychat;
+    if (payload.source === "Instagram (ManyChat)") delete payload.source;
 
     // SMS permission is separate from phone/email contact details. Never infer opt-in.
     payload.sms_consent = normalizeSmsConsent(payload.sms_consent, phone);
@@ -503,10 +506,11 @@ Deno.serve(async (req: Request) => {
         results_url: clean(payload.results_url, 1000),
         assessment: payload,
       }, { onConflict: "lead_id" })
-      .select("id,first_name,current_readiness_score,nurture_track,nurture_state")
+      .select("id,lead_id,first_name,current_readiness_score,nurture_track,nurture_state")
       .single();
 
     if (leadError) throw leadError;
+    leadId = lead.lead_id;
 
     await supabase.from("preparation_tasks").delete().eq("lead_id", lead.id).eq("completed", false);
     if (focusAreas.length) {

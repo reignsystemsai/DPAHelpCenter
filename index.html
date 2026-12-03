@@ -1265,6 +1265,7 @@ keepalive:true
 
 const result=await response.json().catch(()=>({}));
 if(!response.ok)throw new Error(result.error||"PREPHUB could not save your plan.");
+if(result.lead_id)leadData.lead_id=result.lead_id;
 try{
 localStorage.setItem("dpa_prephub_require_email","1");
 localStorage.setItem("dpa_prephub_email",leadData.email);
