@@ -1,0 +1,111 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import {createClient} from "npm:@supabase/supabase-js@2.112.3";
+import {TEST_PHONE, HELP_TEXT, STOP_TEXT, START_TEXT, smsText, smsKeyword, localZone, deliveryWindow, webhookSignature} from "./policy.mjs";
+
+const url = Deno.env.get("SUPABASE_URL")!;
+const db = createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
+const hook = url + "/functions/v1/prephub-sms";
+const account = Deno.env.get("TWILIO_ACCOUNT_SID") || "";
+const token = Deno.env.get("TWILIO_AUTH_TOKEN") || "";
+const envService = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID");
+const providerHost = "https://messaging.twilio.com/v1/Services/";
+const json = (data:unknown, status=200) => Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
+const twiml = (body="") => new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${body?`<Message>${body}</Message>`:""}</Response>`,{headers:{"Content-Type":"application/xml"}});
+function equal(a:string,b:string) {
+  let bad=a.length^b.length;
+  for(let i=0;i<Math.max(a.length,b.length);i++)bad|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);
+  return bad===0;
+}
+async function rpc(name:string,args:Record<string,unknown>={}) {
+  const {data,error}=await db.rpc(name,args);
+  if(error)throw Error(name+":"+error.code);
+  return data;
+}
+async function twilio(address:string,form?:Record<string,string>) {
+  const res=await fetch(address,{method:form?"POST":"GET",signal:AbortSignal.timeout(9000),headers:{Authorization:"Basic "+btoa(account+":"+token)},body:form?new URLSearchParams(form):undefined});
+  return {ok:res.ok,status:res.status,data:await res.json()};
+}
+async function send(job:any,service:string) {
+  let state="failed",sid=null,detail=null;
+  try {
+    const receipt=await twilio(`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
+      To:job.phone,MessagingServiceSid:service,Body:smsText(job.kind,job.first_name),StatusCallback:hook+"?action=delivery",
+    });
+    sid=receipt.ok&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid)?receipt.data.sid:null;
+    state=sid?"sent":"failed";
+    detail=sid?null:String(receipt.data.code||receipt.status);
+    if(receipt.data.code===21610)await rpc("prephub_sms_inbound",{p_phone:job.phone,p_sid:"provider-stop-"+job.id,p_kind:"STOP",p_text:"Provider reported blocked messaging.",p_auto:true});
+  } catch { state="uncertain";detail="Twilio acceptance could not be confirmed"; }
+  await rpc("prephub_sms_complete",{p_id:job.id,p_status:state,p_sid:sid,p_detail:detail});
+  return {sent:state==="sent",sid,state,detail};
+}
+Deno.serve(async req=>{
+  if(req.method!=="POST")return json({error:"POST required"},405);
+  try {
+    const action=new URL(req.url).searchParams.get("action")||"inbound";
+    const configuration=await rpc("prephub_sms_config");
+    const service=envService||configuration.service;
+    const webhook=action==="inbound"||action==="delivery";
+    if(!webhook&&(!configuration.worker||!equal(req.headers.get("x-prephub-sms-key")||"",configuration.worker)))return json({error:"Unauthorized"},401);
+    const missing=[
+      !/^AC[0-9a-f]{32}$/i.test(account)?"TWILIO_ACCOUNT_SID":null,
+      !token?"TWILIO_AUTH_TOKEN":null,
+      !/^MG[0-9a-f]{32}$/i.test(service||"")?"TWILIO_MESSAGING_SERVICE_SID":null,
+    ].filter(Boolean);
+    if(missing.length)return json(webhook?{error:"Twilio unavailable"}:{error:"Twilio configuration incomplete",missing},503);
+    if(action==="inbound"||action==="delivery"){
+      const limit=12000;
+      if(Number(req.headers.get("content-length"))>limit)return json({error:"Request too large"},413);
+      const body=await req.text();
+      if(body.length>limit)return json({error:"Request too large"},413);
+      const input=new URLSearchParams(body),address=hook+(action==="delivery"?"?action=delivery":"");
+      if(!equal(req.headers.get("x-twilio-signature")||"",await webhookSignature(token,address,input))||input.get("AccountSid")!==account||
+          (input.get("MessagingServiceSid")&&input.get("MessagingServiceSid")!==service))return json({error:"Invalid Twilio signature"},403);
+      const sid=input.get("MessageSid")||"";
+      if(!/^SM[0-9a-f]{32}$/i.test(sid))return json({error:"Missing MessageSid"},400);
+      if(action==="delivery"){
+        await rpc("prephub_sms_delivery",{p_sid:sid,p_status:input.get("MessageStatus")||"",p_code:input.get("ErrorCode")});
+        return twiml();
+      }
+      if(input.get("To")!=="+16892681400")return json({error:"Unexpected PREPHUB sender"},403);
+      const type=smsKeyword(input.get("Body"),input.get("OptOutType"));
+      const automatic=Boolean(input.get("OptOutType"));
+      const recorded=await rpc("prephub_sms_inbound",{p_phone:input.get("From"),p_sid:sid,p_kind:type,p_text:input.get("Body")||"",p_auto:automatic});
+      if(!recorded||automatic)return twiml();
+      return twiml(type==="HELP"?HELP_TEXT:type==="STOP"?STOP_TEXT:type==="START"?START_TEXT:"");
+    }
+    if(action==="provider-check"||action==="configure-inbound"){
+      const address=providerHost+service;
+      const current=await twilio(address);
+      const senders=await twilio(address+"/PhoneNumbers");
+      if(!current.ok||!senders.ok||!senders.data.phone_numbers?.some((n:any)=>n.phone_number==="+16892681400"))
+        return json({error:"Could not verify the approved sender in the Messaging Service",provider_status:current.status},409);
+      const inbound=current.data.inbound_request_url;
+      if(action==="provider-check")return json({ok:true,webhook:inbound===hook&&!current.data.use_inbound_webhook_on_number,existing_webhook:Boolean(inbound)});
+      if(inbound&&inbound!==hook)return json({error:"Existing Messaging Service webhook requires coordination"},409);
+      const changed=await twilio(address,{InboundRequestUrl:hook,InboundMethod:"POST",UseInboundWebhookOnNumber:"false"});
+      return json({ok:changed.ok&&changed.data.inbound_request_url===hook&&!changed.data.use_inbound_webhook_on_number},changed.ok?200:502);
+    }
+    if(action==="test"){
+      const job=await rpc("prephub_sms_test",{p_phone:TEST_PHONE});
+      if(!job)return json({error:"Test already attempted or Doug’s test lead is unavailable"},409);
+      return json(await send(job,service));
+    }
+    if(action!=="work")return json({error:"Unknown action"},404);
+    const jobs=await rpc("prephub_sms_claim");
+    for(const job of jobs){
+      const zone=localZone(job);
+      const now=Date.now(),next=deliveryWindow(now,zone);
+      if(next===null||next>now){
+        await rpc("prephub_sms_defer",{p_id:job.id,p_due:next===null?null:new Date(next).toISOString(),p_reason:next===null?"Recipient time zone unverified":"Recipient quiet hours"});
+        continue;
+      }
+      if(await rpc("prephub_sms_eligible",{p_id:job.id}))await send(job,service);
+      else await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Consent, cadence, registration, or release no longer valid"});
+    }
+    return json({ok:true,claimed:jobs.length});
+  }catch(error){
+    console.error("PREPHUB SMS processing failed",error instanceof Error?error.message:"unknown");
+    return json({error:"Processing failed"},500);
+  }
+});
