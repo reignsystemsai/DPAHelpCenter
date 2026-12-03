@@ -4,6 +4,7 @@ import {normalizePresence,navigationStatus,recentTaxYears} from '../_shared/prep
 import {buildPreparationPlan,loadPreparationEvidence} from '../_shared/preparation-plan.ts';
 const origins=['https://www.dpahelpcenter.com','https://dpahelpcenter.com'];
 const equal=(a:string,b:string)=>{let d=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)d|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);return d===0;};
+const phoneDigits=(value:unknown)=>String(value||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
 Deno.serve(async req=>{
  const origin=req.headers.get('origin')||'',headers:Record<string,string>={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
  if(origins.includes(origin))Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'POST,OPTIONS'});
@@ -23,9 +24,36 @@ Deno.serve(async req=>{
  const metadata={...normalizePresence(body),tax_draft:body.tab==='taxes'?normalizeTaxDraft(body.tax_draft,recentTaxYears()):null};const saved=await db.from('prephub_page_presence').upsert({...metadata,lead_id:lead.id,user_id:auth.data.user.id,seen_at:new Date().toISOString()},{onConflict:'lead_id,session_id'});if(saved.error)throw saved.error;
  return reply({saved:true});
  }
- if(body.action!=='read')return reply({error:'Unsupported action'},400);
+ if(!['read','outbound_snapshot'].includes(body.action))return reply({error:'Unsupported action'},400);
  const expected=Deno.env.get('HELUX_API_KEY')||'',key=req.headers.get('x-helux-key')||'';
  if(!expected||!key||!equal(expected,key))return reply({error:'Caller authentication required'},401);
+ if(body.action==='outbound_snapshot'){
+  const phone=phoneDigits(body.phone);
+  if(!/^[2-9]\d{9}$/.test(phone))return reply({error:'Valid recipient phone required'},400);
+  const fields='id,phone,user_id,claimed_at,current_readiness_score';
+  let query=db.from('prephub_leads').select(fields);
+  if(body.lead_id)query=query.eq('lead_id',String(body.lead_id).slice(0,100));
+  else {
+   const [area,exchange,line]=[phone.slice(0,3),phone.slice(3,6),phone.slice(6)];
+   query=query.in('phone',[phone,'1'+phone,'+1'+phone,area+'-'+exchange+'-'+line,'('+area+') '+exchange+'-'+line]);
+  }
+  const found=await query.limit(2);
+  if(found.error)throw found.error;
+  if(found.data.length!==1||phoneDigits(found.data[0].phone)!==phone)return reply({error:'No unique PREPHUB record'},404);
+  const person=found.data[0];
+  const [operation,presence,section,account]=await Promise.all([
+   db.from('lead_operations').select('archived_at,deleted_at,purging_at').eq('lead_id',person.id).maybeSingle(),
+   db.from('prephub_page_presence').select('seen_at').eq('lead_id',person.id).order('seen_at',{ascending:false}).limit(1).maybeSingle(),
+   db.from('preparation_tasks').select('task_key').eq('lead_id',person.id).eq('completed',false).order('position').order('task_key').limit(1).maybeSingle(),
+   person.user_id ? db.auth.admin.getUserById(person.user_id) : Promise.resolve(null),
+  ]);
+  if(operation.error||presence.error||section.error)throw operation.error||presence.error||section.error;
+  if(operation.data?.archived_at||operation.data?.deleted_at||operation.data?.purging_at)return reply({error:'Inactive PREPHUB record'},404);
+  const lastLogin=account?.data?.user?.last_sign_in_at||null;
+  const signedIn=!!(lastLogin||person.claimed_at||presence.data?.seen_at);
+  return reply({logged_in:signedIn?true:account?.error?null:false,last_login_at:lastLogin,
+   current_score:person.current_readiness_score,next_section:section.data?.task_key||null});
+ }
  const found=await db.from('prephub_leads').select('id,user_id,focus_areas,credit_score,claimed_at,initial_readiness_score,credit_plan_request,household_income,employment_history,tax_return_history').eq('lead_id',String(body.lead_id||'').slice(0,100)).maybeSingle();if(found.error)throw found.error;if(!found.data)return reply({error:'Call profile not found'},404);lead=found.data;
  const [presence,book,workspace]=await Promise.all([db.from('prephub_page_presence').select('tab,panel,visible,seen_at,tax_draft').eq('lead_id',lead.id).gte('seen_at',new Date(Date.now()-45000).toISOString()).order('seen_at',{ascending:false}),db.from('prephub_credit_workbooks').select('updated_at,readiness:content->credit_inputs->prepHubReadiness,tax_preparation:content->credit_inputs->taxPreparation').eq('lead_id',lead.id).maybeSingle(),db.from('prephub_document_workspaces').select('content').eq('user_id',lead.user_id).eq('lead_id',lead.id).maybeSingle()]);
  if(presence.error||book.error||workspace.error)throw presence.error||book.error||workspace.error;
