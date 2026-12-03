@@ -53,7 +53,7 @@ async function record(id:string,kind:string,to:unknown){
 async function provider(route:string,options:RequestInit={}) {
   const key=Deno.env.get("PREPHUB_RESEND_ADMIN_API_KEY")||Deno.env.get("RESEND_API_KEY");
   if(!key)return new Response(null,{status:503});
-  return await fetch("https://api.resend.com"+route,{...options,headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},signal:AbortSignal.timeout(7500)});
+  return await fetch("https://api.resend.com"+route,{...options,headers:{Authorization:"Bearer "+key,"Content-Type":"application/json",...options.headers},signal:AbortSignal.timeout(7500)});
 }
 async function configure(){
   if(await savedSecret())return json({ok:true,state:"signing_secret_available"});
@@ -69,6 +69,68 @@ async function configure(){
   const stored=await db.rpc("prephub_store_resend_event_secret",{p_secret:receipt.signing_secret});
   if(stored.error)throw stored.error;
   return json({ok:true,state:"registered"});
+}
+const qaRecipient="info@dpahelpcenter.com";
+const qaSubject="PREPHUB email tracking test";
+const qaTemplate="qa_resend_tracking";
+async function tracking(sendTest:boolean){
+  const from=Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>";
+  const domain=from.match(/@([a-z0-9.-]+)>?$/i)?.[1].toLowerCase();
+  const domains=await provider("/domains?limit=100");
+  if(!domains.ok)return json({ok:false,operation:"list_domains",provider_status:domains.status},424);
+  const row=(await domains.json()).data?.find((item:any)=>item.name===domain&&item.status==="verified");
+  if(!row||!uuid.test(row.id))return json({ok:false,operation:"find_verified_sender",domain},409);
+  const changed=await provider("/domains/"+row.id,{method:"PATCH",body:JSON.stringify({open_tracking:true,click_tracking:true})});
+  if(!changed.ok)return json({ok:false,operation:"update_tracking",provider_status:changed.status},424);
+  const confirmed=await provider("/domains/"+row.id);
+  if(!confirmed.ok)return json({ok:false,operation:"verify_tracking",provider_status:confirmed.status},424);
+  const settings=await confirmed.json();
+  if(settings.open_tracking!==true||settings.click_tracking!==true)return json({ok:false,operation:"verify_tracking",domain},424);
+  const webhooks=await provider("/webhooks?limit=100");
+  if(!webhooks.ok)return json({ok:false,operation:"list_webhooks",provider_status:webhooks.status},424);
+  const hook=(await webhooks.json()).data?.find((item:any)=>item.endpoint===path&&item.status==="enabled");
+  if(!hook||!await savedSecret())return json({ok:false,operation:"verify_webhook"},424);
+  const wanted=Object.keys(eventStatuses).map(kind=>"email."+kind);
+  if(!wanted.every(event=>hook.events?.includes(event))){
+    const updated=await provider("/webhooks/"+hook.id,{method:"PATCH",body:JSON.stringify({events:[...new Set([...(hook.events||[]),...wanted])]})});
+    if(!updated.ok)return json({ok:false,operation:"subscribe_webhook",provider_status:updated.status},424);
+  }
+  const proof={ok:true,domain,open_tracking:true,click_tracking:true,webhook_id:hook.id,webhook_events:wanted};
+  if(!sendTest)return json(proof);
+  const already=await db.from("lead_communications").select("provider_message_id").eq("template_key",qaTemplate).eq("subject",qaSubject).limit(1).maybeSingle();
+  if(already.error)throw already.error;
+  if(already.data)return json({...proof,email_id:already.data.provider_message_id,already_sent:true});
+  const suppressed=await db.from("prephub_email_suppressions").select("email").eq("email",qaRecipient).maybeSingle();
+  if(suppressed.error)throw suppressed.error;
+  if(suppressed.data)return json({ok:false,operation:"test_email_recipient_suppressed"},409);
+  const sent=await provider("/emails",{method:"POST",headers:{"Idempotency-Key":"prephub-open-click-test-doug-20261203"},body:JSON.stringify({
+    from,to:[qaRecipient],subject:qaSubject,html:'<p>Doug, this is the PREPHUB email tracking test. Please open this email with images enabled and click the link below.</p><p><a href="https://www.dpahelpcenter.com/prephub/">Open PREPHUB</a></p>',
+  })});
+  if(!sent.ok)return json({ok:false,operation:"send_test_email",provider_status:sent.status},424);
+  const receipt=await sent.json();
+  if(!uuid.test(receipt.id))return json({ok:false,operation:"verify_test_email_receipt"},424);
+  // Use a matching owner record only. Do not attach QA mail to a customer lead.
+  const owner=await db.from("prephub_leads").select("id").eq("email",qaRecipient)
+    .in("first_name",["Doug","Douglas","Test"]).order("updated_at",{ascending:false}).limit(1).maybeSingle();
+  if(owner.error)throw owner.error;
+  if(owner.data){
+    const log=await db.from("lead_communications").insert({
+      lead_id:owner.data.id,channel:"email",direction:"outbound",provider:"resend",template_key:qaTemplate,
+      subject:qaSubject,summary:"Doug requested this tracking test.",status:"sent",provider_message_id:receipt.id,metadata:{test:true}
+    });
+    if(log.error&&log.error.code!=="23505")throw log.error;
+  }
+  return json({...proof,email_id:receipt.id,manager_test_row:!!owner.data});
+}
+async function trackingTestStatus(id:unknown){
+  if(typeof id!=="string"||!uuid.test(id))return json({error:"Invalid email ID"},400);
+  const res=await provider("/emails/"+id);
+  if(!res.ok)return json({ok:false,provider_status:res.status},424);
+  const message=await res.json();
+  if(message.subject!==qaSubject||!(message.to||[]).includes(qaRecipient))return json({error:"Not the tracking test"},404);
+  const log=await db.from("lead_communications").select("status,metadata").eq("provider_message_id",id).eq("template_key",qaTemplate).maybeSingle();
+  if(log.error)throw log.error;
+  return json({ok:true,provider_event:message.last_event,manager_status:log.data?.status||null,manager_open_seen:log.data?.metadata?.resend_open_seen===true});
 }
 async function backfill(){
   const lookup=await db.from("lead_communications").select("provider_message_id,template_key").eq("channel","email").eq("direction","outbound")
@@ -100,9 +162,12 @@ Deno.serve(async req=>{
     if(worker){
       const {data:secret}=await db.rpc("prephub_autopilot_secret");
       if(!secret||!same(worker,secret))return json({error:"Unauthorized"},401);
-      const {action}=await req.json();
+      const {action,email_id}=await req.json();
       if(action==="configure")return await configure();
       if(action==="backfill")return await backfill();
+      if(action==="tracking_settings")return await tracking(false);
+      if(action==="tracking_test")return await tracking(true);
+      if(action==="tracking_test_status")return await trackingTestStatus(email_id);
       return json({error:"Unknown operation"},400);
     }
     const raw=await req.text();
