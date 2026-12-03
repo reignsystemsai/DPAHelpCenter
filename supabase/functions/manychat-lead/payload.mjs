@@ -14,7 +14,14 @@ function parseConsentTime(timestamp) {
 
 export function normalizeManyChat(body, receivedAt = Date.now()) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw Error('Send a JSON object.');
-  const first_name = value(body, 'first_name'), last_name = value(body, 'last_name');
+  let first_name = value(body, 'first_name'), last_name = value(body, 'last_name');
+  if (!last_name) {
+    const gap = first_name.search(/\s/);
+    if (gap !== -1) {
+      last_name = first_name.slice(gap).trim();
+      first_name = first_name.slice(0,gap);
+    }
+  }
   if (!name.test(first_name) || !name.test(last_name)) throw Error('Enter a valid first_name and last_name.');
   const email = value(body, 'email').toLowerCase();
   if (email.length > 254 || !emailPattern.test(email) || email.includes('..') || /^[.]|\.@/.test(email))
@@ -49,7 +56,7 @@ export function normalizeManyChat(body, receivedAt = Date.now()) {
     const version=value(body,"prephub_sms_disclosure"), selectedAt=value(body,"prephub_sms_selected_at");
     const parsedTime = parseConsentTime(selectedAt);
     const time = Number.isFinite(parsedTime) ? parsedTime : receivedAt;
-    if(version!=="2026-12-03-ig-sms"||time>receivedAt+300000||time<receivedAt-86400000)
+    if(!["2026-12-03-ig-sms","2026-12-03-ig-call-sms"].includes(version)||time>receivedAt+300000||time<receivedAt-86400000)
       throw Error("Send the actual affirmative SMS tap timestamp and current disclosure version.");
     sms_consent={version,selectedAt:new Date(time).toISOString()};
   }

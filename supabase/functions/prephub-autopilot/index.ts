@@ -232,6 +232,11 @@ async function deferCall(job:any,detail:string) {
 async function dispatchCall(job:any,lead:any,state:any) {
   const recipient=describe(lead,state,[]);
   const phone=phoneNumber(lead.phone);
+  const instagramWelcome=job.step_key==="manychat-welcome-call";
+  const permitted=async()=>instagramWelcome
+    ? check(await db.rpc("manychat_welcome_call_allowed",{p_lead:lead.id,p_phone:phone}))===true
+    : check(await db.rpc("prephub_outreach_access",{p_phone:phone,p_channel:"call"}))===true;
+  if(instagramWelcome&&phone)recipient.voiceAllowed=await permitted()&&!lead.call_paused;
   if(!phone||["+16892828783","+13055189384"].includes(phone)||!recipient.voiceAllowed||recipient.stopReason){
     await finish(job,"canceled","Consent, DNC, or test-recipient restriction");return;
   }
@@ -269,7 +274,7 @@ async function dispatchCall(job:any,lead:any,state:any) {
 
   const final=await config();
   if(final.paused||!final.calls_released||final.pilot_lead_id&&final.pilot_lead_id!==lead.id||
-    check(await db.rpc("prephub_outreach_access",{p_phone:phone,p_channel:"call"}))!==true) {
+    !await permitted()) {
     check(await db.from("daisy_crm_actions").update({status:"cancelled",result:{call_status:"canceled",summary:"Paused or permission revoked before dialing"}}).eq("id",job.id).eq("status","executing"));
     await finish(job,"canceled","Paused or permission revoked before dialing");return;
   }
