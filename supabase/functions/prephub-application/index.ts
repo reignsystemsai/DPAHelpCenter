@@ -226,7 +226,13 @@ Deno.serve(async (req: Request) => {
       return new Response(xml, {headers:{...headers,'Content-Type':'application/xml; charset=utf-8','Content-Disposition':'attachment; filename="mortgage-application.xml"'}});
     }
 
-    let leadQuery = db.from('prephub_leads').select('id,first_name,last_name,email,phone,city,zip,home_price').eq('user_id',uid).eq('nurture_track','dpa');
+    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price').eq('nurture_track','dpa');
+    const verifiedEmail = auth.user.email_confirmed_at ? auth.user.email?.trim().toLowerCase() : '';
+    if (verifiedEmail && body.action === 'load') {
+      leadQuery = leadQuery.eq('email',verifiedEmail).or('user_id.is.null,user_id.eq.'+uid);
+    } else {
+      leadQuery = leadQuery.eq('user_id',uid);
+    }
     if (uuid(body?.leadId)) leadQuery = leadQuery.eq('id',body.leadId);
     else if (clean(body?.leadReference, 100)) leadQuery = leadQuery.eq('lead_id',clean(body.leadReference, 100));
     const lead = await leadQuery.order('created_at',{ascending:false}).limit(1).maybeSingle();
@@ -237,6 +243,12 @@ Deno.serve(async (req: Request) => {
     check(operation.error);
     if (operation.data?.deleted_at || operation.data?.archived_at) {
       throw new RequestError('This application record is unavailable.',404);
+    }
+    if (!record.user_id) {
+      const borrower = createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{
+        global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}
+      });
+      check((await borrower.rpc('claim_prephub_lead',{p_lead_id:record.lead_id})).error);
     }
     const row = await db.from('prephub_applications').select(metadata+',encrypted_payload')
       .eq('lead_id', record.id).eq('user_id', uid).maybeSingle();

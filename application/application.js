@@ -30,7 +30,6 @@
     ['bankruptcy','Have you declared bankruptcy in the past seven years?'],
   ];
   let token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, attested = false, busy = false;
-  const signIn = el('sign-in');
   const fields = el('fields');
   const editor = el('editor');
   const status = el('status');
@@ -288,7 +287,7 @@
       draft.borrowers.forEach(person=>{
         if (person.ssn) {person.ssnOnFile = true;person.ssn = '';}
       });
-      if (exit) {location.assign(coBorrowerOnly?location.pathname+location.search:'/prephub/');return;}
+      if (exit) {location.assign(coBorrowerOnly?location.pathname+location.search:'/');return;}
       step=target;status.textContent='Saved';if(redraw)render();
     } catch(error) {status.textContent=error.message;previousFocus?.focus?.();if(!redraw)throw error;}
     finally {busy=false;editor.inert=false;el('steps').inert=false;}
@@ -332,11 +331,56 @@
         });
         return;
       }
-      el('opening').textContent = 'Sign in with the email you used for your DPA Help Center readiness assessment to start or resume your application.';
-      const returnParams = new URLSearchParams({return_to:'application'});
-      if (/^DPA-[A-Za-z0-9-]+$/.test(ref)) returnParams.set('lead',ref);
-      signIn.href = '/prephub/?'+returnParams;
-      signIn.hidden=false;
+      el('opening').textContent = 'Enter the email from your DPA Help Center readiness assessment to start or resume your application.';
+      const signIn = el('application-sign-in');
+      const verify = el('application-verify');
+      const note = el('application-login-status');
+      const emailInput = el('application-email');
+      const codeInput = el('application-code');
+      let email;
+      signIn.hidden = false;
+      signIn.addEventListener('submit',async event=>{
+        event.preventDefault();
+        const button=event.submitter;
+        button.disabled=true;
+        note.textContent='Requesting your sign-in code…';
+        try {
+          email=emailInput.value.trim().toLowerCase();
+          const response=await fetch(apiUrl+'/functions/v1/prephub-intake',{
+            method:'POST',credentials:'omit',
+            headers:{'Content-Type':'application/json',apikey:publishableKey},
+            body:JSON.stringify({action:'send_application_login',email,lead_id:ref})
+          });
+          if(!response.ok) {
+            const result=await response.json();
+            throw Error(result.error||'Could not send a code. Try again.');
+          }
+          signIn.hidden=true;
+          verify.hidden=false;
+          codeInput.focus();
+          note.textContent='If this email has a DPA application, we sent a sign-in code. Check your inbox and spam folder.';
+        } catch(error) {note.textContent=error.message;}
+        finally {button.disabled=false;}
+      });
+      verify.addEventListener('submit',async event=>{
+        event.preventDefault();
+        const button=event.submitter;
+        button.disabled=true;
+        try {
+          const {error}=await client.auth.verifyOtp({email,token:codeInput.value.trim(),type:'email'});
+          if(error) throw error;
+          location.reload();
+        } catch {
+          note.textContent='That code could not be verified. Try again or request a new code.';
+        } finally {button.disabled=false;}
+      });
+      el('application-change-email').addEventListener('click',()=>{
+        verify.hidden=true;
+        verify.reset();
+        signIn.hidden=false;
+        emailInput.focus();
+        note.textContent='';
+      });
       return;
     }
     token=data.session.access_token;
