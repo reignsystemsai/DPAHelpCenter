@@ -133,6 +133,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     <p>${dpa || key==="manychat-welcome"
       ? action("Start or resume your application",APPLICATION_URL)
       : action("Log in to PREPHUB",context.login)}</p>
+    ${key==="manychat-welcome"&&context.login ? `<p>${action("Log in to PREPHUB",context.login)}</p>` : ""}
     <p>Doug Thompson<br>DPA Help Center</p>
     <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks].filter(Boolean).join(" · ")}</p>
     <p style="font-size:12px">${esc(context.business || "DPA Help Center")} · NMLS #1577487 · Equal Housing Opportunity<br>${esc(context.address)}</p>
