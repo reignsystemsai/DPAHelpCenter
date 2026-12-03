@@ -10,7 +10,37 @@ export function callbackSlot(value:string,zone:string,now=Date.now(),relative=fa
  const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(at));const minute=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',minute:'numeric'}).format(at));if(!relative&&(hour<9||hour>18||hour===18&&minute>0))throw Error('Callback calling hours are 9 AM to 6 PM Eastern; choose a time within those hours');
  return {due_at:new Date(Math.max(at,relative?now+1000:at)).toISOString(),timezone:zone};
 }
+
+async function scheduleDougCallback(client:any,body:any){
+ const turns=Array.isArray(body.transcript)?body.transcript:[];
+ const caller=turns.filter((turn:any)=>turn.role==='client');
+ const handoffIndex=caller.findIndex((turn:any)=>turn.text===body.doug_handoff_quote);
+ if(handoffIndex<0||handoffIndex>=caller.length-1||caller.at(-1)?.text!==body.request_quote||
+    body.confirmation_quote!==body.request_quote||!/[0-9]|noon|midnight|o.clock/i.test(body.request_quote))
+  throw Error('A human handoff request and a caller-selected time are required.');
+ const now=Date.now(),slot=callbackSlot(String(body.callback_at||''),String(body.timezone||''),now,true);
+ const at=Date.parse(slot.due_at);
+ const eastern=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',hourCycle:'h23'}).formatToParts(at);
+ const hour=Number(eastern.find(p=>p.type==='hour')?.value);
+ if(Date.parse(body.callback_at)<=now||eastern.find(p=>p.type==='weekday')?.value==='Sun'||hour<8||hour>=20)
+  throw Error('Choose a future time Monday through Saturday, 8 AM to 8 PM Eastern.');
+ const source=check(await client.from('daisy_crm_actions').select('id,lead_id,created_by,created_at,executed_at,status').eq('id',body.action_id).eq('kind','call').single());
+ if(!source.lead_id||!['executing','submitted','completed','needs_review'].includes(source.status)||
+    !(now-Date.parse(source.executed_at||source.created_at)<30*60000))
+  throw Error('An active call with a linked lead is required.');
+ const step='doug_callback:'+source.id;
+ const evidence={source:'client_confirmed_doug_callback',source_action_id:source.id,requested_by:source.created_by,
+  handoff_quote:body.doug_handoff_quote,request_quote:body.request_quote,timezone:slot.timezone,scheduled_at:new Date(now).toISOString()};
+ const saved=check(await client.from('prephub_followup_jobs').upsert({lead_id:source.lead_id,step_key:step,task_kind:'callback',
+  channel:'call',task_owner:'Doug',task_title:'Doug: scheduled callback',due_at:slot.due_at,status:'needs_review',
+  reason:'Caller chose a time for Doug to call personally',evidence},{onConflict:'lead_id,step_key',ignoreDuplicates:true}).select('id,due_at'));
+ const job=saved[0]||check(await client.from('prephub_followup_jobs').select('id,due_at').eq('lead_id',source.lead_id).eq('step_key',step).single());
+ if(Date.parse(job.due_at)!==at)throw Error('A different callback time is already booked for this call.');
+ return {ok:true,scheduled:true,callback:job};
+}
+
 export async function scheduleClientCallback(client:any,body:any){
+ if(body.doug_handoff_quote)return await scheduleDougCallback(client,body);
  const requested=body.requested_time===true;
  const relative=body.relative_seconds?relativeDelay(body.request_quote,{timezone:body.timezone}):null;
  if(body.relative_seconds&&(!relative||Math.abs(relative.seconds-body.relative_seconds)>1||!requested&&callbackZone(body.confirmation_quote)!==body.timezone||Math.abs(Date.parse(body.callback_at)-Date.now()-relative.seconds*1000)>300000))throw Error('Relative callback must match the requested interval');
