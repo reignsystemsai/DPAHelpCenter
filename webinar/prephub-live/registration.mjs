@@ -1,4 +1,4 @@
-import {renderLivePiece,liveCalendar} from "./templates.mjs";
+import {renderLivePiece,liveCalendar} from "./templates.mjs?v=mobile-phone";
 import {nextPrepHubWebinar} from "../../manager/prephub-webinar-schedule.mjs";
 
 const pane = document.querySelector("#live-registration");
@@ -19,12 +19,13 @@ async function request(action, extra = {}) {
 }
 
 function renderRegistration(details) {
+  pane.classList.toggle("public-webinar",details.publicRegistration===true);
   const calendar=liveCalendar(details.event);
   pane.innerHTML=renderLivePiece("register",{...details,...calendar}).html;
   const form=pane.querySelector("form");
   const status=pane.querySelector("[role=status]");
   if(preview) status.textContent="Preview only. This form does not reserve a spot or send a message.";
-  if(!details.phone) form.elements.sms_consent.closest("label").hidden=true;
+  if(details.publicRegistration||!details.phone) form.elements.sms_consent.closest("label").remove();
   form.addEventListener("submit",async event=>{
     event.preventDefault();
     const submit=event.submitter;
@@ -33,7 +34,7 @@ function renderRegistration(details) {
     const fields=Object.fromEntries(new FormData(form));
     try {
       const confirmation=preview ? {...details,join:"",...calendar}
-        : await request(invite?"register":"public_register",{firstName:fields.first_name,email:fields.email,question:fields.question,smsConsent:fields.sms_consent==="on",event:details.event,source});
+        : await request(invite?"register":"public_register",{firstName:fields.first_name,email:fields.email,phone:fields.phone,question:fields.question,smsConsent:fields.sms_consent==="on",event:details.event,source});
       pane.innerHTML=renderLivePiece("confirmation",{...details,...calendar,...confirmation}).html;
     } catch(error) {
       status.textContent=error.message;
