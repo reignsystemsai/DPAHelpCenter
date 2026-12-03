@@ -34,18 +34,37 @@ export function localZone({ zip, state, timezone }) {
   return null;
 }
 
+function observed(date) {
+  if (date.getUTCDay() === 0) date.setUTCDate(date.getUTCDate()+1);
+  if (date.getUTCDay() === 6) date.setUTCDate(date.getUTCDate()-1);
+  return date.toISOString().slice(0,10);
+}
+function holidays(year) {
+  const nth=(month,n)=>new Date(Date.UTC(year,month,1+((1-new Date(Date.UTC(year,month,1)).getUTCDay()+7)%7)+(n-1)*7));
+  const lastMay=new Date(Date.UTC(year,5,0));
+  lastMay.setUTCDate(lastMay.getUTCDate()-((lastMay.getUTCDay()+6)%7));
+  const thanksgiving=new Date(Date.UTC(year,10,1+((4-new Date(Date.UTC(year,10,1)).getUTCDay()+7)%7)+21));
+  return new Set([new Date(Date.UTC(year,0,1)),nth(0,3),nth(1,3),lastMay,
+    new Date(Date.UTC(year,5,19)),new Date(Date.UTC(year,6,4)),nth(8,1),nth(9,2),new Date(Date.UTC(year,10,11)),
+    thanksgiving,new Date(Date.UTC(year,11,25)),new Date(Date.UTC(year+1,0,1))].map(observed));
+}
 export function deliveryWindow(now, zone) {
   if (!zone) return null;
-  const formatter = new Intl.DateTimeFormat("en-US",{timeZone:zone,hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
-  const minute = (time) => {
-    const part = formatter.format(time).split(":").map(Number);
-    return part[0] * 60 + part[1];
+  const formatter = new Intl.DateTimeFormat("en-US",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
+  const businessDay = time => {
+    const p=Object.fromEntries(formatter.formatToParts(time).map(({type,value})=>[type,value]));
+    const key=p.year+"-"+p.month+"-"+p.day;
+    return {open:new Date(key+"T12:00:00Z").getUTCDay()!==0&&!holidays(Number(p.year)).has(key),minute:Number(p.hour)*60+Number(p.minute)};
   };
-  const tick = minute(now);
-  if (tick >= 540 && tick < 1200) return now;
-  // Walk local time instead of adding 24 hours across a DST change.
-  for (let t = Math.floor(now / 60000) * 60000 + 60000; t < now + 26 * 3600000; t += 60000)
-    if (minute(t) === 540) return t;
+  const today=businessDay(now);
+  if(today.open&&today.minute>=540&&today.minute<1200)return now;
+  let tick=Math.floor(now/60000)*60000+60000;
+  for(;tick<now+5*86400000;tick+=60000){
+    const day=businessDay(tick);
+    if(day.minute!==540)continue;
+    if(day.open)return tick;
+    tick+=23*3600000-60000;
+  }
   return null;
 }
 

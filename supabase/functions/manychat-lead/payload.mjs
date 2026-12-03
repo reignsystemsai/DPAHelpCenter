@@ -32,5 +32,13 @@ export function normalizeManyChat(body) {
   if (!/^[a-z\d_.]{1,30}$/.test(ig_username)) throw Error('Enter a valid ig_username.');
   const source = value(body, 'source').toLowerCase();
   if (!/^[a-z\d][a-z\d_-]{0,59}$/.test(source)) throw Error('Enter a source such as reel-01 or story-reply.');
-  return {ig_user_id, ig_username, first_name, last_name, email, phone:'+1'+national, state, source, interest, manychat_contact_id, is_test};
+  let sms_consent=null;
+  if (body.prephub_sms_opt_in === true) {
+    const version=value(body,"prephub_sms_disclosure"), selectedAt=value(body,"prephub_sms_selected_at");
+    const time=Date.parse(selectedAt);
+    if(version!=="2026-12-03-ig-sms"||!Number.isFinite(time)||time>Date.now()+300000||time<Date.now()-86400000)
+      throw Error("Send the actual affirmative SMS tap timestamp and current disclosure version.");
+    sms_consent={version,selectedAt:new Date(time).toISOString()};
+  }
+  return {sms_consent,ig_user_id, ig_username, first_name, last_name, email, phone:'+1'+national, state, source, interest, manychat_contact_id, is_test};
 }

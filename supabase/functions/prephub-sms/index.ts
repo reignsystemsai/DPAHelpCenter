@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import {renderSmsStep,approvedSmsFormat} from "../../../manager/prephub-sms-plan.mjs";
 import {createClient} from "npm:@supabase/supabase-js@2.112.3";
 import {TEST_PHONE, HELP_TEXT, STOP_TEXT, START_TEXT, smsText, smsKeyword, localZone, deliveryWindow, webhookSignature} from "./policy.mjs";
 
@@ -27,16 +28,29 @@ async function twilio(account:string,address:string,form?:Record<string,string>)
 }
 async function send(job:any,service:string,account:string) {
   let state="failed",sid=null,detail=null;
+  const context=job.context||{};
+  const first=/^[\p{L}\p{M}’' -]{1,55}$/u.test(String(job.first_name||""))?job.first_name:"there";
+  const section={credit:"Credit Preparation",dti:"Income & DTI",income:"Income & DTI",employment:"Employment History",taxes:"Taxes",documents:"My Documents",savings:"Savings & Fees"}[String(context.section||"").toLowerCase()]||"your next checklist item";
+  const body=job.kind==="manual"?approvedSmsFormat(context.body):
+    job.kind==="owner_forward"?approvedSmsFormat(`Reply from ${context.name||"a PREPHUB lead"}: '${context.body}' - ${context.link}`):
+    job.is_test||["step","live"].includes(job.kind)?smsText(job.kind,first):renderSmsStep(job.kind,{
+      ...context,first_name:first,score:job.score==null?null:Math.max(0,Math.min(100,Number(job.score))),section,
+      date:context.session_at?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",timeZone:"America/New_York"}).format(new Date(context.session_at)):null,
+    });
+  if(/\{[a-z_]+\}/.test(body)){
+    await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Required message details unavailable"});
+    return {sent:false,state:"canceled"};
+  }
   try {
     const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
-      To:job.phone,MessagingServiceSid:service,Body:smsText(job.kind,job.first_name),StatusCallback:hook+"?action=delivery",
+      To:job.phone,MessagingServiceSid:service,Body:body,StatusCallback:hook+"?action=delivery",
     });
     sid=receipt.ok&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid)?receipt.data.sid:null;
     state=sid?"sent":"failed";
     detail=sid?null:String(receipt.data.code||receipt.status);
     if(receipt.data.code===21610)await rpc("prephub_sms_inbound",{p_phone:job.phone,p_sid:"provider-stop-"+job.id,p_kind:"STOP",p_text:"Provider reported blocked messaging.",p_auto:true});
   } catch { state="uncertain";detail="Twilio acceptance could not be confirmed"; }
-  await rpc("prephub_sms_complete",{p_id:job.id,p_status:state,p_sid:sid,p_detail:detail});
+  await rpc("prephub_sms_complete",{p_id:job.id,p_status:state,p_sid:sid,p_detail:detail||body});
   return {sent:state==="sent",sid,state,detail};
 }
 Deno.serve(async req=>{
@@ -113,16 +127,17 @@ Deno.serve(async req=>{
     }
     if(action==="test"){
       const job=await rpc("prephub_sms_test",{p_phone:TEST_PHONE});
+      if(job)job.is_test=true;
       if(!job)return json({error:"Test already attempted or Doug’s test lead is unavailable"},409);
       return json(await send(job,service,account));
     }
     if(action!=="work")return json({error:"Unknown action"},404);
     const jobs=await rpc("prephub_sms_claim");
     for(const job of jobs){
-      const zone=localZone(job);
+      const zone=job.kind==="owner_forward"?"America/New_York":localZone(job);
       const now=Date.now(),next=deliveryWindow(now,zone);
       if(next===null||next>now){
-        await rpc("prephub_sms_defer",{p_id:job.id,p_due:next===null?null:new Date(next).toISOString(),p_reason:next===null?"Recipient time zone unverified":"Recipient quiet hours"});
+        await rpc("prephub_sms_defer",{p_id:job.id,p_due:next===null?new Date(now+30*60000).toISOString():new Date(next).toISOString(),p_reason:next===null?"Recipient time zone unverified":"Recipient quiet hours"});
         continue;
       }
       if(await rpc("prephub_sms_eligible",{p_id:job.id}))await send(job,service,account);

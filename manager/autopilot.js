@@ -1,5 +1,6 @@
+import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs";
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
-import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=6";
+import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=7";
 
 const controls = document.querySelector("#prephubAutopilot");
 const map = document.querySelector("#prephubNurtureMap");
@@ -40,10 +41,13 @@ const lanes = [
     ["application","Email","After application start · Reel 03 and STARTED"]
   ]]
 ];
-const textSteps = {
-  "welcome-sms":"DPA Help Center here. I sent you a short video to get started in PREPHUB. Watch it here [video link]. Reply STOP to opt out or HELP for help.",
-  ...Object.fromEntries(webinarReminders.map(reminder=>["webinar-live-"+reminder.key+"-sms","Reminder for the monthly live PREPHUB webinar. Includes the PREPHUB live room link and STOP instructions."]))
-};
+const stageLabels={new:"PREPHUB · New lead",engaged:"PREPHUB · Engaged",ready:"DPA · 100% Ready",applied:"DPA · Application started",callback:"Requested callbacks",live:"PREPHUB Live"};
+for(const [key,stage,timing] of smsSteps){
+  const lane=lanes.find(row=>row[0]===stageLabels[stage]);
+  if(lane)lane[2].push(["sms:"+key,"Text",timing]);
+  else lanes.push([stageLabels[stage],stage,[["sms:"+key,"Text",timing]]]);
+}
+for(const lane of lanes)lane[2]=lane[2].filter(([key,channel])=>channel!=="Text"||key.startsWith("sms:"));
 
 async function data(query) {
   const result=await query;
@@ -63,7 +67,7 @@ async function refresh() {
   if(refreshing||!managerSession) return;
   refreshing=true;
   try {
-    const [settings, videos, savedCopy, webinars, jobs, progress, publisher, mailEvents, videoEvents] = await Promise.all([
+    const [settings, videos, savedCopy, webinars, jobs, progress, publisher, mailEvents, videoEvents, sms ] = await Promise.all([
       data(supabaseClient.from("prephub_autopilot_settings").select("*").single()),
       data(supabaseClient.from("prephub_autopilot_videos").select("*")),
       data(supabaseClient.from("prephub_autopilot_copy").select("*")),
@@ -72,7 +76,8 @@ async function refresh() {
       data(supabaseClient.from("prephub_autopilot_leads").select("lead_id,stage,next_action_at,next_action_type,last_call_outcome,transfer_count,videos_watched,prephub_leads(first_name,last_name,nurture_state,nurture_track)").order("next_action_at").limit(150)),
       data(supabaseClient.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single()),
       data(supabaseClient.from("lead_communications").select("provider_message_id,status").eq("channel","email").eq("provider","resend").like("template_key","prephub_autopilot_%").limit(1000)),
-      data(supabaseClient.from("prephub_autopilot_video_links").select("lead_id,slot,clicked_at,half_at").limit(1000))
+      data(supabaseClient.from("prephub_autopilot_video_links").select("lead_id,slot,clicked_at,half_at").limit(1000)),
+      data(supabaseClient.rpc("prephub_sms_manager_summary"))
     ]);
     const mailByProvider = new Map(mailEvents.map(row=>[row.provider_message_id,row.status]));
     const videoByLead = new Map(videoEvents.map(row=>[row.lead_id+"/"+row.slot,row]));
@@ -98,7 +103,7 @@ async function refresh() {
       <form id="autopilotSwitch"><button class="secondary" type="submit" ${settings.production_released||settings.pilot_lead_id?"":"disabled"}>Turn ${settings.enabled?"off":"on"}</button></form>
       <form id="autopilotPause"><button class="primary" style="background:#b21e2e;color:#fff" type="submit">${settings.paused?"Clear outreach pause":"Pause all outreach"}</button></form></div>
       <div style="padding:0 20px 18px">
-      <p>Calls ${settings.calls_released?"released":"gated"} · SMS ${settings.sms_released?"released":"gated"} · ${settings.production_released?"Production released":settings.pilot_lead_id?"Test lead only":"Production activation pending"}</p>
+      <p>Calls ${settings.calls_released?"released":"gated"} · SMS ${sms.enabled?"released":"paused for review"} · ${settings.production_released?"Production released":settings.pilot_lead_id?"Test lead only":"Production activation pending"}</p>
       <form id="autopilotWebinars"><label>DPA webinar <select name="webinar"><option value="">Choose an active on-demand webinar</option>${webinars.filter(row=>row.settings?.playback==="instant").map(row=>`<option value="${esc(row.id)}" ${row.id===settings.dpa_webinar?"selected":""}>${esc(row.title)}</option>`).join("")}</select></label> <button class="secondary">Save</button></form>
       <details><summary>Video Library</summary><p>Upload one MP4 per slot. Empty slots use the introductory PREPHUB webinar in email.</p>
       <p><a href="${esc(REEL_01_URL)}" target="_blank" rel="noopener">${esc(REEL_01_LABEL)}</a> · Instagram Reel</p>
@@ -142,9 +147,20 @@ async function refresh() {
     map.innerHTML=`<div class="panel-head"><div><h3>Nurture Map</h3><small>Next live PREPHUB webinar · ${esc(webinarLabel(nextWebinar))}</small></div><label>Preview as <select id="nurtureVariant" aria-label="Preview as">
       ${Object.entries(stateNames).map(([value,label])=>`<option value="${value}" ${value===previewProfile?"selected":""}>${label}</option>`).join("")}
       </select></label><button type="button" class="secondary" id="nurtureRefresh">Refresh</button></div>
+      <details style="margin:12px 18px"><summary>Instagram SMS opt-in setup</summary>
+      <p>After the lead provides their phone number, show “Want text updates from Doug’s team? Tap YES.” Explain that texts are optional, message frequency varies, message and data rates may apply, and they can reply STOP to opt out or HELP for help.</p>
+      <p>On the YES branch only, post the existing lead fields with <code>prephub_sms_opt_in: true</code>, <code>prephub_sms_disclosure: "2026-12-03-ig-sms"</code>, and <code>prephub_sms_selected_at</code> set to the actual tap timestamp in ISO format.</p></details>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding:18px">
       ${lanes.map(([title,stage,steps])=>`<section><h4>${esc(title)}</h4>${steps.map(([key,channel,timing])=>{
         const relevant=jobs.filter(job=>matching(job,key,channel));
+        const textKey=key.slice(4),stat=sms.steps?.[textKey]||{};
+        const profile=previewProfiles[previewProfile];
+        const smsPreview=channel==="Text"?renderSmsStep(textKey,{
+          first_name:profile.first_name,score:profile.current_readiness_score,section:profile.next_section,
+          day_time:"tomorrow at 2 p.m. ET",date:new Date(nextWebinar).toLocaleDateString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric"}),
+          live_link:smsLinks.registration,replay_link:"https://www.dpahelpcenter.com/webinar/"
+        }):"";
+        const smsStats=`${stat.sent||0} sent · ${stat.replied||0} replied · ${stat.opted_out||0} opted out`;
         const sent=relevant.filter(job=>job.status==="sent").length;
         const submitted=relevant.filter(job=>job.status==="submitted").length;
         const opened=relevant.filter(job=>["opened","clicked"].includes(mailByProvider.get(job.provider_id))).length;
@@ -152,13 +168,13 @@ async function refresh() {
         const watched=relevant.filter(job=>videoByLead.get(job.lead_id+"/"+job.video_slot)?.half_at||watchedByLead.get(job.lead_id)?.includes(job.video_slot)).length;
         const mail=channel==="Email"?preview(key,stage):null;
         return `<article style="margin:12px 0;padding:12px;border:1px solid #d7deed;border-radius:6px">
-          <b>${esc(mail?.subject||channel)}</b><p>${esc(timing)}</p>${channel==="Text"?`<p>${esc(textSteps[key])}</p>`:""}
+          <b>${esc(mail?.subject||channel)}</b><p>${esc(timing)}</p>${channel==="Text"?`<p>${esc(smsPreview)}</p>`:""}
           ${mail?`<button type="button" data-preview="${esc(key)}" data-stage="${esc(stage)}" class="secondary"
             style="display:block;width:100%;padding:0;overflow:hidden" aria-label="Preview and edit ${esc(mail.subject)}">
             <img alt="" src="${esc(emailPreviewImage(mail.html))}" loading="lazy" style="display:block;width:100%;height:132px;object-fit:cover;object-position:top">
             <span style="display:block;padding:6px">Preview and edit</span></button>`:""}
           ${channel==="Daisy call"&&["new","engaged"].includes(stage)?`<p><small>${esc(webinarCallNote(nextWebinar))}</small></p>`:""}
-          <small>${channel==="Email"?`${sent} sent · ${opened} opened · ${clicked} clicked · ${watched} watched`:channel==="Daisy call"?`${submitted} submitted`:`${sent} sent`} · ${relevant.length} queued or recorded</small></article>`;
+          <small>${channel==="Email"?`${sent} sent · ${opened} opened · ${clicked} clicked · ${watched} watched`:channel==="Daisy call"?`${submitted} submitted`:channel==="Text"?smsStats:`${sent} sent`}${channel==="Text"?"":` · ${relevant.length} queued or recorded`}</small></article>`;
       }).join("")}</section>`).join("")}</div><dialog id="nurtureEdit"></dialog>`;
     map.querySelector("#nurtureRefresh").onclick=refresh;
     map.querySelector("#nurtureVariant").onchange=async event=>{

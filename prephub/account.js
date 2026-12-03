@@ -73,7 +73,7 @@ async function refresh(){
  q('#prep-account-login').hidden=connected;q('#prep-account-logout').hidden=!connected;
  if(!connected){lock(params.has('signed_out'));if(applicationReturn)login();return;}
  let query=client.from('prephub_leads').select('id,lead_id,first_name,credit_score,household_income,employment_history,tax_return_history,current_readiness_score,assessment,nurture_track').eq('user_id',data.session.user.id);const target=params.get('lead')||localStorage.getItem('dpa_prephub_lead_id');if(target)query=query.eq('lead_id',target);const result=await query.order('created_at',{ascending:false}).limit(1).maybeSingle();
- if(result.error)throw result.error;if(!result.data)throw new Error('Your account is connected, but no saved preparation profile was found. Call 1-833-302-8953 for help.');
+ if(result.error)throw result.error;if(!result.data)throw new Error('Your account is connected, but no saved preparation profile was found. Call 1-833-302-8953 or text 689-268-1400 for help.');
  const profile=result.data;
  const application = new URL('/application/',location.origin);
  application.searchParams.set('lead',profile.lead_id);
