@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { brandPrepHub, nurtureLeadContext, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
-import { plan } from "./policy.mjs";
+import { callGuard, callZone, plan } from "./policy.mjs";
 import { nextPrepHubWebinar, webinarLabel } from "../../../manager/prephub-webinar-schedule.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
 import { MONTHLY_PHOTO, monthlyInvite } from "../_shared/prephub-monthly-live.ts";
@@ -72,7 +72,7 @@ function describe(row: any, state: any, tasks: any[]) {
   const stage=track==="dpa"?(row.app_started?"applied":"ready"):activity?"engaged":"new";
   const history=tasks.filter(t=>t.channel==="email"&&t.status==="sent");
   const section=row.next_section||"documents";
-  return {stage,track,dpaEnteredAt:row.dpa_entered_at,score,section,state:String(row.assessment?.state||"").toUpperCase(),zip:row.zip,
+  return {stage,track,dpaEnteredAt:row.dpa_entered_at,score,section,state:String(row.nurture_state||row.assessment?.state||"").toUpperCase(),zip:row.zip,
     createdAt:row.created_at, legacyAt:state?.legacy_at, applicationAt:row.operation_updated_at,
     readyAt:row.section_completed_at||row.claimed_at, archived:!!(row.archived_at||row.deleted_at||row.purging_at||row.assessment?.manychat?.is_test),
     watchedAt:row.watched_at,sectionCompletedAt:row.section_completed_at,lastActivity:activity,progressKey:[row.section_completed_at||"start",section,score].join("-"),
@@ -207,12 +207,100 @@ async function finish(job:any,status:string,detail:string|null=null,provider:str
     status,detail,provider_id:provider,updated_at:iso()
   }).eq("id",job.id).eq("status","working"));
 }
+const CALL_PROVIDER="https://helux-ai-workforce.onrender.com/api/v1/manager";
+const CALL_RESULT=DB_URL+"/functions/v1/manager-daisy-call-result";
+async function callReadiness() {
+  const key=Deno.env.get("HELUX_API_KEY");
+  if(!key)return {ready:false,reason:"Helux credentials are unavailable"};
+  const response=await fetch(CALL_PROVIDER+"/capabilities",{headers:{"x-helux-key":key},signal:AbortSignal.timeout(12000)});
+  if(!response.ok)return {ready:false,reason:"Daisy rejected the provider health check"};
+  const provider=await response.json();
+  const settings=check(await db.from("daisy_caller_settings").select("version,settings").eq("id",true).single());
+  if(!provider.outbound_enabled||!provider.configured||!provider.dynamic_calls||!provider.live_call_transcript||
+      !provider.managed_caller_settings||!provider.exact_script_text||settings.settings?.recording_mode==="off")
+    return {ready:false,reason:"Dialing, transcripts, or recording is unavailable"};
+  return {ready:true,settings};
+}
+
+async function deferCall(job:any,detail:string) {
+  const next=Date.now()+10*60000;
+  if(job.expires_at&&Date.parse(job.expires_at)<=next){await finish(job,"canceled",detail);return;}
+  check(await db.from("prephub_autopilot_jobs").update({status:"pending",due_at:iso(next),detail,updated_at:iso()})
+    .eq("id",job.id).eq("status","working"));
+}
+
+async function dispatchCall(job:any,lead:any,state:any) {
+  const recipient=describe(lead,state,[]);
+  const phone=phoneNumber(lead.phone);
+  if(!phone||["+16892828783","+13055189384"].includes(phone)||!recipient.voiceAllowed||recipient.stopReason){
+    await finish(job,"canceled","Consent, DNC, or test-recipient restriction");return;
+  }
+  const attempts=check(await db.from("daisy_crm_actions").select("executed_at,result").eq("lead_id",lead.id).eq("kind","call")
+    .not("executed_at","is",null).in("status",["executing","submitted","completed","needs_review","failed"]));
+  if(attempts.some(a=>a.result?.stop_calls||["stop","do_not_call","wrong_number","not_interested","opted_out"].includes(a.result?.outcome))){
+    await finish(job,"canceled","Do not call");return;
+  }
+  const guard=callGuard(recipient,attempts.map(a=>a.executed_at),Date.now(),job.alternate);
+  if(guard){
+    if(guard==="consent_or_stop")await finish(job,"canceled",guard);
+    else await deferCall(job,guard);
+    return;
+  }
+  const ready=await callReadiness();
+  if(!ready.ready){await deferCall(job,ready.reason);return;}
+  const saved=check(await db.from("daisy_call_scripts").select("id,version,script_number,content").eq("script_number",job.script_number)
+    .eq("direction","outbound").is("archived_at",null).is("deleted_at",null).single());
+  if(!saved?.content?.objective||!saved.content.opening||!Array.isArray(saved.content.key_points)||!saved.content.key_points.length){
+    await finish(job,"needs_review","Approved call script is incomplete");return;
+  }
+  const script={...saved.content,recording_requested:true};
+  const jobZone=callZone(recipient.state,recipient.zip);
+  const zones=jobZone==="Florida/Conservative"?["America/New_York","America/Chicago"]:[jobZone];
+  const configPayload={script_id:saved.id,script_version:saved.version,call_mode:"prephub_followup",caller_settings:ready.settings};
+  // Recheck the holiday and local window immediately before reserving the provider action.
+  if(callGuard(recipient,attempts.map(a=>a.executed_at),Date.now(),job.alternate)){await deferCall(job,"Calling window or cadence changed");return;}
+  const reservation=check(await db.rpc("prephub_autopilot_reserve_call",{p_job:job.id,p_phone:phone,p_payload:configPayload,p_zones:zones}));
+  if(!reservation.reserved){
+    if(["permission_or_stage","do_not_call","unknown_timezone"].includes(reservation.reason))await finish(job,"canceled",reservation.reason);
+    else if(reservation.reason==="already_reserved")await finish(job,"needs_review","Existing provider reservation; reconcile before any retry");
+    else await deferCall(job,reservation.reason);
+    return;
+  }
+
+  const final=await config();
+  if(final.paused||!final.calls_released||final.pilot_lead_id&&final.pilot_lead_id!==lead.id||
+    check(await db.rpc("prephub_outreach_access",{p_phone:phone,p_channel:"call"}))!==true) {
+    check(await db.from("daisy_crm_actions").update({status:"cancelled",result:{call_status:"canceled",summary:"Paused or permission revoked before dialing"}}).eq("id",job.id).eq("status","executing"));
+    await finish(job,"canceled","Paused or permission revoked before dialing");return;
+  }
+  try{
+    const response=await fetch(CALL_PROVIDER+"/calls",{
+      method:"POST",headers:{"Content-Type":"application/json","x-helux-key":Deno.env.get("HELUX_API_KEY")!},signal:AbortSignal.timeout(25000),
+      body:JSON.stringify({action_id:job.id,lead_id:lead.lead_id,first_name:lead.first_name,phone,state:recipient.state,
+        owner_authorized:true,permission_verified:true,authorization_source:"approved_prephub_autopilot",requested_by:reservation.owner,
+        call_mode:"prephub_followup",caller_settings:ready.settings,callback_url:CALL_RESULT,
+        preparation_context:{intake:{state:recipient.state,zip:lead.zip},timezone:zones.length===1?zones[0]:"America/New_York"},
+        script_sources:[{id:saved.id,version:saved.version,script_number:saved.script_number}],script
+      })
+    });
+    const result=await response.json();
+    if(!response.ok||!/^CA[0-9a-f]{32}$/i.test(result.call_sid||""))throw Error("Provider acceptance was not confirmed");
+    check(await db.from("daisy_crm_actions").update({status:"submitted",provider_id:result.call_sid,
+      result:{call_status:result.status||"queued",summary:"Awaiting Daisy call result"},updated_at:iso()}).eq("id",job.id).eq("status","executing"));
+    await finish(job,"submitted",null,result.call_sid);
+  }catch{
+    check(await db.from("daisy_crm_actions").update({status:"needs_review",
+      result:{call_status:"unconfirmed",summary:"Check Daisy provider before any retry"},updated_at:iso()}).eq("id",job.id).eq("status","executing"));
+    await finish(job,"needs_review","Provider acceptance unconfirmed; do not redial");
+  }
+}
+
 async function dispatch(job:any) {
   const [settings, lead, state]=await Promise.all([
     config(),db.from("prephub_autopilot_snapshot").select("*").eq("id",job.lead_id).single().then(check),
     db.from("prephub_autopilot_leads").select("*").eq("lead_id",job.lead_id).single().then(check)
   ]);
-  if(settings.paused||!settings.enabled||settings.pilot_lead_id&&settings.pilot_lead_id!==job.lead_id) {
+  if(settings.paused||!(job.channel==="call"?settings.calls_released:settings.enabled)||settings.pilot_lead_id&&settings.pilot_lead_id!==job.lead_id) {
     await finish(job,"pending","Autopilot paused");
     return;
   }
@@ -225,9 +313,7 @@ async function dispatch(job:any) {
     return;
   }
   if(job.channel==="call") {
-    // The release gates are not exposed to the Manager. Existing provider routes
-    // need their own acceptance test before they can consume these jobs.
-    await finish(job,"blocked","Provider dispatch has not been released");
+    await dispatchCall(job,lead,state);
     return;
   }
   const buildup=job.step_key.match(/^webinar-live-build-(28d|21d|14d|7d)-/)?.[1];
@@ -305,7 +391,7 @@ async function sweep() {
   const now=Date.now();
   const settings=await config();
   check(await db.from("prephub_autopilot_settings").update({last_heartbeat_at:iso(now)}).eq("id",true));
-  if(!settings.enabled||settings.paused)return {ok:true,dispatch:false};
+  if((!settings.enabled&&!settings.calls_released)||settings.paused)return {ok:true,dispatch:false};
   let query=db.from("prephub_autopilot_snapshot").select("*").is("archived_at",null).is("deleted_at",null).is("purging_at",null).order("id");
   if(settings.pilot_lead_id)query=query.eq("id",settings.pilot_lead_id);
   for(let page=0;;page++){
@@ -316,9 +402,10 @@ async function sweep() {
     }
     if(rows.length<100)break;
   }
-  const channels=["email","task"];
-  if (settings.sms_released&&configuredSms()) channels.push("sms");
-  const jobs=check(await db.rpc("prephub_autopilot_claim",{p_channels:channels,p_limit:6}));
+  const channels=settings.enabled?["email","task"]:[];
+  if (settings.enabled&&settings.sms_released&&configuredSms()) channels.push("sms");
+  const jobs=channels.length?check(await db.rpc("prephub_autopilot_claim",{p_channels:channels,p_limit:6})):[];
+  if(settings.calls_released)jobs.push(...check(await db.rpc("prephub_autopilot_claim",{p_channels:["call"],p_limit:1})));
   await Promise.all(jobs.map(async (job:any)=>{
     try{await dispatch(job);}catch(error){
       const reason=error instanceof Error?error.message:"Unconfirmed provider acceptance";
@@ -362,6 +449,10 @@ Deno.serve(async (req:Request)=>{
     if(req.method!=="POST")return json({error:"POST required"},405);
     const secret=check(await db.rpc("prephub_autopilot_secret"));
     if(!secret||!same(req.headers.get("x-worker-secret")||"",secret))return json({error:"Unauthorized"},401);
+    if(url.searchParams.get("action")==="call-readiness"){
+      const verified=await callReadiness();
+      return json({ready:verified.ready,reason:verified.reason||null});
+    }
     return json(await sweep());
   }catch(error){console.error("PREPHUB Autopilot request failed",error instanceof Error?error.message:"Unknown");return json({error:"Autopilot unavailable"},503);}
 });
