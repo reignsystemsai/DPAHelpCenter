@@ -58,6 +58,7 @@ async function refresh(){
         halfSummary.append(" One-tap sign-in batch: "+m.access_sent+" sent, "+m.access_delivered+" delivered, "+m.access_pending+
           " pending. Score-based sequences: "+m.sequence_sent+" sent, "+m.sequence_delivered+" delivered.");
       }
+      if(m.meta_delivery?.summary)halfSummary.append(" Meta ad delivery: "+m.meta_delivery.summary);
       halfNext.textContent=half.data.next_push?"Pushing next: "+half.data.next_push:"No upcoming build item recorded.";
       buildChanges.textContent=half.data.changes.length
         ?"Since last report: "+half.data.changes.map(change=>change.item+" ("+change.status+")").join(" · ")

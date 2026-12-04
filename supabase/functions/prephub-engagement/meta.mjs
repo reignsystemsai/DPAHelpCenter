@@ -70,3 +70,32 @@ export async function metaSync(config,save){
  }
  return {connected:true,rows:count,truncated};
 }
+
+export async function metaDelivery(config,save){
+ const {account,key,version}=config;
+ if(!key)return {connected:false,detail:"Awaiting Meta ads_read token."};
+ if(!/^act_\d+$/.test(account)||!/^v\d+\.\d+$/.test(version))
+  return {connected:false,detail:"Meta Ads account ID or API version is invalid."};
+ let link=new URL("https://graph.facebook.com/"+version+"/"+account+"/campaigns");
+ link.search=new URLSearchParams({fields:"id,name,status,effective_status,issues_info",limit:"100"});
+ const campaigns=[];
+ for(let page=0;link&&page<3;page++){
+  const response=await graph(link,key);
+  for(const row of response.data||[]){
+   if(!/^\d+$/.test(row.id||""))continue;
+   const hasIssue=Array.isArray(row.issues_info)&&row.issues_info.length>0;
+   campaigns.push({id:row.id,name:String(row.name||"").replace(/\s+/g," ").slice(0,180),
+    configured:String(row.status||"UNKNOWN"),effective:String(row.effective_status||"UNKNOWN"),has_issue:hasIssue});
+  }
+  link=response.paging?.next?new URL(response.paging.next):null;
+ }
+ const on=campaigns.filter(row=>row.configured==="ACTIVE");
+ const issues=on.filter(row=>row.has_issue||row.effective==="WITH_ISSUES");
+ const effective=on.filter(row=>row.effective==="ACTIVE"&&!row.has_issue);
+ const summary=(link?"At least ":"")+campaigns.length+" campaigns checked. "+on.length+" switched on, "+
+  effective.length+" marked active without reported campaign issues, "+issues.length+" switched on with delivery issues."+
+  (issues.length?" Affected: "+issues.slice(0,4).map(row=>row.name||row.id).join(", ")+".":"")+
+  " An active status alone does not confirm impressions.";
+ await save({account_id:account,source:"meta_api",captured_at:new Date().toISOString(),summary,campaigns});
+ return {connected:true,campaigns:campaigns.length,issues:issues.length,truncated:!!link};
+}
