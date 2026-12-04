@@ -98,6 +98,33 @@ async function refresh(){
         verifiedPanel.append(list);
       }
       verifiedPanel.hidden=!m.verification&&!m.background_jobs?.length;
+      let cohortPanel=section.querySelector("[data-cohort-report]");
+      if(!cohortPanel){
+        cohortPanel=document.createElement("details");
+        cohortPanel.dataset.cohortReport="";
+        halfSummary.after(cohortPanel);
+      }
+      cohortPanel.replaceChildren();
+      cohortPanel.hidden=!m.test_cohort?.length;
+      if(m.test_cohort?.length){
+        const label=document.createElement("summary");
+        label.textContent="Test cohort";
+        cohortPanel.append(label);
+        const list=document.createElement("ul");
+        for(const lead of m.test_cohort){
+          const row=document.createElement("li");
+          const email=(lead.emails||[]).map(e=>e.template+" "+e.status+(e.open?" · opened":"")+(e.click?" · clicked":"")).join(", ");
+          row.textContent=lead.name+" · "+(lead.created
+            ?(lead.track||"Track pending")+" "+(lead.score??"—")+"% · "+(email||"No email recorded")+
+             " · Sign-in link "+(lead.sign_in_link_sent?"sent":"unconfirmed")+
+             " · Next: "+(lead.next_step||"No step scheduled")+(lead.next_at?" at "+date(lead.next_at):"")+
+             " · Hot alerts: "+(lead.hot_alerts||0)+(lead.hot_alerts?" to "+lead.hot_email+" / "+lead.hot_phone:"")+
+             " · Texts to Doug: "+(lead.texts_to_doug||0)+(lead.failures?.length?" · "+lead.failures.join(", "):"")
+            :"No matching intake record");
+          list.append(row);
+        }
+        cohortPanel.append(list);
+      }
       halfNext.textContent=half.data.next_push?"Pushing next: "+half.data.next_push:"No upcoming build item recorded.";
       buildChanges.textContent=half.data.changes.length
         ?"Since last report: "+half.data.changes.map(change=>change.item+" ("+change.status+")").join(" · ")

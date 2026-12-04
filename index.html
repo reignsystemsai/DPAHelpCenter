@@ -1649,17 +1649,21 @@ document.getElementById("beginAppBtn").style.display="block";
 document.getElementById("agentBtn").style.display="block";
 }else{
 document.getElementById("finalTitle").textContent="Your preparation plan is saved.";
-document.getElementById("finalScoreStatus").textContent="Opening PREPHUB";
-document.getElementById("resultsIntro").textContent=leadData.voice_call_requested
-?"Now connecting you to a PREPHUB specialist."
-:"Your PREPHUB sign-in email is being prepared.";
 const next=new URL(destination,window.location.href);
 const first=buildDeficiencyList()[0]?.key;
 const views={credit:"credit",dti:"income",job:"employment",taxes:"taxes"};
 if(views[first])next.searchParams.set("view",views[first]);
 if(intakeResult.lead_id)next.searchParams.set("lead",intakeResult.lead_id);
-const open=document.createElement("a");open.className="dpa-primary-btn";open.href=next.href;open.textContent="CONTINUE TO PREPHUB";document.getElementById("resultsIntro").append(document.createElement("br"),open);
-setTimeout(()=>{window.location.assign(next.href);},400);
+let existingSession;
+try{existingSession=JSON.parse(localStorage.getItem("dpa-prephub-auth-v2")||"null");}catch{}
+const signedIn=existingSession?.user?.email?.toLowerCase()===leadData.email.toLowerCase()&&existingSession.expires_at>Date.now()/1000;
+if(signedIn){
+document.getElementById("finalScoreStatus").textContent="Opening PREPHUB";
+window.location.assign(next.href);
+}else{
+document.getElementById("finalScoreStatus").textContent="Check your email";
+document.getElementById("resultsIntro").textContent="Check your inbox for your personal PREPHUB link. Tap it once to open your plan.";
+}
 }
 };
 
