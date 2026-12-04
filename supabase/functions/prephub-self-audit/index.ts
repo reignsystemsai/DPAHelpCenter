@@ -1,0 +1,141 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.112.3";
+import { signedOptOut } from "../_shared/webinar-email.ts";
+
+const base=Deno.env.get("SUPABASE_URL")!;
+const db=createClient(base,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
+const ownerEmail="info@dpahelpcenter.com";
+const ownerPhone="+16892828783";
+const manager="https://www.dpahelpcenter.com/manager/";
+const cors={"Cache-Control":"no-store","Access-Control-Allow-Origin":"https://www.dpahelpcenter.com",
+  "Access-Control-Allow-Headers":"content-type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"};
+const json=(data:unknown,status=200)=>Response.json(data,{status,headers:cors});
+
+function checked<T>(result:{data:T;error:unknown}):T{
+  if(result.error)throw Error("PREPHUB audit storage operation failed");
+  return result.data;
+}
+
+function same(left:string,right:string){
+  let diff=left.length^right.length;
+  for(let i=0;i<Math.max(left.length,right.length);i++)
+    diff|=(left.charCodeAt(i)||0)^(right.charCodeAt(i)||0);
+  return diff===0;
+}
+
+async function ownerDelivery(job:any){
+  const content=job.content+" "+manager;
+  if(job.channel==="email"){
+    const key=Deno.env.get("RESEND_API_KEY");
+    if(!key)throw Error("Resend credentials unavailable");
+    const response=await fetch("https://api.resend.com/emails",{method:"POST",
+      headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
+      body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
+        to:[ownerEmail],subject:job.subject,text:content}),signal:AbortSignal.timeout(8500)});
+    if(!response.ok)throw Error("Resend rejected the alert ("+response.status+")");
+    const result=await response.json();
+    if(!result.id)throw Error("Resend receipt missing");
+    return String(result.id);
+  }
+
+  if(!checked(await db.rpc("prephub_audit_owner_sms_allowed")))return null;
+  const cfg=checked(await db.rpc("prephub_sms_config"));
+  const account=cfg.account?.trim()||Deno.env.get("TWILIO_ACCOUNT_SID")?.trim();
+  const service=Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim()||cfg.service;
+  const token=Deno.env.get("TWILIO_AUTH_TOKEN")?.trim();
+  if(!/^AC[0-9a-f]{32}$/i.test(account||"")||!/^MG[0-9a-f]{32}$/i.test(service||"")||!token)
+    throw Error("Twilio messaging configuration unavailable");
+  const response=await fetch("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json",{method:"POST",
+    headers:{Authorization:"Basic "+btoa(account+":"+token)},
+    body:new URLSearchParams({To:ownerPhone,MessagingServiceSid:service,
+      Body:"DPA Help Center: "+content.slice(0,270)+" Reply STOP to opt out."}),
+    signal:AbortSignal.timeout(8500)});
+  const result=await response.json();
+  if(!response.ok||!/^SM[0-9a-f]{32}$/i.test(result.sid||""))
+    throw Error("Twilio rejected the alert ("+response.status+(Number.isInteger(result.code)?"/"+result.code:"")+")");
+  return String(result.sid);
+}
+
+const validToken=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const escape=(value:unknown)=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]||c));
+
+async function leadEmail(job:any) {
+  if(!checked(await db.rpc(job.purpose==="consent"?"prephub_audit_consent_email_allowed":"prephub_audit_allowed_email",{p_lead:job.lead_id})))return null;
+  const lead=checked(await db.from("prephub_leads").select("email,first_name").eq("id",job.lead_id).single());
+  const email=lead.email.toLowerCase().trim();
+  const day=new Date(Date.now()-24*3600000).toISOString();
+  const latest=checked(await db.from("lead_communications").select("occurred_at")
+    .eq("lead_id",job.lead_id).eq("channel","email").eq("direction","outbound")
+    .gte("occurred_at",day).order("occurred_at",{ascending:false}).limit(1).maybeSingle());
+  if(latest)return {defer:new Date(Date.parse(latest.occurred_at)+24*3600000).toISOString()};
+  const key=Deno.env.get("RESEND_API_KEY");
+  if(!key)throw Error("Resend credentials unavailable");
+  const details=checked(await db.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single());
+  if(!details.mailing_address)throw Error("Publisher address unavailable");
+  const unsubscribe=new URL(base+"/functions/v1/webinar-public");
+  unsubscribe.search=new URLSearchParams({action:"unsubscribe",email,
+    sig:await signedOptOut(email,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)});
+  const contactLink="https://www.dpahelpcenter.com/prephub/call-permission.html#"+encodeURIComponent(job.content);
+  const body=job.purpose==="consent"
+    ? '<p>Hi '+escape(lead.first_name||"there")+',</p><p>Would you like Daisy, my AI assistant, to call you about your PREPHUB plan? Use the link below to review the disclosure and confirm YES if you want a call. It’s optional.</p><p>Doug</p><p><a href="'+escape(contactLink)+'">Review and confirm my call preference</a></p>'
+    : '<p>Hi '+escape(lead.first_name||"there")+',</p><p>'+escape(job.content)+'</p><p>Doug</p><p><a href="https://www.dpahelpcenter.com/prephub/">Open PREPHUB</a> · <a href="https://www.dpahelpcenter.com/application/">Open your application</a></p>';
+  const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
+    headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
+    body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
+      to:[email],subject:job.subject,html:body+"<p>"+escape(details.business_name)+"<br>"+escape(details.mailing_address)+
+      '<br><a href="'+escape(unsubscribe.href)+'">Unsubscribe</a></p>'})});
+  if(!response.ok)throw Error("Resend rejected the email ("+response.status+")");
+  const result=await response.json();
+  if(!result.id)throw Error("Resend receipt missing");
+  checked(await db.from("lead_communications").insert({lead_id:job.lead_id,provider:"resend",channel:"email",
+    direction:"outbound",template_key:"prephub_audit_"+job.purpose,subject:job.subject,status:"sent",provider_message_id:result.id}));
+  return String(result.id);
+}
+
+async function signConsent(req:Request,token:string){
+  if(!validToken.test(token)||!["GET","POST"].includes(req.method))return json({error:"This link is unavailable."},404);
+  const body=req.method==="POST"?await req.json():null;
+  if(req.method==="POST"&&body?.agree!=="YES")return json({error:"Select the consent box to confirm."},400);
+  const profile=checked(await db.rpc("prephub_audit_consent_link",{p_token:token,p_sign:body?.agree==="YES"}));
+  return profile?json(profile):json({error:"This link expired or is unavailable."},404);
+}
+
+async function deliver(){
+  const jobs=checked(await db.rpc("prephub_audit_claim"))||[];
+  for(const job of jobs){
+    let status="needs_review",provider_id=null,detail=null;
+    try{
+      const result=await (["consent","next_step"].includes(job.purpose)?leadEmail(job):ownerDelivery(job));
+      if(result&&typeof result==="object"){
+        checked(await db.from("prephub_audit_outbox").update({status:"pending",available_at:result.defer,
+          detail:"Deferred until 24 hours after the last email"}).eq("id",job.id).eq("status","sending"));
+        continue;
+      }
+      provider_id=result;
+      status=provider_id?"sent":"blocked";
+      if(!provider_id)detail="Consent, contact limit, or opt-out blocked this send";
+    }catch(e){
+      detail=e instanceof Error?e.message:"Provider acceptance not confirmed";
+    }
+    checked(await db.from("prephub_audit_outbox").update({status,provider_id,detail,
+      sent_at:provider_id?new Date().toISOString():null}).eq("id",job.id).eq("status","sending"));
+  }
+  return jobs.length;
+}
+
+Deno.serve(async req=>{
+  const url=new URL(req.url);
+  try{
+    if(req.method==="OPTIONS")return new Response(null,{headers:cors});
+    if(url.searchParams.has("consent"))return await signConsent(req,url.searchParams.get("consent")||"");
+    if(req.method!=="POST")return json({error:"Use POST"},405);
+    const secret=checked(await db.rpc("prephub_autopilot_secret"));
+    if(!secret||!same(req.headers.get("x-worker-secret")||"",secret))return json({error:"Unauthorized"},401);
+    const action=url.searchParams.get("action");
+    const queued=action==="send-consent"?checked(await db.rpc("prephub_audit_request_consent")):
+      action==="send-steps"?checked(await db.rpc("prephub_audit_enqueue_steps")):undefined;
+    return json({ok:true,queued,processed:await deliver()});
+  }catch{
+    return json({error:"PREPHUB audit unavailable"},503);
+  }
+});

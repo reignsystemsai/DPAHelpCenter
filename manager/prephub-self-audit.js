@@ -1,0 +1,53 @@
+const section=document.querySelector("#view-self-audit");
+const state=section.querySelector("[data-audit-status]");
+const results=section.querySelector("[data-audit-results]");
+const metrics=section.querySelector("[data-audit-metrics]");
+const format=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",dateStyle:"medium",timeStyle:"short"});
+const date=value=>value?format.format(new Date(value))+" ET":"—";
+const cell=(row,value)=>{
+  const element=row.insertCell();
+  element.textContent=value??"—";
+};
+const summaryFields={
+  leads_checked:"Leads checked",moved:"Moved forward",email_sent:"Emails sent",email_delivered:"Emails delivered",
+  email_opened:"Emails opened",email_clicked:"Emails clicked",sms_sent:"Texts sent",calls_placed:"Daisy calls placed",
+  calls_answered:"Daisy calls answered",instagram_actions:"Instagram actions",needs_doug:"Need Doug",
+  no_next_action:"Missing a scheduled step",email_failed:"Email failures",sms_failed:"Text failures",
+  call_needs_review:"Call failures needing review",manychat_sync_errors:"ManyChat sync errors"
+};
+
+async function refresh(){
+  state.textContent="Loading the latest audit…";
+  try{
+    const [report,contacts]=await Promise.all([
+      supabaseClient.from("prephub_audit_runs").select("mode,ran_at,summary").order("ran_at",{ascending:false}).limit(1).maybeSingle(),
+      supabaseClient.from("prephub_audit_leads").select("first_name,last_name,track,state,score,section,stall,next_action,next_at,explanation,audited_at").order("score",{ascending:false}).order("last_name").limit(500)
+    ]);
+    if(report.error||contacts.error)throw Error();
+    if(!report.data){state.textContent="The first audit has not completed.";return;}
+    state.textContent="Audit ran "+date(report.data.ran_at)+". Outreach totals cover the last 24 hours.";
+    metrics.replaceChildren();
+    for(const [field,label] of Object.entries(summaryFields)){
+      const term=document.createElement("dt");
+      term.textContent=label;
+      const value=document.createElement("dd");
+      value.textContent=report.data.summary[field]??"Unavailable";
+      metrics.append(term,value);
+    }
+    results.replaceChildren();
+    const latest=contacts.data.filter(lead=>new Date(lead.audited_at).getTime()===new Date(report.data.ran_at).getTime());
+    for(const lead of latest){
+      const row=results.insertRow();
+      cell(row,[lead.first_name,lead.last_name].filter(Boolean).join(" "));
+      cell(row,lead.track.toUpperCase()+" · "+lead.score+"%"+(lead.state?" · "+lead.state:""));
+      cell(row,lead.stall);
+      cell(row,lead.next_action);
+      cell(row,date(lead.next_at));
+      cell(row,lead.explanation);
+    }
+  }catch{
+    state.textContent="Could not load Self-Audit. Refresh to try again.";
+  }
+}
+document.querySelector('[data-view="self-audit"]').addEventListener("click",refresh);
+section.querySelector("[data-audit-refresh]").addEventListener("click",refresh);

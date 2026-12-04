@@ -120,19 +120,19 @@ export function plan(lead, now) {
     push("welcome-back","email","intro",start,{expires:start+14*DAY});
     if (lead.welcomeBackSentAt) {
       const due = at(lead.welcomeBackSentAt)+2*DAY;
-      push("legacy-call","call",null,due,{script:40,voicemail:true,expires:due+7*DAY});
+      push("legacy-call","call",null,due,{script:63,voicemail:true,expires:due+7*DAY});
     }
   } else {
     push("welcome","email","intro",start,{expires:start+2*DAY});
     push("welcome-sms","sms","intro",start,{expires:start+2*DAY});
-    push("welcome-call","call",null,start,{script:40,voicemail:true,expires:start+2*DAY});
+    push("welcome-call","call",null,start,{script:63,voicemail:true,expires:start+2*DAY});
     if (lead.watchedAt) {
       const watched = at(lead.watchedAt);
-      push("watch-no-login","call",null,watched,{script:40,expires:watched+DAY});
+      push("watch-no-login","call",null,watched,{script:63,expires:watched+DAY});
     } else push("day-2","email","intro",start+2*DAY,{expires:start+5*DAY});
-    push("day-3","call",null,start+3*DAY,{script:40,alternate:true,expires:start+6*DAY});
+    push("day-3","call",null,start+3*DAY,{script:63,alternate:true,expires:start+6*DAY});
     push("day-5","email","how",start+5*DAY,{expires:start+10*DAY});
-    push("day-10","call",null,start+10*DAY,{script:40,voicemail:true,expires:start+14*DAY});
+    push("day-10","call",null,start+10*DAY,{script:63,voicemail:true,expires:start+14*DAY});
     for (const [day,video,next] of [[14,"intro",21],[21,"how",30],[30,"pinned_engaged",60]]) {
       push("day-"+day,"email",video,start+day*DAY,{expires:start+next*DAY});
     }
@@ -140,7 +140,7 @@ export function plan(lead, now) {
   const month = Math.floor((now-start)/(30*DAY));
   if (month >= 1) {
     const due = start+month*30*DAY;
-    if (month <= 6) push("month-call-"+month,"call",null,due,{script:40,expires:due+30*DAY});
+    if (month <= 6) push("month-call-"+month,"call",null,due,{script:63,expires:due+30*DAY});
     if (legacy || month > 1) push("month-email-"+month,"email",month%2 ? "intro" : "how",due,{expires:due+30*DAY});
   }
   return pending;
