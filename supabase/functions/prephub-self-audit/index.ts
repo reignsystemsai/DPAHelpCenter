@@ -6,7 +6,7 @@ import { signedOptOut } from "../_shared/webinar-email.ts";
 
 const base=Deno.env.get("SUPABASE_URL")!;
 const db=createClient(base,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
-const ownerEmail="info@dpahelpcenter.com";
+const ownerEmail="drtglobal@gmail.com";
 const reportEmail="drtglobal@gmail.com";
 const ownerPhone="+16892828783";
 const manager="https://www.dpahelpcenter.com/manager/";
