@@ -334,6 +334,9 @@
             <div class="panel-head"><h3>PREPHUB Self-Audit</h3><button type="button" class="secondary" data-audit-refresh>Refresh</button></div>
             <p data-audit-status role="status" style="padding:0 18px">Open Self-Audit to load the latest results.</p>
             <ul data-audit-issues aria-label="Delivery issues"></ul>
+            <div style="padding:0 18px"><h3>30-minute report</h3><p data-half-hour-summary></p><p data-half-hour-next></p><ul data-half-hour-needs></ul></div>
+            <div style="padding:0 18px"><h3>Build Progress</h3><p data-build-changes></p>
+            <div style="overflow:auto"><table class="table"><thead><tr><th>Area</th><th>Item</th><th>Status</th><th>Details</th></tr></thead><tbody data-build-progress></tbody></table></div></div>
             <dl data-audit-metrics style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;padding:0 18px"></dl>
             <div style="overflow:auto"><table class="table"><thead><tr><th>Lead</th><th>Track and score</th><th>Stall reason</th><th>Next action</th><th>Scheduled</th><th>Why</th></tr></thead><tbody data-audit-results></tbody></table></div>
           </div>
@@ -1650,7 +1653,7 @@
 <script src="/manager/call-history.js?v=20261202-transfer-times"></script>
 <script src="/manager/application-review.js?v=1"></script>
 <script src="/manager/funnel-dashboard.js?v=3" type="module"></script>
-<script src="/manager/prephub-self-audit.js?v=4" type="module"></script>
+<script src="/manager/prephub-self-audit.js?v=5" type="module"></script>
 <script src="/manager/engagement-results.js?v=1" type="module"></script>
 <script src="/manager/daisy-guidance.js?v=1" type="module"></script>
 <script src="/manager/nurture-report.js?v=2" type="module"></script>

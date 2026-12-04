@@ -25,7 +25,8 @@ function same(left:string,right:string){
 }
 
 async function ownerDelivery(job:any){
-  const content=job.content+" "+manager;
+  const halfHour=String(job.event_key||"").startsWith("half-hour:");
+  const content=job.content+" "+(halfHour?manager+"?view=self-audit":manager);
   if(job.channel==="email"){
     const key=Deno.env.get("RESEND_API_KEY");
     if(!key)throw Error("Resend credentials unavailable");
@@ -49,7 +50,7 @@ async function ownerDelivery(job:any){
   const response=await fetch("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json",{method:"POST",
     headers:{Authorization:"Basic "+btoa(account+":"+token)},
     body:new URLSearchParams({To:ownerPhone,MessagingServiceSid:service,
-      Body:"DPA Help Center: "+content.slice(0,270)+" Reply STOP to opt out."}),
+      Body:"DPA Help Center: "+content.slice(0,halfHour?580:270)+" Reply STOP to opt out."}),
     signal:AbortSignal.timeout(8500)});
   const result=await response.json();
   if(!response.ok||!/^SM[0-9a-f]{32}$/i.test(result.sid||""))
