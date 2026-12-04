@@ -1,3 +1,4 @@
+import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { signedOptOut } from "../_shared/webinar-email.ts";
@@ -61,7 +62,7 @@ const escape=(value:unknown)=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&am
 
 async function leadEmail(job:any) {
   if(!checked(await db.rpc(job.purpose==="consent"?"prephub_audit_consent_email_allowed":"prephub_audit_allowed_email",{p_lead:job.lead_id})))return null;
-  const lead=checked(await db.from("prephub_leads").select("email,first_name").eq("id",job.lead_id).single());
+  const lead=checked(await db.from("prephub_leads").select("email,first_name,nurture_track").eq("id",job.lead_id).single());
   const email=lead.email.toLowerCase().trim();
   const day=new Date(Date.now()-24*3600000).toISOString();
   const latest=checked(await db.from("lead_communications").select("occurred_at")
@@ -76,11 +77,19 @@ async function leadEmail(job:any) {
   unsubscribe.search=new URLSearchParams({action:"unsubscribe",email,
     sig:await signedOptOut(email,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)});
   const contactLink="https://www.dpahelpcenter.com/prephub/call-permission.html#"+encodeURIComponent(job.content);
-  const applicationRef=job.purpose==="next_step"?checked(await db.rpc("prephub_issue_application_ref",{p_lead:job.lead_id})):null;
-  const applicationURL="https://www.dpahelpcenter.com/application/"+(applicationRef?"?ref="+encodeURIComponent(applicationRef):"");
+  let applicationURL="https://www.dpahelpcenter.com/application/";
+  const preparationURL=job.purpose==="next_step"?await prephubEntry(db,job.lead_id):"";
+  if(job.purpose==="next_step"&&lead.nurture_track==="dpa"){
+    const applicationRef=checked(await db.rpc("prephub_issue_application_ref",{p_lead:job.lead_id}));
+    const oneTap=new URL(await prephubEntry(db,job.lead_id,"application"));
+    oneTap.searchParams.set("ref",applicationRef);
+    applicationURL=oneTap.href;
+  }
   const body=job.purpose==="consent"
     ? '<p>Hi '+escape(lead.first_name||"there")+',</p><p>Would you like Daisy, my AI assistant, to call you about your PREPHUB plan? Use the link below to review the disclosure and confirm YES if you want a call. It’s optional.</p><p>Doug</p><p><a href="'+escape(contactLink)+'">Review and confirm my call preference</a></p>'
-    : '<p>Hi '+escape(lead.first_name||"there")+',</p><p>'+escape(job.content)+'</p><p>Doug</p><p><a href="https://www.dpahelpcenter.com/prephub/">Open PREPHUB</a> · <a href="'+escape(applicationURL)+'">Open your application</a></p>';
+    : '<p>Hi '+escape(lead.first_name||"there")+',</p><p>'+escape(job.content)+'</p><p>Doug</p><p><a href="'+escape(preparationURL)+'">Open PREPHUB</a> · <a href="'+escape(applicationURL)+'">Open your application</a></p>';
+  if(!checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id})))
+    return {defer:new Date(Date.now()+60*60000).toISOString()};
   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",

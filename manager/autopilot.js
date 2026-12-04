@@ -15,18 +15,18 @@ const nowLabel = value => value ? new Date(value).toLocaleString() : "—";
 const lanes = [
   ["PREPHUB · New lead", "new", [
     ["welcome","Email",`Immediately · PREPHUB webinar, login, ${REEL_01_LABEL}`],["welcome-sms","Text","Immediately · Webinar link, SMS consent and release required"],
-    ["welcome-call","Daisy call","Next permitted local window · #40 Orientation · voicemail"],
-    ["watch-no-login","Daisy call","Within 24 hours of 50% watched without a login · #40 Orientation"],
-    ["day-2","Email","Day 2 · Only if the webinar hasn’t been watched"],["day-3","Daisy call","Day 3 · Different time of day · #40 Orientation"],
-    ["day-5","Email","Day 5 · How to use PREPHUB"],["day-10","Daisy call","Day 10 · Final voicemail of the early sequence · #40 Orientation"],
+    ["welcome-call","Daisy call","Next permitted local window · Daisy · Orientation guidance · voicemail"],
+    ["watch-no-login","Daisy call","Within 24 hours of 50% watched without a login · Daisy · Orientation guidance"],
+    ["day-2","Email","Day 2 · Only if the webinar hasn’t been watched"],["day-3","Daisy call","Day 3 · Different time of day · Daisy · Orientation guidance"],
+    ["day-5","Email","Day 5 · How to use PREPHUB"],["day-10","Daisy call","Day 10 · Final voicemail of the early sequence · Daisy · Orientation guidance"],
     ["day-14","Email","Day 14 · PREPHUB webinar"],["day-21","Email","Day 21 · How to use PREPHUB"],["day-30","Email","Day 30 · Pinned PREPHUB Reel"],
-    ["monthly","Email","Monthly · Video check-in"],["month-call","Daisy call","Monthly · Up to 6 months · #40 Orientation"],
-    ["welcome-back","Email",`Existing lead · Welcome-back webinar, ${REEL_01_LABEL}`],["legacy-call","Daisy call","Existing lead · Two days after welcome-back email · #40 Orientation"]
+    ["monthly","Email","Monthly · Video check-in"],["month-call","Daisy call","Monthly · Up to 6 months · Daisy · Orientation guidance"],
+    ["welcome-back","Email",`Existing lead · Welcome-back webinar, ${REEL_01_LABEL}`],["legacy-call","Daisy call","Existing lead · Two days after welcome-back email · Daisy · Orientation guidance"]
   ]],
   ["PREPHUB · Engaged", "engaged", [
     ["engaged","Email","After login · Next section video"],["completed","Email","After finishing a section · Updated score, next video and PREPHUB on Instagram"],
-    ["almost-ready","Email","At 75% · What happens at 100%"],["stalled-7","Daisy call","After 7 inactive days · #41–44 section next steps or #60 Progress Check"],
-    ["stalled-14","Daisy call","After 14 inactive days · #41–44 or #60"],["doug-credit","Task","Same day · Credit repair plan request"]
+    ["almost-ready","Email","At 75% · What happens at 100%"],["stalled-7","Daisy call","After 7 inactive days · Daisy · Section guidance"],
+    ["stalled-14","Daisy call","After 14 inactive days · Daisy · Progress guidance"],["doug-credit","Task","Same day · Credit repair plan request"]
   ]],
   ["PREPHUB · Monthly live webinar", "engaged", webinarReminders.flatMap(reminder=>[
     ["webinar-live-"+reminder.key,"Email",reminder.label+" · PREPHUB track only"],
@@ -35,7 +35,7 @@ const lanes = [
   ["DPA · 100% Ready", "ready", [
     ["dpa-welcome","Email",`100% at intake or when a PREPHUB lead reaches 100% · ${REEL_01_LABEL}`],
     ["ready","Email","Two days after entering the DPA track · Reel 03 and STARTED"],
-    ["ready-call","Daisy call","Within one business day · #61 DPA Handoff"]
+    ["ready-call","Daisy call","Within one business day · Daisy · Application guidance"]
   ]],
   ["DPA · Application started", "applied", [
     ["application","Email","After application start · Reel 03 and STARTED"]
