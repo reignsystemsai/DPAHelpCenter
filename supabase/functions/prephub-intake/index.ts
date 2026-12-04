@@ -1,3 +1,5 @@
+import {prephubEntry} from "../_shared/prephub-entry.ts";
+import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {enqueueIntakeCall,runIntakeCalls} from '../_shared/automatic-intake-calls.ts';
 import {intakeConsent,intakePhone} from '../_shared/intake-call-policy.ts';
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -258,6 +260,7 @@ async function sendPrepHubEmail(
   loginUrl: string,
   idempotencyKey?: string,
   dpaWelcome?: {subject:string;html:string},
+  tracking?: Awaited<ReturnType<typeof emailActivity>>,
 ) {
   const apiKey = clean(Deno.env.get("RESEND_API_KEY"), 500);
   if (!apiKey) {
@@ -279,7 +282,7 @@ async function sendPrepHubEmail(
         to: [email],
         reply_to: "info@dpahelpcenter.com",
         subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your ${score}% PREPHUB plan is ready`,
-        html: dpaWelcome?.html || preparationEmailHtml(firstName, score, focusAreas, loginUrl),
+        html: dpaWelcome?.html || (tracking ? tracking.html(preparationEmailHtml(firstName, score, focusAreas, loginUrl)) : preparationEmailHtml(firstName, score, focusAreas, loginUrl)),
         ...(!dpaWelcome ? {text:preparationEmailText(firstName, score, focusAreas, loginUrl)} : {}),
         tags: [{
           name: "email_type",
@@ -538,26 +541,25 @@ Deno.serve(async (req: Request) => {
     let autoCall:any={status:'not_requested'};
     try{autoCall=await enqueueIntakeCall(supabase,lead.id);if(autoCall.job_id&&autoCall.status==='pending')EdgeRuntime.waitUntil(runIntakeCalls(supabase,autoCall.job_id).catch(error=>console.error('Intake call remains recorded for reconciliation',error.message)));}catch(error){console.error('Intake call enrollment unavailable',error instanceof Error?error.message:'Unknown');autoCall={status:'needs_review'};}
     const sendResultsEmail = async () => {
-    const redirectTo = `https://www.dpahelpcenter.com/prephub?lead=${encodeURIComponent(leadId)}`;
-    const userData = {
-      first_name: firstName,
-      readiness_score: score,
-      focus_areas: focusAreas,
-      ...(score === 100 ? { support_phone: "1-833-302-8953" } : {}),
-    };
-
     const dpa=lead.nurture_track==="dpa";
     const dpaWelcome=dpa ? await renderDpaIntakeWelcome(supabase,lead,email) : undefined;
+    const tracking=dpa ? undefined : await emailActivity(supabase,lead.id);
     let loginUrl="";
     if(!dpa) {
-      const {data:linkData,error:linkError}=await supabase.auth.admin.generateLink({
-        type:"magiclink",email,options:{redirectTo,data:userData},
-      });
-      loginUrl=linkData?.properties?.action_link||"";
-      if(linkError||!loginUrl)console.warn("PREPHUB login link could not be generated",linkError?.message||"missing_action_link");
+      try {
+        const entry=await prephubEntry(supabase,lead.id);
+        const tracked=tracking?.link(entry)||entry;
+        const focus=focusAreas[0];
+        const views={credit:"credit",dti:"income",job:"employment",taxes:"taxes"};
+        const link=new URL(tracked);
+        if(focus&&views[focus])link.searchParams.set("view",views[focus]);
+        loginUrl=link.href;
+      } catch {
+        console.warn("PREPHUB intake could not issue a personal sign-in link");
+      }
     }
     const result=dpa||loginUrl ? await sendPrepHubEmail(email,firstName,score,focusAreas,loginUrl,
-      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,dpaWelcome) : {ok:false,status:"temporarily_unavailable"};
+      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,dpaWelcome,tracking) : {ok:false,status:"temporarily_unavailable"};
     const emailSent=result.ok,emailStatus=result.status,emailProviderId="id" in result ? result.id : null;
 
     await supabase.from("lead_communications").insert({
@@ -570,10 +572,11 @@ Deno.serve(async (req: Request) => {
       summary: dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,
-      metadata: { email_status: emailStatus, readiness_score: score },
+      metadata: { email_status: emailStatus, readiness_score: score, secure_entry_link_sent: Boolean(loginUrl&&emailSent) },
       occurred_at: new Date().toISOString(),
     });
 
+    if(emailProviderId&&tracking)await tracking.bind(emailProviderId).catch(()=>{});
     await supabase.from("integration_events").insert({
       lead_id: lead.id,
       integration: "resend",
