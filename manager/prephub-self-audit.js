@@ -58,6 +58,11 @@ async function refresh(){
         halfSummary.append(" One-tap sign-in batch: "+m.access_sent+" sent, "+m.access_delivered+" delivered, "+m.access_pending+
           " pending. Score-based sequences: "+m.sequence_sent+" sent, "+m.sequence_delivered+" delivered.");
       }
+      if(m.readiness_journey){
+        const j=m.readiness_journey;
+        halfSummary.append(" 100% readiness journey: "+j.reached_100+" reached 100%, "+j.workshop_watched+
+          " watched the workshop, "+j.application_opened+" opened the application, "+j.application_submitted+" submitted.");
+      }
       if(m.meta_delivery?.summary)halfSummary.append(" Meta ad delivery: "+m.meta_delivery.summary);
       let verifiedPanel=section.querySelector("[data-verified-report]");
       if(!verifiedPanel){
@@ -115,6 +120,18 @@ async function refresh(){
           round.textContent="Round "+m.test_round.result+" · "+m.test_round.created+"/8 records · "+m.test_round.welcome_accepted+
             " welcome emails accepted · "+m.test_round.hot_email+" hot emails · "+m.test_round.hot_sms+" hot texts.";
           cohortPanel.append(round);
+        }
+        const ownerTexts=m.owner_cohort_sms||[];
+        if(ownerTexts.length){
+          const status=document.createElement("ul");
+          status.setAttribute("aria-label","Test intake texts to Doug");
+          for(const item of ownerTexts){
+            const row=document.createElement("li");
+            const delivery=item.delivered?"Delivered":item.sent?"Accepted by Twilio":item.status;
+            row.textContent=item.lead+" intake text · "+delivery;
+            status.append(row);
+          }
+          cohortPanel.append(status);
         }
         const list=document.createElement("ul");
         for(const lead of m.test_cohort){
