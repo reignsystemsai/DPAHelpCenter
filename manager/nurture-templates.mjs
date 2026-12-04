@@ -116,7 +116,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
   const reminder = key.startsWith("webinar-live-");
   const main = key === "dpa-welcome"
-    ? action("Watch the First-Time Homebuyer Webinar",FIRST_TIME_HOMEBUYER_WEBINAR)
+    ? action("Watch the First-Time Homebuyer Webinar",httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR)
     : action(reminder ? "Join the PREPHUB live room" : "Watch the video",context.video);
   const comment = dpa
     ? `<p>Started your application? ${action("Comment STARTED on this video",reel[1])}. My team will see it, welcome you into the community, and make sure you've got what you need for your next step.</p>`
@@ -131,9 +131,8 @@ export function renderNurtureEmail(key, context, override = {}) {
     ${socialProof}
     ${linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}
     <p>${dpa || key==="manychat-welcome"
-      ? action("Start or resume your application",context.applicationURL||APPLICATION_URL)
+      ? action("Start or resume your application",APPLICATION_URL)
       : action("Log in to PREPHUB",context.login)}</p>
-    ${key==="manychat-welcome"&&context.login ? `<p>${action("Log in to PREPHUB",context.login)}</p>` : ""}
     <p>Doug Thompson<br>DPA Help Center</p>
     <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks].filter(Boolean).join(" · ")}</p>
     <p style="font-size:12px">${esc(context.business || "DPA Help Center")} · NMLS #1577487 · Equal Housing Opportunity<br>${esc(context.address)}</p>

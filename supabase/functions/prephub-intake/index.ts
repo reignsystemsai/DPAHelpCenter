@@ -339,6 +339,24 @@ async function sendPrepHubLoginEmail(
   }
 }
 
+async function dpaWelcomeWebinar(db:any, leadId:string) {
+  const { data: settings, error: settingsError } = await db.from("prephub_autopilot_settings")
+    .select("dpa_webinar").eq("id", true).single();
+  if (settingsError || !settings?.dpa_webinar) return "";
+  const webinar = settings.dpa_webinar;
+  const { data: token, error: accessError } = await db.rpc("prephub_autopilot_webinar_link", {
+    p_webinar: webinar, p_lead: leadId,
+  });
+  if (accessError || !token) return "";
+  const destination = "https://www.dpahelpcenter.com/webinar/" + encodeURIComponent(webinar) + "#room=" + encodeURIComponent(token);
+  const { data: tracked, error: trackingError } = await db.from("prephub_autopilot_video_links").upsert({
+    lead_id: leadId, slot: "dpa_webinar", destination,
+  }, { onConflict: "lead_id,slot" }).select("id").single();
+  return !trackingError && tracked?.id
+    ? "https://www.dpahelpcenter.com/prephub/video.html#" + encodeURIComponent(tracked.id)
+    : destination;
+}
+
 async function renderDpaIntakeWelcome(db:any, lead:any, email:string) {
   const {data:publisher,error}=await db.from("prephub_publisher_settings")
     .select("business_name,mailing_address").eq("id",true).single();
@@ -347,7 +365,7 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string) {
   url.search=new URLSearchParams({action:"unsubscribe",email:email.trim().toLowerCase(),
     sig:await signedOptOut(email.trim().toLowerCase(),Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)}).toString();
   return renderNurtureEmail("dpa-welcome",{
-    ...nurtureLeadContext(lead),stage:"ready",
+    ...nurtureLeadContext(lead),stage:"ready",video:await dpaWelcomeWebinar(db,lead.id),
     business:publisher.business_name,address:publisher.mailing_address,unsubscribe:url.href
   });
 }
@@ -479,7 +497,37 @@ Deno.serve(async (req: Request) => {
     if (!/^DPA-[A-Za-z0-9-]+$/.test(leadId)) return json({ error: "Invalid lead ID" }, 400, origin);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Valid email required" }, 400, origin);
     if (!firstName || !lastName || phone.length < 10) return json({ error: "Complete contact information required" }, 400, origin);
-    // The website form cannot set integration attribution or test flags.
+    const cohortInput=payload.test_cohort;
+    const reservedCohortId=leadId.startsWith("DPA-COHORT-");
+    let cohort:any=null;
+    if(reservedCohortId||cohortInput!==undefined){
+      const supplied=req.headers.get("x-worker-secret")||"";
+      const expected=(await supabase.rpc("prephub_autopilot_secret")).data||"";
+      let mismatch=supplied.length^expected.length;
+      for(let i=0;i<Math.max(supplied.length,expected.length);i++)
+        mismatch|=(supplied.charCodeAt(i)||0)^(expected.charCodeAt(i)||0);
+      const key=/^DPA-COHORT-(\d{12})-([1-8])$/.exec(leadId);
+      if(!expected||mismatch||!key||cohortInput?.source!=="scheduled-production-test"||
+         cohortInput?.is_test!==true||cohortInput.round_key!==key[1])
+        return json({error:"Invalid cohort submission"},403,origin);
+      const sample=Number(key[2]);
+      const owner=sample<=2;
+      const alias=sample===1?"doug100":sample===2?"doug75":"test"+String(sample-2).padStart(2,"0");
+      const expectedPhone=owner?"6892828783":"555010"+String(sample).padStart(4,"0");
+      const expectedScore=[100,75,0,25,50,75,100,50][sample-1];
+      if(email!=="drtglobal+"+alias+"@gmail.com"||phone!==expectedPhone||score!==expectedScore||
+         cohortInput.kind!==(owner?"owner":"fake"))
+        return json({error:"Cohort contact or score does not match the approved sample"},400,origin);
+      cohort={source:"scheduled-production-test",is_test:true,round_key:key[1],kind:owner?"owner":"fake",expected_score:expectedScore};
+      if(!owner){
+        payload.voice_consent={requested:false,disclosure_version:"2026-12-01",capture_method:"optional_web_checkbox"};
+        payload.sms_consent={opted_in:false,disclosure_version:"2026-12-01"};
+      }
+    }
+    // Only the authenticated server runner can mark a website intake as a test.
+    delete payload.is_test;
+    delete payload.test_cohort;
+    if(cohort){payload.is_test=true;payload.test_cohort=cohort;}
     delete payload.manychat;
     if (payload.source === "Instagram (ManyChat)") delete payload.source;
 
@@ -538,12 +586,12 @@ Deno.serve(async (req: Request) => {
 
     // The durable request is saved before third-party sync/email and survives
     // a browser navigation. The worker cron also picks up any pending request.
-    let autoCall:any={status:'not_requested'};
-    try{autoCall=await enqueueIntakeCall(supabase,lead.id);if(autoCall.job_id&&autoCall.status==='pending')EdgeRuntime.waitUntil(runIntakeCalls(supabase,autoCall.job_id).catch(error=>console.error('Intake call remains recorded for reconciliation',error.message)));}catch(error){console.error('Intake call enrollment unavailable',error instanceof Error?error.message:'Unknown');autoCall={status:'needs_review'};}
+    let autoCall:any={status:cohort?'cohort_call_excluded':'not_requested'};
+    if(!cohort)try{autoCall=await enqueueIntakeCall(supabase,lead.id);if(autoCall.job_id&&autoCall.status==='pending')EdgeRuntime.waitUntil(runIntakeCalls(supabase,autoCall.job_id).catch(error=>console.error('Intake call remains recorded for reconciliation',error.message)));}catch(error){console.error('Intake call enrollment unavailable',error instanceof Error?error.message:'Unknown');autoCall={status:'needs_review'};}
     const sendResultsEmail = async () => {
     const dpa=lead.nurture_track==="dpa";
     const dpaWelcome=dpa ? await renderDpaIntakeWelcome(supabase,lead,email) : undefined;
-    const tracking=dpa ? undefined : await emailActivity(supabase,lead.id);
+    const tracking=dpa ? undefined : await emailActivity(supabase,lead.id).catch(()=>undefined);
     let loginUrl="";
     if(!dpa) {
       try {
@@ -572,7 +620,7 @@ Deno.serve(async (req: Request) => {
       summary: dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,
-      metadata: { email_status: emailStatus, readiness_score: score, secure_entry_link_sent: Boolean(loginUrl&&emailSent) },
+      metadata: { email_status: emailStatus, readiness_score: score, secure_entry_link_sent: Boolean(loginUrl&&emailSent), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },
       occurred_at: new Date().toISOString(),
     });
 
