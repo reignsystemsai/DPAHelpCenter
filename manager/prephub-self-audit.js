@@ -40,11 +40,24 @@ async function refresh(){
     halfNeeds.replaceChildren();
     if(half.data){
       const m=half.data.metrics;
+      const approvals=section.querySelector("[data-half-hour-approval]");
+      if(approvals){
+        approvals.replaceChildren();
+        for(const item of m.needs_doug_ok||[]){
+          const line=document.createElement("li");
+          line.textContent=item.item+" · "+item.options;
+          approvals.append(line);
+        }
+      }
+      const scheduler=section.querySelector("[data-build-scheduler]");
+      if(scheduler)scheduler.textContent=m.build_scheduler||"";
       halfSummary.textContent=date(half.data.slot_at)+" · "+m.email_sent+" emails sent, "+m.email_delivered+" delivered, "+m.opened+" opens, "+
         m.clicked+" clicks, "+m.replies+" replies, "+m.logged_in+" PREPHUB logins, "+m.moved_up+" moved up, "+m.calls+" calls, "+
         m.texts+" texts, "+m.ig_sends+" Instagram sends, "+m.failed+" delivery failures, "+m.applied_fixes+" fixes applied.";
       halfNext.textContent=half.data.next_push?"Pushing next: "+half.data.next_push:"No upcoming build item recorded.";
-      buildChanges.textContent=half.data.changes.length+" changes since the previous report.";
+      buildChanges.textContent=half.data.changes.length
+        ?"Since last report: "+half.data.changes.map(change=>change.item+" ("+change.status+")").join(" · ")
+        :"No build status changes since the previous report.";
       for(const lead of half.data.need_doug||[]){
         const li=document.createElement("li");
         li.textContent=lead.name+" · "+lead.score+"% · "+lead.stall+" ";
