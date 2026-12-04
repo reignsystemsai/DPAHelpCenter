@@ -1,9 +1,14 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.112.3";
-import {metaSync} from "./meta.mjs";
+import {metaDelivery,metaSync} from "./meta.mjs";
 import {reviewEvidence,transcriptTurns} from "./call-review.mjs";
 
 const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
+const metaConfig={
+ account:Deno.env.get("META_ADS_ACCOUNT_ID")||"act_615452943554029",
+ version:Deno.env.get("META_GRAPH_VERSION")||"v25.0",
+ key:Deno.env.get("META_ADS_ACCESS_TOKEN")
+};
 const workerModel=Deno.env.get("DAISY_AGENT_MODEL")||"gpt-6.1-sol";
 
 function checked<T>(result:{data:T;error:any}):T{
@@ -45,13 +50,19 @@ async function reviewCalls(){
 
 async function sync(){
  try{
-  return await metaSync({
-   account:Deno.env.get("META_ADS_ACCOUNT_ID"),version:Deno.env.get("META_GRAPH_VERSION"),
-   key:Deno.env.get("META_ADS_ACCESS_TOKEN")
-  },async (rows:any[])=>checked(await db.from("prephub_meta_insights").upsert(rows,{
+  return await metaSync(metaConfig,async (rows:any[])=>checked(await db.from("prephub_meta_insights").upsert(rows,{
     onConflict:"bucket_at,interval_kind,campaign_id,ad_id"})));
  }catch(e){
   return {connected:false,detail:e instanceof Error?e.message:"Meta sync unavailable"};
+ }
+}
+
+async function syncDelivery(){
+ try{
+  return await metaDelivery(metaConfig,async (snapshot:any)=>checked(await db.from("prephub_meta_delivery_snapshot")
+   .upsert(snapshot,{onConflict:"account_id"})));
+ }catch(e){
+  return {connected:false,detail:e instanceof Error?e.message:"Meta delivery status unavailable"};
  }
 }
 
@@ -61,13 +72,13 @@ Deno.serve(async req=>{
   const secret=checked(await db.rpc("prephub_autopilot_secret"));
   if(!secret||!equal(secret,req.headers.get("x-worker-secret")||""))return Response.json({error:"Unauthorized"},{status:401});
   const action=new URL(req.url).searchParams.get("action");
-  if(action==="status")return Response.json({meta_credentials_present:!!(Deno.env.get("META_ADS_ACCOUNT_ID")&&Deno.env.get("META_GRAPH_VERSION")&&Deno.env.get("META_ADS_ACCESS_TOKEN")),
+  if(action==="status")return Response.json({meta_credentials_present:!!metaConfig.key,meta_account_id:metaConfig.account,
    ai_review_configured:!!Deno.env.get("OPENAI_API_KEY")});
   if(action==="review")return Response.json({reviewed:await reviewCalls()});
   const bucket=new Date(Math.floor(Date.now()/3600000)*3600000-3600000).toISOString();
-  const [meta,reviewed]=await Promise.all([sync(),reviewCalls()]);
+  const [meta,delivery,reviewed]=await Promise.all([sync(),syncDelivery(),reviewCalls()]);
   const report=checked(await db.rpc("prephub_engagement_hour",{p_bucket:bucket}));
-  return Response.json({ok:true,meta,reviewed,report});
+  return Response.json({ok:true,meta,delivery,reviewed,report});
  }catch(e){
   console.error("PREPHUB engagement run failed",e instanceof Error?e.message:"Unknown error");
   return Response.json({error:"Engagement run unavailable"},{status:503});
