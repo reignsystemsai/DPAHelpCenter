@@ -59,6 +59,45 @@ async function refresh(){
           " pending. Score-based sequences: "+m.sequence_sent+" sent, "+m.sequence_delivered+" delivered.");
       }
       if(m.meta_delivery?.summary)halfSummary.append(" Meta ad delivery: "+m.meta_delivery.summary);
+      let verifiedPanel=section.querySelector("[data-verified-report]");
+      if(!verifiedPanel){
+        verifiedPanel=document.createElement("details");
+        verifiedPanel.dataset.verifiedReport="";
+        halfSummary.after(verifiedPanel);
+      }
+      verifiedPanel.replaceChildren();
+      const label=document.createElement("summary");
+      label.textContent=m.verification?"Verified build status and background jobs":"Background jobs";
+      verifiedPanel.append(label);
+      const line=text=>{
+        const p=document.createElement("p");
+        p.textContent=text;
+        verifiedPanel.append(p);
+      };
+      if(m.verification){
+        line(m.verification.totals);
+        const list=document.createElement("ol");
+        for(const item of m.verification.items||[]){
+          const li=document.createElement("li");
+          li.textContent=item.item+" · "+item.status+" · "+item.proof;
+          list.append(li);
+        }
+        verifiedPanel.append(list);
+        line(m.verification.automatic);
+        line(m.verification.manual);
+        line(m.verification.render);
+      }
+      if(m.background_jobs?.length){
+        const list=document.createElement("ul");
+        for(const job of m.background_jobs){
+          const li=document.createElement("li");
+          li.textContent=job.jobname+" · "+job.schedule+" UTC · "+(job.active?"enabled":"disabled")+
+            " · "+(job.last_run_et||"No run")+" ET · "+(job.result||"No result");
+          list.append(li);
+        }
+        verifiedPanel.append(list);
+      }
+      verifiedPanel.hidden=!m.verification&&!m.background_jobs?.length;
       halfNext.textContent=half.data.next_push?"Pushing next: "+half.data.next_push:"No upcoming build item recorded.";
       buildChanges.textContent=half.data.changes.length
         ?"Since last report: "+half.data.changes.map(change=>change.item+" ("+change.status+")").join(" · ")

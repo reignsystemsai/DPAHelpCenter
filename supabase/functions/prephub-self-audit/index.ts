@@ -83,7 +83,9 @@ async function leadEmail(job:any) {
   const latest=checked(await db.from("lead_communications").select("occurred_at")
     .eq("lead_id",job.lead_id).eq("channel","email").eq("direction","outbound")
     .gte("occurred_at",day).order("occurred_at",{ascending:false}).limit(1).maybeSingle());
-  if(latest)return {defer:new Date(Date.parse(latest.occurred_at)+24*3600000).toISOString()};
+  const exceptionArgs={p_job:job.id,p_email:email};
+  const recoveryException=recovery&&checked(await db.rpc("prephub_recovery_email_exception",{...exceptionArgs,p_reserve:false}));
+  if(latest&&!recoveryException)return {defer:new Date(Date.parse(latest.occurred_at)+24*3600000).toISOString()};
   const key=Deno.env.get("RESEND_API_KEY");
   if(!key)throw Error("Resend credentials unavailable");
   const details=checked(await db.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single());
@@ -106,8 +108,10 @@ async function leadEmail(job:any) {
     : '<p>Hi '+escape(lead.first_name||"there")+',</p><p>'+escape(job.content)+'</p><p>Doug</p><p><a href="'+escape(preparationURL)+'">Open PREPHUB</a> · <a href="'+escape(applicationURL)+'">Open your application</a></p>';
   if((recovery||scoreStep)&&!await checkRelease())return retryLater();
   if(!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
-  if(!checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id})))
-    return {defer:new Date(Date.now()+60*60000).toISOString()};
+  const reserved=recoveryException
+    ?checked(await db.rpc("prephub_recovery_email_exception",{...exceptionArgs,p_reserve:true}))
+    :checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id}));
+  if(!reserved)return {defer:new Date(Date.now()+60*60000).toISOString()};
   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
@@ -117,7 +121,8 @@ async function leadEmail(job:any) {
   const result=await response.json();
   if(!result.id)throw Error("Resend receipt missing");
   checked(await db.from("lead_communications").insert({lead_id:job.lead_id,provider:"resend",channel:"email",
-    direction:"outbound",template_key:recovery?"prephub_access_recovery":"prephub_audit_"+job.purpose,subject:job.subject,status:"sent",provider_message_id:result.id}));
+    direction:"outbound",template_key:recovery?"prephub_access_recovery":"prephub_audit_"+job.purpose,subject:job.subject,status:"sent",provider_message_id:result.id,
+    ...(recoveryException?{metadata:{approval:"Doug batch one-tap release 2026-12-04",outbox_job_id:job.id}}:{})}));
   await tracking?.bind(String(result.id));
   return String(result.id);
 }
