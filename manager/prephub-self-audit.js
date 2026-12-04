@@ -20,11 +20,43 @@ const summaryFields={
 async function refresh(){
   state.textContent="Loading the latest audit…";
   try{
-    const [report,contacts]=await Promise.all([
+    const [report,contacts,half,progress]=await Promise.all([
       supabaseClient.from("prephub_audit_runs").select("mode,ran_at,summary").in("mode",["full","light","summary"]).order("ran_at",{ascending:false}).limit(1).maybeSingle(),
-      supabaseClient.from("prephub_audit_leads").select("lead_id,first_name,last_name,track,state,score,section,stall,next_action,next_at,explanation,activity,audited_at,needs_doug").order("needs_doug",{ascending:false}).order("score",{ascending:false}).order("last_name").limit(500)
+      supabaseClient.from("prephub_audit_leads").select("lead_id,first_name,last_name,track,state,score,section,stall,next_action,next_at,explanation,activity,audited_at,needs_doug").order("needs_doug",{ascending:false}).order("score",{ascending:false}).order("last_name").limit(500),
+      supabaseClient.from("prephub_half_hour_reports").select("slot_at,metrics,need_doug,changes,next_push").order("slot_at",{ascending:false}).limit(1).maybeSingle(),
+      supabaseClient.from("prephub_build_progress").select("area,item,status,detail,changed_at").order("priority")
     ]);
     if(report.error||contacts.error)throw Error();
+    const halfSummary=section.querySelector("[data-half-hour-summary]");
+    const halfNext=section.querySelector("[data-half-hour-next]");
+    const halfNeeds=section.querySelector("[data-half-hour-needs]");
+    const build=section.querySelector("[data-build-progress]");
+    const buildChanges=section.querySelector("[data-build-changes]");
+    build.replaceChildren();
+    for(const p of progress.data||[]){
+      const row=build.insertRow();
+      for(const value of [p.area,p.item,p.status,p.detail])cell(row,value);
+    }
+    halfNeeds.replaceChildren();
+    if(half.data){
+      const m=half.data.metrics;
+      halfSummary.textContent=date(half.data.slot_at)+" · "+m.email_sent+" emails sent, "+m.email_delivered+" delivered, "+m.opened+" opens, "+
+        m.clicked+" clicks, "+m.replies+" replies, "+m.logged_in+" PREPHUB logins, "+m.moved_up+" moved up, "+m.calls+" calls, "+
+        m.texts+" texts, "+m.ig_sends+" Instagram sends, "+m.failed+" delivery failures, "+m.applied_fixes+" fixes applied.";
+      halfNext.textContent=half.data.next_push?"Pushing next: "+half.data.next_push:"No upcoming build item recorded.";
+      buildChanges.textContent=half.data.changes.length+" changes since the previous report.";
+      for(const lead of half.data.need_doug||[]){
+        const li=document.createElement("li");
+        li.textContent=lead.name+" · "+lead.score+"% · "+lead.stall+" ";
+        if(/^\+1\d{10}$/.test(lead.phone||"")){
+          const tap=document.createElement("a");
+          tap.href="tel:"+lead.phone;
+          tap.textContent=lead.phone;
+          li.append(tap);
+        }
+        halfNeeds.append(li);
+      }
+    }else halfSummary.textContent="The first 30-minute report is scheduled for 4:30 p.m. Eastern, December 4.";
     if(!report.data){state.textContent="The first audit has not completed.";return;}
     state.textContent="Audit ran "+date(report.data.ran_at)+". Outreach totals cover the last 24 hours.";
     const issues=section.querySelector("[data-audit-issues]");
