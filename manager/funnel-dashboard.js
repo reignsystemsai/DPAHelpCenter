@@ -68,9 +68,17 @@ function report() {
     const total=matched.reduce((sum,row)=>sum+Number(row.channels[key]),0);
     return `<li>${label} · ${count(key,group+" "+label,matched,total)}</li>`;
   }).join("")}</ul></section>`).join("");
+  const dpaRows=rows.filter(row=>row.primary_track==="dpa");
+  const dpaJourney=[
+    ["100% readiness",dpaRows.filter(row=>stageHit(row,"100"))],
+    ["Watched the DPA workshop",dpaRows.filter(row=>row.channels.dpa_workshop_watched===true)],
+    ["Opened the application",dpaRows.filter(row=>row.channels.dpa_app_opened===true)],
+    ["Submitted the application",dpaRows.filter(row=>row.channels.dpa_app_submitted===true)]
+  ].map(([label,items],i)=>`<li>${label} · ${count("dpa-journey-"+i,label,items)}</li>`).join("");
   const stuck=rows.filter(row=>!stageHit(row,"closed")&&Date.now()-Date.parse(row.last_progress)>=7*day);
   view.querySelector("[data-funnel-results]").innerHTML=`<div style="overflow:auto"><table class="table"><thead><tr>
     <th>Stage</th><th>Reached</th><th>From prior stage</th><th>Drop-off</th><th>Avg. days to next</th></tr></thead><tbody>${table}</tbody></table></div>
+    <h4>100% DPA readiness journey</h4><ul>${dpaJourney}</ul>
     <h4>No progress in 7+ days · ${count("stuck","Stuck leads",stuck)}</h4>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:16px">${channels}</div>`;
 }

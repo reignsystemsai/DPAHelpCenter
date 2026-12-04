@@ -1,3 +1,4 @@
+import {makeJourneySms} from "../_shared/dpa-journey.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {renderSmsStep,approvedSmsFormat} from "../../../manager/prephub-sms-plan.mjs";
 import {createClient} from "npm:@supabase/supabase-js@2.112.3";
@@ -26,17 +27,17 @@ async function twilio(account:string,address:string,form?:Record<string,string>)
   const res=await fetch(address,{method:form?"POST":"GET",signal:AbortSignal.timeout(9000),headers:{Authorization:"Basic "+btoa(account+":"+token)},body:form?new URLSearchParams(form):undefined});
   return {ok:res.ok,status:res.status,data:await res.json()};
 }
-async function send(job:any,service:string,account:string) {
+async function send(job:any,service:string,account:string,journeyBody?:string) {
   let state="failed",sid=null,detail=null;
   const context=job.context||{};
   const first=/^[\p{L}\p{M}’' -]{1,55}$/u.test(String(job.first_name||""))?job.first_name:"there";
   const section={credit:"Credit Preparation",dti:"Income & DTI",income:"Income & DTI",employment:"Employment History",taxes:"Taxes",documents:"My Documents",savings:"Savings & Fees"}[String(context.section||"").toLowerCase()]||"your next checklist item";
-  const body=job.kind==="manual"?approvedSmsFormat(context.body):
+  const body=journeyBody||(job.kind==="manual"?approvedSmsFormat(context.body):
     job.kind==="owner_forward"?approvedSmsFormat(context.hot_lead_summary ? context.hot_lead_summary+" "+context.link : `Reply from ${context.name||"a PREPHUB lead"}: '${context.body}' - ${context.link}`):
     job.is_test||["step","live"].includes(job.kind)?smsText(job.kind,first):renderSmsStep(job.kind,{
       ...context,first_name:first,score:job.score==null?null:Math.max(0,Math.min(100,Number(job.score))),section,
       date:context.session_at?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",timeZone:"America/New_York"}).format(new Date(context.session_at)):null,
-    });
+    }));
   if(/\{[a-z_]+\}/.test(body)){
     await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Required message details unavailable"});
     return {sent:false,state:"canceled"};
@@ -147,6 +148,31 @@ Deno.serve(async req=>{
       const now=Date.now(),next=deliveryWindow(now,zone);
       if(next===null||next>now){
         await rpc("prephub_sms_defer",{p_id:job.id,p_due:next===null?new Date(now+30*60000).toISOString():new Date(next).toISOString(),p_reason:next===null?"Recipient time zone unverified":"Recipient quiet hours"});
+        continue;
+      }
+      if(job.context?.dpa_journey===true){
+        const params={p_lead:job.context.lead_id,p_step:job.context.step,p_channel:"sms",p_sms_job:job.id};
+        const stage=await rpc("prephub_dpa_journey_job",params);
+        if(!stage?.eligible||!await rpc("prephub_sms_eligible",{p_id:job.id})){
+          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"DPA milestone no longer eligible"});
+          continue;
+        }
+        if(stage.hold_until){
+          await rpc("prephub_sms_defer",{p_id:job.id,p_due:stage.hold_until,p_reason:"DPA milestone contact spacing"});
+          continue;
+        }
+        let body;
+        try{body=await makeJourneySms(db,stage);}
+        catch{
+          await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(now+60*60000).toISOString(),p_reason:"Tracked DPA link unavailable"});
+          continue;
+        }
+        const final=await rpc("prephub_dpa_journey_job",params);
+        if(!final?.eligible||!await rpc("prephub_sms_eligible",{p_id:job.id})){
+          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"DPA milestone eligibility changed"});
+        }else if(final.hold_until||!await rpc("prephub_engagement_sms_touch",{p_job:job.id})){
+          await rpc("prephub_sms_defer",{p_id:job.id,p_due:final.hold_until||new Date(now+60*60000).toISOString(),p_reason:"DPA milestone contact spacing"});
+        }else await send(job,service,account,body);
         continue;
       }
       if(await rpc("prephub_sms_eligible",{p_id:job.id})&&await rpc("prephub_audit_sms_guard",{p_job:job.id})){

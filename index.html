@@ -1642,9 +1642,7 @@ return;
 
 if(leadData.readiness_score===100){
 document.getElementById("finalTitle").textContent="Your preparation plan is saved.";
-document.getElementById("resultsIntro").textContent=leadData.voice_call_requested
-?"Now connecting you to a DPA specialist."
-:"Your DPA Help Center sign-in email is being prepared.";
+document.getElementById("resultsIntro").textContent="Your DPA welcome email includes the workshop and your personal application link.";
 document.getElementById("beginAppBtn").style.display="block";
 document.getElementById("agentBtn").style.display="block";
 }else{

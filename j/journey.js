@@ -19,13 +19,13 @@ async function load() {
   if (!state) throw Error("Open the original link in your message.");
   let resolved = await request({operation:"resolve"});
   if (!Array.isArray(resolved.actions) || !resolved.actions.length ||
-    resolved.actions.length > 2 || resolved.actions.some(action => !Object.hasOwn(labels, action))) {
+    resolved.actions.length > 3 || resolved.actions.some(action => !Object.hasOwn(labels, action))) {
     throw Error("This link has no available actions.");
   }
   const requested = state[2];
   const ordered = requested && resolved.actions.includes(requested)
     ? [requested, ...resolved.actions.filter(action => action !== requested)] : resolved.actions;
-  status.textContent = ordered.length === 2 ? "Choose where to go next." : "";
+  status.textContent = ordered.length > 1 ? "Choose where to go next." : "";
   for (const action of ordered) {
     const button = document.createElement("button");
     button.type = "button";
