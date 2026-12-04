@@ -66,7 +66,7 @@ test('100 percent intake retains application choices',async()=>{
  await saving;
  assert.equal(f.navigations.length,0);
  assert.equal(f.el('beginAppBtn').style.display,'block');
- assert.match(f.el('resultsIntro').textContent,/DPA specialist/);
+ assert.match(f.el('resultsIntro').textContent,/workshop and your personal application link/);
 });
 
 test('repeat buyers proceed into the capture flow with their answer retained',()=>{

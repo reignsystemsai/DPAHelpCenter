@@ -73,7 +73,7 @@ function stageCopy(stage, firstName, links) {
       return {
         subject: "⏰ One more reminder about your application",
         body: "Pick up where you left off with your application. Watch Reel 03 and comment STARTED when you begin.",
-        actions: [resume, reel]
+        actions: [resume, workshop, reel]
       };
     case "submitted":
       return {
