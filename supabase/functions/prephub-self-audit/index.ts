@@ -61,8 +61,10 @@ const validToken=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const escape=(value:unknown)=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]||c));
 
 async function leadEmail(job:any) {
-  if(!checked(await db.rpc(job.purpose==="consent"?"prephub_audit_consent_email_allowed":"prephub_audit_allowed_email",{p_lead:job.lead_id})))return null;
-  const lead=checked(await db.from("prephub_leads").select("email,first_name,nurture_track").eq("id",job.lead_id).single());
+  const recovery=String(job.event_key||"").startsWith("access-recovery:");
+  if(!checked(await db.rpc(job.purpose==="consent"||recovery?"prephub_audit_consent_email_allowed":"prephub_audit_allowed_email",{p_lead:job.lead_id})))return null;
+  const lead=checked(await db.from("prephub_leads").select("email,first_name,nurture_track,claimed_at").eq("id",job.lead_id).single());
+  if(recovery&&lead.claimed_at)return null;
   const email=lead.email.toLowerCase().trim();
   const day=new Date(Date.now()-24*3600000).toISOString();
   const latest=checked(await db.from("lead_communications").select("occurred_at")
@@ -99,7 +101,7 @@ async function leadEmail(job:any) {
   const result=await response.json();
   if(!result.id)throw Error("Resend receipt missing");
   checked(await db.from("lead_communications").insert({lead_id:job.lead_id,provider:"resend",channel:"email",
-    direction:"outbound",template_key:"prephub_audit_"+job.purpose,subject:job.subject,status:"sent",provider_message_id:result.id}));
+    direction:"outbound",template_key:recovery?"prephub_access_recovery":"prephub_audit_"+job.purpose,subject:job.subject,status:"sent",provider_message_id:result.id}));
   return String(result.id);
 }
 

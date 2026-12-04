@@ -15,6 +15,8 @@ async function openEntry(){
  const client=window.supabase.createClient(backend,key);
  const {error}=await client.auth.verifyOtp({token_hash:data.otp,type:"magiclink"});
  if(error)throw Error("Could not open your account. Request a fresh link.");
+ const claimed=await client.rpc("claim_prephub_lead",{p_lead_id:data.lead_id});
+ if(claimed.error)throw Error("Your account was authenticated, but the PREPHUB record could not be opened.");
  const next=new URL(data.destination==="application"?"/application/":"/prephub/",location.origin);
  next.searchParams.set("lead",data.lead_id);
  if(data.destination==="application"&&trackingRef)next.searchParams.set("ref",trackingRef);

@@ -391,6 +391,10 @@ async function dispatch(job:any) {
     register,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
     ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,applicationURL,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});
+  if(check(await db.rpc("prephub_access_priority_pending",{p_lead:recipient.id}))){
+    await deferCall(job,"Priority one-tap access email is pending");
+    return;
+  }
   if(!check(await db.rpc("prephub_engagement_reserve_touch",{p_lead:recipient.id,p_channel:"email",p_action:job.id}))){
     await deferCall(job,"Another outreach channel was used in the last 24 hours");
     return;
