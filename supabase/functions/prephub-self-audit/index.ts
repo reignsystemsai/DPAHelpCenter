@@ -65,9 +65,19 @@ const escape=(value:unknown)=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&am
 
 async function leadEmail(job:any) {
   const recovery=String(job.event_key||"").startsWith("access-recovery:");
-  if(!checked(await db.rpc(job.purpose==="consent"||recovery?"prephub_audit_consent_email_allowed":"prephub_audit_allowed_email",{p_lead:job.lead_id})))return null;
-  const lead=checked(await db.from("prephub_leads").select("email,first_name,nurture_track,claimed_at").eq("id",job.lead_id).single());
-  if(recovery&&lead.claimed_at)return null;
+  const scoreStep=String(job.event_key||"").startsWith("next-step:");
+  const emailGate=job.purpose==="consent"||recovery||scoreStep?"prephub_audit_consent_email_allowed":"prephub_audit_allowed_email";
+  const checkRelease=async ()=>{
+    const settings=checked(await db.from("prephub_autopilot_settings").select("enabled,paused,pilot_lead_id").eq("id",true).single());
+    return !settings.paused&&(!scoreStep||settings.enabled&&(!settings.pilot_lead_id||settings.pilot_lead_id===job.lead_id));
+  };
+  const retryLater=()=>({defer:new Date(Date.now()+60*60000).toISOString(),reason:"Lead email paused"});
+  if((recovery||scoreStep)&&!await checkRelease())return retryLater();
+  if(!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
+  const lead=checked(await db.from("prephub_autopilot_snapshot").select("email,first_name,nurture_track,claimed_at,last_seen_at").eq("id",job.lead_id).single());
+  if(recovery&&(lead.claimed_at||lead.last_seen_at))return null;
+  if(scoreStep&&checked(await db.rpc("prephub_access_priority_pending",{p_lead:job.lead_id})))
+    return {defer:new Date(Date.now()+60*60000).toISOString(),reason:"Priority one-tap access email is pending"};
   const email=lead.email.toLowerCase().trim();
   const day=new Date(Date.now()-24*3600000).toISOString();
   const latest=checked(await db.from("lead_communications").select("occurred_at")
@@ -94,6 +104,8 @@ async function leadEmail(job:any) {
   const body=job.purpose==="consent"
     ? '<p>Hi '+escape(lead.first_name||"there")+',</p><p>Would you like Daisy, my AI assistant, to call you about your PREPHUB plan? Use the link below to review the disclosure and confirm YES if you want a call. It’s optional.</p><p>Doug</p><p><a href="'+escape(contactLink)+'">Review and confirm my call preference</a></p>'
     : '<p>Hi '+escape(lead.first_name||"there")+',</p><p>'+escape(job.content)+'</p><p>Doug</p><p><a href="'+escape(preparationURL)+'">Open PREPHUB</a> · <a href="'+escape(applicationURL)+'">Open your application</a></p>';
+  if((recovery||scoreStep)&&!await checkRelease())return retryLater();
+  if(!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
   if(!checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id})))
     return {defer:new Date(Date.now()+60*60000).toISOString()};
   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
@@ -126,7 +138,7 @@ async function deliver(){
       const result=await (["consent","next_step"].includes(job.purpose)?leadEmail(job):ownerDelivery(job));
       if(result&&typeof result==="object"){
         checked(await db.from("prephub_audit_outbox").update({status:"pending",available_at:result.defer,
-          detail:"Deferred until 24 hours after the last email"}).eq("id",job.id).eq("status","sending"));
+          detail:result.reason||"Deferred under the contact cap"}).eq("id",job.id).eq("status","sending"));
         continue;
       }
       provider_id=result;
