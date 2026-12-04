@@ -1,9 +1,10 @@
+import {renderDpaReadinessEmail} from "../../../manager/dpa-readiness-templates.mjs";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { brandPrepHub, nurtureLeadContext, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
-import { callGuard, callZone, plan } from "./policy.mjs";
+import { callGuard, callZone, plan, readinessJourneySteps } from "./policy.mjs";
 import { nextPrepHubWebinar, webinarLabel } from "../../../manager/prephub-webinar-schedule.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
 import { MONTHLY_PHOTO, monthlyInvite } from "../_shared/prephub-monthly-live.ts";
@@ -86,6 +87,37 @@ function describe(row: any, state: any, tasks: any[]) {
 }
 async function config() {return check(await db.from("prephub_autopilot_settings").select("*").eq("id",true).single());}
 
+const journeyCutover = Date.parse(Deno.env.get("PREPHUB_DPA_JOURNEY_START_AT") || "");
+const journeyStage = (key: string) => /^dpa-journey-(ready|watched|unwatched|day2|day5|submitted)$/.exec(key)?.[1];
+
+function usesReadinessJourney(row: any) {
+  const entered = Date.parse(row.dpa_entered_at);
+  return row.nurture_track === "dpa" && Number.isFinite(journeyCutover) && entered >= journeyCutover;
+}
+
+async function readinessJourney(row: any, settings: any) {
+  if (!usesReadinessJourney(row)) return null;
+  if (!settings.dpa_webinar) throw Error("DPA workshop is not configured");
+  const [application, events, referral, sessions, video] = await Promise.all([
+    db.from("prephub_applications").select("submitted_at").eq("lead_id", row.id).maybeSingle(),
+    db.from("prephub_application_audit").select("occurred_at").eq("lead_id", row.id)
+      .eq("event", "created").gte("occurred_at",row.dpa_entered_at).order("occurred_at").limit(1).maybeSingle(),
+    db.from("prephub_audit_outbox").select("created_at").eq("event_key","application-click:" + row.id)
+      .gte("created_at",row.dpa_entered_at).limit(1).maybeSingle(),
+    db.from("webinar_watch_sessions").select("started_at,watched_seconds").eq("lead_id", row.id)
+      .eq("webinar_id", settings.dpa_webinar).eq("kind", "on_demand").gte("started_at",row.dpa_entered_at).gt("watched_seconds", 0).order("started_at"),
+    db.from("webinars").select("duration_seconds,duration_minutes").eq("id", settings.dpa_webinar).single(),
+  ].map(async q => check(await q)));
+  const duration = video.duration_seconds || Number(video.duration_minutes) * 60;
+  const qualifyingWatch = duration > 0 ? sessions.find((entry: any) => entry.watched_seconds >= duration * .75) : null;
+  return {
+    readyAt: row.dpa_entered_at,
+    watchedAt: qualifyingWatch?.started_at,
+    openedAt: [events?.occurred_at,referral?.created_at].filter(Boolean).sort()[0],
+    submittedAt: application?.submitted_at,
+  };
+}
+
 async function updatePlan(row: any, settings: any, now: number) {
   const [state, old, calls, watched, activeEmailEligible] = await Promise.all([
     db.from("prephub_autopilot_leads").select("*").eq("lead_id",row.id).maybeSingle(),
@@ -95,7 +127,7 @@ async function updatePlan(row: any, settings: any, now: number) {
     db.from("prephub_autopilot_video_links").select("slot").eq("lead_id",row.id).not("half_at","is",null),
     db.rpc("prephub_audit_consent_email_allowed",{p_lead:row.id})
   ].map(async q=>check(await q)));
-  const lead=describe(row,state,old);
+  const lead = {...describe(row,state,old),journey:null as Awaited<ReturnType<typeof readinessJourney>>};
   const phone=phoneNumber(row.phone);
   lead.voiceAllowed=!!phone&&check(await db.rpc("prephub_audit_can_call",{p_lead:row.id,p_phone:phone}))===true;
   const stop=calls.find(c=>c.result?.stop_calls||/^(?:stop|not interested|wrong number|opt out|do not call)$/i.test(String(c.result?.outcome||"").replaceAll("_"," ")));
@@ -103,6 +135,7 @@ async function updatePlan(row: any, settings: any, now: number) {
   const latestCall=calls[0];
   const scheduleNextEmail=settings.enabled&&activeEmailEligible===true&&marketingOptIn(row)&&
     !lead.voiceAllowed&&!smsConsent(row);
+  if (!lead.archived) lead.journey = await readinessJourney(row,settings);
   const work=lead.archived?[]:plan(lead,now,{scheduleNextEmail});
   const planned=work.filter(j=>j.channel==="task"||j.channel==="call"&&lead.voiceAllowed&&!lead.stopReason||
     j.channel==="email"&&emailAllowed(row,j.key,activeEmailEligible===true)&&!row.email_paused||j.channel==="sms"&&smsConsent(row));
@@ -115,9 +148,11 @@ async function updatePlan(row: any, settings: any, now: number) {
     callback_requested_at:row.callback_requested_at,
     videos_watched:[...(row.watched_at?["intro"]:[]),...watched.map(x=>x.slot)]
   },{onConflict:"lead_id"}));
-  check(await db.from("prephub_autopilot_jobs").update({status:"canceled",detail:"No longer in stage",updated_at:iso()})
+  let moved = db.from("prephub_autopilot_jobs").update({status:"canceled",detail:"No longer in stage",updated_at:iso()})
     .eq("lead_id",row.id).neq("stage",lead.stage).eq("status","pending")
-    .not("step_key","like",lead.track==="dpa"&&lead.stage==="applied"?"dpa-welcome":"webinar-live-%"));
+    .not("step_key","like",lead.track==="dpa"&&lead.stage==="applied"?"dpa-welcome":"webinar-live-%");
+  if (lead.journey) moved = moved.not("step_key","like","dpa-journey-%");
+  check(await moved);
   if(lead.track==="dpa")check(await db.from("prephub_autopilot_jobs").update({status:"canceled",detail:"Lead moved to DPA",updated_at:iso()})
     .eq("lead_id",row.id).like("step_key","webinar-live-%").eq("status","pending"));
   const fresh=planned.filter(job=>!old.some(t=>t.step_key===job.key));
@@ -128,9 +163,9 @@ async function updatePlan(row: any, settings: any, now: number) {
   })),{onConflict:"lead_id,step_key",ignoreDuplicates:true}));
 }
 
-async function videoLink(lead:any, slot:string, settings:any) {
-  const uploaded=check(await db.from("prephub_autopilot_videos").select("object_path").eq("slot",slot).maybeSingle());
-  let destination=safeInstagram(settings[slot]);
+async function videoLink(lead:any, slot:string, settings:any, useTrackedWebinar=false) {
+  const uploaded=useTrackedWebinar?null:check(await db.from("prephub_autopilot_videos").select("object_path").eq("slot",slot).maybeSingle());
+  let destination=useTrackedWebinar?null:safeInstagram(settings[slot]);
   if(!uploaded?.object_path&&!destination) {
     const webinar=slot==="dpa_webinar"?settings.dpa_webinar:settings.intro_webinar;
     if(!webinar) throw Error(slot==="dpa_webinar"?"DPA webinar is not configured":"Intro webinar is not configured");
@@ -148,6 +183,8 @@ function recipientInTrack(lead:any,job:any,state:any) {
   if(lead.archived_at||lead.deleted_at||lead.purging_at||lead.assessment?.manychat?.is_test)return false;
   if(job.step_key.startsWith("webinar-live-"))return lead.nurture_track==="prephub"
     && Date.parse(job.expires_at)>Date.now();
+  if(usesReadinessJourney(lead)) return Boolean(journeyStage(job.step_key));
+  if(journeyStage(job.step_key)) return false;
   if(job.step_key==="dpa-welcome")return lead.nurture_track==="dpa";
   if(job.step_key==="day-2"&&lead.watched_at)return false;
   return describe(lead,state,[]).stage===job.stage;
@@ -342,7 +379,15 @@ async function dispatch(job:any) {
     await sendWebinarSms(job,lead,settings,state);
     return;
   }
-  if(["welcome","dpa-welcome"].includes(job.step_key)) {
+  const dpaStep = journeyStage(job.step_key);
+  if (dpaStep) {
+    const journey = await readinessJourney(lead,settings);
+    if (!journey || !readinessJourneySteps(journey,Date.now()).some(([step]) => step === dpaStep)) {
+      await finish(job,"canceled","Readiness journey has moved to another step");
+      return;
+    }
+  }
+  if(["welcome","dpa-welcome","dpa-journey-ready"].includes(job.step_key)) {
     const templates=job.step_key==="welcome"?["prephub_intake_welcome","prephub_manychat_welcome"]:["prephub_intake_dpa_welcome"];
     const receipt=check(await db.from("lead_communications").select("provider_message_id")
       .eq("lead_id",lead.id).in("template_key",templates)
@@ -360,7 +405,8 @@ async function dispatch(job:any) {
       await finish(job,"canceled",buildup?"Already registered":"No registration for this month's event");return;
     }
   }
-  const video=reminder ? await liveRoomLink(settings) : !buildup&&job.video_slot ? await videoLink(lead,job.video_slot,settings) : "";
+  const video=reminder ? await liveRoomLink(settings) : !buildup&&job.video_slot
+    ? await videoLink(lead,job.video_slot,settings,Boolean(dpaStep)) : "";
   const details=await marketingDetails(db,lead.email,SERVICE_KEY);
   const api=Deno.env.get("RESEND_API_KEY");
   if(!api) throw Error("Email provider unavailable");
@@ -387,7 +433,7 @@ async function dispatch(job:any) {
     return;
   }
   const register=buildup?SITE+"/webinar/prephub-live/#invite="+encodeURIComponent(await monthlyInvite(recipient.id,event,SERVICE_KEY)):"";
-  const applicationRef=recipient.nurture_track==="dpa"?
+  const applicationRef=recipient.nurture_track==="dpa" && dpaStep!=="submitted"?
     check(await db.rpc("prephub_issue_application_ref",{p_lead:recipient.id})):null;
   let applicationURL: string|undefined;
   if(applicationRef){
@@ -395,7 +441,17 @@ async function dispatch(job:any) {
     oneTap.searchParams.set("ref",applicationRef);
     applicationURL=tracking.link(oneTap.href);
   }
-  const {subject,html}=buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:recipient.nurture_state,
+  if (dpaStep) {
+    const journey = await readinessJourney(recipient,finalSettings);
+    if (!journey || !readinessJourneySteps(journey,Date.now()).some(([step]) => step === dpaStep)) {
+      await finish(job,"canceled","Readiness journey changed before delivery");
+      return;
+    }
+  }
+  const {subject,html}=dpaStep ? renderDpaReadinessEmail(dpaStep,{
+    ...details,firstName:recipient.first_name,workshopUrl:video,applicationUrl:applicationURL,
+    unsubscribeUrl:details.unsubscribe
+  }) : buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:recipient.nurture_state,
     register,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
     ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,applicationURL,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});

@@ -71,6 +71,24 @@ export function callGuard(lead, attempts, now, alternate = false) {
 
 const nextVideo = section => ({credit:"credit",dti:"dti",job:"job",taxes:"taxes",documents:"documents",savings:"savings"})[section] ?? "how";
 
+export function readinessJourneySteps(journey, now) {
+  const ready = Date.parse(journey.readyAt);
+  const watched = Date.parse(journey.watchedAt);
+  const opened = Date.parse(journey.openedAt);
+  const submitted = Date.parse(journey.submittedAt);
+  if (!Number.isFinite(ready) || ready > now) return [];
+  if (Number.isFinite(submitted)) return [["submitted", submitted]];
+  const steps = [["ready", ready]];
+  if (Number.isFinite(watched)) steps.push(["watched", watched]);
+  if (!Number.isFinite(watched) && !Number.isFinite(opened)) steps.push(["unwatched", ready + DAY]);
+  if (Number.isFinite(opened)) {
+    const day2 = opened + 2 * DAY;
+    const day5 = opened + 5 * DAY;
+    steps.push(now >= day5 ? ["day5", day5] : ["day2", day2]);
+  }
+  return steps.filter(([, due]) => due <= now);
+}
+
 export function plan(lead, now, {scheduleNextEmail=false} = {}) {
   if (lead.archived) return [];
   const created = at(lead.createdAt), age = (now-created)/DAY, pending = [];
@@ -81,6 +99,12 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
     const callNote=channel==="call"&&!isDpa ? webinarCallNote(nextPrepHubWebinar(now)) : null;
     pending.push({key,channel,video,due:new Date(due).toISOString(),callNote,...extras});
   };
+  if (isDpa && lead.journey) {
+    for (const [step, due] of readinessJourneySteps(lead.journey, now)) {
+      push("dpa-journey-" + step, "email", ["ready", "unwatched", "day2"].includes(step) ? "dpa_webinar" : null, due);
+    }
+    return pending;
+  }
   if (lead.creditRequestAt) push("doug-credit-"+lead.creditRequestAt,"task",null,at(lead.creditRequestAt));
   if (isDpa) {
     const entered=at(lead.dpaEnteredAt||lead.createdAt);
