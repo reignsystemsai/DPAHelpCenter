@@ -1,3 +1,4 @@
+import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { brandPrepHub, nurtureLeadContext, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
@@ -267,6 +268,10 @@ async function dispatchCall(job:any,lead:any,state:any) {
   const configPayload={script_id:saved.id,script_version:saved.version,call_mode:"prephub_followup",caller_settings:callerSettings};
   // Recheck the holiday and local window immediately before reserving the provider action.
   if(callGuard(recipient,attempts.map(a=>a.executed_at),Date.now(),job.alternate)){await deferCall(job,"Calling window or cadence changed");return;}
+  if(!check(await db.rpc("prephub_engagement_reserve_touch",{p_lead:lead.id,p_channel:"call",p_action:job.id}))){
+    await deferCall(job,"Another outreach channel was used in the last 24 hours");
+    return;
+  }
   const reservation=check(await db.rpc("prephub_autopilot_reserve_call",{p_job:job.id,p_phone:phone,p_payload:configPayload,p_zones:zones}));
   if(!reservation.reserved){
     if(["permission_or_stage","do_not_call","unknown_timezone"].includes(reservation.reason))await finish(job,"canceled",reservation.reason);
@@ -357,9 +362,7 @@ async function dispatch(job:any) {
     await finish(job,"pending","Autopilot paused or recipient suppressed");
     return;
   }
-  const login=lead.nurture_track==="dpa"?"":job.step_key==="welcome"?check(await db.auth.admin.generateLink({
-    type:"magiclink",email:lead.email,options:{redirectTo:`${SITE}/prephub?lead=${encodeURIComponent(lead.lead_id)}`}
-  })).properties?.action_link:`${SITE}/prephub?lead=${encodeURIComponent(lead.lead_id)}`;
+  const login=lead.nurture_track==="dpa"?"":await prephubEntry(db,lead.id);
   const key=templateKey(job.step_key);
   const override=check(await db.from("prephub_autopilot_copy").select("subject,preheader,body").eq("step_key",key).maybeSingle());
   const [finalSettings,recipient]=await Promise.all([
@@ -378,11 +381,20 @@ async function dispatch(job:any) {
   const register=buildup?SITE+"/webinar/prephub-live/#invite="+encodeURIComponent(await monthlyInvite(recipient.id,event,SERVICE_KEY)):"";
   const applicationRef=recipient.nurture_track==="dpa"?
     check(await db.rpc("prephub_issue_application_ref",{p_lead:recipient.id})):null;
-  const applicationURL=applicationRef?SITE+"/application/?ref="+encodeURIComponent(applicationRef):undefined;
+  let applicationURL: string|undefined;
+  if(applicationRef){
+    const oneTap=new URL(await prephubEntry(db,recipient.id,"application"));
+    oneTap.searchParams.set("ref",applicationRef);
+    applicationURL=oneTap.href;
+  }
   const {subject,html}=buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:recipient.nurture_state,
     register,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
     ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,applicationURL,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});
+  if(!check(await db.rpc("prephub_engagement_reserve_touch",{p_lead:recipient.id,p_channel:"email",p_action:job.id}))){
+    await deferCall(job,"Another outreach channel was used in the last 24 hours");
+    return;
+  }
   const response=await fetch("https://api.resend.com/emails",{
     method:"POST",signal:AbortSignal.timeout(10000),
     headers:{Authorization:"Bearer "+api,"Content-Type":"application/json","Idempotency-Key":"prephub-autopilot-"+job.id},

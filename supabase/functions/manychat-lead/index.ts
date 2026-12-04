@@ -1,3 +1,4 @@
+import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { normalizeManyChat } from "./payload.mjs";
@@ -59,12 +60,8 @@ async function sendMail(job: Mail) {
       rendered=renderLivePiece("28d",{event,first:lead.first_name,state:lead.nurture_state,photo:MONTHLY_PHOTO,
         register:site+"/webinar/prephub-live/#invite="+encodeURIComponent(invite),unsubscribe:unsubscribe.href});
     } else {
-      const redirectTo=site+"/prephub?"+new URLSearchParams({lead:lead.lead_id,score:String(lead.current_readiness_score||0)});
-      const {data,error}=await db.auth.admin.generateLink({type:"magiclink",email,options:{redirectTo}});
-      if(error||!data.properties?.action_link) throw Error("PREPHUB sign-in link unavailable");
-      const login=new URL(data.properties.action_link);
-      login.searchParams.set("redirect_to",redirectTo);
-      rendered=renderNurtureEmail("manychat-welcome",{...nurtureLeadContext(lead),stage:"new",login:login.href,
+      const login=await prephubEntry(db,lead.id);
+      rendered=renderNurtureEmail("manychat-welcome",{...nurtureLeadContext(lead),stage:"new",login,
         business:publisher.business_name,address:publisher.mailing_address,unsubscribe:unsubscribe.href});
     }
     subject=rendered.subject;

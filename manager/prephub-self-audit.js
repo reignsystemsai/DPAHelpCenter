@@ -22,7 +22,7 @@ async function refresh(){
   try{
     const [report,contacts]=await Promise.all([
       supabaseClient.from("prephub_audit_runs").select("mode,ran_at,summary").in("mode",["full","light","summary"]).order("ran_at",{ascending:false}).limit(1).maybeSingle(),
-      supabaseClient.from("prephub_audit_leads").select("first_name,last_name,track,state,score,section,stall,next_action,next_at,explanation,audited_at").order("score",{ascending:false}).order("last_name").limit(500)
+      supabaseClient.from("prephub_audit_leads").select("first_name,last_name,track,state,score,section,stall,next_action,next_at,explanation,activity,audited_at").order("score",{ascending:false}).order("last_name").limit(500)
     ]);
     if(report.error||contacts.error)throw Error();
     if(!report.data){state.textContent="The first audit has not completed.";return;}
@@ -48,7 +48,7 @@ async function refresh(){
     for(const lead of latest){
       const row=results.insertRow();
       cell(row,[lead.first_name,lead.last_name].filter(Boolean).join(" "));
-      cell(row,lead.track.toUpperCase()+" · "+lead.score+"%"+(lead.state?" · "+lead.state:""));
+      cell(row,lead.track.toUpperCase()+" · "+lead.score+"%"+(lead.activity?.login_or_claim_at||lead.activity?.last_prephub_visit_at?"":" at intake, not started")+(lead.state?" · "+lead.state:""));
       cell(row,lead.stall);
       cell(row,lead.next_action);
       cell(row,date(lead.next_at));

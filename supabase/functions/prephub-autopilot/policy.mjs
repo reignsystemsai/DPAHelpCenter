@@ -84,11 +84,11 @@ export function plan(lead, now) {
   if (isDpa) {
     const entered=at(lead.dpaEnteredAt||lead.createdAt);
     const followUp=entered+2*DAY;
-    push("dpa-welcome","email",null,entered);
+    push("dpa-welcome","email","dpa_webinar",entered);
     if (lead.stage === "applied") {
       push("application","email",null,Math.max(at(lead.applicationAt||lead.createdAt),followUp));
     } else {
-      push("ready","email",null,followUp);
+      push("ready","email","dpa_webinar",followUp);
       if (!lead.handedOff) push("ready-call","call",null,entered,{script:61});
     }
     return pending;

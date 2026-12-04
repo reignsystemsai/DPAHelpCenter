@@ -216,6 +216,7 @@
         <div class="nav-divider" aria-hidden="true"></div>
         <button class="nav-btn" data-view="marketing">Marketing</button>
         <button class="nav-btn" data-view="self-audit">Self-Audit</button>
+        <button class="nav-btn" data-view="engagement">Engagement Results</button>
         <button class="nav-btn" data-view="webinar">Webinar</button>
         <button class="nav-btn" data-view="partners">Partners</button><button class="nav-btn" data-view="scripts">Scripts</button>
       </nav>
@@ -302,6 +303,32 @@
           <section class="panel"><div class="panel-head"><div><h3>PrepHub</h3><small>Leads and preparation workflow.</small></div></div><div class="credit-board" id="prepBoard"></div></section>
         </section>
 
+        <section class="view" id="view-engagement">
+          <div class="panel">
+            <div class="panel-head"><h3>PREPHUB Engagement Results</h3><div>
+              <label>Period <select><option value="hour">Past hour</option><option value="day" selected>Past day</option><option value="week">Past week</option></select></label>
+              <button type="button" class="secondary" data-engagement-refresh>Refresh</button></div>
+            </div>
+            <p data-engagement-status role="status" style="margin:12px 18px"></p>
+            <dl data-engagement-metrics style="padding:0 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px"></dl>
+            <p data-engagement-source style="margin:12px 18px"></p>
+          </div>
+          <div class="panel"><div class="panel-head"><h3>Campaigns and ads</h3></div><div class="table-wrap"><table>
+            <thead><tr><th>Campaign</th><th>Ad</th><th>Spend</th><th>Reach</th><th>CTR</th><th>CPC</th><th>Leads</th><th>CPL</th><th>Engaged</th><th>Cost / engaged</th><th>100%</th><th>Cost / 100%</th><th>Applications</th><th>Cost / application</th></tr></thead><tbody data-engagement-ads></tbody>
+          </table></div></div>
+          <div class="panel"><div class="panel-head"><h3>Email and text quality</h3></div><div class="table-wrap"><table>
+            <thead><tr><th>Channel</th><th>Message</th><th>Sent</th><th>Delivered</th><th>Opened</th><th>Clicked</th><th>Replies</th><th>Opt-outs</th><th>Failed</th></tr></thead><tbody data-engagement-messages></tbody>
+          </table></div></div>
+          <div class="panel"><div class="panel-head"><h3>Current PREPHUB stalls</h3></div><div class="table-wrap"><table>
+            <thead><tr><th>Section</th><th>Stall reason</th><th>Leads</th></tr></thead><tbody data-engagement-stalls></tbody>
+          </table></div></div>
+          <div class="panel"><div class="panel-head"><h3>Call reviews</h3></div><div class="table-wrap"><table>
+            <thead><tr><th>Action record</th><th>Issue</th><th>Transcript line</th><th>Evidence</th><th>Review</th></tr></thead><tbody data-engagement-calls></tbody>
+          </table></div></div>
+          <div class="panel"><div class="panel-head"><h3>Proposals</h3></div><div class="table-wrap"><table>
+            <thead><tr><th>Area</th><th>Evidence</th><th>Priority</th><th>Status</th></tr></thead><tbody data-engagement-proposals></tbody>
+          </table></div></div>
+        </section>
         <section class="view" id="view-self-audit">
           <div class="panel">
             <div class="panel-head"><h3>PREPHUB Self-Audit</h3><button type="button" class="secondary" data-audit-refresh>Refresh</button></div>
@@ -490,7 +517,10 @@
               <div class="activity-item"><span class="activity-icon">✋</span><div><strong>Manual override</strong><p>You can reassign any buyer at any time.</p></div></div>
             </div></section>
           </div>
-        </section>
+        <section class="panel" id="daisy-guidance-patches" style="padding:18px">
+  <div class="panel-head"><h3>Daisy guidance patches</h3><button class="secondary" type="button">Refresh</button></div>
+  <p data-guidance-status role="status"></p><div data-guidance-list></div>
+</section></section>
 
         <section class="view" id="view-ai">
           <div class="page-head"><div><div class="eyebrow">Helux Workforce</div><h2 id="heluxPageTitle">Outbound Call Control · Qualified</h2><p>Keep every qualified and unqualified inbound and outbound call queue separate for command and control.</p></div><button class="primary" data-toast="New call-control records will enter through the connected lead routes.">+ ADD CALL RECORD</button></div>
@@ -620,7 +650,7 @@
       const op=operationsByLead.get(lead.id)||{},workflow=op.transaction_workflow||{},departments=op.department_status||{},owner=membersById.get(op.owner_user_id),communications=communicationsByLead.get(lead.id)||[],welcome=communications.find(item=>item.template_key?.includes("welcome")||item.template_key?.includes("ready")||item.template_key?.includes("prephub")),call=callsByLead.get(lead.id),callStatus=initialCallStatus(call),note=notesByLead.get(lead.id);
       return {id:index+1,dbId:lead.id,initials:`${lead.first_name?.[0]||""}${lead.last_name?.[0]||""}`.toUpperCase(),name:`${lead.first_name||""} ${lead.last_name||""}`.trim(),firstName:lead.first_name,lastName:lead.last_name,email:lead.email,phone:lead.phone,city:lead.city,zip:lead.zip,stage:op.pipeline_stage||"New Leads",score:0,prequalScore:lead.initial_readiness_score,employmentType:employmentLabel(lead.employment_history),docStatus:{},welcomeEmailStatus:welcome?displayStatus(welcome.status):"Not sent",welcomeEmailSentAt:welcome?dateTime(welcome.occurred_at):"No tracked email yet",initialDaisyCall:callStatus,dripCampaign:op.drip_campaign||"No campaign",notes:note?.body||"",focus:lead.focus_areas||[],emailStatus:welcome?displayStatus(welcome.status):"—",daisy:call?`${call.ai_agent||"Daisy"} · ${callStatus}`:"Ready",owner:owner?.display_name||"—",ownerUserId:op.owner_user_id||null,next:op.next_action||"Continue PrepHub readiness plan",home:money(lead.home_price),homeValue:Number(lead.home_price)||0,dpa:money(lead.estimated_dpa),dpaValue:Number(lead.estimated_dpa)||0,credit:String(lead.credit_score||0),income:money(lead.household_income),incomeValue:Number(lead.household_income)||0,employment:lead.employment_history,taxes:lead.tax_return_history,firstHome:lead.assessment?.first_home===false?"No":"Yes",leadId:lead.lead_id,updated:dateTime(lead.updated_at),appStarted:op.app_started?"Yes":"No",route:lead.route,source:leadSource(lead),intakeMonth:new Date(lead.created_at).getMonth(),forecastMonth:op.forecast_month?new Date(`${op.forecast_month}T12:00:00`).getMonth():null,archived:Boolean(op.archived_at||op.deleted_at),deletedAt:op.deleted_at||null,transactionWorkflow:{...workflow},departmentStatus:{...departments},creditPlanRequest:lead.credit_plan_request||null,creditDepartment:departments.credit_fields||{},taxDepartment:departments.tax_fields||{},reviewDepartment:departments.review_fields||{},...workflow,prephubLogin:lead.claimed_at?"Yes":"No",prephubLoginAt:dateTime(lead.claimed_at)};
     }
-    function mapPrepCustomer(lead,index,operationsByLead){const route=lead.route||"",op=operationsByLead.get(lead.id)||{},fields=op.department_status?.prep_fields||{},creditComplete=Number(lead.credit_score)>=640,taxComplete=lead.tax_return_history==="filed_2_years",incomeComplete=Number(lead.household_income)>=70000,jobComplete=employmentReady(lead.employment_history);return {nurtureState:lead.nurture_state,workflowStage:fields.workflow_stage||null,workflowStageAt:fields.prep_group_updated_at||null,workflowOwner:op.owner_user_id||null,workflowNext:op.next_action||"",intakeCreatedAt:lead.created_at,claimedAt:lead.claimed_at||null,creditPlanRequest:lead.credit_plan_request||null,id:`prep-${lead.id}`,dbId:lead.id,name:`${lead.first_name||""} ${lead.last_name||""}`.trim(),taxesFiled:lead.tax_return_history,taxStatus:fields.taxStatus||(taxComplete?"Complete":"Department"),householdIncome:String(lead.household_income||0),incomeStatus:fields.incomeStatus||(incomeComplete?"Complete":"Department"),monthlyDebtStatus:fields.monthlyDebtStatus||"—",dti:fields.dti||"—",dtiStatus:fields.dtiStatus||(incomeComplete?"Complete":"Department"),creditScore:String(lead.credit_score||0),creditStatus:fields.creditStatus||(creditComplete?"Complete":"Department"),midFico:String(fields.midFico??lead.credit_score??0),employment:lead.employment_history,employmentStatus:fields.employmentStatus||(jobComplete?"Complete":"Department"),leadId:lead.lead_id,createdAt:dateTime(lead.created_at),firstName:lead.first_name,lastName:lead.last_name,email:lead.email,phone:lead.phone,zip:lead.zip,city:lead.city,source:leadSource(lead),route,group:"New Leads",archived:Boolean(op.archived_at||op.deleted_at),deletedAt:op.deleted_at||null};}
+    function mapPrepCustomer(lead,index,operationsByLead){const route=lead.route||"",op=operationsByLead.get(lead.id)||{},fields=op.department_status?.prep_fields||{},creditComplete=Number(lead.credit_score)>=640,taxComplete=lead.tax_return_history==="filed_2_years",incomeComplete=Number(lead.household_income)>=70000,jobComplete=employmentReady(lead.employment_history);return {nurtureState:lead.nurture_state,workflowStage:fields.workflow_stage||null,workflowStageAt:fields.prep_group_updated_at||null,workflowOwner:op.owner_user_id||null,workflowNext:op.next_action||"",intakeCreatedAt:lead.created_at,claimedAt:lead.claimed_at||null,intakeScore:lead.initial_readiness_score,readinessScore:lead.current_readiness_score,creditPlanRequest:lead.credit_plan_request||null,id:`prep-${lead.id}`,dbId:lead.id,name:`${lead.first_name||""} ${lead.last_name||""}`.trim(),taxesFiled:lead.tax_return_history,taxStatus:fields.taxStatus||(taxComplete?"Complete":"Department"),householdIncome:String(lead.household_income||0),incomeStatus:fields.incomeStatus||(incomeComplete?"Complete":"Department"),monthlyDebtStatus:fields.monthlyDebtStatus||"—",dti:fields.dti||"—",dtiStatus:fields.dtiStatus||(incomeComplete?"Complete":"Department"),creditScore:String(lead.credit_score||0),creditStatus:fields.creditStatus||(creditComplete?"Complete":"Department"),midFico:String(fields.midFico??lead.credit_score??0),employment:lead.employment_history,employmentStatus:fields.employmentStatus||(jobComplete?"Complete":"Department"),leadId:lead.lead_id,createdAt:dateTime(lead.created_at),firstName:lead.first_name,lastName:lead.last_name,email:lead.email,phone:lead.phone,zip:lead.zip,city:lead.city,source:leadSource(lead),route,group:"New Leads",archived:Boolean(op.archived_at||op.deleted_at),deletedAt:op.deleted_at||null};}
     async function loadManagerData(){
       const sync=document.getElementById("managerSync");sync.hidden=true;
       const [leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,siteVisitsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
@@ -961,7 +991,7 @@
       const creditCount=active.filter(customer=>customer.creditStatus==="Department").length,taxCount=active.filter(customer=>customer.taxStatus==="Department").length,reviewCount=active.filter(customer=>customer.incomeStatus==="Department"||customer.dtiStatus==="Department"||customer.employmentStatus==="Department").length,actionCount=active.filter(customer=>customer.creditStatus==="Department"||customer.taxStatus==="Department"||customer.incomeStatus==="Department"||customer.dtiStatus==="Department"||customer.employmentStatus==="Department").length;
       document.getElementById("prepCustomerCount").textContent=active.length;document.getElementById("prepCustomerSub").textContent="Active customer records";document.getElementById("prepActionCount").textContent=actionCount;document.getElementById("prepActionSub").textContent=`Credit ${creditCount} · Tax ${taxCount} · Review ${reviewCount}`;document.querySelector('[data-view="prephub"] .nav-count').textContent=active.length;
 
-      const renderRows=(group,workflowOpen,columns,grid)=>group.map(customer=>{const data=workflowOpen?prepWorkflowData(customer):null;return `<div class="credit-grid ${grid} credit-grid-row ${selectedPrepIds.has(customer.id)?"selected":""}" data-prep-customer="${customer.id}"><div class="crm-select-cell"><input class="prep-lead-check lead-check" type="checkbox" data-prep-id="${customer.id}" aria-label="Select ${safeHtml(customer.name)}" ${selectedPrepIds.has(customer.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${workflowOpen?prepWorkflowValue(customer,data,column):index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${safeHtml(customer.name)}</span>`:prepValue(customer,column)}</div>`).join("")}</div>${workflowOpen&&prepWorkflowExpanded.has(customer.id)?prepWorkflowHistory(customer,data):""}`}).join("");
+      const renderRows=(group,workflowOpen,columns,grid)=>group.map(customer=>{const data=workflowOpen?prepWorkflowData(customer):null;return `<div class="credit-grid ${grid} credit-grid-row ${selectedPrepIds.has(customer.id)?"selected":""}" data-prep-customer="${customer.id}"><div class="crm-select-cell"><input class="prep-lead-check lead-check" type="checkbox" data-prep-id="${customer.id}" aria-label="Select ${safeHtml(customer.name)}" ${selectedPrepIds.has(customer.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${workflowOpen?prepWorkflowValue(customer,data,column):index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${safeHtml(customer.name)}<small style="display:block">${customer.claimedAt?Number(customer.readinessScore||0)+"% current readiness":Number(customer.intakeScore||0)+"% at intake, not started"}</small></span>`:prepValue(customer,column)}</div>`).join("")}</div>${workflowOpen&&prepWorkflowExpanded.has(customer.id)?prepWorkflowHistory(customer,data):""}`}).join("");
       const groups=["New Leads","Engaged Leads","DPA Transfers","Engagement Unavailable"].filter(name=>name!=="Engagement Unavailable"||active.some(c=>c.group===name));
       prepBoard.innerHTML=groups.map(name=>{const group=active.filter(customer=>customer.group===name),collapsed=prepGroupCollapsed.has(name),workflowOpen=prepWorkflowGroups.has(name),columns=workflowOpen?["Name","Preparation Gap","Daily Next Action","Due","Latest Outcome","Owner","Status","View"]:prepColumns,grid=workflowOpen?"prep-workflow-grid":"prep-lead-grid";return `<section style="--group:${({'New Leads':'#c8102e','Engaged Leads':'#c99a00','DPA Transfers':'#22a06b'})[name]||'#68758f'}" class="credit-group prep-group ${collapsed?"collapsed":""} ${workflowOpen?"workflow-mode":""}"><div class="credit-group-title"><button class="credit-collapse prep-collapse" type="button" data-prep-group="${name}" aria-expanded="${!collapsed}"><span class="credit-arrow">⌄</span>${name} <small>(${group.length})</small></button><button class="workflow-toggle ${workflowOpen?"active":""}" type="button" data-prep-workflow="${name}" aria-expanded="${workflowOpen}"><span aria-hidden="true">${workflowOpen?"⌄":"›"}</span> Buyer Preparation Workflow</button></div><div class="credit-grid ${grid} credit-grid-head"><div class="crm-select-cell"><input class="prep-stage-check stage-check" type="checkbox" data-prep-select-group="${name}" aria-label="Select ${name}" ${group.length&&group.every(c=>selectedPrepIds.has(c.id))?"checked":""}></div>${columns.map(column=>`<div>${column}</div>`).join("")}</div>${renderRows(group,workflowOpen,columns,grid)||`<p style="padding:18px;color:#667085">${name==="Engaged Leads"?"Clients move here when engagement is recorded.":name==="DPA Transfers"?"Select a client and choose Move → DPA Transfers to save the handoff.":"No leads in this group."}</p>`}</section>`}).join("");
       prepBoard.querySelectorAll('[data-prep-workflow]').forEach(button=>button.addEventListener("click",()=>{const group=button.dataset.prepWorkflow;prepWorkflowGroups.has(group)?prepWorkflowGroups.delete(group):prepWorkflowGroups.add(group);renderPrep()}));
@@ -1563,7 +1593,7 @@
       window.open(url,"_blank","noopener");
     });
     const initialView=new URLSearchParams(location.search).get("view");
-    if(initialView==="webinar"||initialView==="self-audit")document.querySelector('[data-view="'+initialView+'"]').click();
+    if(initialView==="webinar"||initialView==="self-audit"||initialView==="engagement")document.querySelector('[data-view="'+initialView+'"]').click();
     document.getElementById("webinarAnalyticsSelect").addEventListener("change",async event=>{await selectWebinar(event.target.value);refreshWebinarAnalytics()});
     document.getElementById("publishWebinar").addEventListener("click",activateWebinar);
     document.getElementById("webinarVideoFile").addEventListener("change",async event=>{
@@ -1620,9 +1650,11 @@
 <script src="/manager/call-history.js?v=20261202-transfer-times"></script>
 <script src="/manager/application-review.js?v=1"></script>
 <script src="/manager/funnel-dashboard.js?v=3" type="module"></script>
-<script src="/manager/prephub-self-audit.js?v=2" type="module"></script>
+<script src="/manager/prephub-self-audit.js?v=3" type="module"></script>
+<script src="/manager/engagement-results.js?v=1" type="module"></script>
+<script src="/manager/daisy-guidance.js?v=1" type="module"></script>
 <script src="/manager/nurture-report.js?v=2" type="module"></script>
-<script src="/manager/autopilot.js?v=20261203-resend-engagement" type="module"></script>
+<script src="/manager/autopilot.js?v=20261204-daisy-guidance" type="module"></script>
 <script src="/manager/texts-inbox.js" type="module"></script>
 <script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261203-adaptive"></script></body>
 </html>
