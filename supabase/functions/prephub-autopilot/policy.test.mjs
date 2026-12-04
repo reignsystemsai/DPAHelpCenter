@@ -132,3 +132,15 @@ test("monthly reminders use Eastern time, target PrepHub and expire before the n
   const call=plan(active,Date.parse("2026-12-28T12:00:00Z")).find(j=>j.channel==="call");
   assert.match(call.callNote,/December 29, 2026 at 7:00 PM Eastern/);
 });
+
+test("pre-schedules only the existing day-two email for an opted-in email-only plan", () => {
+  const now=time("2026-12-01T15:00:00Z");
+  const optedIn={...lead,voiceAllowed:false};
+  assert.equal(plan(optedIn,now).some(job=>job.key==="day-2"),false);
+  const future=plan(optedIn,now,{scheduleNextEmail:true}).filter(job=>time(job.due)>now);
+  assert.deepEqual(future.map(({key,channel,due})=>({key,channel,due})),[
+    {key:"day-2",channel:"email",due:"2026-12-02T15:00:00.000Z"}
+  ]);
+  assert.equal(plan({...optedIn,watchedAt:"2026-12-01T14:00:00Z"},now,{scheduleNextEmail:true}).some(job=>job.key==="day-2"),false);
+  assert.equal(plan({...optedIn,stage:"engaged",lastActivity:"2026-12-01T13:30:00Z"},now,{scheduleNextEmail:true}).some(job=>job.key==="day-2"),false);
+});
