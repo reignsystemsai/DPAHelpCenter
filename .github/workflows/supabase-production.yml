@@ -1,0 +1,62 @@
+name: Supabase release
+
+on:
+  pull_request:
+    branches: [release/network-manager-live]
+  push:
+    branches: [release/network-manager-live]
+    paths:
+      - supabase/functions/**
+      - supabase/migrations/**
+      - manager/nurture-templates.mjs
+      - scripts/deploy-supabase.mjs
+      - .github/workflows/supabase-production.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dpahelpcenter-supabase-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Check consent, contact restrictions, and worklist authorization
+        run: node --test tests/sms-consent.mjs test/prephub-flow.test.mjs supabase/tests/worklist-call.test.mjs
+      - name: Check the deployment runner
+        run: node --check scripts/deploy-supabase.mjs
+
+  deploy:
+    name: Deploy reviewed production changes
+    needs: guardrails
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: supabase-production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Show exact release scope
+        run: node scripts/deploy-supabase.mjs
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
+        with:
+          version: '3.5.0'
+      - name: Prepare local CLI configuration
+        run: test -f supabase/config.toml || supabase init
+      - name: Apply reviewed migration files and deploy affected functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/deploy-supabase.mjs --apply

@@ -1,0 +1,144 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { dirname, posix } from 'node:path';
+
+const project = 'fklchtsxahepzfzgcqdp';
+const branch = 'refs/heads/release/network-manager-live';
+const approvedFunctions = new Set([
+  'prephub-autopilot',
+  'prephub-engagement',
+  'prephub-entry',
+  'prephub-intake',
+  'prephub-self-audit',
+]);
+const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+const sha = (value) => /^[a-f0-9]{40}$/.test(value ?? '') && !/^0+$/.test(value);
+
+if (event.ref !== branch || !sha(event.before) || !sha(event.after) || event.forced) {
+  throw new Error('Production deployment requires an ordinary push to the live release branch.');
+}
+if (git('rev-parse', 'HEAD').trim() !== event.after) {
+  throw new Error('The workspace does not contain the exact release commit.');
+}
+git('merge-base', '--is-ancestor', event.before, event.after);
+const changes = git('diff', '--name-status', '--no-renames', event.before, event.after)
+  .split('\n').filter(Boolean).map((line) => line.split('\t'));
+const changed = new Set(changes.map(([, file]) => file));
+
+const migrations = [];
+for (const [status, file] of changes) {
+  if (!file.startsWith('supabase/migrations/')) continue;
+  const match = /^supabase\/migrations\/(\d{14})_([a-z0-9_]+)\.sql$/.exec(file);
+  if (status !== 'A' || !match) {
+    throw new Error('Production accepts new named SQL migrations. Review historical edits separately: ' + file);
+  }
+  const [, version, stem] = match;
+  const sql = readFileSync(file, 'utf8');
+  const digest = createHash('sha256').update(sql).digest('hex').slice(0, 12);
+  migrations.push({ file, version, stem, name: 'ci_' + version + '_' + digest, sql });
+}
+migrations.sort((a, b) => a.file.localeCompare(b.file));
+
+function dependencies(file, seen = new Set()) {
+  if (seen.has(file)) return seen;
+  seen.add(file);
+  if (!existsSync(file)) return seen;
+  const source = readFileSync(file, 'utf8');
+  const imports = /(?:\b(?:from|import)\s*|\bimport\s*\(\s*)['"]([.]{1,2}\/[^'"]+)['"]/g;
+  for (const [, relative] of source.matchAll(imports)) {
+    dependencies(posix.normalize(posix.join(dirname(file), relative)), seen);
+  }
+  return seen;
+}
+
+const functions = new Set();
+for (const file of changed) {
+  const match = /^supabase\/functions\/([^/]+)\//.exec(file);
+  if (match && match[1] !== '_shared') {
+    if (!approvedFunctions.has(match[1])) {
+      throw new Error('Production function needs explicit pipeline onboarding: ' + match[1]);
+    }
+    functions.add(match[1]);
+  }
+}
+for (const name of approvedFunctions) {
+  const files = dependencies('supabase/functions/' + name + '/index.ts');
+  if ([...files].some((file) => changed.has(file))) functions.add(name);
+}
+if ([...changed].some((file) => file.startsWith('supabase/functions/_shared/')) && !functions.size) {
+  throw new Error('No approved function owns the modified shared file. Review its consumers before deployment.');
+}
+
+console.log(JSON.stringify({
+  migrations: migrations.map(({ file }) => file),
+  functions: [...functions].sort(),
+}, null, 2));
+
+async function applyRelease() {
+  const token = process.env.SUPABASE_ACCESS_TOKEN;
+  if (!token) throw new Error('Add SUPABASE_ACCESS_TOKEN to GitHub Actions secrets before deploying.');
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const api = 'https://api.supabase.com/v1/projects/' + project;
+  async function request(path, options = {}) {
+    const response = await fetch(api + path, {
+      ...options,
+      headers,
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!response.ok) throw new Error('Supabase ' + path + ' returned ' + response.status);
+    return response.json();
+  }
+
+  const [live, initialHistory] = await Promise.all([
+    request('/functions'),
+    request('/database/migrations'),
+  ]);
+  console.log('Verified production Supabase access for Edge Functions and migration history.');
+  for (const name of functions) {
+    const info = live.find((item) => item.slug === name && item.status === 'ACTIVE');
+    if (!info || typeof info.verify_jwt !== 'boolean' || info.import_map) {
+      throw new Error('Review the active function and authentication configuration for ' + name);
+    }
+  }
+  if (migrations.length) {
+    let history = initialHistory;
+    for (const migration of migrations) {
+      const prior = history.find((row) => row.name === migration.name);
+      if (prior) {
+        console.log('Migration already applied by CI: ' + migration.file);
+        continue;
+      }
+      if (history.some((row) => row.version === migration.version || row.name === migration.stem ||
+        row.name?.startsWith('ci_' + migration.version + '_'))) {
+        throw new Error('Migration identity already exists with a different history entry. Review manually: ' + migration.file);
+      }
+      await request('/database/migrations', {
+        method: 'POST',
+        body: JSON.stringify({ query: migration.sql, name: migration.name }),
+      });
+      history = await request('/database/migrations');
+      if (!history.some((row) => row.name === migration.name)) {
+        throw new Error('Supabase did not record the migration: ' + migration.file);
+      }
+      console.log('Applied and verified migration: ' + migration.file);
+    }
+  }
+  for (const name of functions) {
+    const before = live.find((item) => item.slug === name);
+    const entry = 'supabase/functions/' + name + '/index.ts';
+    if (!existsSync(entry)) throw new Error('Function entrypoint is missing: ' + entry);
+    const args = ['functions', 'deploy', name, '--remote=' + project, '--use-api', '--yes'];
+    if (!before.verify_jwt) args.push('--no-verify-jwt');
+    execFileSync('supabase', args, { stdio: 'inherit' });
+    const after = await request('/functions/' + name);
+    if (after.status !== 'ACTIVE' || after.version <= before.version ||
+      after.verify_jwt !== before.verify_jwt) {
+      throw new Error('Live function version or authentication did not match expectations: ' + name);
+    }
+    console.log('Verified ' + name + ' v' + after.version);
+  }
+}
+
+if (process.argv.includes('--apply')) await applyRelease();
