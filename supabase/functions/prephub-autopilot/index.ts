@@ -376,9 +376,12 @@ async function dispatch(job:any) {
     return;
   }
   const register=buildup?SITE+"/webinar/prephub-live/#invite="+encodeURIComponent(await monthlyInvite(recipient.id,event,SERVICE_KEY)):"";
+  const applicationRef=recipient.nurture_track==="dpa"?
+    check(await db.rpc("prephub_issue_application_ref",{p_lead:recipient.id})):null;
+  const applicationURL=applicationRef?SITE+"/application/?ref="+encodeURIComponent(applicationRef):undefined;
   const {subject,html}=buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:recipient.nurture_state,
     register,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
-    ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
+    ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,applicationURL,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});
   const response=await fetch("https://api.resend.com/emails",{
     method:"POST",signal:AbortSignal.timeout(10000),

@@ -391,3 +391,17 @@
     if(!coBorrowerOnly){startForm.hidden=false;resume.hidden=false;}
   });
 })();
+
+
+function recordTrackedApplicationVisit(){
+ const current=new URL(location.href),ref=current.searchParams.get("ref");
+ if(!ref||!/^[0-9a-f-]{36}$/i.test(ref))return;
+ current.searchParams.delete("ref");
+ history.replaceState(history.state,"",current);
+ const send=()=>fetch("https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-self-audit?action=application-visit",{
+  method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ref}),keepalive:true
+ }).catch(()=>{});
+ if(document.visibilityState==="visible")void send();
+ else document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void send();},{once:true});
+}
+recordTrackedApplicationVisit();

@@ -76,9 +76,11 @@ async function leadEmail(job:any) {
   unsubscribe.search=new URLSearchParams({action:"unsubscribe",email,
     sig:await signedOptOut(email,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)});
   const contactLink="https://www.dpahelpcenter.com/prephub/call-permission.html#"+encodeURIComponent(job.content);
+  const applicationRef=job.purpose==="next_step"?checked(await db.rpc("prephub_issue_application_ref",{p_lead:job.lead_id})):null;
+  const applicationURL="https://www.dpahelpcenter.com/application/"+(applicationRef?"?ref="+encodeURIComponent(applicationRef):"");
   const body=job.purpose==="consent"
     ? '<p>Hi '+escape(lead.first_name||"there")+',</p><p>Would you like Daisy, my AI assistant, to call you about your PREPHUB plan? Use the link below to review the disclosure and confirm YES if you want a call. It’s optional.</p><p>Doug</p><p><a href="'+escape(contactLink)+'">Review and confirm my call preference</a></p>'
-    : '<p>Hi '+escape(lead.first_name||"there")+',</p><p>'+escape(job.content)+'</p><p>Doug</p><p><a href="https://www.dpahelpcenter.com/prephub/">Open PREPHUB</a> · <a href="https://www.dpahelpcenter.com/application/">Open your application</a></p>';
+    : '<p>Hi '+escape(lead.first_name||"there")+',</p><p>'+escape(job.content)+'</p><p>Doug</p><p><a href="https://www.dpahelpcenter.com/prephub/">Open PREPHUB</a> · <a href="'+escape(applicationURL)+'">Open your application</a></p>';
   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
@@ -127,6 +129,12 @@ Deno.serve(async req=>{
   const url=new URL(req.url);
   try{
     if(req.method==="OPTIONS")return new Response(null,{headers:cors});
+    if(url.searchParams.get("action")==="application-visit"&&req.method==="POST"){
+      const body=await req.json();
+      if(typeof body.ref==="string"&&validToken.test(body.ref))
+        checked(await db.rpc("prephub_visit_application_ref",{p_token:body.ref}));
+      return new Response(null,{status:204,headers:cors});
+    }
     if(url.searchParams.has("consent"))return await signConsent(req,url.searchParams.get("consent")||"");
     if(req.method!=="POST")return json({error:"Use POST"},405);
     const secret=checked(await db.rpc("prephub_autopilot_secret"));
