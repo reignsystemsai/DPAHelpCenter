@@ -77,7 +77,6 @@ console.log(JSON.stringify({
 }, null, 2));
 
 async function applyRelease() {
-  if (!migrations.length && !functions.size) return;
   const token = process.env.SUPABASE_ACCESS_TOKEN;
   if (!token) throw new Error('Add SUPABASE_ACCESS_TOKEN to GitHub Actions secrets before deploying.');
   const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
@@ -92,7 +91,11 @@ async function applyRelease() {
     return response.json();
   }
 
-  const live = functions.size ? await request('/functions') : [];
+  const [live, initialHistory] = await Promise.all([
+    request('/functions'),
+    request('/database/migrations'),
+  ]);
+  console.log('Verified production Supabase access for Edge Functions and migration history.');
   for (const name of functions) {
     const info = live.find((item) => item.slug === name && item.status === 'ACTIVE');
     if (!info || typeof info.verify_jwt !== 'boolean' || info.import_map) {
@@ -100,7 +103,7 @@ async function applyRelease() {
     }
   }
   if (migrations.length) {
-    let history = await request('/database/migrations');
+    let history = initialHistory;
     for (const migration of migrations) {
       const prior = history.find((row) => row.name === migration.name);
       if (prior) {
