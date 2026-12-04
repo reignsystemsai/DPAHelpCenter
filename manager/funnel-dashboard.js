@@ -63,6 +63,11 @@ function report() {
     return `<tr><th scope="row">${label}</th><td>${count("stage-"+key,label,achieved)}</td>
       <td>${percent}</td><td>${index?count("drop-"+key,"Stopped before "+label,drop):"—"}</td><td>${time}</td></tr>`;
   }).join("");
+  const journey = [
+    ["ready_at","Reached 100%"],["watched_at","Watched workshop"],
+    ["opened_at","Opened application"],["submitted_at","Submitted application"],
+  ];
+  const journeyCounts=journey.map(([key,label])=>`<li>${label} · ${count("readiness-"+key,label,rows.filter(row=>row.readiness?.[key]))}</li>`).join("");
   const channels=scorecards.map(([group,metrics])=>`<section><h4>${group}</h4><ul>${metrics.map(([key,label])=>{
     const matched=rows.filter(row=>Number(row.channels[key])>0);
     const total=matched.reduce((sum,row)=>sum+Number(row.channels[key]),0);
@@ -71,6 +76,7 @@ function report() {
   const stuck=rows.filter(row=>!stageHit(row,"closed")&&Date.now()-Date.parse(row.last_progress)>=7*day);
   view.querySelector("[data-funnel-results]").innerHTML=`<div style="overflow:auto"><table class="table"><thead><tr>
     <th>Stage</th><th>Reached</th><th>From prior stage</th><th>Drop-off</th><th>Avg. days to next</th></tr></thead><tbody>${table}</tbody></table></div>
+    <h4>100% readiness journey</h4><ul>${journeyCounts}</ul>
     <h4>No progress in 7+ days · ${count("stuck","Stuck leads",stuck)}</h4>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:16px">${channels}</div>`;
 }
@@ -88,7 +94,14 @@ async function load() {
       const {data,error}=await supabaseClient.rpc("prephub_funnel_rows",{...params,p_offset:offset});
       if(error) throw Error("The funnel could not be loaded. Try refreshing.");
       if(request!==requested)return;
-      all.push(...data.slice(0,500));
+      const batch=data.slice(0,500);
+      if(batch.length){
+        const {data:journey,error:journeyError}=await supabaseClient.rpc("prephub_readiness_funnel",{p_leads:batch.map(row=>row.lead_id)});
+        if(journeyError&&journeyError.code!=="PGRST202")throw Error("Readiness journey activity could not be loaded. Try refreshing.");
+        const byLead=new Map((journey||[]).map(item=>[item.lead_id,item]));
+        for(const row of batch)row.readiness=byLead.get(row.lead_id);
+      }
+      all.push(...batch);
       if(data.length<=500)break;
     }
     if(all.length){
@@ -140,6 +153,7 @@ view.addEventListener("click",event=>{
   modal.querySelector("[data-label]").textContent=item.label;
   modal.querySelector("[data-detail]").innerHTML=item.leads.length?`<ul>${item.leads.map(row=>`<li>
     <button type="button" class="prep-history-button" data-nurture-lead="${esc(row.lead_id)}" data-nurture-name="${esc(row.name)}">${esc(row.name||"Lead")}</button>
-    · ${esc(row.state.toUpperCase())} · ${esc(row.source)} · last progress ${esc(displayDate(row.last_progress))}</li>`).join("")}</ul>`:"<p>No leads to show.</p>";
+    · ${esc(row.state.toUpperCase())} · ${esc(row.source)} · last progress ${esc(displayDate(row.last_progress))}
+    ${row.readiness?.watch_percent==null?"":" · workshop "+esc(row.readiness.watch_percent)+"%"}</li>`).join("")}</ul>`:"<p>No leads to show.</p>";
   if(!modal.open)modal.showModal();
 });

@@ -1,10 +1,11 @@
-import {renderDpaReadinessEmail} from "../../../manager/dpa-readiness-templates.mjs";
+import {renderDpaReadinessEmail,renderDpaReadinessSms} from "../../../manager/dpa-readiness-templates.mjs";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { brandPrepHub, nurtureLeadContext, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
 import { callGuard, callZone, plan, readinessJourneySteps } from "./policy.mjs";
+import { deliveryWindow, localZone } from "../prephub-sms/policy.mjs";
 import { nextPrepHubWebinar, webinarLabel } from "../../../manager/prephub-webinar-schedule.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
 import { MONTHLY_PHOTO, monthlyInvite } from "../_shared/prephub-monthly-live.ts";
@@ -87,35 +88,21 @@ function describe(row: any, state: any, tasks: any[]) {
 }
 async function config() {return check(await db.from("prephub_autopilot_settings").select("*").eq("id",true).single());}
 
-const journeyCutover = Date.parse(Deno.env.get("PREPHUB_DPA_JOURNEY_START_AT") || "");
-const journeyStage = (key: string) => /^dpa-journey-(ready|watched|unwatched|day2|day5|submitted)$/.exec(key)?.[1];
+const journeyStage = (key: string) => /^dpa-journey-(ready|watched|unwatched|day2|day5|submitted)(?:-sms)?$/.exec(key)?.[1];
 
-function usesReadinessJourney(row: any) {
+function usesReadinessJourney(row: any, settings: any) {
   const entered = Date.parse(row.dpa_entered_at);
-  return row.nurture_track === "dpa" && Number.isFinite(journeyCutover) && entered >= journeyCutover;
+  const cutoff = Date.parse(settings.readiness_journey_start_at);
+  return row.nurture_track === "dpa" && Number.isFinite(cutoff) && entered >= cutoff;
 }
 
 async function readinessJourney(row: any, settings: any) {
-  if (!usesReadinessJourney(row)) return null;
+  if (!usesReadinessJourney(row,settings)) return null;
   if (!settings.dpa_webinar) throw Error("DPA workshop is not configured");
-  const [application, events, referral, sessions, video] = await Promise.all([
-    db.from("prephub_applications").select("submitted_at").eq("lead_id", row.id).maybeSingle(),
-    db.from("prephub_application_audit").select("occurred_at").eq("lead_id", row.id)
-      .eq("event", "created").gte("occurred_at",row.dpa_entered_at).order("occurred_at").limit(1).maybeSingle(),
-    db.from("prephub_audit_outbox").select("created_at").eq("event_key","application-click:" + row.id)
-      .gte("created_at",row.dpa_entered_at).limit(1).maybeSingle(),
-    db.from("webinar_watch_sessions").select("started_at,watched_seconds").eq("lead_id", row.id)
-      .eq("webinar_id", settings.dpa_webinar).eq("kind", "on_demand").gte("started_at",row.dpa_entered_at).gt("watched_seconds", 0).order("started_at"),
-    db.from("webinars").select("duration_seconds,duration_minutes").eq("id", settings.dpa_webinar).single(),
-  ].map(async q => check(await q)));
-  const duration = video.duration_seconds || Number(video.duration_minutes) * 60;
-  const qualifyingWatch = duration > 0 ? sessions.find((entry: any) => entry.watched_seconds >= duration * .75) : null;
-  return {
-    readyAt: row.dpa_entered_at,
-    watchedAt: qualifyingWatch?.started_at,
-    openedAt: [events?.occurred_at,referral?.created_at].filter(Boolean).sort()[0],
-    submittedAt: application?.submitted_at,
-  };
+  const facts = check(await db.rpc("prephub_readiness_progress",{p_leads:[row.id]}))[0];
+  if (!facts) return null;
+  return {readyAt:facts.ready_at,watchedAt:facts.watched_at,watchPercent:facts.watch_percent,
+    openedAt:facts.opened_at,submittedAt:facts.submitted_at};
 }
 
 async function updatePlan(row: any, settings: any, now: number) {
@@ -179,11 +166,11 @@ async function videoLink(lead:any, slot:string, settings:any, useTrackedWebinar=
   return `${SITE}/prephub/video.html#${inserted.id}`;
 }
 
-function recipientInTrack(lead:any,job:any,state:any) {
+function recipientInTrack(lead:any,job:any,state:any,settings:any) {
   if(lead.archived_at||lead.deleted_at||lead.purging_at||lead.assessment?.manychat?.is_test)return false;
   if(job.step_key.startsWith("webinar-live-"))return lead.nurture_track==="prephub"
     && Date.parse(job.expires_at)>Date.now();
-  if(usesReadinessJourney(lead)) return Boolean(journeyStage(job.step_key));
+  if(usesReadinessJourney(lead,settings)) return Boolean(journeyStage(job.step_key));
   if(journeyStage(job.step_key)) return false;
   if(job.step_key==="dpa-welcome")return lead.nurture_track==="dpa";
   if(job.step_key==="day-2"&&lead.watched_at)return false;
@@ -223,7 +210,7 @@ async function sendWebinarSms(job:any,lead:any,settings:any,state:any) {
   }
   const to=phoneNumber(recipient.phone);
   const permissions=check(await db.rpc("prephub_outreach_access",{p_phone:recipient.phone,p_channel:"sms"}));
-  if(!recipientInTrack(recipient,job,state)||recipient.call_paused||!smsConsent(recipient)||permissions!==true||!to) {
+  if(!recipientInTrack(recipient,job,state,current)||recipient.call_paused||!smsConsent(recipient)||permissions!==true||!to) {
     await finish(job,"canceled","No current SMS permission or lead moved");return;
   }
   const reminder=job.step_key.match(/^webinar-live-(1d|1h|confirmed|start)-/)?.[1];
@@ -247,6 +234,95 @@ async function sendWebinarSms(job:any,lead:any,settings:any,state:any) {
   check(await db.from("lead_communications").insert({lead_id:lead.id,channel:"sms",direction:"outbound",provider:"twilio",
     template_key:"prephub_autopilot_"+job.step_key,subject:"Monthly PREPHUB webinar reminder",status:"sent",
     provider_message_id:receipt.sid,metadata:{autopilot_job:job.id}}));
+}
+
+async function deferReadinessSms(job:any, detail:string, available = Date.now() + 60 * 60000) {
+  check(await db.from("prephub_autopilot_jobs").update({
+    status:"pending",due_at:iso(available),detail,updated_at:iso()
+  }).eq("id",job.id).eq("status","working"));
+}
+
+async function readinessSmsProvider() {
+  const configuration = check(await db.rpc("prephub_sms_config"));
+  const account = (configuration?.account || Deno.env.get("TWILIO_ACCOUNT_SID") || "").trim();
+  const token = Deno.env.get("TWILIO_AUTH_TOKEN")?.trim();
+  const service = (Deno.env.get("TWILIO_MESSAGING_SERVICE_SID") || configuration?.service || "").trim();
+  if (!/^AC[0-9a-f]{32}$/i.test(account) || !token || !/^MG[0-9a-f]{32}$/i.test(service)) return null;
+  return {account,token,service};
+}
+
+async function sendReadinessSms(job:any, step:string) {
+  const [settings,lead] = await Promise.all([
+    config(), db.from("prephub_autopilot_snapshot").select("*").eq("id",job.lead_id).single().then(check)
+  ]);
+  if (!settings.enabled || settings.paused ||
+      settings.pilot_lead_id && settings.pilot_lead_id !== job.lead_id) {
+    await deferReadinessSms(job,"Autopilot paused or SMS release pending");
+    return;
+  }
+  const phone = phoneNumber(lead.phone);
+  const facts = await readinessJourney(lead,settings);
+  if (!phone || !smsConsent(lead) || !facts || !readinessJourneySteps(facts,Date.now()).some(([stage])=>stage===step)) {
+    await finish(job,"canceled","Readiness stage or SMS consent changed");
+    return;
+  }
+  const zone = localZone({phone,zip:lead.zip,state:lead.nurture_state,timezone:lead.assessment?.timezone});
+  const now = Date.now();
+  const window = deliveryWindow(now,zone);
+  if (window === null || window > now) {
+    await deferReadinessSms(job,window===null?"Recipient time zone unverified":"Recipient quiet hours",window ?? now + 60 * 60000);
+    return;
+  }
+  const provider = await readinessSmsProvider();
+  if (!provider) {
+    await deferReadinessSms(job,"PREPHUB Messaging Service is unavailable");
+    return;
+  }
+  const workshop = job.video_slot ? await videoLink(lead,job.video_slot,settings,true) : "";
+  const appSteps = ["ready","watched","day2","day5"];
+  let application = "";
+  if (appSteps.includes(step)) {
+    const entry = new URL(await prephubEntry(db,lead.id,"application"));
+    const ref = check(await db.rpc("prephub_issue_application_ref",{p_lead:lead.id}));
+    if (ref) entry.searchParams.set("ref",ref);
+    application = entry.href;
+  }
+  if ((job.video_slot && !workshop) || (appSteps.includes(step) && !application)) throw Error("Readiness text link is missing");
+  const body = renderDpaReadinessSms(step,{firstName:lead.first_name,workshopUrl:workshop,applicationUrl:application});
+  if (check(await db.rpc("prephub_access_priority_pending",{p_lead:lead.id}))) {
+    await deferReadinessSms(job,"Priority one-tap access email is pending");
+    return;
+  }
+  const permission = check(await db.rpc("prephub_readiness_sms_reserve",{
+    p_job:job.id,p_phone:phone
+  }));
+  if (permission !== "reserved") {
+    if (permission === "hold") await deferReadinessSms(job,"SMS cadence or cross-channel contact cap");
+    else await finish(job,"canceled","Current SMS permission unavailable");
+    return;
+  }
+  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${provider.account}/Messages.json`,{
+    method:"POST",signal:AbortSignal.timeout(10000),
+    headers:{Authorization:"Basic "+btoa(provider.account+":"+provider.token)},
+    body:new URLSearchParams({
+      To:phone,MessagingServiceSid:provider.service,Body:body,
+      StatusCallback:DB_URL+"/functions/v1/prephub-sms?action=delivery"
+    })
+  });
+  const receipt = await response.json();
+  if (receipt.code === 21610) {
+    check(await db.rpc("prephub_stop_phone",{p_phone:phone,p_source:"twilio_21610"}));
+    await finish(job,"canceled","Twilio reports STOP");
+    return;
+  }
+  if (!response.ok || !/^SM[0-9a-f]{32}$/i.test(receipt.sid || "")) throw Error("Twilio acceptance unconfirmed");
+  // Use the existing receipt table and status callback for timeline delivery.
+  check(await db.from("lead_communications").insert({
+    id:job.id,lead_id:lead.id,channel:"sms",direction:"outbound",provider:"twilio",
+    template_key:"prephub_sms_dpa_journey_"+step,subject:"DPA readiness journey SMS",status:"sent",
+    provider_message_id:receipt.sid,metadata:{autopilot_job:job.id,watch_percent:facts.watchPercent,test:lead.assessment?.test_cohort?.is_test===true}
+  }));
+  await finish(job,"sent",null,receipt.sid);
 }
 
 async function finish(job:any,status:string,detail:string|null=null,provider:string|null=null) {
@@ -361,7 +437,7 @@ async function dispatch(job:any) {
     await finish(job,"pending","Autopilot paused");
     return;
   }
-  if(!recipientInTrack(lead,job,state)) {
+  if(!recipientInTrack(lead,job,state,settings)) {
     await finish(job,"canceled","Lead moved or was archived");
     return;
   }
@@ -375,11 +451,12 @@ async function dispatch(job:any) {
   }
   const buildup=job.step_key.match(/^webinar-live-build-(28d|21d|14d|7d)-/)?.[1];
   const reminder=job.step_key.startsWith("webinar-live-")&&!buildup;
+  const dpaStep = journeyStage(job.step_key);
   if (job.channel==="sms") {
-    await sendWebinarSms(job,lead,settings,state);
+    if (dpaStep) await sendReadinessSms(job,dpaStep);
+    else await sendWebinarSms(job,lead,settings,state);
     return;
   }
-  const dpaStep = journeyStage(job.step_key);
   if (dpaStep) {
     const journey = await readinessJourney(lead,settings);
     if (!journey || !readinessJourneySteps(journey,Date.now()).some(([step]) => step === dpaStep)) {
@@ -426,7 +503,7 @@ async function dispatch(job:any) {
     await finish(job,"pending","Autopilot paused");
     return;
   }
-  if(!recipientInTrack(recipient,job,state)||recipient.email!==lead.email||
+  if(!recipientInTrack(recipient,job,state,finalSettings)||recipient.email!==lead.email||
     !emailAllowed(recipient,job.step_key,check(await db.rpc("prephub_audit_consent_email_allowed",{p_lead:recipient.id}))===true)||
     await blockedEmail(db,recipient.email)) {
     await finish(job,"canceled","Lead stage or email permission changed");
@@ -441,9 +518,9 @@ async function dispatch(job:any) {
     oneTap.searchParams.set("ref",applicationRef);
     applicationURL=tracking.link(oneTap.href);
   }
+  const finalJourney = dpaStep ? await readinessJourney(recipient,finalSettings) : null;
   if (dpaStep) {
-    const journey = await readinessJourney(recipient,finalSettings);
-    if (!journey || !readinessJourneySteps(journey,Date.now()).some(([step]) => step === dpaStep)) {
+    if (!finalJourney || !readinessJourneySteps(finalJourney,Date.now()).some(([step]) => step === dpaStep)) {
       await finish(job,"canceled","Readiness journey changed before delivery");
       return;
     }
@@ -474,7 +551,7 @@ async function dispatch(job:any) {
   if(!response.ok||!receipt.id)throw Error("Email acceptance unconfirmed");
   await finish(job,"sent",null,receipt.id);
   check(await db.from("lead_communications").insert({lead_id:lead.id,channel:"email",direction:"outbound",
-    provider:"resend",template_key:"prephub_autopilot_"+job.step_key,subject,status:"sent",provider_message_id:receipt.id,metadata:{autopilot_job:job.id}}));
+    provider:"resend",template_key:"prephub_autopilot_"+job.step_key,subject,status:"sent",provider_message_id:receipt.id,metadata:{autopilot_job:job.id,...(dpaStep ? {watch_percent:finalJourney?.watchPercent,test:lead.assessment?.test_cohort?.is_test===true} : {})}}));
   await tracking.bind(receipt.id);
   check(await db.from("prephub_autopilot_leads").update({last_video_sent:job.video_slot}).eq("lead_id",lead.id));
 }
@@ -495,7 +572,8 @@ async function sweep() {
     if(rows.length<100)break;
   }
   const channels=settings.enabled?["email","task"]:[];
-  if (settings.enabled&&settings.sms_released&&configuredSms()) channels.push("sms");
+  if (settings.enabled&&((settings.sms_released&&configuredSms())||
+      (settings.readiness_journey_start_at&&await readinessSmsProvider()))) channels.push("sms");
   const jobs=channels.length?check(await db.rpc("prephub_autopilot_claim",{p_channels:channels,p_limit:6})):[];
   if(settings.calls_released)jobs.push(...check(await db.rpc("prephub_autopilot_claim",{p_channels:["call"],p_limit:1})));
   await Promise.all(jobs.map(async (job:any)=>{

@@ -137,18 +137,28 @@ export function renderDpaReadinessEmail(stage, context = {}) {
 
 export function renderDpaReadinessSms(stage, context = {}) {
   const links = destinations(context);
-  const firstName = cleanName(context.firstName);
+  const firstName = cleanName(context.firstName).slice(0, 20);
   const link = (caption, destination) => destination && `${caption} ${destination}`;
   const copy = {
-    ready: [`🎉 ${firstName}, 100%!`, link("Watch", links.workshop), link("Apply", links.application)],
+    ready: [`🎉 Congrats, ${firstName}! 100%! Credit/Income/Employment/Taxes.`, link("Watch", links.workshop), link("Apply", links.application)],
     watched: ["You watched it - now start your application.", links.application],
     unwatched: ["👀", link("Workshop", links.workshop), link("Comment STARTED", links.reel)],
-    day2: ["⏰ Day 2.", link("Resume", links.application), link("Workshop", links.workshop)],
+    day2: ["⏰ It's been 2 days and we haven't seen your application yet.", link("Resume", links.application)],
     day5: ["⏰ Day 5.", link("Resume", links.application), link("Comment STARTED", links.reel)],
     submitted: ["🏡 Application received. Doug will reach out about next steps."]
   };
   if (!Object.hasOwn(copy, stage)) throw new RangeError(`Unknown DPA readiness stage: ${stage}`);
-  return `DPA Help Center: ${copy[stage].filter(Boolean).join(" ")} Reply STOP to opt out.`;
+  const message = parts => `DPA Help Center: ${parts.filter(Boolean).join(" ")} Reply STOP to opt out.`;
+  const full = message(copy[stage]);
+  if (dpaReadinessSmsSegments(full).segments <= 2) return full;
+  // Emoji and non-GSM names trigger smaller UCS-2 segments. Keep both links.
+  const short = copy[stage].map(part => part && part.replace(/^[🎉👀⏰🏡] */u, ""));
+  if (stage === "ready" && dpaReadinessSmsSegments(message(short)).segments > 2)
+    short[0] = "100%! Credit/Income/Employment/Taxes.";
+  const compact = message(short);
+  if (dpaReadinessSmsSegments(compact).segments > 2)
+    throw new RangeError("Readiness SMS exceeds two segments");
+  return compact;
 }
 
 const gsmBasic = new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));
