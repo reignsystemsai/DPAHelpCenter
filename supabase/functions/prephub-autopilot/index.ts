@@ -91,6 +91,8 @@ async function updatePlan(row: any, settings: any, now: number) {
     db.from("prephub_autopilot_video_links").select("slot").eq("lead_id",row.id).not("half_at","is",null)
   ].map(async q=>check(await q)));
   const lead=describe(row,state,old);
+  const phone=phoneNumber(row.phone);
+  lead.voiceAllowed=!!phone&&check(await db.rpc("prephub_audit_can_call",{p_lead:row.id,p_phone:phone}))===true;
   const stop=calls.find(c=>c.result?.stop_calls||/^(?:stop|not interested|wrong number|opt out|do not call)$/i.test(String(c.result?.outcome||"").replaceAll("_"," ")));
   if(stop) lead.stopReason=String(stop.result?.outcome||"stop requested").slice(0,100);
   const latestCall=calls[0];
@@ -233,10 +235,8 @@ async function dispatchCall(job:any,lead:any,state:any) {
   const recipient=describe(lead,state,[]);
   const phone=phoneNumber(lead.phone);
   const instagramWelcome=job.step_key==="manychat-welcome-call";
-  const permitted=async()=>instagramWelcome
-    ? check(await db.rpc("manychat_welcome_call_allowed",{p_lead:lead.id,p_phone:phone}))===true
-    : check(await db.rpc("prephub_outreach_access",{p_phone:phone,p_channel:"call"}))===true;
-  if(instagramWelcome&&phone)recipient.voiceAllowed=await permitted()&&!lead.call_paused;
+  const permitted=async()=>check(await db.rpc("prephub_audit_can_call",{p_lead:lead.id,p_phone:phone}))===true;
+  recipient.voiceAllowed=!!phone&&await permitted();
   if(!phone||["+16892828783","+13055189384"].includes(phone)||!recipient.voiceAllowed||recipient.stopReason){
     await finish(job,"canceled","Consent, DNC, or test-recipient restriction");return;
   }
@@ -287,7 +287,7 @@ async function dispatchCall(job:any,lead:any,state:any) {
       body:JSON.stringify({action_id:job.id,lead_id:lead.lead_id,first_name:lead.first_name,phone,state:recipient.state,
         owner_authorized:true,permission_verified:true,authorization_source:"approved_prephub_autopilot",requested_by:reservation.owner,
         call_mode:"prephub_followup",caller_settings:callerSettings,callback_url:CALL_RESULT,
-        preparation_context:{intake:{state:recipient.state,zip:lead.zip},timezone:zones.length===1?zones[0]:"America/New_York"},
+        preparation_context:{intake:{state:recipient.state,zip:lead.zip},self_audit:{reason:job.call_note||null,section:recipient.section},timezone:zones.length===1?zones[0]:"America/New_York"},
         script_sources:[{id:saved.id,version:saved.version,script_number:saved.script_number}],script
       })
     });

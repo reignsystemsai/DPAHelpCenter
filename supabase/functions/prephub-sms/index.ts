@@ -140,7 +140,7 @@ Deno.serve(async req=>{
         await rpc("prephub_sms_defer",{p_id:job.id,p_due:next===null?new Date(now+30*60000).toISOString():new Date(next).toISOString(),p_reason:next===null?"Recipient time zone unverified":"Recipient quiet hours"});
         continue;
       }
-      if(await rpc("prephub_sms_eligible",{p_id:job.id}))await send(job,service,account);
+      if(await rpc("prephub_sms_eligible",{p_id:job.id})&&await rpc("prephub_audit_sms_guard",{p_job:job.id}))await send(job,service,account);
       else await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Consent, cadence, registration, or release no longer valid"});
     }
     return json({ok:true,claimed:jobs.length});
