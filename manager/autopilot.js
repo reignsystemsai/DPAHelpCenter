@@ -166,7 +166,7 @@ async function refresh() {
         const delivered=relevant.filter(job=>["delivered","opened","clicked"].includes(mailByProvider.get(job.provider_id)?.status)).length;
         const opened=relevant.filter(job=>{
           const event=mailByProvider.get(job.provider_id);
-          return event?.status==="opened"||event?.metadata?.resend_open_seen===true;
+          return event?.status==="opened"||(event?.metadata?.resend_open_seen===true||event?.metadata?.prephub_open_seen===true);
         }).length;
         const clicked=relevant.filter(job=>mailByProvider.get(job.provider_id)?.status==="clicked"||videoByLead.get(job.lead_id+"/"+job.video_slot)?.clicked_at).length;
         const watched=relevant.filter(job=>videoByLead.get(job.lead_id+"/"+job.video_slot)?.half_at||watchedByLead.get(job.lead_id)?.includes(job.video_slot)).length;

@@ -2,7 +2,9 @@
 const statusNode=document.querySelector("#status");
 const token=location.hash.slice(1);
 const backend="https://fklchtsxahepzfzgcqdp.supabase.co";
-const trackingRef=new URLSearchParams(location.search).get("ref");
+const params=new URLSearchParams(location.search);
+const trackingRef=params.get("ref");
+const emailTouch=params.get("touch");
 const key="sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk";
 
 async function openEntry(){
@@ -17,6 +19,8 @@ async function openEntry(){
  if(error)throw Error("Could not open your account. Request a fresh link.");
  const claimed=await client.rpc("claim_prephub_lead",{p_lead_id:data.lead_id});
  if(claimed.error)throw Error("Your account was authenticated, but the PREPHUB record could not be opened.");
+ if(/^[0-9a-f-]{36}$/i.test(emailTouch||""))
+  void fetch(backend+"/functions/v1/prephub-email-activity?id="+encodeURIComponent(emailTouch),{method:"POST",keepalive:true}).catch(()=>{});
  const next=new URL(data.destination==="application"?"/application/":"/prephub/",location.origin);
  next.searchParams.set("lead",data.lead_id);
  if(data.destination==="application"&&trackingRef)next.searchParams.set("ref",trackingRef);
