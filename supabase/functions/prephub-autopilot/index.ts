@@ -49,7 +49,9 @@ function marketingOptIn(lead: any) {
   const c=lead.assessment?.marketing_email_consent;
   return c?.opted_in===true && c.version==="2026-12-02" && c.email===String(lead.email||"").trim().toLowerCase() && Number.isFinite(Date.parse(c.recorded_at));
 }
-function emailAllowed(lead:any,step:string) {
+function emailAllowed(lead:any,step:string,activeEmailEligible:boolean) {
+  if (!activeEmailEligible) return false;
+  if (!step.startsWith("webinar-live-")) return true;
   // Registration is also checked at dispatch. This exception is only for the
   // requested live event reminders, not general nurture or marketing.
   const instagram=lead.assessment?.manychat;
@@ -85,12 +87,13 @@ function describe(row: any, state: any, tasks: any[]) {
 async function config() {return check(await db.from("prephub_autopilot_settings").select("*").eq("id",true).single());}
 
 async function updatePlan(row: any, settings: any, now: number) {
-  const [state, old, calls, watched] = await Promise.all([
+  const [state, old, calls, watched, activeEmailEligible] = await Promise.all([
     db.from("prephub_autopilot_leads").select("*").eq("lead_id",row.id).maybeSingle(),
     db.from("prephub_autopilot_jobs").select("step_key,channel,status,updated_at").eq("lead_id",row.id),
     db.from("daisy_crm_actions").select("created_at,executed_at,result,status").eq("lead_id",row.id).eq("kind","call")
       .in("status",["executing","submitted","completed","needs_review"]).order("created_at",{ascending:false}),
-    db.from("prephub_autopilot_video_links").select("slot").eq("lead_id",row.id).not("half_at","is",null)
+    db.from("prephub_autopilot_video_links").select("slot").eq("lead_id",row.id).not("half_at","is",null),
+    db.rpc("prephub_audit_consent_email_allowed",{p_lead:row.id})
   ].map(async q=>check(await q)));
   const lead=describe(row,state,old);
   const phone=phoneNumber(row.phone);
@@ -100,7 +103,7 @@ async function updatePlan(row: any, settings: any, now: number) {
   const latestCall=calls[0];
   const work=lead.archived?[]:plan(lead,now);
   const planned=work.filter(j=>j.channel==="task"||j.channel==="call"&&lead.voiceAllowed&&!lead.stopReason||
-    j.channel==="email"&&emailAllowed(row,j.key)&&!row.email_paused||j.channel==="sms"&&smsConsent(row));
+    j.channel==="email"&&emailAllowed(row,j.key,activeEmailEligible===true)&&!row.email_paused||j.channel==="sms"&&smsConsent(row));
   const next=planned.find(job=>!old.some(t=>t.step_key===job.key&&["sent","submitted","canceled","needs_review"].includes(t.status)));
   check(await db.from("prephub_autopilot_leads").upsert({
     lead_id:row.id,stage:lead.stage,stop_reason:lead.stopReason||null,last_prephub_activity_at:lead.lastActivity||null,
@@ -343,7 +346,7 @@ async function dispatch(job:any) {
       .not("provider_message_id","is",null).in("status",["sent","delivered","opened","clicked"]).limit(1).maybeSingle());
     if(receipt) { await finish(job,"sent","Intake already sent this welcome",receipt.provider_message_id);return; }
   }
-  if(!emailAllowed(lead,job.step_key)||lead.email_paused||await blockedEmail(db,lead.email)) {
+  if(!emailAllowed(lead,job.step_key,check(await db.rpc("prephub_audit_consent_email_allowed",{p_lead:lead.id}))===true)||await blockedEmail(db,lead.email)) {
     await finish(job,"canceled","No current email permission");
     return;
   }
@@ -375,7 +378,7 @@ async function dispatch(job:any) {
     return;
   }
   if(!recipientInTrack(recipient,job,state)||recipient.email!==lead.email||
-    !emailAllowed(recipient,job.step_key)||recipient.email_paused||
+    !emailAllowed(recipient,job.step_key,check(await db.rpc("prephub_audit_consent_email_allowed",{p_lead:recipient.id}))===true)||
     await blockedEmail(db,recipient.email)) {
     await finish(job,"canceled","Lead stage or email permission changed");
     return;

@@ -54,6 +54,10 @@ async function refresh(){
       halfSummary.textContent=date(half.data.slot_at)+" · "+m.email_sent+" emails sent, "+m.email_delivered+" delivered, "+m.opened+" opens, "+
         m.clicked+" clicks, "+m.replies+" replies, "+m.logged_in+" PREPHUB logins, "+m.moved_up+" moved up, "+m.calls+" calls, "+
         m.texts+" texts, "+m.ig_sends+" Instagram sends, "+m.failed+" delivery failures, "+m.applied_fixes+" fixes applied.";
+      if(Number.isInteger(m.access_sent)){
+        halfSummary.append(" One-tap sign-in batch: "+m.access_sent+" sent, "+m.access_delivered+" delivered, "+m.access_pending+
+          " pending. Score-based sequences: "+m.sequence_sent+" sent, "+m.sequence_delivered+" delivered.");
+      }
       halfNext.textContent=half.data.next_push?"Pushing next: "+half.data.next_push:"No upcoming build item recorded.";
       buildChanges.textContent=half.data.changes.length
         ?"Since last report: "+half.data.changes.map(change=>change.item+" ("+change.status+")").join(" · ")
