@@ -13,19 +13,28 @@ const summaryFields={
   email_opened:"Emails opened",email_clicked:"Emails clicked",sms_sent:"Texts sent",calls_placed:"Daisy calls placed",
   calls_answered:"Daisy calls answered",instagram_actions:"Instagram actions",needs_doug:"Need Doug",
   no_next_action:"Missing a scheduled step",email_failed:"Email failures",sms_failed:"Text failures",
-  call_needs_review:"Call failures needing review",manychat_sync_errors:"ManyChat sync errors"
+  call_needs_review:"Call failures needing review",off_window_calls:"Off-window calls",manychat_sync_errors:"ManyChat sync errors",
+  audit_dispatch_failures:"Audit sends requiring review"
 };
 
 async function refresh(){
   state.textContent="Loading the latest audit…";
   try{
     const [report,contacts]=await Promise.all([
-      supabaseClient.from("prephub_audit_runs").select("mode,ran_at,summary").order("ran_at",{ascending:false}).limit(1).maybeSingle(),
+      supabaseClient.from("prephub_audit_runs").select("mode,ran_at,summary").in("mode",["full","light","summary"]).order("ran_at",{ascending:false}).limit(1).maybeSingle(),
       supabaseClient.from("prephub_audit_leads").select("first_name,last_name,track,state,score,section,stall,next_action,next_at,explanation,audited_at").order("score",{ascending:false}).order("last_name").limit(500)
     ]);
     if(report.error||contacts.error)throw Error();
     if(!report.data){state.textContent="The first audit has not completed.";return;}
     state.textContent="Audit ran "+date(report.data.ran_at)+". Outreach totals cover the last 24 hours.";
+    const issues=section.querySelector("[data-audit-issues]");
+    issues.replaceChildren();
+    for(const entry of report.data.summary.failures||[]){
+      const item=document.createElement("li");
+      item.textContent=entry.channel+" · "+entry.purpose+" · "+entry.detail;
+      issues.append(item);
+    }
+    if(!issues.children.length){const item=document.createElement("li");item.textContent="No audit delivery failures requiring review.";issues.append(item);}
     metrics.replaceChildren();
     for(const [field,label] of Object.entries(summaryFields)){
       const term=document.createElement("dt");
