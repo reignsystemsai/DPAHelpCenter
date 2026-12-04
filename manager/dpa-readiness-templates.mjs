@@ -1,3 +1,5 @@
+import { renderDpaEmail } from "./dpa-email-brand.mjs";
+
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
 
 const sections = ["Credit", "Income", "Employment", "Taxes"];
@@ -86,11 +88,6 @@ function stageCopy(stage, firstName, links) {
   }
 }
 
-function renderButton(label, url, index) {
-  const color = index % 2 ? colors.red : colors.navy;
-  return `<a href="${escapeHtml(url)}" style="display:inline-block;margin:0 10px 10px 0;padding:11px 16px;border-radius:6px;background:${color};color:white;font-weight:bold;text-decoration:none">${escapeHtml(label)}</a>`;
-}
-
 export function renderDpaReadinessEmail(stage, context = {}) {
   const firstName = cleanName(context.firstName);
   const links = destinations(context);
@@ -107,21 +104,12 @@ export function renderDpaReadinessEmail(stage, context = {}) {
       <p style="margin:14px 0 0">${sections.map(section => `<span style="display:inline-block;padding:4px 12px 4px 0">✅ ${section}</span>`).join("")}</p>
     </div>` : "";
   const brand = context.business || "DPA Help Center";
-  const address = context.address ? `<br>${escapeHtml(context.address)}` : "";
-  const unsubscribe = links.unsubscribe
-    ? `<p style="font-size:12px"><a href="${escapeHtml(links.unsubscribe)}">Unsubscribe</a></p>` : "";
-  const html = `
-    <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:${colors.navy};line-height:1.55">
-      <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div>
-      <div style="font-size:12px;letter-spacing:2px;font-weight:bold">DPA HELP CENTER</div>
-      <h1 style="font-size:24px;line-height:1.25">${escapeHtml(subject)}</h1>
-      ${badge}
-      <p>${escapeHtml(body)}</p>
-      ${ctas.length ? `<p>${ctas.map(([label, url], i) => renderButton(label, url, i)).join("")}</p>` : ""}
-      <p>Doug Thompson<br>DPA Help Center</p>
-      <p style="font-size:12px">${escapeHtml(brand)} · NMLS #1577487 · Equal Housing Opportunity${address}</p>
-      ${unsubscribe}
-    </div>`;
+  const html = renderDpaEmail({
+    title:subject,preheader,eyebrow:"DPA READINESS",business:brand,address:context.address,
+    unsubscribeUrl:links.unsubscribe,nmls:context.nmls,
+    bodyHtml:badge+`<p>${escapeHtml(body)}</p><p>Doug Thompson<br>DPA Help Center</p>`,
+    actions:ctas.map(([label,url])=>({label,url}))
+  });
   const plainText = [
     subject,
     stage === "ready" ? sections.map(section => `✅ ${section}`).join("  ") : "",

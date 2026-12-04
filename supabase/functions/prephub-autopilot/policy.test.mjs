@@ -48,9 +48,10 @@ test("webinar watch adds a call and logging in replaces the new-lead sequence", 
   assert.deepEqual(engaged.map(j=>j.key),["engaged-initial","almost-ready"]);
   assert.equal(engaged[0].video,"credit");
 });
+const publisher = {address:"30 N Gould St, Ste R, Sheridan, WY 82801",unsubscribe:"https://www.dpahelpcenter.com/unsubscribe"};
 test("reads actual campaign templates, substitutes safe values, and renders the required footer", () => {
   for(const key of Object.keys(templates)) {
-    const result=renderNurtureEmail(key,{first:"<Doug>",stage:"new",state:"FL",score:75,section:"Credit",office:"6:00 p.m. ET",
+    const result=renderNurtureEmail(key,{...publisher,first:"<Doug>",stage:"new",state:"FL",score:75,section:"Credit",office:"6:00 p.m. ET",
       video:"https://www.dpahelpcenter.com/prephub/video.html",
       finishReel:"https://www.instagram.com/reel/DgbuMNQxFR2/",
       pinned:"https://www.instagram.com/reel/Dgb3AwNxzg7/",
@@ -72,7 +73,7 @@ test("renders the state amounts, qualification and matching highlights", () => {
   ];
   for (const [state,amount,florida,georgia] of versions) {
     for (const key of ["welcome","ready"]) {
-      const {html}=renderNurtureEmail(key,{state,address:"30 N Gould St, Ste R, Sheridan, WY 82801"});
+      const {html}=renderNurtureEmail(key,{...publisher,state});
       assert.match(html,amount);
       assert.match(html,/for those who qualify, program rules apply\./);
       assert.equal(html.includes("Florida highlight"),florida);
@@ -85,21 +86,21 @@ test("renders the state amounts, qualification and matching highlights", () => {
 test("uses current lead fields and the approved pinned Reel targets", () => {
   const alex={first_name:"Alex",nurture_state:"FL",current_readiness_score:42,next_section:"credit"};
   const jordan={first_name:"Jordan",nurture_state:"GA",current_readiness_score:86,next_section:"savings"};
-  const florida=renderNurtureEmail("engaged",nurtureLeadContext(alex));
-  const georgia=renderNurtureEmail("engaged",nurtureLeadContext(jordan));
+  const florida=renderNurtureEmail("engaged",{...publisher,...nurtureLeadContext(alex)});
+  const georgia=renderNurtureEmail("engaged",{...publisher,...nurtureLeadContext(jordan)});
   assert.match(florida.html,/Hi Alex,.*score is 42%\. Open Credit/);
   assert.match(georgia.html,/Hi Jordan,.*score is 86%\. Open Savings &amp; Fees/);
   for (const key of ["welcome","welcome-back","dpa-welcome"]) {
-    const {html}=renderNurtureEmail(key,nurtureLeadContext(alex));
+    const {html}=renderNurtureEmail(key,{...publisher,...nurtureLeadContext(alex)});
     assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/Dgbp_4iRogS\/">Watch it here\.<\/a> Comment \$12,500 if you're in Georgia or 35K if you're in Florida\.<br><small>For those who qualify, program rules apply\.<\/small>/);
     assert.doesNotMatch(html,/START HERE|Comment (START|PREPHUB|STARTED)\b/i);
   }
   for (const key of ["completed","almost-ready","webinar-live-7d","day-2"]) {
-    const {html}=renderNurtureEmail(key,nurtureLeadContext(jordan));
+    const {html}=renderNurtureEmail(key,{...publisher,...nurtureLeadContext(jordan)});
     assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/DgbuMNQxFR2\/">Comment PREPHUB on this video<\/a>/);
   }
   for (const key of ["ready","application"]) {
-    const {html}=renderNurtureEmail(key,nurtureLeadContext(alex));
+    const {html}=renderNurtureEmail(key,{...publisher,...nurtureLeadContext(alex)});
     assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/Dgb3AwNxzg7\/">Comment STARTED on this video<\/a>/);
   }
 });
