@@ -1,7 +1,9 @@
-import {renderDpaReadinessEmail,DPA_READINESS_STAGES} from "./dpa-readiness-templates.mjs";
+import {renderDpaAccessEmail,renderDpaAuditEmail} from "./dpa-email-brand.mjs";
+import {preparationEmailHtml} from "./prephub-plan-email.mjs";
+import {renderDpaReadinessEmail,renderDpaReadinessSms,dpaReadinessSmsSegments,DPA_READINESS_STAGES} from "./dpa-readiness-templates.mjs";
 import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs";
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
-import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=7";
+import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=8";
 
 const controls = document.querySelector("#prephubAutopilot");
 const map = document.querySelector("#prephubNurtureMap");
@@ -13,9 +15,6 @@ function emailPreviewImage(html) {
   return "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(svg);
 }
 const nowLabel = value => value ? new Date(value).toLocaleString() : "—";
-const readinessStepKeys={"ready":"ready","watched":"workshop_watched","unwatched":"workshop_unwatched_24h","day2":"application_open_2d","day5":"application_open_5d","submitted":"application_submitted"};
-const readinessText={"ready":"🎉 100% ✅Credit ✅Income ✅Employment ✅Taxes","watched":"You watched it. Start your application.","unwatched":"👀 Workshop + Reel 03: Comment STARTED.","day2":"⏰ 2 days: Resume your application.","day5":"⏰ Day 5: Resume or comment STARTED.","submitted":"🏡 Application received. Doug will reach out about next steps."};
-const readinessTiming={"ready":"On entering 100% readiness","watched":"After recorded workshop playback","unwatched":"24 hours without watching","day2":"Two days after opening an unfinished application","day5":"Five days after opening an unfinished application","submitted":"When the application is submitted"};
 const lanes = [
   ["PREPHUB · New lead", "new", [
     ["welcome","Email",`Immediately · PREPHUB webinar, login, ${REEL_01_LABEL}`],["welcome-sms","Text","Immediately · Webinar link, SMS consent and release required"],
@@ -27,6 +26,15 @@ const lanes = [
     ["monthly","Email","Monthly · Video check-in"],["month-call","Daisy call","Monthly · Up to 6 months · Daisy · Orientation guidance"],
     ["welcome-back","Email",`Existing lead · Welcome-back webinar, ${REEL_01_LABEL}`],["legacy-call","Daisy call","Existing lead · Two days after welcome-back email · Daisy · Orientation guidance"]
   ]],
+  ["PREPHUB · Intake and account access", "new", [
+    ["plan-preview","Email","Intake · Personal readiness score and preparation plan"],
+    ["sign-in-preview","Email","Requested PREPHUB sign-in link"],
+    ["app-access-preview","Email","Requested application access"],
+    ["app-code-preview","Email","Requested application code"],
+    ["workbook-code-preview","Email","Requested workbook code"],
+    ["consent-preview","Email","Optional written call preference"],
+    ["next-step-preview","Email","Timed email-only follow-up"]
+  ]],
   ["PREPHUB · Engaged", "engaged", [
     ["engaged","Email","After login · Next section video"],["completed","Email","After finishing a section · Updated score, next video and PREPHUB on Instagram"],
     ["almost-ready","Email","At 75% · What happens at 100%"],["stalled-7","Daisy call","After 7 inactive days · Daisy · Section guidance"],
@@ -36,19 +44,26 @@ const lanes = [
     ["webinar-live-"+reminder.key,"Email",reminder.label+" · PREPHUB track only"],
     ["webinar-live-"+reminder.key+"-sms","Text",reminder.label+" · PREPHUB track, separate SMS opt-in and release required"]
   ])],
-  ["DPA · 100% readiness journey","ready",Object.keys(readinessTiming).flatMap(key=>[
-    [key==="ready"?"dpa-welcome":"dpa-journey-preview-"+key,"Email",readinessTiming[key]],
-    ["journey-sms:"+key,"Text",readinessTiming[key]+" · SMS opt-in, hours and contact limits apply"]
-  ])]
+  ["DPA · 100% Ready", "ready", [
+    ["dpa-welcome","Email","100% at intake · Workshop and personal application link"],
+    ...["ready","watched","unwatched","day2","day5","submitted"].flatMap(key=>[
+      ...(key==="ready"?[]:[["dpa-journey-"+key,"Email",DPA_READINESS_STAGES[key].label]]),
+      ["sms:dpa-journey-"+key+"-sms","Text",DPA_READINESS_STAGES[key].label+" · SMS opt-in and contact limits apply"]
+    ]),
+    ["ready","Email","Two days after entering the DPA track · Reel 03 and STARTED"],
+    ["ready-call","Daisy call","Within one business day · Daisy · Application guidance"]
+  ]],
+  ["DPA · Application started", "applied", [
+    ["application","Email","After application start · Reel 03 and STARTED"]
+  ]]
 ];
 const stageLabels={new:"PREPHUB · New lead",engaged:"PREPHUB · Engaged",ready:"DPA · 100% Ready",applied:"DPA · Application started",callback:"Requested callbacks",live:"PREPHUB Live"};
 for(const [key,stage,timing] of smsSteps){
-  if(["ready","applied"].includes(stage))continue;
   const lane=lanes.find(row=>row[0]===stageLabels[stage]);
   if(lane)lane[2].push(["sms:"+key,"Text",timing]);
   else lanes.push([stageLabels[stage],stage,[["sms:"+key,"Text",timing]]]);
 }
-for(const lane of lanes)lane[2]=lane[2].filter(([key,channel])=>channel!=="Text"||(key.startsWith("sms:")||key.startsWith("journey-sms:")));
+for(const lane of lanes)lane[2]=lane[2].filter(([key,channel])=>channel!=="Text"||key.startsWith("sms:"));
 
 async function data(query) {
   const result=await query;
@@ -68,7 +83,7 @@ async function refresh() {
   if(refreshing||!managerSession) return;
   refreshing=true;
   try {
-    const [settings, videos, savedCopy, webinars, jobs, progress, publisher, mailEvents, videoEvents, sms, dpaEvents ] = await Promise.all([
+    const [settings, videos, savedCopy, webinars, jobs, progress, publisher, mailEvents, videoEvents, sms ] = await Promise.all([
       data(supabaseClient.from("prephub_autopilot_settings").select("*").single()),
       data(supabaseClient.from("prephub_autopilot_videos").select("*")),
       data(supabaseClient.from("prephub_autopilot_copy").select("*")),
@@ -78,9 +93,7 @@ async function refresh() {
       data(supabaseClient.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single()),
       data(supabaseClient.from("lead_communications").select("provider_message_id,status,metadata").eq("channel","email").eq("provider","resend").like("template_key","prephub_autopilot_%").limit(1000)),
       data(supabaseClient.from("prephub_autopilot_video_links").select("lead_id,slot,clicked_at,half_at").limit(1000)),
-      data(supabaseClient.rpc("prephub_sms_manager_summary")),
-      data(supabaseClient.from("lead_communications").select("lead_id,template_key,channel,status,metadata")
-        .or("template_key.like.prephub_dpa_journey_%,template_key.eq.prephub_intake_dpa_welcome").limit(1000))
+      data(supabaseClient.rpc("prephub_sms_manager_summary"))
     ]);
     const mailByProvider = new Map(mailEvents.map(row=>[row.provider_message_id,row]));
     const videoByLead = new Map(videoEvents.map(row=>[row.lead_id+"/"+row.slot,row]));
@@ -137,11 +150,13 @@ async function refresh() {
     const nextWebinar=nextPrepHubWebinar();
     const matching = (job,key,channel) => {
       if(job.channel!==({Email:"email",Text:"sms","Daisy call":"call",Task:"task"})[channel])return false;
+      if(key==="dpa-welcome"&&job.step_key==="dpa-journey-ready")return true;
+      if(key.startsWith("sms:dpa-journey-"))return job.step_key===key.slice(4);
       return templateKey(job.step_key)===key.replace(/-sms$/,"")||job.step_key===key||job.step_key.startsWith(key+"-")&&!templates[key];
     };
-    const readinessPreview = key => key==="dpa-welcome"?"ready":key.startsWith("dpa-journey-preview-")?key.slice(20):"";
-    const preview = (key,stage) => readinessPreview(key)?renderDpaReadinessEmail(readinessPreview(key),{
-      firstName:previewProfiles[previewProfile].first_name,
+    const readinessPreview = key => key==="dpa-welcome"?"ready":key.startsWith("dpa-journey-")?key.slice(12):"";
+    const journeyOrNurture = (key,stage) => readinessPreview(key)?renderDpaReadinessEmail(readinessPreview(key),{
+      firstName:previewProfiles[previewProfile].first_name,state:previewProfiles[previewProfile].nurture_state,
       workshopUrl:"https://www.dpahelpcenter.com/webinar/0016b202-fa65-4d48-ba26-7dbbc2344bde",
       applicationUrl:"https://www.dpahelpcenter.com/application/",
       business:publisher.business_name,address:publisher.mailing_address,unsubscribeUrl:"https://www.dpahelpcenter.com/"
@@ -153,6 +168,32 @@ async function refresh() {
       webinarDate:webinarLabel(nextWebinar),
       business:publisher.business_name,address:publisher.mailing_address,unsubscribe:"https://www.dpahelpcenter.com/"
     },records[key]);
+    const preview = (key,stage) => {
+      const sample = previewProfiles[previewProfile];
+      const firstName = sample.first_name;
+      const details = {
+        business:publisher.business_name,address:publisher.mailing_address,
+        unsubscribeUrl:"https://www.dpahelpcenter.com/",state:sample.nurture_state,
+      };
+      const accessUrl = "https://www.dpahelpcenter.com/prephub/";
+      const applicationUrl = "https://www.dpahelpcenter.com/application/";
+      if(key==="plan-preview") return {subject:"Your PREPHUB plan",html:preparationEmailHtml(
+        firstName,sample.current_readiness_score,["credit","taxes"],accessUrl,details)};
+      const accessKind = {"sign-in-preview":"prephub","app-access-preview":"application",
+        "app-code-preview":"application-code","workbook-code-preview":"workbook-code"}[key];
+      if(accessKind) return {subject:"Secure access",html:renderDpaAccessEmail(accessKind,{
+        ...details,firstName,accessUrl:accessKind==="application"?applicationUrl:accessUrl,code:"123456"
+      })};
+      if(key==="consent-preview"||key==="next-step-preview") {
+        const consent=key==="consent-preview";
+        const subject=consent?"Would you like Daisy to call you?":"Your next step in PREPHUB";
+        return {subject,html:renderDpaAuditEmail(consent?"consent":"next_step",{
+          ...details,firstName,subject,contactUrl:accessUrl,preparationUrl:accessUrl,applicationUrl,
+          message:"Open PREPHUB to see your current plan and where to start."
+        })};
+      }
+      return journeyOrNurture(key,stage);
+    };
     map.innerHTML=`<div class="panel-head"><div><h3>Nurture Map</h3><small>Next live PREPHUB webinar · ${esc(webinarLabel(nextWebinar))}</small></div><label>Preview as <select id="nurtureVariant" aria-label="Preview as">
       ${Object.entries(stateNames).map(([value,label])=>`<option value="${value}" ${value===previewProfile?"selected":""}>${label}</option>`).join("")}
       </select></label><button type="button" class="secondary" id="nurtureRefresh">Refresh</button></div>
@@ -162,23 +203,23 @@ async function refresh() {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding:18px">
       ${lanes.map(([title,stage,steps])=>`<section><h4>${esc(title)}</h4>${steps.map(([key,channel,timing])=>{
         const relevant=jobs.filter(job=>matching(job,key,channel));
-        const textKey=key.slice(4),stat=sms.steps?.[textKey]||{};
+        const textKey=key.slice(4),dpaSms=/^dpa-journey-(ready|watched|unwatched|day2|day5|submitted)-sms$/.exec(textKey)?.[1];
+        const stat=sms.steps?.[dpaSms?"dpa_journey_"+dpaSms:textKey]||{};
         const profile=previewProfiles[previewProfile];
-        const readinessKey=key.startsWith("journey-sms:")?key.slice(12):readinessPreview(key);
-        const journeyEvents=readinessKey?dpaEvents.filter(e=>{
-          const step=e.template_key==="prephub_intake_dpa_welcome"?"ready":e.metadata?.journey_step;
-          return step===readinessStepKeys[readinessKey]&&e.channel===(channel==="Text"?"sms":"email");
-        }):[];
-        const smsPreview=key.startsWith("journey-sms:")?
-          "DPA Help Center: "+readinessText[readinessKey]+(readinessKey==="submitted"?"":" [Your personal link]")+" Reply STOP to opt out.":
-          channel==="Text"?renderSmsStep(textKey,{
+        const previewId="00000000-0000-4000-8000-000000000000";
+        const smsPreview=dpaSms?renderDpaReadinessSms(dpaSms,{
+          firstName:profile.first_name,
+          workshopUrl:["ready","unwatched"].includes(dpaSms)
+            ?"https://www.dpahelpcenter.com/prephub/video.html#"+previewId:"",
+          applicationUrl:["ready","watched","day2","day5"].includes(dpaSms)
+            ?"https://www.dpahelpcenter.com/prephub/open.html?ref="+previewId+"#"+previewId:""
+        }):channel==="Text"?renderSmsStep(textKey,{
           first_name:profile.first_name,score:profile.current_readiness_score,section:profile.next_section,
           day_time:"tomorrow at 2 p.m. ET",date:new Date(nextWebinar).toLocaleDateString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric"}),
           live_link:smsLinks.registration,replay_link:"https://www.dpahelpcenter.com/webinar/"
         }):"";
-        const journeySent=journeyEvents.filter(e=>["sent","delivered","opened","clicked"].includes(e.status)).length;
-        const smsStats=readinessKey?`${journeySent} sent · ${journeyEvents.filter(e=>e.status==="delivered").length} delivered`:
-          `${stat.sent||0} sent · ${stat.replied||0} replied · ${stat.opted_out||0} opted out`;
+        const smsStats=`${stat.sent||0} sent · ${stat.replied||0} replied · ${stat.opted_out||0} opted out`+
+          (dpaSms?" · "+dpaReadinessSmsSegments(smsPreview).segments+" preview segment(s)":"");
         const sent=relevant.filter(job=>job.status==="sent").length;
         const submitted=relevant.filter(job=>job.status==="submitted").length;
         const delivered=relevant.filter(job=>["delivered","opened","clicked"].includes(mailByProvider.get(job.provider_id)?.status)).length;
@@ -189,15 +230,14 @@ async function refresh() {
         const clicked=relevant.filter(job=>mailByProvider.get(job.provider_id)?.status==="clicked"||videoByLead.get(job.lead_id+"/"+job.video_slot)?.clicked_at).length;
         const watched=relevant.filter(job=>videoByLead.get(job.lead_id+"/"+job.video_slot)?.half_at||watchedByLead.get(job.lead_id)?.includes(job.video_slot)).length;
         const mail=channel==="Email"?preview(key,stage):null;
-        const journeyEmailStats=readinessKey?`${journeySent} sent · ${journeyEvents.filter(e=>["delivered","opened","clicked"].includes(e.status)).length} delivered · ${journeyEvents.filter(e=>e.status==="opened"||e.metadata?.prephub_open_seen).length} opened · ${journeyEvents.filter(e=>e.status==="clicked"||e.metadata?.prephub_click_seen).length} clicked`:null;
         return `<article style="margin:12px 0;padding:12px;border:1px solid #d7deed;border-radius:6px">
           <b>${esc(mail?.subject||channel)}</b><p>${esc(timing)}</p>${channel==="Text"?`<p>${esc(smsPreview)}</p>`:""}
           ${mail?`<button type="button" data-preview="${esc(key)}" data-stage="${esc(stage)}" class="secondary"
             style="display:block;width:100%;padding:0;overflow:hidden" aria-label="Preview ${esc(mail.subject)}">
             <img alt="" src="${esc(emailPreviewImage(mail.html))}" loading="lazy" style="display:block;width:100%;height:132px;object-fit:cover;object-position:top">
-            <span style="display:block;padding:6px">${readinessPreview(key)?"Preview":"Preview and edit"}</span></button>`:""}
+            <span style="display:block;padding:6px">${readinessPreview(key)||!templates[key]?"Preview":"Preview and edit"}</span></button>`:""}
           ${channel==="Daisy call"&&["new","engaged"].includes(stage)?`<p><small>${esc(webinarCallNote(nextWebinar))}</small></p>`:""}
-          <small>${channel==="Email"?(journeyEmailStats||`${sent} sent · ${delivered} delivered · ${opened} opened · ${clicked} clicked · ${watched} watched`):channel==="Daisy call"?`${submitted} submitted`:channel==="Text"?smsStats:`${sent} sent`}${channel==="Text"?"":` · ${relevant.length} queued or recorded`}</small></article>`;
+          <small>${channel==="Email"?`${sent} sent · ${delivered} delivered · ${opened} opened · ${clicked} clicked · ${watched} watched`:channel==="Daisy call"?`${submitted} submitted`:channel==="Text"?smsStats:`${sent} sent`}${channel==="Text"?"":` · ${relevant.length} queued or recorded`}</small></article>`;
       }).join("")}</section>`).join("")}</div><dialog id="nurtureEdit"></dialog>`;
     map.querySelector("#nurtureRefresh").onclick=refresh;
     map.querySelector("#nurtureVariant").onchange=async event=>{
@@ -209,9 +249,9 @@ async function refresh() {
     map.querySelectorAll("[data-preview]").forEach(button=>button.onclick=()=>{
       const {preview:key,stage}=button.dataset;
       const mail=preview(key,stage);
-      if(readinessPreview(key)){
+      if(readinessPreview(key)||!templates[key]){
         dialog.innerHTML=`<div style="width:min(660px,80vw)"><form method="dialog"><button type="submit">Close</button></form>
-          <iframe title="100% readiness email preview" sandbox srcdoc="${esc(mail.html)}" style="width:100%;height:430px"></iframe></div>`;
+          <iframe title="DPA Help Center email preview" sandbox srcdoc="${esc(mail.html)}" style="width:100%;height:430px"></iframe></div>`;
         dialog.showModal();
         return;
       }

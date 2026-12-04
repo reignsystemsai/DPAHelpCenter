@@ -1,3 +1,7 @@
+import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
+import {preparationEmailHtml,preparationEmailText} from "../../../manager/prephub-plan-email.mjs";
+import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
+import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {renderDpaReadinessEmail} from "../../../manager/dpa-readiness-templates.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
@@ -6,8 +10,7 @@ import {intakeConsent,intakePhone} from '../_shared/intake-call-policy.ts';
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { normalizeSmsConsent } from "../_shared/sms-consent.ts";
-import { instagramIcon } from "./instagram-icon.ts";
-import { nurtureLeadContext, reel01EmailHtml, reel01EmailText, renderNurtureEmail } from "../../../manager/nurture-templates.mjs";
+import { nurtureLeadContext, renderNurtureEmail } from "../../../manager/nurture-templates.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
 
 function cors(_origin: string | null) {
@@ -28,28 +31,6 @@ function json(body: unknown, status: number, origin: string | null) {
 function clean(value: unknown, max = 250) {
   return String(value ?? "").trim().slice(0, max);
 }
-
-function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[character]!);
-}
-
-const prepHubWebinarId = "7cc7ff7d-cba0-4192-88cb-ce6870ad9152";
-const prepHubWebinarUrl = `https://www.dpahelpcenter.com/webinar/${prepHubWebinarId}`;
-const prepHubWebinarButtonTitle = "See how to get to 100%";
-const prepHubWebinarButtonSubtitle = "Watch the 2-minute PREPHUB intro";
-const douglasInstagramUrl = "https://www.instagram.com/douglasrthompson/";
-const prepHubIntroduction = "PREPHUB turns your score into a personal plan for buying your first home. Watch the two-minute intro, then log in and take your first step.";
-const firstTimeBuyerPrograms = [
-  { state: "Florida", amount: "$35,000", name: "Florida Hometown Heroes" },
-  { state: "Georgia", amount: "$12,500", name: "Georgia Dream PEN/CHOICE" },
-];
-const assistanceAvailability = "Program rules and funding availability apply.";
 
 function bool(value: unknown): boolean | null {
   if (value === true || value === "Yes") return true;
@@ -84,176 +65,8 @@ const taskCatalog = {
   },
 } as const;
 
-function preparationEmailHtml(
-  firstName: string,
-  score: number,
-  focusAreas: Array<keyof typeof taskCatalog>,
-  loginUrl: string,
-) {
-  const safeFirstName = escapeHtml(firstName);
-  const safeLoginUrl = escapeHtml(loginUrl);
-  const focusDetails: Record<keyof typeof taskCatalog, { title: string; description: string }> = {
-    credit: {
-      title: "Prepare your credit",
-      description: "Strengthen your credit profile and work toward the 640+ range used by many DPA programs.",
-    },
-    dti: {
-      title: "Improve your debt-to-income position",
-      description: "Review your income, monthly debts, and buying power so you know exactly what to work on.",
-    },
-    job: {
-      title: "Document your work history",
-      description: "Organize your stable work, school, military, or other qualifying income history.",
-    },
-    taxes: {
-      title: "Prepare your tax records",
-      description: "Gather the tax returns and income records your homebuying team may need to review.",
-    },
-  };
-  const areas: Array<keyof typeof taskCatalog> = focusAreas.length
-    ? focusAreas
-    : ["credit", "dti", "job", "taxes"];
-  const focusRows = areas.map((key, index) => {
-    const item = focusDetails[key];
-    const bottomPadding = index > 0 && index === areas.length - 1 ? "18px" : "9px";
-    return `<tr>
-      <td width="42" valign="top" style="padding:9px 0 ${bottomPadding} 18px;">
-        <div style="width:32px;height:32px;line-height:32px;border-radius:50%;background:#081f5c;color:#ffffff;text-align:center;font-size:13px;font-weight:900;">${index + 1}</div>
-      </td>
-      <td valign="top" style="padding:9px 18px ${bottomPadding} 10px;">
-        <div style="margin:0 0 3px;font-size:15px;font-weight:900;color:#081f5c;">${escapeHtml(item.title)}</div>
-        <div style="font-size:13px;line-height:1.5;color:#52617c;">${escapeHtml(item.description)}</div>
-      </td>
-    </tr>`;
-  });
-
-  return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Your personal PREPHUB plan</title>
-  </head>
-  <body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#081f5c;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#eef2f8;">
-      <tr>
-        <td align="center" style="padding:24px 12px;">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;background:#ffffff;border-radius:20px;overflow:hidden;">
-            <tr>
-              <td align="center" style="padding:24px 20px 20px;background:#f6f8fb;border-bottom:1px solid #e4e9f1;">
-                <div style="font-size:40px;line-height:1.05;font-weight:900;letter-spacing:.5px;color:#081f5c;">PREP<span style="color:#d22630;">HUB</span></div>
-                <div style="margin-top:6px;font-size:13px;line-height:1.35;font-weight:700;color:#52617c;">by DPA Help Center</div>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:26px 30px 36px;">
-                <h1 style="margin:0 0 20px;font-size:30px;line-height:1.1;font-weight:900;color:#081f5c;">${safeFirstName}, you&rsquo;re not denied. <span style="color:#d22630;">You&rsquo;re just a little unprepared.</span></h1>
-
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 26px;background:#eef5ff;border-radius:16px;">
-                  <tr>
-                    <td style="padding:18px 20px;">
-                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                        <tr>
-                          <td style="font-size:16px;line-height:1.35;font-weight:900;color:#081f5c;">Your first-time homebuyer readiness score is</td>
-                          <td align="right" style="font-size:24px;font-weight:900;color:#d22630;">${score}%</td>
-                        </tr>
-                      </table>
-                      <div style="height:10px;margin-top:11px;background:#d9e2ef;border-radius:99px;overflow:hidden;">
-                        <div style="width:${score}%;height:10px;background:#d22630;border-radius:99px;"></div>
-                      </div>
-                    </td>
-                  </tr>
-                </table>
-
-                <h2 style="margin:0 0 8px;font-size:24px;line-height:1.2;color:#081f5c;">You&rsquo;re closer than you think.</h2>
-                <p style="margin:0 0 15px;font-size:16px;line-height:1.5;color:#52617c;">${prepHubIntroduction}</p>
-                  <a href="${prepHubWebinarUrl}" style="display:block;margin:0 0 24px;padding:15px 10px;border-radius:10px;background:#d22630;color:#ffffff;text-align:center;text-decoration:none;line-height:1.3;">
-                    <strong style="display:block;font-size:20px;">${prepHubWebinarButtonTitle}</strong>
-                    <span style="display:block;margin-top:3px;font-size:14px;font-weight:700;">${prepHubWebinarButtonSubtitle}</span>
-                  </a>
-
-                <div style="margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#fff3f4;color:#203765;font-size:14px;line-height:1.45;">
-                  <h2 style="margin:0 0 8px;font-size:17px;color:#081f5c;">Down payment / closing costs assistance</h2>
-                  ${firstTimeBuyerPrograms.map(({ state, amount, name }) => `<p style="margin:0 0 6px;"><strong>${state} · Up to ${amount}</strong> through ${name} for those who qualify.</p>`).join("")}
-                  <p style="margin:0;font-size:13px;">${assistanceAvailability}</p>
-                </div>
-
-                <h2 style="margin:0 0 10px;font-size:19px;line-height:1.2;font-weight:900;color:#081f5c;">What to work on first</h2>
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f6f8fb;border-radius:16px;">
-                  ${focusRows[0]}
-                  <tr>
-                    <td colspan="2" style="padding:3px 18px 14px;">
-                      <a href="${safeLoginUrl}" style="display:block;padding:12px;border:1px solid #081f5c;border-radius:10px;color:#081f5c;text-align:center;text-decoration:none;font-size:16px;line-height:1.3;font-weight:800;">Log in to PREPHUB</a>
-                    </td>
-                  </tr>
-                  ${focusRows.slice(1).join("")}
-                </table>
-
-                ${reel01EmailHtml}
-                <p style="margin:18px 0 0;text-align:center;"><a href="${douglasInstagramUrl}" aria-label="Instagram" style="display:inline-block;padding:8px;"><img src="cid:${instagramIcon.content_id}" alt="Instagram" width="30" height="30" style="display:block;border:0;"></a></p>
-              </td>
-            </tr>
-            <tr>
-              <td align="center" style="padding:19px 24px 22px;background:#f6f8fb;font-size:11px;line-height:1.5;color:#8792a6;">Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary.</td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
-}
-
-function preparationEmailText(
-  firstName: string,
-  score: number,
-  focusAreas: Array<keyof typeof taskCatalog>,
-  loginUrl: string,
-) {
-  const focusDetails: Record<keyof typeof taskCatalog, string> = {
-    credit: "Prepare your credit: strengthen your credit profile and work toward the 640+ range used by many DPA programs.",
-    dti: "Improve your debt-to-income position: review your income, monthly debts, and buying power.",
-    job: "Document your work history: organize your stable work, school, military, or other qualifying income history.",
-    taxes: "Prepare your tax records: gather the tax returns and income records your homebuying team may need to review.",
-  };
-  const areas: Array<keyof typeof taskCatalog> = focusAreas.length
-    ? focusAreas
-    : ["credit", "dti", "job", "taxes"];
-  const [firstFocus, ...otherFocus] = areas.map((key, index) => `${index + 1}. ${focusDetails[key]}`);
-
-  return `PREPHUB by DPA Help Center
-
-${firstName}, you're not denied. You're just a little unprepared.
-
-Your first-time homebuyer readiness score is ${score}%.
-
-You’re closer than you think.
-${prepHubIntroduction}
-
-${prepHubWebinarButtonTitle}
-${prepHubWebinarButtonSubtitle}
-${prepHubWebinarUrl}
-
-DOWN PAYMENT / CLOSING COSTS ASSISTANCE
-${firstTimeBuyerPrograms.map(({ state, amount, name }) => `${state} · Up to ${amount} through ${name} for those who qualify.`).join("\n")}
-${assistanceAvailability}
-
-WHAT TO WORK ON FIRST
-${firstFocus}
-
-Log in to PREPHUB
-${loginUrl}
-${otherFocus.length ? `\n${otherFocus.join("\n")}\n` : ""}
-
-Instagram
-${douglasInstagramUrl}
-
-${reel01EmailText}
-
-Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary.`;
-}
-
 async function sendPrepHubEmail(
+  client:any,
   email: string,
   firstName: string,
   score: number,
@@ -262,6 +75,7 @@ async function sendPrepHubEmail(
   idempotencyKey?: string,
   dpaWelcome?: {subject:string;html:string},
   tracking?: Awaited<ReturnType<typeof emailActivity>>,
+  state?:string|null,
 ) {
   const apiKey = clean(Deno.env.get("RESEND_API_KEY"), 500);
   if (!apiKey) {
@@ -270,6 +84,8 @@ async function sendPrepHubEmail(
   }
 
   try {
+    const publisher = await dpaEmailPublisher(client,email);
+    const html = dpaWelcome?.html || preparationEmailHtml(firstName,score,focusAreas,loginUrl,{...publisher,state});
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       signal: AbortSignal.timeout(12000),
@@ -283,9 +99,10 @@ async function sendPrepHubEmail(
         to: [email],
         reply_to: "info@dpahelpcenter.com",
         subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your ${score}% PREPHUB plan is ready`,
-        html: tracking?.html(dpaWelcome?.html||preparationEmailHtml(firstName,score,focusAreas,loginUrl))||
-          dpaWelcome?.html||preparationEmailHtml(firstName,score,focusAreas,loginUrl),
-        ...(!dpaWelcome ? {text:preparationEmailText(firstName, score, focusAreas, loginUrl)} : {}),
+        html: tracking?.html(html) || html,
+        headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl),
+        ...(!dpaWelcome ? {text:preparationEmailText(firstName,score,focusAreas,loginUrl,state) +
+          "\n\n" + publisher.address + "\nUnsubscribe: " + publisher.unsubscribeUrl} : {}),
         tags: [{
           name: "email_type",
           value: dpaWelcome ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
@@ -305,6 +122,7 @@ async function sendPrepHubEmail(
 }
 
 async function sendPrepHubLoginEmail(
+  client:any,
   email: string,
   firstName: string,
   loginUrl: string,
@@ -313,9 +131,8 @@ async function sendPrepHubLoginEmail(
   const apiKey = clean(Deno.env.get("RESEND_API_KEY"), 500);
   if (!apiKey) return { ok: false, status: "not_configured" };
 
-  const safeFirstName = escapeHtml(firstName || "Homebuyer");
-  const safeLoginUrl = escapeHtml(loginUrl);
   try {
+    const publisher = await dpaEmailPublisher(client,email);
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       signal: AbortSignal.timeout(12000),
@@ -328,7 +145,9 @@ async function sendPrepHubLoginEmail(
         to: [email],
         reply_to: "info@dpahelpcenter.com",
         subject: applicationCode ? "Your DPA Help Center application sign-in code" : "Your secure PREPHUB login link",
-        html: applicationCode ? `<p>Enter this one-time code on the DPA Help Center application page:</p><p><strong>${escapeHtml(applicationCode)}</strong></p><p>If you did not request this code, you can ignore this email.</p>` : `<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#081f5c;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" style="padding:24px 12px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#fff;border-radius:20px;overflow:hidden;"><tr><td align="center" style="padding:28px 24px;background:#081f5c;color:#fff;"><div style="font-size:25px;font-weight:900;">DPA HELP CENTER</div><div style="width:135px;height:5px;margin:9px auto;background:#d22630;border-radius:99px;"></div><div style="font-size:11px;font-weight:800;letter-spacing:2.4px;color:#dce9ff;">HOMEBUYER PREPHUB</div></td></tr><tr><td style="padding:32px 30px 36px;"><h1 style="margin:0 0 12px;font-size:28px;line-height:1.15;">${safeFirstName}, return to your PREPHUB.</h1><p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#52617c;">Use the secure button below to continue your homebuyer preparation. This link can only be used once.</p><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td style="border-radius:10px;background:#d22630;"><a href="${safeLoginUrl}" style="display:inline-block;padding:15px 22px;color:#fff;text-decoration:none;font-size:14px;font-weight:900;">LOG IN TO MY HOMEBUYER PREPHUB</a></td></tr></table><p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#71809a;">If you did not request this link, you can ignore this email.</p></td></tr></table></td></tr></table></body></html>`,
+        html: renderDpaAccessEmail(applicationCode ? "application-code" : "prephub",{
+          ...publisher,firstName,code:applicationCode,accessUrl:loginUrl
+        }),
         text: applicationCode ? `Your DPA Help Center application sign-in code is ${applicationCode}. If you did not request it, you can ignore this email.` : `${firstName || "Homebuyer"}, return to your PREPHUB.\n\nUse this secure one-time link to continue your homebuyer preparation:\n${loginUrl}\n\nIf you did not request this link, you can ignore this email.`,
         tags: [{ name: "email_type", value: "prephub_login_link" }],
       }),
@@ -375,14 +194,15 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
     secureEntry=true;
   }catch{}
   const workshop=await dpaWelcomeWebinar(db,lead.id);
+  const state=resolveDpaOfferState(lead);
   if(!workshop) {
     return {...renderNurtureEmail("dpa-welcome",{
-      ...nurtureLeadContext(lead),stage:"ready",applicationURL:application,business:publisher.business_name,
+      ...nurtureLeadContext(lead),state,stage:"ready",applicationURL:application,business:publisher.business_name,
       address:publisher.mailing_address,unsubscribe:url.href
     }),secureEntry};
   }
   return {...renderDpaReadinessEmail("ready",{
-    firstName:lead.first_name,workshopUrl:workshop,applicationUrl:application,unsubscribeUrl:url.href,
+    firstName:lead.first_name,state,workshopUrl:workshop,applicationUrl:application,unsubscribeUrl:url.href,
     business:publisher.business_name,address:publisher.mailing_address
   }),secureEntry};
 }
@@ -421,7 +241,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: loginLead } = await supabase
         .from("prephub_leads")
-        .select("id,lead_id,first_name,current_readiness_score,focus_areas,nurture_track,nurture_state")
+        .select("id,lead_id,first_name,current_readiness_score,focus_areas,nurture_track,nurture_state,assessment,zip,phone")
         .eq("email", loginEmail)
         .match({...(payload.lead_id ? { lead_id: clean(payload.lead_id, 100) } : {}), ...(applicationLogin ? { nurture_track: "dpa" } : {})})
         .order("updated_at", { ascending: false })
@@ -482,8 +302,8 @@ Deno.serve(async (req: Request) => {
       actionLink.searchParams.set("redirect_to", redirectTo);
       const welcomeScore = Number(loginLead.current_readiness_score) || 0;
       const sent = callerWelcome
-        ? await sendPrepHubEmail(loginEmail, clean(loginLead.first_name, 100) || "Homebuyer", welcomeScore, loginFocusAreas.filter((area: string) => Object.hasOwn(taskCatalog, area)), actionLink.toString(), "daisy-welcome-" + payload.caller_action_id, loginLead.nurture_track==="dpa" ? await renderDpaIntakeWelcome(supabase,loginLead,loginEmail) : undefined)
-        : await sendPrepHubLoginEmail(loginEmail, clean(loginLead.first_name, 100) || "Homebuyer", actionLink.toString(), applicationCode);
+        ? await sendPrepHubEmail(supabase, loginEmail, clean(loginLead.first_name, 100) || "Homebuyer", welcomeScore, loginFocusAreas.filter((area: string) => Object.hasOwn(taskCatalog, area)), actionLink.toString(), "daisy-welcome-" + payload.caller_action_id, loginLead.nurture_track==="dpa" ? await renderDpaIntakeWelcome(supabase,loginLead,loginEmail) : undefined)
+        : await sendPrepHubLoginEmail(supabase, loginEmail, clean(loginLead.first_name, 100) || "Homebuyer", actionLink.toString(), applicationCode);
       const accepted = sent.ok && (!callerWelcome || ("id" in sent && !!sent.id));
 
       const audit = await supabase.from("lead_communications").insert({
@@ -581,7 +401,7 @@ Deno.serve(async (req: Request) => {
         results_url: clean(payload.results_url, 1000),
         assessment: payload,
       }, { onConflict: "lead_id" })
-      .select("id,lead_id,first_name,current_readiness_score,nurture_track,nurture_state")
+      .select("id,lead_id,first_name,current_readiness_score,nurture_track,nurture_state,assessment,zip,phone")
       .single();
 
     if (leadError) throw leadError;
@@ -623,8 +443,8 @@ Deno.serve(async (req: Request) => {
         console.warn("PREPHUB intake could not issue a personal sign-in link");
       }
     }
-    const result=dpa||loginUrl ? await sendPrepHubEmail(email,firstName,score,focusAreas,loginUrl,
-      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,dpaWelcome,tracking) : {ok:false,status:"temporarily_unavailable"};
+    const result=dpa||loginUrl ? await sendPrepHubEmail(supabase, email,firstName,score,focusAreas,loginUrl,
+      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,dpaWelcome,tracking,resolveDpaOfferState(lead)) : {ok:false,status:"temporarily_unavailable"};
     const emailSent=result.ok,emailStatus=result.status,emailProviderId="id" in result ? result.id : null;
 
     await supabase.from("lead_communications").insert({
@@ -637,7 +457,7 @@ Deno.serve(async (req: Request) => {
       summary: dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,
-      metadata: { email_status: emailStatus, readiness_score: score, secure_entry_link_sent: Boolean(emailSent&&(loginUrl||dpaWelcome?.secureEntry)), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },
+      metadata: { email_status: emailStatus, readiness_score: score, offer_state:resolveDpaOfferState(lead), secure_entry_link_sent: Boolean(emailSent&&(loginUrl||dpaWelcome?.secureEntry)), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },
       occurred_at: new Date().toISOString(),
     });
 

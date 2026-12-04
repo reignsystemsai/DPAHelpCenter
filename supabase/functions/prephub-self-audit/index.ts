@@ -1,3 +1,5 @@
+import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
+import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {makeJourneyEmail} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
@@ -29,14 +31,33 @@ function same(left:string,right:string){
 
 async function ownerDelivery(job:any){
   const halfHour=String(job.event_key||"").startsWith("half-hour:");
-  const content=job.content+" "+(halfHour?manager+"?view=self-audit":manager);
+  const ready=job.channel==="email" && job.subject==="PREPHUB lead reached 100%" && String(job.event_key).startsWith("ready:");
+  let content=job.content+" "+(halfHour?manager+"?view=self-audit":manager);
+  let html:string|undefined;
+  if(ready){
+    const [lead,settings]=await Promise.all([
+      db.from("prephub_leads").select("first_name,last_name,phone,nurture_state").eq("id",job.lead_id).single().then(checked),
+      db.from("prephub_autopilot_settings").select("dpa_webinar").eq("id",true).single().then(checked)
+    ]);
+    const digits=String(lead.phone||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");
+    const phone=/^\d{10}$/.test(digits)?"+1"+digits:"";
+    const name=[lead.first_name,lead.last_name].filter(Boolean).join(" ")||"PREPHUB lead";
+    const state=lead.nurture_state==="FL"?"Florida":lead.nurture_state==="GA"?"Georgia":"State unknown";
+    const opener=String(job.content).split("Opener: ").at(1)||"Congratulations on reaching 100% readiness. I can help with the next step in your application.";
+    const workshop="https://www.dpahelpcenter.com/webinar/"+(settings.dpa_webinar?encodeURIComponent(settings.dpa_webinar):"");
+    const application="https://www.dpahelpcenter.com/application/";
+    content=[name,phone||"Phone unavailable",state,"Readiness: 100%","Opener: "+opener,"Workshop: "+workshop,"Application: "+application].join("\n");
+    html='<p><strong>'+escape(name)+'</strong> · '+(phone?'<a href="tel:'+phone+'">'+phone+'</a>':"Phone unavailable")+
+      ' · '+escape(state)+' · 100% readiness</p><p>Opener: '+escape(opener)+'</p><p><a href="'+escape(workshop)+
+      '">Workshop</a> · <a href="'+application+'">Application</a></p>';
+  }
   if(job.channel==="email"){
     const key=Deno.env.get("RESEND_API_KEY");
     if(!key)throw Error("Resend credentials unavailable");
     const response=await fetch("https://api.resend.com/emails",{method:"POST",
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
       body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
-        to:[halfHour?reportEmail:ownerEmail],subject:job.subject,text:content}),signal:AbortSignal.timeout(8500)});
+        to:[halfHour?reportEmail:ownerEmail],subject:job.subject,text:content,...(html?{html}:{})}),signal:AbortSignal.timeout(8500)});
     if(!response.ok)throw Error("Resend rejected the alert ("+response.status+")");
     const result=await response.json();
     if(!result.id)throw Error("Resend receipt missing");
@@ -138,9 +159,10 @@ async function leadEmail(job:any) {
     oneTap.searchParams.set("ref",applicationRef);
     applicationURL=tracking?tracking.link(oneTap.href):oneTap.href;
   }
-  const body=job.purpose==="consent"
-    ? '<p>Hi '+escape(lead.first_name||"there")+',</p><p>Would you like Daisy, my AI assistant, to call you about your PREPHUB plan? Use the link below to review the disclosure and confirm YES if you want a call. It’s optional.</p><p>Doug</p><p><a href="'+escape(contactLink)+'">Review and confirm my call preference</a></p>'
-    : '<p>Hi '+escape(lead.first_name||"there")+',</p><p>'+escape(job.content)+'</p><p>Doug</p><p><a href="'+escape(preparationURL)+'">Open PREPHUB</a> · <a href="'+escape(applicationURL)+'">Open your application</a></p>';
+  const body=renderDpaAuditEmail(job.purpose,{
+    ...(await dpaEmailPublisher(db,email)),firstName:lead.first_name,subject:job.subject,message:job.content,
+    contactUrl:contactLink,preparationUrl:preparationURL,applicationUrl:applicationURL
+  });
   if((recovery||scoreStep)&&!await checkRelease())return retryLater();
   if(!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
   const reserved=recoveryException
@@ -150,8 +172,8 @@ async function leadEmail(job:any) {
   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
-      to:[email],subject:job.subject,html:(tracking?tracking.html(body):body)+"<p>"+escape(details.business_name)+"<br>"+escape(details.mailing_address)+
-      '<br><a href="'+escape(unsubscribe.href)+'">Unsubscribe</a></p>'})});
+      to:[email],subject:job.subject,html:tracking?tracking.html(body):body,
+      headers:dpaUnsubscribeHeaders(unsubscribe.href)})});
   if(!response.ok)throw Error("Resend rejected the email ("+response.status+")");
   const result=await response.json();
   if(!result.id)throw Error("Resend receipt missing");

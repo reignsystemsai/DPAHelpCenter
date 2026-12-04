@@ -1,3 +1,4 @@
+import {dpaStateOffer,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {DPA_READINESS_REEL_URL,renderDpaReadinessEmail,dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {prephubEntry} from "./prephub-entry.ts";
 
@@ -44,6 +45,11 @@ async function compact(db:any,lead:string,links:{action:string,url:string}[]){
  return "https://dpahelpcenter.com/j/#"+token;
 }
 
+async function offerState(db:any,job:any){
+ const current=verified(await db.from("prephub_leads").select("assessment,zip,phone,nurture_state").eq("id",job.lead_id).single());
+ return resolveDpaOfferState(current);
+}
+
 export async function makeJourneyEmail(db:any,job:any,settings:{business:string,address:string,unsubscribeUrl:string},tracking:any){
  const links=await actions(db,job);
  const get=(key:string)=>links.find(link=>link.action===key)?.url;
@@ -51,7 +57,7 @@ export async function makeJourneyEmail(db:any,job:any,settings:{business:string,
  const reel=get("reel");
  const trackedReel=reel?await compact(db,job.lead_id,[{action:"reel",url:reel}]):undefined;
  return renderDpaReadinessEmail(stages[job.step],{
-  ...settings,firstName:job.first_name,workshopUrl:get("workshop"),
+  ...settings,state:await offerState(db,job),firstName:job.first_name,workshopUrl:get("workshop"),
   applicationUrl:app&&tracking?tracking.link(app):app,reelUrl:trackedReel
  });
 }
@@ -60,10 +66,12 @@ export async function makeJourneySms(db:any,job:any){
  const stage=stages[job.step];
  const links=await actions(db,job);
  const link=links.length?await compact(db,job.lead_id,links):"";
+ const offer=dpaStateOffer(await offerState(db,job));
+ const offerLine=offer.headline+(offer.qualifier?". "+offer.qualifier:"");
  const copy:Record<string,string>={
-   ready:"🎉 100% ✅Credit ✅Income ✅Employment ✅Taxes",
+   ready:"Congratulations! 100% readiness. Credit, Income, Employment, Taxes. "+offerLine,
    watched:"You watched it. Start your application.",
-   unwatched:"👀 Workshop + Reel 03: Comment STARTED.",
+   unwatched:offerLine+" Reel 03: Comment STARTED.",
    day2:"⏰ 2 days: Resume your application.",
    day5:"⏰ Day 5: Resume or comment STARTED.",
    submitted:"🏡 Application received. Doug will reach out about next steps."
@@ -72,3 +80,4 @@ export async function makeJourneySms(db:any,job:any){
  if(dpaReadinessSmsSegments(body).segments>2)throw Error("DPA journey SMS is over two segments");
  return body;
 }
+

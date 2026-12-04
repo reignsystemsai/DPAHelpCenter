@@ -1,3 +1,6 @@
+import {dpaStateOffer} from "./dpa-state-offer.mjs";
+import { renderDpaEmail } from "./dpa-email-brand.mjs";
+
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
 
 const sections = ["Credit", "Income", "Employment", "Taxes"];
@@ -38,8 +41,8 @@ function destinations(context) {
   };
 }
 
-function stageCopy(stage, firstName, links) {
-  const workshop = ["▶️ Watch the workshop", links.workshop];
+function stageCopy(stage, firstName, links, offer) {
+  const workshop = [offer.headline, links.workshop];
   const start = ["📝 Start my application", links.application];
   const resume = ["Resume my application", links.application];
   const reel = ["Reel 03 · Watch. Work. Win.", links.reel];
@@ -48,7 +51,7 @@ function stageCopy(stage, firstName, links) {
     case "ready":
       return {
         subject: `🎉 Congratulations, ${firstName}! You reached 100% readiness! 🎊`,
-        body: "Watch this short video - it answers your questions and shows you how to start your application.",
+        body: "See how down payment assistance works and how to start your application.",
         actions: [workshop, start]
       };
     case "watched":
@@ -73,7 +76,7 @@ function stageCopy(stage, firstName, links) {
       return {
         subject: "⏰ One more reminder about your application",
         body: "Pick up where you left off with your application. Watch Reel 03 and comment STARTED when you begin.",
-        actions: [resume, workshop, reel]
+        actions: [resume, reel]
       };
     case "submitted":
       return {
@@ -86,15 +89,12 @@ function stageCopy(stage, firstName, links) {
   }
 }
 
-function renderButton(label, url, index) {
-  const color = index % 2 ? colors.red : colors.navy;
-  return `<a href="${escapeHtml(url)}" style="display:inline-block;margin:0 10px 10px 0;padding:11px 16px;border-radius:6px;background:${color};color:white;font-weight:bold;text-decoration:none">${escapeHtml(label)}</a>`;
-}
-
 export function renderDpaReadinessEmail(stage, context = {}) {
   const firstName = cleanName(context.firstName);
   const links = destinations(context);
-  const { subject, body, actions } = stageCopy(stage, firstName, links);
+  const offer = dpaStateOffer(context.state);
+  const { subject, body, actions } = stageCopy(stage, firstName, links, offer);
+  const qualifier = offer.qualifier && actions.some(([,url])=>url && url===links.workshop) ? offer.qualifier : "";
   const preheader = DPA_READINESS_STAGES[stage].preheader;
   const ctas = actions.filter(([, url]) => url);
   const badge = stage === "ready" ? `
@@ -107,25 +107,17 @@ export function renderDpaReadinessEmail(stage, context = {}) {
       <p style="margin:14px 0 0">${sections.map(section => `<span style="display:inline-block;padding:4px 12px 4px 0">✅ ${section}</span>`).join("")}</p>
     </div>` : "";
   const brand = context.business || "DPA Help Center";
-  const address = context.address ? `<br>${escapeHtml(context.address)}` : "";
-  const unsubscribe = links.unsubscribe
-    ? `<p style="font-size:12px"><a href="${escapeHtml(links.unsubscribe)}">Unsubscribe</a></p>` : "";
-  const html = `
-    <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:${colors.navy};line-height:1.55">
-      <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div>
-      <div style="font-size:12px;letter-spacing:2px;font-weight:bold">DPA HELP CENTER</div>
-      <h1 style="font-size:24px;line-height:1.25">${escapeHtml(subject)}</h1>
-      ${badge}
-      <p>${escapeHtml(body)}</p>
-      ${ctas.length ? `<p>${ctas.map(([label, url], i) => renderButton(label, url, i)).join("")}</p>` : ""}
-      <p>Doug Thompson<br>DPA Help Center</p>
-      <p style="font-size:12px">${escapeHtml(brand)} · NMLS #1577487 · Equal Housing Opportunity${address}</p>
-      ${unsubscribe}
-    </div>`;
+  const html = renderDpaEmail({
+    title:subject,preheader,eyebrow:"DPA READINESS",business:brand,address:context.address,
+    unsubscribeUrl:links.unsubscribe,nmls:context.nmls,
+    bodyHtml:badge+`<p>${escapeHtml(body)}</p>${qualifier ? `<p style="font-size:12px">${qualifier}</p>` : ""}<p>Doug Thompson<br>DPA Help Center</p>`,
+    actions:ctas.map(([label,url])=>({label,url}))
+  });
   const plainText = [
     subject,
     stage === "ready" ? sections.map(section => `✅ ${section}`).join("  ") : "",
     body,
+    qualifier,
     ...ctas.map(([label, url]) => `${label}: ${url}`),
     "Doug Thompson · DPA Help Center",
     `${brand} · NMLS #1577487 · Equal Housing Opportunity`,
@@ -137,18 +129,31 @@ export function renderDpaReadinessEmail(stage, context = {}) {
 
 export function renderDpaReadinessSms(stage, context = {}) {
   const links = destinations(context);
-  const firstName = cleanName(context.firstName);
+  const firstName = cleanName(context.firstName).slice(0, 20);
   const link = (caption, destination) => destination && `${caption} ${destination}`;
+  const offer = dpaStateOffer(context.state);
+  const offerCopy = offer.headline + (offer.qualifier ? ". " + offer.qualifier : "");
   const copy = {
-    ready: [`🎉 ${firstName}, 100%!`, link("Watch", links.workshop), link("Apply", links.application)],
+    ready: [`🎉 Congrats, ${firstName}! 100%! Credit/Income/Employment/Taxes.`, link(offerCopy, links.workshop), link("Apply", links.application)],
     watched: ["You watched it - now start your application.", links.application],
-    unwatched: ["👀", link("Workshop", links.workshop), link("Comment STARTED", links.reel)],
-    day2: ["⏰ Day 2.", link("Resume", links.application), link("Workshop", links.workshop)],
+    unwatched: ["👀", link(offerCopy, links.workshop), link("Comment STARTED", links.reel)],
+    day2: ["⏰ It's been 2 days and we haven't seen your application yet.", link("Resume", links.application)],
     day5: ["⏰ Day 5.", link("Resume", links.application), link("Comment STARTED", links.reel)],
     submitted: ["🏡 Application received. Doug will reach out about next steps."]
   };
   if (!Object.hasOwn(copy, stage)) throw new RangeError(`Unknown DPA readiness stage: ${stage}`);
-  return `DPA Help Center: ${copy[stage].filter(Boolean).join(" ")} Reply STOP to opt out.`;
+  const message = parts => `DPA Help Center: ${parts.filter(Boolean).join(" ")} Reply STOP to opt out.`;
+  const full = message(copy[stage]);
+  if (dpaReadinessSmsSegments(full).segments <= 2) return full;
+  // Emoji and non-GSM names trigger smaller UCS-2 segments. Keep both links.
+  const short = copy[stage].map(part => part && part.replace(/^[🎉👀⏰🏡] */u, ""));
+  if (stage === "ready" && dpaReadinessSmsSegments(message(short)).segments > 2)
+    short[0] = "100%! Credit/Income/Employment/Taxes.";
+  if (stage === "ready" && dpaReadinessSmsSegments(message(short)).segments > 2) short[0] = "Congrats! 100%.";
+  const compact = message(short);
+  if (dpaReadinessSmsSegments(compact).segments > 2)
+    throw new RangeError("Readiness SMS exceeds two segments");
+  return compact;
 }
 
 const gsmBasic = new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));
