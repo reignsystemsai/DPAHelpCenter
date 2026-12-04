@@ -1,3 +1,4 @@
+import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
@@ -362,7 +363,8 @@ async function dispatch(job:any) {
     await finish(job,"pending","Autopilot paused or recipient suppressed");
     return;
   }
-  const login=lead.nurture_track==="dpa"?"":await prephubEntry(db,lead.id);
+  const tracking=await emailActivity(db,lead.id);
+  const login=lead.nurture_track==="dpa"?"":tracking.link(await prephubEntry(db,lead.id));
   const key=templateKey(job.step_key);
   const override=check(await db.from("prephub_autopilot_copy").select("subject,preheader,body").eq("step_key",key).maybeSingle());
   const [finalSettings,recipient]=await Promise.all([
@@ -385,7 +387,7 @@ async function dispatch(job:any) {
   if(applicationRef){
     const oneTap=new URL(await prephubEntry(db,recipient.id,"application"));
     oneTap.searchParams.set("ref",applicationRef);
-    applicationURL=oneTap.href;
+    applicationURL=tracking.link(oneTap.href);
   }
   const {subject,html}=buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:recipient.nurture_state,
     register,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
@@ -403,7 +405,7 @@ async function dispatch(job:any) {
     method:"POST",signal:AbortSignal.timeout(10000),
     headers:{Authorization:"Bearer "+api,"Content-Type":"application/json","Idempotency-Key":"prephub-autopilot-"+job.id},
     body:JSON.stringify({from:details.from,to:[lead.email],reply_to:"info@dpahelpcenter.com",subject,
-      html,
+      html:tracking.html(html),
       headers:{"List-Unsubscribe":`<${details.unsubscribe}>`,"List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})
   });
   const receipt=await response.json();
@@ -411,6 +413,7 @@ async function dispatch(job:any) {
   await finish(job,"sent",null,receipt.id);
   check(await db.from("lead_communications").insert({lead_id:lead.id,channel:"email",direction:"outbound",
     provider:"resend",template_key:"prephub_autopilot_"+job.step_key,subject,status:"sent",provider_message_id:receipt.id,metadata:{autopilot_job:job.id}}));
+  await tracking.bind(receipt.id);
   check(await db.from("prephub_autopilot_leads").update({last_video_sent:job.video_slot}).eq("lead_id",lead.id));
 }
 

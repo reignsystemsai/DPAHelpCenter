@@ -1,3 +1,4 @@
+import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
@@ -80,13 +81,14 @@ async function leadEmail(job:any) {
   unsubscribe.search=new URLSearchParams({action:"unsubscribe",email,
     sig:await signedOptOut(email,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)});
   const contactLink="https://www.dpahelpcenter.com/prephub/call-permission.html#"+encodeURIComponent(job.content);
+  const tracking=job.purpose==="next_step"?await emailActivity(db,job.lead_id):null;
   let applicationURL="https://www.dpahelpcenter.com/application/";
-  const preparationURL=job.purpose==="next_step"?await prephubEntry(db,job.lead_id):"";
+  const preparationURL=tracking?tracking.link(await prephubEntry(db,job.lead_id)):"";
   if(job.purpose==="next_step"&&lead.nurture_track==="dpa"){
     const applicationRef=checked(await db.rpc("prephub_issue_application_ref",{p_lead:job.lead_id}));
     const oneTap=new URL(await prephubEntry(db,job.lead_id,"application"));
     oneTap.searchParams.set("ref",applicationRef);
-    applicationURL=oneTap.href;
+    applicationURL=tracking?tracking.link(oneTap.href):oneTap.href;
   }
   const body=job.purpose==="consent"
     ? '<p>Hi '+escape(lead.first_name||"there")+',</p><p>Would you like Daisy, my AI assistant, to call you about your PREPHUB plan? Use the link below to review the disclosure and confirm YES if you want a call. It’s optional.</p><p>Doug</p><p><a href="'+escape(contactLink)+'">Review and confirm my call preference</a></p>'
@@ -96,13 +98,14 @@ async function leadEmail(job:any) {
   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
-      to:[email],subject:job.subject,html:body+"<p>"+escape(details.business_name)+"<br>"+escape(details.mailing_address)+
+      to:[email],subject:job.subject,html:(tracking?tracking.html(body):body)+"<p>"+escape(details.business_name)+"<br>"+escape(details.mailing_address)+
       '<br><a href="'+escape(unsubscribe.href)+'">Unsubscribe</a></p>'})});
   if(!response.ok)throw Error("Resend rejected the email ("+response.status+")");
   const result=await response.json();
   if(!result.id)throw Error("Resend receipt missing");
   checked(await db.from("lead_communications").insert({lead_id:job.lead_id,provider:"resend",channel:"email",
     direction:"outbound",template_key:recovery?"prephub_access_recovery":"prephub_audit_"+job.purpose,subject:job.subject,status:"sent",provider_message_id:result.id}));
+  await tracking?.bind(String(result.id));
   return String(result.id);
 }
 
