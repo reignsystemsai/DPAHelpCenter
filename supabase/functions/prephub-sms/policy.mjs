@@ -24,13 +24,18 @@ export function smsKeyword(body, providerType) {
   return "MESSAGE";
 }
 
-export function localZone({ zip, state, timezone }) {
+export function localZone({ zip, state, timezone, phone }) {
   if (typeof timezone === "string" && /^America\/[A-Za-z_]+(?:\/[A-Za-z_]+)?$/.test(timezone)) {
     try { new Intl.DateTimeFormat("en", {timeZone:timezone}); return timezone; } catch {}
   }
   const postal = String(zip || "").trim();
-  if (/^(?:325\d\d|324\d\d)$/.test(postal)) return null; // Panhandle ZIPs straddle zones; require a verified zone.
+  const area=String(phone||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"").slice(0,3);
+  if(/^325\d{2}$/.test(postal))return "America/Chicago";
+  if(/^324\d{2}$/.test(postal)||(!(postal.length===5)&&/^(?:850|448)$/.test(area)))return "Florida/Conservative";
   if (/^(?:30|31|32[0-36789]|33|34)\d{3}$/.test(postal) || /^[A-Z]{2}$/i.test(String(state)) && String(state).toUpperCase()==="GA") return "America/New_York";
+  if(String(state||"").toUpperCase()==="FL")return "America/New_York";
+  if(/^(?:239|305|321|352|386|407|561|645|656|689|727|754|772|786|813|863|904|941|954|229|404|470|478|678|706|762|770|912|943)$/.test(area))
+    return "America/New_York";
   return null;
 }
 
@@ -50,6 +55,17 @@ function holidays(year) {
 }
 export function deliveryWindow(now, zone) {
   if (!zone) return null;
+  if(zone==="Florida/Conservative"){
+    let candidate=now;
+    for(let step=0;step<8;step++){
+      const east=deliveryWindow(candidate,"America/New_York");
+      const central=deliveryWindow(candidate,"America/Chicago");
+      if(east===candidate&&central===candidate)return candidate;
+      candidate=Math.max(east??Infinity,central??Infinity);
+      if(!Number.isFinite(candidate))return null;
+    }
+    return null;
+  }
   const formatter = new Intl.DateTimeFormat("en-US",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
   const businessDay = time => {
     const p=Object.fromEntries(formatter.formatToParts(time).map(({type,value})=>[type,value]));

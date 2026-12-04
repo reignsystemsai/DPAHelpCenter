@@ -22,7 +22,7 @@ async function refresh(){
   try{
     const [report,contacts]=await Promise.all([
       supabaseClient.from("prephub_audit_runs").select("mode,ran_at,summary").in("mode",["full","light","summary"]).order("ran_at",{ascending:false}).limit(1).maybeSingle(),
-      supabaseClient.from("prephub_audit_leads").select("first_name,last_name,track,state,score,section,stall,next_action,next_at,explanation,activity,audited_at").order("score",{ascending:false}).order("last_name").limit(500)
+      supabaseClient.from("prephub_audit_leads").select("lead_id,first_name,last_name,track,state,score,section,stall,next_action,next_at,explanation,activity,audited_at,needs_doug").order("needs_doug",{ascending:false}).order("score",{ascending:false}).order("last_name").limit(500)
     ]);
     if(report.error||contacts.error)throw Error();
     if(!report.data){state.textContent="The first audit has not completed.";return;}
@@ -53,6 +53,24 @@ async function refresh(){
       cell(row,lead.next_action);
       cell(row,date(lead.next_at));
       cell(row,lead.explanation);
+      if(lead.needs_doug&&lead.score===100){
+        const actions=row.cells[row.cells.length-1];
+        for(const method of ["phone","in_person"]){
+          const button=document.createElement("button");
+          button.type="button";
+          button.className="secondary";
+          button.textContent=method==="phone"?"Spoke by phone":"Met in person";
+          button.addEventListener("click",async()=>{
+            if(!window.confirm("Confirm Doug spoke with this lead "+(method==="phone"?"by phone":"in person")+"?"))return;
+            button.disabled=true;
+            const {error}=await supabaseClient.rpc("prephub_confirm_doug_contact",{p_lead:lead.lead_id,p_method:method});
+            if(error){button.disabled=false;state.textContent="Could not confirm the conversation.";return;}
+            state.textContent="Conversation confirmed. The next audit will update Need Doug.";
+            for(const other of actions.querySelectorAll("button"))other.disabled=true;
+          });
+          actions.append(button);
+        }
+      }
     }
   }catch{
     state.textContent="Could not load Self-Audit. Refresh to try again.";
