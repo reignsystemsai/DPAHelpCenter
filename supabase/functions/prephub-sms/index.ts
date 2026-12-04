@@ -32,7 +32,7 @@ async function send(job:any,service:string,account:string) {
   const first=/^[\p{L}\p{M}’' -]{1,55}$/u.test(String(job.first_name||""))?job.first_name:"there";
   const section={credit:"Credit Preparation",dti:"Income & DTI",income:"Income & DTI",employment:"Employment History",taxes:"Taxes",documents:"My Documents",savings:"Savings & Fees"}[String(context.section||"").toLowerCase()]||"your next checklist item";
   const body=job.kind==="manual"?approvedSmsFormat(context.body):
-    job.kind==="owner_forward"?approvedSmsFormat(`Reply from ${context.name||"a PREPHUB lead"}: '${context.body}' - ${context.link}`):
+    job.kind==="owner_forward"?approvedSmsFormat(context.hot_lead_summary ? context.hot_lead_summary+" "+context.link : `Reply from ${context.name||"a PREPHUB lead"}: '${context.body}' - ${context.link}`):
     job.is_test||["step","live"].includes(job.kind)?smsText(job.kind,first):renderSmsStep(job.kind,{
       ...context,first_name:first,score:job.score==null?null:Math.max(0,Math.min(100,Number(job.score))),section,
       date:context.session_at?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",timeZone:"America/New_York"}).format(new Date(context.session_at)):null,
