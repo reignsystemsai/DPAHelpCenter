@@ -7,6 +7,7 @@ import { signedOptOut } from "../_shared/webinar-email.ts";
 const base=Deno.env.get("SUPABASE_URL")!;
 const db=createClient(base,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
 const ownerEmail="info@dpahelpcenter.com";
+const reportEmail="drtglobal@gmail.com";
 const ownerPhone="+16892828783";
 const manager="https://www.dpahelpcenter.com/manager/";
 const cors={"Cache-Control":"no-store","Access-Control-Allow-Origin":"https://www.dpahelpcenter.com",
@@ -34,7 +35,7 @@ async function ownerDelivery(job:any){
     const response=await fetch("https://api.resend.com/emails",{method:"POST",
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
       body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
-        to:[ownerEmail],subject:job.subject,text:content}),signal:AbortSignal.timeout(8500)});
+        to:[halfHour?reportEmail:ownerEmail],subject:job.subject,text:content}),signal:AbortSignal.timeout(8500)});
     if(!response.ok)throw Error("Resend rejected the alert ("+response.status+")");
     const result=await response.json();
     if(!result.id)throw Error("Resend receipt missing");
