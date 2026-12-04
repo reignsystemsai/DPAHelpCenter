@@ -110,6 +110,12 @@ async function refresh(){
         const label=document.createElement("summary");
         label.textContent="Test cohort";
         cohortPanel.append(label);
+        if(m.test_round){
+          const round=document.createElement("p");
+          round.textContent="Round "+m.test_round.result+" · "+m.test_round.created+"/8 records · "+m.test_round.welcome_accepted+
+            " welcome emails accepted · "+m.test_round.hot_email+" hot emails · "+m.test_round.hot_sms+" hot texts.";
+          cohortPanel.append(round);
+        }
         const list=document.createElement("ul");
         for(const lead of m.test_cohort){
           const row=document.createElement("li");
@@ -124,6 +130,25 @@ async function refresh(){
           list.append(row);
         }
         cohortPanel.append(list);
+      }
+      let buildersPanel=section.querySelector("[data-builders-report]");
+      if(!buildersPanel){
+        buildersPanel=document.createElement("details");
+        buildersPanel.dataset.buildersReport="";
+        halfSummary.after(buildersPanel);
+      }
+      buildersPanel.replaceChildren();
+      buildersPanel.hidden=!m.builders?.length;
+      if(m.builders?.length){
+        const title=document.createElement("summary");
+        title.textContent="Builders";
+        const list=document.createElement("ul");
+        for(const builder of m.builders){
+          const row=document.createElement("li");
+          row.textContent=builder.title+" · "+builder.state+" · "+builder.proof;
+          list.append(row);
+        }
+        buildersPanel.append(title,list);
       }
       halfNext.textContent=half.data.next_push?"Pushing next: "+half.data.next_push:"No upcoming build item recorded.";
       buildChanges.textContent=half.data.changes.length
