@@ -11,6 +11,7 @@ const approvedFunctions = new Set([
   'prephub-entry',
   'prephub-intake',
   'prephub-self-audit',
+  'prephub-sms',
 ]);
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
@@ -26,6 +27,15 @@ git('merge-base', '--is-ancestor', event.before, event.after);
 const changes = git('diff', '--name-status', '--no-renames', event.before, event.after)
   .split('\n').filter(Boolean).map((line) => line.split('\t'));
 const changed = new Set(changes.map(([, file]) => file));
+
+// Run #7 stopped before deploying #154. Its SQL is already recorded in production
+// migration history, so recover only its function changes on this successor push.
+const failedRelease = '1789a952d1e873d634616f52dda37596bc17a524';
+if (event.before === failedRelease) {
+  const missedFunctions = git('diff', '--name-only', failedRelease + '^1', failedRelease,
+    '--', 'supabase/functions/').split('\n').filter(Boolean);
+  for (const file of missedFunctions) changed.add(file);
+}
 
 const migrations = [];
 for (const [status, file] of changes) {
