@@ -44,7 +44,9 @@ async function refresh(){
         m.clicked+" clicks, "+m.replies+" replies, "+m.logged_in+" PREPHUB logins, "+m.moved_up+" moved up, "+m.calls+" calls, "+
         m.texts+" texts, "+m.ig_sends+" Instagram sends, "+m.failed+" delivery failures, "+m.applied_fixes+" fixes applied.";
       halfNext.textContent=half.data.next_push?"Pushing next: "+half.data.next_push:"No upcoming build item recorded.";
-      buildChanges.textContent=half.data.changes.length+" changes since the previous report.";
+      buildChanges.textContent=half.data.changes.length
+        ?"Since last report: "+half.data.changes.map(change=>change.item+" ("+change.status+")").join(" · ")
+        :"No build status changes since the previous report.";
       for(const lead of half.data.need_doug||[]){
         const li=document.createElement("li");
         li.textContent=lead.name+" · "+lead.score+"% · "+lead.stall+" ";
