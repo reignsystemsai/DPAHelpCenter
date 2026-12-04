@@ -101,7 +101,9 @@ async function updatePlan(row: any, settings: any, now: number) {
   const stop=calls.find(c=>c.result?.stop_calls||/^(?:stop|not interested|wrong number|opt out|do not call)$/i.test(String(c.result?.outcome||"").replaceAll("_"," ")));
   if(stop) lead.stopReason=String(stop.result?.outcome||"stop requested").slice(0,100);
   const latestCall=calls[0];
-  const work=lead.archived?[]:plan(lead,now);
+  const scheduleNextEmail=settings.enabled&&activeEmailEligible===true&&marketingOptIn(row)&&
+    !lead.voiceAllowed&&!smsConsent(row);
+  const work=lead.archived?[]:plan(lead,now,{scheduleNextEmail});
   const planned=work.filter(j=>j.channel==="task"||j.channel==="call"&&lead.voiceAllowed&&!lead.stopReason||
     j.channel==="email"&&emailAllowed(row,j.key,activeEmailEligible===true)&&!row.email_paused||j.channel==="sms"&&smsConsent(row));
   const next=planned.find(job=>!old.some(t=>t.step_key===job.key&&["sent","submitted","canceled","needs_review"].includes(t.status)));
@@ -147,6 +149,7 @@ function recipientInTrack(lead:any,job:any,state:any) {
   if(job.step_key.startsWith("webinar-live-"))return lead.nurture_track==="prephub"
     && Date.parse(job.expires_at)>Date.now();
   if(job.step_key==="dpa-welcome")return lead.nurture_track==="dpa";
+  if(job.step_key==="day-2"&&lead.watched_at)return false;
   return describe(lead,state,[]).stage===job.stage;
 }
 

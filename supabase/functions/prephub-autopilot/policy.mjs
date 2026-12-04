@@ -71,12 +71,13 @@ export function callGuard(lead, attempts, now, alternate = false) {
 
 const nextVideo = section => ({credit:"credit",dti:"dti",job:"job",taxes:"taxes",documents:"documents",savings:"savings"})[section] ?? "how";
 
-export function plan(lead, now) {
+export function plan(lead, now, {scheduleNextEmail=false} = {}) {
   if (lead.archived) return [];
   const created = at(lead.createdAt), age = (now-created)/DAY, pending = [];
   const isDpa=lead.track==="dpa";
   const push = (key, channel, video, due, extras={}) => {
-    if (!Number.isFinite(due)||due>now||extras.expires&&extras.expires<=now)return;
+    const upcomingNurture=scheduleNextEmail&&key==="day-2"&&channel==="email";
+    if (!Number.isFinite(due)||due>now&&!upcomingNurture||extras.expires&&extras.expires<=now)return;
     const callNote=channel==="call"&&!isDpa ? webinarCallNote(nextPrepHubWebinar(now)) : null;
     pending.push({key,channel,video,due:new Date(due).toISOString(),callNote,...extras});
   };
