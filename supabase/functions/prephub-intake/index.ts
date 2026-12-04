@@ -1,3 +1,4 @@
+import {renderDpaReadinessEmail} from "../../../manager/dpa-readiness-templates.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {enqueueIntakeCall,runIntakeCalls} from '../_shared/automatic-intake-calls.ts';
@@ -282,7 +283,8 @@ async function sendPrepHubEmail(
         to: [email],
         reply_to: "info@dpahelpcenter.com",
         subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your ${score}% PREPHUB plan is ready`,
-        html: dpaWelcome?.html || (tracking ? tracking.html(preparationEmailHtml(firstName, score, focusAreas, loginUrl)) : preparationEmailHtml(firstName, score, focusAreas, loginUrl)),
+        html: tracking?.html(dpaWelcome?.html||preparationEmailHtml(firstName,score,focusAreas,loginUrl))||
+          dpaWelcome?.html||preparationEmailHtml(firstName,score,focusAreas,loginUrl),
         ...(!dpaWelcome ? {text:preparationEmailText(firstName, score, focusAreas, loginUrl)} : {}),
         tags: [{
           name: "email_type",
@@ -357,17 +359,32 @@ async function dpaWelcomeWebinar(db:any, leadId:string) {
     : destination;
 }
 
-async function renderDpaIntakeWelcome(db:any, lead:any, email:string) {
+async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:Awaited<ReturnType<typeof emailActivity>>) {
   const {data:publisher,error}=await db.from("prephub_publisher_settings")
     .select("business_name,mailing_address").eq("id",true).single();
   if(error||!publisher?.mailing_address)throw Error("DPA publisher is not configured");
   const url=new URL(Deno.env.get("SUPABASE_URL")+"/functions/v1/webinar-public");
   url.search=new URLSearchParams({action:"unsubscribe",email:email.trim().toLowerCase(),
     sig:await signedOptOut(email.trim().toLowerCase(),Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)}).toString();
-  return renderNurtureEmail("dpa-welcome",{
-    ...nurtureLeadContext(lead),stage:"ready",video:await dpaWelcomeWebinar(db,lead.id),
-    business:publisher.business_name,address:publisher.mailing_address,unsubscribe:url.href
-  });
+  let application="https://www.dpahelpcenter.com/application/",secureEntry=false;
+  try{
+    const link=new URL(await prephubEntry(db,lead.id,"application"));
+    const referral=await db.rpc("prephub_issue_application_ref",{p_lead:lead.id});
+    if(!referral.error&&referral.data)link.searchParams.set("ref",referral.data);
+    application=tracking?.link(link.href)||link.href;
+    secureEntry=true;
+  }catch{}
+  const workshop=await dpaWelcomeWebinar(db,lead.id);
+  if(!workshop) {
+    return {...renderNurtureEmail("dpa-welcome",{
+      ...nurtureLeadContext(lead),stage:"ready",applicationURL:application,business:publisher.business_name,
+      address:publisher.mailing_address,unsubscribe:url.href
+    }),secureEntry};
+  }
+  return {...renderDpaReadinessEmail("ready",{
+    firstName:lead.first_name,workshopUrl:workshop,applicationUrl:application,unsubscribeUrl:url.href,
+    business:publisher.business_name,address:publisher.mailing_address
+  }),secureEntry};
 }
 
 Deno.serve(async (req: Request) => {
@@ -590,8 +607,8 @@ Deno.serve(async (req: Request) => {
     if(!cohort)try{autoCall=await enqueueIntakeCall(supabase,lead.id);if(autoCall.job_id&&autoCall.status==='pending')EdgeRuntime.waitUntil(runIntakeCalls(supabase,autoCall.job_id).catch(error=>console.error('Intake call remains recorded for reconciliation',error.message)));}catch(error){console.error('Intake call enrollment unavailable',error instanceof Error?error.message:'Unknown');autoCall={status:'needs_review'};}
     const sendResultsEmail = async () => {
     const dpa=lead.nurture_track==="dpa";
-    const dpaWelcome=dpa ? await renderDpaIntakeWelcome(supabase,lead,email) : undefined;
-    const tracking=dpa ? undefined : await emailActivity(supabase,lead.id).catch(()=>undefined);
+    const tracking=await emailActivity(supabase,lead.id).catch(()=>undefined);
+    const dpaWelcome=dpa ? await renderDpaIntakeWelcome(supabase,lead,email,tracking) : undefined;
     let loginUrl="";
     if(!dpa) {
       try {
@@ -620,7 +637,7 @@ Deno.serve(async (req: Request) => {
       summary: dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,
-      metadata: { email_status: emailStatus, readiness_score: score, secure_entry_link_sent: Boolean(loginUrl&&emailSent), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },
+      metadata: { email_status: emailStatus, readiness_score: score, secure_entry_link_sent: Boolean(emailSent&&(loginUrl||dpaWelcome?.secureEntry)), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },
       occurred_at: new Date().toISOString(),
     });
 

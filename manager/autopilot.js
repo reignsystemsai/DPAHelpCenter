@@ -1,3 +1,4 @@
+import {renderDpaReadinessEmail,DPA_READINESS_STAGES} from "./dpa-readiness-templates.mjs";
 import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs";
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
 import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=7";
@@ -33,7 +34,8 @@ const lanes = [
     ["webinar-live-"+reminder.key+"-sms","Text",reminder.label+" · PREPHUB track, separate SMS opt-in and release required"]
   ])],
   ["DPA · 100% Ready", "ready", [
-    ["dpa-welcome","Email",`100% at intake or when a PREPHUB lead reaches 100% · ${REEL_01_LABEL}`],
+    ["dpa-welcome","Email","100% at intake · Workshop and personal application link"],
+    ...["watched","unwatched","day2","day5","submitted"].map(key=>["dpa-journey-preview-"+key,"Email",DPA_READINESS_STAGES[key].label+" · Preview of the upcoming step"]),
     ["ready","Email","Two days after entering the DPA track · Reel 03 and STARTED"],
     ["ready-call","Daisy call","Within one business day · Daisy · Application guidance"]
   ]],
@@ -136,7 +138,13 @@ async function refresh() {
       if(job.channel!==({Email:"email",Text:"sms","Daisy call":"call",Task:"task"})[channel])return false;
       return templateKey(job.step_key)===key.replace(/-sms$/,"")||job.step_key===key||job.step_key.startsWith(key+"-")&&!templates[key];
     };
-    const preview = (key,stage) => renderNurtureEmail(key,{
+    const readinessPreview = key => key==="dpa-welcome"?"ready":key.startsWith("dpa-journey-preview-")?key.slice(20):"";
+    const preview = (key,stage) => readinessPreview(key)?renderDpaReadinessEmail(readinessPreview(key),{
+      firstName:previewProfiles[previewProfile].first_name,
+      workshopUrl:"https://www.dpahelpcenter.com/webinar/0016b202-fa65-4d48-ba26-7dbbc2344bde",
+      applicationUrl:"https://www.dpahelpcenter.com/application/",
+      business:publisher.business_name,address:publisher.mailing_address,unsubscribeUrl:"https://www.dpahelpcenter.com/"
+    }):renderNurtureEmail(key,{
       ...nurtureLeadContext(previewProfiles[previewProfile]),stage,
       video:key.startsWith("webinar-live-")?"https://www.dpahelpcenter.com/webinar/live/":
         ["ready","applied"].includes(stage)?"":"https://www.dpahelpcenter.com/prephub/video.html",
@@ -174,9 +182,9 @@ async function refresh() {
         return `<article style="margin:12px 0;padding:12px;border:1px solid #d7deed;border-radius:6px">
           <b>${esc(mail?.subject||channel)}</b><p>${esc(timing)}</p>${channel==="Text"?`<p>${esc(smsPreview)}</p>`:""}
           ${mail?`<button type="button" data-preview="${esc(key)}" data-stage="${esc(stage)}" class="secondary"
-            style="display:block;width:100%;padding:0;overflow:hidden" aria-label="Preview and edit ${esc(mail.subject)}">
+            style="display:block;width:100%;padding:0;overflow:hidden" aria-label="Preview ${esc(mail.subject)}">
             <img alt="" src="${esc(emailPreviewImage(mail.html))}" loading="lazy" style="display:block;width:100%;height:132px;object-fit:cover;object-position:top">
-            <span style="display:block;padding:6px">Preview and edit</span></button>`:""}
+            <span style="display:block;padding:6px">${readinessPreview(key)?"Preview":"Preview and edit"}</span></button>`:""}
           ${channel==="Daisy call"&&["new","engaged"].includes(stage)?`<p><small>${esc(webinarCallNote(nextWebinar))}</small></p>`:""}
           <small>${channel==="Email"?`${sent} sent · ${delivered} delivered · ${opened} opened · ${clicked} clicked · ${watched} watched`:channel==="Daisy call"?`${submitted} submitted`:channel==="Text"?smsStats:`${sent} sent`}${channel==="Text"?"":` · ${relevant.length} queued or recorded`}</small></article>`;
       }).join("")}</section>`).join("")}</div><dialog id="nurtureEdit"></dialog>`;
@@ -190,6 +198,12 @@ async function refresh() {
     map.querySelectorAll("[data-preview]").forEach(button=>button.onclick=()=>{
       const {preview:key,stage}=button.dataset;
       const mail=preview(key,stage);
+      if(readinessPreview(key)){
+        dialog.innerHTML=`<div style="width:min(660px,80vw)"><form method="dialog"><button type="submit">Close</button></form>
+          <iframe title="100% readiness email preview" sandbox srcdoc="${esc(mail.html)}" style="width:100%;height:430px"></iframe></div>`;
+        dialog.showModal();
+        return;
+      }
       const defaults=templates[key];
       dialog.innerHTML=`<div style="width:min(660px,80vw)"><form method="dialog"><button type="submit">Close</button></form>
       <h3>${esc(mail.subject)}</h3><p>${esc(mail.preheader)}</p><iframe title="Full email preview" sandbox srcdoc="${esc(mail.html)}" style="width:100%;height:330px;border:1px solid #d7deed"></iframe>
