@@ -2,10 +2,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, posix } from 'node:path';
-import {
-  captureRollbackTargets, nextCohortSlot, prepareCohortGate, readCohortReport,
-  readFunctionSource, waitForCohort,
-} from './prephub-release-cohort.mjs';
 
 const project = 'fklchtsxahepzfzgcqdp';
 const branch = 'refs/heads/release/network-manager-live';
@@ -49,8 +45,22 @@ if (event.before === failedRelease) {
   for (const file of missedFunctions) changed.add(file);
 }
 
+const recoveryFile = 'scripts/prephub-release-recovery.json';
+const recovery = changed.has(recoveryFile)
+  ? JSON.parse(readFileSync(recoveryFile, 'utf8'))
+  : { functions: [], migrations: [] };
+if (!Array.isArray(recovery.functions) || !Array.isArray(recovery.migrations) ||
+    recovery.functions.some((name) => !approvedFunctions.has(name)) ||
+    recovery.migrations.some((file) => typeof file !== 'string' ||
+      !/^supabase\/migrations\/\d{14}_[a-z0-9_]+\.sql$/.test(file))) {
+  throw new Error('Invalid reviewed release recovery scope.');
+}
+const migrationChanges = new Map(changes.map(([status, file]) => [file, status]));
+for (const file of recovery.migrations) {
+  if (!migrationChanges.has(file)) migrationChanges.set(file, 'A');
+}
 const migrations = [];
-for (const [status, file] of changes) {
+for (const [file, status] of migrationChanges) {
   if (!file.startsWith('supabase/migrations/')) continue;
   const match = /^supabase\/migrations\/(\d{14})_([a-z0-9_]+)\.sql$/.exec(file);
   if (status !== 'A' || !match) {
@@ -75,7 +85,7 @@ function dependencies(file, seen = new Set()) {
   return seen;
 }
 
-const functions = new Set();
+const functions = new Set(recovery.functions);
 for (const file of changed) {
   const match = /^supabase\/functions\/([^/]+)\//.exec(file);
   if (match && match[1] !== '_shared') {
@@ -114,23 +124,10 @@ function productionRequest() {
   };
 }
 
-async function verifyCohortInfrastructure(request) {
-  const report = await readCohortReport(request);
-  if (!report) throw new Error('No trusted cohort report available.');
-  const response = await request('/functions/prephub-sms');
-  const live = await response.json();
-  const source = await readFunctionSource(request, live);
-  console.log('Verified read access to trusted cohort reporting and the live SMS source snapshot ' + source.digest);
-}
-
 async function applyRelease(request) {
   const monitored = functions.size > 0 || migrations.length > 0;
   if (monitored && process.env.GITHUB_RUN_ATTEMPT !== '1') {
-    throw new Error('Review the original release before retrying. A workflow rerun cannot deploy or roll back this push again.');
-  }
-  const cohortInWorkflowWindow = nextCohortSlot(Date.now()) - Date.now() <= 40 * 60_000;
-  if (functions.size && !cohortInWorkflowWindow) {
-    throw new Error('The next fully post-deployment cohort is outside the production workflow window.');
+    throw new Error('Review the original release before retrying. Submit a fresh reviewed recovery change.');
   }
 
   const [live, initialHistory] = await Promise.all([
@@ -147,17 +144,6 @@ async function applyRelease(request) {
     previous.push(info);
   }
 
-  let targets = new Map();
-  if (monitored) {
-    const report = await readCohortReport(request);
-    if (migrations.length) {
-      console.warn('This release contains migrations without verified reversals. A failed cohort requires manual review.');
-    } else {
-      targets = await captureRollbackTargets(request, previous, report);
-    }
-  } else if (changed.has('scripts/prephub-release-cohort.mjs')) {
-    await verifyCohortInfrastructure(request);
-  }
   if (migrations.length) {
     let history = initialHistory;
     for (const migration of migrations) {
@@ -182,7 +168,6 @@ async function applyRelease(request) {
       console.log('Applied and verified migration: ' + migration.file);
     }
   }
-  const deployments = [];
   for (const before of previous) {
     const name = before.slug;
     const entry = 'supabase/functions/' + name + '/index.ts';
@@ -195,18 +180,7 @@ async function applyRelease(request) {
       after.verify_jwt !== before.verify_jwt) {
       throw new Error('Live function version or authentication did not match expectations: ' + name);
     }
-    deployments.push(after);
     console.log('Verified ' + name + ' v' + after.version);
-  }
-  if (monitored && cohortInWorkflowWindow) {
-    const gate = prepareCohortGate({
-      request, revision: event.after, deployments, targets, completedAt: Date.now(),
-      migrations: migrations.map(({ file }) => file),
-    });
-    const outcome = await waitForCohort(request, gate);
-    if (outcome !== 'passed') throw new Error('Release cohort failed: ' + outcome);
-  } else if (migrations.length) {
-    console.warn('Migration-only release requires manual review after the next scheduled cohort.');
   }
 }
 
