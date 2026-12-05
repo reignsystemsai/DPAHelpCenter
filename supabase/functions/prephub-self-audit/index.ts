@@ -132,6 +132,10 @@ async function leadEmail(job:any) {
   if(String(job.event_key||"").startsWith("dpa-journey:"))return await sendDpaJourney(job);
   const recovery=String(job.event_key||"").startsWith("access-recovery:");
   const scoreStep=String(job.event_key||"").startsWith("next-step:");
+  const weekly75=String(job.event_key||"").startsWith("next-step:weekly75:");
+  const weeklyCurrent=async ()=>!weekly75||checked(await db.rpc("prephub_weekly_75_current",{
+    p_lead:job.lead_id,p_key:job.event_key,p_channel:"email"
+  }));
   const emailGate=job.purpose==="consent"||recovery||scoreStep?"prephub_audit_consent_email_allowed":"prephub_audit_allowed_email";
   const checkRelease=async ()=>{
     const settings=checked(await db.from("prephub_autopilot_settings").select("enabled,paused,pilot_lead_id").eq("id",true).single());
@@ -139,7 +143,7 @@ async function leadEmail(job:any) {
   };
   const retryLater=()=>({defer:new Date(Date.now()+60*60000).toISOString(),reason:"Lead email paused"});
   if((recovery||scoreStep)&&!await checkRelease())return retryLater();
-  if(!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
+  if(!await weeklyCurrent()||!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
   const lead=checked(await db.from("prephub_autopilot_snapshot").select("email,first_name,nurture_track,claimed_at,last_seen_at").eq("id",job.lead_id).single());
   if(recovery&&(lead.claimed_at||lead.last_seen_at))return null;
   if(scoreStep&&checked(await db.rpc("prephub_access_priority_pending",{p_lead:job.lead_id})))
@@ -170,7 +174,7 @@ async function leadEmail(job:any) {
     contactUrl:contactLink,preparationUrl:preparationURL,applicationUrl:applicationURL
   });
   if((recovery||scoreStep)&&!await checkRelease())return retryLater();
-  if(!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
+  if(!await weeklyCurrent()||!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
   const reserved=recoveryException
     ?checked(await db.rpc("prephub_recovery_email_exception",{...exceptionArgs,p_reserve:true}))
     :checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id}));
