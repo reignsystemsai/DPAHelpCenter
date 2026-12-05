@@ -23,6 +23,16 @@ export function suppressOwnerLeadAlert(lead, authorizedOwnerPhone) {
     || phone === authorizedOwnerPhone;
 }
 
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export function ownerForwardLeadId(job) {
+  if (uuid.test(job.lead_id ?? "")) return job.lead_id;
+  const prefix = "https://www.dpahelpcenter.com/manager/#sms-thread=";
+  const link = job.context?.link;
+  const id = typeof link === "string" && link.startsWith(prefix) ? link.slice(prefix.length) : "";
+  return uuid.test(id) ? id : null;
+}
+
 export function ownerReadyAlert(lead, { workshopClicked, applicationStarted }) {
   const name = [lead.first_name, lead.last_name].filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 80) || "PREPHUB lead";
   const phone = ownerAlertPhone(lead.phone);

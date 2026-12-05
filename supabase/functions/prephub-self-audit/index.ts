@@ -45,9 +45,9 @@ async function ownerDelivery(job:any){
   let readyAlert:ReturnType<typeof ownerReadyAlert>|undefined;
   if(job.lead_id){
     const lead=checked(await db.from("prephub_leads")
-      .select("lead_id,first_name,last_name,email,phone,nurture_state,assessment").eq("id",job.lead_id).maybeSingle());
+      .select("lead_id,first_name,last_name,email,phone,nurture_state,assessment,current_readiness_score").eq("id",job.lead_id).maybeSingle());
     if(!lead||suppressOwnerLeadAlert(lead,ownerPhone))return null;
-    if(job.purpose==="ready"&&String(job.event_key).startsWith("ready:")){
+    if(job.purpose==="ready"&&(String(job.event_key).startsWith("ready:")||lead.current_readiness_score===100)){
       const [click,started,draft]=await Promise.all([
         db.from("prephub_autopilot_video_links").select("id").eq("lead_id",job.lead_id)
           .eq("slot","dpa_webinar").not("clicked_at","is",null).limit(1).maybeSingle().then(checked),

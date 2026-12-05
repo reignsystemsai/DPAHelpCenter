@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ownerReadyAlert, suppressOwnerLeadAlert } from "../supabase/functions/_shared/prephub-owner-ready-alert.mjs";
+import { ownerForwardLeadId, ownerReadyAlert, suppressOwnerLeadAlert } from "../supabase/functions/_shared/prephub-owner-ready-alert.mjs";
 
 const ownerPhone = "+16892828783";
 const owner = {first_name:"Doug",last_name:"TestRun100",email:"drtglobal+doug100@gmail.com",phone:ownerPhone,nurture_state:"FL"};
@@ -27,4 +27,12 @@ test("fake test names, 555 numbers and test flags cannot reach an owner alert", 
   for (const phone of ["5550100001","3055550199","555-0123"]) assert.equal(suppressOwnerLeadAlert({...real,phone},ownerPhone),true);
   assert.equal(suppressOwnerLeadAlert({...real,assessment:{manychat:{is_test:"true"}}},ownerPhone),true);
   assert.equal(suppressOwnerLeadAlert(real,ownerPhone),false);
+});
+
+
+test("owner-forward alerts can verify the lead on both queue payload versions", () => {
+  const id = "6c9a2dc0-be43-4d96-811c-7bbe02bd73d4";
+  assert.equal(ownerForwardLeadId({lead_id:id}),id);
+  assert.equal(ownerForwardLeadId({context:{link:"https://www.dpahelpcenter.com/manager/#sms-thread="+id}}),id);
+  assert.equal(ownerForwardLeadId({context:{link:"https://invalid.example/#sms-thread="+id}}),null);
 });

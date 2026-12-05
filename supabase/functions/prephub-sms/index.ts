@@ -1,4 +1,4 @@
-import {suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
+import {ownerForwardLeadId,suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
 import {prephubPlanSms,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import {dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
@@ -184,8 +184,13 @@ Deno.serve(async req=>{
     const jobs=await rpc("prephub_sms_claim");
     for(const job of jobs){
       if(job.kind==="owner_forward"){
+        const leadId=ownerForwardLeadId(job);
+        if(!leadId){
+          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Owner alert is missing its lead"});
+          continue;
+        }
         const {data:lead,error}=await db.from("prephub_leads").select("lead_id,first_name,last_name,email,phone,assessment")
-          .eq("id",job.lead_id).maybeSingle();
+          .eq("id",leadId).maybeSingle();
         if(error){
           await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(Date.now()+5*60000).toISOString(),p_reason:"Owner alert recipient could not be verified"});
           continue;
