@@ -87,7 +87,8 @@ export function buildBoard(issues, pulls, comments, saved, releases = []) {
       .filter(Boolean).map(value => Date.parse(value)), 0);
     const card = {
       number: issue.number, title: issue.title, state, eta: trustedEta(issue, issueComments),
-      lastActivity, waitingOnDoug: Boolean(recorded?.waitingOnDoug),
+      lastActivity, waitingOnDoug: Boolean(recorded?.waitingOnDoug || labels.includes("worker: doug") ||
+        labels.includes("waiting on doug") || labels.includes("needs doug") || statuses("waiting on doug")),
     };
     for (const group of owners) group.cards.push(card);
   }
@@ -143,6 +144,7 @@ function start() {
   const status = view.querySelector("[data-board-status]");
   const refreshButton = view.querySelector("[data-board-refresh]");
   const workerFilter = view.querySelector("[data-board-worker]");
+  const attentionFilter = view.querySelector("[data-board-attention]");
   let groups = [];
   let loadedAt = 0;
   let loading = false;
@@ -154,7 +156,13 @@ function start() {
       const lane = make("section", "", "build-lane");
       const heading = make("h3", group.name);
       const list = make("ul", "", "build-cards");
-      const cards = group.cards.map(card => ({ card, timing: cardTiming(card, now) }));
+      const cards = group.cards.map(card => ({ card, timing: cardTiming(card, now) })).filter(({ card, timing }) => {
+        const flags = {
+          attention: timing.overdue || timing.stalled || card.waitingOnDoug,
+          overdue: timing.overdue, stalled: timing.stalled, doug: card.waitingOnDoug,
+        };
+        return !attentionFilter.value || flags[attentionFilter.value];
+      });
       cards.sort((a,b) => Number(b.timing.overdue) - Number(a.timing.overdue)
         || Number(b.timing.stalled) - Number(a.timing.stalled)
         || statusOrder.indexOf(a.card.state) - statusOrder.indexOf(b.card.state)
@@ -168,6 +176,7 @@ function start() {
         labels.append(make("span", card.state, "build-state"));
         if (timing.overdue) labels.append(make("span", "OVERDUE", "build-flag"));
         if (timing.stalled) labels.append(make("span", "STALLED", "build-flag"));
+        if (card.waitingOnDoug) labels.append(make("span", "Waiting on Doug", "build-state"));
         row.append(labels);
         const eta = make("div", card.eta === null ? "ETA unavailable" : "ETA " + clock.format(card.eta) + " ET", "build-detail");
         if (timing.overdue) {
@@ -179,7 +188,8 @@ function start() {
         if (timing.stalled) row.append(make("div", timing.idle + " min without issue or PR activity", "build-detail"));
         list.append(row);
       }
-      lane.append(heading, cards.length ? list : make("p", "No open cards", "build-detail"));
+      const empty = attentionFilter.value ? "No matching cards" : "No open cards";
+      lane.append(heading, cards.length ? list : make("p", empty, "build-detail"));
       lanes.append(lane);
     }
   }
@@ -190,6 +200,7 @@ function start() {
     workerFilter.append(option);
   }
   workerFilter.addEventListener("change", show);
+  attentionFilter.addEventListener("change", show);
 
   async function refresh() {
     if (loading) return;
