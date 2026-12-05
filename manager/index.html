@@ -311,6 +311,14 @@
             <div>
               <label for="buildBoardWorker">Worker</label>
               <select id="buildBoardWorker" data-board-worker><option value="">All workers</option></select>
+              <label for="buildBoardAttention">Show</label>
+              <select id="buildBoardAttention" data-board-attention>
+                <option value="">All cards</option>
+                <option value="attention">Needs attention</option>
+                <option value="overdue">Overdue</option>
+                <option value="stalled">Stalled</option>
+                <option value="doug">Waiting on Doug</option>
+              </select>
               <button type="button" class="secondary" data-board-refresh>Refresh</button>
             </div>
           </div>
@@ -1707,7 +1715,7 @@
 <script src="/manager/funnel-dashboard.js?v=4" type="module"></script>
 <script src="/manager/prephub-self-audit.js?v=13" type="module"></script>
 <script src="/manager/engagement-results.js?v=2" type="module"></script>
-<script src="/manager/build-board.mjs?v=1" type="module"></script>
+<script src="/manager/build-board.mjs?v=2" type="module"></script>
 <script src="/manager/daisy-guidance.js?v=1" type="module"></script>
 <script src="/manager/nurture-report.js?v=2" type="module"></script>
 <script src="/manager/autopilot.js?v=20261204-dpa-email-brand" type="module"></script>
