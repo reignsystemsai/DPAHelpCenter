@@ -141,7 +141,7 @@ async function refresh() {
     };
     const readinessPreview = key => key==="dpa-welcome"?"ready":key.startsWith("dpa-journey-preview-")?key.slice(20):"";
     const preview = (key,stage) => readinessPreview(key)?renderDpaReadinessEmail(readinessPreview(key),{
-      firstName:previewProfiles[previewProfile].first_name,
+      firstName:previewProfiles[previewProfile].first_name,state:previewProfiles[previewProfile].nurture_state,
       workshopUrl:"https://www.dpahelpcenter.com/webinar/0016b202-fa65-4d48-ba26-7dbbc2344bde",
       applicationUrl:"https://www.dpahelpcenter.com/application/",
       business:publisher.business_name,address:publisher.mailing_address,unsubscribeUrl:"https://www.dpahelpcenter.com/"

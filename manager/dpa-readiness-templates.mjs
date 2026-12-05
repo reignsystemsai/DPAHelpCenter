@@ -1,6 +1,11 @@
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
 
 const sections = ["Credit", "Income", "Employment", "Taxes"];
+const headlines = new Map([
+  ["GA", "Get up to $12,500"],
+  ["FL", "Get up to $35,000"]
+]);
+const eligibility = "For those who qualify, program rules apply.";
 const colors = { navy: "#081F5C", red: "#D22630", pale: "#EFF5FF", white: "#fff" };
 
 export const DPA_READINESS_STAGES = Object.freeze({
@@ -86,8 +91,8 @@ function stageCopy(stage, firstName, links) {
   }
 }
 
-function renderButton(label, url, index) {
-  const color = index % 2 ? colors.red : colors.navy;
+function renderButton(label, url, index, followup) {
+  const color = (followup ? index === 0 : index % 2) ? colors.red : colors.navy;
   return `<a href="${escapeHtml(url)}" style="display:inline-block;margin:0 10px 10px 0;padding:11px 16px;border-radius:6px;background:${color};color:white;font-weight:bold;text-decoration:none">${escapeHtml(label)}</a>`;
 }
 
@@ -110,19 +115,31 @@ export function renderDpaReadinessEmail(stage, context = {}) {
   const address = context.address ? `<br>${escapeHtml(context.address)}` : "";
   const unsubscribe = links.unsubscribe
     ? `<p style="font-size:12px"><a href="${escapeHtml(links.unsubscribe)}">Unsubscribe</a></p>` : "";
+  const followup = stage !== "ready";
+  const stateHeadline = followup ? headlines.get(context.state) : undefined;
+  const headline = followup ? stateHeadline || "Assistance Starts Here" : "";
+  const header = followup ? `
+    <div style="background:${colors.navy};padding:28px 32px;color:${colors.white};border-bottom:3px solid ${colors.red}">
+      <div style="font-size:15px;letter-spacing:2px;font-weight:800">DPA HELP CENTER</div>
+      <div style="margin-top:14px;font-size:12px;letter-spacing:2px">PREPHUB</div>
+      <h1 style="margin:10px 0 0;font-family:Gelasio,Georgia,serif;font-size:32px;line-height:1.15;color:${colors.white}">${headline}</h1>
+      ${stateHeadline ? `<p style="margin:8px 0 0;font-size:12px;color:${colors.white}">${eligibility}</p>` : ""}
+    </div>` : '<div style="font-size:12px;letter-spacing:2px;font-weight:bold">DPA HELP CENTER</div>';
   const html = `
-    <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:${colors.navy};line-height:1.55">
+    <div style="font-family:${followup ? "Inter,Arial" : "Arial"},sans-serif;max-width:580px;margin:0 auto;padding:24px;color:${colors.navy};line-height:1.55">
       <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div>
-      <div style="font-size:12px;letter-spacing:2px;font-weight:bold">DPA HELP CENTER</div>
-      <h1 style="font-size:24px;line-height:1.25">${escapeHtml(subject)}</h1>
+      ${header}
+      <${followup ? "h2" : "h1"} style="font-size:24px;line-height:1.25">${escapeHtml(subject)}</${followup ? "h2" : "h1"}>
       ${badge}
       <p>${escapeHtml(body)}</p>
-      ${ctas.length ? `<p>${ctas.map(([label, url], i) => renderButton(label, url, i)).join("")}</p>` : ""}
+      ${ctas.length ? `<p>${ctas.map(([label, url], i) => renderButton(label, url, i, followup)).join("")}</p>` : ""}
       <p>Doug Thompson<br>DPA Help Center</p>
       <p style="font-size:12px">${escapeHtml(brand)} · NMLS #1577487 · Equal Housing Opportunity${address}</p>
       ${unsubscribe}
     </div>`;
   const plainText = [
+    headline,
+    stateHeadline ? eligibility : "",
     subject,
     stage === "ready" ? sections.map(section => `✅ ${section}`).join("  ") : "",
     body,
