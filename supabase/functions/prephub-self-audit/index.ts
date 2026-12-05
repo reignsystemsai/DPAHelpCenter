@@ -2,7 +2,7 @@ import {ownerReadyAlert,suppressOwnerLeadAlert} from "../_shared/prephub-owner-r
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
-import {deliveryWindow,localZone} from "../prephub-sms/policy.mjs";
+import {deliveryWindow,localZone,outboundSmsRecipient,TEST_PHONE} from "../prephub-sms/policy.mjs";
 import {loadWorkerScorecard,workerScorecardText} from "../_shared/prephub-workers.mjs";
 import {makeJourneyEmail} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
@@ -14,7 +14,7 @@ const base=Deno.env.get("SUPABASE_URL")!;
 const db=createClient(base,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
 const ownerEmail="drtglobal@gmail.com";
 const reportEmail="drtglobal@gmail.com";
-const ownerPhone="+16892828783";
+const ownerPhone=TEST_PHONE;
 const manager="https://www.dpahelpcenter.com/manager/";
 const cors={"Cache-Control":"no-store","Access-Control-Allow-Origin":"https://www.dpahelpcenter.com",
   "Access-Control-Allow-Headers":"content-type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"};
@@ -73,7 +73,7 @@ async function ownerDelivery(job:any){
     return String(result.id);
   }
 
-  if(!checked(await db.rpc("prephub_audit_owner_sms_allowed")))return null;
+  if(!outboundSmsRecipient(ownerPhone)||!checked(await db.rpc("prephub_audit_owner_sms_allowed")))return null;
   const cfg=checked(await db.rpc("prephub_sms_config"));
   const account=cfg.account?.trim()||Deno.env.get("TWILIO_ACCOUNT_SID")?.trim();
   const service=Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim()||cfg.service;
@@ -88,6 +88,7 @@ async function ownerDelivery(job:any){
   const result=await response.json();
   if(!response.ok||!/^SM[0-9a-f]{32}$/i.test(result.sid||""))
     throw Error("Twilio rejected the alert ("+response.status+(Number.isInteger(result.code)?"/"+result.code:"")+")");
+  if(result.to!==ownerPhone)throw Error("Twilio returned an unexpected owner recipient");
   return String(result.sid);
 }
 

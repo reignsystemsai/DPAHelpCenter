@@ -6,7 +6,7 @@ import {makeJourneySms} from "../_shared/dpa-journey.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {renderSmsStep,approvedSmsFormat} from "../../../manager/prephub-sms-plan.mjs";
 import {createClient} from "npm:@supabase/supabase-js@2.112.3";
-import {TEST_PHONE, HELP_TEXT, STOP_TEXT, START_TEXT, smsText, smsKeyword, localZone, deliveryWindow, webhookSignature} from "./policy.mjs";
+import {TEST_PHONE, SMS_SENDER_PHONE, outboundSmsRecipient, HELP_TEXT, STOP_TEXT, START_TEXT, smsText, smsKeyword, localZone, deliveryWindow, webhookSignature} from "./policy.mjs";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
@@ -74,13 +74,19 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
       }
     }
   }
+  const destination=await rpc("prephub_sms_dispatch_destination",{p_job:job.id});
+  if(destination!==job.phone||!outboundSmsRecipient(destination)){
+    await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"SMS destination no longer matches the authorized recipient"});
+    return {sent:false,state:"canceled"};
+  }
   try {
     const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
-      To:job.kind==="owner_forward"?TEST_PHONE:job.phone,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
+      To:destination,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
     });
     sid=receipt.ok&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid)?receipt.data.sid:null;
-    state=sid?"sent":"failed";
-    detail=sid?null:String(receipt.data.code||receipt.status);
+    const correctRecipient=receipt.data.to===destination;
+    state=sid?(correctRecipient?"sent":"uncertain"):"failed";
+    detail=sid?(correctRecipient?null:"Twilio returned an unexpected destination"):String(receipt.data.code||receipt.status);
     if(receipt.data.code===21610)await rpc("prephub_sms_inbound",{p_phone:job.phone,p_sid:"provider-stop-"+job.id,p_kind:"STOP",p_text:"Provider reported blocked messaging.",p_auto:true});
   } catch { state="uncertain";detail="Twilio acceptance could not be confirmed"; }
   await rpc("prephub_sms_complete",{p_id:job.id,p_status:state,p_sid:sid,p_detail:detail||body});
@@ -121,7 +127,7 @@ Deno.serve(async req=>{
         await rpc("prephub_sms_delivery",{p_sid:sid,p_status:input.get("MessageStatus")||"",p_code:input.get("ErrorCode")});
         return twiml();
       }
-      if(input.get("To")!=="+16892681400")return json({error:"Unexpected PREPHUB sender"},403);
+      if(input.get("To")!==SMS_SENDER_PHONE)return json({error:"Unexpected PREPHUB sender"},403);
       const type=smsKeyword(input.get("Body"),input.get("OptOutType"));
       const automatic=Boolean(input.get("OptOutType"));
       const recorded=await rpc("prephub_sms_inbound",{p_phone:input.get("From"),p_sid:sid,p_kind:type,p_text:input.get("Body")||"",p_auto:automatic});
@@ -132,7 +138,7 @@ Deno.serve(async req=>{
       const address=providerHost+service;
       const current=await twilio(account,address);
       const senders=await twilio(account,address+"/PhoneNumbers");
-      if(!current.ok||!senders.ok||!senders.data.phone_numbers?.some((n:any)=>n.phone_number==="+16892681400"))
+      if(!current.ok||!senders.ok||!senders.data.phone_numbers?.some((n:any)=>n.phone_number===SMS_SENDER_PHONE))
         return json({error:"Could not verify the approved sender in the Messaging Service",provider_status:current.status},409);
       const inbound=current.data.inbound_request_url;
       if(action==="provider-check")return json({ok:true,webhook:inbound===hook&&!current.data.use_inbound_webhook_on_number,existing_webhook:Boolean(inbound)});
@@ -140,15 +146,25 @@ Deno.serve(async req=>{
       const changed=await twilio(account,address,{InboundRequestUrl:hook,InboundMethod:"POST",UseInboundWebhookOnNumber:"false"});
       return json({ok:changed.ok&&changed.data.inbound_request_url===hook&&!changed.data.use_inbound_webhook_on_number},changed.ok?200:502);
     }
+    if(action==="owner-receipt"){
+      const sid=new URL(req.url).searchParams.get("sid")||"";
+      if(!await rpc("prephub_sms_owner_receipt_allowed",{p_sid:sid}))
+        return json({error:"Unknown owner receipt"},404);
+      const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages/${sid}.json`);
+      if(!receipt.ok||receipt.data.sid!==sid||receipt.data.account_sid!==account)
+        return json({error:"Twilio message lookup failed"},502);
+      return json({sid,to:receipt.data.to,from:receipt.data.from,status:receipt.data.status,
+        owner_recipient:receipt.data.to===TEST_PHONE,sender_matched:receipt.data.from===SMS_SENDER_PHONE});
+    }
     if(action==="test-status"){
       const job=await rpc("prephub_sms_test_context");
       if(!job)return json({error:"No test attempt recorded"},404);
-      const query=new URLSearchParams({To:TEST_PHONE,From:"+16892681400",PageSize:"20"});
+      const query=new URLSearchParams({To:TEST_PHONE,From:SMS_SENDER_PHONE,PageSize:"20"});
       const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json?${query}`);
       if(!receipt.ok||!Array.isArray(receipt.data.messages))return json({error:"Twilio message history unavailable"},502);
       const timestamp=Date.parse(job.attempted_at);
       const matches=receipt.data.messages.filter((m:any)=>m.account_sid===account&&m.messaging_service_sid===service&&
-        m.to===TEST_PHONE&&m.from==="+16892681400"&&/^SM[0-9a-f]{32}$/i.test(m.sid)&&
+        m.to===TEST_PHONE&&m.from===SMS_SENDER_PHONE&&/^SM[0-9a-f]{32}$/i.test(m.sid)&&
         (job.provider_id?job.provider_id===m.sid:Math.abs(Date.parse(m.date_created)-timestamp)<120000&&m.body===smsText("welcome","Doug")));
       if(matches.length!==1)return json({error:"Could not uniquely match the test message",matches:matches.length},409);
       const message=matches[0];
