@@ -30,13 +30,17 @@ async function twilio(account:string,address:string,form?:Record<string,string>)
   const res=await fetch(address,{method:form?"POST":"GET",signal:AbortSignal.timeout(9000),headers:{Authorization:"Basic "+btoa(account+":"+token)},body:form?new URLSearchParams(form):undefined});
   return {ok:res.ok,status:res.status,data:await res.json()};
 }
+async function planIntakeBody(details:any){
+  const url=await prephubEntry(db,details.lead_id);
+  const body=prephubPlanSms({firstName:details.first_name,score:details.score,section:details.section,state:resolveDpaOfferState(details),url});
+  if(dpaReadinessSmsSegments(body).segments>2)throw Error("PREPHUB plan text exceeds two segments");
+  return body;
+}
+
 async function ownerIntakeBody(details:any) {
   if(details.score===100)return await makeJourneySms(db,{...details,step:"ready"});
   if(details.score!==75)throw Error("Unexpected owner cohort readiness score");
-  const url=await prephubEntry(db,details.lead_id);
-  const body=prephubPlanSms({firstName:details.first_name,score:details.score,section:details.section,state:resolveDpaOfferState(details),url});
-  if(dpaReadinessSmsSegments(body).segments>2)throw Error("Owner intake text exceeds two segments");
-  return body;
+  return await planIntakeBody(details);
 }
 
 async function send(job:any,service:string,account:string,journeyBody?:string) {
@@ -227,8 +231,34 @@ Deno.serve(async req=>{
         await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"PREPHUB stage or permission changed"});
         continue;
       }
+      let planBody:string|undefined;
+      if(job.kind==="welcome"&&!job.is_test){
+        const params={p_job:job.id};
+        try{
+          const details=await rpc("prephub_intake_sms_details",params);
+          if(!details){
+            await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Intake SMS permission unavailable"});
+            continue;
+          }
+          if(Number.isInteger(details.score)&&details.score>=0&&details.score<=75){
+            planBody=await planIntakeBody(details);
+            const final=await rpc("prephub_intake_sms_details",params);
+            if(!final){
+              await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Intake SMS permission changed"});
+              continue;
+            }
+            if(final.score!==details.score||final.section!==details.section||resolveDpaOfferState(final)!==resolveDpaOfferState(details)){
+              await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(Date.now()+5*60000).toISOString(),p_reason:"PREPHUB plan changed while preparing the text"});
+              continue;
+            }
+          }
+        }catch{
+          await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(now+60*60000).toISOString(),p_reason:"PREPHUB plan or one-tap link unavailable"});
+          continue;
+        }
+      }
       if(await rpc("prephub_sms_eligible",{p_id:job.id})&&await rpc("prephub_audit_sms_guard",{p_job:job.id})){
-        if(await rpc("prephub_engagement_sms_touch",{p_job:job.id}))await send(job,service,account);
+        if(await rpc("prephub_engagement_sms_touch",{p_job:job.id}))await send(job,service,account,planBody);
         else await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(now+60*60000).toISOString(),p_reason:"Another outreach channel was used in the last 24 hours"});
       }
       else await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Consent, cadence, registration, or release no longer valid"});
