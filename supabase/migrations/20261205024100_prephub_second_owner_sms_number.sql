@@ -42,7 +42,11 @@ AS $function$
       and ((r.slot_at between now()-interval '2 hours' and now()+interval '10 minutes'
             and l.current_readiness_score=case r.sample_no when 1 then 100 else 75 end)
         or (r.lead_key is null and l.nurture_track in ('dpa','prephub')
-            and l.created_at>=now()-interval '2 hours'
+            and (l.created_at>=now()-interval '2 hours'
+              or exists(select from private.prephub_owner_test_sms_numbers n
+                where n.phone=private.prephub_e164(l.phone)
+                  and l.created_at between n.automatic_intake_from and n.automatic_intake_from+interval '10 minutes'
+                  and l.created_at>=now()-interval '24 hours'))
             and not exists(select from private.prephub_sms_queue q where q.lead_id=l.id
               and q.event_key='owner-verified-ready:'||l.id and q.status in ('queued','working','sent','uncertain'))))
       and private.prephub_sms_can_send(l.id,private.prephub_e164(l.phone))
