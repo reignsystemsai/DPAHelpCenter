@@ -17,7 +17,8 @@ window.dpaPersonalEntry = (() => {
         (destination && entry.destination !== destination)) {
       throw Error("This sign-in link does not open this page. Use the link from your message.");
     }
-    const {data, error} = await client.auth.verifyOtp({token_hash: entry.otp, type: "magiclink"});
+    // Auth can issue a confirmation token for a new buyer or a login token for a returning buyer.
+    const {data, error} = await client.auth.verifyOtp({token_hash: entry.otp, type: "email"});
     if (error || !data.session) throw Error("Could not open your account. Request a fresh link.");
     const claimed = await client.rpc("claim_prephub_lead", {p_lead_id: entry.lead_id});
     if (claimed.error) throw Error("Your account was authenticated, but your record could not be opened.");

@@ -37,7 +37,7 @@ async function testDoug(request:Request){
  const anonKey=Deno.env.get("SUPABASE_ANON_KEY");
  if(!anonKey)return reply({error:"Public Auth verification key unavailable."},503);
  const viewer=createClient(Deno.env.get("SUPABASE_URL")!,anonKey,{auth:{persistSession:false}});
- const login=await viewer.auth.verifyOtp({token_hash:exchanged.otp,type:"magiclink"});
+ const login=await viewer.auth.verifyOtp({token_hash:exchanged.otp,type:"email"});
  if(login.error||!login.data.session||login.data.user?.email?.toLowerCase()!=="info@dpahelpcenter.com"||
     test.data.user_id&&login.data.user.id!==test.data.user_id)
    return reply({error:"One-tap authentication did not resolve to the authorized test account.",stage:"auth"},502);

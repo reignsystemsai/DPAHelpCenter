@@ -46,6 +46,7 @@ function browser(url, destination = 'application') {
       async getSession(){return {data:{session:null}};},
       async verifyOtp({token_hash,type}){
         calls.push(['verify',token_hash,type]);
+        if(type!=='email')return {data:{session:null},error:Error('Fresh accounts need email token verification')};
         return {data:{session:{access_token:'verified-session'},user:{email:'test@example.invalid'}}};
       },
     },
@@ -91,7 +92,7 @@ test('fresh application tab signs in and requests the specific verified lead wit
   vm.runInNewContext(read('application/application.js'), f.context);
   await new Promise(setImmediate);
   assert.deepEqual(f.calls.filter(([kind])=>kind !== 'tracking'), [
-    ['exchange',entryToken], ['verify','verified-otp','magiclink'], ['claim_prephub_lead',lead],
+    ['exchange',entryToken], ['verify','verified-otp','email'], ['claim_prephub_lead',lead],
     ['load','Bearer verified-session',{action:'load',leadReference:lead}],
   ]);
   assert(f.calls.some(([,url,body])=>String(url).endsWith('action=application-visit') && JSON.parse(body).ref === referral));
@@ -112,4 +113,14 @@ test('already delivered application links keep their application destination and
   vm.runInNewContext(read('prephub/open.js'), f.context);
   await new Promise(setImmediate);
   assert.deepEqual(f.calls.at(-1), ['navigate',site + '/application/?lead=' + lead + '&ref=' + referral]);
+});
+
+test('the 75% email link verifies a signup token and reaches its intended preparation page', async () => {
+  const f = browser(site + '/prephub/open.html?view=taxes&touch=' + touch + '#' + entryToken, 'prephub');
+  vm.runInNewContext(read('prephub/open.js'), f.context);
+  await new Promise(setImmediate);
+  assert.deepEqual(f.calls.filter(([kind])=>kind !== 'tracking'), [
+    ['exchange',entryToken], ['verify','verified-otp','email'], ['claim_prephub_lead',lead],
+    ['navigate',site + '/prephub/?lead=' + lead + '&view=taxes'],
+  ]);
 });
