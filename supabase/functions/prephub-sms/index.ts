@@ -159,30 +159,30 @@ Deno.serve(async req=>{
       return json(await send(job,service,account));
     }
     if(action!=="work")return json({error:"Unknown action"},404);
-    const ownerNow=Date.now();
-    if(deliveryWindow(ownerNow,"America/New_York")===ownerNow){
-      for(const job of await rpc("prephub_claim_owner_cohort_intake_sms")){
-        const params={p_job:job.id};
-        try{
-          if(job.phone!==TEST_PHONE||!job.is_test||job.context?.owner_cohort_intake!==true)throw Error("Invalid owner cohort job");
-          const details=await rpc("prephub_intake_sms_details",params);
-          if(!details)throw Error("Owner intake permission unavailable");
-          const body=await ownerIntakeBody(details);
-          const now=Date.now();
-          if(deliveryWindow(now,"America/New_York")!==now||!await rpc("prephub_intake_sms_details",params)){
-            await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Quiet hours or SMS permission changed"});
-            continue;
-          }
-          await send(job,service,account,body);
-        }catch{
-          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"failed",p_sid:null,p_detail:"Owner intake text preparation failed"});
+    for(const job of await rpc("prephub_claim_owner_cohort_intake_sms")){
+      const params={p_job:job.id};
+      try{
+        if(job.phone!==TEST_PHONE||!job.is_test||job.context?.owner_cohort_intake!==true)throw Error("Invalid owner cohort job");
+        const details=await rpc("prephub_intake_sms_details",params);
+        if(!details)throw Error("Owner intake permission unavailable");
+        const body=await ownerIntakeBody(details);
+        if(!await rpc("prephub_intake_sms_details",params)){
+          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"SMS permission changed"});
+          continue;
         }
+        await send(job,service,account,body);
+      }catch{
+        await rpc("prephub_sms_complete",{p_id:job.id,p_status:"failed",p_sid:null,p_detail:"Owner intake text preparation failed"});
       }
     }
     const jobs=await rpc("prephub_sms_claim");
     for(const job of jobs){
       const zone=job.kind==="owner_forward"?"America/New_York":localZone(job);
-      const now=Date.now(),next=deliveryWindow(now,zone);
+      const now=Date.now();
+      const ownerTest=job.context?.dpa_journey===true&&await rpc("prephub_owner_cohort_journey_cap_exempt",{
+        p_lead:job.context.lead_id,p_channel:"sms",p_job:job.id
+      });
+      const next=ownerTest?now:deliveryWindow(now,zone);
       if(next===null||next>now){
         await rpc("prephub_sms_defer",{p_id:job.id,p_due:next===null?new Date(now+30*60000).toISOString():new Date(next).toISOString(),p_reason:next===null?"Recipient time zone unverified":"Recipient quiet hours"});
         continue;
