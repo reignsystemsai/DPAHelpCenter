@@ -1,3 +1,5 @@
+import { renderEngagementTargets } from "./engagement-targets.mjs";
+
 const section=document.querySelector("#view-self-audit");
 const state=section.querySelector("[data-audit-status]");
 const results=section.querySelector("[data-audit-results]");
@@ -75,6 +77,7 @@ async function refresh(){
     }
     halfNeeds.replaceChildren();
     renderWorkers(half.data?.metrics?.workers);
+    renderEngagementTargets(section.querySelector("[data-engagement-targets]"),half.data?.metrics?.engagement_targets);
     if(half.data){
       const m=half.data.metrics;
       const approvals=section.querySelector("[data-half-hour-approval]");
