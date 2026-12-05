@@ -33,7 +33,7 @@ Deno.serve(async req=>{
    const link=await db.auth.admin.generateLink({type:'magiclink',email});if(link.error||!link.data.properties?.email_otp)return reply({error:'Sign-in is temporarily unavailable'},503);
    const code=link.data.properties.email_otp;
    const publisher=await dpaEmailPublisher(db,email);
-   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PrepHub <ready@mail.dpahelpcenter.com>',to:[email],subject:"Your PREPHUB sign-in code",html:renderDpaAccessEmail("workbook-code",{...publisher,code}),text:`Your PrepHub sign-in code is ${code}. Use it only in PrepHub. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
+   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:"Your PREPHUB sign-in code",html:renderDpaAccessEmail("workbook-code",{...publisher,code}),text:`Your PREPHUB sign-in code is ${code}. Use it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
   }
   if(action==='verify_login'){
    const auth=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{auth:{persistSession:false}});

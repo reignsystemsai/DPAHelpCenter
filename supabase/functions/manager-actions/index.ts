@@ -45,7 +45,16 @@ Deno.serve(async (request) => {
 
   const resendKey = clean(Deno.env.get("RESEND_API_KEY"), 500);
   if (!resendKey) return response({ error: "Resend is not configured" }, 503);
-  const publisher = await dpaEmailPublisher(supabase,lead.email);
+  const email = clean(lead.email, 254).toLowerCase();
+  if (!email) return response({ error: "Buyer email is unavailable" }, 422);
+  const [suppression, preference] = await Promise.all([
+    supabase.from("prephub_email_suppressions").select("email").eq("email", email).maybeSingle(),
+    supabase.from("prephub_contact_preferences").select("email_paused").eq("lead_id", lead.id).maybeSingle(),
+  ]);
+  if (suppression.error || preference.error) return response({ error: "Email preferences could not be verified" }, 503);
+  if (suppression.data || preference.data?.email_paused) return response({ error: "Buyer email is paused" }, 409);
+  const publisher = await dpaEmailPublisher(supabase,email).catch(() => null);
+  if (!publisher) return response({ error: "Publisher details are unavailable" }, 503);
   const firstName = escapeHtml(lead.first_name || "Homebuyer");
   const loginUrl = "https://www.dpahelpcenter.com/prephub";
   const subject = `${lead.first_name || "Homebuyer"}, your PREPHUB next steps`;

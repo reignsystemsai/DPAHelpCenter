@@ -131,7 +131,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     ${socialProof}
     ${linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}
     <p>${dpa || key==="manychat-welcome"
-      ? dpaEmailButton("Start or resume your application",APPLICATION_URL,{secondary:true})
+      ? dpaEmailButton("Start or resume your application",httpsUrl(context.applicationURL)||APPLICATION_URL,{secondary:true})
       : dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>
     <p>Doug Thompson<br>DPA Help Center</p>
     <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks].filter(Boolean).join(" · ")}</p>

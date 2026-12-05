@@ -138,4 +138,3 @@ ${reel01EmailText}
 
 Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary.`;
 }
-

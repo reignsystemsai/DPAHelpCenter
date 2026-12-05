@@ -82,6 +82,10 @@ async function sendPrepHubEmail(
   }
 
   try {
+    const {data: suppressed,error: suppressionError} = await client.from("prephub_email_suppressions")
+      .select("email").eq("email",email.trim().toLowerCase()).maybeSingle();
+    if (suppressionError) throw suppressionError;
+    if (suppressed) return {ok:false,status:"suppressed"};
     const publisher = await dpaEmailPublisher(client,email);
     const html = dpaWelcome?.html || preparationEmailHtml(firstName,score,focusAreas,loginUrl,publisher);
     const response = await fetch("https://api.resend.com/emails", {

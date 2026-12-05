@@ -15,7 +15,7 @@ export function dpaEmailButton(label, destination, { secondary = false } = {}) {
   const url = safeLink(destination);
   if (!url) return "";
   const color = secondary ? "#081F5C" : "#D22630";
-  return `<a href="${escapeDpaEmail(url)}" style="display:inline-block;margin:0 12px 10px 0;background:${color};color:#FFFFFF;text-decoration:none;font-weight:800;font-size:15px;letter-spacing:0.06em;padding:16px 28px;border-radius:4px">${escapeDpaEmail(label)}</a>`;
+  return `<a href="${escapeDpaEmail(url)}" style="display:inline-block;margin:0 12px 10px 0;background:${color};color:#FFFFFF;text-decoration:none;font-weight:800;font-size:15px;letter-spacing:0.06em;padding:14px 24px;border-radius:4px">${escapeDpaEmail(label)}</a>`;
 }
 
 export function renderDpaEmail({ title, preheader = "", eyebrow = "PREPHUB", bodyHtml = "",
@@ -27,21 +27,20 @@ export function renderDpaEmail({ title, preheader = "", eyebrow = "PREPHUB", bod
     <div style="width:100%;max-width:640px;box-sizing:border-box;margin:0 auto;background:#EFF5FF;font-family:Inter,Arial,sans-serif;color:#081F5C;padding:24px 0">
       <div style="display:none;max-height:0;overflow:hidden">${escapeDpaEmail(preheader)}</div>
       <div style="margin:0 24px;background:#FFFFFF;border-radius:6px;overflow:hidden">
-        <div style="background:#081F5C;padding:32px 32px 36px;color:#FFFFFF">
+        <div style="background:#081F5C;padding:40px 40px 44px;color:#FFFFFF">
           <div style="font-weight:800;font-size:15px;letter-spacing:0.04em">DPA HELP CENTER</div>
           <div style="height:2px;width:56px;background:#D22630;margin:18px 0"></div>
           <div style="font-size:12px;letter-spacing:0.28em;color:#C9D6F2;font-weight:600">${escapeDpaEmail(eyebrow)}</div>
           <h1 style="margin:14px 0 0;font-family:Gelasio,Georgia,serif;font-weight:700;font-size:36px;line-height:1.08;color:#FFFFFF">${escapeDpaEmail(title)}</h1>
         </div>
-        <div style="padding:24px 32px;font-size:16px;line-height:1.6">
+        <div style="padding:24px 40px 36px;font-size:16px;line-height:1.6">
           ${bodyHtml}
           ${buttons ? `<div style="margin-top:20px">${buttons}</div>` : ""}
         </div>
-        <div style="padding:20px 32px;background:#EFF5FF;color:#4A5A80;font-size:12px;line-height:1.55">
-          ${escapeDpaEmail(business)} · NMLS #${escapeDpaEmail(nmls)} · Equal Housing Opportunity<br>
-          ${escapeDpaEmail(address)}<br>
-          <a href="${escapeDpaEmail(unsubscribe)}">Unsubscribe</a> · <a href="${site}/privacy/">Privacy</a> · <a href="${site}/sms-terms/">SMS terms</a>
-        </div>
+      </div>
+      <div style="padding:20px 40px 0;font-size:11px;line-height:1.6;color:#5B6A8E;text-align:center">
+        ${escapeDpaEmail(business)} · NMLS #${escapeDpaEmail(nmls)} · Equal Housing Opportunity<br>
+        ${escapeDpaEmail(address)} · <a href="${escapeDpaEmail(unsubscribe)}">Unsubscribe</a> · <a href="${site}/privacy/">Privacy</a> · <a href="${site}/sms-terms/">SMS terms</a>
       </div>
     </div>`;
 }
@@ -60,7 +59,7 @@ export function renderDpaAccessEmail(kind, context) {
     },
     application: {
       title: "Your secure DPA Help Center application link",
-      bodyHtml: "<p>Use this one-time link to start or resume your DPA Help Center application.</p><p>If you did not request this link, you can ignore this email.</p>",
+      bodyHtml: "<p>Use this one-time link to start or resume your DPA Help Center application.</p><p>If you did not request a link, you can ignore this email.</p>",
       actions: [{label:"Continue my application",url:context.accessUrl}]
     },
     "application-code": {

@@ -3,6 +3,8 @@ import test from 'node:test';
 import {renderDpaAccessEmail,renderDpaAuditEmail,renderDpaEmail} from '../manager/dpa-email-brand.mjs';
 import {renderDpaReadinessEmail,DPA_READINESS_STAGES} from '../manager/dpa-readiness-templates.mjs';
 import {preparationEmailHtml} from '../manager/prephub-plan-email.mjs';
+import {renderNurtureEmail,templates} from '../manager/nurture-templates.mjs';
+import {renderLivePiece} from '../webinar/prephub-live/templates.mjs';
 
 const address = '30 N Gould St, Ste R, Sheridan, WY 82801';
 const unsubscribeUrl = 'https://www.dpahelpcenter.com/unsubscribe/';
@@ -34,4 +36,26 @@ test('requires a publisher address and valid unsubscribe link and escapes user c
   const html = renderDpaEmail({...publisher,title:'<Doug>',actions:[{label:'unsafe',url:'javascript:alert(1)'}]});
   assert.match(html,/&lt;Doug&gt;/);
   assert.doesNotMatch(html,/javascript:|<Doug>/);
+});
+
+
+test('all nurture templates use the approved webinar wordmark and retain their actions', () => {
+  const signedLink = accessUrl + 'open.html#test-entry';
+  const workshopUrl = 'https://www.dpahelpcenter.com/webinar/test/';
+  const webinar = renderLivePiece('28d', {
+    event: Date.parse('2026-12-30T00:00:00Z'), register:workshopUrl, unsubscribe:unsubscribeUrl
+  }).html;
+  for (const marker of ['DPA HELP CENTER','#081F5C','#D22630','Inter, Arial','Gelasio, Georgia',address]) {
+    assert.ok(webinar.includes(marker), marker);
+  }
+  for (const key of Object.keys(templates)) {
+    const message = renderNurtureEmail(key, {
+      first:'Alex',score:75,section:'Credit',video:workshopUrl,login:signedLink,
+      applicationURL:signedLink,address,unsubscribe:unsubscribeUrl
+    });
+    branded(message.html);
+    assert.ok(message.html.includes(workshopUrl), key);
+    assert.ok(message.html.includes(signedLink), key);
+    assert.doesNotMatch(message.subject + message.body, /\b(?:PrepHub|Prep Hub)\b/);
+  }
 });

@@ -1,5 +1,6 @@
 import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
+import {makeJourneyEmail} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -64,7 +65,38 @@ async function ownerDelivery(job:any){
 const validToken=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const escape=(value:unknown)=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]||c));
 
+async function sendDpaJourney(job:any) {
+  const step=String(job.event_key).split(":")[1];
+  const params={p_lead:job.lead_id,p_step:step,p_channel:"email",p_sms_job:null};
+  const stage=checked(await db.rpc("prephub_dpa_journey_job",params));
+  if(!stage?.eligible)return null;
+  const lead=checked(await db.from("prephub_autopilot_snapshot").select("email,assessment").eq("id",job.lead_id).single());
+  const email=lead.email.trim().toLowerCase();
+  const publisher=await dpaEmailPublisher(db,email);
+  const tracking=await emailActivity(db,job.lead_id).catch(()=>null);
+  const message=await makeJourneyEmail(db,stage,publisher,tracking);
+  const api=Deno.env.get("RESEND_API_KEY");
+  if(!api)throw Error("Email provider unavailable");
+  const latest=checked(await db.from("prephub_autopilot_snapshot").select("email").eq("id",job.lead_id).single());
+  if(latest.email.trim().toLowerCase()!==email||!checked(await db.rpc("prephub_dpa_journey_job",params)))return null;
+  if(!checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id})))
+    return {defer:new Date(Date.now()+60*60000).toISOString(),reason:"DPA journey waiting for the contact cap"};
+  const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
+    headers:{Authorization:"Bearer "+api,"Content-Type":"application/json","Idempotency-Key":"dpa-journey/"+job.id},
+    body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
+      to:[email],subject:message.subject,html:tracking?.html(message.html)||message.html,text:message.text,
+      headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl)})});
+  const receipt=await response.json();
+  if(!response.ok||!receipt.id)throw Error("DPA journey email acceptance unconfirmed ("+response.status+")");
+  checked(await db.from("lead_communications").insert({lead_id:job.lead_id,provider:"resend",channel:"email",
+    direction:"outbound",template_key:"prephub_dpa_journey_"+step,subject:message.subject,status:"sent",
+    provider_message_id:receipt.id,metadata:{journey_step:step,workshop_percent:stage.watched_percent,test:lead.assessment?.test_cohort?.is_test===true}}));
+  await tracking?.bind(receipt.id);
+  return String(receipt.id);
+}
+
 async function leadEmail(job:any) {
+  if(String(job.event_key||"").startsWith("dpa-journey:"))return await sendDpaJourney(job);
   const recovery=String(job.event_key||"").startsWith("access-recovery:");
   const scoreStep=String(job.event_key||"").startsWith("next-step:");
   const emailGate=job.purpose==="consent"||recovery||scoreStep?"prephub_audit_consent_email_allowed":"prephub_audit_allowed_email";
