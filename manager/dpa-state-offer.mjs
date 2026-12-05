@@ -4,32 +4,34 @@ const georgia = new Set("229 404 470 478 678 706 762 770 912 943".split(" "));
 const stateCode = value => stateCodes[String(value ?? "").trim().toLowerCase()] || null;
 const qualifier = "For those who qualify, program rules apply.";
 
-export function resolveDpaOfferState({assessment,zip,phone,state,nurture_state} = {}) {
-  assessment ??= {};
-  const entered = stateCode(assessment.state);
-  const postal = String(zip || assessment.zip || "").trim();
-  const zipState = /^(?:32[0-9]|33[0-9]|34[124679])\d{2}(?:-\d{4})?$/.test(postal) ? "FL"
-    : /^(?:30[0-9]|31[0-9]|398|399)\d{2}(?:-\d{4})?$/.test(postal) ? "GA" : null;
-  if (entered && zipState && entered !== zipState) return null;
-  if (entered || zipState) return entered || zipState;
-  if (assessment.state || /^\d{5}(?:-\d{4})?$/.test(postal)) return null;
+const offers = {
+  FL: { amount:"$35,000", program:"Florida Hometown Heroes" },
+  GA: { amount:"$12,500", program:"Georgia Dream PEN/CHOICE" },
+};
+export const neutralDpaHeadline = "Down payment assistance starts here";
 
-  const source = [assessment.source,assessment.utm_source,assessment.utm_campaign,assessment.campaign,
-    assessment.landing_page,assessment.landing_path].filter(Boolean).join(" ");
-  const fl = /(?:^|[^a-z0-9])(?:fl|florida)(?:[^a-z0-9]|$)/i.test(source);
-  const ga = /(?:^|[^a-z0-9])(?:ga|georgia)(?:[^a-z0-9]|$)/i.test(source);
-  if (fl !== ga) return fl ? "FL" : "GA";
-  const area = String(phone || "").replace(/\D/g,"").match(/^(?:1)?([2-9]\d{2})[2-9]\d{6}$/)?.[1];
+export function resolveDpaOfferState({assessment,zip,phone} = {}) {
+  const selected = stateCode(assessment?.state);
+  if (selected) return selected;
+  const postal = String(zip || assessment?.zip || "").trim();
+  if (/^(?:32[0-9]|33[0-9]|34[124679])\d{2}(?:-\d{4})?$/.test(postal)) return "FL";
+  if (/^(?:30[0-9]|31[0-9]|398|399)\d{2}(?:-\d{4})?$/.test(postal)) return "GA";
+  const area = String(phone || assessment?.phone || "").replace(/\D/g,"").match(/^(?:1)?([2-9]\d{2})[2-9]\d{6}$/)?.[1];
   if (florida.has(area)) return "FL";
   if (georgia.has(area)) return "GA";
-  return !source && !postal && !phone ? stateCode(state || nurture_state) : null;
+  return null;
 }
 
 export function dpaStateOffer(state) {
-  const code = stateCode(state);
-  const amount = {GA:"$12,500",FL:"$35,000"}[code];
-  return amount ? {headline:"Get up to " + amount,amount,qualifier}
-    : {headline:"Assistance Starts Here",qualifier:""};
+  const offer = offers[stateCode(state)];
+  return offer ? {...offer,headline:"Get up to " + offer.amount,qualifier}
+    : {headline:neutralDpaHeadline,qualifier:""};
+}
+
+export function dpaOfferSummary(offer) {
+  return offer.program
+    ? `${offer.headline} toward your down payment / closing costs through ${offer.program}. ${offer.qualifier}`
+    : offer.headline + ".";
 }
 
 export function prephubPlanSms({firstName,score,section,state,url}) {

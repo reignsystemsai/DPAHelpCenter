@@ -395,7 +395,7 @@ async function dispatch(job:any) {
     oneTap.searchParams.set("ref",applicationRef);
     applicationURL=tracking.link(oneTap.href);
   }
-  const {subject,html}=buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:recipient.nurture_state,
+  const {subject,html}=buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:nurtureLeadContext(recipient).state,
     register,address:details.address,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
     ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,applicationURL,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {renderDpaAccessEmail,renderDpaAuditEmail,renderDpaEmail} from '../manager/dpa-email-brand.mjs';
 import {renderDpaReadinessEmail,DPA_READINESS_STAGES} from '../manager/dpa-readiness-templates.mjs';
-import {preparationEmailHtml} from '../manager/prephub-plan-email.mjs';
+import {preparationEmailHtml,preparationEmailText} from '../manager/prephub-plan-email.mjs';
 import {renderNurtureEmail,templates} from '../manager/nurture-templates.mjs';
 import {prephubPlanSms,resolveDpaOfferState} from "../manager/dpa-state-offer.mjs";
 import {renderLivePiece} from '../webinar/prephub-live/templates.mjs';
@@ -65,7 +65,7 @@ test('all nurture templates use the approved webinar wordmark and retain their a
 });
 
 test('intake plan and welcome retain the deployed offer and qualification by state', () => {
-  for (const [state, headline] of [['FL','Get up to $35,000'],['GA','Get up to $12,500'],[null,'Assistance Starts Here']]) {
+  for (const [state, headline] of [['FL','Get up to $35,000'],['GA','Get up to $12,500'],[null,'Down payment assistance starts here']]) {
     const plan = preparationEmailHtml('Alex',75,['taxes'],accessUrl,{...publisher,state});
     const welcome = renderDpaReadinessEmail('ready',{
       ...publisher,state,firstName:"Alex",workshopUrl:accessUrl,applicationUrl:'https://www.dpahelpcenter.com/application/'
@@ -84,6 +84,8 @@ test('intake plan and welcome retain the deployed offer and qualification by sta
     assert.equal(welcome.subject,subject);
     assert.equal(welcome.text.split("\n\n")[0],subject);
     assert.ok(welcome.html.includes(subject));
+    if(state==="FL") assert.match(welcome.html,/Florida Hometown Heroes/);
+    if(state==="GA") assert.match(welcome.html,/Georgia Dream PEN\/CHOICE/);
     assert.deepEqual(welcome.ctas.map(([label])=>label),["Get my assistance","Start my application"]);
     assert.doesNotMatch(welcome.html+welcome.subject+welcome.text,/✅|🎉|🎊|◆|●|Doug Thompson/);
     assert.match(welcome.html,/Douglas Thompson/);
@@ -96,11 +98,37 @@ test('intake plan and welcome retain the deployed offer and qualification by sta
 });
 
 
-test("offer state uses geographic evidence before campaign or phone", () => {
-  assert.equal(resolveDpaOfferState({assessment:{state:"Florida",zip:"32801",source:"GA"},phone:"4045550100"}),"FL");
-  assert.equal(resolveDpaOfferState({assessment:{state:"FL",zip:"30303"}}),null);
-  assert.equal(resolveDpaOfferState({assessment:{zip:"30303",utm_campaign:"FL"}}),"GA");
-  assert.equal(resolveDpaOfferState({assessment:{utm_campaign:"GA"},phone:"3055550100"}),"GA");
-  assert.equal(resolveDpaOfferState({assessment:null,phone:"3055550100"}),"FL");
-  assert.equal(resolveDpaOfferState({assessment:{zip:"10001"},phone:"3055550100"}),null);
+test("intake state wins over ZIP, then ZIP wins over phone", () => {
+  assert.equal(resolveDpaOfferState({assessment:{state:"Florida",zip:"30303",source:"GA"},phone:"4045550100"}),"FL");
+  assert.equal(resolveDpaOfferState({assessment:{state:"GA",zip:"32801"},phone:"6895550100"}),"GA");
+  assert.equal(resolveDpaOfferState({assessment:{zip:"30303",utm_campaign:"FL"},phone:"6895550100"}),"GA");
+  assert.equal(resolveDpaOfferState({assessment:{utm_campaign:"GA"},phone:"6895550100"}),"FL");
+  assert.equal(resolveDpaOfferState({assessment:null,phone:"4045550100"}),"GA");
+  assert.equal(resolveDpaOfferState({assessment:{zip:"10001",source:"Florida"},phone:"2025550100"}),null);
+});
+
+
+test("each offer-bearing message shows only its resolved state or a neutral offer", () => {
+  for(const state of ["FL","GA",null]){
+    const other = state === "FL" ? /Georgia Dream|Georgia highlight|12,500/i
+      : state === "GA" ? /Florida Hometown Heroes|Florida highlight|35,000|35K/i
+      : /Georgia Dream|Florida Hometown Heroes|Georgia highlight|Florida highlight|35,000|12,500|35K/i;
+    const own = state === "FL" ? /35,000/ : state === "GA" ? /12,500/ : /Down payment assistance starts here/i;
+    const texts = [
+      ...[0,25,50,75,100].flatMap(score=>[
+        preparationEmailHtml("Douglas",score,["taxes"],accessUrl,{...publisher,state}),
+        preparationEmailText("Douglas",score,["taxes"],accessUrl,state),
+      ]),
+      ...["welcome","welcome-back","dpa-welcome","ready","manychat-welcome"].map(key=>renderNurtureEmail(key,{
+        ...publisher,first:"Douglas",state,stage:"new",unsubscribe:unsubscribeUrl
+      }).html),
+      renderDpaReadinessEmail("ready",{...publisher,state,firstName:"Douglas",workshopUrl:accessUrl,applicationUrl:accessUrl}).html,
+      prephubPlanSms({firstName:"Douglas",score:50,section:"taxes",state,url:accessUrl}),
+      renderLivePiece("28d",{event:Date.UTC(2026,11,30),state,unsubscribe:unsubscribeUrl}).html,
+    ];
+    for(const text of texts){
+      assert.match(text,own);
+      assert.doesNotMatch(text,other);
+    }
+  }
 });

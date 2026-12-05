@@ -1,4 +1,4 @@
-import {dpaStateOffer,readyJourneySms} from "./dpa-state-offer.mjs";
+import {dpaStateOffer,readyJourneySms,neutralDpaHeadline} from "./dpa-state-offer.mjs";
 import { renderDpaEmail } from "./dpa-email-brand.mjs";
 
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
@@ -53,7 +53,7 @@ function stageCopy(stage, firstName, links, offer) {
       return {
         subject: offer.amount
           ? `${firstName}, you could get up to ${offer.amount} toward your down payment and closing costs`
-          : "Down payment assistance starts here",
+          : neutralDpaHeadline,
         body: "You’ve reached 100% PREPHUB readiness.",
         actions: [workshop, start]
       };
@@ -102,7 +102,7 @@ export function renderDpaReadinessEmail(stage, context = {}) {
   const brand = context.business || "DPA Help Center";
   const followup = stage !== "ready";
   const headline = followup ? offer.headline : "";
-  const qualification = followup ? offer.qualifier : editorialQualification;
+  const qualification = followup ? offer.qualifier : [offer.program, editorialQualification].filter(Boolean).join(". ");
   const html = renderDpaEmail({
     title:headline||subject,preheader,eyebrow:followup?"PREPHUB":"DPA READINESS",business:brand,address:context.address,
     unsubscribeUrl:links.unsubscribe,nmls:context.nmls,

@@ -57,7 +57,7 @@ async function sendMail(job: Mail) {
     if (job.event_at) {
       const event = Date.parse(job.event_at);
       const invite = await monthlyInvite(lead.id,event,serviceKey);
-      rendered=renderLivePiece("28d",{event,first:lead.first_name,state:lead.nurture_state,photo:MONTHLY_PHOTO,
+      rendered=renderLivePiece("28d",{event,first:lead.first_name,state:nurtureLeadContext(lead).state,photo:MONTHLY_PHOTO,
         register:site+"/webinar/prephub-live/#invite="+encodeURIComponent(invite),address:publisher.mailing_address,unsubscribe:unsubscribe.href});
     } else {
       const login=await prephubEntry(db,lead.id);

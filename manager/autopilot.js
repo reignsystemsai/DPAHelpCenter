@@ -67,8 +67,8 @@ async function data(query) {
 }
 
 const previewProfiles = {
-  FL:{first_name:"Alex",nurture_state:"FL",current_readiness_score:42,next_section:"credit"},
-  GA:{first_name:"Jordan",nurture_state:"GA",current_readiness_score:86,next_section:"savings"},
+  FL:{first_name:"Alex",nurture_state:"FL",assessment:{state:"FL"},current_readiness_score:42,next_section:"credit"},
+  GA:{first_name:"Jordan",nurture_state:"GA",assessment:{state:"GA"},current_readiness_score:86,next_section:"savings"},
   neutral:{first_name:"Sam",nurture_state:null,current_readiness_score:63,next_section:"documents"}
 };
 const stateNames = {FL:"Florida",GA:"Georgia",neutral:"Unknown"};

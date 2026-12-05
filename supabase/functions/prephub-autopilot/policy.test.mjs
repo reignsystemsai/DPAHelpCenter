@@ -69,13 +69,13 @@ test("renders the state amounts, qualification and matching highlights", () => {
   const versions = [
     ["FL", /up to \$35,000 toward your down payment \/ closing costs/, true, false],
     ["GA", /up to \$12,500 toward your down payment \/ closing costs/, false, true],
-    [null, /up to \$35,000 in Florida and up to \$12,500 in Georgia/, true, true]
+    [null, /Down payment assistance starts here/, false, false]
   ];
   for (const [state,amount,florida,georgia] of versions) {
     for (const key of ["welcome","ready"]) {
       const {html}=renderNurtureEmail(key,{...publisher,state});
       assert.match(html,amount);
-      assert.match(html,/for those who qualify, program rules apply\./);
+      if(state) assert.match(html,/for those who qualify, program rules apply\./i);
       assert.equal(html.includes("Florida highlight"),florida);
       assert.equal(html.includes("Georgia highlight"),georgia);
       assert.match(html,/30 N Gould St, Ste R, Sheridan, WY 82801/);
@@ -84,15 +84,15 @@ test("renders the state amounts, qualification and matching highlights", () => {
 });
 
 test("uses current lead fields and the approved pinned Reel targets", () => {
-  const alex={first_name:"Alex",nurture_state:"FL",current_readiness_score:42,next_section:"credit"};
-  const jordan={first_name:"Jordan",nurture_state:"GA",current_readiness_score:86,next_section:"savings"};
+  const alex={first_name:"Alex",assessment:{state:"FL"},current_readiness_score:42,next_section:"credit"};
+  const jordan={first_name:"Jordan",assessment:{state:"GA"},current_readiness_score:86,next_section:"savings"};
   const florida=renderNurtureEmail("engaged",{...publisher,...nurtureLeadContext(alex)});
   const georgia=renderNurtureEmail("engaged",{...publisher,...nurtureLeadContext(jordan)});
   assert.match(florida.html,/Hi Alex,.*score is 42%\. Open Credit/);
   assert.match(georgia.html,/Hi Jordan,.*score is 86%\. Open Savings &amp; Fees/);
   for (const key of ["welcome","welcome-back","dpa-welcome"]) {
     const {html}=renderNurtureEmail(key,{...publisher,...nurtureLeadContext(alex)});
-    assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/Dgbp_4iRogS\/">Watch it here\.<\/a> Comment \$12,500 if you're in Georgia or 35K if you're in Florida\.<br><small>For those who qualify, program rules apply\.<\/small>/);
+    assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/Dgbp_4iRogS\/">Watch it here\.<\/a><br><small>For those who qualify, program rules apply\.<\/small>/);
     assert.doesNotMatch(html,/START HERE|Comment (START|PREPHUB|STARTED)\b/i);
   }
   for (const key of ["completed","almost-ready","webinar-live-7d","day-2"]) {

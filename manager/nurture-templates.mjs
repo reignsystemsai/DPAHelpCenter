@@ -1,4 +1,4 @@
-import {dpaStateOffer} from "./dpa-state-offer.mjs";
+import {dpaStateOffer,dpaOfferSummary,resolveDpaOfferState} from "./dpa-state-offer.mjs";
 import { renderDpaEmail, dpaEmailButton } from "./dpa-email-brand.mjs";
 export const INSTAGRAM = "https://www.instagram.com/douglasrthompson/";
 const highlight = id => "https://www.instagram.com/stories/highlights/" + id + "/";
@@ -15,20 +15,14 @@ export function brandPrepHub(value) {
     match => /^https?:/i.test(match) ? match : "PREPHUB");
 }
 export const REEL_01_URL = "https://www.instagram.com/reel/Dgbp_4iRogS/";
-export const REEL_01_LABEL = "01 · Watch this: GA $12,500 / FL $35,000";
+export const REEL_01_LABEL = "01 · Learn about down payment assistance";
 const reel01Intro = "Haven’t watched my first video yet?";
-const reel01Comment = "Comment $12,500 if you're in Georgia or 35K if you're in Florida.";
 const reel01Disclosure = "For those who qualify, program rules apply.";
-export const reel01EmailHtml = `<p>${reel01Intro} <a href="${REEL_01_URL}">Watch it here.</a> ${reel01Comment}<br><small>${reel01Disclosure}</small></p>`;
-export const reel01EmailText = `${reel01Intro} Watch it here: ${REEL_01_URL}\n${reel01Comment}\n${reel01Disclosure}`;
+export const reel01EmailHtml = `<p>${reel01Intro} <a href="${REEL_01_URL}">Watch it here.</a><br><small>${reel01Disclosure}</small></p>`;
+export const reel01EmailText = `${reel01Intro} Watch it here: ${REEL_01_URL}\n${reel01Disclosure}`;
 const documentList = "photo ID, last 30 days of pay stubs, last 2 years of W-2s, last 2 years of tax returns, and last 2 months of bank statements";
 const PREPHUB_REEL = "https://www.instagram.com/reel/DgbuMNQxFR2/";
 const DPA_REEL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
-const ASSISTANCE = {
-  FL: "up to $35,000 toward your down payment / closing costs",
-  GA: "up to $12,500 toward your down payment / closing costs",
-  neutral: "up to $35,000 in Florida and up to $12,500 in Georgia"
-};
 const SECTION_NAMES = new Map([
   ["credit","Credit"],["dti","Income & Debts"],["job","Work History"],["taxes","Taxes"],
   ["documents","My Documents"],["savings","Savings & Fees"]
@@ -36,15 +30,15 @@ const SECTION_NAMES = new Map([
 
 export function nurtureLeadContext(lead) {
   return {
-    first:lead.first_name?.trim(), state:lead.nurture_state,
+    first:lead.first_name?.trim(), state:resolveDpaOfferState(lead),
     score:lead.current_readiness_score,
     section:SECTION_NAMES.get(lead.next_section)||"your next section"
   };
 }
 
 const TRUST = highlight("18022468886254249");
-const BUYER_WIN_22K = ["How one first-time buyer received $22,000 for down payment / closing costs", "https://www.instagram.com/reel/DCguL8lxQ-a/"];
-const BUYER_WIN_40K = ["How one buyer received $40,000 in assistance on a $500,000 home", "https://www.instagram.com/reel/DBkxbygODR2/"];
+const BUYER_WIN_22K = ["How one first-time buyer received down payment assistance", "https://www.instagram.com/reel/DCguL8lxQ-a/"];
+const BUYER_WIN_40K = ["How one buyer used down payment assistance", "https://www.instagram.com/reel/DBkxbygODR2/"];
 const BUYER_STORIES = ["Watch stories from first-time buyers", TESTIMONIES];
 const testimonials = {
   "day-14": BUYER_WIN_22K,
@@ -71,7 +65,7 @@ export const templates = {
   "webinar-live-7d": ["I’m going live next week", "Join my monthly live PREPHUB webinar.", "I’ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
   "webinar-live-1d": ["See you tomorrow in the PREPHUB live room", "Bring your questions to my live webinar.", "Our monthly live PREPHUB webinar is tomorrow, {{webinarDate}}. I’ll answer questions and help you plan your next step."],
   "webinar-live-1h": ["I’m going live in one hour", "Open the PREPHUB live room to join me.", "I go live at {{webinarDate}}. Come as you are, bring a question, and I’ll help you work through the next step."],
-  "dpa-welcome": ["Welcome to the DPA Help Center", "See what comes next with DPA and watch my video about Florida and Georgia assistance.", "I’m Douglas Thompson. You’re ready for the next step with the DPA Help Center. Use the button below when you’re ready to open your application."],
+  "dpa-welcome": ["Welcome to the DPA Help Center", "See what comes next with DPA and watch my video about down payment assistance.", "I’m Douglas Thompson. You’re ready for the next step with the DPA Help Center. Use the button below when you’re ready to open your application."],
   ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you’re ready, sign in to start or resume your application. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
   application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you’re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
@@ -98,15 +92,16 @@ export function renderNurtureEmail(key, context, override = {}) {
   if (!defaults) throw Error("Unknown nurture template");
   const fill = value => brandPrepHub(value.replace(/{{(first|score|section|webinarDate)}}/g,(_,token)=>String(context[token] ?? "")));
   const state = context.state === "FL" || context.state === "GA" ? context.state : "neutral";
-  const assistance = ["welcome","dpa-welcome","ready","manychat-welcome"].includes(key) ? `Available assistance: ${ASSISTANCE[state]}, for those who qualify, program rules apply.` : "";
+  const offer = dpaStateOffer(state);
+  const assistance = ["welcome","welcome-back","dpa-welcome","ready","manychat-welcome"].includes(key) ? dpaOfferSummary(offer) : "";
   const subject = fill(override.subject || defaults[0]);
   const preheader = fill(override.preheader || defaults[1]);
   const body = fill(override.body || defaults[2]);
   const action = (label,url) => httpsUrl(url) ? `<a href="${esc(httpsUrl(url))}">${esc(label)}</a>` : "";
   const stageLinks = [];
   if (["new","engaged"].includes(context.stage)) stageLinks.push(action("Watch the PREPHUB highlight", PREPHUB));
-  if (state !== "GA") stageLinks.push(action("Florida highlight",FL));
-  if (state !== "FL") stageLinks.push(action("Georgia highlight",GA));
+  if (state === "FL") stageLinks.push(action("Florida highlight",FL));
+  if (state === "GA") stageLinks.push(action("Georgia highlight",GA));
   if (key === "welcome") stageLinks.push(action("Scam v. Real highlight",TRUST));
   if (key === "ready") stageLinks.push(action("Read buyer stories",TESTIMONIES));
   const linksReel01 = ["welcome","welcome-back","dpa-welcome","manychat-welcome"].includes(key);
@@ -118,7 +113,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
   const reminder = key.startsWith("webinar-live-");
   const main = key === "dpa-welcome" || httpsUrl(context.video);
-  const offer = key === "dpa-welcome" ? dpaStateOffer(context.state) : null;
+
   const comment = dpa
     ? `<p>Started your application? ${action("Comment STARTED on this video",reel[1])}. My team will see it, welcome you into the community, and make sure you've got what you need for your next step.</p>`
     : `<p>Working on your plan? ${action("Comment PREPHUB on this video",reel[1])} so we know you're in. You'll also get an invite to our monthly live PREPHUB webinar, where I go live, answer your questions, and help you along your journey to your first home and down payment assistance.</p>`;
@@ -128,8 +123,8 @@ export function renderNurtureEmail(key, context, override = {}) {
     bodyHtml:`
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
-    ${main ? `<div>${dpaEmailButton(offer?.headline || (reminder ? "Join the PREPHUB live room" : "Watch the video"),
-      key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}${offer?.qualifier ? `<p style="font-size:12px">${offer.qualifier}</p>` : ""}</div>` : ""}
+    ${main ? `<div>${dpaEmailButton(key === "dpa-welcome" ? offer.headline : (reminder ? "Join the PREPHUB live room" : "Watch the video"),
+      key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}</div>` : ""}
     ${socialProof}
     ${linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}
     <p>${dpa || key==="manychat-welcome"
