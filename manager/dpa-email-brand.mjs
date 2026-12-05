@@ -19,7 +19,7 @@ export function dpaEmailButton(label, destination, { secondary = false } = {}) {
 }
 
 export function renderDpaEmail({ title, preheader = "", eyebrow = "PREPHUB", bodyHtml = "",
-  actions = [], business = "DPA Help Center", address, nmls = "1577487", unsubscribeUrl } = {}) {
+  actions = [], closing = "", business = "DPA Help Center", address, nmls = "1577487", unsubscribeUrl } = {}) {
   const unsubscribe = safeLink(unsubscribeUrl);
   if (!address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
   const buttons = actions.map(({ label, url }, i) => dpaEmailButton(label, url, { secondary: i > 0 })).join("");
@@ -36,6 +36,7 @@ export function renderDpaEmail({ title, preheader = "", eyebrow = "PREPHUB", bod
         <div style="padding:24px 40px 36px;font-size:16px;line-height:1.6">
           ${bodyHtml}
           ${buttons ? `<div style="margin-top:20px">${buttons}</div>` : ""}
+          ${closing ? `<p style="margin:16px 0 0">${escapeDpaEmail(closing)}<br>${escapeDpaEmail(business)}</p>` : ""}
         </div>
       </div>
       <div style="padding:20px 40px 0;font-size:11px;line-height:1.6;color:#5B6A8E;text-align:center">
@@ -82,7 +83,7 @@ export function renderDpaAuditEmail(kind,{ firstName, subject, message, contactU
     ...publisher,title:subject,eyebrow:consent ? "CALL PREFERENCE" : "YOUR NEXT STEP",
     bodyHtml: `<p>Hi ${escapeDpaEmail(firstName || "there")},</p>` + (consent
       ? "<p>Would you like Daisy, my AI assistant, to call you about your PREPHUB plan? Use the link below to review the disclosure and confirm YES if you want a call. It’s optional.</p>"
-      : dpaEmailParagraphs(message)) + "<p>Doug</p>",
+      : dpaEmailParagraphs(message)) + "<p>Douglas Thompson</p>",
     actions: consent ? [{label:"Review and confirm my call preference",url:contactUrl}]
       : [{label:"Open PREPHUB",url:preparationUrl},{label:"Open your application",url:applicationUrl}]
   });

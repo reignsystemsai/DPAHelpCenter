@@ -13,6 +13,8 @@ on:
       - manager/dpa-readiness-templates.mjs
       - manager/nurture-templates.mjs
       - manager/prephub-plan-email.mjs
+      - webinar/prephub-live/approved-copy.mjs
+      - webinar/prephub-live/templates.mjs
       - scripts/deploy-supabase.mjs
       - scripts/prephub-release-cohort.mjs
       - .github/workflows/supabase-production.yml
