@@ -89,7 +89,7 @@ async function config() {return check(await db.from("prephub_autopilot_settings"
 async function updatePlan(row: any, settings: any, now: number) {
   const [state, old, calls, watched, activeEmailEligible] = await Promise.all([
     db.from("prephub_autopilot_leads").select("*").eq("lead_id",row.id).maybeSingle(),
-    db.from("prephub_autopilot_jobs").select("step_key,channel,status,updated_at").eq("lead_id",row.id),
+    db.from("prephub_autopilot_jobs").select("step_key,channel,status,updated_at,due_at").eq("lead_id",row.id),
     db.from("daisy_crm_actions").select("created_at,executed_at,result,status").eq("lead_id",row.id).eq("kind","call")
       .in("status",["executing","submitted","completed","needs_review"]).order("created_at",{ascending:false}),
     db.from("prephub_autopilot_video_links").select("slot").eq("lead_id",row.id).not("half_at","is",null),
@@ -105,13 +105,22 @@ async function updatePlan(row: any, settings: any, now: number) {
     !lead.voiceAllowed&&!smsConsent(row);
   const work=lead.archived?[]:plan(lead,now,{scheduleNextEmail});
   const planned=work.filter(j=>j.channel==="task"||j.channel==="call"&&lead.voiceAllowed&&!lead.stopReason||
-    j.channel==="email"&&emailAllowed(row,j.key,activeEmailEligible===true)&&!row.email_paused||j.channel==="sms"&&smsConsent(row));
-  const next=planned.find(job=>!old.some(t=>t.step_key===job.key&&["sent","submitted","canceled","needs_review"].includes(t.status)));
+    j.channel==="email"&&emailAllowed(row,j.key,activeEmailEligible===true)&&!row.email_paused||
+    j.channel==="sms"&&j.key!=="welcome-sms"&&smsConsent(row));
+  const isPending=(job:typeof planned[number])=>!old.some(t=>t.step_key===job.key&&["sent","submitted","canceled","needs_review","blocked"].includes(t.status));
+  const next=planned.find(isPending);
+  const reviewKey="review-next-step-"+iso(now).slice(0,10);
+  const existingReview=old.find(t=>t.step_key===reviewKey);
+  const review=!lead.archived&&!next
+    ? {key:reviewKey,channel:"task",video:null,due:existingReview?.due_at||iso(now+30*60000),callNote:null}
+    : null;
+  if(review&&!existingReview)planned.push(review);
+  const timedNext=next||(review&&isPending(review)?review:null);
   check(await db.from("prephub_autopilot_leads").upsert({
     lead_id:row.id,stage:lead.stage,stop_reason:lead.stopReason||null,last_prephub_activity_at:lead.lastActivity||null,
     last_call_at:latestCall?.executed_at||latestCall?.created_at||null,last_call_outcome:latestCall?.result?.outcome||latestCall?.result?.call_status||null,
     call_attempts_total:calls.length,call_attempts_14d:calls.filter(c=>Date.parse(c.executed_at||c.created_at)>=now-14*86400000).length,
-    next_action_at:next?.due||null,next_action_type:next?.channel==="task"?null:next?.channel==="sms"?"text":next?.channel||null,
+    next_action_at:timedNext?.due||null,next_action_type:timedNext?.channel==="task"?null:timedNext?.channel==="sms"?"text":timedNext?.channel||null,
     callback_requested_at:row.callback_requested_at,
     videos_watched:[...(row.watched_at?["intro"]:[]),...watched.map(x=>x.slot)]
   },{onConflict:"lead_id"}));
@@ -329,7 +338,7 @@ async function dispatch(job:any) {
     return;
   }
   if(job.channel==="task") {
-    await finish(job,"blocked","Doug credit repair follow-up");
+    await finish(job,"blocked",job.step_key.startsWith("review-next-step-")?"Internal review of stage and contact eligibility":"Doug credit repair follow-up");
     return;
   }
   if(job.channel==="call") {

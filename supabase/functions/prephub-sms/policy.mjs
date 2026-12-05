@@ -3,7 +3,7 @@ export const TEST_PHONE = "+16892828783";
 export const SMS_SENDER_PHONE = "+16892681400";
 
 export function outboundSmsRecipient(phone) {
-  return typeof phone === "string" && /^\+1[2-9]\d{9}$/.test(phone) && phone !== SMS_SENDER_PHONE;
+  return typeof phone === "string" && /^\+1[2-9]\d{2}[2-9]\d{6}$/.test(phone) && phone !== SMS_SENDER_PHONE;
 }
 export const HELP_TEXT = "DPA Help Center: For help, call 1-833-302-8953. Reply STOP to opt out.";
 export const STOP_TEXT = "DPA Help Center: You’re opted out of texts. Reply START to opt back in. Reply STOP to opt out.";

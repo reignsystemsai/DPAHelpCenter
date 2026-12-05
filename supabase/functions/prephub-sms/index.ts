@@ -40,7 +40,7 @@ async function planIntakeBody(details:any){
 
 async function ownerIntakeBody(details:any) {
   if(details.score===100)return await makeJourneySms(db,{...details,step:"ready"});
-  if(details.score!==75)throw Error("Unexpected owner cohort readiness score");
+  if(!Number.isInteger(details.score)||details.score<0||details.score>=100)throw Error("Invalid owner readiness score");
   return await planIntakeBody(details);
 }
 
@@ -81,12 +81,12 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
   }
   try {
     const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
-      To:destination,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
+      To:destination,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
     });
     sid=receipt.ok&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid)?receipt.data.sid:null;
-    const correctRecipient=receipt.data.to===destination;
+    const correctRecipient=receipt.data.to===destination&&receipt.data.from===SMS_SENDER_PHONE;
     state=sid?(correctRecipient?"sent":"uncertain"):"failed";
-    detail=sid?(correctRecipient?null:"Twilio returned an unexpected destination"):String(receipt.data.code||receipt.status);
+    detail=sid?(correctRecipient?null:"Twilio returned an unexpected source or destination"):String(receipt.data.code||receipt.status);
     if(receipt.data.code===21610)await rpc("prephub_sms_inbound",{p_phone:job.phone,p_sid:"provider-stop-"+job.id,p_kind:"STOP",p_text:"Provider reported blocked messaging.",p_auto:true});
   } catch { state="uncertain";detail="Twilio acceptance could not be confirmed"; }
   await rpc("prephub_sms_complete",{p_id:job.id,p_status:state,p_sid:sid,p_detail:detail||body});
@@ -181,6 +181,9 @@ Deno.serve(async req=>{
       return json(await send(job,service,account));
     }
     if(action!=="work")return json({error:"Unknown action"},404);
+    for(const job of await rpc("prephub_claim_requested_owner_welcome")){
+      await send(job,service,account);
+    }
     for(const job of await rpc("prephub_claim_owner_cohort_intake_sms")){
       const params={p_job:job.id};
       try{
