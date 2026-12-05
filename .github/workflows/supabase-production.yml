@@ -33,6 +33,8 @@ jobs:
           node-version: '24'
       - name: Check consent, contact restrictions, and worklist authorization
         run: node --test tests/sms-consent.mjs test/prephub-flow.test.mjs supabase/tests/worklist-call.test.mjs
+      - name: Test Daisy Lab synthetic simulation
+        run: node --test supabase/functions/daisy-practice/lab-simulation.test.mjs
       - name: Check the deployment runner
         run: node --check scripts/deploy-supabase.mjs
       - name: Rehearse cohort rollback in isolation

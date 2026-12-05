@@ -152,6 +152,9 @@
     }catch(error){status.textContent=error.message;}
   }
   window.DaisyTextPractice={open};
+  const lab=document.createElement('script');
+  lab.src='/manager/daisy-lab.js?v=20261205';
+  document.body.append(lab);
   let linked=false;
   function deepLink(){
     if(!linked&&location.hash==='#daisy-practice'&&typeof managerSession!=='undefined'&&managerSession){
