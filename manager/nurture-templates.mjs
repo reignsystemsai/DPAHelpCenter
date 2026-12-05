@@ -118,7 +118,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
   const reminder = key.startsWith("webinar-live-");
   const main = key === "dpa-welcome" || httpsUrl(context.video);
-  const offer = context.intakeOffer ? dpaStateOffer(context.state) : null;
+  const offer = key === "dpa-welcome" ? dpaStateOffer(context.state) : null;
   const comment = dpa
     ? `<p>Started your application? ${action("Comment STARTED on this video",reel[1])}. My team will see it, welcome you into the community, and make sure you've got what you need for your next step.</p>`
     : `<p>Working on your plan? ${action("Comment PREPHUB on this video",reel[1])} so we know you're in. You'll also get an invite to our monthly live PREPHUB webinar, where I go live, answer your questions, and help you along your journey to your first home and down payment assistance.</p>`;
@@ -128,7 +128,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     bodyHtml:`
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
-    ${main ? `<div>${dpaEmailButton(offer?.headline || (key === "dpa-welcome" ?  "Watch the First-Time Homebuyer Webinar" : reminder ? "Join the PREPHUB live room" : "Watch the video"),
+    ${main ? `<div>${dpaEmailButton(offer?.headline || (reminder ? "Join the PREPHUB live room" : "Watch the video"),
       key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}${offer?.qualifier ? `<p style="font-size:12px">${offer.qualifier}</p>` : ""}</div>` : ""}
     ${socialProof}
     ${linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}

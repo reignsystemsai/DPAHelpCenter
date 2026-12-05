@@ -1,3 +1,4 @@
+import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {deliveryWindow,localZone} from "../prephub-sms/policy.mjs";
@@ -92,7 +93,7 @@ async function sendDpaJourney(job:any) {
   }
   const publisher=await dpaEmailPublisher(db,email);
   const tracking=await emailActivity(db,job.lead_id).catch(()=>null);
-  const message=await makeJourneyEmail(db,stage,{...publisher,state:lead.nurture_state},tracking);
+  const message=await makeJourneyEmail(db,stage,{...publisher,state:resolveDpaOfferState(lead)??undefined},tracking);
   const api=Deno.env.get("RESEND_API_KEY");
   if(!api)throw Error("Email provider unavailable");
   const latest=checked(await db.from("prephub_autopilot_snapshot").select("email").eq("id",job.lead_id).single());
