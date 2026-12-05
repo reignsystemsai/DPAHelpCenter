@@ -14,7 +14,7 @@ function cors(_origin: string | null) {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "POST, PUT, OPTIONS",
   };
 }
 
@@ -390,7 +390,7 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  if (req.method !== "POST" && req.method !== "PUT") return json({ error: "Method not allowed" }, 405, origin);
   try {
     const payload = await req.json();
     const supabase = createClient(
@@ -399,7 +399,7 @@ Deno.serve(async (req: Request) => {
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
 
-    if (payload.action === "send_login" || payload.action === "send_application_login") {
+    if (req.method === "POST" && (payload.action === "send_login" || payload.action === "send_application_login")) {
       const applicationLogin = payload.action === "send_application_login";
       const callerWelcome = !applicationLogin && payload.template === "welcome";
       let callerLead: any = null;
@@ -514,6 +514,54 @@ Deno.serve(async (req: Request) => {
     if (!/^DPA-[A-Za-z0-9-]+$/.test(leadId)) return json({ error: "Invalid lead ID" }, 400, origin);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Valid email required" }, 400, origin);
     if (!firstName || !lastName || phone.length < 10) return json({ error: "Complete contact information required" }, 400, origin);
+    // PUT identifies contact-only intake. Older deployments reject it instead
+    // of sending first-time-buyer results while the release rolls out.
+    if (req.method === "PUT") {
+      const state = clean(payload.state, 2);
+      const city = clean(payload.city, 120);
+      const zip = clean(payload.zip, 20);
+      if (!leadId.startsWith("DPA-REPEAT-") || payload.first_home !== "no" ||
+          !["FL", "GA"].includes(state) || city.length < 2 || !/^\d{5}$/.test(zip)) {
+        return json({ error: "Complete repeat-buyer location details required" }, 400, origin);
+      }
+
+      const route = "repeat_buyer_review";
+      const { data: saved, error } = await supabase.from("prephub_leads").upsert({
+        lead_id: leadId,
+        email,
+        first_name: firstName,
+        last_name: lastName,
+        phone,
+        city,
+        zip,
+        route,
+        assessment: {
+          first_home: "no",
+          first_time_buyer: "no",
+          submit_type: "repeat_buyer_capture",
+          source: "DPA Help Center Desktop Funnel",
+          state,
+          city,
+          zip,
+          utm_source: clean(payload.utm_source, 150),
+          utm_campaign: clean(payload.utm_campaign, 150),
+          utm_medium: clean(payload.utm_medium, 150),
+          utm_content: clean(payload.utm_content, 150),
+          utm_term: clean(payload.utm_term, 150),
+          landing_path: clean(payload.landing_path, 160),
+          voice_consent: intakeConsent(payload.voice_consent, phone, new Date().toISOString()),
+          sms_consent: normalizeSmsConsent(payload.sms_consent, phone),
+          marketing_email_consent: payload.marketing_email_consent,
+        },
+      }, { onConflict: "lead_id", defaultToNull: false })
+        .select("lead_id,route,first_time_buyer:assessment->>first_time_buyer")
+        .single();
+
+      if (error) throw error;
+      return json({ ok: true, ...saved }, 200, origin);
+    }
+
+    if (leadId.startsWith("DPA-REPEAT-")) return json({ error: "Invalid qualification lead ID" }, 400, origin);
     const cohortInput=payload.test_cohort;
     const reservedCohortId=leadId.startsWith("DPA-COHORT-");
     let cohort:any=null;

@@ -813,6 +813,8 @@ app.innerHTML=`
 <input type="hidden" id="leadIdField" name="lead_id">
 <input type="hidden" id="leadPayloadField" name="lead_payload">
 <div id="screenTwo" class="dpa-step-screen">
+<div id="buyerContactForm">
+<div id="homePriceEstimate">
 <div class="dpa-question-kicker">Home Price Slider</div>
 <div class="dpa-slider-title">How Much Are the Homes You Like?</div>
 <div class="dpa-slider-sub">Move the home price slider to see how much 5% DPA may be able to help you.</div>
@@ -831,6 +833,7 @@ app.innerHTML=`
 <div class="dpa-benefit"><span>&#10003;</span> Programs vary by lender and county</div>
 </div>
 
+</div>
 <div class="dpa-question-kicker">DPA Help Center</div>
 <div class="dpa-question">Your contact information</div>
 <div class="dpa-fields">
@@ -853,6 +856,13 @@ app.innerHTML=`
 <label for="marketingEmailOptIn">Email me PREPHUB tips, webinar invitations, and reminders from DPA Help Center. I can unsubscribe at any time.</label>
 </div>
 <button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>YES, I WANT HELP</button>
+<p id="repeatBuyerError" role="alert" hidden></p>
+</div>
+<div id="repeatBuyerConfirmation" hidden>
+<h2 id="repeatBuyerTitle" class="dpa-route-title" tabindex="-1">Your details are saved.</h2>
+<p class="dpa-route-copy">The DPA Help Center team can review homebuying options for your location. Contact us if you’d like to discuss your next step.</p>
+<a class="dpa-agent-btn" href="${AGENT_PHONE_URL}">CALL 1-833-302-8953</a>
+</div>
 </div>
 
 <div id="screenThree" class="dpa-step-screen">
@@ -1035,6 +1045,8 @@ app.innerHTML=`
 function initMain(){
 let qIndex=0;
 let leadSubmitted=false;
+let repeatBuyerSaving=false;
+let repeatBuyerSaved=false;
 let qualificationSubmitted=false;
 let currentStep=1;
 const programEl=document.getElementById("desktopProgramNumber");
@@ -1249,13 +1261,15 @@ document.getElementById("leadPayloadField").value=JSON.stringify(makePayload());
 async function sendPrepHubIntake(t){
 leadData.submit_type=t;
 const p=makePayload();
+const repeatBuyer=t==="repeat_buyer_capture";
+if(repeatBuyer)p.lead_id=p.lead_id.replace(/^DPA-/,"DPA-REPEAT-");
 document.getElementById("leadPayloadField").value=JSON.stringify(p);
 
 const controller=new AbortController();
 const timeout=setTimeout(()=>controller.abort(),20000);
 try{
 const response=await fetch(PREPHUB_INTAKE_URL,{
-method:"POST",
+method:repeatBuyer?"PUT":"POST",
 headers:{
 "Content-Type":"application/json",
 "apikey":SUPABASE_PUBLISHABLE_KEY,
@@ -1268,6 +1282,12 @@ keepalive:true
 
 const result=await response.json().catch(()=>({}));
 if(!response.ok)throw new Error(result.error||"PREPHUB could not save your plan.");
+if(repeatBuyer){
+if(result.route!=="repeat_buyer_review"||result.first_time_buyer!=="no"||result.lead_id!==p.lead_id){
+throw new Error("We couldn’t confirm your details were saved. Please try again.");
+}
+return result;
+}
 if(result.lead_id)leadData.lead_id=result.lead_id;
 try{
 localStorage.setItem("dpa_prephub_require_email","1");
@@ -1292,6 +1312,11 @@ else window.top.location.href=APPLICATION_URL;
 const buyerStates={FL:"Florida",GA:"Georgia"};
 
 function dpaResetStateChoice(){
+if(repeatBuyerSaved){
+  repeatBuyerSaved=false;
+  leadData.lead_id=getStableLeadId();
+  document.getElementById("leadIdField").value=leadData.lead_id;
+}
 leadData.state="";
 leadData.first_home="";
 document.getElementById("buyerStateBtns").style.display="grid";
@@ -1322,6 +1347,7 @@ updateHiddenPayload();
 
 function dpaSetFirstHome(answer){
 leadData.first_home=answer;
+if(answer==="no")document.getElementById("gaEntryProgram").classList.remove("show");
 leadData.submission_stage=answer==="yes"?"First Home Yes":"First Home No";
 document.getElementById("firstHomeBtns").style.display="none";
 document.querySelector("#screenOne .dpa-question-kicker").textContent="YOUR LOCATION";
@@ -1387,7 +1413,15 @@ gaStage.classList.toggle("active",step>1);
 if(step>1)setTimeout(function(){gaStage.scrollIntoView({behavior:"smooth",block:"start"});},40);
 }
 
-if(step===2)setTimeout(()=>dpaValidateLead(),80);
+if(step===2){
+const repeatBuyer=leadData.first_home==="no";
+document.getElementById("homePriceEstimate").hidden=repeatBuyer;
+document.getElementById("buyerContactForm").hidden=repeatBuyer&&repeatBuyerSaved;
+document.getElementById("repeatBuyerConfirmation").hidden=!repeatBuyer||!repeatBuyerSaved;
+document.getElementById("repeatBuyerError").hidden=true;
+document.getElementById("stepText").textContent=repeatBuyer?"STEP 2 OF 2":"STEP 2 OF 4";
+dpaValidateLead();
+}
 
 if(step===3&&!qualificationSubmitted){
 qIndex=0;
@@ -1435,19 +1469,44 @@ const ph=leadData.phone.replace(/\D/g,"").length>=10;
 const ready=!!(leadData.first_name&&leadData.last_name&&e&&ph);
 const btn=document.getElementById("leadNextBtn");
 
-btn.disabled=!ready;
-btn.classList.toggle("ready",ready);
+btn.disabled=!ready||repeatBuyerSaving;
+btn.classList.toggle("ready",!btn.disabled);
 
 updateHiddenPayload();
 };
 
+async function dpaSubmitRepeatBuyer(){
+if(repeatBuyerSaving||repeatBuyerSaved)return;
+const btn=document.getElementById("leadNextBtn");
+const errorMessage=document.getElementById("repeatBuyerError");
+repeatBuyerSaving=true;
+btn.disabled=true;
+btn.textContent="SAVING...";
+errorMessage.hidden=true;
+try{
+  await sendPrepHubIntake("repeat_buyer_capture");
+  repeatBuyerSaved=true;
+  document.getElementById("buyerContactForm").hidden=true;
+  document.getElementById("repeatBuyerConfirmation").hidden=false;
+  document.getElementById("repeatBuyerTitle").focus();
+}catch{
+  errorMessage.textContent="We couldn’t save your details. Please try again.";
+  errorMessage.hidden=false;
+}finally{
+  repeatBuyerSaving=false;
+  btn.textContent="YES, I WANT HELP";
+  dpaValidateLead();
+}
+}
+
 window.dpaSaveLeadAndContinue=function(){
+dpaValidateLead();
+if(document.getElementById("leadNextBtn").disabled)return;
+if(leadData.first_home==="no")return dpaSubmitRepeatBuyer();
 if(leadSubmitted){
 dpaGoToStep(3);
 return;
 }
-
-dpaValidateLead();
 
 leadData.submission_stage="Lead Info Captured - Not Submitted Yet";
 leadSubmitted=true;
