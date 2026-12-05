@@ -108,15 +108,26 @@ Deno.serve(async req=>{
         const saved=take(await client.from("daisy_call_scripts").select("*").eq("id",body.script_id).eq("direction","outbound")
           .is("archived_at",null).is("deleted_at",null).maybeSingle());
         if(!saved)return json({error:"That outbound script is unavailable."},400);
-        const [script,settings,nextTask]=await Promise.all([
+        const [script,settings,nextTask,operation,application]=await Promise.all([
           prepareScriptSequence(client,saved,lead),readCallerSettings(client),
           lead.id?client.from("preparation_tasks").select("task_key").eq("lead_id",lead.id).eq("completed",false)
             .order("position").limit(1).maybeSingle():Promise.resolve({data:null,error:null}),
+          lead.id?client.from("lead_operations").select("app_started,department_status").eq("lead_id",lead.id)
+            .maybeSingle():Promise.resolve({data:null,error:null}),
+          lead.id?client.from("prephub_applications").select("lead_id").eq("lead_id",lead.id)
+            .maybeSingle():Promise.resolve({data:null,error:null}),
         ]);
+        const savedOperation=take(operation);
+        const savedApplication=take(application);
+        const fakeSection=["credit","dti","job","taxes","documents","savings"].includes(body.fake_section)?body.fake_section:null;
+        const fakeStage=["started","connected"].includes(body.fake_stage)?body.fake_stage:"";
         // Synthetic recipient context only. No phone, email, CRM records, or production action ID.
         payload={lead_id:"DPA-TEXT-TEST",first_name:text(lead.first_name,40)||name,state:lead.nurture_state||state,test_only:true,
           script:script.content,script_sources:script.sources,
-          prephub_snapshot:{logged_in:lead.id?!!lead.claimed_at:null,current_score:lead.current_readiness_score,next_section:take(nextTask)?.task_key||null},preparation_areas:script.areas,preparation_sections:script.sections||[],
+          prephub_snapshot:{logged_in:lead.id?!!lead.claimed_at:null,current_score:lead.current_readiness_score,next_section:lead.id ? take(nextTask)?.task_key||null : fakeSection,
+            email_allowed:true,sms_allowed:true,
+            application_started:lead.id ? savedOperation?.app_started===true||!!savedApplication : !!fakeStage,
+            doug_connected:lead.id ? !!savedOperation?.department_status?.prep_fields?.doug_connected_at : fakeStage==="connected" },preparation_areas:script.areas,preparation_sections:script.sections||[],
           preparation_context:{intake:{first_name:text(lead.first_name,40)||name,state:lead.nurture_state||state,
             current_readiness_score:lead.current_readiness_score,focus_areas:lead.focus_areas||[]}},caller_settings:{version:settings.version,settings:settings.settings}};
         label="Outbound · "+payload.first_name+" · #"+saved.script_number+" "+saved.title;

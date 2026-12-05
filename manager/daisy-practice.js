@@ -12,6 +12,8 @@
         <label data-outbound hidden>Test lead <select name="lead_id"><option value="">Use a fake lead</option></select></label>
         <label data-fake hidden>Fake first name <input name="first_name" maxlength="40" value="Avery"></label>
         <label data-fake hidden>Readiness <input name="score" type="number" min="0" max="100" placeholder="0–100" style="width:85px"></label>
+        <label data-fake hidden>Next section <select name="fake_section"><option value="">Unspecified</option><option value="taxes">Taxes</option><option value="credit">Credit</option></select></label>
+        <label data-fake hidden>Application stage <select name="fake_stage"><option value="">Not started</option><option value="started">Started · Doug not connected</option><option value="connected">Started · Doug connected</option></select></label>
         <button class="primary" type="submit">Start test</button>
       </form>
       <div style="display:flex;align-items:center;gap:8px">
