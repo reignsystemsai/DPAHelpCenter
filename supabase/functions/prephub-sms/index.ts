@@ -2,8 +2,8 @@ import {ownerForwardLeadId,suppressOwnerLeadAlert} from "../_shared/prephub-owne
 import {prephubPlanSms,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import {dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
-import {makeJourneySms} from "../_shared/dpa-journey.ts";
-import {makePersonalLeadSms,personalLeadSmsEnabled} from "../_shared/prephub-personal-sms.ts";
+import {makeJourneySms,makeTrackedWelcomeLeadSms} from "../_shared/dpa-journey.ts";
+import {personalLeadSmsEnabled} from "../_shared/prephub-personal-sms.ts";
 import {renderWelcomeBanner} from "../_shared/prephub-welcome-banner.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {renderSmsStep,approvedSmsFormat} from "../../../manager/prephub-sms-plan.mjs";
@@ -80,7 +80,7 @@ async function twilio(account:string,address:string,form?:Record<string,string>|
   return {ok:res.ok,status:res.status,data:await res.json()};
 }
 async function planIntakeBody(details:any){
-  if(personalLeadSmsEnabled())return await makePersonalLeadSms(db,details.lead_id);
+  if(personalLeadSmsEnabled())return await makeTrackedWelcomeLeadSms(db,details.lead_id);
   const url=await prephubEntry(db,details.lead_id);
   const body=prephubPlanSms({firstName:details.first_name,score:details.score,section:details.section,state:resolveDpaOfferState(details),url});
   if(dpaReadinessSmsSegments(body).segments>2)throw Error("PREPHUB plan text exceeds two segments");
@@ -110,7 +110,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string,se
   }
   const personal=personalLeadSmsEnabled()&&/^Hi [^\r\n]{1,25}, it's Douglas Thompson with DPA Help Center\.\n\n/.test(body);
   let outgoing=personal||secondPart?body:/^DPA Help Center:/i.test(body)?body.replace(/^DPA Help Center:/i,"DPA Help Center:"):"DPA Help Center: "+body;
-  if(job.kind!=="owner_forward"&&!job.is_test){
+  if(!personal&&!secondPart&&job.kind!=="owner_forward"&&!job.is_test){
     for(const [path,destination] of [["prephub","prephub"],["application","application"]]){
       const url="https://www.dpahelpcenter.com/"+path+"/";
       if(!outgoing.includes(url))continue;

@@ -1,19 +1,3 @@
-create function public.prephub_record_sms_landing(p_lead uuid,p_event text)
-returns void language sql security definer set search_path='' as $$
-  insert into public.lead_communications
-    (lead_id,channel,direction,provider,provider_message_id,template_key,subject,status,metadata)
-  select p_lead,'system','internal','prephub_web','welcome:'||p_event||':'||p_lead,
-    'prephub_welcome_'||p_event,
-    case p_event when 'video_click' then 'Getting Started video clicked'
-                 when 'application_open' then 'Application opened from welcome text' end,
-    case p_event when 'video_click' then 'clicked' else 'opened' end,
-    jsonb_build_object('source','welcome_text','event',p_event)
-  where p_event in ('video_click','application_open')
-  on conflict(provider,provider_message_id) where provider_message_id is not null do nothing;
-$$;
-revoke all on function public.prephub_record_sms_landing(uuid,text) from public,anon,authenticated;
-grant execute on function public.prephub_record_sms_landing(uuid,text) to service_role;
-
 create function private.prephub_welcome_application_activity()
 returns trigger language plpgsql security definer set search_path='' as $$
 begin

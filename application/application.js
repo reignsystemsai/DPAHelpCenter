@@ -9,7 +9,6 @@
   }
   const client = window.supabase.createClient(apiUrl,publishableKey,{auth:{storageKey:'dpa-prephub-auth-v2'}});
   const params = new URLSearchParams(location.search);
-  const personalSlug = location.pathname.match(/^\/([a-z]{1,24}-[a-z](?:-[1-9]\d{0,5})?)\/?$/)?.[1];
   const coBorrowerToken = params.get('coBorrower');
   const coBorrowerOnly = coBorrowerToken !== null;
   const skippedSteps = new Set(coBorrowerOnly?[2,7]:[]);
@@ -329,7 +328,7 @@
     loginStatus.textContent = 'Requesting your secure link…';
     try {
       const fields = Object.fromEntries(new FormData(event.currentTarget));
-      await request(action,personalSlug ? {...fields,slug:personalSlug} : fields);
+      await request(action,fields);
       loginStatus.textContent = action === 'start_intake'
         ? 'Check your email for a secure link to continue your application. You can use this page to request a new link anytime.'
         : 'If there is an application for this email, check your inbox for a secure resume link.';
@@ -381,20 +380,13 @@
       if (verified.error || !verified.data.session) throw Error('This link could not be opened. Request a new secure link below.');
       session=verified.data.session;
       token=session.access_token;
-      if(!personalSlug){
-        const claimed=await request('redeem_start',{startId:link.get('request')});
-        selectedLead=claimed.leadId;
-      }
+      const claimed=await request('redeem_start',{startId:link.get('request')});
+      selectedLead=claimed.leadId;
     } else {
       const {data} = await client.auth.getSession();
       session=data.session;
     }
     if (!session) {
-      if (personalSlug && !coBorrowerOnly) {
-        el('opening').textContent = 'Enter your email to securely open your next step.';
-        startForm.hidden=true;
-        resume.open=true;
-      }
       if (coBorrowerOnly) {
         startForm.hidden=true;
         resume.hidden=true;
@@ -420,16 +412,6 @@
       return;
     }
     token=session.access_token;
-    if(personalSlug && !coBorrowerOnly){
-      const resolved=await request('resolve_sms_path',{slug:personalSlug});
-      if(resolved.destination==='prephub'){
-        localStorage.setItem('dpa_prephub_lead_id',resolved.leadReference);
-        localStorage.setItem('dpa_prephub_email',session.user.email);
-        location.replace('/prephub/');
-        return;
-      }
-      selectedLead=resolved.leadId;
-    }
     const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
     if (!lender) skippedSteps.add(10);
@@ -446,7 +428,7 @@
   })().catch(error=>{
     el('opening').textContent=error.message==='No application is linked to this account yet.'&&!coBorrowerOnly
       ? 'Start your DPA Help Center application below.' : error.message;
-    if(!coBorrowerOnly){startForm.hidden=!!personalSlug;resume.hidden=false;if(personalSlug)resume.open=true;}
+    if(!coBorrowerOnly){startForm.hidden=false;resume.hidden=false;}
   });
 })();
 

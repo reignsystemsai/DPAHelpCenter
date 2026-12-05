@@ -1,6 +1,5 @@
 import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher} from "../_shared/dpa-email-publisher.ts";
-import {personalSlugPattern} from "../../../manager/prephub-sms-redesign.mjs";
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { applicationKey, encryptApplication, decryptApplication } from './crypto.mjs';
 import { exportMismo } from './mismo.mjs';
@@ -88,41 +87,9 @@ function maskedCopy(payload: any) {
 
 const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-async function personalPathLead(slug: unknown) {
-  if (typeof slug !== "string" || !personalSlugPattern.test(slug)) return null;
-  const result = await db.rpc('prephub_resolve_sms_path',{p_slug:slug});
-  check(result.error);
-  return uuid(result.data) ? result.data : null;
-}
-
-async function ownedVideoLeads(user:any) {
-  const columns='id,first_name,created_at,nurture_track,assessment';
-  const [assigned,verified]=await Promise.all([
-    db.from('prephub_leads').select(columns).eq('user_id',user.id).limit(30),
-    user.email_confirmed_at&&user.email
-      ? db.from('prephub_leads').select(columns).eq('email',user.email.trim().toLowerCase()).is('user_id',null).limit(30)
-      : Promise.resolve({data:[],error:null}),
-  ]);
-  check(assigned.error); check(verified.error);
-  const rows=[...(assigned.data||[]),...(verified.data||[])];
-  if(!rows.length)return rows;
-  const ops=await db.from('lead_operations').select('lead_id,archived_at,deleted_at').in('lead_id',rows.map(row=>row.id));
-  check(ops.error);
-  const removed=new Set((ops.data||[]).filter(row=>row.archived_at||row.deleted_at).map(row=>row.lead_id));
-  return rows.filter(row=>!removed.has(row.id)&&['dpa','prephub'].includes(row.nurture_track));
-}
-
 async function sendApplicationLink(body: Record<string, unknown>, resume: boolean) {
   const email = clean(body.email,254).toLowerCase();
   if (!emailFormat.test(email)) throw new RequestError('Enter a valid email address.',400);
-  const requestedPath = resume ? body.slug : null;
-  if(requestedPath !== null && requestedPath !== undefined) {
-    const leadId = await personalPathLead(requestedPath);
-    if(!leadId)return;
-    const match = await db.from('prephub_leads').select('id').eq('id',leadId).eq('email',email).maybeSingle();
-    check(match.error);
-    if(!match.data)return;
-  }
   let details: Record<string,string> | null = null;
   if (!resume) {
     const firstName = clean(body.firstName,100);
@@ -160,8 +127,6 @@ async function sendApplicationLink(body: Record<string, unknown>, resume: boolea
     const {data,error}=await db.auth.admin.generateLink({type:'magiclink',email});
     if (error || !data.properties?.hashed_token) throw Error('Could not generate an application link');
     const link = new URL('https://www.dpahelpcenter.com/application/');
-    if (typeof requestedPath === 'string') link.pathname = '/' + requestedPath;
-    if (resume && requestedPath == null && body.returnTo === 'video') link.pathname = '/video/';
     link.hash = new URLSearchParams({application_token:data.properties.hashed_token,request:pending.data.id}).toString();
     const publisher = await dpaEmailPublisher(db,email);
     const response = await fetch('https://api.resend.com/emails',{
@@ -250,56 +215,6 @@ Deno.serve(async (req: Request) => {
     const {data: auth, error: authError} = await db.auth.getUser(token);
     if (authError || !auth.user) throw new RequestError('Sign in again to continue.', 401);
     const uid = auth.user.id;
-    if(body.action==='sms_video_options'||body.action==='sms_video_player'){
-      const owned=await ownedVideoLeads(auth.user);
-      if(body.action==='sms_video_options')return reply({leads:owned.map(lead=>({
-        id:lead.id,firstName:lead.first_name,state:lead.assessment?.state||'',createdAt:lead.created_at
-      }))});
-      const record=owned.find(lead=>lead.id===body.leadId);
-      if(!record)throw new RequestError('No video is available for that selection.',404);
-      const cfg=await db.from('prephub_autopilot_settings').select('intro_webinar,dpa_webinar').eq('id',true).single();
-      check(cfg.error);
-      const webinar=cfg.data?.intro_webinar||cfg.data?.dpa_webinar;
-      if(!uuid(webinar))throw new RequestError('The Getting Started video is unavailable.',503);
-      const room=await db.rpc('prephub_autopilot_webinar_link',{p_webinar:webinar,p_lead:record.id});
-      check(room.error);
-      if(typeof room.data!=='string'||!room.data)throw new RequestError('The Getting Started video is unavailable.',503);
-      const tracked=await db.rpc('prephub_record_sms_landing',{p_lead:record.id,p_event:'video_click'});
-      check(tracked.error);
-      const slot=webinar===cfg.data?.dpa_webinar?'dpa_webinar':'intro';
-      const click=await db.from('prephub_autopilot_video_links').upsert({
-        lead_id:record.id,slot,clicked_at:new Date().toISOString(),
-        destination:'https://www.dpahelpcenter.com/webinar/'+webinar+'#room='+encodeURIComponent(room.data),
-      },{onConflict:'lead_id,slot'});
-      check(click.error);
-      return reply({webinar,room:room.data});
-    }
-    if(body.action === 'resolve_sms_path') {
-      const leadId = await personalPathLead(body.slug);
-      const verifiedEmail = auth.user.email_confirmed_at ? auth.user.email?.trim().toLowerCase() : '';
-      if(!leadId)throw new RequestError('This link is unavailable for your account.',404);
-      const result = await db.from('prephub_leads')
-        .select('id,lead_id,user_id,email,nurture_track,current_readiness_score').eq('id',leadId).maybeSingle();
-      check(result.error);
-      const record=result.data;
-      if(!record || !(record.user_id===uid || !record.user_id && verifiedEmail && record.email===verifiedEmail))
-        throw new RequestError('This link is unavailable for your account.',404);
-      const ops=await db.from('lead_operations').select('archived_at,deleted_at').eq('lead_id',record.id).maybeSingle();
-      check(ops.error);
-      if(ops.data?.archived_at||ops.data?.deleted_at)throw new RequestError('This link is unavailable for your account.',404);
-      if(!record.user_id) {
-        const borrower=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{
-          global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}
-        });
-        check((await borrower.rpc('claim_prephub_lead',{p_lead_id:record.lead_id})).error);
-      }
-      if(record.nurture_track==='dpa'&&Number(record.current_readiness_score)>=100){
-        const tracked=await db.rpc('prephub_record_sms_landing',{p_lead:record.id,p_event:'application_open'});
-        check(tracked.error);
-      }
-      return reply({leadId:record.id,leadReference:record.lead_id,
-        destination:record.nurture_track==='dpa'&&Number(record.current_readiness_score)>=100?'application':'prephub'});
-    }
     if (body.action === 'redeem_start') {
       if (!uuid(body.startId)) throw new RequestError('Application link is invalid or expired.',404);
       const redemption = await db.rpc('redeem_prephub_application_start',{p_start:body.startId,p_actor:uid});
