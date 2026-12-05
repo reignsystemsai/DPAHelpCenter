@@ -7,7 +7,7 @@ alter table private.prephub_sms_contact_card enable row level security;
 revoke all on private.prephub_sms_contact_card from public,anon,authenticated;
 
 -- A concurrent job or a retry cannot attach a second contact card.
-create function public.prephub_claim_first_sms_contact_card(p_job uuid,p_queue text default 'sms')
+create function public.prephub_claim_first_sms_contact_card(p_job uuid,p_to text,p_queue text default 'sms')
 returns boolean language sql security definer set search_path='' as $$
   with recipient as (
     select q.lead_id,q.phone from private.prephub_sms_queue q
@@ -21,7 +21,7 @@ returns boolean language sql security definer set search_path='' as $$
   ), claimed as (
     insert into private.prephub_sms_contact_card(phone,job_id)
     select q.phone,p_job from recipient q
-    where q.phone<>'+16892681400'
+    where q.phone=p_to and q.phone<>'+16892681400'
       and private.prephub_sms_can_send(q.lead_id,q.phone)
       and not exists(select from private.prephub_sms_queue previous
         where previous.phone=q.phone and previous.id<>p_job and previous.kind<>'owner_forward'
@@ -34,5 +34,5 @@ returns boolean language sql security definer set search_path='' as $$
   )
   select exists(select from claimed);
 $$;
-revoke all on function public.prephub_claim_first_sms_contact_card(uuid,text) from public,anon,authenticated;
-grant execute on function public.prephub_claim_first_sms_contact_card(uuid,text) to service_role;
+revoke all on function public.prephub_claim_first_sms_contact_card(uuid,text,text) from public,anon,authenticated;
+grant execute on function public.prephub_claim_first_sms_contact_card(uuid,text,text) to service_role;
