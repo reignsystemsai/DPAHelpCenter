@@ -33,6 +33,11 @@
           <label style="flex:1">Notes <input name="notes" maxlength="1600" style="width:100%"></label>
           <button class="secondary" type="submit">Save notes</button>
         </form>
+        <div data-owner-controls hidden style="padding-top:12px">
+          <button type="button" class="secondary" data-owner-call>Call approved owner test line</button>
+          <button type="button" class="secondary" data-owner-status>Check owner test call</button>
+          <pre data-owner-transcript style="white-space:pre-wrap"></pre>
+        </div>
       </section>
     </div>`;
   document.body.append(dialog);
@@ -87,6 +92,9 @@
     messages.scrollTop=messages.scrollHeight;
     notes.elements.verdict.value=session.verdict;notes.elements.notes.value=session.notes;
     send.hidden=session.ended;
+    q('[data-owner-controls]').hidden=!session.owner_test_candidate;
+    q('[data-owner-call]').disabled=session.verdict!=='pass';
+    q('[data-owner-transcript]').textContent='';
   }
   start.elements.mode.onchange=controls;
   start.elements.lead_id.onchange=controls;
@@ -135,6 +143,21 @@
     if(id)void task(event.currentTarget,async epoch=>{
       const {session}=await api({operation:'session',id});
       if(epoch===generation){send.reset();show(session);}
+    });
+  };
+  q('[data-owner-call]').onclick=event=>{
+    if(!current||!window.confirm('Call only the approved owner test line now?'))return;
+    void task(event.currentTarget,async()=>{
+      const result=await api({operation:'start_owner_call',id:current.id,confirmation:'Call only the approved owner test line'});
+      q('[data-owner-transcript]').textContent='Owner test call: '+result.call.status;
+    });
+  };
+  q('[data-owner-status]').onclick=event=>{
+    if(!current)return;
+    void task(event.currentTarget,async()=>{
+      const {call}=await api({operation:'owner_call_status',id:current.id});
+      const turns=(call?.result?.transcript||[]).map(turn=>(turn.role==='client'?'Caller: ':'Daisy: ')+turn.text);
+      q('[data-owner-transcript]').textContent=call?['Owner test call: '+(call.result?.call_status||call.status),...turns].join('\n'):'No owner test call for this rehearsal.';
     });
   };
   q('[data-close]').onclick=()=>dialog.close();
