@@ -4,6 +4,7 @@ export const MINUTES_PER_DAY = 2;
 const realDay = MINUTES_PER_DAY * 60_000;
 const ratio = intervals.DAY / realDay;
 const journeyLength = 30 * realDay;
+const finalClaimWindow = 60_000;
 const anchors = ['readyAt', 'dpaEnteredAt', 'applicationAt', 'lastActivity', 'watchedAt', 'welcomeBackSentAt'];
 
 export function ownerJourneyPlan(lead, startedAt, now, options) {
@@ -24,7 +25,7 @@ export function ownerJourneyPlan(lead, startedAt, now, options) {
     if (due > start + journeyLength) return [];
     return [{
       ...job, due: new Date(due).toISOString(),
-      ...(job.expires ? {expires: Math.min(real(job.expires), start + journeyLength)} : {}),
+      ...(job.expires ? {expires: Math.min(real(job.expires), start + journeyLength + finalClaimWindow)} : {}),
       day: Math.floor(Math.max(0, due-start) / realDay),
       callNote: null,
     }];

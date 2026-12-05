@@ -14,6 +14,7 @@ test('stalled lead sees relative production steps at days two, three and thirty'
   assert.equal(get(stuck,4,'day-2').day,2);
   assert.equal(Date.parse(get(stuck,6,'day-3').due),at(6));
   assert.equal(get(stuck,60,'day-30').day,30);
+  assert.ok(get(stuck,60,'day-30').expires>at(60));
   assert.equal(get(stuck,61,'day-30'),undefined);
 });
 test('the mover enters ready and transitions to the existing application step', () => {
