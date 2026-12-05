@@ -1,3 +1,5 @@
+import {dpaStateOffer} from "./dpa-state-offer.mjs";
+import { renderDpaEmail, dpaEmailButton } from "./dpa-email-brand.mjs";
 export const INSTAGRAM = "https://www.instagram.com/douglasrthompson/";
 const highlight = id => "https://www.instagram.com/stories/highlights/" + id + "/";
 const PREPHUB = highlight("17928578454446765");
@@ -115,26 +117,27 @@ export function renderNurtureEmail(key, context, override = {}) {
     <p><strong>Real buyers, real results</strong><br>${action(...testimonial)}<br>
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
   const reminder = key.startsWith("webinar-live-");
-  const main = key === "dpa-welcome"
-    ? action("Watch the First-Time Homebuyer Webinar",httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR)
-    : action(reminder ? "Join the PREPHUB live room" : "Watch the video",context.video);
+  const main = key === "dpa-welcome" || httpsUrl(context.video);
+  const offer = context.intakeOffer ? dpaStateOffer(context.state) : null;
   const comment = dpa
     ? `<p>Started your application? ${action("Comment STARTED on this video",reel[1])}. My team will see it, welcome you into the community, and make sure you've got what you need for your next step.</p>`
     : `<p>Working on your plan? ${action("Comment PREPHUB on this video",reel[1])} so we know you're in. You'll also get an invite to our monthly live PREPHUB webinar, where I go live, answer your questions, and help you along your journey to your first home and down payment assistance.</p>`;
-  return {subject, preheader, body, html:`
-    <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:#16264d;line-height:1.55">
-    <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
-    <div style="font-size:12px;letter-spacing:2px;font-weight:bold">DPA HELP CENTER</div>
+  return {subject,preheader,body,html:renderDpaEmail({
+    title:subject,preheader,business:context.business,address:context.address,
+    unsubscribeUrl:context.unsubscribe,nmls:context.nmls,
+    bodyHtml:`
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
-    ${main ? `<p style="background:#edf2fb;padding:16px;font-weight:bold">${main}</p>` : ""}
+    ${main ? `<div>${dpaEmailButton(offer?.headline || (key === "dpa-welcome" ?  "Watch the First-Time Homebuyer Webinar" : reminder ? "Join the PREPHUB live room" : "Watch the video"),
+      key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}${offer?.qualifier ? `<p style="font-size:12px">${offer.qualifier}</p>` : ""}</div>` : ""}
     ${socialProof}
     ${linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}
     <p>${dpa || key==="manychat-welcome"
-      ? action("Start or resume your application",APPLICATION_URL)
-      : action("Log in to PREPHUB",context.login)}</p>
+      ? dpaEmailButton("Start or resume your application",httpsUrl(context.applicationURL)||APPLICATION_URL,{secondary:true})
+      : dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>
+    ${key==="manychat-welcome" && context.login ? `<p>${dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>` : ""}
     <p>Doug Thompson<br>DPA Help Center</p>
     <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks].filter(Boolean).join(" · ")}</p>
-    <p style="font-size:12px">${esc(context.business || "DPA Help Center")} · NMLS #1577487 · Equal Housing Opportunity<br>${esc(context.address)}</p>
-    <p style="font-size:12px">${action("Unsubscribe",context.unsubscribe)}</p></div>`};
+    `
+  })};
 }

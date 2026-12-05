@@ -312,6 +312,14 @@
             <p data-engagement-status role="status" style="margin:12px 18px"></p>
             <dl data-engagement-metrics style="padding:0 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px"></dl>
             <p data-engagement-source style="margin:12px 18px"></p>
+            <div data-engagement-targets style="padding:0 18px">
+              <h4>Engagement targets</h4>
+              <p data-targets-summary role="status"></p>
+              <div style="overflow-x:auto"><table>
+                <thead><tr><th scope="col">Metric</th><th scope="col">Current</th><th scope="col">Target</th></tr></thead>
+                <tbody></tbody>
+              </table></div>
+            </div>
           </div>
           <div class="panel"><div class="panel-head"><h3>Campaigns and ads</h3></div><div class="table-wrap"><table>
             <thead><tr><th>Campaign</th><th>Ad</th><th>Spend</th><th>Reach</th><th>CTR</th><th>CPC</th><th>Leads</th><th>CPL</th><th>Engaged</th><th>Cost / engaged</th><th>100%</th><th>Cost / 100%</th><th>Applications</th><th>Cost / application</th></tr></thead><tbody data-engagement-ads></tbody>
@@ -335,6 +343,14 @@
             <p data-audit-status role="status" style="padding:0 18px">Open Self-Audit to load the latest results.</p>
             <ul data-audit-issues aria-label="Delivery issues"></ul>
             <div style="padding:0 18px"><h3>30-minute report</h3><p data-half-hour-summary></p><p data-half-hour-next></p><ul data-half-hour-needs></ul><h4>Needs Doug’s OK</h4><ul data-half-hour-approval></ul><p data-build-scheduler></p></div>
+            <div data-engagement-targets style="padding:0 18px">
+              <h4>Engagement targets</h4>
+              <p data-targets-summary role="status"></p>
+              <div style="overflow-x:auto"><table>
+                <thead><tr><th scope="col">Metric</th><th scope="col">Current</th><th scope="col">Target</th></tr></thead>
+                <tbody></tbody>
+              </table></div>
+            </div>
             <div data-workers-report style="padding:0 18px">
               <h4>WORKERS</h4>
               <p data-workers-status role="status"></p>
@@ -971,8 +987,22 @@
       if(!dialog.open)dialog.showModal();
       void loadWebinarActivity(document.getElementById("leadWebinarActivity"),{p_lead:leadId},true);
     }
+    function resendActivity(item){
+      if(item.provider!=="resend"||item.channel!=="email"||item.direction!=="outbound")return "";
+      const event=item.metadata?.resend_event;
+      const events=[];
+      if(item.metadata?.resend_open_seen===true||event==="opened")events.push("Resend opened");
+      if(event==="clicked")events.push("Resend clicked");
+      return events.join(" · ");
+    }
     function prepWorkflowHistory(customer,data){
-      const entries=data.communications.map(item=>({at:item.occurred_at||item.created_at,text:`${displayStatus(item.channel)} · ${displayStatus(item.direction)} · ${displayStatus(item.status)}${item.summary?" · "+item.summary:""}`}));
+      const entries=data.communications.map(item=>{
+        const activity=resendActivity(item);
+        const status=activity&&item.metadata?.resend_event===item.status&&["opened","clicked"].includes(item.status)
+          ?"" : displayStatus(item.status);
+        const detail=[displayStatus(item.channel),displayStatus(item.direction),item.subject,status,activity,item.summary];
+        return {at:item.occurred_at||item.created_at,text:detail.filter(Boolean).join(" · ")};
+      });
       data.calls.forEach(call=>{if(call.last_call_at)entries.push({at:call.last_call_at,text:`${call.ai_agent||"Daisy"} call · ${call.last_call_result||"Outcome not recorded"}${call.call_summary?" · "+call.call_summary:""}`})});
       entries.sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
       return `<button type="button" class="secondary" data-lead-webinar="${safeHtml(customer.dbId)}">Webinar activity</button> <button type="button" class="secondary" data-nurture-lead="${safeHtml(customer.dbId)}" data-nurture-name="${safeHtml(customer.name)}">Nurture activity</button>${window.DaisyPreparationQueue?.detail(data.task)||""}<details class="prep-workflow-records"><summary>Recorded activity (${entries.length})</summary><ul>${entries.length?entries.map(item=>`<li><strong>${safeHtml(item.at?dateTime(item.at):"Time not recorded")}</strong> — ${safeHtml(item.text)}</li>`).join(""):"<li>No contact activity recorded.</li>"}</ul></details>`;
@@ -1194,7 +1224,7 @@
       document.getElementById("marketingSequences").textContent=new Set(operations.filter(item=>!item.archived_at&&!item.deleted_at).map(item=>item.drip_campaign).filter(Boolean)).size;
       document.getElementById("marketingReview").textContent=emails.filter(item=>item.status==="failed").length;
       const people=new Map(leads.map(lead=>[lead.id,lead]));
-      document.getElementById("marketingActivity").innerHTML=emails.slice(0,30).map(item=>`<tr><td>${safeText(people.get(item.lead_id)?.email||"Customer")}</td><td>${safeText(item.subject||item.template_key)}</td><td>${safeText(item.metadata?.resend_event||item.status)}</td><td>${safeText(new Date(item.occurred_at).toLocaleString())}</td></tr>`).join("")||'<tr><td colspan="4">No Resend activity in the last 30 days.</td></tr>';
+      document.getElementById("marketingActivity").innerHTML=emails.slice(0,30).map(item=>`<tr><td>${safeText(people.get(item.lead_id)?.email||"Customer")}</td><td>${safeText(item.subject||item.template_key)}</td><td>${safeText(resendActivity(item)||item.metadata?.resend_event||item.status)}</td><td>${safeText(new Date(item.occurred_at).toLocaleString())}</td></tr>`).join("")||'<tr><td colspan="4">No Resend activity in the last 30 days.</td></tr>';
     }
     document.getElementById("refreshMarketing").addEventListener("click",()=>loadManagerData().catch(error=>showToast(error.message)));
     async function loadPublisherSettings(){
@@ -1661,11 +1691,11 @@
 <script src="/manager/call-history.js?v=20261202-transfer-times"></script>
 <script src="/manager/application-review.js?v=1"></script>
 <script src="/manager/funnel-dashboard.js?v=4" type="module"></script>
-<script src="/manager/prephub-self-audit.js?v=12" type="module"></script>
-<script src="/manager/engagement-results.js?v=1" type="module"></script>
+<script src="/manager/prephub-self-audit.js?v=13" type="module"></script>
+<script src="/manager/engagement-results.js?v=2" type="module"></script>
 <script src="/manager/daisy-guidance.js?v=1" type="module"></script>
 <script src="/manager/nurture-report.js?v=2" type="module"></script>
-<script src="/manager/autopilot.js?v=20261204-dpa-journey-live" type="module"></script>
+<script src="/manager/autopilot.js?v=20261204-dpa-email-brand" type="module"></script>
 <script src="/manager/texts-inbox.js" type="module"></script>
 <script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261203-adaptive"></script></body>
 </html>

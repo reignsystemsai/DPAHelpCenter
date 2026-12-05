@@ -48,7 +48,7 @@ async function sendMail(job: Mail) {
     if (email!==job.recipient.trim().toLowerCase()) { await finish("canceled"); return; }
     const suppressed = checked(await db.from("prephub_email_suppressions").select("email").eq("email",email).maybeSingle());
     if (suppressed) { await finish("canceled"); return; }
-    const publisher = checked(await db.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single());
+    const publisher = checked(await db.from("prephub_publisher_settings").select("business_name,mailing_address,nmls").eq("id",true).single());
     const api = Deno.env.get("RESEND_API_KEY");
     if (!api||!publisher.mailing_address?.trim()) throw Error("Email sender unavailable");
     const unsubscribe = new URL(project+"/functions/v1/webinar-public");
@@ -58,11 +58,11 @@ async function sendMail(job: Mail) {
       const event = Date.parse(job.event_at);
       const invite = await monthlyInvite(lead.id,event,serviceKey);
       rendered=renderLivePiece("28d",{event,first:lead.first_name,state:lead.nurture_state,photo:MONTHLY_PHOTO,
-        register:site+"/webinar/prephub-live/#invite="+encodeURIComponent(invite),unsubscribe:unsubscribe.href});
+        register:site+"/webinar/prephub-live/#invite="+encodeURIComponent(invite),address:publisher.mailing_address,unsubscribe:unsubscribe.href});
     } else {
       const login=await prephubEntry(db,lead.id);
       rendered=renderNurtureEmail("manychat-welcome",{...nurtureLeadContext(lead),stage:"new",login,
-        business:publisher.business_name,address:publisher.mailing_address,unsubscribe:unsubscribe.href});
+        business:publisher.business_name,address:publisher.mailing_address,nmls:publisher.nmls,unsubscribe:unsubscribe.href});
     }
     subject=rendered.subject;
     const settings=checked(await db.from("prephub_autopilot_settings").select("paused").eq("id",true).single());

@@ -1,3 +1,4 @@
+import { renderDpaEmail } from "../../../manager/dpa-email-brand.mjs";
 const brandPrepHub=(value:string)=>value.replace(/\bprep[ -]?hub\b/gi,"PREPHUB");
 const site = "https://www.dpahelpcenter.com";
 const bytes = new TextEncoder();
@@ -66,7 +67,12 @@ export async function sendWebinarMail(db: any, endpoint: URL, key: string, regis
       const linkLabel = job.kind === "no_show" ? "Watch the replay" : "Open your webinar room";
       const social = safeSocial(settings.social_links).map((link: any) => `<a href="${escape(link.url)}">${escape(link.label)}</a>`).join(" · ");
       const message = job.kind === "no_show" ? "Your replay is available for 24 hours after your scheduled session." : "Your webinar room displays the session in your local time.";
-      const html = `<p>Hi ${escape(registration.first_name)},</p><p>${escape(brandPrepHub(webinar.title))}. ${message}</p><p><a href="${room}">${linkLabel}</a> · <a href="${escape(calendar.href)}">Add to calendar</a> · <a href="${site}/prephub">Log in to PREPHUB</a></p><hr><p>${social}</p><p>${escape(settings.business_name)} · NMLS #${escape(settings.nmls)} · Equal Housing Opportunity<br>${escape(settings.mailing_address)}</p><p><a href="${escape(optOut.href)}">Unsubscribe</a> · <a href="${site}/privacy/">Privacy</a> · <a href="${site}/sms-terms/">SMS terms</a></p>`;
+      const html = renderDpaEmail({
+        title:subject,eyebrow:"PREPHUB WEBINAR",business:settings.business_name,nmls:settings.nmls,
+        address:settings.mailing_address,unsubscribeUrl:optOut.href,
+        bodyHtml:`<p>Hi ${escape(registration.first_name)},</p><p>${escape(brandPrepHub(webinar.title))}. ${message}</p><p>${social}</p>`,
+        actions:[{label:linkLabel,url:room},{label:"Add to calendar",url:calendar.href},{label:"Log in to PREPHUB",url:site+"/prephub"}]
+      });
       const existing = await checked(await db.from("lead_communications").select("provider_message_id").eq("provider","resend").eq("template_key","webinar_"+job.kind).contains("metadata",{mail_job:job.id}).limit(1).maybeSingle());
       if (existing?.provider_message_id) { await finish({status:"sent",provider_id:existing.provider_message_id}); return; }
       const response = await fetch("https://api.resend.com/emails", {

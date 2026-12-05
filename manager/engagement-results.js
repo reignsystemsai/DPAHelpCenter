@@ -1,3 +1,5 @@
+import { renderEngagementTargets } from "./engagement-targets.mjs";
+
 const panel=document.querySelector("#view-engagement");
 const status=panel.querySelector("[data-engagement-status]");
 const metrics=panel.querySelector("[data-engagement-metrics]");
@@ -66,12 +68,14 @@ async function refresh(){
  const end=new Date();
  const start=new Date(end.getTime()-({hour:1,day:24,week:168}[p]||24)*3600000);
  status.textContent="Loading results…";
- const [snapshot,proposals,calls]=await Promise.all([
+ const [snapshot,proposals,calls,halfHour]=await Promise.all([
   supabaseClient.rpc("prephub_engagement_report",{p_start:start.toISOString(),p_end:end.toISOString()}),
   supabaseClient.from("prephub_engagement_proposals").select("category,problem,priority,status").order("priority",{ascending:false}).limit(20),
-  supabaseClient.from("prephub_engagement_call_reviews").select("call_id,issue,turn_number,quote,evidence_mode").gte("created_at",start.toISOString()).order("created_at",{ascending:false}).limit(20)
+  supabaseClient.from("prephub_engagement_call_reviews").select("call_id,issue,turn_number,quote,evidence_mode").gte("created_at",start.toISOString()).order("created_at",{ascending:false}).limit(20),
+  supabaseClient.from("prephub_half_hour_reports").select("metrics->engagement_targets").order("slot_at",{ascending:false}).limit(1).maybeSingle()
  ]);
  if(current!==refreshVersion)return;
+ renderEngagementTargets(panel.querySelector("[data-engagement-targets]"),halfHour.data?.engagement_targets);
  if(snapshot.error){status.textContent="Results could not load. Try Refresh.";return;}
  status.textContent=day.format(start)+" to "+day.format(end)+" Eastern";
  show(snapshot.data);

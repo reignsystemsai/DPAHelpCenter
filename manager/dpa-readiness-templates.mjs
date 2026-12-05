@@ -1,3 +1,6 @@
+import {dpaStateOffer} from "./dpa-state-offer.mjs";
+import { renderDpaEmail } from "./dpa-email-brand.mjs";
+
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
 
 const sections = ["Credit", "Income", "Employment", "Taxes"];
@@ -43,7 +46,7 @@ function destinations(context) {
   };
 }
 
-function stageCopy(stage, firstName, links) {
+function stageCopy(stage, firstName, links, intakeOffer) {
   const workshop = ["▶️ Watch the workshop", links.workshop];
   const start = ["📝 Start my application", links.application];
   const resume = ["Resume my application", links.application];
@@ -53,8 +56,9 @@ function stageCopy(stage, firstName, links) {
     case "ready":
       return {
         subject: `🎉 Congratulations, ${firstName}! You reached 100% readiness! 🎊`,
-        body: "Watch this short video - it answers your questions and shows you how to start your application.",
-        actions: [workshop, start]
+        body: intakeOffer ? "See how down payment assistance works and how to start your application." :
+          "Watch this short video - it answers your questions and shows you how to start your application.",
+        actions: [intakeOffer ? [intakeOffer.headline, links.workshop] : workshop, start]
       };
     case "watched":
       return {
@@ -91,15 +95,11 @@ function stageCopy(stage, firstName, links) {
   }
 }
 
-function renderButton(label, url, index, followup) {
-  const color = (followup ? index === 0 : index % 2) ? colors.red : colors.navy;
-  return `<a href="${escapeHtml(url)}" style="display:inline-block;margin:0 10px 10px 0;padding:11px 16px;border-radius:6px;background:${color};color:white;font-weight:bold;text-decoration:none">${escapeHtml(label)}</a>`;
-}
-
 export function renderDpaReadinessEmail(stage, context = {}) {
   const firstName = cleanName(context.firstName);
   const links = destinations(context);
-  const { subject, body, actions } = stageCopy(stage, firstName, links);
+  const intakeOffer = stage === "ready" && context.intakeOffer ? dpaStateOffer(context.state) : null;
+  const { subject, body, actions } = stageCopy(stage, firstName, links, intakeOffer);
   const preheader = DPA_READINESS_STAGES[stage].preheader;
   const ctas = actions.filter(([, url]) => url);
   const badge = stage === "ready" ? `
@@ -112,37 +112,23 @@ export function renderDpaReadinessEmail(stage, context = {}) {
       <p style="margin:14px 0 0">${sections.map(section => `<span style="display:inline-block;padding:4px 12px 4px 0">✅ ${section}</span>`).join("")}</p>
     </div>` : "";
   const brand = context.business || "DPA Help Center";
-  const address = context.address ? `<br>${escapeHtml(context.address)}` : "";
-  const unsubscribe = links.unsubscribe
-    ? `<p style="font-size:12px"><a href="${escapeHtml(links.unsubscribe)}">Unsubscribe</a></p>` : "";
   const followup = stage !== "ready";
   const stateHeadline = followup ? headlines.get(context.state) : undefined;
   const headline = followup ? stateHeadline || "Assistance Starts Here" : "";
-  const header = followup ? `
-    <div style="background:${colors.navy};padding:28px 32px;color:${colors.white};border-bottom:3px solid ${colors.red}">
-      <div style="font-size:15px;letter-spacing:2px;font-weight:800">DPA HELP CENTER</div>
-      <div style="margin-top:14px;font-size:12px;letter-spacing:2px">PREPHUB</div>
-      <h1 style="margin:10px 0 0;font-family:Gelasio,Georgia,serif;font-size:32px;line-height:1.15;color:${colors.white}">${headline}</h1>
-      ${stateHeadline ? `<p style="margin:8px 0 0;font-size:12px;color:${colors.white}">${eligibility}</p>` : ""}
-    </div>` : '<div style="font-size:12px;letter-spacing:2px;font-weight:bold">DPA HELP CENTER</div>';
-  const html = `
-    <div style="font-family:${followup ? "Inter,Arial" : "Arial"},sans-serif;max-width:580px;margin:0 auto;padding:24px;color:${colors.navy};line-height:1.55">
-      <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div>
-      ${header}
-      <${followup ? "h2" : "h1"} style="font-size:24px;line-height:1.25">${escapeHtml(subject)}</${followup ? "h2" : "h1"}>
-      ${badge}
-      <p>${escapeHtml(body)}</p>
-      ${ctas.length ? `<p>${ctas.map(([label, url], i) => renderButton(label, url, i, followup)).join("")}</p>` : ""}
-      <p>Doug Thompson<br>DPA Help Center</p>
-      <p style="font-size:12px">${escapeHtml(brand)} · NMLS #1577487 · Equal Housing Opportunity${address}</p>
-      ${unsubscribe}
-    </div>`;
+  const html = renderDpaEmail({
+    title:headline||subject,preheader,eyebrow:followup?"PREPHUB":"DPA READINESS",business:brand,address:context.address,
+    unsubscribeUrl:links.unsubscribe,nmls:context.nmls,
+    bodyHtml:(stateHeadline ? `<p style="font-size:12px">${eligibility}</p>` : "")+
+      (followup ? `<h2>${escapeHtml(subject)}</h2>` : "")+badge+(intakeOffer?.qualifier ? `<p style="font-size:12px">${intakeOffer.qualifier}</p>` : "")+`<p>${escapeHtml(body)}</p><p>Doug Thompson<br>DPA Help Center</p>`,
+    actions:ctas.map(([label,url])=>({label,url}))
+  });
   const plainText = [
     headline,
     stateHeadline ? eligibility : "",
     subject,
     stage === "ready" ? sections.map(section => `✅ ${section}`).join("  ") : "",
     body,
+    intakeOffer?.qualifier,
     ...ctas.map(([label, url]) => `${label}: ${url}`),
     "Doug Thompson · DPA Help Center",
     `${brand} · NMLS #1577487 · Equal Housing Opportunity`,
