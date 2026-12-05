@@ -19,6 +19,7 @@ const approvedFunctions = new Set([
   'prephub-engagement',
   'prephub-entry',
   'prephub-intake',
+  'prephub-live-registration',
   'prephub-self-audit',
   'prephub-sms',
   'prephub-workbook-auth',

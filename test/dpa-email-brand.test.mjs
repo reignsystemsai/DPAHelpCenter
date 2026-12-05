@@ -68,16 +68,25 @@ test('intake plan and welcome retain the deployed offer and qualification by sta
   for (const [state, headline] of [['FL','Get up to $35,000'],['GA','Get up to $12,500'],[null,'Assistance Starts Here']]) {
     const plan = preparationEmailHtml('Alex',75,['taxes'],accessUrl,{...publisher,state});
     const welcome = renderDpaReadinessEmail('ready',{
-      ...publisher,state,workshopUrl:accessUrl,applicationUrl:'https://www.dpahelpcenter.com/application/'
+      ...publisher,state,firstName:"Alex",workshopUrl:accessUrl,applicationUrl:'https://www.dpahelpcenter.com/application/'
     });
     const fallback = renderNurtureEmail('dpa-welcome',{
       ...publisher,state,unsubscribe:unsubscribeUrl,first:'Alex'
     });
-    for (const html of [plan,welcome.html,fallback.html]) {
+    for (const html of [plan,fallback.html]) {
       branded(html);
       assert.ok(html.includes(headline),headline);
     }
-    assert.equal(welcome.ctas[0][0],headline);
+    branded(welcome.html);
+    const subject = state
+      ? "Alex, you could get "+headline.slice(4).toLowerCase()+" toward your down payment and closing costs"
+      : "Down payment assistance starts here";
+    assert.equal(welcome.subject,subject);
+    assert.ok(welcome.html.includes(subject));
+    assert.deepEqual(welcome.ctas.map(([label])=>label),["Get my assistance","Start my application"]);
+    assert.doesNotMatch(welcome.html+welcome.subject+welcome.text,/✅|🎉|🎊|◆|●|Doug Thompson/);
+    assert.match(welcome.html,/Douglas Thompson/);
+    assert.match(welcome.html,/You’re closer than you think. Here’s your next step./);
     const text = prephubPlanSms({firstName:"Alex",score:75,section:"taxes",state,url:accessUrl});
     assert.ok(text.includes(headline));
     assert.equal(text.includes("For those who qualify, program rules apply."),Boolean(state));

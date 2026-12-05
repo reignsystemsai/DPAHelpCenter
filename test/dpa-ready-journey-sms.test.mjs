@@ -36,8 +36,8 @@ test("ready journey uses approved FL, GA, and unknown headlines within two segme
       },
     };
     const body = await makeJourneySms(db,{step:"ready",lead_id:"demo",workshop_id:"workshop"});
-    assert.equal(body,"DPA Help Center: 100% ready! Credit, Income, Employment, Taxes. " +
-      offer + " " + compact + " Reply STOP to opt out.");
+    assert.equal(body,"DPA Help Center: 100% ready. " +
+      offer + " Get my assistance: " + compact + " Reply STOP to opt out.");
     assert.ok(dpaReadinessSmsSegments(body).segments <= 2);
   }
 });
@@ -46,7 +46,7 @@ test("ready journey uses approved FL, GA, and unknown headlines within two segme
 test("each milestone renders its approved caption and only the intended link actions", async () => {
   const stages = [
     ["workshop_watched", "You watched it. Start your application.", ["application"]],
-    ["workshop_unwatched_24h", "👀 Workshop + Reel 03: Comment STARTED.", ["workshop","reel"]],
+    ["workshop_unwatched_24h", "Get my assistance + Reel 03: Comment STARTED.", ["workshop","reel"]],
     ["application_open_2d", "⏰ 2 days: Resume your application.", ["workshop","application"]],
     ["application_open_5d", "⏰ Day 5: Resume or comment STARTED.", ["workshop","application","reel"]],
     ["application_submitted", "🏡 Application received. Doug will reach out about next steps.", []],

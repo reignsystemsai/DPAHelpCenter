@@ -1,5 +1,5 @@
 const endpoint = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-journey-link";
-const labels = {workshop:"Watch the workshop", application:"Open your application", reel:"Watch Doug’s Reel"};
+const labels = {workshop:"Get my assistance", application:"Start my application", reel:"Watch Doug’s Reel"};
 const state = location.hash.match(/^#([A-Za-z0-9_-]{22})(?:[.](workshop|application|reel))?$/);
 const status = document.querySelector("#journey-status");
 const container = document.querySelector("#journey-actions");

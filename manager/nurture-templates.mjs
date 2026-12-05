@@ -56,8 +56,8 @@ const testimonials = {
 
 
 export const templates = {
-  "manychat-welcome": ["Welcome to the DPA Help Center", "Here are your next steps after our Instagram conversation.", "I’m Doug Thompson. Thanks for connecting with me on Instagram. When you’re ready, use the button below to open your application. If you’re still getting ready to buy, you can use PREPHUB to work through your next steps."],
-  welcome: ["Welcome to PREPHUB", "Watch my two-minute video and see where to start.", "I’m Doug Thompson. I made a short video to show you how PREPHUB works. Watch it, then log in and find your first step. If you’re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
+  "manychat-welcome": ["Welcome to the DPA Help Center", "Here are your next steps after our Instagram conversation.", "I’m Douglas Thompson. Thanks for connecting with me on Instagram. When you’re ready, use the button below to open your application. If you’re still getting ready to buy, you can use PREPHUB to work through your next steps."],
+  welcome: ["Welcome to PREPHUB", "Watch my two-minute video and see where to start.", "I’m Douglas Thompson. I made a short video to show you how PREPHUB works. Watch it, then log in and find your first step. If you’re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
   "day-2": ["Got two minutes for your homebuying plan?", "Here’s the short PREPHUB video I sent.", "If you haven’t had a chance to watch the video, here it is again. It shows where to find your plan and what to do first. Start with one item you can get done today."],
   "day-5": ["I’ll show you where to start in PREPHUB", "Find your first task and see how to work through it.", `Open your plan, look for the first unfinished section, and use the tools there. When you’re ready, upload your ${documentList} in My Documents.`],
   "day-14": ["One step closer to buying a home", "Open your plan and pick one task for this week.", "I know life gets busy. Give yourself a few minutes this week to open PREPHUB and pick one thing you can finish. My short video will help you get started again."],
@@ -71,7 +71,7 @@ export const templates = {
   "webinar-live-7d": ["I’m going live next week", "Join my monthly live PREPHUB webinar.", "I’ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
   "webinar-live-1d": ["See you tomorrow in the PREPHUB live room", "Bring your questions to my live webinar.", "Our monthly live PREPHUB webinar is tomorrow, {{webinarDate}}. I’ll answer questions and help you plan your next step."],
   "webinar-live-1h": ["I’m going live in one hour", "Open the PREPHUB live room to join me.", "I go live at {{webinarDate}}. Come as you are, bring a question, and I’ll help you work through the next step."],
-  "dpa-welcome": ["Welcome to the DPA Help Center", "See what comes next with DPA and watch my video about Florida and Georgia assistance.", "I’m Doug Thompson. You’re ready for the next step with the DPA Help Center. Use the button below when you’re ready to open your application."],
+  "dpa-welcome": ["Welcome to the DPA Help Center", "See what comes next with DPA and watch my video about Florida and Georgia assistance.", "I’m Douglas Thompson. You’re ready for the next step with the DPA Help Center. Use the button below when you’re ready to open your application."],
   ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you’re ready, sign in to start or resume your application. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
   application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you’re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
@@ -136,7 +136,7 @@ export function renderNurtureEmail(key, context, override = {}) {
       ? dpaEmailButton("Start or resume your application",httpsUrl(context.applicationURL)||APPLICATION_URL,{secondary:true})
       : dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>
     ${key==="manychat-welcome" && context.login ? `<p>${dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>` : ""}
-    <p>Doug Thompson<br>DPA Help Center</p>
+    <p>Douglas Thompson<br>DPA Help Center</p>
     <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks].filter(Boolean).join(" · ")}</p>
     `
   })};

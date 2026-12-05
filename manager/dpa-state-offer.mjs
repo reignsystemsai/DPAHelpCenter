@@ -27,8 +27,8 @@ export function resolveDpaOfferState({assessment,zip,phone,state,nurture_state} 
 
 export function dpaStateOffer(state) {
   const code = stateCode(state);
-  return code === "GA" ? {headline:"Get up to $12,500",qualifier}
-    : code === "FL" ? {headline:"Get up to $35,000",qualifier}
+  const amount = {GA:"$12,500",FL:"$35,000"}[code];
+  return amount ? {headline:"Get up to " + amount,amount,qualifier}
     : {headline:"Assistance Starts Here",qualifier:""};
 }
 
@@ -44,6 +44,6 @@ export function prephubPlanSms({firstName,score,section,state,url}) {
 export function readyJourneySms(state, url) {
   const {headline, qualifier} = dpaStateOffer(state);
   const offer = qualifier ? headline + " " + qualifier.toLowerCase() : headline + ".";
-  return "DPA Help Center: 100% ready! Credit, Income, Employment, Taxes. " +
-    offer + " " + url + " Reply STOP to opt out.";
+  return "DPA Help Center: 100% ready. " +
+    offer + " Get my assistance: " + url + " Reply STOP to opt out.";
 }
