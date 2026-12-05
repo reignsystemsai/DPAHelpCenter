@@ -312,6 +312,14 @@
             <p data-engagement-status role="status" style="margin:12px 18px"></p>
             <dl data-engagement-metrics style="padding:0 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px"></dl>
             <p data-engagement-source style="margin:12px 18px"></p>
+            <div data-engagement-targets style="padding:0 18px">
+              <h4>Engagement targets</h4>
+              <p data-targets-summary role="status"></p>
+              <div style="overflow-x:auto"><table>
+                <thead><tr><th scope="col">Metric</th><th scope="col">Current</th><th scope="col">Target</th></tr></thead>
+                <tbody></tbody>
+              </table></div>
+            </div>
           </div>
           <div class="panel"><div class="panel-head"><h3>Campaigns and ads</h3></div><div class="table-wrap"><table>
             <thead><tr><th>Campaign</th><th>Ad</th><th>Spend</th><th>Reach</th><th>CTR</th><th>CPC</th><th>Leads</th><th>CPL</th><th>Engaged</th><th>Cost / engaged</th><th>100%</th><th>Cost / 100%</th><th>Applications</th><th>Cost / application</th></tr></thead><tbody data-engagement-ads></tbody>
@@ -335,6 +343,14 @@
             <p data-audit-status role="status" style="padding:0 18px">Open Self-Audit to load the latest results.</p>
             <ul data-audit-issues aria-label="Delivery issues"></ul>
             <div style="padding:0 18px"><h3>30-minute report</h3><p data-half-hour-summary></p><p data-half-hour-next></p><ul data-half-hour-needs></ul><h4>Needs Doug’s OK</h4><ul data-half-hour-approval></ul><p data-build-scheduler></p></div>
+            <div data-engagement-targets style="padding:0 18px">
+              <h4>Engagement targets</h4>
+              <p data-targets-summary role="status"></p>
+              <div style="overflow-x:auto"><table>
+                <thead><tr><th scope="col">Metric</th><th scope="col">Current</th><th scope="col">Target</th></tr></thead>
+                <tbody></tbody>
+              </table></div>
+            </div>
             <div data-workers-report style="padding:0 18px">
               <h4>WORKERS</h4>
               <p data-workers-status role="status"></p>
@@ -1661,8 +1677,8 @@
 <script src="/manager/call-history.js?v=20261202-transfer-times"></script>
 <script src="/manager/application-review.js?v=1"></script>
 <script src="/manager/funnel-dashboard.js?v=4" type="module"></script>
-<script src="/manager/prephub-self-audit.js?v=12" type="module"></script>
-<script src="/manager/engagement-results.js?v=1" type="module"></script>
+<script src="/manager/prephub-self-audit.js?v=13" type="module"></script>
+<script src="/manager/engagement-results.js?v=2" type="module"></script>
 <script src="/manager/daisy-guidance.js?v=1" type="module"></script>
 <script src="/manager/nurture-report.js?v=2" type="module"></script>
 <script src="/manager/autopilot.js?v=20261204-dpa-email-brand" type="module"></script>
