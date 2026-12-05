@@ -113,11 +113,10 @@ export function renderDpaReadinessEmail(stage, context = {}) {
     actions:ctas.map(([label,url])=>({label,url}))
   });
   const plainText = [
-    headline,
-    qualification,
-    subject,
-    followup ? "" : editorialSubline,
+    headline || subject,
+    followup ? subject : editorialSubline,
     body,
+    qualification,
     ...ctas.map(([label, url]) => `${label}: ${url}`),
     "Douglas Thompson · DPA Help Center",
     `${brand} · NMLS #1577487 · Equal Housing Opportunity`,

@@ -82,6 +82,7 @@ test('intake plan and welcome retain the deployed offer and qualification by sta
       ? "Alex, you could get "+headline.slice(4).toLowerCase()+" toward your down payment and closing costs"
       : "Down payment assistance starts here";
     assert.equal(welcome.subject,subject);
+    assert.equal(welcome.text.split("\n\n")[0],subject);
     assert.ok(welcome.html.includes(subject));
     assert.deepEqual(welcome.ctas.map(([label])=>label),["Get my assistance","Start my application"]);
     assert.doesNotMatch(welcome.html+welcome.subject+welcome.text,/✅|🎉|🎊|◆|●|Doug Thompson/);
