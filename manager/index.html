@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/manager/build-board.css?v=1">
   <style>
     :root{
       --navy:#081f5c;
@@ -216,6 +217,7 @@
         <div class="nav-divider" aria-hidden="true"></div>
         <button class="nav-btn" data-view="marketing">Marketing</button>
         <button class="nav-btn" data-view="self-audit">Self-Audit</button>
+        <button class="nav-btn" data-view="build-board">Build Board</button>
         <button class="nav-btn" data-view="engagement">Engagement Results</button>
         <button class="nav-btn" data-view="webinar">Webinar</button>
         <button class="nav-btn" data-view="partners">Partners</button><button class="nav-btn" data-view="scripts">Scripts</button>
@@ -303,6 +305,17 @@
           <section class="panel"><div class="panel-head"><div><h3>PrepHub</h3><small>Leads and preparation workflow.</small></div></div><div class="credit-board" id="prepBoard"></div></section>
         </section>
 
+        <section class="view" id="view-build-board" aria-label="Build Board">
+          <div class="build-board-toolbar">
+            <p data-board-status role="status">Open Build Board to load GitHub cards.</p>
+            <div>
+              <label for="buildBoardWorker">Worker</label>
+              <select id="buildBoardWorker" data-board-worker><option value="">All workers</option></select>
+              <button type="button" class="secondary" data-board-refresh>Refresh</button>
+            </div>
+          </div>
+          <div class="build-board-lanes" data-board-lanes></div>
+        </section>
         <section class="view" id="view-engagement">
           <div class="panel">
             <div class="panel-head"><h3>PREPHUB Engagement Results</h3><div>
@@ -742,6 +755,7 @@
     let activeWebinarId=webinars[0].id;
 
     const titles={
+      "build-board":["Build Board","GitHub work cards by worker"],
       crm:["DPA Department","Qualified buyers moving from readiness to closing."],
       credit:["Credit Department","Credit readiness, bureau work, disputes and PrepHub routing."],
       tax:["Tax Department","Tax-filing readiness, active work and PrepHub return routing."],
@@ -1634,7 +1648,7 @@
       window.open(url,"_blank","noopener");
     });
     const initialView=new URLSearchParams(location.search).get("view");
-    if(initialView==="webinar"||initialView==="self-audit"||initialView==="engagement")document.querySelector('[data-view="'+initialView+'"]').click();
+    if(initialView==="webinar"||initialView==="self-audit"||initialView==="engagement"||initialView==="build-board")document.querySelector('[data-view="'+initialView+'"]').click();
     document.getElementById("webinarAnalyticsSelect").addEventListener("change",async event=>{await selectWebinar(event.target.value);refreshWebinarAnalytics()});
     document.getElementById("publishWebinar").addEventListener("click",activateWebinar);
     document.getElementById("webinarVideoFile").addEventListener("change",async event=>{
@@ -1693,6 +1707,7 @@
 <script src="/manager/funnel-dashboard.js?v=4" type="module"></script>
 <script src="/manager/prephub-self-audit.js?v=13" type="module"></script>
 <script src="/manager/engagement-results.js?v=2" type="module"></script>
+<script src="/manager/build-board.mjs?v=1" type="module"></script>
 <script src="/manager/daisy-guidance.js?v=1" type="module"></script>
 <script src="/manager/nurture-report.js?v=2" type="module"></script>
 <script src="/manager/autopilot.js?v=20261204-dpa-email-brand" type="module"></script>
