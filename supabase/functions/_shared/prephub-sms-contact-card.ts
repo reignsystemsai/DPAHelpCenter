@@ -5,7 +5,7 @@ export async function withFirstContactCard(
     const config=await db.rpc("prephub_sms_config");
     const primaryService=Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim()||config.data?.service;
     if(config.error||configuredService!==primaryService)return form;
-    const claim=await db.rpc("prephub_claim_first_sms_contact_card",{p_job:jobId,p_queue:"webinar"});
+    const claim=await db.rpc("prephub_claim_first_sms_contact_card",{p_job:jobId,p_to:form.To,p_queue:"webinar"});
     if(claim.data===true&&!claim.error)return {
       ...form,From:"+16892681400",
       MediaUrl:Deno.env.get("SUPABASE_URL")+"/functions/v1/prephub-sms/dpa-help-center.vcf",
