@@ -1,4 +1,4 @@
-import {renderDpaReadinessEmail,DPA_READINESS_STAGES} from "./dpa-readiness-templates.mjs";
+import {renderDpaReadinessEmail,renderDpaReadinessSms,dpaReadinessSmsSegments,DPA_READINESS_STAGES} from "./dpa-readiness-templates.mjs";
 import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs";
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
 import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=7";
@@ -35,7 +35,10 @@ const lanes = [
   ])],
   ["DPA · 100% Ready", "ready", [
     ["dpa-welcome","Email","100% at intake · Workshop and personal application link"],
-    ...["watched","unwatched","day2","day5","submitted"].map(key=>["dpa-journey-preview-"+key,"Email",DPA_READINESS_STAGES[key].label+" · Preview of the upcoming step"]),
+    ...["ready","watched","unwatched","day2","day5","submitted"].flatMap(key=>[
+      ...(key==="ready"?[]:[["dpa-journey-"+key,"Email",DPA_READINESS_STAGES[key].label]]),
+      ["sms:dpa-journey-"+key+"-sms","Text",DPA_READINESS_STAGES[key].label+" · SMS opt-in and contact limits apply"]
+    ]),
     ["ready","Email","Two days after entering the DPA track · Reel 03 and STARTED"],
     ["ready-call","Daisy call","Within one business day · Daisy · Application guidance"]
   ]],
@@ -136,9 +139,11 @@ async function refresh() {
     const nextWebinar=nextPrepHubWebinar();
     const matching = (job,key,channel) => {
       if(job.channel!==({Email:"email",Text:"sms","Daisy call":"call",Task:"task"})[channel])return false;
+      if(key==="dpa-welcome"&&job.step_key==="dpa-journey-ready")return true;
+      if(key.startsWith("sms:dpa-journey-"))return job.step_key===key.slice(4);
       return templateKey(job.step_key)===key.replace(/-sms$/,"")||job.step_key===key||job.step_key.startsWith(key+"-")&&!templates[key];
     };
-    const readinessPreview = key => key==="dpa-welcome"?"ready":key.startsWith("dpa-journey-preview-")?key.slice(20):"";
+    const readinessPreview = key => key==="dpa-welcome"?"ready":key.startsWith("dpa-journey-")?key.slice(12):"";
     const preview = (key,stage) => readinessPreview(key)?renderDpaReadinessEmail(readinessPreview(key),{
       firstName:previewProfiles[previewProfile].first_name,
       workshopUrl:"https://www.dpahelpcenter.com/webinar/0016b202-fa65-4d48-ba26-7dbbc2344bde",
@@ -161,14 +166,23 @@ async function refresh() {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding:18px">
       ${lanes.map(([title,stage,steps])=>`<section><h4>${esc(title)}</h4>${steps.map(([key,channel,timing])=>{
         const relevant=jobs.filter(job=>matching(job,key,channel));
-        const textKey=key.slice(4),stat=sms.steps?.[textKey]||{};
+        const textKey=key.slice(4),dpaSms=/^dpa-journey-(ready|watched|unwatched|day2|day5|submitted)-sms$/.exec(textKey)?.[1];
+        const stat=sms.steps?.[dpaSms?"dpa_journey_"+dpaSms:textKey]||{};
         const profile=previewProfiles[previewProfile];
-        const smsPreview=channel==="Text"?renderSmsStep(textKey,{
+        const previewId="00000000-0000-4000-8000-000000000000";
+        const smsPreview=dpaSms?renderDpaReadinessSms(dpaSms,{
+          firstName:profile.first_name,
+          workshopUrl:["ready","unwatched"].includes(dpaSms)
+            ?"https://www.dpahelpcenter.com/prephub/video.html#"+previewId:"",
+          applicationUrl:["ready","watched","day2","day5"].includes(dpaSms)
+            ?"https://www.dpahelpcenter.com/prephub/open.html?ref="+previewId+"#"+previewId:""
+        }):channel==="Text"?renderSmsStep(textKey,{
           first_name:profile.first_name,score:profile.current_readiness_score,section:profile.next_section,
           day_time:"tomorrow at 2 p.m. ET",date:new Date(nextWebinar).toLocaleDateString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric"}),
           live_link:smsLinks.registration,replay_link:"https://www.dpahelpcenter.com/webinar/"
         }):"";
-        const smsStats=`${stat.sent||0} sent · ${stat.replied||0} replied · ${stat.opted_out||0} opted out`;
+        const smsStats=`${stat.sent||0} sent · ${stat.replied||0} replied · ${stat.opted_out||0} opted out`+
+          (dpaSms?" · "+dpaReadinessSmsSegments(smsPreview).segments+" preview segment(s)":"");
         const sent=relevant.filter(job=>job.status==="sent").length;
         const submitted=relevant.filter(job=>job.status==="submitted").length;
         const delivered=relevant.filter(job=>["delivered","opened","clicked"].includes(mailByProvider.get(job.provider_id)?.status)).length;

@@ -41,7 +41,7 @@ const dialog = document.createElement("dialog");
 dialog.className = "call-history";
 dialog.innerHTML = `<header><h2 data-name>Nurture activity</h2>
   <button type="button" aria-label="Close nurture activity" data-close>×</button></header>
-  <p data-membership></p><p data-up-next></p>
+  <p data-membership></p><p data-up-next></p><section data-readiness-journey hidden></section>
   <form data-comment><label>Record Instagram comment
     <select name="keyword" required><option value="">Choose keyword</option><option>START</option><option>PREPHUB</option><option>STARTED</option></select>
   </label><button type="submit">Save comment</button><span role="status" data-comment-status></span></form>
@@ -121,6 +121,28 @@ async function events(append = false) {
   }
 }
 
+function renderReadinessJourney(progress) {
+  const section = node("[data-readiness-journey]");
+  section.replaceChildren();
+  section.hidden = !progress?.ready_at;
+  if (section.hidden) return;
+  const heading = document.createElement("h3");
+  heading.textContent = "100% readiness journey";
+  const stages = [
+    ["ready_at","Reached 100%"],["watched_at","Watched workshop"],["opened_at","Opened application"],
+    ["submitted_at","Submitted application"]
+  ];
+  const list = document.createElement("ol");
+  for (const [field,label] of stages) {
+    if (!progress[field] && !(field==="watched_at" && progress.watch_percent>0)) continue;
+    const row = document.createElement("li");
+    row.textContent = (field==="watched_at" && !progress[field] ? "Workshop viewing" : label) + (field==="watched_at" && Number.isInteger(progress.watch_percent)
+      ? " · "+progress.watch_percent+"%" : "") + (progress[field] ? " · "+date(progress[field]) : "");
+    list.append(row);
+  }
+  section.append(heading,list);
+}
+
 async function open(id,name) {
   leadId=id; cursor=null;
   node("[data-name]").textContent=name ? name+" · nurture activity" : "Nurture activity";
@@ -129,16 +151,19 @@ async function open(id,name) {
   node("[data-comment-status]").textContent="";
   node("[data-membership]").textContent="";
   node("[data-up-next]").textContent="";
+  renderReadinessJourney(null);
   node("[data-older]").hidden=true;
   if (!dialog.open) dialog.showModal();
   try {
-    const [track, progress, status] = await Promise.all([
+    const [track, progress, status, readiness] = await Promise.all([
       supabaseClient.from("prephub_leads").select("nurture_track,email,assessment").eq("id",id).maybeSingle(),
       supabaseClient.from("prephub_autopilot_leads").select("legacy_at,next_action_at,next_action_type").eq("lead_id",id).maybeSingle(),
       supabaseClient.from("prephub_autopilot_jobs").select("step_key,due_at").eq("lead_id",id)
-        .in("status",["pending","working"]).order("due_at").limit(1).maybeSingle()
+        .in("status",["pending","working"]).order("due_at").limit(1).maybeSingle(),
+      supabaseClient.rpc("prephub_readiness_funnel",{p_leads:[id]})
     ]);
     if (id!==leadId) return;
+    if (!readiness.error) renderReadinessJourney(readiness.data[0]);
     const categories=[tracks[track.data?.nurture_track],progress.data?.legacy_at?tracks["welcome-back"]:null];
     if(track.data?.nurture_track==="prephub") categories.push(tracks["webinar-buildup"]);
     const registered = await supabaseClient.from("webinar_registrations").select("id",{count:"exact",head:true}).eq("lead_id",id);

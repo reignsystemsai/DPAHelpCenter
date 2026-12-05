@@ -58,6 +58,11 @@ async function refresh(){
         halfSummary.append(" One-tap sign-in batch: "+m.access_sent+" sent, "+m.access_delivered+" delivered, "+m.access_pending+
           " pending. Score-based sequences: "+m.sequence_sent+" sent, "+m.sequence_delivered+" delivered.");
       }
+      if(m.readiness_journey){
+        const j=m.readiness_journey;
+        halfSummary.append(" 100% readiness journey: "+j.reached_100+" reached 100%, "+j.workshop_watched+
+          " watched the workshop, "+j.application_opened+" opened the application, "+j.application_submitted+" submitted.");
+      }
       if(m.meta_delivery?.summary)halfSummary.append(" Meta ad delivery: "+m.meta_delivery.summary);
       let verifiedPanel=section.querySelector("[data-verified-report]");
       if(!verifiedPanel){

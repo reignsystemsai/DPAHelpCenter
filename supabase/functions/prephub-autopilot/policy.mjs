@@ -101,7 +101,10 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
   };
   if (isDpa && lead.journey) {
     for (const [step, due] of readinessJourneySteps(lead.journey, now)) {
-      push("dpa-journey-" + step, "email", ["ready", "unwatched", "day2"].includes(step) ? "dpa_webinar" : null, due);
+      const webinar = ["ready", "unwatched", "day2"].includes(step) ? "dpa_webinar" : null;
+      push("dpa-journey-" + step, "email", webinar, due);
+      // Every text is independently consented, and the shared cap can defer it.
+      push("dpa-journey-" + step + "-sms", "sms", step==="day2"?null:webinar, due + 5 * 60000);
     }
     return pending;
   }
