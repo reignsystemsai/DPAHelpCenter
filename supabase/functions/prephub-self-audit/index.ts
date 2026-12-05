@@ -2,7 +2,7 @@ import {ownerReadyAlert,suppressOwnerLeadAlert} from "../_shared/prephub-owner-r
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
-import {deliveryWindow,localZone,outboundSmsRecipient,TEST_PHONE,SMS_SENDER_PHONE} from "../prephub-sms/policy.mjs";
+import {outboundSmsRecipient,TEST_PHONE,SMS_SENDER_PHONE} from "../prephub-sms/policy.mjs";
 import {loadWorkerScorecard,workerScorecardText} from "../_shared/prephub-workers.mjs";
 import {makeJourneyEmail} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
@@ -105,14 +105,6 @@ async function sendDpaJourney(job:any) {
   const ownerException=checked(await db.rpc("prephub_owner_cohort_journey_cap_exempt",{
     p_lead:job.lead_id,p_channel:"email",p_job:job.id
   }));
-  if(step!=="ready"&&!ownerException){
-    const now=Date.now();
-    const zone=localZone({zip:lead.zip,state:lead.nurture_state,phone:lead.phone})||"Florida/Conservative";
-    const next=deliveryWindow(now,zone);
-    if(next===null||next>now)return {
-      defer:new Date(next??now+60*60000).toISOString(),reason:"DPA journey waiting for quiet hours to end"
-    };
-  }
   const publisher=await dpaEmailPublisher(db,email);
   const tracking=await emailActivity(db,job.lead_id).catch(()=>null);
   const message=await makeJourneyEmail(db,stage,{...publisher,state:resolveDpaOfferState(lead)??undefined},tracking);
