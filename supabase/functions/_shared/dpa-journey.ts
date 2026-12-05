@@ -1,4 +1,5 @@
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
+import {makePersonalLeadSms,personalLeadSmsEnabled} from "./prephub-personal-sms.ts";
 import {DPA_READINESS_REEL_URL,renderDpaReadinessEmail,renderCompactDpaReadinessSms,dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {prephubEntry} from "./prephub-entry.ts";
 
@@ -59,6 +60,7 @@ export async function makeJourneyEmail(db:any,job:any,settings:{business:string,
 
 export async function makeJourneySms(db:any,job:any){
  const stage=stages[job.step];
+ if(stage==="ready"&&personalLeadSmsEnabled())return await makePersonalLeadSms(db,job.lead_id);
  const links=await actions(db,job);
  const link=links.length?await compact(db,job.lead_id,links):"";
  let state:string|null=null;
