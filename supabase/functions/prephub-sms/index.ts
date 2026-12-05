@@ -274,7 +274,7 @@ Deno.serve(async req=>{
             await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Intake SMS permission unavailable"});
             continue;
           }
-          if(Number.isInteger(details.score)&&details.score>=0&&details.score<=75){
+          if(Number.isInteger(details.score)&&details.score>=0&&details.score<100){
             planBody=await planIntakeBody(details);
             const final=await rpc("prephub_intake_sms_details",params);
             if(!final){

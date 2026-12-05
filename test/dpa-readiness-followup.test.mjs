@@ -19,7 +19,7 @@ for (const [stage, links] of Object.entries(followups)) {
   test(`${stage} has the approved actions and state headline`, () => {
     for (const [state, headline] of [[
       "GA", "Get up to $12,500"
-    ], ["FL", "Get up to $35,000"], [null, "Assistance Starts Here"]]) {
+    ], ["FL", "Get up to $35,000"], [null, "Down payment assistance starts here"]]) {
       const email = renderDpaReadinessEmail(stage, { ...publisher, state, workshopUrl, applicationUrl });
       assert.ok(email.html.includes(headline));
       assert.ok(email.text.includes(headline));

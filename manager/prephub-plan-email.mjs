@@ -1,4 +1,4 @@
-import {dpaStateOffer} from "./dpa-state-offer.mjs";
+import {dpaStateOffer,dpaOfferSummary} from "./dpa-state-offer.mjs";
 import { renderDpaEmail, dpaEmailButton, escapeDpaEmail as escapeHtml } from "./dpa-email-brand.mjs";
 import { reel01EmailHtml,reel01EmailText } from "./nurture-templates.mjs";
 
@@ -6,10 +6,6 @@ const prepHubWebinarId = "7cc7ff7d-cba0-4192-88cb-ce6870ad9152";
 const prepHubWebinarUrl = `https://www.dpahelpcenter.com/webinar/${prepHubWebinarId}`;
 const douglasInstagramUrl = "https://www.instagram.com/douglasrthompson/";
 const prepHubIntroduction = "PREPHUB turns your score into a personal plan for buying your first home. Watch the two-minute intro, then log in and take your first step.";
-const firstTimeBuyerPrograms = [
-  { state: "Florida", amount: "$35,000", name: "Florida Hometown Heroes" },
-  { state: "Georgia", amount: "$12,500", name: "Georgia Dream PEN/CHOICE" },
-];
 const assistanceAvailability = "Program rules and funding availability apply.";
 
 export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publisher) {
@@ -74,8 +70,8 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
 
                 <div style="margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#fff3f4;color:#203765;font-size:14px;line-height:1.45;">
                   <h2 style="margin:0 0 8px;font-size:17px;color:#081f5c;">Down payment / closing costs assistance</h2>
-                  ${firstTimeBuyerPrograms.map(({ state, amount, name }) => `<p style="margin:0 0 6px;"><strong>${state} · Up to ${amount}</strong> through ${name} for those who qualify.</p>`).join("")}
-                  <p style="margin:0;font-size:13px;">${assistanceAvailability}</p>
+                  <p>${dpaOfferSummary(offer)}</p>
+                  ${offer.program ? `<p style="margin:0;font-size:13px">${assistanceAvailability}</p>` : ""}
                 </div>
 
                 <h2 style="margin:0 0 10px;font-size:19px;line-height:1.2;font-weight:900;color:#081f5c;">What to work on first</h2>
@@ -97,6 +93,7 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
 }
 
 export function preparationEmailText(firstName,score,focusAreas,loginUrl,state) {
+  const offer = dpaStateOffer(state);
   const focusDetails = {
     credit: "Prepare your credit: strengthen your credit profile and work toward the 640+ range used by many DPA programs.",
     dti: "Improve your debt-to-income position: review your income, monthly debts, and buying power.",
@@ -116,13 +113,12 @@ Your first-time homebuyer readiness score is ${score}%.
 You’re closer than you think.
 ${prepHubIntroduction}
 
-${dpaStateOffer(state).headline}
-${dpaStateOffer(state).qualifier}
+${offer.headline}
 ${prepHubWebinarUrl}
 
 DOWN PAYMENT / CLOSING COSTS ASSISTANCE
-${firstTimeBuyerPrograms.map(({ state, amount, name }) => `${state} · Up to ${amount} through ${name} for those who qualify.`).join("\n")}
-${assistanceAvailability}
+${dpaOfferSummary(offer)}
+${offer.program ? assistanceAvailability : ""}
 
 WHAT TO WORK ON FIRST
 ${firstFocus}

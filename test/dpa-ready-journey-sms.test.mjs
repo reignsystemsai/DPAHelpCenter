@@ -15,7 +15,7 @@ test("ready journey uses approved FL, GA, and unknown headlines within two segme
   for (const [assessment, offer] of [
     [{state:"FL",zip:"32801"}, "Get up to $35,000 for those who qualify, program rules apply."],
     [{state:"GA",zip:"30303"}, "Get up to $12,500 for those who qualify, program rules apply."],
-    [{state:"FL",zip:"30303"}, "Assistance Starts Here."],
+    [{zip:"10001"}, "Down payment assistance starts here."],
   ]) {
     const db = {
       async rpc(name, args) {
