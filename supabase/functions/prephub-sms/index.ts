@@ -130,7 +130,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
     const form={
       To:destination,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
     };
-    const attachCard=await rpc("prephub_claim_first_sms_contact_card",{p_job:job.id}).catch(()=>{
+    const attachCard=await rpc("prephub_claim_first_sms_contact_card",{p_job:job.id,p_to:destination}).catch(()=>{
       console.warn("PREPHUB contact card claim unavailable");
       return false;
     });
