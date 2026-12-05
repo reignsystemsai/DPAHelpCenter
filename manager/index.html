@@ -1699,11 +1699,50 @@
     document.getElementById("forecastToggle").addEventListener("click",()=>{const panel=document.getElementById("monthPanel"),collapsed=panel.classList.toggle("collapsed"),button=document.getElementById("forecastToggle");button.setAttribute("aria-expanded",String(!collapsed));button.setAttribute("aria-label",`${collapsed?"Expand":"Collapse"} 12-month closing forecast`)});
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&leadEntryLayer.classList.contains("open"))closeLeadEntry();else if(e.key==="Escape"&&deleteLayer.classList.contains("open"))closeDelete();else if(e.key==="Escape"&&document.getElementById("trashLayer").classList.contains("open"))closeTrash();else if(e.key==="Escape"&&ownerLayer.classList.contains("open"))closeOwner();else if(e.key==="Escape"&&drawer.classList.contains("open"))document.getElementById("drawerClose").click()});
     const managerEmail=document.getElementById("managerEmail"),managerCode=document.getElementById("managerCode"),managerCodeField=document.getElementById("managerCodeField"),managerSendActions=document.getElementById("managerSendActions"),managerVerifyActions=document.getElementById("managerVerifyActions"),managerAuthMessage=document.getElementById("managerAuthMessage");
-    async function sendManagerCode(){managerAuthMessage.classList.remove("success");managerAuthMessage.textContent="Sending your six-digit code…";const {data,error}=await supabaseClient.functions.invoke("manager-login",{body:{action:"request_code",email:managerEmail.value.trim()}});if(error||data?.error){managerAuthMessage.textContent=data?.error||error?.message||"The code could not be sent.";return}managerCodeField.hidden=false;managerSendActions.hidden=true;managerVerifyActions.hidden=false;managerAuthMessage.classList.add("success");managerAuthMessage.textContent="Code sent. Check your email, enter it here, and press SUBMIT CODE.";managerCode.focus()}
+    const managerSendButtons=["managerSendCode","managerResendCode"].map(id=>document.getElementById(id));
+    let managerCodeRequestPending=false;
+    async function managerCodeError(data,error,fallback){
+      if(typeof data?.error==="string")return data.error;
+      if(typeof error?.context?.json==="function"){
+        const detail=await error.context.json().catch(()=>null);
+        if(typeof detail?.error==="string")return detail.error;
+      }
+      return fallback;
+    }
+    function showManagerCodeField(message){
+      managerCodeField.hidden=false;
+      managerSendActions.hidden=true;
+      managerVerifyActions.hidden=false;
+      managerAuthMessage.classList.add("success");
+      managerAuthMessage.textContent=message;
+      managerCode.focus();
+    }
+    async function sendManagerCode(){
+      if(managerCodeRequestPending)return;
+      managerCodeRequestPending=true;
+      managerSendButtons.forEach(button=>button.disabled=true);
+      managerAuthMessage.classList.remove("success");
+      managerAuthMessage.textContent="Sending your six-digit code…";
+      try{
+        const {data,error}=await supabaseClient.functions.invoke("manager-login",{body:{action:"request_code",email:managerEmail.value.trim()}});
+        if(error?.context?.status===429){
+          showManagerCodeField("A code was already sent. Enter it below or wait one minute before requesting another.");
+        }else if(error||data?.error){
+          managerAuthMessage.textContent=await managerCodeError(data,error,"The code could not be sent. Try again in a moment.");
+        }else{
+          showManagerCodeField("Code sent. Check your email, enter it here, and press SUBMIT CODE.");
+        }
+      }catch{
+        managerAuthMessage.textContent="The code request could not connect. Try again in a moment.";
+      }finally{
+        managerCodeRequestPending=false;
+        managerSendButtons.forEach(button=>button.disabled=false);
+      }
+    }
     document.getElementById("managerSendCode").addEventListener("click",sendManagerCode);
     document.getElementById("managerResendCode").addEventListener("click",sendManagerCode);
     managerCode.addEventListener("input",event=>{event.target.value=event.target.value.replace(/\D/g,"").slice(0,6)});
-    document.getElementById("managerLoginForm").addEventListener("submit",async event=>{event.preventDefault();const code=managerCode.value.trim();managerAuthMessage.classList.remove("success");if(!/^\d{6}$/.test(code)){managerAuthMessage.textContent="Enter the six-digit code from your email.";managerCode.focus();return}managerAuthMessage.textContent="Checking your code…";const {data,error}=await supabaseClient.functions.invoke("manager-login",{body:{action:"verify_code",email:managerEmail.value.trim(),code}});if(error||data?.error||!data?.token_hash){managerAuthMessage.textContent=data?.error||error?.message||"That code could not be verified.";managerCode.select();return}const verified=await supabaseClient.auth.verifyOtp({token_hash:data.token_hash,type:"email"});if(verified.error||!verified.data.session){managerAuthMessage.textContent=verified.error?.message||"That code could not be verified.";return}try{await authorizeManager(verified.data.session)}catch(authError){managerAuthMessage.textContent=authError.message||"Network Manager access could not be opened."}});
+    document.getElementById("managerLoginForm").addEventListener("submit",async event=>{event.preventDefault();const code=managerCode.value.trim();managerAuthMessage.classList.remove("success");if(!/^\d{6}$/.test(code)){managerAuthMessage.textContent="Enter the six-digit code from your email.";managerCode.focus();return}managerAuthMessage.textContent="Checking your code…";const {data,error}=await supabaseClient.functions.invoke("manager-login",{body:{action:"verify_code",email:managerEmail.value.trim(),code}});if(error||data?.error||!data?.token_hash){managerAuthMessage.textContent=await managerCodeError(data,error,"That code could not be verified.");managerCode.select();return}const verified=await supabaseClient.auth.verifyOtp({token_hash:data.token_hash,type:"email"});if(verified.error||!verified.data.session){managerAuthMessage.textContent=verified.error?.message||"That code could not be verified.";return}try{await authorizeManager(verified.data.session)}catch(authError){managerAuthMessage.textContent=authError.message||"Network Manager access could not be opened."}});
     supabaseClient.channel("network-manager-live").on("postgres_changes",{event:"*",schema:"public",table:"prephub_leads"},()=>managerSession&&loadManagerData()).on("postgres_changes",{event:"*",schema:"public",table:"lead_operations"},()=>managerSession&&loadManagerData()).on("postgres_changes",{event:"*",schema:"public",table:"lead_communications"},()=>managerSession&&loadManagerData()).on("postgres_changes",{event:"*",schema:"public",table:"helux_cases"},()=>managerSession&&loadManagerData()).on("postgres_changes",{event:"*",schema:"public",table:"webinars"},()=>managerSession&&loadManagerData()).on("postgres_changes",{event:"*",schema:"public",table:"site_daily_visitors"},()=>managerSession&&loadManagerData()).subscribe();
     renderKanban();updateMetrics();renderMonths();renderPrep();renderCredit();renderTax();renderReview();renderHelux();syncWebinarForm();renderWebinarLibrary();bindToasts();bootstrapManager();window.setInterval(()=>managerSession&&loadManagerData(),10000);
   </script>
