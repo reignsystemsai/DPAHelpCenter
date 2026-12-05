@@ -269,6 +269,11 @@ Deno.serve(async req=>{
     }
     const jobs=await rpc("prephub_sms_claim");
     for(const job of jobs){
+      if(job.context?.requested_routing_test===true){
+        if(await rpc("prephub_requested_test_sms_eligible",{p_job:job.id}))await send(job,service,account);
+        else await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Requested SMS test is no longer eligible"});
+        continue;
+      }
       if(job.kind==="owner_forward"){
         const leadId=ownerForwardLeadId(job);
         if(!leadId){
