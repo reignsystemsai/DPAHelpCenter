@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { db, manager } from "../_shared/prephub-data.ts";
 import { prepareScriptSequence } from "../_shared/call-scripts.ts";
 import { readCallerSettings } from "../_shared/caller-settings.ts";
+import { labOperation } from "./lab-worker.ts";
 
 const providers={
   inbound:"https://helux-ai-inbound-calls.onrender.com",
@@ -74,6 +75,10 @@ Deno.serve(async req=>{
   try{member=await manager(client,req);}catch{return json({error:"Sign in to the Manager."},401);}
   try{
     const body=await req.json(),operation=body.operation;
+    if(typeof operation==="string"&&operation.startsWith("lab_")){
+      const result=await labOperation(client,member.role,body);
+      return json(result,result.ok?200:400);
+    }
     if(operation==="config"){
       const [leads,scripts,sessions]=await Promise.all([
         client.from("prephub_leads").select(selectLead).or(testLeadFilter).limit(60),
