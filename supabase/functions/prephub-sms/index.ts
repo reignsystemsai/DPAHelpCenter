@@ -192,7 +192,7 @@ Deno.serve(async req=>{
     for(const job of await rpc("prephub_claim_owner_cohort_intake_sms")){
       const params={p_job:job.id};
       try{
-        if(job.phone!==TEST_PHONE||!job.is_test||job.context?.owner_cohort_intake!==true)throw Error("Invalid owner cohort job");
+        if((job.phone!==TEST_PHONE&&job.phone!=="+13055189384")||!job.is_test||job.context?.owner_cohort_intake!==true)throw Error("Invalid owner cohort job");
         const details=await rpc("prephub_intake_sms_details",params);
         if(!details)throw Error("Owner intake permission unavailable");
         const body=await ownerIntakeBody(details);
