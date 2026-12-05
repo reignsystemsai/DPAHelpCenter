@@ -1,7 +1,6 @@
-import {readyJourneySms} from "./dpa-state-offer.mjs";
 import {renderDpaAccessEmail,renderDpaAuditEmail} from "./dpa-email-brand.mjs";
 import {preparationEmailHtml} from "./prephub-plan-email.mjs";
-import {renderDpaReadinessEmail,DPA_READINESS_STAGES} from "./dpa-readiness-templates.mjs";
+import {renderDpaReadinessEmail,renderCompactDpaReadinessSms,DPA_READINESS_STAGES} from "./dpa-readiness-templates.mjs";
 import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs";
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
 import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=8";
@@ -17,7 +16,6 @@ function emailPreviewImage(html) {
 }
 const nowLabel = value => value ? new Date(value).toLocaleString() : "—";
 const readinessStepKeys={"ready":"ready","watched":"workshop_watched","unwatched":"workshop_unwatched_24h","day2":"application_open_2d","day5":"application_open_5d","submitted":"application_submitted"};
-const readinessText={"watched":"You watched it. Start your application.","unwatched":"👀 Workshop + Reel 03: Comment STARTED.","day2":"⏰ 2 days: Resume your application.","day5":"⏰ Day 5: Resume or comment STARTED.","submitted":"🏡 Application received. Doug will reach out about next steps."};
 const readinessTiming={"ready":"On entering 100% readiness","watched":"After recorded workshop playback","unwatched":"24 hours without watching","day2":"Two days after opening an unfinished application","day5":"Five days after opening an unfinished application","submitted":"When the application is submitted"};
 const lanes = [
   ["PREPHUB · New lead", "new", [
@@ -207,9 +205,8 @@ async function refresh() {
           const step=e.template_key==="prephub_intake_dpa_welcome"?"ready":e.metadata?.journey_step;
           return step===readinessStepKeys[readinessKey]&&e.channel===(channel==="Text"?"sms":"email");
         }):[];
-        const smsPreview=key==="journey-sms:ready"?readyJourneySms(profile.nurture_state,"[Your personal link]"):
-          key.startsWith("journey-sms:")?
-          "DPA Help Center: "+readinessText[readinessKey]+(readinessKey==="submitted"?"":" [Your personal link]")+" Reply STOP to opt out.":
+        const smsPreview=key.startsWith("journey-sms:")?
+          renderCompactDpaReadinessSms(readinessKey,{state:profile.nurture_state,link:"[Your personal link]"}):
           channel==="Text"?renderSmsStep(textKey,{
           first_name:profile.first_name,score:profile.current_readiness_score,section:profile.next_section,
           day_time:"tomorrow at 2 p.m. ET",date:new Date(nextWebinar).toLocaleDateString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric"}),

@@ -1,5 +1,5 @@
-import {readyJourneySms,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
-import {DPA_READINESS_REEL_URL,renderDpaReadinessEmail,dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
+import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
+import {DPA_READINESS_REEL_URL,renderDpaReadinessEmail,renderCompactDpaReadinessSms,dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {prephubEntry} from "./prephub-entry.ts";
 
 export const stages:Record<string,string>={
@@ -61,21 +61,13 @@ export async function makeJourneySms(db:any,job:any){
  const stage=stages[job.step];
  const links=await actions(db,job);
  const link=links.length?await compact(db,job.lead_id,links):"";
- let readyBody = "";
+ let state:string|null=null;
  if (stage === "ready") {
    const lead = verified(await db.from("prephub_leads").select("assessment,zip,phone,nurture_state")
      .eq("id",job.lead_id).single()) as {assessment?:Record<string,unknown> | null,zip?:string,phone?:string,nurture_state?:string};
-   const state = resolveDpaOfferState({...lead,assessment:lead.assessment??{}});
-   readyBody = readyJourneySms(state,link);
+   state = resolveDpaOfferState(lead);
  }
- const copy:Record<string,string>={
-   watched:"You watched it. Start your application.",
-   unwatched:"👀 Workshop + Reel 03: Comment STARTED.",
-   day2:"⏰ 2 days: Resume your application.",
-   day5:"⏰ Day 5: Resume or comment STARTED.",
-   submitted:"🏡 Application received. Doug will reach out about next steps."
- };
- const body=readyBody || "DPA Help Center: "+copy[stage]+(link?" "+link:"")+" Reply STOP to opt out.";
+ const body=renderCompactDpaReadinessSms(stage,{state,link});
  if(dpaReadinessSmsSegments(body).segments>2)throw Error("DPA journey SMS is over two segments");
  return body;
 }

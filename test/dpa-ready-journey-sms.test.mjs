@@ -41,3 +41,31 @@ test("ready journey uses approved FL, GA, and unknown headlines within two segme
     assert.ok(dpaReadinessSmsSegments(body).segments <= 2);
   }
 });
+
+
+test("each milestone renders its approved caption and only the intended link actions", async () => {
+  const stages = [
+    ["workshop_watched", "You watched it. Start your application.", ["application"]],
+    ["workshop_unwatched_24h", "👀 Workshop + Reel 03: Comment STARTED.", ["workshop","reel"]],
+    ["application_open_2d", "⏰ 2 days: Resume your application.", ["workshop","application"]],
+    ["application_open_5d", "⏰ Day 5: Resume or comment STARTED.", ["workshop","application","reel"]],
+    ["application_submitted", "🏡 Application received. Doug will reach out about next steps.", []],
+  ];
+  for (const [step, caption, expectedActions] of stages) {
+    let actualActions = [];
+    const db = {
+      async rpc(name, args) {
+        if (name === "prephub_mint_journey_link") actualActions = args.p_actions.map(action => action.action);
+        return {data:destinations[name]};
+      },
+      from() {
+        const chain = {upsert: () => chain, select: () => chain, single: async () => ({data:{id:"workshop-id"}})};
+        return chain;
+      },
+    };
+    const body = await makeJourneySms(db,{step,lead_id:"demo",workshop_id:"workshop"});
+    assert.equal(body,"DPA Help Center: "+caption+(expectedActions.length?" "+compact:"")+" Reply STOP to opt out.");
+    assert.deepEqual(actualActions,expectedActions);
+    assert.ok(dpaReadinessSmsSegments(body).segments <= 2);
+  }
+});

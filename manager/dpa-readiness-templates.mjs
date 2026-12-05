@@ -1,4 +1,4 @@
-import {dpaStateOffer} from "./dpa-state-offer.mjs";
+import {dpaStateOffer,readyJourneySms} from "./dpa-state-offer.mjs";
 import { renderDpaEmail } from "./dpa-email-brand.mjs";
 
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
@@ -155,4 +155,24 @@ export function dpaReadinessSmsSegments(body) {
   const units = unicode ? body.length : chars.reduce((count, char) => count + (gsmExtended.has(char) ? 2 : 1), 0);
   const limit = unicode ? 70 : 160;
   return { encoding: unicode ? "UCS-2" : "GSM-7", units, segments: units <= limit ? 1 : Math.ceil(units / (unicode ? 67 : 153)) };
+}
+
+
+const journeySmsCopy = {
+  watched:"You watched it. Start your application.",
+  unwatched:"👀 Workshop + Reel 03: Comment STARTED.",
+  day2:"⏰ 2 days: Resume your application.",
+  day5:"⏰ Day 5: Resume or comment STARTED.",
+  submitted:"🏡 Application received. Doug will reach out about next steps.",
+};
+
+export function renderCompactDpaReadinessSms(stage, {state, link = ""} = {}) {
+  if (stage === "ready") {
+    if (!link) throw Error("DPA journey link unavailable");
+    return readyJourneySms(state,link);
+  }
+  if (!Object.hasOwn(journeySmsCopy,stage)) throw Error("Unknown DPA readiness milestone");
+  if (stage !== "submitted" && !link) throw Error("DPA journey link unavailable");
+  return "DPA Help Center: " + journeySmsCopy[stage] +
+    (stage === "submitted" ? "" : " " + link) + " Reply STOP to opt out.";
 }
