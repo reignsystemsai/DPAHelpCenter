@@ -3,6 +3,31 @@ import test from "node:test";
 import { prephubPlanSms, resolveDpaOfferState } from "../manager/dpa-state-offer.mjs";
 import { dpaReadinessSmsSegments } from "../manager/dpa-readiness-templates.mjs";
 import { prephubEntry } from "../supabase/functions/_shared/prephub-entry.ts";
+import { postWithContactCardFallback } from "../supabase/functions/_shared/prephub-sms-contact-card.ts";
+
+test("a definite media rejection falls back to the same SMS exactly once", async () => {
+  const form={To:"+13055550100",Body:"DPA Help Center: Welcome.",MediaUrl:"https://example.com/contact.vcf"};
+  const attempts=[];
+  const result=await postWithContactCardFallback(async payload=>{
+    attempts.push(payload);
+    return attempts.length===1?Response.json({code:21622},{status:400}):Response.json({sid:"accepted"},{status:201});
+  },form);
+  assert.equal(result.status,201);
+  assert.deepEqual(attempts,[form,{To:form.To,Body:form.Body}]);
+});
+
+test("an accepted or ambiguous send cannot produce a duplicate fallback", async () => {
+  const form={To:"+13055550100",Body:"DPA Help Center: Welcome.",MediaUrl:"https://example.com/contact.vcf"};
+  for(const [status,body] of [[201,{sid:"accepted"}],[500,{code:0}],[400,{code:21622,sid:"accepted"}]]){
+    let attempts=0;
+    const result=await postWithContactCardFallback(async ()=>{
+      attempts++;
+      return Response.json(body,{status});
+    },form);
+    assert.equal(result.status,status);
+    assert.equal(attempts,1);
+  }
+});
 
 test("75% and lower readiness use the lead's next section and a one-tap link", async () => {
   const db = { async rpc(name, params) {
