@@ -4,7 +4,8 @@ import {outboundSmsRecipient,SMS_SENDER_PHONE,TEST_PHONE} from "../supabase/func
 
 test("only a valid recipient can be used, and the sender cannot be a recipient", () => {
   assert.equal(outboundSmsRecipient(TEST_PHONE),true);
-  assert.equal(outboundSmsRecipient("+14075550123"),true);
+  assert.equal(outboundSmsRecipient("+14075550123"),false);
+  assert.equal(outboundSmsRecipient("+14075550234"),true);
   assert.equal(outboundSmsRecipient(SMS_SENDER_PHONE),false);
   assert.equal(outboundSmsRecipient("+15550100004"),false);
   assert.equal(outboundSmsRecipient(null),false);

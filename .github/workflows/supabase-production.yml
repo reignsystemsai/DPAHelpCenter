@@ -16,7 +16,7 @@ on:
       - webinar/prephub-live/approved-copy.mjs
       - webinar/prephub-live/templates.mjs
       - scripts/deploy-supabase.mjs
-      - scripts/prephub-release-cohort.mjs
+      - scripts/prephub-release-recovery.json
       - .github/workflows/supabase-production.yml
 
 permissions:
@@ -41,10 +41,10 @@ jobs:
         run: node --test tests/sms-consent.mjs test/prephub-flow.test.mjs supabase/tests/worklist-call.test.mjs
       - name: Check lead email branding
         run: node --test test/dpa-email-brand.test.mjs test/dpa-ready-journey-sms.test.mjs test/prephub-owner-ready-alert.test.mjs test/prephub-plan-sms.test.mjs supabase/functions/prephub-autopilot/policy.test.mjs
+      - name: Check SMS destination validation
+        run: node --test test/prephub-sms-destination.test.mjs
       - name: Check the deployment runner
         run: node --check scripts/deploy-supabase.mjs
-      - name: Rehearse cohort rollback in isolation
-        run: node --test tests/prephub-release-cohort.test.mjs
 
   deploy:
     name: Deploy reviewed production changes
