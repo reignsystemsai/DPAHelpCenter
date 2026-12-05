@@ -59,7 +59,13 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
       const url="https://www.dpahelpcenter.com/"+path+"/";
       if(!outgoing.includes(url))continue;
       const token=await rpc("prephub_issue_sms_entry",{p_job:job.id,p_destination:destination});
-      if(token)outgoing=outgoing.replaceAll(url,"https://www.dpahelpcenter.com/prephub/open.html#"+token);
+      if(token){
+        const entry=context.daisy_application_link===true&&destination==="application"?"/application/#entry=":"/prephub/open.html#";
+        outgoing=outgoing.replaceAll(url,"https://www.dpahelpcenter.com"+entry+token);
+      }else if(context.daisy_application_link===true&&destination==="application"){
+        await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Personal application link unavailable"});
+        return {sent:false,state:"canceled"};
+      }
     }
   }
   try {

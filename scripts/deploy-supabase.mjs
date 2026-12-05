@@ -10,6 +10,8 @@ import {
 const project = 'fklchtsxahepzfzgcqdp';
 const branch = 'refs/heads/release/network-manager-live';
 const approvedFunctions = new Set([
+  'daisy-practice',
+  'prephub-call-guide',
   'prephub-autopilot',
   'prephub-engagement',
   'prephub-entry',
