@@ -331,10 +331,38 @@
 
   (async()=>{
     const link = new URLSearchParams(location.hash.slice(1));
+    const entryToken = link.get('entry');
     const emailToken = link.get('application_token');
     let session;
     let selectedLead;
-    if (emailToken && !coBorrowerOnly) {
+    let leadReference = ref;
+    if (entryToken && !coBorrowerOnly) {
+      const emailTouch = params.get('touch');
+      const cleanUrl = new URL(location.href);
+      cleanUrl.hash = '';
+      cleanUrl.searchParams.delete('touch');
+      history.replaceState(history.state, '', cleanUrl);
+      el('opening').textContent = 'Opening your secure application…';
+      startForm.hidden = true;
+      resume.hidden = true;
+      if (document.visibilityState !== 'visible') {
+        await new Promise(resolve => {
+          function onVisible() {
+            if (document.visibilityState !== 'visible') return;
+            document.removeEventListener('visibilitychange', onVisible);
+            resolve();
+          }
+          document.addEventListener('visibilitychange', onVisible);
+        });
+      }
+      const entry = await window.dpaPersonalEntry.redeem(client, entryToken, 'application');
+      session = entry.session;
+      leadReference = entry.leadId;
+      const verifiedUrl = new URL(location.href);
+      verifiedUrl.searchParams.set('lead', leadReference);
+      history.replaceState(history.state, '', verifiedUrl);
+      window.dpaPersonalEntry.trackEmailTouch(emailTouch);
+    } else if (emailToken && !coBorrowerOnly) {
       history.replaceState(null,'',location.pathname+location.search);
       el('opening').textContent = 'Opening your secure application…';
       startForm.hidden = true;
@@ -375,7 +403,7 @@
       return;
     }
     token=session.access_token;
-    const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference:ref});
+    const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
     if (!lender) skippedSteps.add(10);
     consent=result.consented;
