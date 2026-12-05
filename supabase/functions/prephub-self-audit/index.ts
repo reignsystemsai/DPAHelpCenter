@@ -1,4 +1,5 @@
 import {deliveryWindow,localZone} from "../prephub-sms/policy.mjs";
+import {loadWorkerScorecard,workerScorecardText} from "../_shared/prephub-workers.mjs";
 import {makeJourneyEmail} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
@@ -30,7 +31,15 @@ function same(left:string,right:string){
 
 async function ownerDelivery(job:any){
   const halfHour=String(job.event_key||"").startsWith("half-hour:");
-  const content=job.content+" "+(halfHour?manager+"?view=self-audit":manager);
+  let reportContent=job.content;
+  if(halfHour&&job.channel==="email"&&job.purpose==="summary"){
+    const workers=await loadWorkerScorecard(Deno.env.get("PREPHUB_GITHUB_READ_TOKEN"))
+      .catch(()=>({observedAt:new Date().toISOString(),rows:null}));
+    reportContent=checked(await db.rpc("prephub_attach_worker_scorecard",{
+      p_job:job.id,p_snapshot:workers,p_email_section:workerScorecardText(workers),
+    }));
+  }
+  const content=reportContent+(halfHour?"\n\n"+manager+"?view=self-audit":" "+manager);
   if(job.channel==="email"){
     const key=Deno.env.get("RESEND_API_KEY");
     if(!key)throw Error("Resend credentials unavailable");
