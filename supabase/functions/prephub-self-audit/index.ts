@@ -1,3 +1,4 @@
+import {ownerReadyAlert} from "../_shared/prephub-owner-ready-alert.mjs";
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
@@ -41,14 +42,22 @@ async function ownerDelivery(job:any){
       p_job:job.id,p_snapshot:workers,p_email_section:workerScorecardText(workers),
     }));
   }
-  const content=reportContent+(halfHour?"\n\n"+manager+"?view=self-audit":" "+manager);
+  let readyAlert:ReturnType<typeof ownerReadyAlert>|undefined;
+  if(job.lead_id&&job.purpose==="ready"&&String(job.event_key).startsWith("ready:")){
+    const [lead,settings]=await Promise.all([
+      db.from("prephub_leads").select("first_name,last_name,phone,nurture_state").eq("id",job.lead_id).single().then(checked),
+      db.from("prephub_autopilot_settings").select("dpa_webinar").eq("id",true).single().then(checked),
+    ]);
+    readyAlert=ownerReadyAlert(lead,settings.dpa_webinar,job.content);
+  }
+  const content=readyAlert?.text ?? (reportContent+(halfHour?"\n\n"+manager+"?view=self-audit":" "+manager));
   if(job.channel==="email"){
     const key=Deno.env.get("RESEND_API_KEY");
     if(!key)throw Error("Resend credentials unavailable");
     const response=await fetch("https://api.resend.com/emails",{method:"POST",
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
       body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
-        to:[halfHour?reportEmail:ownerEmail],subject:job.subject,text:content}),signal:AbortSignal.timeout(8500)});
+        to:[halfHour?reportEmail:ownerEmail],subject:job.subject,text:content,...(readyAlert?{html:readyAlert.html}:{})}),signal:AbortSignal.timeout(8500)});
     if(!response.ok)throw Error("Resend rejected the alert ("+response.status+")");
     const result=await response.json();
     if(!result.id)throw Error("Resend receipt missing");
@@ -65,7 +74,7 @@ async function ownerDelivery(job:any){
   const response=await fetch("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json",{method:"POST",
     headers:{Authorization:"Basic "+btoa(account+":"+token)},
     body:new URLSearchParams({To:ownerPhone,MessagingServiceSid:service,
-      Body:"DPA Help Center: "+content.slice(0,halfHour?580:270)+" Reply STOP to opt out."}),
+      Body:"DPA Help Center: "+(readyAlert?content:content.slice(0,halfHour?580:270))+" Reply STOP to opt out."}),
     signal:AbortSignal.timeout(8500)});
   const result=await response.json();
   if(!response.ok||!/^SM[0-9a-f]{32}$/i.test(result.sid||""))

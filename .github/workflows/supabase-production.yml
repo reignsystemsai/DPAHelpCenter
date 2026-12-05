@@ -38,7 +38,7 @@ jobs:
       - name: Check consent, contact restrictions, and worklist authorization
         run: node --test tests/sms-consent.mjs test/prephub-flow.test.mjs supabase/tests/worklist-call.test.mjs
       - name: Check lead email branding
-        run: node --test test/dpa-email-brand.test.mjs test/dpa-ready-journey-sms.test.mjs supabase/functions/prephub-autopilot/policy.test.mjs
+        run: node --test test/dpa-email-brand.test.mjs test/dpa-ready-journey-sms.test.mjs test/prephub-owner-ready-alert.test.mjs supabase/functions/prephub-autopilot/policy.test.mjs
       - name: Check the deployment runner
         run: node --check scripts/deploy-supabase.mjs
       - name: Rehearse cohort rollback in isolation
