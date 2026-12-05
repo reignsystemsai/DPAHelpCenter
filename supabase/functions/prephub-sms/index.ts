@@ -1,3 +1,4 @@
+import {prephubPlanSms,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import {dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {makeJourneySms} from "../_shared/dpa-journey.ts";
@@ -33,7 +34,7 @@ async function ownerIntakeBody(details:any) {
   if(details.score===100)return await makeJourneySms(db,{...details,step:"ready"});
   if(details.score!==75)throw Error("Unexpected owner cohort readiness score");
   const url=await prephubEntry(db,details.lead_id);
-  const body=approvedSmsFormat("Welcome to PREPHUB, Doug. 75% ready. Next: Taxes. Get up to $35,000. For those who qualify, program rules apply. "+url);
+  const body=prephubPlanSms({firstName:details.first_name,score:details.score,section:details.section,state:resolveDpaOfferState(details),url});
   if(dpaReadinessSmsSegments(body).segments>2)throw Error("Owner intake text exceeds two segments");
   return body;
 }

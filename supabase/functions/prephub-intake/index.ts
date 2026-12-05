@@ -201,12 +201,12 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
   const state=resolveDpaOfferState(lead);
   if(!workshop) {
     return {...renderNurtureEmail("dpa-welcome",{
-      ...nurtureLeadContext(lead),state,intakeOffer:true,stage:"ready",applicationURL:application,business:publisher.business_name,
+      ...nurtureLeadContext(lead),state,stage:"ready",applicationURL:application,business:publisher.business_name,
       address:publisher.mailing_address,unsubscribe:url.href
     }),secureEntry};
   }
   return {...renderDpaReadinessEmail("ready",{
-    firstName:lead.first_name,state,intakeOffer:true,workshopUrl:workshop,applicationUrl:application,unsubscribeUrl:url.href,
+    firstName:lead.first_name,state,workshopUrl:workshop,applicationUrl:application,unsubscribeUrl:url.href,
     business:publisher.business_name,address:publisher.mailing_address
   }),secureEntry};
 }

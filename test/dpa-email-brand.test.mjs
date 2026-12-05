@@ -4,6 +4,7 @@ import {renderDpaAccessEmail,renderDpaAuditEmail,renderDpaEmail} from '../manage
 import {renderDpaReadinessEmail,DPA_READINESS_STAGES} from '../manager/dpa-readiness-templates.mjs';
 import {preparationEmailHtml} from '../manager/prephub-plan-email.mjs';
 import {renderNurtureEmail,templates} from '../manager/nurture-templates.mjs';
+import {prephubPlanSms,resolveDpaOfferState} from "../manager/dpa-state-offer.mjs";
 import {renderLivePiece} from '../webinar/prephub-live/templates.mjs';
 
 const address = '30 N Gould St, Ste R, Sheridan, WY 82801';
@@ -67,16 +68,29 @@ test('intake plan and welcome retain the deployed offer and qualification by sta
   for (const [state, headline] of [['FL','Get up to $35,000'],['GA','Get up to $12,500'],[null,'Assistance Starts Here']]) {
     const plan = preparationEmailHtml('Alex',75,['taxes'],accessUrl,{...publisher,state});
     const welcome = renderDpaReadinessEmail('ready',{
-      ...publisher,state,intakeOffer:true,workshopUrl:accessUrl,applicationUrl:'https://www.dpahelpcenter.com/application/'
+      ...publisher,state,workshopUrl:accessUrl,applicationUrl:'https://www.dpahelpcenter.com/application/'
     });
     const fallback = renderNurtureEmail('dpa-welcome',{
-      ...publisher,state,intakeOffer:true,unsubscribe:unsubscribeUrl,first:'Alex'
+      ...publisher,state,unsubscribe:unsubscribeUrl,first:'Alex'
     });
     for (const html of [plan,welcome.html,fallback.html]) {
       branded(html);
       assert.ok(html.includes(headline),headline);
     }
     assert.equal(welcome.ctas[0][0],headline);
+    const text = prephubPlanSms({firstName:"Alex",score:75,section:"taxes",state,url:accessUrl});
+    assert.ok(text.includes(headline));
+    assert.equal(text.includes("For those who qualify, program rules apply."),Boolean(state));
     if (state) assert.match(welcome.html,/For those who qualify, program rules apply/);
   }
+});
+
+
+test("offer state uses geographic evidence before campaign or phone", () => {
+  assert.equal(resolveDpaOfferState({assessment:{state:"Florida",zip:"32801",source:"GA"},phone:"4045550100"}),"FL");
+  assert.equal(resolveDpaOfferState({assessment:{state:"FL",zip:"30303"}}),null);
+  assert.equal(resolveDpaOfferState({assessment:{zip:"30303",utm_campaign:"FL"}}),"GA");
+  assert.equal(resolveDpaOfferState({assessment:{utm_campaign:"GA"},phone:"3055550100"}),"GA");
+  assert.equal(resolveDpaOfferState({assessment:null,phone:"3055550100"}),"FL");
+  assert.equal(resolveDpaOfferState({assessment:{zip:"10001"},phone:"3055550100"}),null);
 });

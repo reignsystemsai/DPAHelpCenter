@@ -4,7 +4,8 @@ const georgia = new Set("229 404 470 478 678 706 762 770 912 943".split(" "));
 const stateCode = value => stateCodes[String(value ?? "").trim().toLowerCase()] || null;
 const qualifier = "For those who qualify, program rules apply.";
 
-export function resolveDpaOfferState({assessment={},zip,phone,state,nurture_state} = {}) {
+export function resolveDpaOfferState({assessment,zip,phone,state,nurture_state} = {}) {
+  assessment ??= {};
   const entered = stateCode(assessment.state);
   const postal = String(zip || assessment.zip || "").trim();
   const zipState = /^(?:32[0-9]|33[0-9]|34[124679])\d{2}(?:-\d{4})?$/.test(postal) ? "FL"
