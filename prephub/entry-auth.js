@@ -1,0 +1,42 @@
+"use strict";
+
+window.dpaPersonalEntry = (() => {
+  const service = "https://fklchtsxahepzfzgcqdp.supabase.co";
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+  async function redeem(client, token, destination) {
+    if (!uuid.test(token || "")) throw Error("Open the personal sign-in link from your message.");
+    const response = await fetch(service + "/functions/v1/prephub-entry", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({token}),
+    });
+    const entry = await response.json();
+    if (!response.ok) throw Error(entry.error || "Could not open your account.");
+    if (!entry.lead_id || !["prephub", "application"].includes(entry.destination) ||
+        (destination && entry.destination !== destination)) {
+      throw Error("This sign-in link does not open this page. Use the link from your message.");
+    }
+    const {data, error} = await client.auth.verifyOtp({token_hash: entry.otp, type: "magiclink"});
+    if (error || !data.session) throw Error("Could not open your account. Request a fresh link.");
+    const claimed = await client.rpc("claim_prephub_lead", {p_lead_id: entry.lead_id});
+    if (claimed.error) throw Error("Your account was authenticated, but your record could not be opened.");
+    try {
+      localStorage.removeItem("dpa_prephub_require_email");
+      localStorage.removeItem("dpa_prephub_next_view");
+      if (data.user?.email) localStorage.setItem("dpa_prephub_email", data.user.email);
+      localStorage.setItem("dpa_prephub_lead_id", entry.lead_id);
+    } catch {}
+    return {session: data.session, leadId: entry.lead_id, destination: entry.destination};
+  }
+
+  function trackEmailTouch(touch) {
+    if (!uuid.test(touch || "")) return;
+    void fetch(service + "/functions/v1/prephub-email-activity?id=" + encodeURIComponent(touch), {
+      method: "POST",
+      keepalive: true,
+    }).catch(() => {});
+  }
+
+  return {redeem, trackEmailTouch};
+})();

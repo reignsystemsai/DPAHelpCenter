@@ -1,5 +1,3 @@
-import {renderDpaEmail,dpaEmailParagraphs} from "../../../manager/dpa-email-brand.mjs";
-import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 const brandPrepHub=(value:string)=>value.replace(/https?:\/\/[^\s<]+|\bprep[ -]?hub\b/gi,match=>/^https?:/i.test(match)?match:"PREPHUB");
 
 import {runDueCallbacks} from '../_shared/callback-scheduler.ts';
@@ -74,10 +72,7 @@ Deno.serve(async req=>{
     if(job.channel==='email'){
      const apiKey=Deno.env.get('RESEND_API_KEY');if(!apiKey)throw Error('Resend is not configured');
      const link=`${base}?job_id=${job.id}&token=${job.interest_token}`,unsub=link+'&action=unsubscribe',subject=brandPrepHub(fill(script.content.subject,lead)),text=brandPrepHub(fill(script.content.body,lead));
-     const publisher=await dpaEmailPublisher(client,lead.email);
-     const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json','Idempotency-Key':job.id},body:JSON.stringify({from:'DPA Help Center <ready@mail.dpahelpcenter.com>',reply_to:'help@dpahelpcenter.com',to:[lead.email],subject,text:`${text}\n\nConfirm interest: ${link}\nOpen PREPHUB: https://www.dpahelpcenter.com/prephub/\nStop preparation follow-ups: ${unsub}`,html:renderDpaEmail({...publisher,title:subject,unsubscribeUrl:unsub,bodyHtml:dpaEmailParagraphs(text),actions:[
-       {label:script.content.cta,url:link},{label:"Open PREPHUB",url:"https://www.dpahelpcenter.com/prephub/"}
-     ]}),headers:dpaUnsubscribeHeaders(unsub)}),signal:AbortSignal.timeout(15000)});
+     const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json','Idempotency-Key':job.id},body:JSON.stringify({from:'DPA Help Center <ready@mail.dpahelpcenter.com>',reply_to:'help@dpahelpcenter.com',to:[lead.email],subject,text:`${text}\n\nConfirm interest: ${link}\nOpen PREPHUB: https://www.dpahelpcenter.com/prephub/\nStop preparation follow-ups: ${unsub}`,html:`<div style="font-family:Arial;color:#081f5c;max-width:600px;margin:auto;padding:24px"><h2>DPA HELP CENTER</h2><div style="white-space:pre-line;line-height:1.7">${escapeHtml(text)}</div><p><a style="display:inline-block;padding:13px 20px;background:#c8102e;color:white;border-radius:8px;text-decoration:none" href="${escapeHtml(link)}">${escapeHtml(script.content.cta)}</a></p><p><a href="https://www.dpahelpcenter.com/prephub/">Open PREPHUB</a></p><p style="font-size:12px"><a href="${escapeHtml(unsub)}">Stop preparation follow-ups</a></p></div>`}),signal:AbortSignal.timeout(15000)});
      const result=await r.json();if(!r.ok)throw Error(result.message||'Email request failed');
      const e=await client.from('lead_communications').insert({lead_id:lead.id,channel:'email',direction:'outbound',provider:'resend',template_key:'prephub_'+job.step_key,subject,summary:'Approved preparation follow-up email accepted by provider',status:'sent',provider_message_id:result.id,metadata:{workflow_job_id:job.id,script_id:script.id,script_version:script.version},occurred_at:iso(Date.now())});if(e.error)throw e.error;
      await write(client,'prephub_followup_jobs',{status:'completed',provider_id:result.id,reason:'Email accepted by provider; delivery not confirmed',updated_at:iso(Date.now())},job.id);

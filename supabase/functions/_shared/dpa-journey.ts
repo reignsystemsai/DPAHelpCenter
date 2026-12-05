@@ -44,7 +44,7 @@ async function compact(db:any,lead:string,links:{action:string,url:string}[]){
  return "https://dpahelpcenter.com/j/#"+token;
 }
 
-export async function makeJourneyEmail(db:any,job:any,settings:{business:string,address:string,unsubscribeUrl:string},tracking:any){
+export async function makeJourneyEmail(db:any,job:any,settings:{business:string,address:string,unsubscribeUrl:string,state?:string},tracking:any){
  const links=await actions(db,job);
  const get=(key:string)=>links.find(link=>link.action===key)?.url;
  const app=get("application");

@@ -1,10 +1,9 @@
+import {dpaStateOffer} from "./dpa-state-offer.mjs";
 import { renderDpaEmail, dpaEmailButton, escapeDpaEmail as escapeHtml } from "./dpa-email-brand.mjs";
 import { reel01EmailHtml,reel01EmailText } from "./nurture-templates.mjs";
 
 const prepHubWebinarId = "7cc7ff7d-cba0-4192-88cb-ce6870ad9152";
 const prepHubWebinarUrl = `https://www.dpahelpcenter.com/webinar/${prepHubWebinarId}`;
-const prepHubWebinarButtonTitle = "See how to get to 100%";
-const prepHubWebinarButtonSubtitle = "Watch the 2-minute PREPHUB intro";
 const douglasInstagramUrl = "https://www.instagram.com/douglasrthompson/";
 const prepHubIntroduction = "PREPHUB turns your score into a personal plan for buying your first home. Watch the two-minute intro, then log in and take your first step.";
 const firstTimeBuyerPrograms = [
@@ -14,6 +13,7 @@ const firstTimeBuyerPrograms = [
 const assistanceAvailability = "Program rules and funding availability apply.";
 
 export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publisher) {
+  const offer = dpaStateOffer(publisher.state);
   score = Math.min(100, Math.max(0, Number(score) || 0));
   const focusDetails = {
     credit: {
@@ -70,7 +70,7 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
 
                 <h2 style="margin:0 0 8px;font-size:24px;line-height:1.2;color:#081f5c;">You&rsquo;re closer than you think.</h2>
                 <p style="margin:0 0 15px;font-size:16px;line-height:1.5;color:#52617c;">${prepHubIntroduction}</p>
-                  ${dpaEmailButton(prepHubWebinarButtonTitle,prepHubWebinarUrl)}<p>${prepHubWebinarButtonSubtitle}</p>
+                  ${dpaEmailButton(offer.headline,prepHubWebinarUrl)}${offer.qualifier ? `<p style="font-size:12px">${offer.qualifier}</p>` : ""}
 
                 <div style="margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#fff3f4;color:#203765;font-size:14px;line-height:1.45;">
                   <h2 style="margin:0 0 8px;font-size:17px;color:#081f5c;">Down payment / closing costs assistance</h2>
@@ -96,7 +96,7 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
   `});
 }
 
-export function preparationEmailText(firstName,score,focusAreas,loginUrl) {
+export function preparationEmailText(firstName,score,focusAreas,loginUrl,state) {
   const focusDetails = {
     credit: "Prepare your credit: strengthen your credit profile and work toward the 640+ range used by many DPA programs.",
     dti: "Improve your debt-to-income position: review your income, monthly debts, and buying power.",
@@ -116,8 +116,8 @@ Your first-time homebuyer readiness score is ${score}%.
 You’re closer than you think.
 ${prepHubIntroduction}
 
-${prepHubWebinarButtonTitle}
-${prepHubWebinarButtonSubtitle}
+${dpaStateOffer(state).headline}
+${dpaStateOffer(state).qualifier}
 ${prepHubWebinarUrl}
 
 DOWN PAYMENT / CLOSING COSTS ASSISTANCE

@@ -1,3 +1,4 @@
+import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {preparationEmailHtml,preparationEmailText} from "../../../manager/prephub-plan-email.mjs";
 import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
@@ -16,7 +17,7 @@ function cors(_origin: string | null) {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "POST, PUT, OPTIONS",
   };
 }
 
@@ -74,6 +75,7 @@ async function sendPrepHubEmail(
   idempotencyKey?: string,
   dpaWelcome?: {subject:string;html:string},
   tracking?: Awaited<ReturnType<typeof emailActivity>>,
+  state?:string|null,
 ) {
   const apiKey = clean(Deno.env.get("RESEND_API_KEY"), 500);
   if (!apiKey) {
@@ -87,7 +89,7 @@ async function sendPrepHubEmail(
     if (suppressionError) throw suppressionError;
     if (suppressed) return {ok:false,status:"suppressed"};
     const publisher = await dpaEmailPublisher(client,email);
-    const html = dpaWelcome?.html || preparationEmailHtml(firstName,score,focusAreas,loginUrl,publisher);
+    const html = dpaWelcome?.html || preparationEmailHtml(firstName,score,focusAreas,loginUrl,{...publisher,state});
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       signal: AbortSignal.timeout(12000),
@@ -103,7 +105,7 @@ async function sendPrepHubEmail(
         subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your ${score}% PREPHUB plan is ready`,
         html: tracking?.html(html) || html,
         headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl),
-        ...(!dpaWelcome ? {text:preparationEmailText(firstName,score,focusAreas,loginUrl) +
+        ...(!dpaWelcome ? {text:preparationEmailText(firstName,score,focusAreas,loginUrl,state) +
           "\n\n" + publisher.address + "\nUnsubscribe: " + publisher.unsubscribeUrl} : {}),
         tags: [{
           name: "email_type",
@@ -196,14 +198,15 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
     secureEntry=true;
   }catch{}
   const workshop=await dpaWelcomeWebinar(db,lead.id);
+  const state=resolveDpaOfferState(lead);
   if(!workshop) {
     return {...renderNurtureEmail("dpa-welcome",{
-      ...nurtureLeadContext(lead),stage:"ready",applicationURL:application,business:publisher.business_name,
+      ...nurtureLeadContext(lead),state,intakeOffer:true,stage:"ready",applicationURL:application,business:publisher.business_name,
       address:publisher.mailing_address,unsubscribe:url.href
     }),secureEntry};
   }
   return {...renderDpaReadinessEmail("ready",{
-    firstName:lead.first_name,workshopUrl:workshop,applicationUrl:application,unsubscribeUrl:url.href,
+    firstName:lead.first_name,state,intakeOffer:true,workshopUrl:workshop,applicationUrl:application,unsubscribeUrl:url.href,
     business:publisher.business_name,address:publisher.mailing_address
   }),secureEntry};
 }
@@ -211,7 +214,7 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  if (req.method !== "POST" && req.method !== "PUT") return json({ error: "Method not allowed" }, 405, origin);
   try {
     const payload = await req.json();
     const supabase = createClient(
@@ -220,7 +223,7 @@ Deno.serve(async (req: Request) => {
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
 
-    if (payload.action === "send_login" || payload.action === "send_application_login") {
+    if (req.method === "POST" && (payload.action === "send_login" || payload.action === "send_application_login")) {
       const applicationLogin = payload.action === "send_application_login";
       const callerWelcome = !applicationLogin && payload.template === "welcome";
       let callerLead: any = null;
@@ -242,7 +245,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: loginLead } = await supabase
         .from("prephub_leads")
-        .select("id,lead_id,first_name,current_readiness_score,focus_areas,nurture_track,nurture_state")
+        .select("id,lead_id,first_name,current_readiness_score,focus_areas,nurture_track,nurture_state,assessment,zip,phone")
         .eq("email", loginEmail)
         .match({...(payload.lead_id ? { lead_id: clean(payload.lead_id, 100) } : {}), ...(applicationLogin ? { nurture_track: "dpa" } : {})})
         .order("updated_at", { ascending: false })
@@ -303,7 +306,7 @@ Deno.serve(async (req: Request) => {
       actionLink.searchParams.set("redirect_to", redirectTo);
       const welcomeScore = Number(loginLead.current_readiness_score) || 0;
       const sent = callerWelcome
-        ? await sendPrepHubEmail(supabase, loginEmail, clean(loginLead.first_name, 100) || "Homebuyer", welcomeScore, loginFocusAreas.filter((area: string) => Object.hasOwn(taskCatalog, area)), actionLink.toString(), "daisy-welcome-" + payload.caller_action_id, loginLead.nurture_track==="dpa" ? await renderDpaIntakeWelcome(supabase,loginLead,loginEmail) : undefined)
+        ? await sendPrepHubEmail(supabase, loginEmail, clean(loginLead.first_name, 100) || "Homebuyer", welcomeScore, loginFocusAreas.filter((area: string) => Object.hasOwn(taskCatalog, area)), actionLink.toString(), "daisy-welcome-" + payload.caller_action_id, loginLead.nurture_track==="dpa" ? await renderDpaIntakeWelcome(supabase,loginLead,loginEmail) : undefined,undefined,resolveDpaOfferState(loginLead))
         : await sendPrepHubLoginEmail(supabase, loginEmail, clean(loginLead.first_name, 100) || "Homebuyer", actionLink.toString(), applicationCode);
       const accepted = sent.ok && (!callerWelcome || ("id" in sent && !!sent.id));
 
@@ -335,6 +338,54 @@ Deno.serve(async (req: Request) => {
     if (!/^DPA-[A-Za-z0-9-]+$/.test(leadId)) return json({ error: "Invalid lead ID" }, 400, origin);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Valid email required" }, 400, origin);
     if (!firstName || !lastName || phone.length < 10) return json({ error: "Complete contact information required" }, 400, origin);
+    // PUT identifies contact-only intake. Older deployments reject it instead
+    // of sending first-time-buyer results while the release rolls out.
+    if (req.method === "PUT") {
+      const state = clean(payload.state, 2);
+      const city = clean(payload.city, 120);
+      const zip = clean(payload.zip, 20);
+      if (!leadId.startsWith("DPA-REPEAT-") || payload.first_home !== "no" ||
+          !["FL", "GA"].includes(state) || city.length < 2 || !/^\d{5}$/.test(zip)) {
+        return json({ error: "Complete repeat-buyer location details required" }, 400, origin);
+      }
+
+      const route = "repeat_buyer_review";
+      const { data: saved, error } = await supabase.from("prephub_leads").upsert({
+        lead_id: leadId,
+        email,
+        first_name: firstName,
+        last_name: lastName,
+        phone,
+        city,
+        zip,
+        route,
+        assessment: {
+          first_home: "no",
+          first_time_buyer: "no",
+          submit_type: "repeat_buyer_capture",
+          source: "DPA Help Center Desktop Funnel",
+          state,
+          city,
+          zip,
+          utm_source: clean(payload.utm_source, 150),
+          utm_campaign: clean(payload.utm_campaign, 150),
+          utm_medium: clean(payload.utm_medium, 150),
+          utm_content: clean(payload.utm_content, 150),
+          utm_term: clean(payload.utm_term, 150),
+          landing_path: clean(payload.landing_path, 160),
+          voice_consent: intakeConsent(payload.voice_consent, phone, new Date().toISOString()),
+          sms_consent: normalizeSmsConsent(payload.sms_consent, phone),
+          marketing_email_consent: payload.marketing_email_consent,
+        },
+      }, { onConflict: "lead_id", defaultToNull: false })
+        .select("lead_id,route,first_time_buyer:assessment->>first_time_buyer")
+        .single();
+
+      if (error) throw error;
+      return json({ ok: true, ...saved }, 200, origin);
+    }
+
+    if (leadId.startsWith("DPA-REPEAT-")) return json({ error: "Invalid qualification lead ID" }, 400, origin);
     const cohortInput=payload.test_cohort;
     const reservedCohortId=leadId.startsWith("DPA-COHORT-");
     let cohort:any=null;
@@ -402,7 +453,7 @@ Deno.serve(async (req: Request) => {
         results_url: clean(payload.results_url, 1000),
         assessment: payload,
       }, { onConflict: "lead_id" })
-      .select("id,lead_id,first_name,current_readiness_score,nurture_track,nurture_state")
+      .select("id,lead_id,first_name,current_readiness_score,nurture_track,nurture_state,assessment,zip,phone")
       .single();
 
     if (leadError) throw leadError;
@@ -445,7 +496,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     const result=dpa||loginUrl ? await sendPrepHubEmail(supabase, email,firstName,score,focusAreas,loginUrl,
-      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,dpaWelcome,tracking) : {ok:false,status:"temporarily_unavailable"};
+      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,dpaWelcome,tracking,resolveDpaOfferState(lead)) : {ok:false,status:"temporarily_unavailable"};
     const emailSent=result.ok,emailStatus=result.status,emailProviderId="id" in result ? result.id : null;
 
     await supabase.from("lead_communications").insert({
@@ -458,7 +509,7 @@ Deno.serve(async (req: Request) => {
       summary: dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,
-      metadata: { email_status: emailStatus, readiness_score: score, secure_entry_link_sent: Boolean(emailSent&&(loginUrl||dpaWelcome?.secureEntry)), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },
+      metadata: { email_status: emailStatus, readiness_score: score, offer_state:resolveDpaOfferState(lead), secure_entry_link_sent: Boolean(emailSent&&(loginUrl||dpaWelcome?.secureEntry)), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },
       occurred_at: new Date().toISOString(),
     });
 

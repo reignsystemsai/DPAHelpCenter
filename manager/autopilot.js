@@ -152,7 +152,7 @@ async function refresh() {
     };
     const readinessPreview = key => key==="dpa-welcome"?"ready":key.startsWith("dpa-journey-preview-")?key.slice(20):"";
     const journeyOrNurture = (key,stage) => readinessPreview(key)?renderDpaReadinessEmail(readinessPreview(key),{
-      firstName:previewProfiles[previewProfile].first_name,
+      firstName:previewProfiles[previewProfile].first_name,state:previewProfiles[previewProfile].nurture_state,
       workshopUrl:"https://www.dpahelpcenter.com/webinar/0016b202-fa65-4d48-ba26-7dbbc2344bde",
       applicationUrl:"https://www.dpahelpcenter.com/application/",
       business:publisher.business_name,address:publisher.mailing_address,nmls:publisher.nmls,unsubscribeUrl:"https://www.dpahelpcenter.com/"
@@ -174,7 +174,7 @@ async function refresh() {
       const accessUrl = "https://www.dpahelpcenter.com/prephub/";
       const applicationUrl = "https://www.dpahelpcenter.com/application/";
       if(key==="plan-preview") return {subject:"Your PREPHUB plan",html:preparationEmailHtml(
-        firstName,sample.current_readiness_score,["credit","taxes"],accessUrl,details)};
+        firstName,sample.current_readiness_score,["credit","taxes"],accessUrl,{...details,state:sample.nurture_state})};
       const accessKind = {"sign-in-preview":"prephub","app-access-preview":"application",
         "app-code-preview":"application-code","workbook-code-preview":"workbook-code"}[key];
       if(accessKind) return {subject:"Secure access",html:renderDpaAccessEmail(accessKind,{

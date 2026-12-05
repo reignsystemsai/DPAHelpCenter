@@ -1,8 +1,14 @@
+import {dpaStateOffer} from "./dpa-state-offer.mjs";
 import { renderDpaEmail } from "./dpa-email-brand.mjs";
 
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
 
 const sections = ["Credit", "Income", "Employment", "Taxes"];
+const headlines = new Map([
+  ["GA", "Get up to $12,500"],
+  ["FL", "Get up to $35,000"]
+]);
+const eligibility = "For those who qualify, program rules apply.";
 const colors = { navy: "#081F5C", red: "#D22630", pale: "#EFF5FF", white: "#fff" };
 
 export const DPA_READINESS_STAGES = Object.freeze({
@@ -40,7 +46,7 @@ function destinations(context) {
   };
 }
 
-function stageCopy(stage, firstName, links) {
+function stageCopy(stage, firstName, links, intakeOffer) {
   const workshop = ["▶️ Watch the workshop", links.workshop];
   const start = ["📝 Start my application", links.application];
   const resume = ["Resume my application", links.application];
@@ -50,8 +56,9 @@ function stageCopy(stage, firstName, links) {
     case "ready":
       return {
         subject: `🎉 Congratulations, ${firstName}! You reached 100% readiness! 🎊`,
-        body: "Watch this short video - it answers your questions and shows you how to start your application.",
-        actions: [workshop, start]
+        body: intakeOffer ? "See how down payment assistance works and how to start your application." :
+          "Watch this short video - it answers your questions and shows you how to start your application.",
+        actions: [intakeOffer ? [intakeOffer.headline, links.workshop] : workshop, start]
       };
     case "watched":
       return {
@@ -91,7 +98,8 @@ function stageCopy(stage, firstName, links) {
 export function renderDpaReadinessEmail(stage, context = {}) {
   const firstName = cleanName(context.firstName);
   const links = destinations(context);
-  const { subject, body, actions } = stageCopy(stage, firstName, links);
+  const intakeOffer = stage === "ready" && context.intakeOffer ? dpaStateOffer(context.state) : null;
+  const { subject, body, actions } = stageCopy(stage, firstName, links, intakeOffer);
   const preheader = DPA_READINESS_STAGES[stage].preheader;
   const ctas = actions.filter(([, url]) => url);
   const badge = stage === "ready" ? `
@@ -104,16 +112,23 @@ export function renderDpaReadinessEmail(stage, context = {}) {
       <p style="margin:14px 0 0">${sections.map(section => `<span style="display:inline-block;padding:4px 12px 4px 0">✅ ${section}</span>`).join("")}</p>
     </div>` : "";
   const brand = context.business || "DPA Help Center";
+  const followup = stage !== "ready";
+  const stateHeadline = followup ? headlines.get(context.state) : undefined;
+  const headline = followup ? stateHeadline || "Assistance Starts Here" : "";
   const html = renderDpaEmail({
-    title:subject,preheader,eyebrow:"DPA READINESS",business:brand,address:context.address,
+    title:headline||subject,preheader,eyebrow:followup?"PREPHUB":"DPA READINESS",business:brand,address:context.address,
     unsubscribeUrl:links.unsubscribe,nmls:context.nmls,
-    bodyHtml:badge+`<p>${escapeHtml(body)}</p><p>Doug Thompson<br>DPA Help Center</p>`,
+    bodyHtml:(stateHeadline ? `<p style="font-size:12px">${eligibility}</p>` : "")+
+      (followup ? `<h2>${escapeHtml(subject)}</h2>` : "")+badge+(intakeOffer?.qualifier ? `<p style="font-size:12px">${intakeOffer.qualifier}</p>` : "")+`<p>${escapeHtml(body)}</p><p>Doug Thompson<br>DPA Help Center</p>`,
     actions:ctas.map(([label,url])=>({label,url}))
   });
   const plainText = [
+    headline,
+    stateHeadline ? eligibility : "",
     subject,
     stage === "ready" ? sections.map(section => `✅ ${section}`).join("  ") : "",
     body,
+    intakeOffer?.qualifier,
     ...ctas.map(([label, url]) => `${label}: ${url}`),
     "Doug Thompson · DPA Help Center",
     `${brand} · NMLS #1577487 · Equal Housing Opportunity`,

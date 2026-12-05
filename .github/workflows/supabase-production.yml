@@ -9,10 +9,12 @@ on:
       - supabase/functions/**
       - supabase/migrations/**
       - manager/dpa-email-brand.mjs
+      - manager/dpa-state-offer.mjs
       - manager/dpa-readiness-templates.mjs
       - manager/nurture-templates.mjs
       - manager/prephub-plan-email.mjs
       - scripts/deploy-supabase.mjs
+      - scripts/prephub-release-cohort.mjs
       - .github/workflows/supabase-production.yml
 
 permissions:
@@ -39,12 +41,15 @@ jobs:
         run: node --test test/dpa-email-brand.test.mjs supabase/functions/prephub-autopilot/policy.test.mjs
       - name: Check the deployment runner
         run: node --check scripts/deploy-supabase.mjs
+      - name: Rehearse cohort rollback in isolation
+        run: node --test tests/prephub-release-cohort.test.mjs
 
   deploy:
     name: Deploy reviewed production changes
     needs: guardrails
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     environment: supabase-production
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

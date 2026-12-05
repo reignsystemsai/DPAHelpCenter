@@ -17,6 +17,42 @@ const summaryFields={
   audit_dispatch_failures:"Audit sends requiring review"
 };
 
+function renderWorkers(snapshot){
+  const panel=section.querySelector("[data-workers-report]");
+  const status=panel.querySelector("[data-workers-status]");
+  const rows=panel.querySelector("tbody");
+  rows.replaceChildren();
+  status.textContent=snapshot?.rows
+    ?"GitHub snapshot · "+date(snapshot.observedAt)
+    :snapshot?"GitHub snapshot unavailable for this report.":"Waiting for the next report.";
+  for(const worker of snapshot?.rows||[]){
+    const row=rows.insertRow();
+    cell(row,worker.name);
+    for(const name of ["To do","Building","Live","Verified","Blocked"])cell(row,worker.counts[name]);
+    const details=row.insertCell();
+    for(const card of worker.cards){
+      if(!card.stuck&&!card.waitingOnDoug&&!card.deploymentPending&&!["Live","Verified","Blocked"].includes(card.state))continue;
+      const line=document.createElement("div");
+      const issue=document.createElement("a");
+      issue.href="https://github.com/reignsystemsai/DPAHelpCenter/issues/"+Number(card.number);
+      issue.textContent="#"+card.number+" "+card.title;
+      line.append(issue," · "+card.state);
+      if(card.stuck)line.append(" · Stuck "+card.idleMinutes+" min");
+      if(card.waitingOnDoug)line.append(" · Waiting on Doug");
+      if(card.deploymentPending)line.append(" · Deployment unconfirmed");
+      const evidence=[...card.pulls.map(url=>[url,"PR"]),...card.releases.map(url=>[url,"Release"])];
+      for(const [url,label] of evidence){
+        if(!/^https:\/\/github\.com\/reignsystemsai\/[\w-]+\/(pull|actions\/runs)\/\d+$/i.test(url))continue;
+        const link=document.createElement("a");
+        link.href=url;
+        link.textContent=label;
+        line.append(" · ",link);
+      }
+      details.append(line);
+    }
+  }
+}
+
 async function refresh(){
   state.textContent="Loading the latest audit…";
   try{
@@ -38,6 +74,7 @@ async function refresh(){
       for(const value of [p.area,p.item,p.status,p.detail])cell(row,value);
     }
     halfNeeds.replaceChildren();
+    renderWorkers(half.data?.metrics?.workers);
     if(half.data){
       const m=half.data.metrics;
       const approvals=section.querySelector("[data-half-hour-approval]");

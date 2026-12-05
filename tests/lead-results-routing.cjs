@@ -72,7 +72,7 @@ test('100 percent intake retains application choices',async()=>{
 test('repeat buyers proceed into the capture flow with their answer retained',()=>{
  const nodes=new Map();
  const element=id=>{
-  if(!nodes.has(id))nodes.set(id,{style:{},classList:{add(v){this.shown=v;}},focus(){}});
+  if(!nodes.has(id))nodes.set(id,{style:{},classList:{add(v){this.shown=v;},remove(){}},focus(){}});
   return nodes.get(id);
  };
  const window={},leadData={state:'GA'};
@@ -82,4 +82,37 @@ test('repeat buyers proceed into the capture flow with their answer retained',()
  assert.equal(leadData.first_home,'no');
  assert.equal(element('locationBox').classList.shown,'show');
  assert.match(html,/first_home:leadData[.]first_home/);
+});
+
+test('repeat buyer contact is saved once, with a retry on failure and a neutral confirmation',async()=>{
+ const nodes=new Map();
+ const el=id=>{
+  if(!nodes.has(id))nodes.set(id,{disabled:false,hidden:true,focus(){this.focused=true;}});
+  return nodes.get(id);
+ };
+ const requests=[];
+ let finish;
+ const window={};
+ const context={window,leadData:{first_home:'no'},repeatBuyerSaving:false,repeatBuyerSaved:false,
+  document:{getElementById:el},dpaValidateLead(){el('leadNextBtn').disabled=context.repeatBuyerSaving;},
+  dpaGoToStep(){assert.fail('Repeat buyers must not enter first-time qualification');},
+  sendPrepHubIntake:type=>{requests.push(type);return new Promise((resolve,reject)=>{finish={resolve,reject};});}};
+ const code=html.slice(html.indexOf('async function dpaSubmitRepeatBuyer()'),html.indexOf('function dpaRenderQuestion()'));
+ vm.runInNewContext(code,context);
+
+ const first=window.dpaSaveLeadAndContinue();
+ window.dpaSaveLeadAndContinue();
+ assert.deepEqual(requests,['repeat_buyer_capture']);
+ assert.equal(el('repeatBuyerConfirmation').hidden,true);
+ finish.reject(Error('Unavailable'));
+ await first;
+ assert.equal(el('repeatBuyerError').hidden,false);
+ assert.equal(el('leadNextBtn').disabled,false);
+
+ const retry=window.dpaSaveLeadAndContinue();
+ finish.resolve();
+ await retry;
+ assert.equal(el('buyerContactForm').hidden,true);
+ assert.equal(el('repeatBuyerConfirmation').hidden,false);
+ assert.equal(el('repeatBuyerTitle').focused,true);
 });

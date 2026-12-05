@@ -1,5 +1,7 @@
 import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
+import {deliveryWindow,localZone} from "../prephub-sms/policy.mjs";
+import {loadWorkerScorecard,workerScorecardText} from "../_shared/prephub-workers.mjs";
 import {makeJourneyEmail} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
@@ -30,7 +32,15 @@ function same(left:string,right:string){
 
 async function ownerDelivery(job:any){
   const halfHour=String(job.event_key||"").startsWith("half-hour:");
-  const content=job.content+" "+(halfHour?manager+"?view=self-audit":manager);
+  let reportContent=job.content;
+  if(halfHour&&job.channel==="email"&&job.purpose==="summary"){
+    const workers=await loadWorkerScorecard(Deno.env.get("PREPHUB_GITHUB_READ_TOKEN"))
+      .catch(()=>({observedAt:new Date().toISOString(),rows:null}));
+    reportContent=checked(await db.rpc("prephub_attach_worker_scorecard",{
+      p_job:job.id,p_snapshot:workers,p_email_section:workerScorecardText(workers),
+    }));
+  }
+  const content=reportContent+(halfHour?"\n\n"+manager+"?view=self-audit":" "+manager);
   if(job.channel==="email"){
     const key=Deno.env.get("RESEND_API_KEY");
     if(!key)throw Error("Resend credentials unavailable");
@@ -70,11 +80,19 @@ async function sendDpaJourney(job:any) {
   const params={p_lead:job.lead_id,p_step:step,p_channel:"email",p_sms_job:null};
   const stage=checked(await db.rpc("prephub_dpa_journey_job",params));
   if(!stage?.eligible)return null;
-  const lead=checked(await db.from("prephub_autopilot_snapshot").select("email,assessment").eq("id",job.lead_id).single());
+  const lead=checked(await db.from("prephub_autopilot_snapshot").select("email,assessment,nurture_state,zip,phone").eq("id",job.lead_id).single());
   const email=lead.email.trim().toLowerCase();
+  if(step!=="ready"){
+    const now=Date.now();
+    const zone=localZone({zip:lead.zip,state:lead.nurture_state,phone:lead.phone})||"Florida/Conservative";
+    const next=deliveryWindow(now,zone);
+    if(next===null||next>now)return {
+      defer:new Date(next??now+60*60000).toISOString(),reason:"DPA journey waiting for quiet hours to end"
+    };
+  }
   const publisher=await dpaEmailPublisher(db,email);
   const tracking=await emailActivity(db,job.lead_id).catch(()=>null);
-  const message=await makeJourneyEmail(db,stage,publisher,tracking);
+  const message=await makeJourneyEmail(db,stage,{...publisher,state:lead.nurture_state},tracking);
   const api=Deno.env.get("RESEND_API_KEY");
   if(!api)throw Error("Email provider unavailable");
   const latest=checked(await db.from("prephub_autopilot_snapshot").select("email").eq("id",job.lead_id).single());
@@ -88,9 +106,11 @@ async function sendDpaJourney(job:any) {
       headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl)})});
   const receipt=await response.json();
   if(!response.ok||!receipt.id)throw Error("DPA journey email acceptance unconfirmed ("+response.status+")");
-  checked(await db.from("lead_communications").insert({lead_id:job.lead_id,provider:"resend",channel:"email",
-    direction:"outbound",template_key:"prephub_dpa_journey_"+step,subject:message.subject,status:"sent",
-    provider_message_id:receipt.id,metadata:{journey_step:step,workshop_percent:stage.watched_percent,test:lead.assessment?.test_cohort?.is_test===true}}));
+  const watchSummary=step==="workshop_watched"&&stage.watched_percent!=null
+    ? `Workshop watched · ${stage.watched_percent}%` : "";
+  checked(await db.from("lead_communications").upsert({id:job.id,lead_id:job.lead_id,provider:"resend",channel:"email",
+    direction:"outbound",template_key:"prephub_dpa_journey_"+step,subject:message.subject,summary:watchSummary,status:"sent",
+    provider_message_id:receipt.id,metadata:{journey_step:step,workshop_percent:stage.watched_percent,test:lead.assessment?.test_cohort?.is_test===true}},{onConflict:"id",ignoreDuplicates:true}));
   await tracking?.bind(receipt.id);
   return String(receipt.id);
 }

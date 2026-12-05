@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, posix } from 'node:path';
+import {
+  captureRollbackTargets, nextCohortSlot, prepareCohortGate, readCohortReport,
+  readFunctionSource, waitForCohort,
+} from './prephub-release-cohort.mjs';
 
 const project = 'fklchtsxahepzfzgcqdp';
 const branch = 'refs/heads/release/network-manager-live';
@@ -12,7 +16,6 @@ const approvedFunctions = new Set([
   'prephub-autopilot',
   'prephub-engagement',
   'prephub-entry',
-  'prephub-followup-worker',
   'prephub-intake',
   'prephub-self-audit',
   'prephub-sms',
@@ -92,31 +95,64 @@ console.log(JSON.stringify({
   functions: [...functions].sort(),
 }, null, 2));
 
-async function applyRelease() {
+function productionRequest() {
   const token = process.env.SUPABASE_ACCESS_TOKEN;
   if (!token) throw new Error('Add SUPABASE_ACCESS_TOKEN to GitHub Actions secrets before deploying.');
-  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
   const api = 'https://api.supabase.com/v1/projects/' + project;
-  async function request(path, options = {}) {
+  return async (path, options = {}) => {
     const response = await fetch(api + path, {
       ...options,
-      headers,
+      headers: { Authorization: 'Bearer ' + token, ...options.headers },
       signal: AbortSignal.timeout(60_000),
+      redirect: 'error',
     });
     if (!response.ok) throw new Error('Supabase ' + path + ' returned ' + response.status);
-    return response.json();
+    return response;
+  };
+}
+
+async function verifyCohortInfrastructure(request) {
+  const report = await readCohortReport(request);
+  if (!report) throw new Error('No trusted cohort report available.');
+  const response = await request('/functions/prephub-sms');
+  const live = await response.json();
+  const source = await readFunctionSource(request, live);
+  console.log('Verified read access to trusted cohort reporting and the live SMS source snapshot ' + source.digest);
+}
+
+async function applyRelease(request) {
+  const monitored = functions.size > 0 || migrations.length > 0;
+  if (monitored && process.env.GITHUB_RUN_ATTEMPT !== '1') {
+    throw new Error('Review the original release before retrying. A workflow rerun cannot deploy or roll back this push again.');
+  }
+  if (monitored && nextCohortSlot(Date.now()) - Date.now() > 40 * 60_000) {
+    throw new Error('The next fully post-deployment cohort is outside the production workflow window.');
   }
 
   const [live, initialHistory] = await Promise.all([
-    request('/functions'),
-    request('/database/migrations'),
+    request('/functions').then((response) => response.json()),
+    request('/database/migrations').then((response) => response.json()),
   ]);
   console.log('Verified production Supabase access for Edge Functions and migration history.');
+  const previous = [];
   for (const name of functions) {
     const info = live.find((item) => item.slug === name && item.status === 'ACTIVE');
     if (!info || typeof info.verify_jwt !== 'boolean' || info.import_map) {
       throw new Error('Review the active function and authentication configuration for ' + name);
     }
+    previous.push(info);
+  }
+
+  let targets = new Map();
+  if (monitored) {
+    const report = await readCohortReport(request);
+    if (migrations.length) {
+      console.warn('This release contains migrations without verified reversals. A failed cohort requires manual review.');
+    } else {
+      targets = await captureRollbackTargets(request, previous, report);
+    }
+  } else if (changed.has('scripts/prephub-release-cohort.mjs')) {
+    await verifyCohortInfrastructure(request);
   }
   if (migrations.length) {
     let history = initialHistory;
@@ -132,29 +168,40 @@ async function applyRelease() {
       }
       await request('/database/migrations', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: migration.sql, name: migration.name }),
       });
-      history = await request('/database/migrations');
+      history = await request('/database/migrations').then((response) => response.json());
       if (!history.some((row) => row.name === migration.name)) {
         throw new Error('Supabase did not record the migration: ' + migration.file);
       }
       console.log('Applied and verified migration: ' + migration.file);
     }
   }
-  for (const name of functions) {
-    const before = live.find((item) => item.slug === name);
+  const deployments = [];
+  for (const before of previous) {
+    const name = before.slug;
     const entry = 'supabase/functions/' + name + '/index.ts';
     if (!existsSync(entry)) throw new Error('Function entrypoint is missing: ' + entry);
     const args = ['functions', 'deploy', name, '--remote=' + project, '--use-api', '--yes'];
     if (!before.verify_jwt) args.push('--no-verify-jwt');
     execFileSync('supabase', args, { stdio: 'inherit' });
-    const after = await request('/functions/' + name);
+    const after = await request('/functions/' + name).then((response) => response.json());
     if (after.status !== 'ACTIVE' || after.version <= before.version ||
       after.verify_jwt !== before.verify_jwt) {
       throw new Error('Live function version or authentication did not match expectations: ' + name);
     }
+    deployments.push(after);
     console.log('Verified ' + name + ' v' + after.version);
+  }
+  if (monitored) {
+    const gate = prepareCohortGate({
+      request, revision: event.after, deployments, targets, completedAt: Date.now(),
+      migrations: migrations.map(({ file }) => file),
+    });
+    const outcome = await waitForCohort(request, gate);
+    if (outcome !== 'passed') throw new Error('Release cohort failed: ' + outcome);
   }
 }
 
-if (process.argv.includes('--apply')) await applyRelease();
+if (process.argv.includes('--apply')) await applyRelease(productionRequest());

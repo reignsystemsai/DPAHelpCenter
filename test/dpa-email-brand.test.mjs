@@ -59,3 +59,21 @@ test('all nurture templates use the approved webinar wordmark and retain their a
     assert.doesNotMatch(message.subject + message.body, /\b(?:PrepHub|Prep Hub)\b/);
   }
 });
+
+test('intake plan and welcome retain the deployed offer and qualification by state', () => {
+  for (const [state, headline] of [['FL','Get up to $35,000'],['GA','Get up to $12,500'],[null,'Assistance Starts Here']]) {
+    const plan = preparationEmailHtml('Alex',75,['taxes'],accessUrl,{...publisher,state});
+    const welcome = renderDpaReadinessEmail('ready',{
+      ...publisher,state,intakeOffer:true,workshopUrl:accessUrl,applicationUrl:'https://www.dpahelpcenter.com/application/'
+    });
+    const fallback = renderNurtureEmail('dpa-welcome',{
+      ...publisher,state,intakeOffer:true,unsubscribe:unsubscribeUrl,first:'Alex'
+    });
+    for (const html of [plan,welcome.html,fallback.html]) {
+      branded(html);
+      assert.ok(html.includes(headline),headline);
+    }
+    assert.equal(welcome.ctas[0][0],headline);
+    if (state) assert.match(welcome.html,/For those who qualify, program rules apply/);
+  }
+});

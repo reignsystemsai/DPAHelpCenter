@@ -5,7 +5,9 @@ export async function emailActivity(db:any,leadId:string){
  return {
   link(raw:string){
    const url=new URL(raw);
-   if(url.origin==="https://www.dpahelpcenter.com"&&url.pathname==="/prephub/open.html")
+   const personalEntry=url.pathname==="/prephub/open.html"||
+     (url.pathname==="/application/"&&url.hash.startsWith("#entry="));
+   if(url.origin==="https://www.dpahelpcenter.com"&&personalEntry)
     url.searchParams.set("touch",token);
    return url.href;
   },
