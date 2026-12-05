@@ -1,3 +1,4 @@
+import {suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
 import {prephubPlanSms,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import {dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
@@ -75,7 +76,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
   }
   try {
     const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
-      To:job.phone,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
+      To:job.kind==="owner_forward"?TEST_PHONE:job.phone,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
     });
     sid=receipt.ok&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid)?receipt.data.sid:null;
     state=sid?"sent":"failed";
@@ -182,6 +183,18 @@ Deno.serve(async req=>{
     }
     const jobs=await rpc("prephub_sms_claim");
     for(const job of jobs){
+      if(job.kind==="owner_forward"){
+        const {data:lead,error}=await db.from("prephub_leads").select("lead_id,first_name,last_name,email,phone,assessment")
+          .eq("id",job.lead_id).maybeSingle();
+        if(error){
+          await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(Date.now()+5*60000).toISOString(),p_reason:"Owner alert recipient could not be verified"});
+          continue;
+        }
+        if(!lead||suppressOwnerLeadAlert(lead,TEST_PHONE)){
+          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Owner alert suppressed for test or unavailable lead"});
+          continue;
+        }
+      }
       const zone=job.kind==="owner_forward"?"America/New_York":localZone(job);
       const now=Date.now();
       const ownerTest=job.context?.dpa_journey===true&&await rpc("prephub_owner_cohort_journey_cap_exempt",{
