@@ -1,4 +1,5 @@
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
+import {postWithContactCardFallback,withFirstContactCard} from "../_shared/prephub-sms-contact-card.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
@@ -204,11 +205,13 @@ async function sendWebinarSms(job:any,lead:any,settings:any,state:any) {
   if(!reminder||!registration?.tracking?.webinar_sms_opt_in||phoneNumber(registration.phone)!==to) {
     await finish(job,"canceled","No monthly webinar registration with text consent");return;
   }
-  const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${provider.account}/Messages.json`,{
-    method:"POST",signal:AbortSignal.timeout(10000),headers:{Authorization:"Basic "+btoa(provider.account+":"+provider.token)},
-    body:new URLSearchParams({To:to,MessagingServiceSid:provider.service,
-      Body:liveText(reminder,event,link,"")})
+  const form=await withFirstContactCard(db,job.id,provider.service,{
+    To:to,MessagingServiceSid:provider.service,Body:liveText(reminder,event,link,"")
   });
+  const response=await postWithContactCardFallback(payload=>fetch(`https://api.twilio.com/2010-04-01/Accounts/${provider.account}/Messages.json`,{
+    method:"POST",signal:AbortSignal.timeout(10000),headers:{Authorization:"Basic "+btoa(provider.account+":"+provider.token)},
+    body:new URLSearchParams(payload)
+  }),form);
   const receipt=await response.json();
   if(receipt.code===21610){
     check(await db.rpc("prephub_stop_phone",{p_phone:recipient.phone,p_source:"twilio_21610"}));
