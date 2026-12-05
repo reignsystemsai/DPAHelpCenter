@@ -13,6 +13,7 @@ const approvedFunctions = new Set([
   'daisy-practice',
   'prephub-call-guide',
   'manager-actions',
+  'manager-daisy-call-result',
   'manychat-lead',
   'prephub-application',
   'prephub-autopilot',
