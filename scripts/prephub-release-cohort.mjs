@@ -55,17 +55,19 @@ if not message.is_multipart():
 parts = []
 for part in message.iter_parts():
     body = part.get_payload(decode=True)
+    field = part.get_param("name", header="Content-Disposition")
     path = part.get("Supabase-Path") or part.get_filename()
-    if path:
-        parts.append({"path": path, "data": base64.b64encode(body).decode("ascii")})
-    elif part.get_param("name", header="Content-Disposition") == "metadata":
+    if field == "metadata":
         parts.append({"metadata": json.loads(body)})
+    elif path or (field and field != "file"):
+        parts.append({"path": path or field, "data": base64.b64encode(body).decode("ascii")})
 print(json.dumps(parts))
 `;
 
-function sourcePath(path, root) {
+function sourcePath(path, roots) {
   const normalized = path.startsWith('file://') ? new URL(path).pathname : path;
-  const relative = root && normalized.startsWith(root) ? normalized.slice(root.length) : normalized;
+  const root = roots.find((prefix) => prefix && normalized.startsWith(prefix));
+  const relative = root ? normalized.slice(root.length) : normalized;
   if (!/^[a-z0-9_@.-]+(?:\/[a-z0-9_@.-]+)*$/i.test(relative) ||
       relative.split('/').some((part) => part === '.' || part === '..')) {
     throw new Error('Unsupported path in the remote function bundle.');
@@ -74,12 +76,11 @@ function sourcePath(path, root) {
 }
 
 export async function readFunctionSource(request, live) {
-  const entrypoint = 'supabase/functions/' + live.slug + '/index.ts';
+  const expected = 'supabase/functions/' + live.slug + '/index.ts';
   const liveEntrypoint = live.entrypoint_path?.replace(/^file:\/\//, '');
-  if (liveEntrypoint !== entrypoint && !liveEntrypoint?.endsWith('/' + entrypoint)) {
+  if (!liveEntrypoint?.endsWith('index.ts')) {
     throw new Error('Unverified entrypoint for ' + live.slug);
   }
-  const root = liveEntrypoint.slice(0, -entrypoint.length);
   const response = await request('/functions/' + live.slug + '/body', {
     headers: { Accept: 'multipart/form-data' },
   });
@@ -95,12 +96,20 @@ export async function readFunctionSource(request, live) {
   if (metadata?.import_map_path || metadata?.static_patterns?.length) {
     throw new Error('Review the custom bundle configuration for ' + live.slug);
   }
-  const files = parts.filter((part) => part.path).map(({ path, data }) => [sourcePath(path, root), data]);
+  const bundleEntrypoint = (metadata?.deno2_entrypoint_path || metadata?.entrypoint_path || liveEntrypoint)
+    .replace(/^file:\/\//, '');
+  const roots = [bundleEntrypoint, liveEntrypoint]
+    .map((path) => path.match(/^\/tmp\/user_fn_[a-z0-9_-]+\/source\//i)?.[0] ??
+      (path.endsWith('/' + expected) ? path.slice(0, -expected.length) : ''));
+  const files = parts.filter((part) => part.path).map(({ path, data }) => [sourcePath(path, roots), data]);
   files.sort(([left], [right]) => left.localeCompare(right));
-  if (!files.some(([path, data]) => path === entrypoint && data) || new Set(files.map(([path]) => path)).size !== files.length) {
-    throw new Error('Missing entrypoint or duplicate paths in the snapshot for ' + live.slug);
+  const declared = sourcePath(bundleEntrypoint, roots);
+  const entrypoint = [declared, expected].find((entry) => files.some(([path, data]) => path === entry && data));
+  if (!entrypoint || !entrypoint.endsWith('index.ts') || new Set(files.map(([path]) => path)).size !== files.length) {
+    throw new Error('Could not match the snapshot entrypoint for ' + live.slug +
+      ' (declared ' + declared + ', files: ' + files.map(([path]) => path).join(', ') + ')');
   }
-  const digest = createHash('sha256').update(JSON.stringify(files)).digest('hex');
+  const digest = createHash('sha256').update(JSON.stringify([entrypoint, files])).digest('hex');
   return { entrypoint, files, digest };
 }
 

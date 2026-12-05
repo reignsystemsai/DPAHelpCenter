@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  captureRollbackTargets, nextCohortSlot, prepareCohortGate, readCohortReport,
+  captureRollbackTargets, nextCohortSlot, prepareCohortGate, readCohortReport, readFunctionSource,
 } from '../scripts/prephub-release-cohort.mjs';
 
 const slug = 'prephub-sms';
@@ -139,4 +139,24 @@ test('the read-only query is bound to the designated slot', async () => {
   stage.publish(expected);
   assert.deepEqual(await readCohortReport(stage.request, expected.slot_at), expected);
   assert.deepEqual(stage.readParameters(), [expected.slot_at]);
+});
+
+test('provider bundle metadata can declare an entrypoint relative to its own source root', async () => {
+  const boundary = 'provider-source-fixture';
+  const request = async () => new Response([
+    '--' + boundary,
+    'Content-Disposition: form-data; name="metadata"; filename="metadata.json"',
+    'Content-Type: application/json',
+    '',
+    JSON.stringify({ deno2_entrypoint_path: 'index.ts' }),
+    '--' + boundary,
+    'Content-Disposition: form-data; name="index.ts"',
+    '',
+    'export {};',
+    '--' + boundary + '--',
+    '',
+  ].join('\r\n'), { headers: { 'Content-Type': 'multipart/form-data; boundary=' + boundary } });
+  const snapshot = await readFunctionSource(request, staging().current());
+  assert.equal(snapshot.entrypoint, 'index.ts');
+  assert.equal(Buffer.from(snapshot.files[0][1], 'base64').toString(), 'export {};');
 });
