@@ -51,11 +51,14 @@ test('all nurture templates use the approved webinar wordmark and retain their a
   for (const key of Object.keys(templates)) {
     const message = renderNurtureEmail(key, {
       first:'Alex',score:75,section:'Credit',video:workshopUrl,login:signedLink,
-      applicationURL:signedLink,address,unsubscribe:unsubscribeUrl
+      applicationURL:signedLink.replace("/prephub/open.html","/application/"),address,unsubscribe:unsubscribeUrl
     });
     branded(message.html);
     assert.ok(message.html.includes(workshopUrl), key);
-    assert.ok(message.html.includes(signedLink), key);
+    if (['dpa-welcome','ready','application','manychat-welcome'].includes(key)) {
+      assert.ok(message.html.includes(signedLink.replace('/prephub/open.html','/application/')),key);
+    }
+    if (!['dpa-welcome','ready','application'].includes(key)) assert.ok(message.html.includes(signedLink),key);
     assert.doesNotMatch(message.subject + message.body, /\b(?:PrepHub|Prep Hub)\b/);
   }
 });
