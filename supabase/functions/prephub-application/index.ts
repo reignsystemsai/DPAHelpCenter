@@ -304,7 +304,7 @@ Deno.serve(async (req: Request) => {
     const access = await db.from('prephub_application_access').select('lead_id').eq('user_id',uid).order('started_at',{ascending:false});
     check(access.error);
     const granted = access.data?.map(row=>row.lead_id).filter(uuid) || [];
-    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price');
+    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price,nurture_state');
     leadQuery = granted.length
       ? leadQuery.or('nurture_track.eq.dpa,id.in.('+granted.join(',')+')')
       : leadQuery.eq('nurture_track','dpa');
@@ -403,7 +403,7 @@ Deno.serve(async (req: Request) => {
           loan:{city:record.city,postal:record.zip,value:record.home_price || ''}};
       }
       return reply({
-        leadId:record.id, draft, revision:row.data?.revision || 0, submittedAt:row.data?.submitted_at || null,
+        leadId:record.id, leadState:record.nurture_state, draft, revision:row.data?.revision || 0, submittedAt:row.data?.submitted_at || null,
         step:previous?.step || 0, noticeVersion, coBorrowerToken:invitation?.token, coBorrowerSubmitted:!!invitation?.submitted_at,
         consented:previous?.consent?.version === noticeVersion, lender, disclosuresUrl:disclosuresUrl.href,
       });

@@ -309,6 +309,15 @@
     if(event==='SIGNED_OUT') location.reload();
   });
   const startForm = el('application-start');
+  const stateSelector = startForm.elements.namedItem('state');
+  const assistanceAmounts = new Map([['FL', '$35,000'], ['GA', '$12,500']]);
+  function showApplicationOffer(state) {
+    const amount = assistanceAmounts.get(state);
+    el('application-offer-title').textContent = amount ? 'Get up to '+amount : 'Assistance Starts Here';
+    el('application-offer-qualification').hidden = !amount;
+  }
+  stateSelector.addEventListener('change', () => showApplicationOffer(stateSelector.value));
+  showApplicationOffer(stateSelector.value);
   const resume = el('application-resume');
   const loginStatus = el('application-login-status');
   const ref = params.get('lead') || '';
@@ -410,7 +419,10 @@
     jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
     step=consent && !skippedSteps.has(result.step)?result.step:0;
     if (result.submittedAt) {receipt();return;}
-    el('intro').hidden=true;
+    showApplicationOffer(result.leadState);
+    startForm.hidden=true;resume.hidden=true;
+    el('opening').hidden=true;loginStatus.hidden=true;
+    el('intro').hidden=coBorrowerOnly;
     el('workspace').hidden=false;
     render();
   })().catch(error=>{
