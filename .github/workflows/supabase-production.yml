@@ -8,7 +8,11 @@ on:
     paths:
       - supabase/functions/**
       - supabase/migrations/**
+      - manager/dpa-email-brand.mjs
+      - manager/dpa-state-offer.mjs
+      - manager/dpa-readiness-templates.mjs
       - manager/nurture-templates.mjs
+      - manager/prephub-plan-email.mjs
       - scripts/deploy-supabase.mjs
       - scripts/prephub-release-cohort.mjs
       - .github/workflows/supabase-production.yml
@@ -33,6 +37,8 @@ jobs:
           node-version: '24'
       - name: Check consent, contact restrictions, and worklist authorization
         run: node --test tests/sms-consent.mjs test/prephub-flow.test.mjs supabase/tests/worklist-call.test.mjs
+      - name: Check lead email branding
+        run: node --test test/dpa-email-brand.test.mjs supabase/functions/prephub-autopilot/policy.test.mjs
       - name: Check the deployment runner
         run: node --check scripts/deploy-supabase.mjs
       - name: Rehearse cohort rollback in isolation

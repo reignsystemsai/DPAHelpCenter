@@ -1,0 +1,89 @@
+const site = "https://www.dpahelpcenter.com";
+export const escapeDpaEmail = value => String(value ?? "").replace(/[&<>"']/g, character =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
+
+function safeLink(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+export function dpaEmailButton(label, destination, { secondary = false } = {}) {
+  const url = safeLink(destination);
+  if (!url) return "";
+  const color = secondary ? "#081F5C" : "#D22630";
+  return `<a href="${escapeDpaEmail(url)}" style="display:inline-block;margin:0 12px 10px 0;background:${color};color:#FFFFFF;text-decoration:none;font-weight:800;font-size:15px;letter-spacing:0.06em;padding:14px 24px;border-radius:4px">${escapeDpaEmail(label)}</a>`;
+}
+
+export function renderDpaEmail({ title, preheader = "", eyebrow = "PREPHUB", bodyHtml = "",
+  actions = [], business = "DPA Help Center", address, nmls = "1577487", unsubscribeUrl } = {}) {
+  const unsubscribe = safeLink(unsubscribeUrl);
+  if (!address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
+  const buttons = actions.map(({ label, url }, i) => dpaEmailButton(label, url, { secondary: i > 0 })).join("");
+  return `
+    <div style="width:100%;max-width:640px;box-sizing:border-box;margin:0 auto;background:#EFF5FF;font-family:Inter,Arial,sans-serif;color:#081F5C;padding:24px 0">
+      <div style="display:none;max-height:0;overflow:hidden">${escapeDpaEmail(preheader)}</div>
+      <div style="margin:0 24px;background:#FFFFFF;border-radius:6px;overflow:hidden">
+        <div style="background:#081F5C;padding:40px 40px 44px;color:#FFFFFF">
+          <div style="font-weight:800;font-size:15px;letter-spacing:0.04em">DPA HELP CENTER</div>
+          <div style="height:2px;width:56px;background:#D22630;margin:18px 0"></div>
+          <div style="font-size:12px;letter-spacing:0.28em;color:#C9D6F2;font-weight:600">${escapeDpaEmail(eyebrow)}</div>
+          <h1 style="margin:14px 0 0;font-family:Gelasio,Georgia,serif;font-weight:700;font-size:36px;line-height:1.08;color:#FFFFFF">${escapeDpaEmail(title)}</h1>
+        </div>
+        <div style="padding:24px 40px 36px;font-size:16px;line-height:1.6">
+          ${bodyHtml}
+          ${buttons ? `<div style="margin-top:20px">${buttons}</div>` : ""}
+        </div>
+      </div>
+      <div style="padding:20px 40px 0;font-size:11px;line-height:1.6;color:#5B6A8E;text-align:center">
+        ${escapeDpaEmail(business)} · NMLS #${escapeDpaEmail(nmls)} · Equal Housing Opportunity<br>
+        ${escapeDpaEmail(address)} · <a href="${escapeDpaEmail(unsubscribe)}">Unsubscribe</a> · <a href="${site}/privacy/">Privacy</a> · <a href="${site}/sms-terms/">SMS terms</a>
+      </div>
+    </div>`;
+}
+
+export const dpaEmailParagraphs = text => String(text ?? "").split(/\n\s*\n/)
+  .filter(Boolean).map(paragraph => `<p>${escapeDpaEmail(paragraph).replace(/\n/g,"<br>")}</p>`).join("");
+
+export function renderDpaAccessEmail(kind, context) {
+  const firstName = context.firstName || "Homebuyer";
+  const codeHtml = `<p style="font-size:28px;font-weight:800;letter-spacing:0.12em">${escapeDpaEmail(context.code)}</p>`;
+  const versions = {
+    prephub: {
+      title: firstName + ", return to your PREPHUB.",
+      bodyHtml: "<p>Use the secure button below to continue your homebuyer preparation. This link can only be used once.</p><p>If you did not request this link, you can ignore this email.</p>",
+      actions: [{label:"Log in to my homebuyer PREPHUB",url:context.accessUrl}]
+    },
+    application: {
+      title: "Your secure DPA Help Center application link",
+      bodyHtml: "<p>Use this one-time link to start or resume your DPA Help Center application.</p><p>If you did not request a link, you can ignore this email.</p>",
+      actions: [{label:"Continue my application",url:context.accessUrl}]
+    },
+    "application-code": {
+      title: "Your DPA Help Center application sign-in code",
+      bodyHtml: "<p>Enter this one-time code on the DPA Help Center application page.</p>" + codeHtml + "<p>If you did not request this code, you can ignore this email.</p>"
+    },
+    "workbook-code": {
+      title: "Your PREPHUB sign-in code",
+      bodyHtml: codeHtml + "<p>Use it only in PREPHUB. Do not share it with anyone.</p>"
+    }
+  };
+  const copy = versions[kind];
+  if (!copy) throw new Error("Unknown DPA access email");
+  return renderDpaEmail({...context,...copy,eyebrow:"SECURE ACCESS"});
+}
+
+export function renderDpaAuditEmail(kind,{ firstName, subject, message, contactUrl, preparationUrl, applicationUrl, ...publisher }) {
+  const consent = kind === "consent";
+  return renderDpaEmail({
+    ...publisher,title:subject,eyebrow:consent ? "CALL PREFERENCE" : "YOUR NEXT STEP",
+    bodyHtml: `<p>Hi ${escapeDpaEmail(firstName || "there")},</p>` + (consent
+      ? "<p>Would you like Daisy, my AI assistant, to call you about your PREPHUB plan? Use the link below to review the disclosure and confirm YES if you want a call. It’s optional.</p>"
+      : dpaEmailParagraphs(message)) + "<p>Doug</p>",
+    actions: consent ? [{label:"Review and confirm my call preference",url:contactUrl}]
+      : [{label:"Open PREPHUB",url:preparationUrl},{label:"Open your application",url:applicationUrl}]
+  });
+}

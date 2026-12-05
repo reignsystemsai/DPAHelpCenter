@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {renderDpaAccessEmail,renderDpaAuditEmail,renderDpaEmail} from '../manager/dpa-email-brand.mjs';
+import {renderDpaReadinessEmail,DPA_READINESS_STAGES} from '../manager/dpa-readiness-templates.mjs';
+import {preparationEmailHtml} from '../manager/prephub-plan-email.mjs';
+import {renderNurtureEmail,templates} from '../manager/nurture-templates.mjs';
+import {renderLivePiece} from '../webinar/prephub-live/templates.mjs';
+
+const address = '30 N Gould St, Ste R, Sheridan, WY 82801';
+const unsubscribeUrl = 'https://www.dpahelpcenter.com/unsubscribe/';
+const accessUrl = 'https://www.dpahelpcenter.com/prephub/';
+const publisher = {address,unsubscribeUrl,accessUrl};
+const branded = html => {
+  for (const marker of ['DPA HELP CENTER','#081F5C','#D22630','Inter,Arial','Gelasio,Georgia',address,unsubscribeUrl]) {
+    assert.ok(html.includes(marker),marker);
+  }
+};
+
+test('readiness, intake, all access variants, and consent share the publisher shell', () => {
+  for (const stage of Object.keys(DPA_READINESS_STAGES)) {
+    branded(renderDpaReadinessEmail(stage,{...publisher,firstName:'Alex',workshopUrl:accessUrl,applicationUrl:accessUrl}).html);
+  }
+  branded(preparationEmailHtml('Alex',75,['taxes'],accessUrl,publisher));
+  for (const kind of ['prephub','application','application-code','workbook-code']) {
+    branded(renderDpaAccessEmail(kind,{...publisher,code:'123456'}));
+  }
+  const consent = renderDpaAuditEmail('consent',{...publisher,subject:'Call preference',contactUrl:accessUrl});
+  branded(consent);
+  assert.match(consent,/It’s optional/);
+  branded(renderDpaAuditEmail('next_step',{...publisher,subject:'Next step',preparationUrl:accessUrl,applicationUrl:accessUrl}));
+});
+
+test('requires a publisher address and valid unsubscribe link and escapes user copy', () => {
+  assert.throws(() => renderDpaEmail({title:'No address',unsubscribeUrl}),/address/);
+  assert.throws(() => renderDpaEmail({title:'Invalid link',address,unsubscribeUrl:'javascript:alert(1)'}),/unsubscribe/);
+  const html = renderDpaEmail({...publisher,title:'<Doug>',actions:[{label:'unsafe',url:'javascript:alert(1)'}]});
+  assert.match(html,/&lt;Doug&gt;/);
+  assert.doesNotMatch(html,/javascript:|<Doug>/);
+});
+
+
+test('all nurture templates use the approved webinar wordmark and retain their actions', () => {
+  const signedLink = accessUrl + 'open.html#test-entry';
+  const workshopUrl = 'https://www.dpahelpcenter.com/webinar/test/';
+  const webinar = renderLivePiece('28d', {
+    event: Date.parse('2026-12-30T00:00:00Z'), register:workshopUrl, unsubscribe:unsubscribeUrl
+  }).html;
+  for (const marker of ['DPA HELP CENTER','#081F5C','#D22630','Inter, Arial','Gelasio, Georgia',address]) {
+    assert.ok(webinar.includes(marker), marker);
+  }
+  for (const key of Object.keys(templates)) {
+    const message = renderNurtureEmail(key, {
+      first:'Alex',score:75,section:'Credit',video:workshopUrl,login:signedLink,
+      applicationURL:signedLink.replace("/prephub/open.html","/application/"),address,unsubscribe:unsubscribeUrl
+    });
+    branded(message.html);
+    assert.ok(message.html.includes(workshopUrl), key);
+    if (['dpa-welcome','ready','application','manychat-welcome'].includes(key)) {
+      assert.ok(message.html.includes(signedLink.replace('/prephub/open.html','/application/')),key);
+    }
+    if (!['dpa-welcome','ready','application'].includes(key)) assert.ok(message.html.includes(signedLink),key);
+    assert.doesNotMatch(message.subject + message.body, /\b(?:PrepHub|Prep Hub)\b/);
+  }
+});
+
+test('intake plan and welcome retain the deployed offer and qualification by state', () => {
+  for (const [state, headline] of [['FL','Get up to $35,000'],['GA','Get up to $12,500'],[null,'Assistance Starts Here']]) {
+    const plan = preparationEmailHtml('Alex',75,['taxes'],accessUrl,{...publisher,state});
+    const welcome = renderDpaReadinessEmail('ready',{
+      ...publisher,state,intakeOffer:true,workshopUrl:accessUrl,applicationUrl:'https://www.dpahelpcenter.com/application/'
+    });
+    const fallback = renderNurtureEmail('dpa-welcome',{
+      ...publisher,state,intakeOffer:true,unsubscribe:unsubscribeUrl,first:'Alex'
+    });
+    for (const html of [plan,welcome.html,fallback.html]) {
+      branded(html);
+      assert.ok(html.includes(headline),headline);
+    }
+    assert.equal(welcome.ctas[0][0],headline);
+    if (state) assert.match(welcome.html,/For those who qualify, program rules apply/);
+  }
+});

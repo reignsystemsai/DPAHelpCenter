@@ -10,12 +10,17 @@ import {
 const project = 'fklchtsxahepzfzgcqdp';
 const branch = 'refs/heads/release/network-manager-live';
 const approvedFunctions = new Set([
+  'manager-actions',
+  'manychat-lead',
+  'prephub-application',
   'prephub-autopilot',
   'prephub-engagement',
   'prephub-entry',
   'prephub-intake',
   'prephub-self-audit',
   'prephub-sms',
+  'prephub-workbook-auth',
+  'webinar-public',
 ]);
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });

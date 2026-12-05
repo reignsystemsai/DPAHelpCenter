@@ -1,3 +1,5 @@
+import {renderDpaEmail} from "../../../manager/dpa-email-brand.mjs";
+import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 
@@ -43,6 +45,16 @@ Deno.serve(async (request) => {
 
   const resendKey = clean(Deno.env.get("RESEND_API_KEY"), 500);
   if (!resendKey) return response({ error: "Resend is not configured" }, 503);
+  const email = clean(lead.email, 254).toLowerCase();
+  if (!email) return response({ error: "Buyer email is unavailable" }, 422);
+  const [suppression, preference] = await Promise.all([
+    supabase.from("prephub_email_suppressions").select("email").eq("email", email).maybeSingle(),
+    supabase.from("prephub_contact_preferences").select("email_paused").eq("lead_id", lead.id).maybeSingle(),
+  ]);
+  if (suppression.error || preference.error) return response({ error: "Email preferences could not be verified" }, 503);
+  if (suppression.data || preference.data?.email_paused) return response({ error: "Buyer email is paused" }, 409);
+  const publisher = await dpaEmailPublisher(supabase,email).catch(() => null);
+  if (!publisher) return response({ error: "Publisher details are unavailable" }, 503);
   const firstName = escapeHtml(lead.first_name || "Homebuyer");
   const loginUrl = "https://www.dpahelpcenter.com/prephub";
   const subject = `${lead.first_name || "Homebuyer"}, your PREPHUB next steps`;
@@ -54,7 +66,8 @@ Deno.serve(async (request) => {
       reply_to: "help@dpahelpcenter.com",
       to: [lead.email],
       subject,
-      html: `<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,sans-serif;color:#081f5c"><div style="max-width:620px;margin:24px auto;background:#fff;border-radius:18px;overflow:hidden"><div style="padding:28px;background:#081f5c;color:#fff;text-align:center;font-size:24px;font-weight:900">DPA HELP <span style="color:#d22630">CENTER</span></div><div style="padding:30px"><h1 style="margin:0 0 12px;font-size:28px">Hi ${firstName},</h1><p style="color:#52617c;line-height:1.6">Your homebuyer preparation is waiting in PREPHUB. Log in to review your preparation, organize your documents, and keep your next steps moving.</p><p style="color:#52617c;line-height:1.6">Your current preparation score is <strong>${Number(lead.current_readiness_score) || 0}%</strong>. This score supports preparation and is not a loan approval.</p><a href="${loginUrl}" style="display:block;margin-top:22px;padding:15px;border-radius:12px;background:#d22630;color:#fff;text-align:center;text-decoration:none;font-weight:900">LOG IN TO PREPHUB</a></div></div></body></html>`,
+      html:renderDpaEmail({...publisher,title:subject,bodyHtml:`<p>Hi ${firstName},</p><p>Your homebuyer preparation is waiting in PREPHUB. Log in to review your preparation, organize your documents, and keep your next steps moving.</p><p>Your current preparation score is <strong>${Number(lead.current_readiness_score) || 0}%</strong>. This score supports preparation and is not a loan approval.</p>`,actions:[{label:"Log in to PREPHUB",url:loginUrl}]}),
+      headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl),
       text: `Hi ${lead.first_name || "Homebuyer"},\n\nYour homebuyer preparation is waiting in PREPHUB. Log in to review your preparation, organize your documents, and keep moving.\n\n${loginUrl}`,
       tags: [{ name: "email_type", value: "manager_prep_followup" }],
     }),

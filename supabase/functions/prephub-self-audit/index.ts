@@ -1,3 +1,5 @@
+import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
+import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {deliveryWindow,localZone} from "../prephub-sms/policy.mjs";
 import {loadWorkerScorecard,workerScorecardText} from "../_shared/prephub-workers.mjs";
 import {makeJourneyEmail} from "../_shared/dpa-journey.ts";
@@ -5,7 +7,6 @@ import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { signedOptOut } from "../_shared/webinar-email.ts";
 
 const base=Deno.env.get("SUPABASE_URL")!;
 const db=createClient(base,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
@@ -89,12 +90,9 @@ async function sendDpaJourney(job:any) {
       defer:new Date(next??now+60*60000).toISOString(),reason:"DPA journey waiting for quiet hours to end"
     };
   }
-  const publisher=checked(await db.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single());
-  if(!publisher.mailing_address)throw Error("Publisher address unavailable");
-  const unsubscribe=new URL(base+"/functions/v1/webinar-public");
-  unsubscribe.search=new URLSearchParams({action:"unsubscribe",email,sig:await signedOptOut(email,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)});
+  const publisher=await dpaEmailPublisher(db,email);
   const tracking=await emailActivity(db,job.lead_id).catch(()=>null);
-  const message=await makeJourneyEmail(db,stage,{business:publisher.business_name,address:publisher.mailing_address,unsubscribeUrl:unsubscribe.href,state:lead.nurture_state},tracking);
+  const message=await makeJourneyEmail(db,stage,{...publisher,state:lead.nurture_state},tracking);
   const api=Deno.env.get("RESEND_API_KEY");
   if(!api)throw Error("Email provider unavailable");
   const latest=checked(await db.from("prephub_autopilot_snapshot").select("email").eq("id",job.lead_id).single());
@@ -108,7 +106,7 @@ async function sendDpaJourney(job:any) {
     headers:{Authorization:"Bearer "+api,"Content-Type":"application/json","Idempotency-Key":"dpa-journey/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
       to:[email],subject:message.subject,html:tracking?.html(message.html)||message.html,text:message.text,
-      headers:{"List-Unsubscribe":"<"+unsubscribe.href+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
+      headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl)})});
   const receipt=await response.json();
   if(!response.ok||!receipt.id)throw Error("DPA journey email acceptance unconfirmed ("+response.status+")");
   const watchSummary=step==="workshop_watched"&&stage.watched_percent!=null
@@ -146,11 +144,7 @@ async function leadEmail(job:any) {
   if(latest&&!recoveryException)return {defer:new Date(Date.parse(latest.occurred_at)+24*3600000).toISOString()};
   const key=Deno.env.get("RESEND_API_KEY");
   if(!key)throw Error("Resend credentials unavailable");
-  const details=checked(await db.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single());
-  if(!details.mailing_address)throw Error("Publisher address unavailable");
-  const unsubscribe=new URL(base+"/functions/v1/webinar-public");
-  unsubscribe.search=new URLSearchParams({action:"unsubscribe",email,
-    sig:await signedOptOut(email,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)});
+  const publisher=await dpaEmailPublisher(db,email);
   const contactLink="https://www.dpahelpcenter.com/prephub/call-permission.html#"+encodeURIComponent(job.content);
   const tracking=job.purpose==="next_step"?await emailActivity(db,job.lead_id):null;
   let applicationURL="https://www.dpahelpcenter.com/application/";
@@ -161,9 +155,10 @@ async function leadEmail(job:any) {
     oneTap.searchParams.set("ref",applicationRef);
     applicationURL=tracking?tracking.link(oneTap.href):oneTap.href;
   }
-  const body=job.purpose==="consent"
-    ? '<p>Hi '+escape(lead.first_name||"there")+',</p><p>Would you like Daisy, my AI assistant, to call you about your PREPHUB plan? Use the link below to review the disclosure and confirm YES if you want a call. It’s optional.</p><p>Doug</p><p><a href="'+escape(contactLink)+'">Review and confirm my call preference</a></p>'
-    : '<p>Hi '+escape(lead.first_name||"there")+',</p><p>'+escape(job.content)+'</p><p>Doug</p><p><a href="'+escape(preparationURL)+'">Open PREPHUB</a> · <a href="'+escape(applicationURL)+'">Open your application</a></p>';
+  const body=renderDpaAuditEmail(job.purpose,{
+    ...publisher,firstName:lead.first_name,subject:job.subject,message:job.content,
+    contactUrl:contactLink,preparationUrl:preparationURL,applicationUrl:applicationURL
+  });
   if((recovery||scoreStep)&&!await checkRelease())return retryLater();
   if(!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
   const reserved=recoveryException
@@ -173,8 +168,8 @@ async function leadEmail(job:any) {
   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
-      to:[email],subject:job.subject,html:(tracking?tracking.html(body):body)+"<p>"+escape(details.business_name)+"<br>"+escape(details.mailing_address)+
-      '<br><a href="'+escape(unsubscribe.href)+'">Unsubscribe</a></p>'})});
+      to:[email],subject:job.subject,html:tracking?tracking.html(body):body,
+      headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl)})});
   if(!response.ok)throw Error("Resend rejected the email ("+response.status+")");
   const result=await response.json();
   if(!result.id)throw Error("Resend receipt missing");

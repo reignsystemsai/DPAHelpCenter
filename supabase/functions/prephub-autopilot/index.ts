@@ -29,13 +29,13 @@ async function blockedEmail(client:any,email:string) {
   return !!check(await client.from("prephub_email_suppressions").select("email").eq("email",email.trim().toLowerCase()).maybeSingle());
 }
 async function marketingDetails(client:any,email:string,key:string) {
-  const publisher=check(await client.from("prephub_publisher_settings").select("business_name,mailing_address").eq("id",true).single());
+  const publisher=check(await client.from("prephub_publisher_settings").select("business_name,mailing_address,nmls").eq("id",true).single());
   if(!publisher.mailing_address?.trim())throw Error("Marketing publisher mailing address is missing");
   const unsubscribe=new URL(DB_URL+"/functions/v1/webinar-public");
   unsubscribe.search=new URLSearchParams({action:"unsubscribe",email:email.trim().toLowerCase(),sig:await signedOptOut(email.trim().toLowerCase(),key)}).toString();
   return {from:brandPrepHub(Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>"),
     unsubscribe:unsubscribe.href,
-    business:publisher.business_name,address:publisher.mailing_address};
+    business:publisher.business_name,address:publisher.mailing_address,nmls:publisher.nmls};
 }
 function same(a: string,b: string) {
   let bad=a.length^b.length;
@@ -396,7 +396,7 @@ async function dispatch(job:any) {
     applicationURL=tracking.link(oneTap.href);
   }
   const {subject,html}=buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:recipient.nurture_state,
-    register,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
+    register,address:details.address,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
     ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,applicationURL,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});
   if(check(await db.rpc("prephub_access_priority_pending",{p_lead:recipient.id}))){

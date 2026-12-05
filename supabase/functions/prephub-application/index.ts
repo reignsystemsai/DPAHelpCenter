@@ -1,3 +1,5 @@
+import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
+import {dpaEmailPublisher} from "../_shared/dpa-email-publisher.ts";
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { applicationKey, encryptApplication, decryptApplication } from './crypto.mjs';
 import { exportMismo } from './mismo.mjs';
@@ -126,6 +128,7 @@ async function sendApplicationLink(body: Record<string, unknown>, resume: boolea
     if (error || !data.properties?.hashed_token) throw Error('Could not generate an application link');
     const link = new URL('https://www.dpahelpcenter.com/application/');
     link.hash = new URLSearchParams({application_token:data.properties.hashed_token,request:pending.data.id}).toString();
+    const publisher = await dpaEmailPublisher(db,email);
     const response = await fetch('https://api.resend.com/emails',{
       method:'POST',signal:AbortSignal.timeout(8000),
       headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json',
@@ -133,7 +136,7 @@ async function sendApplicationLink(body: Record<string, unknown>, resume: boolea
       body:JSON.stringify({
         from:'DPA Help Center <ready@mail.dpahelpcenter.com>',to:[email],
         subject:'Your secure DPA Help Center application link',
-        html:`<p>Use this one-time link to start or resume your DPA Help Center application.</p><p><a href="${link.href.replace(/&/g,'&amp;')}">Continue my application</a></p><p>If you did not request a link, you can ignore this email.</p>`,
+        html:renderDpaAccessEmail("application",{...publisher,accessUrl:link.href}),
         text:'Start or resume your DPA Help Center application: '+link.href+'\n\nIf you did not request a link, you can ignore this email.'
       })
     });
