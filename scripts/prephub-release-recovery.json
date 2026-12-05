@@ -9,8 +9,5 @@
     "prephub-sms",
     "prephub-workbook-auth"
   ],
-  "migrations": [
-    "supabase/migrations/20261205004544_prephub_weekly_75_followup.sql",
-    "supabase/migrations/20261205010720_prephub_report_timed_next_actions.sql"
-  ]
+  "migrations": []
 }
