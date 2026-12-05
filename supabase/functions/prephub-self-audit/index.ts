@@ -2,7 +2,7 @@ import {ownerReadyAlert,suppressOwnerLeadAlert} from "../_shared/prephub-owner-r
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
-import {deliveryWindow,localZone,outboundSmsRecipient,TEST_PHONE} from "../prephub-sms/policy.mjs";
+import {deliveryWindow,localZone,outboundSmsRecipient,TEST_PHONE,SMS_SENDER_PHONE} from "../prephub-sms/policy.mjs";
 import {loadWorkerScorecard,workerScorecardText} from "../_shared/prephub-workers.mjs";
 import {makeJourneyEmail} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
@@ -82,13 +82,13 @@ async function ownerDelivery(job:any){
     throw Error("Twilio messaging configuration unavailable");
   const response=await fetch("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json",{method:"POST",
     headers:{Authorization:"Basic "+btoa(account+":"+token)},
-    body:new URLSearchParams({To:ownerPhone,MessagingServiceSid:service,
+    body:new URLSearchParams({To:ownerPhone,From:SMS_SENDER_PHONE,MessagingServiceSid:service,
       Body:"DPA Help Center: "+(readyAlert?.sms??content.slice(0,halfHour?580:270))+" Reply STOP to opt out."}),
     signal:AbortSignal.timeout(8500)});
   const result=await response.json();
   if(!response.ok||!/^SM[0-9a-f]{32}$/i.test(result.sid||""))
     throw Error("Twilio rejected the alert ("+response.status+(Number.isInteger(result.code)?"/"+result.code:"")+")");
-  if(result.to!==ownerPhone)throw Error("Twilio returned an unexpected owner recipient");
+  if(result.to!==ownerPhone||result.from!==SMS_SENDER_PHONE)throw Error("Twilio returned an unexpected owner SMS source or destination");
   return String(result.sid);
 }
 
