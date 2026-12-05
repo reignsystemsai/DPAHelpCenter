@@ -1,3 +1,5 @@
+import {prephubEntry} from "../_shared/prephub-entry.ts";
+import {dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {makeJourneySms} from "../_shared/dpa-journey.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {renderSmsStep,approvedSmsFormat} from "../../../manager/prephub-sms-plan.mjs";
@@ -27,6 +29,15 @@ async function twilio(account:string,address:string,form?:Record<string,string>)
   const res=await fetch(address,{method:form?"POST":"GET",signal:AbortSignal.timeout(9000),headers:{Authorization:"Basic "+btoa(account+":"+token)},body:form?new URLSearchParams(form):undefined});
   return {ok:res.ok,status:res.status,data:await res.json()};
 }
+async function ownerIntakeBody(details:any) {
+  if(details.score===100)return await makeJourneySms(db,{...details,step:"ready"});
+  if(details.score!==75)throw Error("Unexpected owner cohort readiness score");
+  const url=await prephubEntry(db,details.lead_id);
+  const body=approvedSmsFormat("Welcome to PREPHUB, Doug. 75% ready. Next: Taxes. Get up to $35,000. For those who qualify, program rules apply. "+url);
+  if(dpaReadinessSmsSegments(body).segments>2)throw Error("Owner intake text exceeds two segments");
+  return body;
+}
+
 async function send(job:any,service:string,account:string,journeyBody?:string) {
   let state="failed",sid=null,detail=null;
   const context=job.context||{};
@@ -142,6 +153,26 @@ Deno.serve(async req=>{
       return json(await send(job,service,account));
     }
     if(action!=="work")return json({error:"Unknown action"},404);
+    const ownerNow=Date.now();
+    if(deliveryWindow(ownerNow,"America/New_York")===ownerNow){
+      for(const job of await rpc("prephub_claim_owner_cohort_intake_sms")){
+        const params={p_job:job.id};
+        try{
+          if(job.phone!==TEST_PHONE||!job.is_test||job.context?.owner_cohort_intake!==true)throw Error("Invalid owner cohort job");
+          const details=await rpc("prephub_intake_sms_details",params);
+          if(!details)throw Error("Owner intake permission unavailable");
+          const body=await ownerIntakeBody(details);
+          const now=Date.now();
+          if(deliveryWindow(now,"America/New_York")!==now||!await rpc("prephub_intake_sms_details",params)){
+            await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Quiet hours or SMS permission changed"});
+            continue;
+          }
+          await send(job,service,account,body);
+        }catch{
+          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"failed",p_sid:null,p_detail:"Owner intake text preparation failed"});
+        }
+      }
+    }
     const jobs=await rpc("prephub_sms_claim");
     for(const job of jobs){
       const zone=job.kind==="owner_forward"?"America/New_York":localZone(job);
@@ -170,7 +201,10 @@ Deno.serve(async req=>{
         const final=await rpc("prephub_dpa_journey_job",params);
         if(!final?.eligible||!await rpc("prephub_sms_eligible",{p_id:job.id})){
           await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"DPA milestone eligibility changed"});
-        }else if(final.hold_until||!await rpc("prephub_engagement_sms_touch",{p_job:job.id})){
+        }else if(final.hold_until||!(
+          await rpc("prephub_owner_cohort_journey_cap_exempt",{p_lead:job.lead_id,p_channel:"sms",p_job:job.id})
+          ||await rpc("prephub_engagement_sms_touch",{p_job:job.id})
+        )){
           await rpc("prephub_sms_defer",{p_id:job.id,p_due:final.hold_until||new Date(now+60*60000).toISOString(),p_reason:"DPA milestone contact spacing"});
         }else await send(job,service,account,body);
         continue;
