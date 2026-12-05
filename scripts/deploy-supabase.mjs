@@ -128,7 +128,8 @@ async function applyRelease(request) {
   if (monitored && process.env.GITHUB_RUN_ATTEMPT !== '1') {
     throw new Error('Review the original release before retrying. A workflow rerun cannot deploy or roll back this push again.');
   }
-  if (monitored && nextCohortSlot(Date.now()) - Date.now() > 40 * 60_000) {
+  const cohortInWorkflowWindow = nextCohortSlot(Date.now()) - Date.now() <= 40 * 60_000;
+  if (functions.size && !cohortInWorkflowWindow) {
     throw new Error('The next fully post-deployment cohort is outside the production workflow window.');
   }
 
@@ -197,13 +198,15 @@ async function applyRelease(request) {
     deployments.push(after);
     console.log('Verified ' + name + ' v' + after.version);
   }
-  if (monitored) {
+  if (monitored && cohortInWorkflowWindow) {
     const gate = prepareCohortGate({
       request, revision: event.after, deployments, targets, completedAt: Date.now(),
       migrations: migrations.map(({ file }) => file),
     });
     const outcome = await waitForCohort(request, gate);
     if (outcome !== 'passed') throw new Error('Release cohort failed: ' + outcome);
+  } else if (migrations.length) {
+    console.warn('Migration-only release requires manual review after the next scheduled cohort.');
   }
 }
 
