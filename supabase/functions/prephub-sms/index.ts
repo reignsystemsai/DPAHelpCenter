@@ -2,7 +2,9 @@ import {ownerForwardLeadId,suppressOwnerLeadAlert} from "../_shared/prephub-owne
 import {prephubPlanSms,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import {dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
-import {makeJourneySms} from "../_shared/dpa-journey.ts";
+import {makeJourneySms,makeTrackedWelcomeLeadSms} from "../_shared/dpa-journey.ts";
+import {personalLeadSmsEnabled} from "../_shared/prephub-personal-sms.ts";
+import {renderWelcomeBanner} from "../_shared/prephub-welcome-banner.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {renderSmsStep,approvedSmsFormat} from "../../../manager/prephub-sms-plan.mjs";
 import {createClient} from "npm:@supabase/supabase-js@2.112.3";
@@ -73,11 +75,12 @@ async function rpc(name:string,args:Record<string,unknown>={}) {
   if(error)throw Error(name+":"+error.code);
   return data;
 }
-async function twilio(account:string,address:string,form?:Record<string,string>) {
+async function twilio(account:string,address:string,form?:Record<string,string>|URLSearchParams) {
   const res=await fetch(address,{method:form?"POST":"GET",signal:AbortSignal.timeout(9000),headers:{Authorization:"Basic "+btoa(account+":"+token)},body:form?new URLSearchParams(form):undefined});
   return {ok:res.ok,status:res.status,data:await res.json()};
 }
 async function planIntakeBody(details:any){
+  if(personalLeadSmsEnabled())return await makeTrackedWelcomeLeadSms(db,details.lead_id);
   const url=await prephubEntry(db,details.lead_id);
   const body=prephubPlanSms({firstName:details.first_name,score:details.score,section:details.section,state:resolveDpaOfferState(details),url});
   if(dpaReadinessSmsSegments(body).segments>2)throw Error("PREPHUB plan text exceeds two segments");
@@ -90,7 +93,7 @@ async function ownerIntakeBody(details:any) {
   return await planIntakeBody(details);
 }
 
-async function send(job:any,service:string,account:string,journeyBody?:string) {
+async function send(job:any,service:string,account:string,journeyBody?:string,secondPart=false) {
   let state="failed",sid=null,detail=null;
   const context=job.context||{};
   const first=/^[\p{L}\p{M}’' -]{1,55}$/u.test(String(job.first_name||""))?job.first_name:"there";
@@ -105,8 +108,9 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
     await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Required message details unavailable"});
     return {sent:false,state:"canceled"};
   }
-  let outgoing=/^DPA Help Center:/i.test(body)?body.replace(/^DPA Help Center:/i,"DPA Help Center:"):"DPA Help Center: "+body;
-  if(job.kind!=="owner_forward"&&!job.is_test){
+  const personal=personalLeadSmsEnabled()&&/^Hi [^\r\n]{1,25}, it's Douglas Thompson with DPA Help Center\.\n\n/.test(body);
+  let outgoing=personal||secondPart?body:/^DPA Help Center:/i.test(body)?body.replace(/^DPA Help Center:/i,"DPA Help Center:"):"DPA Help Center: "+body;
+  if(!personal&&!secondPart&&job.kind!=="owner_forward"&&!job.is_test){
     for(const [path,destination] of [["prephub","prephub"],["application","application"]]){
       const url="https://www.dpahelpcenter.com/"+path+"/";
       if(!outgoing.includes(url))continue;
@@ -130,7 +134,30 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
     const form={
       To:destination,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
     };
-    const attachCard=await rpc("prephub_claim_first_sms_contact_card",{p_job:job.id,p_to:destination}).catch(()=>{
+    if(personal&&!secondPart){
+      const mediaId=await rpc("prephub_reserve_welcome_mms",{p_job:job.id,p_body:outgoing});
+      if(!mediaId){
+        await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Welcome media reservation unavailable"});
+        return {sent:false,state:"canceled"};
+      }
+      const mms=new URLSearchParams({...form,Body:"DPA Help Center: Reply STOP to opt out.",
+        StatusCallback:hook+"?action=welcome-media&media="+mediaId});
+      mms.append("MediaUrl",hook+"/welcome-banner/"+mediaId+".png");
+      mms.append("MediaUrl",contactCardUrl);
+      if(await rpc("prephub_sms_dispatch_destination",{p_job:job.id})!==destination)
+        throw Error("MMS destination permission changed");
+      const accepted=await twilio(account,endpoint,mms);
+      if(accepted.data.code===21610)await rpc("prephub_sms_inbound",{p_phone:destination,p_sid:"provider-stop-"+job.id,p_kind:"STOP",p_text:"Provider reported blocked messaging.",p_auto:true});
+      if(!accepted.ok){
+        await rpc("prephub_sms_complete",{p_id:job.id,p_status:"failed",p_sid:null,p_detail:"Welcome MMS rejected: "+String(accepted.data.code||accepted.status)});
+        return {sent:false,state:"failed"};
+      }
+      if(!/^(SM|MM)[0-9a-f]{32}$/i.test(accepted.data.sid)||accepted.data.to!==destination||accepted.data.from!==SMS_SENDER_PHONE)
+        throw Error("Welcome MMS acceptance did not match its configured route");
+      await rpc("prephub_welcome_mms_receipt",{p_media:mediaId,p_sid:accepted.data.sid,p_status:"accepted",p_to:destination});
+      return {sent:false,state:"waiting-for-mms-delivery",mmsSid:accepted.data.sid};
+    }
+    const attachCard=!secondPart&&!personalLeadSmsEnabled()&&await rpc("prephub_claim_first_sms_contact_card",{p_job:job.id,p_to:destination}).catch(()=>{
       console.warn("PREPHUB contact card claim unavailable");
       return false;
     });
@@ -154,6 +181,17 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
   return {sent:state==="sent",sid,state,detail};
 }
 Deno.serve(async req=>{
+  const mediaPath=new URL(req.url).pathname.match(/^\/(functions\/v1\/)?prephub-sms\/welcome-banner\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.png$/i);
+  if(mediaPath&&(req.method==="GET"||req.method==="HEAD")){
+    try{
+      const data=await rpc("prephub_welcome_mms_banner",{p_media:mediaPath[2]});
+      if(!data)return new Response(null,{status:404});
+      const selected=String(data.state||"").trim().toUpperCase();
+      const state=({FL:"FL",FLORIDA:"FL",GA:"GA",GEORGIA:"GA"} as Record<string,string>)[selected];
+      const png=req.method==="HEAD"?null:await renderWelcomeBanner(data.first_name,state);
+      return new Response(png,{headers:{"Content-Type":"image/png","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+    }catch{return new Response(null,{status:503});}
+  }
   if((req.method==="GET"||req.method==="HEAD")&&/^\/(functions\/v1\/)?prephub-sms\/dpa-help-center\.vcf$/.test(new URL(req.url).pathname))
     return new Response(req.method==="HEAD"?null:contactCard,{headers:{
       "Content-Type":"text/vcard","Content-Disposition":'attachment; filename="DPA Help Center.vcf"',
@@ -165,7 +203,7 @@ Deno.serve(async req=>{
     const configuration=await rpc("prephub_sms_config");
     const service=envService||configuration.service;
     const account=configuration.account?.trim()||envAccount;
-    const webhook=action==="inbound"||action==="delivery";
+    const webhook=action==="inbound"||action==="delivery"||action==="welcome-media";
     if(!webhook&&(!configuration.worker||!equal(req.headers.get("x-prephub-sms-key")||"",configuration.worker)))return json({error:"Unauthorized"},401);
     const missing=[
       !/^AC[0-9a-f]{32}$/i.test(account)?"TWILIO_ACCOUNT_SID":null,
@@ -179,16 +217,23 @@ Deno.serve(async req=>{
         ...(missing.includes("TWILIO_ACCOUNT_SID")?{account_sid_issue:accountSidIssue}:{})
       },503);
     }
-    if(action==="inbound"||action==="delivery"){
+    if(webhook){
       const limit=12000;
       if(Number(req.headers.get("content-length"))>limit)return json({error:"Request too large"},413);
       const body=await req.text();
       if(body.length>limit)return json({error:"Request too large"},413);
-      const input=new URLSearchParams(body),address=hook+(action==="delivery"?"?action=delivery":"");
+      const input=new URLSearchParams(body),mediaId=new URL(req.url).searchParams.get("media")||"";
+      if(action==="welcome-media"&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(mediaId))return json({error:"Missing media id"},400);
+      const address=hook+(action==="delivery"?"?action=delivery":action==="welcome-media"?"?action=welcome-media&media="+mediaId:"");
       if(!equal(req.headers.get("x-twilio-signature")||"",await webhookSignature(token,address,input))||input.get("AccountSid")!==account||
           (input.get("MessagingServiceSid")&&input.get("MessagingServiceSid")!==service))return json({error:"Invalid Twilio signature"},403);
       const sid=input.get("MessageSid")||"";
-      if(!/^SM[0-9a-f]{32}$/i.test(sid))return json({error:"Missing MessageSid"},400);
+      if(!/^(SM|MM)[0-9a-f]{32}$/i.test(sid))return json({error:"Missing MessageSid"},400);
+      if(action==="welcome-media"){
+        if(input.get("From")!==SMS_SENDER_PHONE)return json({error:"Invalid sender"},403);
+        await rpc("prephub_welcome_mms_receipt",{p_media:mediaId,p_sid:sid,p_status:input.get("MessageStatus")||"",p_to:input.get("To")});
+        return twiml();
+      }
       if(action==="delivery"){
         await rpc("prephub_sms_delivery",{p_sid:sid,p_status:input.get("MessageStatus")||"",p_code:input.get("ErrorCode")});
         return twiml();
@@ -248,6 +293,16 @@ Deno.serve(async req=>{
       return json(await send(job,service,account));
     }
     if(action!=="work")return json({error:"Unknown action"},404);
+    if(personalLeadSmsEnabled()){
+      for(const job of await rpc("prephub_claim_welcome_sms_second_part")){
+        const now=Date.now(), next=job.owner_allowed?now:deliveryWindow(now,localZone(job));
+        if(next===null||next>now){
+          await rpc("prephub_defer_welcome_sms_second_part",{
+            p_job:job.id,p_at:new Date(next??now+30*60000).toISOString()
+          });
+        }else await send(job,service,account,job.body,true);
+      }
+    }
     for(const job of await rpc("prephub_claim_requested_owner_welcome")){
       await send(job,service,account);
     }

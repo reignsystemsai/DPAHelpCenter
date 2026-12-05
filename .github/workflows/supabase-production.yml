@@ -40,7 +40,7 @@ jobs:
       - name: Check consent, contact restrictions, and worklist authorization
         run: node --test tests/sms-consent.mjs test/prephub-flow.test.mjs supabase/tests/worklist-call.test.mjs
       - name: Check lead email branding
-        run: node --test test/dpa-email-brand.test.mjs test/dpa-ready-journey-sms.test.mjs test/prephub-owner-ready-alert.test.mjs test/prephub-plan-sms.test.mjs supabase/functions/prephub-autopilot/policy.test.mjs
+        run: node --test test/dpa-email-brand.test.mjs test/prephub-sms-redesign.test.mjs test/dpa-ready-journey-sms.test.mjs test/prephub-owner-ready-alert.test.mjs test/prephub-plan-sms.test.mjs supabase/functions/prephub-autopilot/policy.test.mjs
       - name: Check SMS destination validation
         run: node --test test/prephub-sms-destination.test.mjs
       - name: Check the deployment runner
