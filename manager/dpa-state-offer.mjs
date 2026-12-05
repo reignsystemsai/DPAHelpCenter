@@ -39,3 +39,10 @@ export function prephubPlanSms({firstName,score,section,state,url}) {
   return "DPA Help Center: Welcome to PREPHUB, " + name + ". " + score + "% ready. Next: " + next + ". " +
     offer.headline + ". " + (offer.qualifier ? offer.qualifier + " " : "") + url + " Reply STOP to opt out.";
 }
+
+export function readyJourneySms(state, url) {
+  const {headline, qualifier} = dpaStateOffer(state);
+  const offer = qualifier ? headline + " " + qualifier.toLowerCase() : headline + ".";
+  return "DPA Help Center: 100% ready! Credit, Income, Employment, Taxes. " +
+    offer + " " + url + " Reply STOP to opt out.";
+}
