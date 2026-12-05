@@ -36,7 +36,7 @@ test('application links use a direct same-site destination and keep both trackin
   assert.equal(tracking.link('https://example.invalid/application/#entry=' + entryToken), 'https://example.invalid/application/#entry=' + entryToken);
 });
 
-function browser(url, destination = 'application') {
+function browser(url, destination = 'application', applicationResult) {
   const calls = [];
   const nodes = new Map();
   let current = new URL(url);
@@ -52,8 +52,10 @@ function browser(url, destination = 'application') {
     },
     async rpc(action,{p_lead_id}){calls.push([action,p_lead_id]);return {};},
   };
+  const listeners = new Map();
+  const state = {value:'',addEventListener(type,listener){listeners.set(type,listener);}};
   const element = id => {
-    if(!nodes.has(id)) nodes.set(id,{hidden:false,textContent:'',addEventListener(){},querySelector:()=>element('child')});
+    if(!nodes.has(id)) nodes.set(id,{hidden:false,textContent:'',elements:{namedItem:()=>state},addEventListener(){},querySelector:()=>element('child')});
     return nodes.get(id);
   };
   const context = {
@@ -77,14 +79,14 @@ function browser(url, destination = 'application') {
       }
       if(url.endsWith('/prephub-application')){
         calls.push(['load',options.headers.Authorization,JSON.parse(options.body)]);
-        return {ok:false,json:async()=>({error:'End of test'})};
+        return applicationResult ? {ok:true,json:async()=>applicationResult} : {ok:false,json:async()=>({error:'End of test'})};
       }
       calls.push(['tracking',url,options.body]);
       return {ok:true};
     },
   };
   vm.runInNewContext(read('prephub/entry-auth.js'), context);
-  return {calls,context,element,get url(){return current.href;}};
+  return {calls,context,element,selectState(value){state.value=value;listeners.get('change')();},get url(){return current.href;}};
 }
 
 test('fresh application tab signs in and requests the specific verified lead with both clicks tracked', async () => {
@@ -123,4 +125,30 @@ test('the 75% email link verifies a signup token and reaches its intended prepar
     ['exchange',entryToken], ['verify','verified-otp','email'], ['claim_prephub_lead',lead],
     ['navigate',site + '/prephub/?lead=' + lead + '&view=taxes'],
   ]);
+});
+
+
+test('public application offer follows the selected state and hides amount and qualification for unknown', () => {
+  const f = browser(site + '/application/');
+  vm.runInNewContext(read('application/application.js'), f.context);
+  for (const [state, title, qualified] of [
+    ['', 'Assistance Starts Here', false],
+    ['FL', 'Get up to $35,000', true],
+    ['GA', 'Get up to $12,500', true],
+    ['', 'Assistance Starts Here', false],
+  ]) {
+    f.selectState(state);
+    assert.equal(f.element('application-offer-title').textContent, title);
+    assert.equal(f.element('application-offer-qualification').hidden, !qualified);
+  }
+});
+
+test('one-tap Georgia lead sees the saved-state amount in the authenticated workspace', async () => {
+  const f = browser(site + '/application/#entry=' + entryToken, 'application', {leadState:'GA', step:0});
+  vm.runInNewContext(read('application/application.js'), f.context);
+  await new Promise(setImmediate);
+  assert.equal(f.element('application-offer-title').textContent, 'Get up to $12,500');
+  assert.equal(f.element('application-offer-qualification').hidden, false);
+  assert.equal(f.element('intro').hidden, false);
+  assert.equal(f.element('workspace').hidden, false);
 });
