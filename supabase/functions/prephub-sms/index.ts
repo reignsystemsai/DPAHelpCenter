@@ -11,6 +11,52 @@ import {TEST_PHONE, SMS_SENDER_PHONE, outboundSmsRecipient, HELP_TEXT, STOP_TEXT
 const url = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
 const hook = url + "/functions/v1/prephub-sms";
+const contactCardUrl=hook+"/dpa-help-center.vcf";
+const contactCard=[
+  "BEGIN:VCARD","VERSION:3.0","N:DPA Help Center;;;;",
+  "FN:DPA Help Center","ORG:DPA Help Center",
+  "TEL;TYPE=WORK,VOICE:"+SMS_SENDER_PHONE,
+  "URL:https://www.dpahelpcenter.com/",
+  "PHOTO;ENCODING=b;TYPE=JPEG:",
+  " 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",
+  "END:VCARD",""
+].join("\r\n");
 const envAccount = (Deno.env.get("TWILIO_ACCOUNT_SID") || "").trim();
 const token = (Deno.env.get("TWILIO_AUTH_TOKEN") || "").trim();
 const envService = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim();
@@ -59,7 +105,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
     await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Required message details unavailable"});
     return {sent:false,state:"canceled"};
   }
-  let outgoing=body;
+  let outgoing=/^DPA Help Center:/i.test(body)?body.replace(/^DPA Help Center:/i,"DPA Help Center:"):"DPA Help Center: "+body;
   if(job.kind!=="owner_forward"&&!job.is_test){
     for(const [path,destination] of [["prephub","prephub"],["application","application"]]){
       const url="https://www.dpahelpcenter.com/"+path+"/";
@@ -80,9 +126,19 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
     return {sent:false,state:"canceled"};
   }
   try {
-    const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
+    const endpoint=`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`;
+    const form={
       To:destination,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
+    };
+    const attachCard=await rpc("prephub_claim_first_sms_contact_card",{p_job:job.id,p_to:destination}).catch(()=>{
+      console.warn("PREPHUB contact card claim unavailable");
+      return false;
     });
+    let receipt=await twilio(account,endpoint,attachCard?{...form,MediaUrl:contactCardUrl}:form);
+    // Only retry a definitive media-specific rejection, where no MMS was accepted.
+    if(attachCard&&!receipt.ok&&!receipt.data.sid&&[21620,21621,21622].includes(Number(receipt.data.code))
+      &&await rpc("prephub_sms_dispatch_destination",{p_job:job.id})===destination)
+      receipt=await twilio(account,endpoint,form);
     const providerSid=receipt.ok&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid)?receipt.data.sid:null;
     if(providerSid&&(receipt.data.to!==destination||receipt.data.from!==SMS_SENDER_PHONE)){
       state="uncertain";
@@ -98,6 +154,11 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
   return {sent:state==="sent",sid,state,detail};
 }
 Deno.serve(async req=>{
+  if((req.method==="GET"||req.method==="HEAD")&&/^\/(functions\/v1\/)?prephub-sms\/dpa-help-center\.vcf$/.test(new URL(req.url).pathname))
+    return new Response(req.method==="HEAD"?null:contactCard,{headers:{
+      "Content-Type":"text/vcard","Content-Disposition":'attachment; filename="DPA Help Center.vcf"',
+      "Cache-Control":"public, max-age=3600","X-Content-Type-Options":"nosniff"
+    }});
   if(req.method!=="POST")return json({error:"POST required"},405);
   try {
     const action=new URL(req.url).searchParams.get("action")||"inbound";
@@ -159,7 +220,8 @@ Deno.serve(async req=>{
       if(!receipt.ok||receipt.data.sid!==sid||receipt.data.account_sid!==account)
         return json({error:"Twilio message lookup failed"},502);
       return json({sid,to:receipt.data.to,from:receipt.data.from,status:receipt.data.status,
-        owner_recipient:receipt.data.to===TEST_PHONE,sender_matched:receipt.data.from===SMS_SENDER_PHONE});
+        direction:receipt.data.direction,error_code:receipt.data.error_code??null,
+        owner_recipient:[TEST_PHONE,"+13055189384"].includes(receipt.data.to),sender_matched:receipt.data.from===SMS_SENDER_PHONE});
     }
     if(action==="test-status"){
       const job=await rpc("prephub_sms_test_context");
