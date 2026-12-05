@@ -216,6 +216,17 @@ Deno.serve(async req=>{
         }else await send(job,service,account,body);
         continue;
       }
+      const replacedStep=["step_7","step_14","step_30"].includes(job.kind)
+        &&await rpc("prephub_weekly_75_replaces_text",{p_job:job.id});
+      if(replacedStep){
+        await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Replaced by weekly 75% follow-up"});
+        continue;
+      }
+      const weeklyKey=job.context?.weekly_75_key;
+      if(weeklyKey&&!await rpc("prephub_weekly_75_current",{p_lead:job.context.lead_id,p_key:weeklyKey,p_channel:"sms"})){
+        await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"PREPHUB stage or permission changed"});
+        continue;
+      }
       if(await rpc("prephub_sms_eligible",{p_id:job.id})&&await rpc("prephub_audit_sms_guard",{p_job:job.id})){
         if(await rpc("prephub_engagement_sms_touch",{p_job:job.id}))await send(job,service,account);
         else await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(now+60*60000).toISOString(),p_reason:"Another outreach channel was used in the last 24 hours"});
