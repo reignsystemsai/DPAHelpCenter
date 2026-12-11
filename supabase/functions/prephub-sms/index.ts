@@ -77,6 +77,29 @@ async function twilio(account:string,address:string,form?:Record<string,string>)
   const res=await fetch(address,{method:form?"POST":"GET",signal:AbortSignal.timeout(9000),headers:{Authorization:"Basic "+btoa(account+":"+token)},body:form?new URLSearchParams(form):undefined});
   return {ok:res.ok,status:res.status,data:await res.json()};
 }
+
+async function dispatchOwnerReminder(service:string,account:string) {
+  const reminder=await rpc("owner_sms_reminder_claim");
+  if(!reminder)return;
+  const attempt={p_id:reminder.attempt,p_sid:null as string|null};
+  if(!await rpc("owner_sms_reminder_can_dispatch",{p_id:attempt.p_id})){
+    await rpc("owner_sms_reminder_send_status",{...attempt,p_status:"canceled"});
+    return;
+  }
+  let status="uncertain";
+  try {
+    const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
+      To:TEST_PHONE,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:reminder.body,
+      StatusCallback:hook+"?action=owner-delivery&attempt="+attempt.p_id,
+    });
+    if(receipt.ok&&receipt.data.to===TEST_PHONE&&receipt.data.from===SMS_SENDER_PHONE&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid)){
+      attempt.p_sid=receipt.data.sid;
+      status=["accepted","queued","sending","sent","delivered","failed","undelivered","canceled"].includes(receipt.data.status)
+        ? receipt.data.status : "accepted";
+    }else if(!receipt.ok&&receipt.status>=400&&receipt.status<500)status="failed";
+  }catch{ /* An ambiguous provider response must never trigger an immediate retry. */ }
+  await rpc("owner_sms_reminder_send_status",{...attempt,p_status:status});
+}
 async function planIntakeBody(details:any){
   const url=await prephubEntry(db,details.lead_id);
   const body=prephubPlanSms({firstName:details.first_name,score:details.score,section:details.section,state:resolveDpaOfferState(details),url});
@@ -161,11 +184,12 @@ Deno.serve(async req=>{
     }});
   if(req.method!=="POST")return json({error:"POST required"},405);
   try {
-    const action=new URL(req.url).searchParams.get("action")||"inbound";
+    const query=new URL(req.url).searchParams;
+    const action=query.get("action")||"inbound";
     const configuration=await rpc("prephub_sms_config");
     const service=envService||configuration.service;
     const account=configuration.account?.trim()||envAccount;
-    const webhook=action==="inbound"||action==="delivery";
+    const webhook=["inbound","delivery","owner-delivery"].includes(action);
     if(!webhook&&(!configuration.worker||!equal(req.headers.get("x-prephub-sms-key")||"",configuration.worker)))return json({error:"Unauthorized"},401);
     const missing=[
       !/^AC[0-9a-f]{32}$/i.test(account)?"TWILIO_ACCOUNT_SID":null,
@@ -179,16 +203,23 @@ Deno.serve(async req=>{
         ...(missing.includes("TWILIO_ACCOUNT_SID")?{account_sid_issue:accountSidIssue}:{})
       },503);
     }
-    if(action==="inbound"||action==="delivery"){
+    if(webhook){
       const limit=12000;
       if(Number(req.headers.get("content-length"))>limit)return json({error:"Request too large"},413);
       const body=await req.text();
       if(body.length>limit)return json({error:"Request too large"},413);
-      const input=new URLSearchParams(body),address=hook+(action==="delivery"?"?action=delivery":"");
+      const input=new URLSearchParams(body),attempt=query.get("attempt")||"";
+      if(action==="owner-delivery"&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(attempt))return json({error:"Invalid reminder attempt"},400);
+      const address=hook+(action==="owner-delivery"?"?action=owner-delivery&attempt="+attempt:action==="delivery"?"?action=delivery":"");
       if(!equal(req.headers.get("x-twilio-signature")||"",await webhookSignature(token,address,input))||input.get("AccountSid")!==account||
           (input.get("MessagingServiceSid")&&input.get("MessagingServiceSid")!==service))return json({error:"Invalid Twilio signature"},403);
       const sid=input.get("MessageSid")||"";
       if(!/^SM[0-9a-f]{32}$/i.test(sid))return json({error:"Missing MessageSid"},400);
+      if(action==="owner-delivery"){
+        if(input.get("To")!==TEST_PHONE||input.get("From")!==SMS_SENDER_PHONE)return json({error:"Unexpected reminder numbers"},403);
+        await rpc("owner_sms_reminder_send_status",{p_id:attempt,p_sid:sid,p_status:input.get("MessageStatus")||""});
+        return twiml();
+      }
       if(action==="delivery"){
         await rpc("prephub_sms_delivery",{p_sid:sid,p_status:input.get("MessageStatus")||"",p_code:input.get("ErrorCode")});
         return twiml();
@@ -196,6 +227,10 @@ Deno.serve(async req=>{
       if(input.get("To")!==SMS_SENDER_PHONE)return json({error:"Unexpected PREPHUB sender"},403);
       const type=smsKeyword(input.get("Body"),input.get("OptOutType"));
       const automatic=Boolean(input.get("OptOutType"));
+      if(input.get("From")===TEST_PHONE){
+        const reminderReply=await rpc("owner_sms_reminder_reply",{p_sid:sid,p_body:input.get("Body")||"",p_kind:type});
+        if(!automatic&&type==="MESSAGE"&&reminderReply)return twiml();
+      }
       const recorded=await rpc("prephub_sms_inbound",{p_phone:input.get("From"),p_sid:sid,p_kind:type,p_text:input.get("Body")||"",p_auto:automatic});
       if(!recorded||automatic)return twiml();
       return twiml(type==="HELP"?HELP_TEXT:type==="STOP"?STOP_TEXT:type==="START"?START_TEXT:"");
@@ -248,6 +283,8 @@ Deno.serve(async req=>{
       return json(await send(job,service,account));
     }
     if(action!=="work")return json({error:"Unknown action"},404);
+    try{await dispatchOwnerReminder(service,account);}
+    catch(error){console.error("Owner reminder processing failed",error instanceof Error?error.message:"unknown");}
     for(const job of await rpc("prephub_claim_requested_owner_welcome")){
       await send(job,service,account);
     }
