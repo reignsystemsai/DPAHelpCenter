@@ -1,3 +1,5 @@
+import "./owner-reminders.js";
+
 const inbox = document.querySelector("#prephubTextsInbox");
 const button = inbox.querySelector("[data-texts-open]");
 const dialog = document.createElement("dialog");
