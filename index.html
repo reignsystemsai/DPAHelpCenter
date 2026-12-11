@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><script src="/assets/google-tracking.js" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -1288,7 +1288,8 @@ throw new Error("We couldn’t confirm your details were saved. Please try again
 }
 return result;
 }
-if(result.lead_id)leadData.lead_id=result.lead_id;
+if(result.ok!==true||!result.lead_id)throw new Error("We couldn’t confirm your plan was saved. Please try again.");
+leadData.lead_id=result.lead_id;
 try{
 localStorage.setItem("dpa_prephub_require_email","1");
 localStorage.setItem("dpa_prephub_email",leadData.email);
@@ -1484,7 +1485,8 @@ btn.disabled=true;
 btn.textContent="SAVING...";
 errorMessage.hidden=true;
 try{
-  await sendPrepHubIntake("repeat_buyer_capture");
+  const result=await sendPrepHubIntake("repeat_buyer_capture");
+  void window.DpaGoogleTracking?.lead(result.lead_id,leadData.state);
   repeatBuyerSaved=true;
   document.getElementById("buyerContactForm").hidden=true;
   document.getElementById("repeatBuyerConfirmation").hidden=false;
@@ -1698,6 +1700,9 @@ document.getElementById("resultsIntro").textContent=(error&&error.message?error.
 document.getElementById("retryResultsBtn").style.display="block";
 return;
 }
+
+window.DpaGoogleTracking?.event("results_view");
+await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadData.readiness_score);
 
 if(leadData.readiness_score===100){
 document.getElementById("finalTitle").textContent="Your preparation plan is saved.";

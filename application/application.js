@@ -11,6 +11,7 @@
   const params = new URLSearchParams(location.search);
   const coBorrowerToken = params.get('coBorrower');
   const coBorrowerOnly = coBorrowerToken !== null;
+  if (!coBorrowerOnly) window.DpaGoogleTracking?.event("begin_application");
   const skippedSteps = new Set(coBorrowerOnly?[2,7]:[]);
   let jointInvitation, jointSubmitted = false;
   const steps = ['Privacy and electronic records','Borrower','Co-borrower','Address history','Employment and income','Assets and liabilities','Real estate owned','Loan and property','Declarations','Military service','Optional demographic information','Review and submit'];
@@ -284,7 +285,10 @@
     try {
       const result = await request(submit?'submit':'save',{leadId, draft, step:target,revision,noticeVersion,consent,attested});
       revision=result.revision;
-      if (result.submittedAt) {receipt();return;}
+      if (result.submittedAt) {
+        if (submit && !coBorrowerOnly) window.DpaGoogleTracking?.event("application_submitted");
+        receipt();return;
+      }
       draft.borrowers.forEach(person=>{
         if (person.ssn) {person.ssnOnFile = true;person.ssn = '';}
       });

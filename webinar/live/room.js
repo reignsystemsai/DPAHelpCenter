@@ -604,7 +604,10 @@
         if (room !== nextRoom) return;
         const element = track.attach();
         if(participant.identity.startsWith("viewer-"))element.classList.add("spotlight-video");
-        else element.dataset.source = publication.source;
+        else {
+          element.dataset.source = publication.source;
+          element.addEventListener("playing", () => window.DpaGoogleTracking?.event("webinar_play"), {once: true});
+        }
         if(!elements.size)mediaStartedAt=performance.now();
         elements.set(track, element);
         if(track.kind==="audio")$("remote-audio").append(element);

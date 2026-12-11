@@ -12,6 +12,10 @@ async function openEntry(){
  history.replaceState(history.state,"",location.pathname);
  const client=window.supabase.createClient(backend,key,{auth:{storageKey:"dpa-prephub-auth-v2"}});
  const {leadId,destination}=await window.dpaPersonalEntry.redeem(client,token);
+ if(destination==="prephub"){
+  try{sessionStorage.setItem("dpa-measurement-new-login","1");}
+  catch{window.DpaGoogleTracking?.event("prephub_login");}
+ }
  window.dpaPersonalEntry.trackEmailTouch(emailTouch);
  const next=new URL(destination==="application"?"/application/":"/prephub/",location.origin);
  next.searchParams.set("lead",leadId);
