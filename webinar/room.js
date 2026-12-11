@@ -174,7 +174,10 @@
       await ready;
       const yt = new window.YT.Player(frame,{events:{
         onError:showPlaybackError,
-        onStateChange:event=>{if(webinar.on_demand&&event.data===0){reportInstant();watchEnded=true;watched=0;lastMediaTime=null;}
+        onStateChange:event=>{
+          if(event.data===1)window.DpaGoogleTracking?.event("webinar_play");
+          if(event.data===0)window.DpaGoogleTracking?.event("webinar_complete");
+          if(webinar.on_demand&&event.data===0){reportInstant();watchEnded=true;watched=0;lastMediaTime=null;}
           if(webinar.on_demand&&event.data===2)reportInstant();
           if(webinar.on_demand&&event.data===1)replayStarted();}
       }});
@@ -189,7 +192,8 @@
       el("video").replaceChildren(frame); livePlayer = frame;
       if (!window.Vimeo?.Player) await script("https://player.vimeo.com/api/player.js");
       const vimeo = new window.Vimeo.Player(frame);
-      vimeo.on("play", () => {lastMediaTime=null;if(webinar.on_demand)replayStarted();});
+      vimeo.on("play", () => {window.DpaGoogleTracking?.event("webinar_play");lastMediaTime=null;if(webinar.on_demand)replayStarted();});
+      vimeo.on("ended", () => window.DpaGoogleTracking?.event("webinar_complete"));
       if(webinar.on_demand){
         vimeo.on("ended",()=>{reportInstant();watchEnded=true;watched=0;lastMediaTime=null;});
         vimeo.on("pause",()=>reportInstant());
@@ -213,6 +217,8 @@
         video.addEventListener("ended", () => {renderTimedButtons(webinar.duration_seconds);reportInstant();watchEnded=true;watched=0;lastMediaTime=null;});
         video.addEventListener("pause", () => {reportInstant();lastMediaTime=null;});
       }
+      video.addEventListener("playing", () => window.DpaGoogleTracking?.event("webinar_play"));
+      video.addEventListener("ended", () => window.DpaGoogleTracking?.event("webinar_complete"));
       video.addEventListener("error",showPlaybackError);
       el("video").replaceChildren(video); livePlayer = video;
       if (webinar.on_demand) void startOnDemand(video);

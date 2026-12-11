@@ -452,6 +452,11 @@ accountReady=(async()=>{
   session=existing;
  }
  if(emailReturn||sameBuyer)localStorage.removeItem('dpa_prephub_require_email');
+ if(session){
+  let oneTap=false;
+  try{oneTap=sessionStorage.getItem("dpa-measurement-new-login")==="1";sessionStorage.removeItem("dpa-measurement-new-login");}catch{}
+  if(emailReturn||oneTap)window.DpaGoogleTracking?.event("prephub_login");
+ }
  syncSessionControls();
  if(session){
   const lead=new URLSearchParams(location.search).get('lead')||localStorage.getItem('dpa_prephub_lead_id');
