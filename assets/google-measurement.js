@@ -36,7 +36,6 @@
   };
   gtag("config", ga, config);
   gtag("config", ads, config);
-  gtag("event", "page_view", {send_to: ga});
 
   const tag = document.createElement("script");
   tag.async = true;
