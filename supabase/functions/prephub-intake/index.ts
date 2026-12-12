@@ -211,18 +211,34 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
   }),secureEntry};
 }
 
+async function intakeReceiptKey(payload: Record<string, unknown>) {
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
   if (req.method !== "POST" && req.method !== "PUT") return json({ error: "Method not allowed" }, 405, origin);
+  let receipt: { key: string; lead: string } | null = null;
+  let captured = false;
+  let ownerTest = false;
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  async function saveReceipt(payload: unknown, saved: string | null = null, failure: string | null = null) {
+    if (!receipt) return;
+    const { error } = await supabase.rpc("prephub_intake_receipt", {
+      p_key: receipt.key, p_lead: receipt.lead, p_payload: payload, p_saved: saved, p_failure: failure,
+    });
+    if (error) console.error("PREPHUB intake receipt write failed", error.code);
+  }
   try {
-    const payload = await req.json();
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      { auth: { persistSession: false, autoRefreshToken: false } },
-    );
-
+    const raw = await req.text();
+    if (raw.length>60000) return json({error:"Intake payload is too large"},413,origin);
+    const payload = JSON.parse(raw);
+    if (!payload || typeof payload!=="object" || Array.isArray(payload))
+      return json({error:"Invalid intake payload"},400,origin);
     if (req.method === "POST" && (payload.action === "send_login" || payload.action === "send_application_login")) {
       const applicationLogin = payload.action === "send_application_login";
       const callerWelcome = !applicationLogin && payload.template === "welcome";
@@ -415,10 +431,14 @@ Deno.serve(async (req: Request) => {
     }
     // Only the authenticated server runner can mark a website intake as a test.
     delete payload.is_test;
+    delete payload.owner_test;
     delete payload.test_cohort;
+    ownerTest = email==="drtglobal@gmail.com" && (phone==="6892828783" || phone==="16892828783");
+    if (ownerTest) payload.owner_test=true;
     if(cohort){payload.is_test=true;payload.test_cohort=cohort;}
     delete payload.manychat;
-    if (payload.source === "Instagram (ManyChat)") delete payload.source;
+    const campaignSource = clean(payload.utm_source,150);
+    payload.source = /^(ig|instagram|instagram\.com)$/i.test(campaignSource) ? "Instagram (website)" : "DPA Help Center Desktop Funnel";
 
     // SMS permission is separate from phone/email contact details. Never infer opt-in.
     payload.sms_consent = normalizeSmsConsent(payload.sms_consent, phone);
@@ -430,6 +450,8 @@ Deno.serve(async (req: Request) => {
     if (bool(payload.job_history_2yrs) === false) focusAreas.push("job");
     if (bool(payload.tax_returns_2yrs) === false) focusAreas.push("taxes");
 
+    receipt = { key: await intakeReceiptKey(payload), lead: leadId };
+    await saveReceipt(payload).catch(() => console.warn("PREPHUB receipt staging unavailable"));
     const { data: lead, error: leadError } = await supabase
       .from("prephub_leads")
       .upsert({
@@ -457,6 +479,8 @@ Deno.serve(async (req: Request) => {
       .single();
 
     if (leadError) throw leadError;
+    captured = true;
+    await saveReceipt(null, lead.id).catch(() => console.warn("PREPHUB receipt confirmation unavailable"));
     leadId = lead.lead_id;
 
     await supabase.from("preparation_tasks").delete().eq("lead_id", lead.id).eq("completed", false);
@@ -476,7 +500,7 @@ Deno.serve(async (req: Request) => {
     // The durable request is saved before third-party sync/email and survives
     // a browser navigation. The worker cron also picks up any pending request.
     let autoCall:any={status:cohort?'cohort_call_excluded':'not_requested'};
-    if(!cohort)try{autoCall=await enqueueIntakeCall(supabase,lead.id);if(autoCall.job_id&&autoCall.status==='pending')EdgeRuntime.waitUntil(runIntakeCalls(supabase,autoCall.job_id).catch(error=>console.error('Intake call remains recorded for reconciliation',error.message)));}catch(error){console.error('Intake call enrollment unavailable',error instanceof Error?error.message:'Unknown');autoCall={status:'needs_review'};}
+    if(!cohort&&!ownerTest)try{autoCall=await enqueueIntakeCall(supabase,lead.id);if(autoCall.job_id&&autoCall.status==='pending')EdgeRuntime.waitUntil(runIntakeCalls(supabase,autoCall.job_id).catch(error=>console.error('Intake call remains recorded for reconciliation',error.message)));}catch(error){console.error('Intake call enrollment unavailable',error instanceof Error?error.message:'Unknown');autoCall={status:'needs_review'};}
     const sendResultsEmail = async () => {
     const dpa=lead.nurture_track==="dpa";
     const tracking=await emailActivity(supabase,lead.id).catch(()=>undefined);
@@ -533,7 +557,11 @@ Deno.serve(async (req: Request) => {
     }));
     return json({ok:true,lead_id:leadId,email_sent:false,email_status:'queued',auto_call:autoCall},200,origin);
   } catch (error) {
-    console.error("PREPHUB intake failed", error);
+    const failure = typeof error === "object" && error && "code" in error ? String(error.code) : "capture_failed";
+    console.error("PREPHUB intake failed", failure);
+    if (receipt && !captured && !ownerTest) {
+      await saveReceipt(null, null, failure).catch(() => console.error("PREPHUB capture alert could not be queued"));
+    }
     return json({ error: "We could not save your PREPHUB plan. Please try again." }, 500, origin);
   }
 });
