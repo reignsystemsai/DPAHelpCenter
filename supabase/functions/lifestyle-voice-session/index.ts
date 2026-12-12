@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { AccessToken, TrackSource } from "npm:livekit-server-sdk@2.20.1";
-import { RoomAgentDispatch, RoomConfiguration } from "npm:@livekit/protocol@1.45.0";
+import { RoomAgentDispatch, RoomConfiguration } from "npm:@livekit/protocol@1.54.1";
 
 const AGENT = "lifestyle-voice";
 const MAX_SESSION_SECONDS = 600;
