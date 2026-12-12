@@ -1,19 +1,14 @@
-# Dot Instagram agent release
+# Dot Instagram rollout
 
-The production rebuild is pending the five real-model tests and Doug’s approval. Use contact `1410084545` only.
+Doug approved the all-contact rollout after ManyChat routing and SMS consent pass. The default stays in pilot mode. `DOT_IG_PILOT_CONTACTS` is a comma-separated list of owner-controlled contact IDs and defaults to Rico’s approved contact. Set `DOT_IG_ROUTE_MODE=live` only after the pilot passes. Keep the authenticated callback and the consent and messaging-window checks.
 
-## Preview verification
+## Pilot
 
-Run the Responses API against the isolated preview with a fresh synthetic thread for Rico. The preview returns a transcript and tool calls without sending a DM or writing PREPHUB data. Carry each response and the resulting fields and opener flag into the next turn.
+Apply the agent migration after the legacy two-step opener objects already exist. Deploy with `agent-entry.ts` and bundle the agent playbook. Use Instagram Default Reply on every inbound DM and exclude story replies. The authenticated request uses the current ManyChat contact ID, first name, latest inbound text, and the provider’s timestamp for that inbound interaction in ISO 8601 with timezone. Supply a stable event ID if available. When the timestamp is trustworthy and the event ID is absent, the handler deduplicates against the timestamp and message. Without trusted timestamp data, SMS consent stays off.
 
-1. Send `hi` and verify a greeting and an invitation to say how Doug can help.
-2. Send `Dot` and verify a natural response with no full opener.
-3. Send `can you help me?` and verify the reply clarifies the request or advances toward the assessment.
-4. Establish a purchase-state question, then send `florida`. Verify that the model saves `FL` and selects the exact opener with the Florida line and Start assessment button.
-5. Send `florida` again. Verify that the opener and its button do not repeat.
+- Verify two owner-controlled contacts exchange different messages without reading each other’s state, history, or opener.
+- Verify that a contact without a uniquely linked active PREPHUB lead and number cannot accept SMS consent. For the pilot, use an explicitly controlled fixture. Verify the official disclosure was delivered in the Instagram inbox and the contact's new exact YES produced one PREPHUB consent record with the same lead, phone, contact ID, disclosure, and timestamp. Verify unsolicited YES, opt-out, and replay leave consent unchanged. Consent only affects SMS.
+- Confirm that the comment-triggered flows, story-reply flows and existing timer still work. Preserve the handoff tag and verify Doug owns the conversation after a handoff.
+- Once the pilot succeeds, expand Default Reply and switch off both Auto-send links in DM flows and the PREPHUB Lead Capture + SMS Opt-in DM-keyword flow. Verify comment and story flows remain enabled. Keep the legacy lead intake intact until the replacement can link new contacts through verified PREPHUB intake as well as returning contacts.
 
-## Authorized release
-
-Apply the agent thread migration after the existing two-step migration. Deploy with `agent-entry.ts` as the Edge Function entry point and bundle `agent-playbook.md` as a static file. Set `DOT_IG_CALLBACK_SHA256` to the existing ManyChat callback credential’s SHA-256 digest. Keep the same authenticated callback, contact gate, and timer. Have the ManyChat handoff-tag flow assign the conversation to Doug when the `Dot needs Doug - 294` tag is added. Test contact isolation, a full inbound exchange, one-time delivery, and the human handoff before extending coverage.
-
-The PREPHUB test conversation stores its fields and the full thread captured by this agent. The migration carries forward any saved state and opener claim from the previous test implementation. It does not import earlier Instagram messages or add a real lead. Captured assistant messages represent the response returned to ManyChat. Provider delivery must be verified in the inbox.
+The new thread migration carries forward the prior test contact’s opener claim. Earlier Instagram messages are not imported. The assistant turn in PREPHUB records the reply returned to ManyChat. Delivery verification comes from the Inbox.
