@@ -9,6 +9,7 @@ const approvedFunctions = new Set([
   'daisy-practice',
   'worker-launcher',
   'daisy-chat',
+  'helix-commands',
   'doug-business-alerts',
   'doug-approval-worker',
   'prephub-call-guide',
@@ -28,7 +29,7 @@ const approvedFunctions = new Set([
   'webinar-public',
 ]);
 // The alerts endpoint authenticates every request with a scoped server-side key.
-const newFunctionJwt = new Map([['doug-business-alerts', false], ['doug-approval-worker', false], ['ingest-message', false], ['make-draft', false], ['daisy-chat', true], ['worker-launcher', true]]);
+const newFunctionJwt = new Map([['doug-business-alerts', false], ['doug-approval-worker', false], ['ingest-message', false], ['make-draft', false], ['daisy-chat', true], ['helix-commands', true], ['worker-launcher', true]]);
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 const sha = (value) => /^[a-f0-9]{40}$/.test(value ?? '') && !/^0+$/.test(value);
