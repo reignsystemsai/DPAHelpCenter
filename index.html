@@ -1262,6 +1262,8 @@ async function sendPrepHubIntake(t){
 leadData.submit_type=t;
 const p=makePayload();
 const repeatBuyer=t==="repeat_buyer_capture";
+const dotAttribution=new URLSearchParams(location.hash.slice(1)).get("dot");
+if(!repeatBuyer&&dotAttribution)p.dot_attribution=dotAttribution;
 if(repeatBuyer)p.lead_id=p.lead_id.replace(/^DPA-/,"DPA-REPEAT-");
 document.getElementById("leadPayloadField").value=JSON.stringify(p);
 
