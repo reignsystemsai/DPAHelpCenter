@@ -8,6 +8,7 @@ export type SavedFields = {
   score?: number;
   gaps?: string[];
   plan?: string;
+  plan_reason?: string;
   start_date?: string;
   timeline?: string;
   dot_email_asked?: boolean;
@@ -74,11 +75,12 @@ const tools = [
     description: "Call only when the latest message supplies at least one new or changed fact worth saving. Never call with an all-null update or repeat already saved values. Use null for fields to leave as they are. Set state only when the person explicitly says where they want to buy. Save state before using send_full_opener so the state line matches.",
     strict: true, parameters: {
       type: "object", additionalProperties: false,
-      required: ["state", "score", "gaps", "plan", "start_date", "timeline"],
+      required: ["state", "score", "gaps", "plan", "plan_reason", "start_date", "timeline"],
       properties: {
         state: { enum: ["FL", "GA", null] }, score: { enum: [0, 25, 50, 75, 100, null] },
         gaps: { type: ["array", "null"], items: { type: "string" } },
-        plan: { type: ["string", "null"] }, start_date: { type: ["string", "null"] },
+        plan: { type: ["string", "null"] }, plan_reason: { type: ["string", "null"] },
+        start_date: { type: ["string", "null"] },
         timeline: { type: ["string", "null"] },
       },
     },
@@ -262,7 +264,20 @@ async function scoreStep(
   return { ...decision, text, buttons: [prephubLogin], stage: inferredStage(input, decision) };
 }
 
-const helpFunnelPattern = /\b(?:qualif\w*|down payment|buy(?:ing)?|assistance|homebuy\w*|house|mortgage)\b/i;
+const assistanceAmountQuestion = /\b(?:how much|what amount|how many dollars)\b.*\b(?:get|receiv\w*|offer\w*|provid\w*|assistance|help|grant|available)\b|\b(?:how much|what amount)\b[?!. ]*$/i;
+const generalQualificationQuestion = /^(?:hi[,!. ]+|hey[,!. ]+)?(?:how (?:do|can) (?:i|we) qualify|what (?:do (?:i|we) need|does it take) to qualify)(?:\s+for (?:down payment assistance|dpa|(?:a |an )?(?:home|mortgage|loan)))?[?!. ]*$/i;
+const signOffPattern = /^(?:thanks(?: so much| a lot| again)?|thank you(?: so much| again)?|have (?:a |an )?(?:great|good|nice|wonderful) (?:weekend|day|night|evening)|take care|talk (?:to you )?(?:soon|later)|see you(?: later| soon)?|bye)(?:[,!. ]+(?:have (?:a |an )?(?:great|good|nice|wonderful) (?:weekend|day|night|evening)|take care|talk (?:to you )?(?:soon|later)|see you(?: later| soon)?|bye))?[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\s!.]*$/iu;
+
+function nextStatedWeekday(message: string, now: number): string | undefined {
+  const hit = message.match(/\bnext (sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i);
+  if (!hit) return;
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
+  const day = new Date(date + "T00:00:00Z");
+  const names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  const distance = (names.indexOf(hit[1].toLowerCase()) - day.getUTCDay() + 7) % 7 || 7;
+  day.setUTCDate(day.getUTCDate() + distance);
+  return day.toISOString().slice(0, 10);
+}
 
 function nextStep(text: string): boolean {
   const parts = Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(text));
@@ -294,7 +309,7 @@ function forwardFallback(input: Input, decision: Decision, clarifyState: boolean
   const saved = { ...input.thread.fields, ...decision.fields };
   if (decision.handoff) return "Tell me what you’d like Doug to focus on when he reviews this.";
   if (decision.toolsUsed.includes("send_live_invite")) return "Tap Save my live spot to register for PREPHUB Live.";
-  if (!saved.state && !input.thread.opener_sent && helpFunnelPattern.test(input.message ?? "")) {
+  if (!saved.state && !input.thread.opener_sent && assistanceAmountQuestion.test(input.message ?? "")) {
     return "Are you looking to buy in Florida or Georgia?";
   }
   if (saved.score === 100) return "Would you like to start your application or talk through timing first?";
@@ -341,16 +356,19 @@ function fieldUpdates(value: unknown): SavedFields {
     if (gaps.length) next.gaps = gaps;
   }
   const plan = boundedText(fields.plan, 160);
+  const reason = boundedText(fields.plan_reason, 240);
   const timeline = boundedText(fields.timeline, 500);
   const date = boundedText(fields.start_date, 10);
   if (plan) next.plan = plan;
+  if (reason) next.plan_reason = reason;
   if (timeline) next.timeline = timeline;
   if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))) next.start_date = date;
   return next;
 }
 
-function formatText(value: unknown): string {
-  const text = boundedText(value, 1_000);
+function formatText(value: unknown, extended: boolean): string {
+  const text = boundedText(value, extended ? 800 : 1_000);
+  if (extended) return text.split(/\r?\n+/).map((paragraph) => paragraph.trim()).filter(Boolean).join("\n\n");
   const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
   const parts = text.split(/\r?\n/).flatMap((line) =>
     Array.from(sentences.segment(line.trim()), (part) => part.segment.trim()).filter(Boolean)
@@ -368,8 +386,8 @@ function solicitsSensitiveData(text: string): boolean {
   });
 }
 
-function safeModelText(value: unknown): string {
-  const text = formatText(value);
+function safeModelText(value: unknown, extended = false): string {
+  const text = formatText(value, extended);
   if (solicitsSensitiveData(text) ||
       /the first thing we want to do is find out where you currently stand in the homebuying process/i.test(text)) {
     throw new Error("unsafe_reply");
@@ -403,6 +421,10 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
 
   if (input.event === "inbound") {
     const message = input.message?.trim() ?? "";
+    if (!input.thread.opener_sent && generalQualificationQuestion.test(message)) {
+      return { ...decision, opener: true, text: assessmentOpener(boundedText(input.firstName, 60)),
+        buttons: [assessment], toolsUsed: ["send_full_opener"], stage: "opener_sent" };
+    }
     const score = reportedScore(message);
     if (input.thread.prephubLookupAttempted && !input.thread.prephubStatus) {
       const retryAsked = input.thread.fields.dot_email_retry_asked;
@@ -442,12 +464,16 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
     }
   }
 
+  const signingOff = input.event === "inbound" && signOffPattern.test(input.message?.trim() ?? "");
   const lastAssistant = input.thread.history.findLast((turn) => turn.role === "assistant")?.content ?? "";
   const standaloneState = /^\s*(?:florida|georgia|fl|ga)[.!?]*\s*$/i.test(input.message ?? "");
   const stateQuestion = stateQuestionPattern.test(lastAssistant);
   const clarifyState = input.event === "inbound" && standaloneState && !stateQuestion;
   const context = {
     first_name: boundedText(input.firstName, 60),
+    today_eastern: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now),
+    next_prephub_live: nextLiveDate(new Date(now)) + " at 7 PM ET",
+    wrapping_up: signingOff,
     saved_fields: input.thread.fields,
     recent_daisy_call_recorded: Boolean(input.thread.prephubStatus?.last_daisy_call),
     current_funnel_stage: inferredStage(input, decision),
@@ -461,7 +487,7 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
   };
   const instructions = clarifyState
     ? config.playbook + "\n\nFor this turn, they only typed a place name. Acknowledge exactly what they typed and ask how you can help or what they mean. Do not mention homebuying, assistance, an amount, a score, or an assessment. Do not say or imply you know where they live or want to buy."
-    : config.playbook;
+    : signingOff ? config.playbook + "\n\nThis message is a closing. Write a warm sign-off, with no question, new ask, or link." : config.playbook;
   const transcript: unknown[] = [{ role: "user", content: JSON.stringify(context) }];
   const deadline = now + 18_000;
   let repaired = false;
@@ -479,9 +505,15 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
         input.thread.fields.prep_gaps ?? input.thread.fields.gaps ?? []);
     }
     decision.text = protectDmReply(text);
-    decision.stage = inferredStage(input, decision, modelStage);
+    const planConfirmed = Boolean(decision.fields.plan) && !decision.handoff && !decision.requestSms;
+    if (planConfirmed) {
+      decision.buttons = live;
+      if (!decision.toolsUsed.includes("send_live_invite")) decision.toolsUsed.push("send_live_invite");
+    }
+    decision.stage = planConfirmed ? (decision.fields.start_date ? "start_date_set" : "plan_chosen")
+      : inferredStage(input, decision, modelStage);
     decision.waitForState = input.event === "inbound" && !input.thread.opener_sent && !decision.handoff &&
-      !(decision.fields.state ?? input.thread.fields.state) && stateQuestionPattern.test(text);
+      !(decision.fields.state ?? input.thread.fields.state) && assistanceAmountQuestion.test(input.message ?? "") && stateQuestionPattern.test(text);
     return decision;
   };
   for (let round = 0; round < 5; round++) {
@@ -495,7 +527,7 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
       headers: { authorization: `Bearer ${config.apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({
         model: config.model, instructions, input: transcript,
-        ...(clarifyState || repaired ? {} : {
+        ...(clarifyState || signingOff || repaired ? {} : {
           tools: input.thread.smsContext === "available" && input.event === "inbound" ? [...tools, requestSmsTool] : tools,
           parallel_tool_calls: false,
         }),
@@ -524,23 +556,28 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
         throw new Error("dot_empty");
       }
       const reply = JSON.parse(item.text);
-      const text = safeModelText(reply.text);
+      const planConfirmed = Boolean(decision.fields.plan) && !decision.handoff && !decision.requestSms;
+      const text = safeModelText(reply.text, planConfirmed);
       const neutral = !clarifyState || !/\b(?:assessment|score|buy(?:ing)?|homebuying|assistance|qualify|\d+|you(?:’re|'re| are) in|you live)\b/i.test(text);
       const needsState = input.event === "inbound" && !clarifyState && !decision.handoff &&
         !input.thread.opener_sent && !(decision.fields.state ?? input.thread.fields.state) &&
-        /\b(?:qualif\w*|down payment assistance)\b/i.test(input.message ?? "");
-      const advances = nextStep(text) && (!needsState || stateQuestionPattern.test(text));
+        assistanceAmountQuestion.test(input.message ?? "");
+      const advances = signingOff ? Boolean(text) && !text.includes("?") && !decision.buttons.length
+        : nextStep(text) && (!needsState || stateQuestionPattern.test(text));
       if (neutral && advances) return finish(text, reply.conversation_stage);
       if (repaired) return finish(repairFallback, repairStage);
       repaired = true;
       repairStage = reply.conversation_stage;
       const action = forwardFallback(input, decision, clarifyState);
       const first = Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(text))[0]?.segment.trim();
-      repairFallback = neutral && first && !first.endsWith("?") ? first + "\n\n" + action : action;
+      repairFallback = signingOff ? "It was a pleasure talking to you. I look forward to seeing you!"
+        : neutral && first && !first.endsWith("?") ? first + "\n\n" + action : action;
       transcript.push(...data.output, {
         role: "user",
         content: clarifyState
           ? "Rewrite your last reply as a neutral acknowledgement of the word they typed and one open-ended question."
+          : signingOff ? "Write a warm sign-off in one or two sentences with no question or next task."
+          : planConfirmed ? "Rewrite as a well-spaced plan confirmation in Doug’s voice. Affirm any known timeline and date without asking again. Invite them to PREPHUB Live, and end with a concrete PREPHUB task."
           : "Rewrite your last reply in at most two short sentences. It must end with a specific question or one immediate next step. Use this next action when relevant: " + action,
       });
       continue;
@@ -553,6 +590,9 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
       switch (call.name) {
         case "save_fields": {
           const updates = fieldUpdates(JSON.parse(call.arguments ?? "{}"));
+          if (updates.start_date) {
+            updates.start_date = nextStatedWeekday(input.message ?? "", now) ?? updates.start_date;
+          }
           for (const field of Object.keys(updates) as (keyof SavedFields)[]) {
             const previous = decision.fields[field] ?? input.thread.fields[field];
             if (JSON.stringify(previous) === JSON.stringify(updates[field])) delete updates[field];
