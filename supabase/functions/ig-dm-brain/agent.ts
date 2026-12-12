@@ -3,6 +3,8 @@ import { assessmentOpener } from "./index.ts";
 export type Turn = { role: "user" | "assistant"; content: string };
 export type SavedFields = {
   state?: "FL" | "GA";
+  readiness_score?: number;
+  prep_gaps?: string[];
   score?: number;
   gaps?: string[];
   plan?: string;
@@ -87,14 +89,67 @@ const requestSmsTool = {
 };
 
 const assessment: Button = { type: "url", caption: "Start assessment", url: "https://www.dpahelpcenter.com/" };
+const prephubLogin: Button = { type: "url", caption: "Log in to PREPHUB", url: "https://www.dpahelpcenter.com/prephub/" };
+const application: Button = { type: "url", caption: "Start application", url: "https://www.dpahelpcenter.com/application/" };
 const live: Button[] = [
   { type: "url", caption: "Save my live spot", url: "https://www.dpahelpcenter.com/webinar/prephub-live/?utm_source=instagram" },
-  { type: "url", caption: "Log in to PREPHUB", url: "https://www.dpahelpcenter.com/prephub/" },
+  prephubLogin,
 ];
 const stages = ["new", "state_asked", "state_known", "opener_sent", "assessment_started", "score_shared",
   "gap_named", "plan_chosen", "start_date_set", "score_100", "live_invited", "handoff"] as const;
 export type Stage = typeof stages[number];
 const stateQuestionPattern = /(?:florida\s+or\s+georgia|georgia\s+or\s+florida)[^?]*\?/i;
+const readinessValues: Record<string, number> = {
+  zero: 0, "twenty five": 25, fifty: 50, "seventy five": 75, "one hundred": 100, hundred: 100,
+};
+const scoreValue = "(0|25|50|75|100|zero|twenty[ -]five|fifty|seventy[ -]five|(?:one )?hundred)";
+const bareScore = new RegExp("^" + scoreValue + "(?:\\s*(?:%|percent))?[.!?]*$", "i");
+const statedScore = new RegExp(
+  "\\b(?:i (?:got|scored)|(?:(?:my )?(?:prephub|readiness|assessment) score|my score|^score)\\s*(?:is|was|of|:|=))\\s*(?:a\\s+)?" +
+    scoreValue + "(?![\\w/]|[.,]\\d|\\s*(?:dollars?|bucks?|points? of)\\b)", "i",
+);
+const gapPlans = [
+  { name: "Credit", terms: /\b(?:credit(?: score| history)?)\b/i, button: { type: "url", caption: "View credit plans", url: "https://www.dpahelpcenter.com/credit/#cp-plan-options" } },
+  { name: "Income & debts", terms: /\b(?:income|debts?|dti)\b/i, button: { type: "url", caption: "Income & debt plan", url: "https://www.dpahelpcenter.com/dti/" } },
+  { name: "Work history", terms: /\b(?:work(?: history)?|employment(?: history)?|job history)\b/i, button: { type: "url", caption: "Work history plan", url: "https://www.dpahelpcenter.com/employment/" } },
+  { name: "Taxes", terms: /\b(?:tax(?:es| returns?| history)?|filing history)\b/i, button: { type: "url", caption: "Tax plan", url: "https://www.dpahelpcenter.com/taxes/" } },
+] as const;
+
+function reportedScore(message: string): number | undefined {
+  const value = (message.match(bareScore) ?? message.match(statedScore))?.[1];
+  if (value === undefined) return;
+  return readinessValues[value.toLowerCase().replaceAll("-", " ")] ?? Number(value);
+}
+
+function scoreStep(input: Input, decision: Decision, score: number | undefined, gaps: readonly string[]): Decision {
+  const saved = { ...input.thread.fields, ...decision.fields };
+  if (score !== undefined) Object.assign(decision.fields, { readiness_score: score, score });
+  const currentScore = score ?? saved.readiness_score ?? saved.score;
+  if (currentScore === 100) {
+    const question = !saved.timeline ? "When are you hoping to buy?"
+      : !saved.state ? "Are you planning to buy in Florida or Georgia?"
+      : "What city or area are you looking in?";
+    return { ...decision, text: "You’re at 100% readiness. You can start your secure application. " + question,
+      buttons: [application], stage: "score_100" };
+  }
+
+  const plans = gapPlans.filter((plan) => gaps.some((gap) => plan.terms.test(gap)));
+  if (plans.length) {
+    const names = plans.map((plan) => plan.name);
+    const labels = new Intl.ListFormat("en").format(names);
+    Object.assign(decision.fields, { prep_gaps: names, gaps: names });
+    return { ...decision, text: "Open your PREPHUB plan for " + labels + ". Which step would you like help with?",
+      buttons: plans.length <= 3 ? plans.map((plan) => plan.button) : [prephubLogin],
+      stage: inferredStage(input, decision) };
+  }
+
+  const remaining = (100 - currentScore!) / 25;
+  const noun = remaining === 1 ? "area" : "areas";
+  return { ...decision, text: "Excellent, at " + currentScore + "% you have " + remaining + " " + noun +
+    " left. Log in to PREPHUB to see what’s left. Is it credit, income & debts, work history, or taxes?",
+    buttons: [prephubLogin], stage: inferredStage(input, decision) };
+}
+
 const helpFunnelPattern = /\b(?:qualif\w*|down payment|buy(?:ing)?|assistance|homebuy\w*|house|mortgage)\b/i;
 
 function nextStep(text: string): boolean {
@@ -109,11 +164,11 @@ function inferredStage(input: Input, decision: Decision, modelStage?: Stage): St
   if (decision.handoff || input.thread.handoff) return "handoff";
   if (decision.opener) return "opener_sent";
   if (decision.toolsUsed.includes("send_live_invite") && decision.buttons.length) return "live_invited";
-  if (saved.score === 100) return "score_100";
+  if ((saved.readiness_score ?? saved.score) === 100) return "score_100";
   if (saved.start_date) return "start_date_set";
   if (saved.plan) return "plan_chosen";
-  if (saved.gaps?.length) return "gap_named";
-  if (saved.score != null) return "score_shared";
+  if ((saved.prep_gaps ?? saved.gaps)?.length) return "gap_named";
+  if ((saved.readiness_score ?? saved.score) != null) return "score_shared";
   if (input.thread.opener_sent && (modelStage === "assessment_started" || prior === "assessment_started")) return "assessment_started";
   if (prior === "live_invited") return prior;
   if (input.thread.opener_sent) return "opener_sent";
@@ -221,6 +276,23 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
       now - Date.parse(input.thread.timer_started_at) < 7_200_000 ||
       Date.parse(input.thread.last_inbound_at ?? "") > Date.parse(input.thread.timer_started_at))) return decision;
 
+  if (input.event === "inbound") {
+    const message = input.message?.trim() ?? "";
+    const score = reportedScore(message);
+    const savedScore = input.thread.fields.readiness_score ?? input.thread.fields.score;
+    const namedGaps = gapPlans.filter((plan) => plan.terms.test(message)).map((plan) => plan.name);
+    const lastReply = input.thread.history.findLast((turn) => turn.role === "assistant")?.content ?? "";
+    const answersGapQuestion = /is it credit, income & debts, work history, or taxes\?/i.test(lastReply) &&
+      !/\?|\b(?:help|how|what|can|could|do|does|why|where|no|not|except|already|finished)\b/i.test(message);
+    const declaresGaps = /\b(?:gaps? (?:are|is)|areas? left (?:are|is)|need to work on|still need (?:to work on)?)\b/i.test(message);
+    if (score !== undefined || (savedScore !== undefined && savedScore < 100 && namedGaps.length &&
+        (answersGapQuestion || declaresGaps))) {
+      const existing = input.thread.fields.prep_gaps ?? input.thread.fields.gaps ?? [];
+      const gaps = namedGaps.length && (answersGapQuestion || declaresGaps) ? namedGaps : existing;
+      return scoreStep(input, decision, score, gaps);
+    }
+  }
+
   const lastAssistant = input.thread.history.findLast((turn) => turn.role === "assistant")?.content ?? "";
   const standaloneState = /^\s*(?:florida|georgia|fl|ga)[.!?]*\s*$/i.test(input.message ?? "");
   const stateQuestion = stateQuestionPattern.test(lastAssistant);
@@ -246,6 +318,12 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
   let repairFallback = "";
   let repairStage: Stage | undefined;
   const finish = (text: string, modelStage?: Stage) => {
+    if (input.event === "inbound" && !decision.handoff && !decision.opener && !decision.requestSms &&
+        (decision.fields.score !== undefined || (decision.fields.gaps?.length &&
+          (input.thread.fields.readiness_score ?? input.thread.fields.score ?? 100) < 100))) {
+      return scoreStep(input, decision, decision.fields.score, decision.fields.gaps ??
+        input.thread.fields.prep_gaps ?? input.thread.fields.gaps ?? []);
+    }
     decision.text = text;
     decision.stage = inferredStage(input, decision, modelStage);
     decision.waitForState = input.event === "inbound" && !input.thread.opener_sent && !decision.handoff &&
