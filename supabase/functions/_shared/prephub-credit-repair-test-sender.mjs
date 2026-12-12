@@ -11,7 +11,7 @@ const TEST_LEAD = Object.freeze({
   state: "GA",
   score: 75,
   gapKeys: ["credit"],
-  planKey: "full",
+  planKey: "sweep",
   synthetic: true,
 });
 const E164 = /^\+[1-9]\d{7,14}$/;
