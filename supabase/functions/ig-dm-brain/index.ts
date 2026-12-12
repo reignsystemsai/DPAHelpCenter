@@ -28,6 +28,10 @@ type Input = {
 };
 
 const BUTTONS = {
+  assessment: {
+    title: "Start assessment",
+    url: "https://www.dpahelpcenter.com/",
+  },
   register: {
     title: "Save my live spot",
     url: "https://www.dpahelpcenter.com/webinar/prephub-live/?utm_source=instagram",
@@ -255,7 +259,7 @@ export function createHandler(config: Config) {
         },
         body: JSON.stringify({
           model: config.model,
-          instructions: instructions + "\nFor button_actions use register and prephub only when the reply offers those actions.",
+          instructions: instructions + "\nFor button_actions, include assessment in the same message when giving the assessment opener. Use register and prephub only when the reply offers those actions.",
           input: JSON.stringify({
             first_name: input.first_name,
             message_text: input.message_text,
