@@ -1,8 +1,49 @@
-import { createHandler } from "./index.ts";
+import { assessmentOpener, createHandler, stateQuestion } from "./index.ts";
 import playbook from "./playbook.generated.ts";
 
 const TEST_CONTACT = "1410084545";
 const TEST_USERNAME = "lavidaricobrownie";
+
+const STATE_TIMER_TAG = "Dot State Timer - 294";
+type State = "FL" | "GA";
+type Transition = { action: "ask_state" | "assessment" | "none" | "follow_up"; state?: State };
+
+function instagram(messages: unknown[], actions: unknown[] = []) {
+  return Response.json({ version: "v2", content: { type: "instagram", messages, actions } });
+}
+
+function statedLocation(text: string): State | null {
+  if (/\b(?:not|except|never|no)\s+(?:in\s+)?(?:florida|georgia|fl|ga)\b/i.test(text)) return null;
+  const florida = /\b(?:florida|fl)\b/i.test(text);
+  const georgia = /\b(?:georgia|ga)\b/i.test(text);
+  return florida === georgia ? null : florida ? "FL" : "GA";
+}
+
+async function advanceOpener(event: "inbound" | "timeout", messageText: string): Promise<Transition | null> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return null;
+  const hash = event === "inbound"
+    ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(messageText))),
+      (byte) => byte.toString(16).padStart(2, "0")).join("")
+    : null;
+  try {
+    const response = await fetch(`${url}/rest/v1/rpc/prephub_advance_dot_test_opener`, {
+      method: "POST",
+      headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        p_contact: TEST_CONTACT, p_event: event, p_message_hash: hash, p_state: statedLocation(messageText),
+      }),
+      signal: AbortSignal.timeout(2_500),
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (!["ask_state", "assessment", "none", "follow_up"].includes(data?.action)) return null;
+    return { action: data.action, state: data.state === "FL" || data.state === "GA" ? data.state : undefined };
+  } catch {
+    return null;
+  }
+}
 
 export function manychatTestHandler(expectedDigest: string) {
   return async (request: Request): Promise<Response> => {
@@ -35,9 +76,29 @@ export function manychatTestHandler(expectedDigest: string) {
     if (String(input?.contact_id) !== TEST_CONTACT) {
       return Response.json({ error: "test_contact_required" }, { status: 403 });
     }
-    if (typeof input.message_text !== "string" || !input.message_text.trim()) {
+    const event = input.event ?? "inbound";
+    if (event !== "inbound" && event !== "timeout") {
+      return Response.json({ error: "invalid_event" }, { status: 400 });
+    }
+    const messageText = typeof input.message_text === "string" ? input.message_text.trim() : "";
+    const firstName = typeof input.first_name === "string" ? input.first_name.trim() : "";
+    if (event === "inbound" && !messageText) {
       return Response.json({ error: "invalid_input" }, { status: 400 });
     }
+
+    const transition = await advanceOpener(event, messageText);
+    if (!transition) return Response.json({ error: "opener_state_unavailable" }, { status: 503 });
+    if (transition.action === "ask_state") {
+      return instagram([{ type: "text", text: stateQuestion(firstName) }],
+        [{ action: "add_tag", tag_name: STATE_TIMER_TAG }]);
+    }
+    if (transition.action === "assessment") {
+      return instagram([{
+        type: "text", text: assessmentOpener(firstName, transition.state),
+        buttons: [{ type: "url", caption: "Start assessment", url: "https://www.dpahelpcenter.com/" }],
+      }]);
+    }
+    if (transition.action === "none") return instagram([]);
 
     const now = Date.now();
     const dot = createHandler({
@@ -55,10 +116,12 @@ export function manychatTestHandler(expectedDigest: string) {
       body: JSON.stringify({
         contact_id: TEST_CONTACT,
         ig_username: TEST_USERNAME,
-        first_name: input.first_name,
-        message_text: input.message_text,
-        conversation_stage: "opener",
-        conversation_state: {},
+        first_name: firstName,
+        message_text: messageText,
+        conversation_stage: "agrees",
+        conversation_state: transition.state
+          ? { preferred_location: transition.state === "FL" ? "Florida" : "Georgia" }
+          : {},
         last_10_messages: [],
         last_dm_at: new Date(now).toISOString(),
         agent_owns_thread: false,
@@ -76,6 +139,6 @@ export function manychatTestHandler(expectedDigest: string) {
       ? [{ type: "text", text: reply.reply_text, ...(buttons.length ? { buttons } : {}) }]
       : [];
     console.info("ig-dm-brain approved contact response", { hasReply: messages.length > 0 });
-    return Response.json({ version: "v2", content: { type: "instagram", messages } });
+    return instagram(messages);
   };
 }
