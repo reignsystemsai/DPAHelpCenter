@@ -16,9 +16,16 @@
     const worker = row.insertCell();
     worker.textContent = record.worker;
     const state = row.insertCell();
-    state.textContent = record.decision === "PENDING"
-      ? "Pending · " + record.code + " · expires " + dateTime.format(new Date(record.expires_at))
-      : record.decision + (record.decision_source ? " · " + record.decision_source : "");
+    if (record.decision === "PENDING") {
+      const labels = [record.reminder_due ? "Reminder due" : "Pending"];
+      if (record.urgency === "critical") labels.push("Critical", record.code);
+      labels.push("expires " + dateTime.format(new Date(record.expires_at)));
+      state.textContent = labels.join(" · ");
+    } else {
+      state.textContent = [record.decision, record.decision_source,
+        record.decided_at ? dateTime.format(new Date(record.decided_at)) : null,
+      ].filter(Boolean).join(" · ");
+    }
     const controls = row.insertCell();
     if (record.decision === "PENDING") {
       for (const decision of ["YES", "NO"]) {
