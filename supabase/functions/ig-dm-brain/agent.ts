@@ -16,6 +16,7 @@ export type Thread = {
   timer_started_at?: string | null;
   last_inbound_at?: string | null;
   handoff?: boolean;
+  smsContext?: "available" | "pending" | "recorded" | "unavailable";
 };
 type Button = { type: "url"; caption: string; url: string };
 export type Decision = {
@@ -26,6 +27,7 @@ export type Decision = {
   handoff: boolean;
   waitForState: boolean;
   toolsUsed: string[];
+  requestSms?: boolean;
 };
 type Input = {
   firstName: string;
@@ -74,6 +76,12 @@ const tools = [
     strict: true, parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
 ];
+
+const requestSmsTool = {
+  type: "function", name: "offer_sms_updates",
+  description: "Offer the official SMS-only disclosure if the person explicitly asks for texts or agrees they want to discuss receiving text updates. Never collect phone numbers in this tool and never record consent yourself.",
+  strict: true, parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
+};
 
 const assessment: Button = { type: "url", caption: "Start assessment", url: "https://www.dpahelpcenter.com/" };
 const live: Button[] = [
@@ -171,6 +179,7 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
     current_inbound: input.event === "inbound" ? redact(input.message ?? "") : null,
     event: input.event,
     opener_already_sent: input.thread.opener_sent,
+    sms_updates: input.thread.smsContext ?? "unavailable",
     clarify_standalone_state: clarifyState,
   };
   const instructions = clarifyState
@@ -186,7 +195,10 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
       headers: { authorization: `Bearer ${config.apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({
         model: config.model, instructions, input: transcript,
-        ...(clarifyState ? {} : { tools, parallel_tool_calls: false }),
+        ...(clarifyState ? {} : {
+          tools: input.thread.smsContext === "available" && input.event === "inbound" ? [...tools, requestSmsTool] : tools,
+          parallel_tool_calls: false,
+        }),
         store: false, text: { format: resultSchema },
         max_output_tokens: 700,
       }),
@@ -237,6 +249,10 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
             decision.buttons = [assessment];
           }
           break;
+        case "offer_sms_updates":
+          accepted = input.thread.smsContext === "available" && input.event === "inbound" && !decision.handoff;
+          decision.requestSms = accepted;
+          break;
         case "send_live_invite":
           decision.buttons = live;
           break;
@@ -254,7 +270,7 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
         }),
       });
     }
-    if (decision.opener) return decision;
+    if (decision.opener || decision.requestSms) return decision;
   }
   throw new Error("dot_tool_limit");
 }
