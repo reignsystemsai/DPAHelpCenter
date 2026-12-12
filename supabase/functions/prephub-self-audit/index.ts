@@ -1,6 +1,9 @@
 import {ownerReadyAlert,suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
+import {renderDatedPrepHubReminder} from "../../../manager/prephub-dated-reminder.mjs";
+import {nextPrepHubWebinar} from "../../../manager/prephub-webinar-schedule.mjs";
+import {monthlyInvite,MONTHLY_SITE} from "../_shared/prephub-monthly-live.ts";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {outboundSmsRecipient,TEST_PHONE,SMS_SENDER_PHONE} from "../prephub-sms/policy.mjs";
 import {loadWorkerScorecard,workerScorecardText} from "../_shared/prephub-workers.mjs";
@@ -114,6 +117,8 @@ async function sendDpaJourney(job:any) {
   if(latest.email.trim().toLowerCase()!==email||!checked(await db.rpc("prephub_dpa_journey_job",params)))return null;
   if(!ownerException&&!checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id})))
     return {defer:new Date(Date.now()+60*60000).toISOString(),reason:"DPA journey waiting for the contact cap"};
+  const limit=await reserveDatedNurtureSlot(job);
+  if(limit)return limit;
   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
     headers:{Authorization:"Bearer "+api,"Content-Type":"application/json","Idempotency-Key":"dpa-journey/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
@@ -130,7 +135,19 @@ async function sendDpaJourney(job:any) {
   return String(receipt.id);
 }
 
+function datedCheckInReplacesNurture(leadId:string) {
+  return db.rpc("prephub_dated_email_displaces_nurture",{p_lead:leadId}).then(checked);
+}
+
+async function reserveDatedNurtureSlot(job:any) {
+  const decision=checked(await db.rpc("prephub_dated_email_reserve_nurture",{p_lead:job.lead_id,p_action:job.id}));
+  if(decision==="allowed")return null;
+  if(decision==="replaced")return "dated-check-in-replacement";
+  return {defer:new Date(Date.now()+60*60000).toISOString(),reason:"Scheduled email waiting for the contact cap"};
+}
+
 async function leadEmail(job:any) {
+  if(await datedCheckInReplacesNurture(job.lead_id))return "dated-check-in-replacement";
   if(String(job.event_key||"").startsWith("dpa-journey:"))return await sendDpaJourney(job);
   const recovery=String(job.event_key||"").startsWith("access-recovery:");
   const scoreStep=String(job.event_key||"").startsWith("next-step:");
@@ -181,6 +198,8 @@ async function leadEmail(job:any) {
     ?checked(await db.rpc("prephub_recovery_email_exception",{...exceptionArgs,p_reserve:true}))
     :checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id}));
   if(!reserved)return {defer:new Date(Date.now()+60*60000).toISOString()};
+  const limit=await reserveDatedNurtureSlot(job);
+  if(limit)return limit;
   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
@@ -217,6 +236,12 @@ async function deliver(){
         continue;
       }
       const result=await (["consent","next_step"].includes(job.purpose)?leadEmail(job):ownerDelivery(job));
+    if(result==="dated-check-in-replacement"){
+      checked(await db.from("prephub_audit_outbox").update({
+        status:"blocked",detail:"Covered by the dated PREPHUB check-in"
+      }).eq("id",job.id).eq("status","sending"));
+      continue;
+    }
       if(result&&typeof result==="object"){
         checked(await db.from("prephub_audit_outbox").update({status:"pending",available_at:result.defer,
           detail:result.reason||"Deferred under the contact cap"}).eq("id",job.id).eq("status","sending"));
@@ -234,6 +259,52 @@ async function deliver(){
   return jobs.length;
 }
 
+async function sendDatedReminder(job:any,api:string) {
+  let submitted=false;
+  const complete=(status:string,provider:string|null,subject:string|null)=>
+    db.rpc("prephub_dated_email_finish",{p_job:job.job_id,p_status:status,p_provider:provider,p_subject:subject}).then(checked);
+  try {
+    const now=Date.now();
+    const publisher=await dpaEmailPublisher(db,job.email);
+    const event=nextPrepHubWebinar(now);
+    const invite=await monthlyInvite(job.lead_id,event,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const register=MONTHLY_SITE+"/webinar/prephub-live/#invite="+encodeURIComponent(invite);
+    const interest=new URL(base+"/functions/v1/prephub-followup-worker");
+    interest.search=new URLSearchParams({job_id:job.job_id,token:job.interest_token}).toString();
+    const message=renderDatedPrepHubReminder(job.script,{
+      ...publisher,firstName:job.first_name,followUpSubject:job.follow_up_subject,
+      login:await prephubEntry(db,job.lead_id),register,interest:interest.href,now
+    });
+    if(!checked(await db.rpc("prephub_dated_email_authorize",{p_job:job.job_id,p_email:job.email}))){
+      await complete("skipped",null,null);
+      return false;
+    }
+    submitted=true;
+    const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(10000),
+      headers:{Authorization:"Bearer "+api,"Content-Type":"application/json","Idempotency-Key":"prephub-dated/"+job.job_id},
+      body:JSON.stringify({
+        from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
+        to:[job.email],reply_to:"info@dpahelpcenter.com",...message,
+        headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl)
+      })});
+    const receipt=await response.json();
+    if(!response.ok||!receipt.id)throw Error("Dated reminder acceptance unconfirmed");
+    return await complete("sent",receipt.id,message.subject);
+  }catch{
+    await complete(submitted?"uncertain":"skipped",null,null).catch(()=>false);
+    return false;
+  }
+}
+
+async function dispatchDatedReminders() {
+  // The SQL release gate is checked before a recipient is selected or a provider request can start.
+  const api=Deno.env.get("RESEND_API_KEY");
+  if(!api)return {claimed:0,sent:0};
+  const jobs=checked(await db.rpc("prephub_dated_email_claim"))||[];
+  const results=await Promise.all(jobs.map((job:any)=>sendDatedReminder(job,api)));
+  return {claimed:jobs.length,sent:results.filter(Boolean).length};
+}
+
 Deno.serve(async req=>{
   const url=new URL(req.url);
   try{
@@ -249,6 +320,7 @@ Deno.serve(async req=>{
     const secret=checked(await db.rpc("prephub_autopilot_secret"));
     if(!secret||!same(req.headers.get("x-worker-secret")||"",secret))return json({error:"Unauthorized"},401);
     const action=url.searchParams.get("action");
+    if(action==="dated-reminder")return json({ok:true,...await dispatchDatedReminders()});
     const queued=action==="send-consent"?checked(await db.rpc("prephub_audit_request_consent")):
       action==="send-steps"?checked(await db.rpc("prephub_audit_enqueue_steps")):undefined;
     return json({ok:true,queued,processed:await deliver()});
