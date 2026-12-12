@@ -61,7 +61,7 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
         const thread = await rpc("prephub_read_dot_ig_agent", { p_contact: TEST_CONTACT }) as AgentThread;
         const decision = await runDotAgent({
           firstName: typeof input.first_name === "string" ? input.first_name : "", thread, event, message,
-        }, { apiKey, model: Deno.env.get("DOT_RESPONSES_MODEL") || "gpt-4.1-mini", playbook, fetch });
+        }, { apiKey, model: Deno.env.get("DOT_RESPONSES_MODEL") || "gpt-4.1", playbook, fetch });
         if (event === "timeout" && !decision.text && !decision.toolsUsed.length) return instagram([]);
 
         const committed = await rpc("prephub_commit_dot_ig_agent", {
