@@ -1,7 +1,6 @@
 {
   "functions": [
-    "prephub-autopilot",
-    "prephub-self-audit"
+    "daisy-chat"
   ],
   "migrations": []
 }
