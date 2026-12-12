@@ -1,0 +1,66 @@
+import {core} from "./core.ts";
+import {lookup} from "./lookup.ts";
+import {authorized,cleanName,stableHash,stop,stripPrivate,suppliedName} from "./safety.ts";
+import {alert,candidates,change,ensure,get,patchState} from "./store.ts";
+import {due} from "./timer.ts";
+import {state} from "./types.ts";
+
+const callbackVerifier = Deno.env.get("DOT_CALLBACK_SHA256") ?? "__DOT_CALLBACK_VERIFIER__";
+const sweepVerifier = Deno.env.get("DOT_SWEEP_SHA256") ?? "__DOT_SWEEP_VERIFIER__";
+const empty = () => Response.json({version:"v2",content:{type:"instagram",messages:[],actions:[]}});
+
+async function sweep() {
+  for await (const row of candidates()) {
+    try {
+      if (state(row).claim && Date.now()-state(row).claim!.at>45_000) {
+        await alert(row,state(row).claim!.key,"Dot still has a delivery awaiting reconciliation.");
+      } else if (due(row,Date.now())) await core(row.contact_id);
+    } catch { console.error("dot_v3_sweep_failed"); }
+  }
+}
+
+export async function route(request:Request) {
+  if (request.method!=="POST") return new Response(null,{status:405});
+  const worker = new URL(request.url).pathname.endsWith("/sweep");
+  if (!await authorized(request.headers.get(worker?"x-worker-secret":"x-ig-dm-secret")??"",worker?sweepVerifier:callbackVerifier)) {
+    return new Response(null,{status:401});
+  }
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).length>8192) return new Response(null,{status:413});
+  let input;
+  try {input=JSON.parse(raw);} catch {return new Response(null,{status:400});}
+  if (worker) {
+    if (input?.mode!=="sweep") return new Response(null,{status:400});
+    await sweep();
+    return Response.json({accepted:true});
+  }
+  if (input?.event && input.event!=="inbound") return empty();
+  const id=String(input?.contact_id??""), message=String(input?.message_text??"").trim();
+  if (!/^\d+$/.test(id)||!Number.isSafeInteger(Number(id))||!message) return new Response(null,{status:400});
+  const at=Date.parse(input.inbound_at??"")||Date.now();
+  if (at>Date.now()+5_000) return new Response(null,{status:400});
+  const fingerprint=await stableHash(id+"\0"+message);
+  const providerKey=typeof input.event_id==="string"&&input.event_id.length<=160&&input.event_id;
+  const key=providerKey || await stableHash(fingerprint+"\0"+(input.inbound_at ? new Date(at).toISOString() : Math.floor(at/30_000)));
+  for (let attempt=0;attempt<3;attempt++) {
+    const row=await ensure(id);
+    if (row.handoff || row.history.some(t=>t.key===key || (!providerKey&&!input.inbound_at&&
+      (t as typeof t & {fingerprint?:string}).fingerprint===fingerprint && Math.abs(at-(t.at??0))<30_000))) return empty();
+    const result=stop(message)?undefined:await lookup(id,message);
+    const history=[...row.history,{role:"user" as const,key,at,fingerprint,content:stripPrivate(message)}];
+    if (!await change(row,{history,handoff:stop(message),last_inbound_at:new Date(Math.max(at,Date.parse(row.last_inbound_at??"")||0)).toISOString(),
+      fields:patchState(row,{pending:stop(message)?[]:[...state(row).pending,key],closedAt:undefined,
+        firstName:suppliedName(message)??state(row).firstName??cleanName(String(input.first_name??"")),
+        ...(result?{lookup:result}:{})})})) continue;
+    if (!stop(message)) {
+      const job=new Promise(resolve=>setTimeout(resolve,850)).then(async()=>{
+        if (state(await get(id)).pending.at(-1)===key) await core(id);
+      }).catch(()=>console.error("dot_v3_inbound_failed"));
+      const runtime=(globalThis as typeof globalThis & {EdgeRuntime?: {waitUntil(p:Promise<unknown>):void}}).EdgeRuntime;
+      if (runtime) runtime.waitUntil(job); else await job;
+    }
+    return empty();
+  }
+  return new Response(null,{status:503});
+}
+Deno.serve(route);
