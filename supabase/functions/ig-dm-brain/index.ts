@@ -204,9 +204,20 @@ function isFirstReply(input: Input): boolean {
     !input.last_10_messages.some((turn) => turn.role === "agent");
 }
 
-function assessmentOpener(firstName: string): string {
-  const name = /^[\p{L}\p{M}][\p{L}\p{M} .’'-]{0,39}$/u.test(firstName) ? ` ${firstName}` : "";
-  return `Hey${name}! How are you doing? This is Doug, Down Payment Doug. 😊\n\nThe first thing we want to do is find out where you currently stand in the homebuying process.\n\nClick this link and complete the free Homebuyer Readiness Assessment. It only takes about two minutes, and there's no credit check.\n\nWhether you're 0%, 25%, 50%, 75%, or 100% ready, we'll determine what we need to do to strategically move you toward homeownership.\n\nLet me know your score when you're done. I look forward to helping you!`;
+function greetingName(firstName: string): string {
+  return /^[\p{L}\p{M}][\p{L}\p{M} .’'-]{0,39}$/u.test(firstName) ? ` ${firstName}` : "";
+}
+
+export function stateQuestion(firstName: string): string {
+  return `Hey${greetingName(firstName)}! 😊 This is Doug. Great question.\n\nAre you looking to buy in Florida or Georgia?`;
+}
+
+export function assessmentOpener(firstName: string, state?: "FL" | "GA"): string {
+  const name = greetingName(firstName);
+  const opener = `Hey${name}! How are you doing? This is Doug, Down Payment Doug. 😊\n\nThe first thing we want to do is find out where you currently stand in the homebuying process.\n\nClick this link and complete the free Homebuyer Readiness Assessment. It only takes about two minutes, and there's no credit check.\n\nWhether you're 0%, 25%, 50%, 75%, or 100% ready, we'll determine what we need to do to strategically move you toward homeownership.\n\nLet me know your score when you're done. I look forward to helping you!`;
+  const stateLine = state === "FL" ? "In Florida, there's up to $35,000 in down payment / closing cost assistance for those who qualify."
+    : state === "GA" ? "In Georgia, there's up to $12,500 in down payment / closing cost assistance for those who qualify." : null;
+  return stateLine ? `${opener}\n\n${stateLine}` : opener;
 }
 
 function reply(parsed: unknown, input: Input): Response {
@@ -220,14 +231,14 @@ function reply(parsed: unknown, input: Input): Response {
   const isAssessmentOpener = !result.handoff && isFirstReply(input) &&
     stage === "opener" && actions.includes("assessment");
   const rawText = isAssessmentOpener
-    ? assessmentOpener(input.first_name)
+    ? stateQuestion(input.first_name)
     : cleanText(string(result.reply_text, 1_000));
   const text = formatReplyText(rawText);
   const comparableText = rawText.replace(/\s+/g, " ");
   const duplicate = input.last_10_messages.some(
     (turn) => turn.role === "agent" && turn.text.replace(/\s+/g, " ") === comparableText,
   );
-  const buttons = Array.from(new Set(isAssessmentOpener ? ["assessment"] : actions)).flatMap((action) =>
+  const buttons = Array.from(new Set(isAssessmentOpener ? [] : actions)).flatMap((action) =>
     typeof action === "string" && Object.hasOwn(BUTTONS, action)
       ? [BUTTONS[action as keyof typeof BUTTONS]]
       : []
