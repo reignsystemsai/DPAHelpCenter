@@ -1,6 +1,9 @@
 import { inMessagingWindow, redact, runDotAgent, type Thread } from "./agent.ts";
 
-const TEST_CONTACT = "1410084545";
+const DEFAULT_TEST_CONTACT = "1410084545";
+const CONTACT_ID = /^[0-9]{1,30}$/;
+const EVENT_ID = /^[A-Za-z0-9:_-]{1,200}$/;
+const PROVIDER_TIME = /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:?\d{2})$/i;
 const TIMER_TAG = "Dot State Timer - 294";
 const HANDOFF_TAG = "Dot needs Doug - 294";
 type AgentThread = Thread & { revision: number };
@@ -29,7 +32,9 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
     } catch {
       return Response.json({ error: "invalid_input" }, { status: 400 });
     }
-    if (String(input?.contact_id) !== TEST_CONTACT) {
+    const contact = String(input?.contact_id ?? "");
+    const pilotIds = (Deno.env.get("DOT_IG_PILOT_CONTACTS") ?? DEFAULT_TEST_CONTACT).split(",").map((id) => id.trim());
+    if (!CONTACT_ID.test(contact) || (Deno.env.get("DOT_IG_ROUTE_MODE") !== "live" && !pilotIds.includes(contact))) {
       return Response.json({ error: "test_contact_required" }, { status: 403 });
     }
     const event = input.event ?? "inbound";
@@ -37,7 +42,19 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
     const message = typeof input.message_text === "string" ? redact(input.message_text.trim()) : "";
     if (event === "inbound" && !message) return Response.json({ error: "invalid_input" }, { status: 400 });
     const receivedAt = new Date().toISOString();
-    const inboundAt = typeof input.inbound_at === "string" ? input.inbound_at : receivedAt;
+    const providerTime = typeof input.inbound_at === "string" && PROVIDER_TIME.test(input.inbound_at) && Number.isFinite(Date.parse(input.inbound_at))
+      ? new Date(input.inbound_at).toISOString() : null;
+    const inboundAt = providerTime ?? receivedAt;
+    let inboundKey = null;
+    if (event === "inbound" && providerTime) {
+      if (typeof input.event_id === "string" && EVENT_ID.test(input.event_id)) {
+        inboundKey = input.event_id;
+      } else {
+        const eventData = new TextEncoder().encode(JSON.stringify([providerTime, input.message_text]));
+        const eventDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", eventData));
+        inboundKey = Array.from(eventDigest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      }
+    }
     if (event === "inbound" && !inMessagingWindow(inboundAt, Date.now())) return instagram([]);
 
     const url = Deno.env.get("SUPABASE_URL");
@@ -58,23 +75,33 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
 
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
-        const thread = await rpc("prephub_read_dot_ig_agent", { p_contact: TEST_CONTACT }) as AgentThread;
-        const decision = await runDotAgent({
+        const [thread, smsContext] = await Promise.all([
+          rpc("prephub_read_dot_ig_agent", { p_contact: contact }) as Promise<AgentThread>,
+          inboundKey ? rpc("prephub_dot_sms_context", { p_contact: contact }) : Promise.resolve("unavailable"),
+        ]);
+        thread.smsContext = smsContext;
+        const explicitConsentReply = smsContext === "pending" && /^YES$/i.test(message);
+        // Consent is evaluated by the database before Dot acknowledges it.
+        const decision = explicitConsentReply
+          ? { text: "", fields: {}, opener: false, handoff: false, buttons: [], waitForState: false, toolsUsed: [], requestSms: false }
+          : await runDotAgent({
           firstName: typeof input.first_name === "string" ? input.first_name : "", thread, event, message,
         }, { apiKey, model: Deno.env.get("DOT_RESPONSES_MODEL") || "gpt-4.1", playbook, fetch });
         if (event === "timeout" && !decision.text && !decision.toolsUsed.length) return instagram([]);
 
         const committed = await rpc("prephub_commit_dot_ig_agent", {
-          p_contact: TEST_CONTACT, p_revision: thread.revision, p_event: event,
+          p_contact: contact, p_revision: thread.revision, p_event: event,
           p_inbound_at: event === "inbound" ? inboundAt : null, p_inbound: event === "inbound" ? message : null,
           p_reply: decision.text, p_fields: decision.fields, p_opener: decision.opener,
           p_handoff: decision.handoff, p_start_timer: decision.waitForState,
+          p_inbound_key: inboundKey, p_request_sms: decision.requestSms === true,
         });
         if (committed.status === "conflict") continue;
         if (committed.status !== "committed") return instagram([]);
 
-        const messages = decision.text
-          ? [{ type: "text", text: decision.text, ...(decision.buttons.length ? { buttons: decision.buttons } : {}) }]
+        const reply = committed.reply;
+        const messages = reply
+          ? [{ type: "text", text: reply, ...(!committed.sms_status && decision.buttons.length ? { buttons: decision.buttons } : {}) }]
           : [];
         const actions = [];
         if (committed.start_timer) actions.push({ action: "add_tag", tag_name: TIMER_TAG });
