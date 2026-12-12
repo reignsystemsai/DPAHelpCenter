@@ -143,7 +143,8 @@ begin
     where approval_id=item.approval_id and kind=item.kind returning * into item;
   select * into strict request from private.doug_approvals where id=item.approval_id;
   return private.doug_approval_public(request)||jsonb_build_object('lease_id',item.lease_id,'kind',item.kind,
-    'event_key','doug-approval:'||item.approval_id||':'||item.kind);
+    'event_key',case when item.kind='reminder' then 'approval:reminder:'||item.approval_id
+      else 'doug-approval:'||item.approval_id||':initial' end);
 end;
 $$;
 
