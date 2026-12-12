@@ -1,3 +1,4 @@
+import {isReferralAcknowledgement} from "../_shared/prephub-credit-repair-referral.mjs";
 import {ownerForwardLeadId,suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
 import {prephubPlanSms,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
@@ -225,6 +226,11 @@ Deno.serve(async req=>{
         return twiml();
       }
       if(input.get("To")!==SMS_SENDER_PHONE)return json({error:"Unexpected PREPHUB sender"},403);
+      if (input.get("To")===SMS_SENDER_PHONE && isReferralAcknowledgement(input.get("Body"))) {
+        if (await rpc("prephub_ack_partner_referral",{p_channel:"sms",p_sender:input.get("From"),p_event_id:sid})) {
+          return twiml();
+        }
+      }
       const type=smsKeyword(input.get("Body"),input.get("OptOutType"));
       const automatic=Boolean(input.get("OptOutType"));
       if(input.get("From")===TEST_PHONE){
