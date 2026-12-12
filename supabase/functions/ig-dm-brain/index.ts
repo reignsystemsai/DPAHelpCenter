@@ -2,7 +2,7 @@ const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 48_000;
 const STAGES = [
   "opener", "agrees", "score_under_100", "score_100", "gaps",
-  "purchase_timeline", "action_plan", "start_date", "invite",
+  "plan_choice", "purchase_timeline", "action_plan", "start_date", "invite",
 ] as const;
 
 type Stage = typeof STAGES[number];
@@ -35,6 +35,10 @@ const BUTTONS = {
   register: {
     title: "Save my live spot",
     url: "https://www.dpahelpcenter.com/webinar/prephub-live/?utm_source=instagram",
+  },
+  plans: {
+    title: "View PREPHUB plans",
+    url: "https://www.dpahelpcenter.com/prephub/",
   },
   prephub: {
     title: "Log in to PREPHUB",
@@ -259,7 +263,7 @@ export function createHandler(config: Config) {
         },
         body: JSON.stringify({
           model: config.model,
-          instructions: instructions + "\nFor button_actions, include assessment in the same message when giving the assessment opener. Use register and prephub only when the reply offers those actions.",
+          instructions: instructions + "\nFor button_actions, include assessment in the same message when giving the assessment opener. Use plans when inviting the contact to review PREPHUB plans. Use register and prephub only when the reply offers those actions.",
           input: JSON.stringify({
             first_name: input.first_name,
             message_text: input.message_text,
