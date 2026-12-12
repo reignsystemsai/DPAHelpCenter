@@ -20,3 +20,5 @@ In Instagram, share the saved readiness percentage and names of remaining areas 
 
 ### No-send checks
 The local database verified immediate lookup for an eligible test row, refusal for regular records, pilot-contact scope, and no cross-contact reassignment. The agent check verified the two choices, saved-score precedence, remaining-area names, the self-reported gap path, and filtering of dollar amounts and numeric financial details. No Instagram traffic was sent.
+
+For duplicate owner-test assessments, the pilot can use one claimed, confirmed-account readiness workbook when every active record is explicitly marked as an owner test. The lookup still rejects unrelated ordinary records and unresolved duplicates. Failed email lookup asks once to check spelling. Score replies open with encouragement. Local regressions covered the owner-workbook selection, the email retry, and a model-generated opener through a mocked response.

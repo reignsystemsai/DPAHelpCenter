@@ -11,6 +11,7 @@ export type SavedFields = {
   start_date?: string;
   timeline?: string;
   dot_email_asked?: boolean;
+  dot_email_retry_asked?: boolean;
   dot_status_note?: "readiness" | "call" | "reply";
 };
 export type Thread = {
@@ -203,7 +204,7 @@ function scoreStep(input: Input, decision: Decision, score: number | undefined, 
 
   const remaining = (100 - currentScore!) / 25;
   const noun = remaining === 1 ? "area" : "areas";
-  return { ...decision, text: "Excellent, at " + currentScore + "% you have " + remaining + " " + noun +
+  return { ...decision, text: "At " + currentScore + "% you have " + remaining + " " + noun +
     " left. Log in to PREPHUB to see what’s left. Is it credit, income & debts, work history, or taxes?",
     buttons: [prephubLogin], stage: inferredStage(input, decision) };
 }
@@ -336,7 +337,7 @@ export function protectDmReply(text: string): string {
   return safe.length === parts.length ? text : safe.join("\n\n");
 }
 
-export async function runDotAgent(input: Input, config: Config): Promise<Decision> {
+async function decideDotReply(input: Input, config: Config): Promise<Decision> {
   const decision: Decision = {
     text: "", buttons: [], fields: {}, opener: false, handoff: false, waitForState: false, toolsUsed: [], stage: input.thread.conversation_stage ?? "new",
   };
@@ -351,7 +352,11 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
     const message = input.message?.trim() ?? "";
     const score = reportedScore(message);
     if (input.thread.prephubLookupAttempted && !input.thread.prephubStatus) {
-      return { ...decision, text: "I couldn’t look up your progress from this chat. Log in to PREPHUB and tell me which areas are left.",
+      const retryAsked = input.thread.fields.dot_email_retry_asked;
+      if (!retryAsked) decision.fields.dot_email_retry_asked = true;
+      return { ...decision, text: retryAsked
+        ? "Log in to PREPHUB and tell me which areas are left."
+        : "Could you double-check the spelling of the email you used on the assessment?",
         buttons: [prephubLogin] };
     }
     const respondingToPlanOffer = /^(?:yes|sure|please|show me)[.! ]*$/i.test(message) &&
@@ -534,4 +539,43 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
   }
   if (repaired) return finish(repairFallback, repairStage);
   throw new Error("dot_tool_limit");
+}
+
+const encouragementStart = /^(?:excellent|congratulations|congrats|nice work|great (?:job|work|start)|well done|way to go|good (?:work|job|start)|you did it|that[’']s (?:great|a great start)|thanks for (?:sharing|finishing))/i;
+
+async function writeEncouragement(config: Config): Promise<string> {
+  const fallback = "Nice work finishing the assessment!";
+  try {
+    const response = await config.fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { authorization: 'Bearer ' + config.apiKey, "content-type": "application/json" },
+      body: JSON.stringify({
+        model: config.model, store: false, max_output_tokens: 60,
+        instructions: "Write one short, warm opening sentence congratulating someone for completing a homebuyer readiness assessment. Start with encouragement, for example Nice work, Great job, or Congratulations. No numbers, qualification claims, questions, or next steps.",
+        input: "Congratulate the person on completing the assessment.",
+      }),
+      signal: AbortSignal.timeout(2400),
+    });
+    if (!response.ok) return fallback;
+    const data = await response.json() as { output?: ModelItem[] };
+    const text = data.output?.flatMap((item) => item.content ?? []).find((item) => item.type === "output_text")?.text?.trim();
+    return text && text.length <= 80 && encouragementStart.test(text) &&
+      !/[\d?$€£]|[.!][^.!]*[.!]|\b(?:approved|qualify|guarantee|buy|apply|homeowner|loan)\b/i.test(text)
+      ? text + (/[.!]$/.test(text) ? "" : "!") : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function runDotAgent(input: Input, config: Config): Promise<Decision> {
+  const decision = await decideDotReply(input, config);
+  const sharedScore = input.event === "inbound" &&
+    (reportedScore(input.message?.trim() ?? "") !== undefined || decision.fields.score !== undefined);
+  if (sharedScore && decision.text && !decision.handoff && !input.thread.handoff && !encouragementStart.test(decision.text)) {
+    const parts = Array.from(new Intl.Segmenter("en", {granularity:"sentence"}).segment(decision.text),
+      ({segment}) => segment.trim()).filter(Boolean);
+    const next = parts.length > 2 ? [parts[0], parts.at(-1)].join(" ") : decision.text;
+    decision.text = await writeEncouragement(config) + " " + next;
+  }
+  return decision;
 }

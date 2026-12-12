@@ -91,7 +91,7 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
             storedMessage = message.replace(emailPattern, "[email omitted]");
             if (emails.length === 1) {
               thread.prephubLookupAttempted = true;
-              if (!thread.prephubStatus) {
+              if (!thread.prephubStatus || isTest) {
                 thread.prephubStatus = await rpc("dot_link_pilot_prephub", { p_contact: contact, p_email: emails[0] }) as PrephubStatus | null;
               }
             }
