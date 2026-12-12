@@ -18,7 +18,7 @@ async function rpc(name:string,args:Record<string,unknown>={}) {
 }
 
 type Notice = {
-  id:string; lease_id:string; code:string; worker:string; summary:string; event_key:string;
+  id:string; lease_id:string; code:string; worker:string; task_key:string; summary:string; event_key:string;
   kind:"initial"|"reminder";
 };
 
@@ -29,6 +29,11 @@ async function dispatchNotice() {
   if(!alertsKey)return reply({error:"Business Alerts is not configured"},503);
   const notice:Notice|null=await rpc("doug_approval_notice_claim");
   if(!notice)return reply({claimed:false});
+  const current=await rpc("doug_approval_worker_status",{p_worker:notice.worker,p_task_key:notice.task_key});
+  if(current?.decision!=="PENDING"){
+    await rpc("doug_approval_notice_finish",{p_id:notice.id,p_kind:notice.kind,p_lease:notice.lease_id,p_outcome:"suppressed"});
+    return reply({claimed:true,outcome:"suppressed"});
+  }
   const response=await fetch(url+"/functions/v1/doug-business-alerts",{
     method:"POST",
     headers:{"Content-Type":"application/json","x-business-alerts-key":alertsKey},
@@ -42,7 +47,7 @@ async function dispatchNotice() {
     signal:AbortSignal.timeout(9000),
   }).catch(()=>null);
   const result=response?.ok?await response.json().catch(()=>null):null;
-  const outcome=result?.sms_status;
+  const outcome=result?.sms_status==="blocked"?"suppressed":result?.sms_status;
   if(!terminalStatuses.has(outcome)){
     // A timed-out transport can be recovered by retrying the same #317 event key after its lease.
     return reply({claimed:true,pending:true},202);
