@@ -208,10 +208,6 @@ function greetingName(firstName: string): string {
   return /^[\p{L}\p{M}][\p{L}\p{M} .’'-]{0,39}$/u.test(firstName) ? ` ${firstName}` : "";
 }
 
-export function stateQuestion(firstName: string): string {
-  return `Hey${greetingName(firstName)}! 😊 This is Doug. Great question.\n\nAre you looking to buy in Florida or Georgia?`;
-}
-
 export function assessmentOpener(firstName: string, state?: "FL" | "GA"): string {
   const name = greetingName(firstName);
   const opener = `Hey${name}! How are you doing? This is Doug, Down Payment Doug. 😊\n\nThe first thing we want to do is find out where you currently stand in the homebuying process.\n\nClick this link and complete the free Homebuyer Readiness Assessment. It only takes about two minutes, and there's no credit check.\n\nWhether you're 0%, 25%, 50%, 75%, or 100% ready, we'll determine what we need to do to strategically move you toward homeownership.\n\nLet me know your score when you're done. I look forward to helping you!`;
@@ -228,17 +224,14 @@ function reply(parsed: unknown, input: Input): Response {
   }
 
   const actions: unknown[] = Array.isArray(result.button_actions) ? result.button_actions : [];
-  const isAssessmentOpener = !result.handoff && isFirstReply(input) &&
-    stage === "opener" && actions.includes("assessment");
-  const rawText = isAssessmentOpener
-    ? stateQuestion(input.first_name)
-    : cleanText(string(result.reply_text, 1_000));
+  const firstReply = isFirstReply(input);
+  const rawText = cleanText(string(result.reply_text, 1_000));
   const text = formatReplyText(rawText);
   const comparableText = rawText.replace(/\s+/g, " ");
   const duplicate = input.last_10_messages.some(
     (turn) => turn.role === "agent" && turn.text.replace(/\s+/g, " ") === comparableText,
   );
-  const buttons = Array.from(new Set(isAssessmentOpener ? [] : actions)).flatMap((action) =>
+  const buttons = Array.from(new Set(firstReply ? [] : actions)).flatMap((action) =>
     typeof action === "string" && Object.hasOwn(BUTTONS, action)
       ? [BUTTONS[action as keyof typeof BUTTONS]]
       : []
@@ -289,15 +282,6 @@ export function createHandler(config: Config) {
       });
     }
 
-    if (isFirstReply(input) && /^how do i qualify[?!.]*$/i.test(input.message_text.trim())) {
-      return reply({
-        next_stage: "opener",
-        extracted_fields: {},
-        handoff: false,
-        button_actions: ["assessment"],
-      }, input);
-    }
-
     try {
       const instructions = await config.playbook();
       const response = await config.fetch("https://api.openai.com/v1/responses", {
@@ -308,7 +292,9 @@ export function createHandler(config: Config) {
         },
         body: JSON.stringify({
           model: config.model,
-          instructions: instructions + "\nFor button_actions, include assessment in the same message when giving the assessment opener. Use plans when inviting the contact to review PREPHUB plans. Use register and prephub only when the reply offers those actions.",
+          instructions: instructions + (isFirstReply(input)
+            ? "\nThis is the first reply. Respond directly to the inbound message and ask Florida or Georgia. Return opener as next_stage and no button actions."
+            : "\nFor button_actions, include assessment in the same message when giving the assessment opener. Use plans when inviting the contact to review PREPHUB plans. Use register and prephub only when the reply offers those actions."),
           input: JSON.stringify({
             first_name: input.first_name,
             message_text: input.message_text,
