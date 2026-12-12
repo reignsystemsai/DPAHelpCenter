@@ -416,8 +416,13 @@ async function dispatch(job:any) {
     return;
   }
   const datedNurtureSlot=check(await db.rpc("prephub_dated_email_reserve_nurture",{p_lead:recipient.id,p_action:job.id}));
-  if(datedNurtureSlot==="replaced"){
-    await finish(job,"canceled","Covered by the dated PREPHUB check-in");
+  if(datedNurtureSlot==="defer_day"){
+    const due=check(await db.rpc("prephub_defer_dot_nurture",{p_at:job.due_at}));
+    const elapsed=Date.parse(due)-Date.parse(job.due_at);
+    const expires=job.expires_at?iso(Date.parse(job.expires_at)+elapsed):null;
+    check(await db.from("prephub_autopilot_jobs").update({
+      status:"pending",due_at:due,expires_at:expires,detail:"Moved one Eastern day for the Dot email",updated_at:iso()
+    }).eq("id",job.id).eq("status","working"));
     return;
   }
   if(datedNurtureSlot!=="allowed"||
