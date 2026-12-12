@@ -83,7 +83,7 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
         const explicitConsentReply = smsContext === "pending" && /^YES$/i.test(message);
         // Consent is evaluated by the database before Dot acknowledges it.
         const decision = explicitConsentReply
-          ? { text: "", fields: {}, opener: false, handoff: false, buttons: [], waitForState: false, toolsUsed: [], requestSms: false }
+          ? { text: "", fields: {}, opener: false, handoff: false, buttons: [], waitForState: false, toolsUsed: [], requestSms: false, stage: thread.conversation_stage ?? "new" }
           : await runDotAgent({
           firstName: typeof input.first_name === "string" ? input.first_name : "", thread, event, message,
         }, { apiKey, model: Deno.env.get("DOT_RESPONSES_MODEL") || "gpt-4.1", playbook, fetch });
@@ -92,7 +92,7 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
         const committed = await rpc("prephub_commit_dot_ig_agent", {
           p_contact: contact, p_revision: thread.revision, p_event: event,
           p_inbound_at: event === "inbound" ? inboundAt : null, p_inbound: event === "inbound" ? message : null,
-          p_reply: decision.text, p_fields: decision.fields, p_opener: decision.opener,
+          p_reply: decision.text, p_fields: { ...decision.fields, __dot_stage: decision.stage }, p_opener: decision.opener,
           p_handoff: decision.handoff, p_start_timer: decision.waitForState,
           p_inbound_key: inboundKey, p_request_sms: decision.requestSms === true,
         });
