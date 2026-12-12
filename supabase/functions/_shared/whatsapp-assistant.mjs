@@ -10,6 +10,11 @@ const riskRules = {
 };
 const unexpectedDetails = /[\d$€£]|https?:|@|\b(?:january|february|march|april|june|july|august|september|october|november|december|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|agree|promise|booked|reserved)\b/iu;
 
+export async function activeWhatsAppNumber() {
+  const [connection] = await rest("wa_connection?select=business_phone&limit=1");
+  return phone(connection?.business_phone);
+}
+
 export const json = (data, status = 200) =>
   Response.json(data, { status, headers: { "cache-control": "private, no-store" } });
 export const uuid = (value) => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
