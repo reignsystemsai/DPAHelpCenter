@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Lifestyle 6 WhatsApp Reader",
+  "version": "1.0.0",
+  "description": "Read visible chats in your selected WhatsApp Web Lists for private Lifestyle 6 drafts.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://fklchtsxahepzfzgcqdp.supabase.co/*"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Lifestyle 6 WhatsApp Reader" },
+  "content_scripts": [
+    { "matches": ["https://web.whatsapp.com/*"], "js": ["read-dom.js","reader.js"], "run_at": "document_idle" }
+  ]
+}

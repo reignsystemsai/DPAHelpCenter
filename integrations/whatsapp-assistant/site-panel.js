@@ -108,24 +108,16 @@
         if (reply.status === "handoff" && reply.phone === person.phone && typeof reply.text === "string") {
           fallback.href = "https://wa.me/" + reply.phone + "?text=" + encodeURIComponent(reply.text);
           fallback.hidden = false;
-          status.textContent = "The API window is closed. Tap Send in WhatsApp.";
+          status.textContent = "Review and tap Send in WhatsApp.";
           window.location.assign(fallback.href);
           return;
         }
-        if (reply.status === "submitted") {
-          activeEdit = null;
-          await load(true);
-          status.textContent = "WhatsApp accepted your message.";
-          return;
-        }
         const messages = {
-          not_ready: "Connect YCloud in Messages before sending through the API.",
-          uncertain: "WhatsApp did not confirm the result. Check the conversation before sending again.",
-          failed: "WhatsApp did not accept this send. Refresh Messages before trying again.",
+          missing_phone: "Add this contact’s WhatsApp number before opening a reply.",
           refresh: "Draft changed. Refresh Messages and try again.",
         };
         status.textContent = messages[reply.status] ?? "This send could not be confirmed.";
-        if (reply.status === "not_ready") send.disabled = false;
+        if (reply.status === "missing_phone") send.disabled = false;
       } catch (error) {
         status.textContent = error.message;
       }
@@ -155,7 +147,19 @@
     redoArea.append(note, control("Redo draft", () => redo(note.value)));
     const reason = draft.flags.length ? draft.why + " · " + draft.flags.join(", ") : draft.why;
     row.append(preview, edit, element("small", reason), actions, redoArea, fallback,
-      element("small", "Send uses WhatsApp when the 24-hour API window is closed."));
+      element("small", "Send opens a prefilled chat in WhatsApp."));
+    if (!person.phone) {
+      const field = element("input");
+      field.type = "tel";
+      field.placeholder = "+1 555 555 0100";
+      field.setAttribute("aria-label", "WhatsApp number for " + person.name);
+      const number = element("div", undefined, "wa-actions");
+      number.append(field, control("Save number for " + person.name, async () => {
+        try { await request({ action: "bind_phone", id: draft.id, phone: field.value }); await load(true); }
+        catch (error) { status.textContent = error.message; }
+      }));
+      row.append(number);
+    }
     return row;
   }
 
@@ -164,8 +168,8 @@
     running = true;
     try {
       const data = await request();
-      status.textContent = data.state?.status === "disconnected" ? "WhatsApp connection dropped." :
-        data.state?.status !== "connected" ? "WhatsApp is awaiting connection." :
+      status.textContent = data.state?.status === "offline" ? "Reader offline." :
+        data.state?.status !== "connected" ? "WhatsApp Web reader is awaiting pairing." :
         data.drafts.length ? "" : "No new WhatsApp drafts.";
       const next = JSON.stringify([data.drafts, data.unknown]);
       if (snapshot !== next || force) {
@@ -177,6 +181,25 @@
     finally { running = false; }
   }
 
+  const pair = panel.querySelector("#whatsapp-reader-pair");
+  pair.addEventListener("click", async () => {
+    pair.disabled = true;
+    try {
+      const value = await request({ action: "reader_pair" });
+      const field = panel.querySelector("#whatsapp-reader-code");
+      field.value = value.code;
+      panel.querySelector("#whatsapp-reader-code-label").hidden = false;
+      field.select();
+      status.textContent = "Paste this code into the Chrome reader within 10 minutes.";
+      setTimeout(() => {
+        if (field.value === value.code) {
+          field.value = "";
+          panel.querySelector("#whatsapp-reader-code-label").hidden = true;
+        }
+      }, 600000);
+    } catch (error) { status.textContent = error.message; }
+    finally { pair.disabled = false; }
+  });
   panel.querySelector("#whatsapp-messages-refresh").addEventListener("click", () => load(true));
   panel.addEventListener("toggle", () => {
     clearInterval(timer);

@@ -18,62 +18,14 @@ export async function activeWhatsAppNumber() {
 export const json = (data, status = 200) =>
   Response.json(data, { status, headers: { "cache-control": "private, no-store" } });
 export const uuid = (value) => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
-const phone = (value) => typeof value === "string" && /^\+?[1-9][0-9]{7,14}$/.test(value) ? value.replace(/^\+/, "") : null;
-
-export async function verifyYCloud(raw, header, secret, now = Date.now()) {
-  if (!secret || !header) return false;
-  const fields = header.split(",").map((part) => part.trim().split("="));
-  const times = fields.filter(([field]) => field === "t");
-  const stamp = times[0]?.[1];
-  if (times.length !== 1 || !/^\d{10}$/.test(stamp ?? "") || Math.abs(now / 1000 - Number(stamp)) > 300) return false;
-  const prefix = encoder.encode(stamp + ".");
-  const bytes = new Uint8Array(prefix.length + raw.length);
-  bytes.set(prefix);
-  bytes.set(raw, prefix.length);
-  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-  for (const [field, signature] of fields) {
-    if (field === "s" && /^[a-f0-9]{64}$/i.test(signature ?? "")) {
-      const digest = new Uint8Array(signature.match(/../g).map((byte) => parseInt(byte, 16)));
-      if (await crypto.subtle.verify("HMAC", key, digest, bytes)) return true;
-    }
-  }
-  return false;
+export const specialLabel = /\bspecial\s*[12]\b/iu;
+export function newReaderKey() {
+  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+    .replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
-
-export function eventItems(event, config) {
-  const at = event.createTime;
-  if (!Number.isFinite(Date.parse(at)) || !config.waba || !phone(config.number)) return [];
-  const account = event.whatsappBusinessAccount ?? event.whatsappBusinessAccountEvent;
-  if (event.type === "whatsapp.business_account.deleted" ||
-      event.type === "whatsapp.business_account.updated" &&
-      (["PARTNER_REMOVED", "ACCOUNT_DELETED"].includes(account?.updateEvent) || account?.banState === "BAN")) {
-    return (account?.id ?? account?.wabaId) === config.waba ? [{ kind: "disconnect", at }] : [];
-  }
-  if (event.type === "whatsapp.smb.app.state.sync") {
-    const info = event.whatsappSmbAppStateSync;
-    if (info?.wabaId !== config.waba || phone(info.phoneNumber) !== phone(config.number)) return [];
-    return (Array.isArray(info.stateSync) ? info.stateSync : []).flatMap(({ contact, action }) =>
-      action === "add" && phone(contact?.phoneNumber) && typeof contact.fullName === "string"
-        ? [{ kind: "contact", phone: phone(contact.phoneNumber), name: contact.fullName, at }]
-        : []);
-  }
-  const incoming = event.type === "whatsapp.inbound_message.received";
-  const outgoing = event.type === "whatsapp.smb.message.echoes";
-  if (!incoming && !outgoing) return [];
-  const message = incoming ? event.whatsappInboundMessage : event.whatsappMessage;
-  if (!message || message.wabaId !== config.waba || message.groupId || message.group_id ||
-      message.group || phone(incoming ? message.to : message.from) !== phone(config.number)) return [];
-  const destination = phone(incoming ? message.from : message.to);
-  const text = message.text?.body;
-  const sentAt = Number.isFinite(Date.parse(message.sendTime)) ? message.sendTime : at;
-  if (!destination || typeof message.wamid !== "string" || !message.wamid.startsWith("wamid.") ||
-      message.wamid.length > 600) return [];
-  if (message.type !== "text" || typeof text !== "string" || !text.trim()) {
-    return incoming && ["audio","image","video","document","sticker","location","contacts","button","interactive","order"]
-      .includes(message.type) ? [{ kind: "activity", phone: destination, at: sentAt }] : [];
-  }
-  return [{ kind: incoming ? "in" : "out", phone: destination, id: message.wamid, text: text.slice(0, 12000),
-    at: sentAt }];
+export async function digest(value) {
+  const hash = await crypto.subtle.digest("SHA-256", encoder.encode(value));
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export async function rest(resource, { method = "GET", body } = {}) {

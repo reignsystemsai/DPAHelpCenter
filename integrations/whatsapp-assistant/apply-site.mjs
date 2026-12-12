@@ -31,6 +31,20 @@ const newRoute = '        if (path === "/api/whatsapp-messages") return await li
 const priorWorker = await readFile(resolve(site, "worker/index.mjs"), "utf8");
 if (priorWorker.includes(priorRoute)) await replace("worker/index.mjs", priorRoute, newRoute);
 else await replace("worker/index.mjs", route, route + "\n" + newRoute);
+const workerPath = resolve(site, "worker/index.mjs");
+const workerSource = await readFile(workerPath, "utf8");
+if (!workerSource.includes('action: "approvals_list"')) {
+  const upstream = workerSource.indexOf("async function dougApprovalsApi(");
+  const finish = workerSource.indexOf("\n}", upstream);
+  if (upstream < 0 || finish < 0) throw Error("Missing Lifestyle 6 approvals proxy");
+  const updated = workerSource.slice(upstream,finish)
+    .replace("env.DOUG_APPROVAL_LIFESTYLE_KEY", "env.WA_LIFESTYLE_BRIDGE_KEY")
+    .replace("lifestyle_list", "approvals_list")
+    .replace("lifestyle_decide", "approvals_decide")
+    .replace("/functions/v1/doug-approval-worker", "/functions/v1/make-draft")
+    .replace('"x-approval-lifestyle-key": env.DOUG_APPROVAL_LIFESTYLE_KEY','"x-wa-lifestyle-key": env.WA_LIFESTYLE_BRIDGE_KEY');
+  await writeFile(workerPath,workerSource.slice(0,upstream)+updated+workerSource.slice(finish));
+}
 const asset = '  ["/doug-approvals.js", "doug-approvals.js", "text/javascript"],';
 await replace("scripts/build-daisy.mjs", asset, asset + '\n  ["/whatsapp-messages.js", "whatsapp-messages.js", "text/javascript"],\n  ["/whatsapp-messages.css", "whatsapp-messages.css", "text/css"],');
 await replace("scripts/build-daisy.mjs", '"task-completion-guard.mjs", "index.mjs"', '"task-completion-guard.mjs", "whatsapp-messages.mjs", "index.mjs"');
