@@ -1,0 +1,138 @@
+const TABLE = "doug_business_alerts";
+const OWNER = "+16892828783";
+const BUSINESS_LINE = "+16892681400";
+const KINDS = new Set(["completed", "blocked", "failed", "approval_needed", "hot_lead", "phil_reply"]);
+const FIELDS = "event_key,kind,source,summary,next_step,sms_status,created_at";
+
+function reply(body: unknown, status = 200) {
+  return Response.json(body, { status, headers: { "cache-control": "private, no-store" } });
+}
+
+function allowed(value: string, secret: string) {
+  if (!secret || value.length !== secret.length) return false;
+  let diff = 0;
+  for (let i = 0; i < value.length; i++) diff |= value.charCodeAt(i) ^ secret.charCodeAt(i);
+  return diff === 0;
+}
+
+function line(input: unknown, max: number) {
+  if (typeof input !== "string") return "";
+  return input.replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+Deno.serve(async (request) => {
+  const read = request.method === "GET";
+  if (!read && request.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+  const secret = Deno.env.get(read ? "BUSINESS_ALERTS_READ_KEY" : "BUSINESS_ALERTS_INGEST_KEY") ?? "";
+  if (!allowed(request.headers.get("x-business-alerts-key") ?? "", secret)) {
+    return reply({ error: "unauthorized" }, 401);
+  }
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return reply({ error: "storage_unavailable" }, 503);
+
+  function database(path: string, init: RequestInit = {}) {
+    return fetch(url + "/rest/v1/" + path, {
+      ...init,
+      headers: {
+        apikey: serviceKey!, authorization: "Bearer " + serviceKey,
+        "content-type": "application/json", ...init.headers,
+      },
+      signal: AbortSignal.timeout(5_000),
+    });
+  }
+
+  try {
+    if (read) {
+      const response = await database(TABLE + "?select=" + FIELDS + "&order=created_at.desc&limit=25");
+      if (!response.ok) return reply({ error: "storage_unavailable" }, 502);
+      return reply({ alerts: await response.json() });
+    }
+
+    const raw = await request.text();
+    if (raw.length > 4_000) return reply({ error: "payload_too_large" }, 413);
+    let input;
+    try { input = JSON.parse(raw); } catch { return reply({ error: "invalid_event" }, 400); }
+    const daily = input?.action === "daily_status";
+    let kind = input?.kind;
+    let event_key = line(input?.event_key, 160);
+    let source = line(input?.source, 60);
+    let summary = line(input?.summary, 240);
+    let next_step = line(input?.next_step, 160);
+    const sendingEnabled = Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true";
+
+    if (daily) {
+      if (!sendingEnabled) return reply({ log: "disabled" });
+      const response = await database("rpc/prephub_doug_daily_status", { method: "POST", body: "{}" });
+      if (!response.ok) return reply({ error: "storage_unavailable" }, 502);
+      const status = await response.json();
+      if (!status) return reply({ log: "outside_daily_window" });
+      kind = "daily_status";
+      event_key = "daily-status:" + status.day;
+      source = "Lifestyle 6";
+      summary = `Daily status: ${status.completed} completed, ${status.blocked} blocked or failed, ${status.decisions} decision requests, ${status.leads} hot leads, ${status.partner} partner replies.`;
+      next_step = "Reply to individual approval texts when needed.";
+    } else if (!KINDS.has(kind) || !/^[a-zA-Z0-9:_-]{1,160}$/.test(event_key) ||
+        event_key.startsWith("daily-status:") || !source || !summary || !next_step) {
+      return reply({ error: "invalid_event" }, 400);
+    }
+
+    const shouldText = kind === "approval_needed" || kind === "daily_status";
+    const inserted = await database(TABLE + "?on_conflict=event_key", {
+      method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=representation" },
+      body: JSON.stringify({ event_key, kind, source, summary, next_step,
+        sms_status: shouldText ? "sending" : "logged" }),
+    });
+    if (!inserted.ok) return reply({ error: "storage_unavailable" }, 502);
+    if (!(await inserted.json()).length) {
+      const existing = await database(TABLE + "?select=sms_status&event_key=eq." + encodeURIComponent(event_key) + "&limit=1");
+      if (!existing.ok) return reply({ error: "delivery_state_unconfirmed" }, 502);
+      const rows = await existing.json();
+      return reply({ log: "duplicate", event_key, sms_status: rows[0]?.sms_status ?? "uncertain" });
+    }
+    if (!shouldText) return reply({ log: "recorded", event_key, sms_status: "logged" }, 201);
+
+    let sms_status = "blocked";
+    let sms_provider_id = null;
+    const optIn = sendingEnabled
+      ? await database("rpc/prephub_audit_owner_sms_allowed", { method: "POST", body: "{}" })
+        .then((response) => response.ok ? response.json() : false).catch(() => false) : false;
+    let account = Deno.env.get("TWILIO_ACCOUNT_SID")?.trim() ?? "";
+    let service = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim() ?? "";
+    const token = Deno.env.get("TWILIO_AUTH_TOKEN")?.trim() ?? "";
+    if (optIn === true && (!account || !service)) {
+      const config = await database("rpc/prephub_sms_config", { method: "POST", body: "{}" })
+        .then((response) => response.ok ? response.json() : null).catch(() => null);
+      account ||= config?.account?.trim() ?? "";
+      service ||= config?.service?.trim() ?? "";
+    }
+    if (optIn === true && /^AC[0-9a-f]{32}$/i.test(account) &&
+        /^MG[0-9a-f]{32}$/i.test(service) && token) {
+      try {
+        const provider = await fetch("https://api.twilio.com/2010-04-01/Accounts/" + account + "/Messages.json", {
+          method: "POST", signal: AbortSignal.timeout(8_000),
+          headers: { authorization: "Basic " + btoa(account + ":" + token) },
+          body: new URLSearchParams({ To: OWNER, From: BUSINESS_LINE, MessagingServiceSid: service,
+            Body: source + ": " + summary + "\n" + next_step + "\nEvent: " + event_key + "\nReply STOP to opt out." }),
+        });
+        const result = await provider.json();
+        const accepted = provider.ok && /^SM[0-9a-f]{32}$/i.test(result.sid ?? "");
+        sms_provider_id = accepted ? result.sid : null;
+        sms_status = accepted
+          ? result.to === OWNER && result.from === BUSINESS_LINE ? "sent" : "uncertain"
+          : provider.ok || provider.status >= 500 ? "uncertain" : "failed";
+      } catch { sms_status = "uncertain"; }
+    }
+
+    const saved = await database(TABLE + "?event_key=eq." + encodeURIComponent(event_key), {
+      method: "PATCH", body: JSON.stringify({ sms_status, sms_provider_id }),
+    });
+    return reply(
+      saved.ok ? { log: "recorded", event_key, sms_status } : { error: "delivery_state_unconfirmed", event_key },
+      saved.ok ? 201 : 502,
+    );
+  } catch {
+    return reply({ error: "alert_unavailable" }, 502);
+  }
+});
