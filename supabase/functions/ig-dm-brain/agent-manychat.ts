@@ -1,4 +1,4 @@
-import { inMessagingWindow, redact, runDotAgent, type Thread } from "./agent.ts";
+import { inMessagingWindow, redact, runDotAgent, type Thread, type PrephubStatus } from "./agent.ts";
 
 const DEFAULT_TEST_CONTACT = "1410084545";
 const CONTACT_ID = /^[0-9]{1,30}$/;
@@ -37,6 +37,8 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
     if (!CONTACT_ID.test(contact) || (Deno.env.get("DOT_IG_ROUTE_MODE") !== "live" && !pilotIds.includes(contact))) {
       return Response.json({ error: "test_contact_required" }, { status: 403 });
     }
+    const readStatus = Deno.env.get("DOT_IG_PREPHUB_STATUS") === "enabled";
+    const isTest = pilotIds.includes(contact);
     const event = input.event ?? "inbound";
     if (event !== "inbound" && event !== "timeout") return Response.json({ error: "invalid_event" }, { status: 400 });
     const message = typeof input.message_text === "string" ? redact(input.message_text.trim()) : "";
@@ -80,19 +82,35 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
           inboundKey ? rpc("prephub_dot_sms_context", { p_contact: contact }) : Promise.resolve("unavailable"),
         ]);
         thread.smsContext = smsContext;
+        let storedMessage = message;
+        if (readStatus && event === "inbound" && !thread.handoff) {
+          thread.prephubStatus = await rpc("get_prephub_status", { p_contact: contact, p_is_test: isTest }) as PrephubStatus | null;
+          const email = !thread.prephubStatus && thread.fields.dot_email_asked
+            ? message.match(/(?:^|\s)([a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+)\b/i)?.[1] : null;
+          if (email) {
+            const token = await rpc("dot_request_prephub_link", { p_contact: contact, p_is_test: isTest, p_email: email });
+            storedMessage = "[email provided]";
+            if (typeof token === "string") {
+              thread.verificationUrl = new URL("/prephub/connect-instagram.html#link=" + encodeURIComponent(token),
+                "https://www.dpahelpcenter.com").href;
+            }
+          }
+        }
         const explicitConsentReply = smsContext === "pending" && /^YES$/i.test(message);
         // Consent is evaluated by the database before Dot acknowledges it.
         const decision = explicitConsentReply
           ? { text: "", fields: {}, opener: false, handoff: false, buttons: [], waitForState: false, toolsUsed: [], requestSms: false, stage: thread.conversation_stage ?? "new" }
           : await runDotAgent({
-          firstName: typeof input.first_name === "string" ? input.first_name : "", thread, event, message,
+          firstName: typeof input.first_name === "string" ? input.first_name : "", thread, event, message: storedMessage,
         }, { apiKey, model: Deno.env.get("DOT_RESPONSES_MODEL") || "gpt-4.1", playbook, fetch });
         if (event === "timeout" && !decision.text && !decision.toolsUsed.length) return instagram([]);
 
         const committed = await rpc("prephub_commit_dot_ig_agent", {
           p_contact: contact, p_revision: thread.revision, p_event: event,
-          p_inbound_at: event === "inbound" ? inboundAt : null, p_inbound: event === "inbound" ? message : null,
-          p_reply: decision.text, p_fields: { ...decision.fields, __dot_stage: decision.stage }, p_opener: decision.opener,
+          p_inbound_at: event === "inbound" ? inboundAt : null, p_inbound: event === "inbound" ? storedMessage : null,
+          p_reply: decision.text, p_fields: { ...decision.fields, __dot_stage: decision.stage,
+            ...(readStatus && event === "inbound" ? { dot_status_test_mode: isTest,
+              dot_status_note: decision.fields.dot_status_note ?? "reply" } : {}) }, p_opener: decision.opener,
           p_handoff: decision.handoff, p_start_timer: decision.waitForState,
           p_inbound_key: inboundKey, p_request_sms: decision.requestSms === true,
         });

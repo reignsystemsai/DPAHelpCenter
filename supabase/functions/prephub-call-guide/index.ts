@@ -60,7 +60,7 @@ Deno.serve(async req=>{
   if(found.error)throw found.error;
   if(found.data.length!==1||phoneDigits(found.data[0].phone)!==phone)return reply({error:'No unique PREPHUB record'},404);
   const person=found.data[0];
-  const [operation,presence,section,account,sms,email,application]=await Promise.all([
+  const [operation,presence,section,account,sms,email,application,dot]=await Promise.all([
    db.from('lead_operations').select('archived_at,deleted_at,purging_at,app_started,department_status').eq('lead_id',person.id).maybeSingle(),
    db.from('prephub_page_presence').select('seen_at').eq('lead_id',person.id).order('seen_at',{ascending:false}).limit(1).maybeSingle(),
    db.from('preparation_tasks').select('task_key').eq('lead_id',person.id).eq('completed',false).order('position').order('task_key').limit(1).maybeSingle(),
@@ -68,13 +68,15 @@ Deno.serve(async req=>{
    db.rpc('prephub_daisy_can_text',{p_lead:person.id,p_phone:'+1'+phone}),
    db.rpc('prephub_audit_allowed_email',{p_lead:person.id}),
    db.from('prephub_applications').select('lead_id').eq('lead_id',person.id).maybeSingle(),
+   db.from('lead_notes').select('body,created_at').eq('lead_id',person.id).is('author_user_id',null)
+     .like('body','Dot Instagram DM · %').order('created_at',{ascending:false}).limit(1).maybeSingle(),
   ]);
   if(operation.error||presence.error||section.error||application.error)throw operation.error||presence.error||section.error||application.error;
   if(operation.data?.archived_at||operation.data?.deleted_at||operation.data?.purging_at)return reply({error:'Inactive PREPHUB record'},404);
   const lastLogin=account?.data?.user?.last_sign_in_at||null;
   const signedIn=!!(lastLogin||person.claimed_at||presence.data?.seen_at);
   return reply({logged_in:signedIn?true:account?.error?null:false,last_login_at:lastLogin,
-   current_score:person.current_readiness_score,sms_allowed:!sms.error&&sms.data===true,email_allowed:!email.error&&email.data===true,
+   current_score:person.current_readiness_score,last_dot_note:dot.error?null:dot.data,sms_allowed:!sms.error&&sms.data===true,email_allowed:!email.error&&email.data===true,
    application_started:operation.data?.app_started===true||!!application.data,
    doug_connected:!!operation.data?.department_status?.prep_fields?.doug_connected_at,next_section:section.data?.task_key||null});
  }
