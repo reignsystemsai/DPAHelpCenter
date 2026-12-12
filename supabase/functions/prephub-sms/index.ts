@@ -254,6 +254,11 @@ Deno.serve(async req=>{
       const type=smsKeyword(input.get("Body"),input.get("OptOutType"));
       const automatic=Boolean(input.get("OptOutType"));
       if(input.get("From")===TEST_PHONE){
+        const approvalReply=(input.get("Body")??"").trim().match(/^(YES|NO)\s+(A[0-9A-F]{8})$/i);
+        if(!automatic&&type==="MESSAGE"&&approvalReply){
+          await rpc("doug_approval_sms_reply",{p_sid:sid,p_code:approvalReply[2].toUpperCase(),p_decision:approvalReply[1].toUpperCase()});
+          return twiml();
+        }
         const reminderReply=await rpc("owner_sms_multi_reply",{p_sid:sid,p_body:input.get("Body")||"",p_kind:type});
         if(!automatic&&type==="MESSAGE"&&reminderReply?.handled)
           return twiml(reminderReply.ambiguous?"Several reminders are open. Reply YES followed by the number shown in the reminder text.":"");
