@@ -4,7 +4,10 @@ The launcher stores owner tasks privately and serves one active lease per worker
 
 ## Site and providers
 
-Use the signed-in Manager owner's session to call `doug_worker_ticket_submit` and `doug_worker_ticket_list`. Reuse a source event ID if a submission's response is lost. Supply one of the existing worker lanes or let Gate receive it. The intake call returns the canonical ticket ID.
+Manager can call `doug_worker_ticket_submit` and `doug_worker_ticket_list` with its signed-in owner session. The existing Lifestyle Site uses a separate owner session. Its server validates the signed HttpOnly owner cookie and the approved Site origin before proxying owner requests to this worker function. Keep `DOUG_WORKER_LAUNCHER_LIFESTYLE_KEY` distinct from worker and approvals keys, and attach it as `x-worker-launcher-lifestyle-key` on server-to-server requests only.
+
+- `{"action":"submit","event_id":"…","request":"…","lane":"gate"}` returns the canonical ticket ID. Reuse the event ID if the submission response is lost. Gate is the default if no lane is supplied.
+- `{"action":"list"}` returns the private status view.
 
 SMS and voice adapters supply a stable provider event ID to `doug_worker_ticket_verified_intake` after validating both the event and the owner. This RPC accepts service-role callers only. The existing signed Twilio receiver should recognize an explicit owner task command before its regular inbound handling. Native voice is gated on #320.
 
@@ -17,6 +20,6 @@ An existing authenticated worker runner sends POST requests to `doug-worker-laun
 - For completion, record concrete verification evidence in `evidence`. Use the same `event_key` across retry attempts, and on resumption bind the approved action to `approval_event_key`. Check the action's existing platform and publication requirements before execution.
 - An approval report creates one routine #319 request with the worker's action-specific text (at most 115 characters). The launcher consumes the YES continuation transactionally when resuming its ticket. NO and expiry stop the ticket. Completion and blockers are logged in Business Alerts without sending SMS.
 
-The queue does not execute prompt text, publish code, spin up a coding agent, or send messages. The approved worker runtime must supply execution and verification. An integration should restrict each worker to authorized business operations and preserve platform approvals.
+The launcher stores task text for the approved worker runtime, which supplies execution and verification. An integration should restrict each worker to authorized business operations and preserve platform approvals.
 
 Before activation, confirm #317/#319 and scoped pilot availability. In staging, connect the actual worker runner and owner bridge, then verify owner intake, provider rejection and replay, a real automatic claim through verified completion, an abandoned lease recovery, decision handling, and a blocker in Business Alerts. Activate only the validated environment by setting `private.doug_worker_launcher_settings.enabled` to true for the singleton row.
