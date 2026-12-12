@@ -163,7 +163,7 @@ type ScoreReply = {
 async function writeScoreReply(config: Config, details: ScoreReply): Promise<string> {
   const invite = details.mode === "gap";
   const session = invite ? nextLiveDate(new Date()) : null;
-  const prompt = config.playbook + "\n\nThis is a readiness-only turn. The opening paragraph must literally include Congratulations or Congrats, then an exclamation mark and an emoji. Keep the score out of the opening and put a blank line after it. Use one idea per short paragraph separated by a blank line. Use only the provided score and gaps. For lookup, ask for the assessment email or offer PREPHUB sign-in to name the missing areas. For application, point them to the secure application and ask the supplied question. For remaining, direct them to sign in and name the missing areas. For gap, put only the verified score and names of remaining areas in progress. Put the portal instruction in next_action. Put PREPHUB Live timing and its benefits in invite. Encourage them to finish their step and attend. Keep each section distinct. Use the supplied session date exactly, including its abbreviated month. The closing should mention the check-back when documents are requested and looking forward to seeing them live, then write a separate final sentence beginning with Tap Save my live spot. A document upload instruction must say to upload inside PREPHUB in the same sentence. Never ask them to send documents here. Never include private details, dollar amounts, or credit scores. Use the approved invitation voice: bring your questions, get guidance, and stay accountable to your homeownership goals.";
+  const prompt = config.playbook + "\n\nThis is a readiness-only turn. The opening paragraph must literally include Congratulations or Congrats, then an exclamation mark and an emoji. Keep the score out of the opening and put a blank line after it. Use one idea per short paragraph separated by a blank line. Use only the provided score and gaps. For lookup, offer both assessment email and PREPHUB sign-in to name the missing areas. Do not assume an email was already provided. For application, point them to the secure application and ask the supplied question. For remaining, direct them to sign in and name the missing areas. For gap, write the supplied percentage explicitly as a number with a % sign in progress, and name the remaining areas. Put the portal instruction in next_action. In invite, explicitly write the supplied date and 7 PM ET. Add the benefits of attending. Encourage them to finish their step and attend. Keep each section distinct. Use the supplied session date exactly, including its abbreviated month. The closing should mention the check-back when documents are requested and looking forward to seeing them live, then write a separate final sentence beginning with Tap Save my live spot. A document upload instruction must say to upload inside PREPHUB in the same sentence. Never ask them to send documents here. Never include private details, dollar amounts, or credit scores. Use the approved invitation voice: bring your questions, get guidance, and stay accountable to your homeownership goals.";
   const sections = invite ? ["opening", "progress", "next_action", "invite", "closing"] : ["opening", "next_action"];
   const format = {
     type: "json_schema", name: "dot_readiness_reply", strict: true,
@@ -177,7 +177,7 @@ async function writeScoreReply(config: Config, details: ScoreReply): Promise<str
       body: JSON.stringify({
         model: config.model, store: false, max_output_tokens: 380,
         instructions: prompt + (attempt ? "\nReview the opener, supplied facts, portal-only upload, and final action before answering." : ""),
-        input: JSON.stringify({ ...details, live_session: session }),
+        input: JSON.stringify({ ...details, live_session: session ? session + " at 7 PM ET" : null }),
         text: { format },
       }),
       signal: AbortSignal.timeout(7200),
@@ -192,7 +192,7 @@ async function writeScoreReply(config: Config, details: ScoreReply): Promise<str
     const opening = paragraphs[0] ?? "";
     const text = paragraphs.join("\n\n");
     if (!/\b(?:congratulations|congrats)\b/i.test(opening) || !/!.*\p{Extended_Pictographic}/u.test(opening) ||
-        text.length > 850 || !nextStep(text) ||
+        text.length > 850 || !(details.mode === "lookup" ? /\bemail\b/i.test(text) && /\b(?:log|sign) in to PREPHUB\b/i.test(text) : nextStep(text)) ||
         /[$€£]|\b(?:fico|ssn|social security|bank account|pay stubs?|bank statements?|credit reports?)\b/i.test(text) ||
         /\b(?:show|see|explore)\b[^.!?\n]*\bplan that fits\b/i.test(text)) continue;
     const scores = [...text.matchAll(/\b(\d+)\s*(?:%|percent)/gi)].map((match) => Number(match[1]));
