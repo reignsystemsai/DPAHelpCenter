@@ -1,5 +1,6 @@
 import {renderDpaEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
+import { prepareInstagramOperatorDraft } from "../_shared/ig-operator-follow-up.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 
@@ -12,6 +13,7 @@ const headers = {
 
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
 const clean = (value: unknown, max = 500) => String(value ?? "").trim().slice(0, max);
+const pilotInstagramContacts = ["391446899", "1410084545"];
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[character]!);
@@ -32,11 +34,51 @@ Deno.serve(async (request) => {
   const { data: authData, error: authError } = await supabase.auth.getUser(token);
   if (authError || !authData.user) return response({ error: "Invalid session" }, 401);
 
-  const { data: member } = await supabase.from("manager_members").select("user_id,active").eq("user_id", authData.user.id).eq("active", true).maybeSingle();
+  const { data: member } = await supabase.from("manager_members").select("user_id,active,role").eq("user_id", authData.user.id).eq("active", true).maybeSingle();
   if (!member) return response({ error: "Manager access required" }, 403);
 
   const body = await request.json().catch(() => ({}));
   const action = clean(body.action, 80);
+  if (action === "prepare_ig_followup") {
+    if (member.role !== "owner") return response({ error: "Owner access required" }, 403);
+
+    const leadId = clean(body.lead_id, 80);
+    if (!/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(leadId)) {
+      return response({ error: "A valid lead ID is required" }, 400);
+    }
+    const [conversations, operation] = await Promise.all([
+      supabase.from("ig_dm_conversations").select("id,contact_id,handoff")
+        .eq("lead_id", leadId).eq("is_test", true).eq("match_status", "linked")
+        .in("contact_id", pilotInstagramContacts).limit(2),
+      supabase.from("lead_operations").select("archived_at,deleted_at,purging_at")
+        .eq("lead_id", leadId).maybeSingle(),
+    ]);
+    if (conversations.error || operation.error) {
+      return response({ error: "Instagram eligibility could not be verified" }, 503);
+    }
+    if (conversations.data.length !== 1 || operation.data?.archived_at ||
+      operation.data?.deleted_at || operation.data?.purging_at) {
+      return response({ error: "No unique active Instagram pilot conversation is linked" }, 409);
+    }
+    const [conversation] = conversations.data;
+    const inbound = await supabase.from("ig_dm_messages").select("event_id,occurred_at")
+      .eq("conversation_id", conversation.id).eq("direction", "inbound")
+      .order("occurred_at", { ascending: false }).order("id", { ascending: false })
+      .limit(1).maybeSingle();
+    if (inbound.error) return response({ error: "Instagram delivery history is unavailable" }, 503);
+
+    const draft = prepareInstagramOperatorDraft({
+      contactId: conversation.contact_id,
+      lastInboundId: inbound.data?.event_id,
+      lastInboundAt: inbound.data?.occurred_at,
+      automationPaused: conversation.handoff && body.automation_paused === true,
+      optedOut: body.outreach_permitted === true ? false : undefined,
+      purpose: body.purpose,
+      unresolvedSupportRequest: body.unresolved_support_request === true,
+      draftText: typeof body.draft_text === "string" ? body.draft_text.trim().slice(0, 2000) : "",
+    });
+    return response(draft, draft.ok ? 200 : 409);
+  }
   if (action !== "send_buyer_email") return response({ error: "Unsupported action" }, 400);
 
   const leadId = clean(body.lead_id, 80);
