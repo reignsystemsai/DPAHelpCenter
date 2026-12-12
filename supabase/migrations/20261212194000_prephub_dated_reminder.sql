@@ -44,25 +44,24 @@ returns table(job_id uuid, lead_id uuid, email text, first_name text, follow_up_
   interest_token text, script jsonb, contact_id text)
 language sql stable set search_path='' as $$
   select distinct on (lower(trim(l.email))) j.id,j.lead_id,lower(trim(l.email)),l.first_name,
-    t.fields->>'follow_up_subject',j.interest_token,s.content,t.contact_id
+    j.evidence->>'subject',j.interest_token,s.content,x.contact_id::text
   from public.prephub_followup_jobs j
   join private.dot_prephub_links x on x.lead_id=j.lead_id and x.contact_id::text=j.evidence->>'contact_id'
-  join public.prephub_dot_ig_agent_thread t on t.contact_id=x.contact_id
+  left join public.prephub_dot_ig_agent_thread t on t.contact_id=x.contact_id
   join public.prephub_outreach_scripts s on s.id=j.script_id
   join public.prephub_autopilot_snapshot l on l.id=j.lead_id
   where j.step_key like 'dot-follow-up:%'
     and j.status='pending' and j.channel='email'
     and j.due_at>=((p_date+time '00:00') at time zone 'America/New_York')
     and j.due_at<(((p_date+1)+time '00:00') at time zone 'America/New_York')
-    and t.fields->>'follow_up_date'=p_date::text
-    and j.evidence->>'subject'=t.fields->>'follow_up_subject'
-    and t.fields->>'follow_up_subject' ~* '(^|[^a-z])(tax|taxes|credit|job|work|employment|income|debt)([^a-z]|$)'
-    and lower(trim(t.fields->>'follow_up_subject')) not in ('','prephub')
+    and (nullif(t.fields->>'follow_up_date','') is null
+      or (t.fields->>'follow_up_date'=p_date::text and j.evidence->>'subject'=t.fields->>'follow_up_subject'))
+    and j.evidence->>'subject' ~* '(^|[^a-z])(tax|taxes|credit|job|work|employment|income|debt)([^a-z]|$)'
     and s.script_key='prep_reminder' and s.content->>'style'='dpa_email_brand'
     and encode(sha256(convert_to(s.content::text,'UTF8')),'hex')=
       (select reviewed_content_digest from private.prephub_dated_email_release where id)
     and public.prephub_audit_allowed_email(j.lead_id)
-  order by lower(trim(l.email)), j.created_at, j.id
+  order by lower(trim(l.email)), j.created_at desc, j.id
 $$;
 
 create function private.prephub_dated_email_prior(p_email text,p_at timestamptz)
