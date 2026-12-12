@@ -1,3 +1,4 @@
+import {verifyDotAttribution} from "../_shared/dot-attribution.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { MONTHLY_PHOTO, MONTHLY_SITE, readMonthlyInvite } from "../_shared/prephub-monthly-live.ts";
 import { signedOptOut } from "../_shared/webinar-email.ts";
@@ -43,6 +44,17 @@ async function publicRegistration(req:Request,body:any) {
   }));
   if(registration.error==="registration_limit")return send({error:"Too many registrations. Please try again later."},429);
   if(registration.error)return send({error:"That registration could not be saved."},400);
+  if (!registration.duplicate) {
+    const dotAttribution=await verifyDotAttribution({
+      token:body.dot_attribution,purpose:"registration",secret:Deno.env.get("DOT_IG_ATTRIBUTION_SECRET")
+    });
+    if(dotAttribution) {
+      const result=await db.rpc("dot_record_contact_event",{
+        p_contact:dotAttribution.contact,p_kind:"registration",p_source:registration.id,
+      });
+      if(result.error)console.warn("Dot registration attribution could not be recorded");
+    }
+  }
   const calendar=liveCalendar(event).calendar;
   const resend=Deno.env.get("RESEND_API_KEY");
   const suppressed=check(await db.from("prephub_email_suppressions").select("email").eq("email",email).maybeSingle());
