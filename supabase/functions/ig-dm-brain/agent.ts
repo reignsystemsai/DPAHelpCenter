@@ -173,6 +173,9 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
     opener_already_sent: input.thread.opener_sent,
     clarify_standalone_state: clarifyState,
   };
+  const instructions = clarifyState
+    ? config.playbook + "\n\nFor this turn, they only typed a place name. Acknowledge exactly what they typed and ask how you can help or what they mean. Do not mention homebuying, assistance, an amount, a score, or an assessment. Do not say or imply you know where they live or want to buy."
+    : config.playbook;
   const transcript: unknown[] = [{ role: "user", content: JSON.stringify(context) }];
   const deadline = now + 18_000;
   for (let round = 0; round < 5; round++) {
@@ -182,7 +185,7 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
       method: "POST",
       headers: { authorization: `Bearer ${config.apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({
-        model: config.model, instructions: config.playbook, input: transcript,
+        model: config.model, instructions, input: transcript,
         ...(clarifyState ? {} : { tools, parallel_tool_calls: false }),
         store: false, text: { format: resultSchema },
         max_output_tokens: 700,
@@ -197,7 +200,15 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
       const item = data.output.flatMap((x) => x.content ?? []).find((x) => x.type === "output_text");
       if (!item?.text) throw new Error("dot_empty");
       const reply = JSON.parse(item.text);
-      decision.text = safeModelText(reply.text);
+      const text = safeModelText(reply.text);
+      if (clarifyState && (!text.includes("?") || /\b(?:assessment|score|buy(?:ing)?|homebuying|assistance|qualify|\d+|you(?:’re|'re| are) in|you live)\b/i.test(text))) {
+        transcript.push(...data.output, {
+          role: "user",
+          content: "Rewrite your last reply as a neutral acknowledgement of the word they typed and one open-ended question.",
+        });
+        continue;
+      }
+      decision.text = text;
       decision.waitForState = input.event === "inbound" && !input.thread.opener_sent &&
         !decision.handoff && Boolean(decision.text) && reply.wait_for_state === true;
       return decision;
