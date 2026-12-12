@@ -122,10 +122,10 @@ const statedScore = new RegExp(
     scoreValue + "(?![\\w/]|[.,]\\d|\\s*(?:dollars?|bucks?|points? of)\\b)", "i",
 );
 const gapPlans = [
-  { name: "Credit", terms: /\b(?:credit(?: score| history)?)\b/i, button: { type: "url", caption: "View credit plans", url: "https://www.dpahelpcenter.com/credit/#cp-plan-options" } },
-  { name: "Income & debts", terms: /\b(?:income|debts?|dti)\b/i, button: { type: "url", caption: "Income & debt plan", url: "https://www.dpahelpcenter.com/dti/" } },
-  { name: "Work history", terms: /\b(?:work(?: history)?|employment(?: history)?|job history)\b/i, button: { type: "url", caption: "Work history plan", url: "https://www.dpahelpcenter.com/employment/" } },
-  { name: "Taxes", terms: /\b(?:tax(?:es| returns?| history)?|filing history)\b/i, button: { type: "url", caption: "Tax plan", url: "https://www.dpahelpcenter.com/taxes/" } },
+  { name: "Credit", terms: /\b(?:credit(?: score| history)?)\b/i },
+  { name: "Income & debts", terms: /\b(?:income|debts?|dti)\b/i },
+  { name: "Work history", terms: /\b(?:work(?: history)?|employment(?: history)?|job history)\b/i },
+  { name: "Taxes", terms: /\b(?:tax(?:es| returns?| history)?|filing history)\b/i },
 ] as const;
 
 export function reportedScore(message: string): number | undefined {
@@ -134,79 +134,132 @@ export function reportedScore(message: string): number | undefined {
   return readinessValues[value.toLowerCase().replaceAll("-", " ")] ?? Number(value);
 }
 
-function sharedStatusReply(input: Input, decision: Decision, reported?: number): Decision | null {
+function nextLiveDate(now: Date): string {
+  const eastern = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", year: "numeric", month: "numeric", day: "numeric",
+    hour: "numeric", hourCycle: "h23",
+  }).formatToParts(now);
+  const part = (type: string) => Number(eastern.find((value) => value.type === type)?.value);
+  const lastTuesday = (month: number) => {
+    const last = new Date(Date.UTC(part("year"), month, 0));
+    last.setUTCDate(last.getUTCDate() - (last.getUTCDay() + 5) % 7);
+    return last;
+  };
+  let date = lastTuesday(part("month"));
+  if (date.getUTCDate() < part("day") || (date.getUTCDate() === part("day") && part("hour") >= 19)) {
+    date = lastTuesday(part("month") + 1);
+  }
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(date);
+}
+
+type ScoreReply = {
+  mode: "lookup" | "application" | "gap" | "remaining";
+  score: number | null;
+  verified: boolean;
+  gaps: string[];
+  nextAction: string;
+};
+
+async function writeScoreReply(config: Config, details: ScoreReply): Promise<string> {
+  const invite = details.mode === "gap";
+  const session = invite ? nextLiveDate(new Date()) : null;
+  const prompt = config.playbook + "\n\nThis is a readiness-only turn. The opening paragraph must literally include Congratulations or Congrats, then an exclamation mark and an emoji. Keep the score out of the opening and put a blank line after it. Use one idea per short paragraph separated by a blank line. Use only the provided score and gaps. For lookup, ask for the assessment email or offer PREPHUB sign-in to name the missing areas. For application, point them to the secure application and ask the supplied question. For remaining, direct them to sign in and name the missing areas. For gap, put only the verified score and names of remaining areas in progress. Put the portal instruction in next_action. Put PREPHUB Live timing and its benefits in invite. Encourage them to finish their step and attend. Keep each section distinct. Use the supplied session date exactly, including its abbreviated month. The closing should mention the check-back when documents are requested and looking forward to seeing them live, then write a separate final sentence beginning with Tap Save my live spot. A document upload instruction must say to upload inside PREPHUB in the same sentence. Never ask them to send documents here. Never include private details, dollar amounts, or credit scores. Use the approved invitation voice: bring your questions, get guidance, and stay accountable to your homeownership goals.";
+  const sections = invite ? ["opening", "progress", "next_action", "invite", "closing"] : ["opening", "next_action"];
+  const format = {
+    type: "json_schema", name: "dot_readiness_reply", strict: true,
+    schema: { type: "object", additionalProperties: false, required: sections,
+      properties: Object.fromEntries(sections.map((section) => [section, { type: "string" }])) },
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await config.fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { authorization: "Bearer " + config.apiKey, "content-type": "application/json" },
+      body: JSON.stringify({
+        model: config.model, store: false, max_output_tokens: 380,
+        instructions: prompt + (attempt ? "\nReview the opener, supplied facts, portal-only upload, and final action before answering." : ""),
+        input: JSON.stringify({ ...details, live_session: session }),
+        text: { format },
+      }),
+      signal: AbortSignal.timeout(7200),
+    }).catch(() => null);
+    if (!response?.ok) continue;
+    const data = await response.json() as { status?: string; output?: ModelItem[] };
+    const item = data.output?.flatMap((output) => output.content ?? []).find((output) => output.type === "output_text");
+    if (data.status !== "completed" || !item?.text) continue;
+    const reply = JSON.parse(item.text) as Record<string, unknown>;
+    const paragraphs = sections.map((section) => boundedText(reply[section], 420).replace(/\s*\r?\n\s*/g, " "));
+    if (paragraphs.some((paragraph) => !paragraph)) continue;
+    const opening = paragraphs[0] ?? "";
+    const text = paragraphs.join("\n\n");
+    if (!/\b(?:congratulations|congrats)\b/i.test(opening) || !/!.*\p{Extended_Pictographic}/u.test(opening) ||
+        text.length > 850 || !nextStep(text) ||
+        /[$€£]|\b(?:fico|ssn|social security|bank account|pay stubs?|bank statements?|credit reports?)\b/i.test(text) ||
+        /\b(?:show|see|explore)\b[^.!?\n]*\bplan that fits\b/i.test(text)) continue;
+    const scores = [...text.matchAll(/\b(\d+)\s*(?:%|percent)/gi)].map((match) => Number(match[1]));
+    if (scores.some((score) => score !== details.score) || (details.verified && details.score !== null && !scores.length)) continue;
+    const documentInstructions = paragraphs.filter((paragraph) => /\b(?:upload|send|share|give|provide|reply with)\b[^.!?\n]*\b(?:tax returns?|documents?)\b/i.test(paragraph) && !/\bcheck back\b/i.test(paragraph));
+    if (documentInstructions.some((paragraph) => /\b(?:send|share|give|provide|reply with|here|in (?:this )?chat|(?:by|via) DM)\b/i.test(paragraph) ||
+        (/\bupload\b[^.!?\n]*\b(?:tax returns?|documents?)\b/i.test(paragraph) &&
+        !/\bupload\b[^.!?\n]*\b(?:in|inside|to|through) PREPHUB\b/i.test(paragraph)))) continue;
+    if (invite && (!text.toLowerCase().replaceAll(".", "").includes(session!.toLowerCase()) || !/\b7(?::00)?\s*p\.?m\.?\s*ET\b/i.test(text) ||
+        !/\bPREPHUB Live\b/i.test(text) || !/\bsave my live spot\b/i.test(text))) continue;
+    if (details.gaps.includes("Taxes") && (!/\b(?:(?:2|two) most recent|last (?:2|two)) tax returns\b/i.test(text) ||
+        !documentInstructions.length || !/\bcheck (?:back|in)\b/i.test(text))) continue;
+    return text;
+  }
+  throw new Error("dot_readiness_reply_unavailable");
+}
+
+async function sharedStatusReply(input: Input, decision: Decision, config: Config, reported?: number): Promise<Decision | null> {
   const status = input.thread.prephubStatus;
   if (status === undefined) return null;
   if (!status) {
     if (input.thread.fields.dot_email_asked) return null;
     if (reported !== undefined) Object.assign(decision.fields, { readiness_score: reported, score: reported });
     decision.fields.dot_email_asked = true;
-    return { ...decision, text: "You can log in to PREPHUB and tell me the areas, or give me the email you used and I’ll look it up for you.",
-      buttons: [prephubLogin],
-      stage: inferredStage(input, decision) };
+    const text = await writeScoreReply(config, { mode: "lookup", score: reported ?? null, verified: false,
+      gaps: [], nextAction: "Offer PREPHUB sign-in to name their gaps, or ask for the assessment email." });
+    return { ...decision, text, buttons: [prephubLogin], stage: inferredStage(input, decision) };
   }
 
-  const score = status.readiness_score;
-  const saved = { ...input.thread.fields, ...decision.fields };
   decision.fields.dot_status_note = "readiness";
-  if (score === 100) {
-    const question = !saved.timeline ? "When are you hoping to buy?"
-      : !saved.state ? "Are you planning to buy in Florida or Georgia?"
-      : "What city or area are you looking in?";
-    return { ...decision, text: "PREPHUB shows 100% readiness. You can start your secure application. " + question,
-      buttons: [application], stage: "score_100" };
-  }
-
   const keys = ["credit", "income", "employment", "taxes"] as const;
-  const missing = keys.flatMap((key, index) => status.areas[key] === "missing" ? [gapPlans[index].name] : []);
-  const lastReply = input.thread.history.findLast((turn) => turn.role === "assistant")?.content ?? "";
-  if (/^(?:yes|sure|please|show me)[.! ]*$/i.test(input.message ?? "") &&
-      /want me to (?:point you to the plan you requested|show you the plan that fits)\?/i.test(lastReply)) {
-    const plans = keys.flatMap((key, index) => status.areas[key] === "missing" ? [gapPlans[index].button] : []);
-    const buttons = status.plan_requested ? [gapPlans[0].button]
-      : plans.length && plans.length <= 3 ? plans : [prephubLogin];
-    return { ...decision, text: "Open PREPHUB to review your plan options. Which step would you like help with?",
-      buttons, stage: "gap_named" };
-  }
-  const knownAreas = keys.every((key) => status.areas[key] === "done" || status.areas[key] === "missing");
-  const displayScore = score === null ? "" : ` at ${score}%`;
-  const progress = knownAreas && missing.length && (score === null || missing.length * 25 === 100 - score)
-    ? `PREPHUB shows ${score === null ? "you have" : score + "% readiness, with"} ${new Intl.ListFormat("en").format(missing).toLowerCase()} left to work on.`
-    : score === null ? "I found your PREPHUB record." : `PREPHUB shows your readiness${displayScore}.`;
-  const planQuestion = status.plan_requested
-    ? "Want me to point you to the plan you requested?"
-    : "Want me to show you the plan that fits?";
-  return { ...decision, text: progress + " Log in to PREPHUB to see your steps. " + planQuestion,
-    buttons: [prephubLogin], stage: knownAreas && missing.length ? "gap_named" : "score_shared" };
+  const gaps = keys.flatMap((key, index) => status.areas[key] === "missing" ? [gapPlans[index].name] : []);
+  return scoreStep(input, decision, config, status.readiness_score ?? undefined, gaps, true);
 }
 
-function scoreStep(input: Input, decision: Decision, score: number | undefined, gaps: readonly string[]): Decision {
+const gapActions: Record<string, string> = {
+  Credit: "Choose a credit plan inside PREPHUB.",
+  "Income & debts": "Update the income and debts section inside PREPHUB.",
+  "Work history": "Update your work history inside PREPHUB.",
+  Taxes: "Take care of your tax situation and upload your two most recent tax returns in PREPHUB when you have them.",
+};
+
+async function scoreStep(
+  input: Input, decision: Decision, config: Config, score: number | undefined, gaps: readonly string[], verified = false,
+): Promise<Decision> {
   const saved = { ...input.thread.fields, ...decision.fields };
   if (score !== undefined) Object.assign(decision.fields, { readiness_score: score, score });
-  const currentScore = score ?? saved.readiness_score ?? saved.score;
+  const currentScore = score ?? (verified ? null : saved.readiness_score ?? saved.score ?? null);
   if (currentScore === 100) {
     const question = !saved.timeline ? "When are you hoping to buy?"
       : !saved.state ? "Are you planning to buy in Florida or Georgia?"
       : "What city or area are you looking in?";
-    return { ...decision, text: "You’re at 100% readiness. You can start your secure application. " + question,
-      buttons: [application], stage: "score_100" };
+    const text = await writeScoreReply(config, { mode: "application", score: 100, verified, gaps: [], nextAction: question });
+    return { ...decision, text, buttons: [application], stage: "score_100" };
   }
 
-  const plans = gapPlans.filter((plan) => gaps.some((gap) => plan.terms.test(gap)));
-  if (plans.length) {
-    const names = plans.map((plan) => plan.name);
-    const labels = new Intl.ListFormat("en").format(names);
+  const names = gapPlans.filter((plan) => gaps.some((gap) => plan.terms.test(gap))).map((plan) => plan.name);
+  if (names.length) {
     Object.assign(decision.fields, { prep_gaps: names, gaps: names });
-    return { ...decision, text: "Open your PREPHUB plan for " + labels + ". Which step would you like help with?",
-      buttons: plans.length <= 3 ? plans.map((plan) => plan.button) : [prephubLogin],
-      stage: inferredStage(input, decision) };
+    const text = await writeScoreReply(config, { mode: "gap", score: currentScore, verified, gaps: names,
+      nextAction: names.map((name) => gapActions[name]).join(" ") });
+    return { ...decision, text, buttons: live, toolsUsed: [...decision.toolsUsed, "send_live_invite"], stage: "live_invited" };
   }
 
-  const remaining = (100 - currentScore!) / 25;
-  const noun = remaining === 1 ? "area" : "areas";
-  return { ...decision, text: "At " + currentScore + "% you have " + remaining + " " + noun +
-    " left. Log in to PREPHUB to see what’s left. Is it credit, income & debts, work history, or taxes?",
-    buttons: [prephubLogin], stage: inferredStage(input, decision) };
+  const text = await writeScoreReply(config, { mode: "remaining", score: currentScore, verified, gaps: [],
+    nextAction: "Log in to PREPHUB and tell me which areas are left." });
+  return { ...decision, text, buttons: [prephubLogin], stage: inferredStage(input, decision) };
 }
 
 const helpFunnelPattern = /\b(?:qualif\w*|down payment|buy(?:ing)?|assistance|homebuy\w*|house|mortgage)\b/i;
@@ -365,11 +418,13 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
     if (score !== undefined || (input.thread.prephubStatus && (input.thread.prephubLookupAttempted || respondingToPlanOffer ||
         /\b(?:prephub|readiness|assessment|status|progress|score|linked|connected|verified)\b/i.test(message) &&
         !/\b(?:start|take|begin) (?:the |an |my )?assessment\b/i.test(message)))) {
-      const statusReply = sharedStatusReply(input, decision, score);
+      const statusReply = await sharedStatusReply(input, decision, config, score);
       if (statusReply) return statusReply;
       if (score !== undefined && input.thread.prephubStatus === null) {
         Object.assign(decision.fields, { readiness_score: score, score });
-        return { ...decision, text: "Log in to PREPHUB and tell me which areas are left, or send the email you used on the assessment.",
+        const text = await writeScoreReply(config, { mode: "lookup", score, verified: false, gaps: [],
+          nextAction: "Offer PREPHUB sign-in to name their gaps, or ask for the assessment email." });
+        return { ...decision, text,
           buttons: [prephubLogin], stage: inferredStage(input, decision) };
       }
     }
@@ -383,7 +438,7 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
         (answersGapQuestion || declaresGaps))) {
       const existing = input.thread.fields.prep_gaps ?? input.thread.fields.gaps ?? [];
       const gaps = namedGaps.length && (answersGapQuestion || declaresGaps) ? namedGaps : existing;
-      return scoreStep(input, decision, score, gaps);
+      return scoreStep(input, decision, config, score, gaps);
     }
   }
 
@@ -412,15 +467,15 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
   let repaired = false;
   let repairFallback = "";
   let repairStage: Stage | undefined;
-  const finish = (text: string, modelStage?: Stage) => {
+  const finish = async (text: string, modelStage?: Stage) => {
     if (input.event === "inbound" && !decision.handoff && !decision.opener && !decision.requestSms &&
         (decision.fields.score !== undefined || (decision.fields.gaps?.length &&
           (input.thread.fields.readiness_score ?? input.thread.fields.score ?? 100) < 100))) {
       if (decision.fields.score !== undefined) {
-        const statusReply = sharedStatusReply(input, decision, decision.fields.score);
+        const statusReply = await sharedStatusReply(input, decision, config, decision.fields.score);
         if (statusReply) return statusReply;
       }
-      return scoreStep(input, decision, decision.fields.score, decision.fields.gaps ??
+      return scoreStep(input, decision, config, decision.fields.score, decision.fields.gaps ??
         input.thread.fields.prep_gaps ?? input.thread.fields.gaps ?? []);
     }
     decision.text = protectDmReply(text);
@@ -541,41 +596,5 @@ async function decideDotReply(input: Input, config: Config): Promise<Decision> {
   throw new Error("dot_tool_limit");
 }
 
-const encouragementStart = /^(?:excellent|congratulations|congrats|nice work|great (?:job|work|start)|well done|way to go|good (?:work|job|start)|you did it|that[’']s (?:great|a great start)|thanks for (?:sharing|finishing))/i;
+export const runDotAgent = decideDotReply;
 
-async function writeEncouragement(config: Config): Promise<string> {
-  const fallback = "Nice work finishing the assessment!";
-  try {
-    const response = await config.fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { authorization: 'Bearer ' + config.apiKey, "content-type": "application/json" },
-      body: JSON.stringify({
-        model: config.model, store: false, max_output_tokens: 60,
-        instructions: "Write one short, warm opening sentence congratulating someone for completing a homebuyer readiness assessment. Start with encouragement, for example Nice work, Great job, or Congratulations. No numbers, qualification claims, questions, or next steps.",
-        input: "Congratulate the person on completing the assessment.",
-      }),
-      signal: AbortSignal.timeout(2400),
-    });
-    if (!response.ok) return fallback;
-    const data = await response.json() as { output?: ModelItem[] };
-    const text = data.output?.flatMap((item) => item.content ?? []).find((item) => item.type === "output_text")?.text?.trim();
-    return text && text.length <= 80 && encouragementStart.test(text) &&
-      !/[\d?$€£]|[.!][^.!]*[.!]|\b(?:approved|qualify|guarantee|buy|apply|homeowner|loan)\b/i.test(text)
-      ? text + (/[.!]$/.test(text) ? "" : "!") : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export async function runDotAgent(input: Input, config: Config): Promise<Decision> {
-  const decision = await decideDotReply(input, config);
-  const sharedScore = input.event === "inbound" &&
-    (reportedScore(input.message?.trim() ?? "") !== undefined || decision.fields.score !== undefined);
-  if (sharedScore && decision.text && !decision.handoff && !input.thread.handoff && !encouragementStart.test(decision.text)) {
-    const parts = Array.from(new Intl.Segmenter("en", {granularity:"sentence"}).segment(decision.text),
-      ({segment}) => segment.trim()).filter(Boolean);
-    const next = parts.length > 2 ? [parts[0], parts.at(-1)].join(" ") : decision.text;
-    decision.text = await writeEncouragement(config) + " " + next;
-  }
-  return decision;
-}
