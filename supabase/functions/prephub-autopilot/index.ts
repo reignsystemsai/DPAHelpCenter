@@ -415,7 +415,13 @@ async function dispatch(job:any) {
     await deferCall(job,"Priority one-tap access email is pending");
     return;
   }
-  if(!check(await db.rpc("prephub_engagement_reserve_touch",{p_lead:recipient.id,p_channel:"email",p_action:job.id}))){
+  const datedNurtureSlot=check(await db.rpc("prephub_dated_email_reserve_nurture",{p_lead:recipient.id,p_action:job.id}));
+  if(datedNurtureSlot==="replaced"){
+    await finish(job,"canceled","Covered by the dated PREPHUB check-in");
+    return;
+  }
+  if(datedNurtureSlot!=="allowed"||
+    !check(await db.rpc("prephub_engagement_reserve_touch",{p_lead:recipient.id,p_channel:"email",p_action:job.id}))){
     await deferCall(job,"Another outreach channel was used in the last 24 hours");
     return;
   }
