@@ -85,14 +85,15 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
         let storedMessage = message;
         if (readStatus && event === "inbound" && !thread.handoff) {
           thread.prephubStatus = await rpc("get_prephub_status", { p_contact: contact, p_is_test: isTest }) as PrephubStatus | null;
-          const email = !thread.prephubStatus && thread.fields.dot_email_asked
-            ? message.match(/(?:^|\s)([a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+)\b/i)?.[1] : null;
-          if (email) {
-            const token = await rpc("dot_request_prephub_link", { p_contact: contact, p_is_test: isTest, p_email: email });
-            storedMessage = "[email provided]";
-            if (typeof token === "string") {
-              thread.verificationUrl = new URL("/prephub/connect-instagram.html#link=" + encodeURIComponent(token),
-                "https://www.dpahelpcenter.com").href;
+          const emailPattern = /[a-z0-9.!#$%&'*+\/=?^_{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+\b/gi;
+          const emails = message.match(emailPattern);
+          if (emails?.length) {
+            storedMessage = message.replace(emailPattern, "[email omitted]");
+            if (emails.length === 1) {
+              thread.prephubLookupAttempted = true;
+              if (!thread.prephubStatus) {
+                thread.prephubStatus = await rpc("dot_link_pilot_prephub", { p_contact: contact, p_email: emails[0] }) as PrephubStatus | null;
+              }
             }
           }
         }

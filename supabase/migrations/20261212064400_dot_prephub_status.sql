@@ -2,12 +2,7 @@
 create table private.dot_prephub_links (
   contact_id text primary key check (contact_id ~ '^[0-9]{1,30}$'),
   is_test boolean not null,
-  email text,
-  token uuid unique,
-  expires_at timestamptz,
-  lead_id uuid unique references public.prephub_leads(id) on delete cascade,
-  check ((lead_id is null and email is not null and token is not null and expires_at is not null)
-    or (lead_id is not null and email is null and token is null and expires_at is null))
+  lead_id uuid not null unique references public.prephub_leads(id) on delete cascade
 );
 alter table private.dot_prephub_links enable row level security;
 revoke all on private.dot_prephub_links from public, anon, authenticated;
@@ -66,74 +61,56 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   select private.dot_prephub_snapshot(private.dot_prephub_linked_lead(p_contact, p_is_test));
 $$;
 
-create function public.dot_request_prephub_link(p_contact text, p_is_test boolean, p_email text)
-returns uuid language plpgsql security definer set search_path = '' as $$
+-- Email-only linking is limited to the two owner-controlled trial accounts and test rows.
+-- A matching email by itself cannot link a consumer lead.
+create function public.dot_link_pilot_prephub(p_contact text, p_email text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  token_id uuid;
   normalized text := lower(btrim(p_email));
+  matches uuid[];
+  chosen uuid;
+  existing uuid;
 begin
-  if normalized is null or length(normalized) > 254
-      or normalized !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
-      or private.dot_prephub_linked_lead(p_contact, p_is_test) is not null then
+  if p_contact is null or p_contact not in ('391446899','1410084545')
+     or normalized is null or length(normalized) > 254
+     or normalized !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then return null; end if;
+  perform pg_advisory_xact_lock(24560, 1793);
+  select array_agg(l.id) into matches
+  from public.prephub_leads l
+  left join public.lead_operations o on o.lead_id = l.id
+  where lower(btrim(l.email)) = normalized
+    and o.archived_at is null and o.deleted_at is null and o.purging_at is null;
+  if coalesce(cardinality(matches),0) <> 1 then return null; end if;
+  chosen := matches[1];
+  if not exists (
+    select 1 from public.prephub_leads l where l.id = chosen
+      and private.dot_prephub_test_lead(l)
+      and (l.assessment#>>'{manychat,manychat_contact_id}' is null
+        or l.assessment#>>'{manychat,manychat_contact_id}' = p_contact)
+  ) then return null; end if;
+  existing := private.dot_prephub_linked_lead(p_contact, true);
+  if existing is not null then
+    if existing = chosen then return private.dot_prephub_snapshot(chosen); end if;
     return null;
   end if;
-  -- Create the same response regardless of whether an account with this email exists.
-  insert into private.dot_prephub_links as link (contact_id, is_test, email, token, expires_at)
-    values (p_contact, p_is_test, normalized, gen_random_uuid(), now() + interval '24 hours')
-  on conflict (contact_id) do update set
-    email = excluded.email,
-    token = case when link.expires_at > now() then link.token else excluded.token end,
-    expires_at = case when link.expires_at > now() then link.expires_at else excluded.expires_at end
-  where link.lead_id is null and link.is_test = p_is_test
-    and (link.expires_at <= now() or link.email = excluded.email)
-  returning token into token_id;
-  return token_id;
-end;
-$$;
-
-create function public.dot_confirm_prephub_link(p_token uuid)
-returns boolean language plpgsql security definer set search_path = '' as $$
-declare
-  challenge private.dot_prephub_links;
-  matched uuid[];
-begin
-  if auth.uid() is null then return false; end if;
-  perform pg_advisory_xact_lock(24560, 1793);
-  select * into challenge from private.dot_prephub_links
-    where token = p_token and expires_at > now() for update;
-  if not found then return false; end if;
-
-  select array_agg(l.id) into matched
-  from public.prephub_leads l
-  join auth.users u on u.id = l.user_id
-  left join public.lead_operations o on o.lead_id = l.id
-  where l.user_id = auth.uid() and u.email_confirmed_at is not null
-    and lower(btrim(l.email)) = challenge.email and lower(btrim(u.email)) = challenge.email
-    and private.dot_prephub_test_lead(l) = challenge.is_test
-    and o.archived_at is null and o.deleted_at is null and o.purging_at is null;
-  if coalesce(cardinality(matched), 0) <> 1 then return false; end if;
   if exists (
     select 1 from public.prephub_leads l
-    where (l.assessment#>>'{manychat,manychat_contact_id}' = challenge.contact_id and l.id <> matched[1])
-       or (l.id = matched[1] and l.assessment#>>'{manychat,manychat_contact_id}' is not null
-         and l.assessment#>>'{manychat,manychat_contact_id}' <> challenge.contact_id)
-  ) or exists (
-    select 1 from private.dot_prephub_links other where other.lead_id = matched[1]
-  ) then return false; end if;
-  update private.dot_prephub_links
-    set lead_id = matched[1], email = null, token = null, expires_at = null
-    where contact_id = challenge.contact_id;
-  return true;
+    where l.assessment#>>'{manychat,manychat_contact_id}' = p_contact
+  ) then return null; end if;
+  insert into private.dot_prephub_links (contact_id,is_test,lead_id)
+    values (p_contact,true,chosen) on conflict do nothing;
+  if private.dot_prephub_linked_lead(p_contact,true) = chosen then
+    return private.dot_prephub_snapshot(chosen);
+  end if;
+  return null;
 end;
 $$;
 
 revoke execute on function private.dot_prephub_test_lead(public.prephub_leads),
   private.dot_prephub_linked_lead(text,boolean), private.dot_prephub_snapshot(uuid),
-  public.get_prephub_status(text,boolean), public.dot_request_prephub_link(text,boolean,text),
-  public.dot_confirm_prephub_link(uuid) from public, anon, authenticated;
+  public.get_prephub_status(text,boolean), public.dot_link_pilot_prephub(text,text) from public, anon, authenticated;
 grant execute on function public.get_prephub_status(text,boolean),
-  public.dot_request_prephub_link(text,boolean,text) to service_role;
-grant execute on function public.dot_confirm_prephub_link(uuid) to authenticated;
+  public.dot_link_pilot_prephub(text,text) to service_role;
 
 -- Add compact Dot notes to the same lead timeline Daisy uses. Do not copy raw DMs.
 create function private.dot_prephub_timeline()

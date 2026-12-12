@@ -23,7 +23,7 @@ export type Thread = {
   conversation_stage?: Stage;
   last_dm_at?: string | null;
   prephubStatus?: PrephubStatus | null;
-  verificationUrl?: string | null;
+  prephubLookupAttempted?: boolean;
   smsContext?: "available" | "pending" | "recorded" | "unavailable";
 };
 type Button = { type: "url"; caption: string; url: string };
@@ -140,7 +140,8 @@ function sharedStatusReply(input: Input, decision: Decision, reported?: number):
     if (input.thread.fields.dot_email_asked) return null;
     if (reported !== undefined) Object.assign(decision.fields, { readiness_score: reported, score: reported });
     decision.fields.dot_email_asked = true;
-    return { ...decision, text: "What email did you use on the assessment?",
+    return { ...decision, text: "You can log in to PREPHUB and tell me the areas, or give me the email you used and I’ll look it up for you.",
+      buttons: [prephubLogin],
       stage: inferredStage(input, decision) };
   }
 
@@ -169,7 +170,7 @@ function sharedStatusReply(input: Input, decision: Decision, reported?: number):
   const knownAreas = keys.every((key) => status.areas[key] === "done" || status.areas[key] === "missing");
   const displayScore = score === null ? "" : ` at ${score}%`;
   const progress = knownAreas && missing.length && (score === null || missing.length * 25 === 100 - score)
-    ? `PREPHUB shows you still have ${new Intl.ListFormat("en").format(missing).toLowerCase()} to work on.`
+    ? `PREPHUB shows ${score === null ? "you have" : score + "% readiness, with"} ${new Intl.ListFormat("en").format(missing).toLowerCase()} left to work on.`
     : score === null ? "I found your PREPHUB record." : `PREPHUB shows your readiness${displayScore}.`;
   const planQuestion = status.plan_requested
     ? "Want me to point you to the plan you requested?"
@@ -322,6 +323,19 @@ function safeModelText(value: unknown): string {
   return text;
 }
 
+export function protectDmReply(text: string): string {
+  const financialDetails = /[$€£]|\b(?:dollars?|bucks?|usd|fico|social security|ssn|bank statements?|tax returns?|pay stubs?|credit reports?|financial documents?)\b|\b\d[\d.,]*\s*(?:k|grand)\b/i;
+  const individualAmounts = /\b(?:credit score|income|salary|debt(?:s)?|tax(?:es)?|payment|borrow|qualify|assistance)\b/i;
+  const numbers = /\b\d+|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million)\b/i;
+  const parts = Array.from(new Intl.Segmenter("en", {granularity:"sentence"}).segment(text),
+    ({segment}) => segment.trim()).filter(Boolean);
+  const safe = parts.filter((part) => !financialDetails.test(part) &&
+    !(individualAmounts.test(part) && numbers.test(part.replace(/\b(?:0|25|50|75|100)%/g, ""))));
+  if (!safe.length) return text ? "Log in to PREPHUB to review the details and next steps." : "";
+  if (safe.length !== parts.length && !nextStep(safe.at(-1)!)) safe.push("Log in to PREPHUB to review your next steps.");
+  return safe.length === parts.length ? text : safe.join("\n\n");
+}
+
 export async function runDotAgent(input: Input, config: Config): Promise<Decision> {
   const decision: Decision = {
     text: "", buttons: [], fields: {}, opener: false, handoff: false, waitForState: false, toolsUsed: [], stage: input.thread.conversation_stage ?? "new",
@@ -336,28 +350,28 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
   if (input.event === "inbound") {
     const message = input.message?.trim() ?? "";
     const score = reportedScore(message);
-    if (input.thread.verificationUrl) {
-      return { ...decision, text: "Open the link and sign in to confirm your PREPHUB account. Then message me here so I can check your saved progress.",
-        buttons: [{ type: "url", caption: "Connect PREPHUB", url: input.thread.verificationUrl }] };
+    if (input.thread.prephubLookupAttempted && !input.thread.prephubStatus) {
+      return { ...decision, text: "I couldn’t look up your progress from this chat. Log in to PREPHUB and tell me which areas are left.",
+        buttons: [prephubLogin] };
     }
     const respondingToPlanOffer = /^(?:yes|sure|please|show me)[.! ]*$/i.test(message) &&
       /want me to (?:point you to the plan you requested|show you the plan that fits)\?/i.test(
         input.thread.history.findLast((turn) => turn.role === "assistant")?.content ?? "");
-    if (score !== undefined || (input.thread.prephubStatus && (respondingToPlanOffer ||
+    if (score !== undefined || (input.thread.prephubStatus && (input.thread.prephubLookupAttempted || respondingToPlanOffer ||
         /\b(?:prephub|readiness|assessment|status|progress|score|linked|connected|verified)\b/i.test(message) &&
         !/\b(?:start|take|begin) (?:the |an |my )?assessment\b/i.test(message)))) {
       const statusReply = sharedStatusReply(input, decision, score);
       if (statusReply) return statusReply;
       if (score !== undefined && input.thread.prephubStatus === null) {
         Object.assign(decision.fields, { readiness_score: score, score });
-        return { ...decision, text: "Connect your PREPHUB account so I can check your saved progress. Log in to PREPHUB, then use the connection link from this chat.",
+        return { ...decision, text: "Log in to PREPHUB and tell me which areas are left, or send the email you used on the assessment.",
           buttons: [prephubLogin], stage: inferredStage(input, decision) };
       }
     }
     const savedScore = input.thread.fields.readiness_score ?? input.thread.fields.score;
     const namedGaps = gapPlans.filter((plan) => plan.terms.test(message)).map((plan) => plan.name);
     const lastReply = input.thread.history.findLast((turn) => turn.role === "assistant")?.content ?? "";
-    const answersGapQuestion = /is it credit, income & debts, work history, or taxes\?/i.test(lastReply) &&
+    const answersGapQuestion = /is it credit, income & debts, work history, or taxes\?|tell me (?:which areas are left|the areas)/i.test(lastReply) &&
       !/\?|\b(?:help|how|what|can|could|do|does|why|where|no|not|except|already|finished)\b/i.test(message);
     const declaresGaps = /\b(?:gaps? (?:are|is)|areas? left (?:are|is)|need to work on|still need (?:to work on)?)\b/i.test(message);
     if (score !== undefined || (savedScore !== undefined && savedScore < 100 && namedGaps.length &&
@@ -375,7 +389,7 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
   const context = {
     first_name: boundedText(input.firstName, 60),
     saved_fields: input.thread.fields,
-    prephub_status: input.thread.prephubStatus ?? null,
+    recent_daisy_call_recorded: Boolean(input.thread.prephubStatus?.last_daisy_call),
     current_funnel_stage: inferredStage(input, decision),
     last_dm_at: input.thread.last_dm_at ?? null,
     history: input.thread.history.map((turn) => ({ role: turn.role, content: redact(turn.content) })),
@@ -404,7 +418,7 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
       return scoreStep(input, decision, decision.fields.score, decision.fields.gaps ??
         input.thread.fields.prep_gaps ?? input.thread.fields.gaps ?? []);
     }
-    decision.text = text;
+    decision.text = protectDmReply(text);
     decision.stage = inferredStage(input, decision, modelStage);
     decision.waitForState = input.event === "inbound" && !input.thread.opener_sent && !decision.handoff &&
       !(decision.fields.state ?? input.thread.fields.state) && stateQuestionPattern.test(text);
@@ -491,7 +505,7 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
           accepted = !input.thread.opener_sent && !decision.opener && !decision.handoff;
           if (accepted) {
             decision.opener = true;
-            decision.text = assessmentOpener(context.first_name, decision.fields.state ?? input.thread.fields.state);
+            decision.text = assessmentOpener(context.first_name);
             decision.buttons = [assessment];
           }
           break;
