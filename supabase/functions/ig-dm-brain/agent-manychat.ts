@@ -126,12 +126,17 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
 
         const fallback = "dot_reply_fallback" in decision.fields ? decision.fields.dot_reply_fallback : null;
         if (fallback) fallback.id = "dot-reply-fallback:" + contact + ":" + (inboundKey ?? String(thread.revision + 1));
-        const recordedReply = formatDotMessage([decision.text, decision.cardText, decision.afterCard].filter(Boolean).join("\n\n"));
+        const canSendCard = Boolean(decision.text && decision.cardText && decision.buttons.length);
+        const opensAssessment = canSendCard && decision.opener &&
+          decision.buttons.some((button) => button.caption === "Start assessment");
+        const stage = opensAssessment ? "opener_sent" :
+          decision.stage === "opener_sent" && !thread.opener_sent ? (thread.fields.state ? "state_known" : "state_asked") : decision.stage;
+        const recordedReply = formatDotMessage([decision.text, canSendCard ? decision.cardText : "", decision.afterCard].filter(Boolean).join("\n\n"));
         const committed = await rpc("prephub_commit_dot_ig_agent", {
           p_contact: contact, p_revision: thread.revision, p_event: event,
           p_inbound_at: event === "inbound" ? inboundAt : null, p_inbound: event === "inbound" ? storedMessage : null,
-          p_reply: recordedReply, p_fields: { ...decision.fields, __dot_stage: decision.stage,
-            ...(event === "inbound" ? { dot_status_test_mode: true, dot_status_note: decision.fields.dot_status_note ?? "reply" } : {}) }, p_opener: decision.opener,
+          p_reply: recordedReply, p_fields: { ...decision.fields, __dot_stage: stage,
+            ...(event === "inbound" ? { dot_status_test_mode: true, dot_status_note: decision.fields.dot_status_note ?? "reply" } : {}) }, p_opener: opensAssessment,
           p_handoff: decision.handoff, p_start_timer: decision.waitForState,
           p_inbound_key: inboundKey, p_request_sms: false,
         });
@@ -142,7 +147,7 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
         const reply = typeof committed.reply === "string" ? formatDotMessage(committed.reply) : "";
         const plainMessages = (text: string) =>
           text.split("\n\n").filter(Boolean).map((bubble) => ({ type: "text", text: bubble }));
-        const messages = reply && !committed.sms_status && reply === recordedReply && decision.buttons.length
+        const messages = opensAssessment || (reply && !committed.sms_status && reply === recordedReply && canSendCard)
           ? [
             ...plainMessages(decision.text),
             { type: "text", text: decision.cardText, buttons: decision.buttons },
