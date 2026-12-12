@@ -199,6 +199,16 @@ function formatReplyText(value: string): string {
     .filter(Boolean).join("\n\n");
 }
 
+function isFirstReply(input: Input): boolean {
+  return input.conversation_stage === "opener" &&
+    !input.last_10_messages.some((turn) => turn.role === "agent");
+}
+
+function assessmentOpener(firstName: string): string {
+  const name = /^[\p{L}\p{M}][\p{L}\p{M} .’'-]{0,39}$/u.test(firstName) ? ` ${firstName}` : "";
+  return `Hey${name}! How are you doing? This is Doug, Down Payment Doug. 😊\n\nThe first thing we want to do is find out where you currently stand in the homebuying process.\n\nClick this link and complete the free Homebuyer Readiness Assessment. It only takes about two minutes, and there's no credit check.\n\nWhether you're 0%, 25%, 50%, 75%, or 100% ready, we'll determine what we need to do to strategically move you toward homeownership.\n\nLet me know your score when you're done. I look forward to helping you!`;
+}
+
 function reply(parsed: unknown, input: Input): Response {
   const result = object(parsed);
   const stage = result.next_stage as Stage;
@@ -206,14 +216,18 @@ function reply(parsed: unknown, input: Input): Response {
     return Response.json({ error: "invalid_draft" }, { status: 502 });
   }
 
-  const rawText = cleanText(string(result.reply_text, 1_000));
+  const actions: unknown[] = Array.isArray(result.button_actions) ? result.button_actions : [];
+  const isAssessmentOpener = !result.handoff && isFirstReply(input) &&
+    stage === "opener" && actions.includes("assessment");
+  const rawText = isAssessmentOpener
+    ? assessmentOpener(input.first_name)
+    : cleanText(string(result.reply_text, 1_000));
   const text = formatReplyText(rawText);
   const comparableText = rawText.replace(/\s+/g, " ");
   const duplicate = input.last_10_messages.some(
     (turn) => turn.role === "agent" && turn.text.replace(/\s+/g, " ") === comparableText,
   );
-  const actions: unknown[] = Array.isArray(result.button_actions) ? result.button_actions : [];
-  const buttons = Array.from(new Set(actions)).flatMap((action) =>
+  const buttons = Array.from(new Set(isAssessmentOpener ? ["assessment"] : actions)).flatMap((action) =>
     typeof action === "string" && Object.hasOwn(BUTTONS, action)
       ? [BUTTONS[action as keyof typeof BUTTONS]]
       : []
@@ -264,14 +278,8 @@ export function createHandler(config: Config) {
       });
     }
 
-    if (input.conversation_stage === "opener" &&
-        !input.last_10_messages.some((turn) => turn.role === "agent") &&
-        /^how do i qualify[?!.]*$/i.test(input.message_text.trim())) {
-      const name = /^[\p{L}\p{M}][\p{L}\p{M} .’'-]{0,39}$/u.test(input.first_name)
-        ? ` ${input.first_name}`
-        : "";
+    if (isFirstReply(input) && /^how do i qualify[?!.]*$/i.test(input.message_text.trim())) {
       return reply({
-        reply_text: `Hey${name}! Great question. 😊\n\nThe first step is our free 2-minute Homebuyer Readiness Assessment. No credit check.\n\nClick this link and let me know your score when you're done!`,
         next_stage: "opener",
         extracted_fields: {},
         handoff: false,
