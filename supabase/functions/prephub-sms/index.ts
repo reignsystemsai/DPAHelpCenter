@@ -78,13 +78,13 @@ async function twilio(account:string,address:string,form?:Record<string,string>)
   return {ok:res.ok,status:res.status,data:await res.json()};
 }
 
-async function dispatchOwnerReminder(service:string,account:string) {
-  const reminder=await rpc("owner_sms_reminder_claim");
-  if(!reminder)return;
+async function dispatchOwnerReminder(service:string,account:string,key?:string) {
+  const reminder=await (key ? rpc("owner_sms_lifestyle_claim",{p_key:key}) : rpc("owner_sms_reminder_claim"));
+  if(!reminder)return false;
   const attempt={p_id:reminder.attempt,p_sid:null as string|null};
   if(!await rpc("owner_sms_reminder_can_dispatch",{p_id:attempt.p_id})){
     await rpc("owner_sms_reminder_send_status",{...attempt,p_status:"canceled"});
-    return;
+    return false;
   }
   let status="uncertain";
   try {
@@ -99,6 +99,7 @@ async function dispatchOwnerReminder(service:string,account:string) {
     }else if(!receipt.ok&&receipt.status>=400&&receipt.status<500)status="failed";
   }catch{ /* An ambiguous provider response must never trigger an immediate retry. */ }
   await rpc("owner_sms_reminder_send_status",{...attempt,p_status:status});
+  return true;
 }
 async function planIntakeBody(details:any){
   const url=await prephubEntry(db,details.lead_id);
@@ -190,7 +191,15 @@ Deno.serve(async req=>{
     const service=envService||configuration.service;
     const account=configuration.account?.trim()||envAccount;
     const webhook=["inbound","delivery","owner-delivery"].includes(action);
-    if(!webhook&&(!configuration.worker||!equal(req.headers.get("x-prephub-sms-key")||"",configuration.worker)))return json({error:"Unauthorized"},401);
+    const lifestyle=action==="lifestyle-owner";
+    if(lifestyle){
+      const bridgeKey=req.headers.get("x-lifestyle-owner-key")||"";
+      if(!/^[A-Za-z0-9_-]{43}$/.test(bridgeKey))return json({error:"Unauthorized"},401);
+      const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(bridgeKey));
+      const digest=[...new Uint8Array(bytes)].map(byte=>byte.toString(16).padStart(2,"0")).join("");
+      if(!await rpc("owner_sms_bridge_validate",{p_hash:digest}))return json({error:"Unauthorized"},401);
+    }
+    if(!lifestyle&&!webhook&&(!configuration.worker||!equal(req.headers.get("x-prephub-sms-key")||"",configuration.worker)))return json({error:"Unauthorized"},401);
     const missing=[
       !/^AC[0-9a-f]{32}$/i.test(account)?"TWILIO_ACCOUNT_SID":null,
       !token?"TWILIO_AUTH_TOKEN":null,
@@ -202,6 +211,23 @@ Deno.serve(async req=>{
         error:"Twilio configuration incomplete",missing,
         ...(missing.includes("TWILIO_ACCOUNT_SID")?{account_sid_issue:accountSidIssue}:{})
       },503);
+    }
+    if(lifestyle){
+      const length=Number(req.headers.get("content-length"));
+      if(length>4096)return json({error:"Request too large"},413);
+      const text=await req.text();
+      if(text.length>4096)return json({error:"Request too large"},413);
+      let body:Record<string,unknown>;
+      try{body=JSON.parse(text);}catch{return json({error:"Invalid request"},400);}
+      if(body?.command==="status"&&Array.isArray(body.keys)&&body.keys.length<=20
+        &&body.keys.every((key:unknown)=>typeof key==="string"&&/^lifestyle-[a-z0-9-]{4,72}$/.test(key))){
+        return json({items:await rpc("owner_sms_lifestyle_status",{p_keys:body.keys})});
+      }
+      if(body?.command!=="queue"||typeof body.key!=="string"||!/^lifestyle-[a-z0-9-]{4,72}$/.test(body.key)
+        ||typeof body.message!=="string"||typeof body.due!=="string"||!Array.isArray(body.alerts))return json({error:"Invalid reminder"},400);
+      const id=await rpc("owner_sms_lifestyle_add",{p_key:body.key,p_body:body.message,p_due:body.due,p_send_at:body.alerts});
+      if(body.dispatch===true)await dispatchOwnerReminder(service,account,body.key);
+      return json({queued:true,id},202);
     }
     if(webhook){
       const limit=12000;
@@ -228,8 +254,9 @@ Deno.serve(async req=>{
       const type=smsKeyword(input.get("Body"),input.get("OptOutType"));
       const automatic=Boolean(input.get("OptOutType"));
       if(input.get("From")===TEST_PHONE){
-        const reminderReply=await rpc("owner_sms_reminder_reply",{p_sid:sid,p_body:input.get("Body")||"",p_kind:type});
-        if(!automatic&&type==="MESSAGE"&&reminderReply)return twiml();
+        const reminderReply=await rpc("owner_sms_multi_reply",{p_sid:sid,p_body:input.get("Body")||"",p_kind:type});
+        if(!automatic&&type==="MESSAGE"&&reminderReply?.handled)
+          return twiml(reminderReply.ambiguous?"Several reminders are open. Reply YES followed by the number shown in the reminder text.":"");
       }
       const recorded=await rpc("prephub_sms_inbound",{p_phone:input.get("From"),p_sid:sid,p_kind:type,p_text:input.get("Body")||"",p_auto:automatic});
       if(!recorded||automatic)return twiml();
@@ -283,7 +310,7 @@ Deno.serve(async req=>{
       return json(await send(job,service,account));
     }
     if(action!=="work")return json({error:"Unknown action"},404);
-    try{await dispatchOwnerReminder(service,account);}
+    try{for(let index=0;index<5;index++){if(!await dispatchOwnerReminder(service,account))break;}}
     catch(error){console.error("Owner reminder processing failed",error instanceof Error?error.message:"unknown");}
     for(const job of await rpc("prephub_claim_requested_owner_welcome")){
       await send(job,service,account);
