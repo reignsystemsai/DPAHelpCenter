@@ -1,0 +1,10 @@
+# Dot two-step opener release
+
+Apply the opener migration before updating `ig-dm-brain`. This release is for ManyChat contact `1410084545` only. The PREPHUB opener row stores a confirmed FL or GA choice for this test conversation. It does not create a customer lead. The manager timeline and general lead matching remain work in #297.
+
+- Keep the existing contact ID lock, callback authentication header, and test-only ManyChat gate. The inbound Dynamic Content request sends the contact ID, current Last Text Input, and First Name. A first reply adds the `Dot State Timer - 294` tag.
+- Create `Dot State Timer - 294` in ManyChat before the release. Set up a separate automation triggered only when that tag is added. Check the existing test-only tag at the start and before dispatch. Add a Smart Delay of two hours, then an Instagram Dynamic Content block set to send within the 24-hour window. Use the same protected endpoint and header as the inbound block. Its request body sends the ManyChat Contact ID and First Name dynamically and sets `event` to `timeout`. It must not send a message fallback on errors.
+- Verify the state-question response and tagged timer start with the approved test contact. A Florida or Georgia answer must produce one spaced assessment opener, one state line, and one button, then suppress an otherwise-due timer. For a separate unanswered fixture, see the first timed response at two hours, with no state line and one button. Verify a repeated timer and an expired 24-hour window produce no message.
+- Read the test conversation row to confirm persistence. Check that an unapproved ID still receives a denial and the timer does not start for other contacts. Keep the user’s existing real-lead automations unchanged.
+
+The database grants only the service role access to the state and atomic opener transition. The transition records its one-time claim before returning a message; if ManyChat does not deliver the claimed response, inspect the provider result before manually retrying.
