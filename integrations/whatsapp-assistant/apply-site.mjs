@@ -15,10 +15,22 @@ await copyFile(source("site-panel.css"), resolve(site, "dist/whatsapp-messages.c
 await copyFile(source("site-worker.mjs"), resolve(site, "worker/whatsapp-messages.mjs"));
 await replace("dist/index.html", '<script src="doug-approvals.js" defer></script>',
   '<script src="doug-approvals.js" defer></script>\n<script src="whatsapp-messages.js" defer></script>\n<link rel="stylesheet" href="whatsapp-messages.css">');
-await replace("dist/index.html", '          <details id="doug-approvals" class="business-alerts">',
-  (await readFile(source("site-panel.html"), "utf8")) + '          <details id="doug-approvals" class="business-alerts">');
+const htmlPath = resolve(site, "dist/index.html");
+const priorHtml = await readFile(htmlPath, "utf8");
+const panel = await readFile(source("site-panel.html"), "utf8");
+const oldPanel = / {10}<details id="whatsapp-messages"[\s\S]*?<\/details>\n/;
+if (oldPanel.test(priorHtml)) {
+  await writeFile(htmlPath, priorHtml.replace(oldPanel, panel));
+} else {
+  await replace("dist/index.html", '          <details id="doug-approvals" class="business-alerts">',
+    panel + '          <details id="doug-approvals" class="business-alerts">');
+}
 const route = '        if (path === "/api/doug-approvals") return await dougApprovalsApi(request, env, url);';
-await replace("worker/index.mjs", route, route + '\n        if (path === "/api/whatsapp-messages") return await lifestyleWhatsAppApi(request, env, url);');
+const priorRoute = '        if (path === "/api/whatsapp-messages") return await lifestyleWhatsAppApi(request, env, url);';
+const newRoute = '        if (path === "/api/whatsapp-messages") return await lifestyleWhatsAppApi(request, env, url, userId);';
+const priorWorker = await readFile(resolve(site, "worker/index.mjs"), "utf8");
+if (priorWorker.includes(priorRoute)) await replace("worker/index.mjs", priorRoute, newRoute);
+else await replace("worker/index.mjs", route, route + "\n" + newRoute);
 const asset = '  ["/doug-approvals.js", "doug-approvals.js", "text/javascript"],';
 await replace("scripts/build-daisy.mjs", asset, asset + '\n  ["/whatsapp-messages.js", "whatsapp-messages.js", "text/javascript"],\n  ["/whatsapp-messages.css", "whatsapp-messages.css", "text/css"],');
 await replace("scripts/build-daisy.mjs", '"task-completion-guard.mjs", "index.mjs"', '"task-completion-guard.mjs", "whatsapp-messages.mjs", "index.mjs"');
