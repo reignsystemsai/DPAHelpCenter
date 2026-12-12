@@ -62,7 +62,13 @@ const token = (Deno.env.get("TWILIO_AUTH_TOKEN") || "").trim();
 const envService = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim();
 const providerHost = "https://messaging.twilio.com/v1/Services/";
 const json = (data:unknown, status=200) => Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
-const twiml = (body="") => new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${body?`<Message>${body}</Message>`:""}</Response>`,{headers:{"Content-Type":"application/xml"}});
+const xmlText = (value:string) => value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+function helixConfirmation(request:string) {
+  const prefix="Got it, queued: ";
+  const preview=prefix+request;
+  return preview.length<=1600 ? preview : preview.slice(0,1599).replace(/[\uD800-\uDBFF]$/,"")+"…";
+}
+const twiml = (body="") => new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${body?`<Message>${xmlText(body)}</Message>`:""}</Response>`,{headers:{"Content-Type":"application/xml"}});
 function equal(a:string,b:string) {
   let bad=a.length^b.length;
   for(let i=0;i<Math.max(a.length,b.length);i++)bad|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);
@@ -262,10 +268,29 @@ Deno.serve(async req=>{
         const reminderReply=await rpc("owner_sms_multi_reply",{p_sid:sid,p_body:input.get("Body")||"",p_kind:type});
         if(!automatic&&type==="MESSAGE"&&reminderReply?.handled)
           return twiml(reminderReply.ambiguous?"Several reminders are open. Reply YES followed by the number shown in the reminder text.":"");
+        const command=(input.get("Body")??"").trim();
+        if (!automatic && type==="MESSAGE" && command && Array.from(command).length<=2000 &&
+            !/^(?:YES|NO|STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT|HELP|INFO|START|UNSTOP)(?:\s|$)/i.test(command)) {
+          const ticket=await rpc("doug_helix_enqueue",{p_source:"sms",p_event:sid,p_request:command});
+          const optedIn=ticket.created && await rpc("prephub_audit_owner_sms_allowed");
+          return twiml(optedIn ? helixConfirmation(ticket.request) : "");
+        }
       }
       const recorded=await rpc("prephub_sms_inbound",{p_phone:input.get("From"),p_sid:sid,p_kind:type,p_text:input.get("Body")||"",p_auto:automatic});
       if(!recorded||automatic)return twiml();
       return twiml(type==="HELP"?HELP_TEXT:type==="STOP"?STOP_TEXT:type==="START"?START_TEXT:"");
+    }
+    if(action==="owner-command-confirm"){
+      const id=query.get("ticket")||"";
+      if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))return json({error:"Invalid ticket ID"},400);
+      const command=await rpc("doug_helix_claim_confirmation",{p_id:id});
+      if(typeof command!=="string")return json({error:"Confirmation unavailable or already claimed"},409);
+      const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
+        To:TEST_PHONE,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:helixConfirmation(command),
+      });
+      const accepted=receipt.ok && receipt.data.to===TEST_PHONE && receipt.data.from===SMS_SENDER_PHONE &&
+        /^SM[0-9a-f]{32}$/i.test(receipt.data.sid);
+      return json({accepted,status:accepted?receipt.data.status:"unconfirmed"},accepted?200:502);
     }
     if(action==="provider-check"||action==="configure-inbound"){
       const address=providerHost+service;
