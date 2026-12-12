@@ -1,3 +1,5 @@
+import {legacy} from "./legacy.ts";
+import {nextLive} from "./live.ts";
 import {core} from "./core.ts";
 import {lookup} from "./lookup.ts";
 import {authorized,cleanName,stableHash,stop,stripPrivate,suppliedName} from "./safety.ts";
@@ -10,7 +12,8 @@ const sweepVerifier = Deno.env.get("DOT_SWEEP_SHA256") ?? "__DOT_SWEEP_VERIFIER_
 const empty = () => Response.json({version:"v2",content:{type:"instagram",messages:[],actions:[]}});
 
 async function sweep() {
-  for await (const row of candidates()) {
+  for await (const stored of candidates()) {
+    const row=legacy(stored);
     try {
       if (state(row).claim && Date.now()-state(row).claim!.at>45_000) {
         await alert(row,state(row).claim!.key,"Dot still has a delivery awaiting reconciliation.");
@@ -30,6 +33,18 @@ export async function route(request:Request) {
   let input;
   try {input=JSON.parse(raw);} catch {return new Response(null,{status:400});}
   if (worker) {
+    if (input?.mode==="monthly_live_check") {
+      const [page,registration]=await Promise.all([
+        fetch("https://www.dpahelpcenter.com/webinar/prephub-live/",{signal:AbortSignal.timeout(5000)}),
+        fetch((Deno.env.get("SUPABASE_URL")??"")+"/functions/v1/prephub-live-registration",{
+          method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"public_details"}),
+          signal:AbortSignal.timeout(5000)}),
+      ]);
+      const event=nextLive(new Date()).at;
+      const ready=page.ok && registration.ok && /id=["']live-registration["']/.test(await page.text()) &&
+        Number((await registration.json()).event)===event;
+      return Response.json({ready,event},{status:ready?200:503});
+    }
     if (input?.mode!=="sweep") return new Response(null,{status:400});
     await sweep();
     return Response.json({accepted:true});

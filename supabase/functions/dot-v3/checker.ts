@@ -45,7 +45,11 @@ export function check(raw: unknown,row:Thread,due:Due): Proposal|string {
   if (percentages.some(value=>value!==p.score && value!==verified?.score && ![5,25].includes(value))) return "unsupported_percentage";
   if (p.areas.some(area=>!verified?.areas?.includes(area)&&!row.history.some(turn=>turn.role==="user"&&areaWords[area].test(turn.content)))) return "unverified_areas";
   if (!p.handoff && p.step===7 && (!Number.isInteger(p.score)||!p.cards.includes(p.score===100?"application":"portal"))) return "missing_score_card";
-  if (!p.handoff && p.step===8 && (!p.cards.includes("portal")||!p.areas.length||!p.areas.every(area=>areaWords[area].test(text)))) return "missing_area_guidance";
+  const portalRecovery = verified && verified.status!=="verified" && p.areas.length===0;
+  if (!p.handoff && p.step===8 && (!p.cards.includes("portal") ||
+    (!portalRecovery && (!p.areas.length||!p.areas.every(area=>areaWords[area].test(text)))))) return "missing_area_guidance";
+  if (/\b(?:make a note|set a reminder|check back in with you)\b/i.test(text) && row.fields.v3?.followUpEvent!==due.key)
+    return "no_saved_follow_up";
   const newLive = p.step===9 && !row.history.some(t=>t.delivery==="accepted"&&t.proposal?.cards.includes("live"));
   if (!p.handoff && newLive && (!p.cards.includes("live")||!p.cards.includes("portal")||!text.includes(nextLive(new Date()).date)||
     !/7\s*PM\s*ET/i.test(text)||text.split("\n").filter(line=>line.startsWith("✅")).length!==4)) return "missing_live_parts";
