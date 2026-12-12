@@ -25,10 +25,13 @@ async function accepted(contact:string, turn:Due, proposal:Proposal, now:number)
     const row=await get(contact);
     if (!row || state(row).claim?.key!==turn.key) return;
     const pending=state(row).pending.filter(key=>!turn.inputs.includes(key));
-    const history=[...row.history,{role:"assistant" as const,key:turn.key,at:now,content:proposal.bubbles.join("\n\n"),
+    const history=[...row.history,{role:"assistant" as const,key:turn.key,event_id:turn.key,step:proposal.step,at:now,content:proposal.bubbles.join("\n\n"),
       proposal,mode:turn.mode,delivery:"accepted" as const}];
     if (await change(row,{history,last_dm_at:new Date(now).toISOString(),handoff:row.handoff||proposal.handoff,
-      fields:patchState(row,{pending,claim:undefined})})) return;
+      fields:{...patchState(row,{pending,claim:undefined}),
+        ...(proposal.step===9 && state(row).followUpEvent===turn.key ? {
+          dot_follow_up_v118:true,dot_status_test_mode:["391446899","1410084545"].includes(contact),
+        } : {dot_follow_up_v118:null})}})) return;
   }
   throw Error("acceptance_persistence_failed");
 }
