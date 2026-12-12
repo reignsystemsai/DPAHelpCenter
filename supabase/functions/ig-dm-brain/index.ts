@@ -190,6 +190,15 @@ function sameSecret(expected: string, actual: string): boolean {
   return difference === 0;
 }
 
+const replySentences = new Intl.Segmenter("en", { granularity: "sentence" });
+
+function formatReplyText(value: string): string {
+  const lines = value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.length > 1) return lines.join("\n\n");
+  return Array.from(replySentences.segment(value), ({ segment }) => segment.trim())
+    .filter(Boolean).join("\n\n");
+}
+
 function reply(parsed: unknown, input: Input): Response {
   const result = object(parsed);
   const stage = result.next_stage as Stage;
@@ -197,9 +206,11 @@ function reply(parsed: unknown, input: Input): Response {
     return Response.json({ error: "invalid_draft" }, { status: 502 });
   }
 
-  const text = cleanText(string(result.reply_text, 1_000));
+  const rawText = cleanText(string(result.reply_text, 1_000));
+  const text = formatReplyText(rawText);
+  const comparableText = rawText.replace(/\s+/g, " ");
   const duplicate = input.last_10_messages.some(
-    (turn) => turn.role === "agent" && turn.text === text,
+    (turn) => turn.role === "agent" && turn.text.replace(/\s+/g, " ") === comparableText,
   );
   const actions: unknown[] = Array.isArray(result.button_actions) ? result.button_actions : [];
   const buttons = Array.from(new Set(actions)).flatMap((action) =>
@@ -260,7 +271,7 @@ export function createHandler(config: Config) {
         ? ` ${input.first_name}`
         : "";
       return reply({
-        reply_text: `Hey${name}! Great question. 😊 The first step is our free 2-minute Homebuyer Readiness Assessment, no credit check. Click this link and let me know your score when you're done!`,
+        reply_text: `Hey${name}! Great question. 😊\n\nThe first step is our free 2-minute Homebuyer Readiness Assessment. No credit check.\n\nClick this link and let me know your score when you're done!`,
         next_stage: "opener",
         extracted_fields: {},
         handoff: false,
