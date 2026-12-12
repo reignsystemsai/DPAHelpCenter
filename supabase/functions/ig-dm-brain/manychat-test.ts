@@ -1,5 +1,4 @@
-import { assessmentOpener, createHandler, stateQuestion } from "./index.ts";
-import playbook from "./playbook.generated.ts";
+import { assessmentOpener, createHandler } from "./index.ts";
 
 const TEST_CONTACT = "1410084545";
 const TEST_USERNAME = "lavidaricobrownie";
@@ -45,7 +44,60 @@ async function advanceOpener(event: "inbound" | "timeout", messageText: string):
   }
 }
 
-export function manychatTestHandler(expectedDigest: string) {
+async function readOpenerExists(): Promise<boolean | null> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return null;
+  try {
+    const response = await fetch(`${url}/rest/v1/prephub_dot_ig_test_opener?select=contact_id&contact_id=eq.${TEST_CONTACT}`, {
+      headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
+      signal: AbortSignal.timeout(2_500),
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return Array.isArray(data) ? data.length > 0 : null;
+  } catch {
+    return null;
+  }
+}
+
+function draftReply(
+  url: string,
+  secret: string,
+  firstName: string,
+  messageText: string,
+  playbook: string,
+  stage: "opener" | "agrees",
+  state?: State,
+) {
+  const now = Date.now();
+  const dot = createHandler({
+    secret,
+    testContact: TEST_CONTACT,
+    model: Deno.env.get("DOT_RESPONSES_MODEL") || "gpt-4.1-mini",
+    apiKey: Deno.env.get("OPENAI_API_KEY") ?? "",
+    playbook: async () => playbook,
+    fetch,
+    now: Date.now,
+  });
+  return dot(new Request(url, {
+    method: "POST",
+    headers: { "x-ig-dm-secret": secret, "content-type": "application/json" },
+    body: JSON.stringify({
+      contact_id: TEST_CONTACT,
+      ig_username: TEST_USERNAME,
+      first_name: firstName,
+      message_text: messageText,
+      conversation_stage: stage,
+      conversation_state: state ? { preferred_location: state === "FL" ? "Florida" : "Georgia" } : {},
+      last_10_messages: [],
+      last_dm_at: new Date(now).toISOString(),
+      agent_owns_thread: false,
+    }),
+  }));
+}
+
+export function manychatTestHandler(expectedDigest: string, playbook: string) {
   return async (request: Request): Promise<Response> => {
     if (request.method !== "POST") {
       return Response.json({ error: "method_not_allowed" }, { status: 405 });
@@ -86,10 +138,29 @@ export function manychatTestHandler(expectedDigest: string) {
       return Response.json({ error: "invalid_input" }, { status: 400 });
     }
 
+    let firstReplyText: string | undefined;
+    if (event === "inbound") {
+      const openerExists = await readOpenerExists();
+      if (openerExists === null) return Response.json({ error: "opener_state_unavailable" }, { status: 503 });
+      if (!openerExists) {
+        // Draft before claiming the opening state so a model failure can be retried.
+        const output = await draftReply(request.url, secret, firstName, messageText, playbook, "opener");
+        if (!output.ok) return output;
+        const reply = await output.json();
+        if (reply.handoff) return instagram([]);
+        if (typeof reply.reply_text !== "string" || !/\bFlorida\b/i.test(reply.reply_text) ||
+            !/\bGeorgia\b/i.test(reply.reply_text) || !reply.reply_text.trimEnd().endsWith("?")) {
+          return Response.json({ error: "state_question_unavailable" }, { status: 502 });
+        }
+        firstReplyText = reply.reply_text;
+      }
+    }
+
     const transition = await advanceOpener(event, messageText);
     if (!transition) return Response.json({ error: "opener_state_unavailable" }, { status: 503 });
     if (transition.action === "ask_state") {
-      return instagram([{ type: "text", text: stateQuestion(firstName) }],
+      if (!firstReplyText) return Response.json({ error: "opener_state_changed" }, { status: 409 });
+      return instagram([{ type: "text", text: firstReplyText }],
         [{ action: "add_tag", tag_name: STATE_TIMER_TAG }]);
     }
     if (transition.action === "assessment") {
@@ -100,33 +171,7 @@ export function manychatTestHandler(expectedDigest: string) {
     }
     if (transition.action === "none") return instagram([]);
 
-    const now = Date.now();
-    const dot = createHandler({
-      secret,
-      testContact: TEST_CONTACT,
-      model: Deno.env.get("DOT_RESPONSES_MODEL") || "gpt-4.1-mini",
-      apiKey: Deno.env.get("OPENAI_API_KEY") ?? "",
-      playbook: async () => playbook,
-      fetch,
-      now: Date.now,
-    });
-    const output = await dot(new Request(request.url, {
-      method: "POST",
-      headers: { "x-ig-dm-secret": secret, "content-type": "application/json" },
-      body: JSON.stringify({
-        contact_id: TEST_CONTACT,
-        ig_username: TEST_USERNAME,
-        first_name: firstName,
-        message_text: messageText,
-        conversation_stage: "agrees",
-        conversation_state: transition.state
-          ? { preferred_location: transition.state === "FL" ? "Florida" : "Georgia" }
-          : {},
-        last_10_messages: [],
-        last_dm_at: new Date(now).toISOString(),
-        agent_owns_thread: false,
-      }),
-    }));
+    const output = await draftReply(request.url, secret, firstName, messageText, playbook, "agrees", transition.state);
     if (!output.ok) return output;
 
     const reply = await output.json();
