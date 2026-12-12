@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   buildReferral,
   isReferralAcknowledgement,
+  isReferralReminderDue,
+  matchesReferralAcknowledgement,
   referralDestination,
   SHARE_CONSENT_VERSION,
 } from "../supabase/functions/_shared/prephub-credit-repair-referral.mjs";
@@ -63,4 +65,37 @@ test("only constrained acknowledgement replies count", () => {
   assert.equal(isReferralAcknowledgement("Yes received."), true);
   assert.equal(isReferralAcknowledgement("I have not got it"), false);
   assert.equal(isReferralAcknowledgement("STOP"), false);
+});
+
+test("owner-only email uses the same seven allowed referral fields", () => {
+  const ownerEmail = "owner@example.test";
+  const emailFixture = {
+    ...fixture, channel: "email", ownerEmail,
+    partner: { ...partner, email: "partner@example.test", test_email: ownerEmail },
+  };
+  const result = buildReferral(emailFixture);
+  assert.equal(result.to, ownerEmail);
+  assert.equal(result.body, buildReferral(fixture).body);
+  assert.equal(buildReferral({ ...emailFixture, ownerEmail: "partner@example.test" }), null);
+  assert.equal(buildReferral({ ...emailFixture, mode: "live" }), null);
+});
+
+test("a verified acknowledgement on either channel closes the reminder window", () => {
+  const referral = {
+    smsRecipient: partner.phone,
+    emailRecipient: "partner@example.test",
+    sentAt: "2026-12-11T23:00:00Z",
+  };
+  const input = { referral, verified: true, automated: false, body: "Yes received" };
+  assert.equal(matchesReferralAcknowledgement({ ...input, sender: partner.phone, channel: "sms" }), true);
+  assert.equal(matchesReferralAcknowledgement({ ...input, sender: "PARTNER@example.test", channel: "email" }), true);
+  assert.equal(matchesReferralAcknowledgement({ ...input, sender: "other@example.test", channel: "email" }), false);
+  assert.equal(matchesReferralAcknowledgement({ ...input, sender: partner.phone, channel: "sms", verified: false }), false);
+  assert.equal(matchesReferralAcknowledgement({ ...input, sender: partner.phone, channel: "sms", automated: true }), false);
+  assert.equal(isReferralReminderDue({ referral, now: "2026-12-12T00:59:59Z" }), false);
+  assert.equal(isReferralReminderDue({ referral, now: "2026-12-12T01:00:00Z" }), true);
+  for (const property of ["acknowledgedAt", "reminderClaimedAt"]) {
+    const closed = { ...referral, [property]: "2026-12-12T00:50:00Z" };
+    assert.equal(isReferralReminderDue({ referral: closed, now: "2026-12-12T01:00:00Z" }), false);
+  }
 });
