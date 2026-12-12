@@ -1,0 +1,9 @@
+#whatsapp-messages .wa-message {border-top:1px solid var(--line,#d4d4d4); margin-top:1rem; padding:1rem 0}
+#whatsapp-messages h4 {margin:0 0 .25rem}
+#whatsapp-messages p,#whatsapp-messages blockquote,#whatsapp-messages textarea {white-space:pre-wrap;overflow-wrap:anywhere}
+#whatsapp-messages blockquote {margin:.75rem 0;padding:.65rem 1rem;border-inline-start:3px solid var(--red,#d52539)}
+#whatsapp-messages .wa-actions {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-block:.75rem}
+#whatsapp-messages [hidden] {display:none}
+#whatsapp-messages textarea {width:100%;min-height:6rem;font:inherit}
+#whatsapp-messages select {margin:.5rem}
+#whatsapp-messages input,#whatsapp-messages select {max-width:100%;font:inherit}

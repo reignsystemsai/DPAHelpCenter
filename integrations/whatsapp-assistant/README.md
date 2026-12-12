@@ -1,0 +1,11 @@
+# WhatsApp Assistant Phase 1
+
+Lifestyle 6 uses its existing owner session to read the PREPHUB database through the `make-draft` Edge Function. The bridge credential is independent of YCloud and #319. Save its hash in Supabase Vault as `wa_lifestyle_bridge_digest` and the corresponding server-only Sites environment variable as `WA_LIFESTYLE_BRIDGE_KEY`.
+
+After the owner approves the provider in #319, they complete YCloud's official Coexistence signup and QR scan. Use the existing Business app number and the owner's Meta Business Portfolio. Confirm the current app version first. Configure the YCloud webhook for `whatsapp.inbound_message.received`, `whatsapp.smb.message.echoes`, `whatsapp.smb.app.state.sync`, `whatsapp.business_account.updated`, and `whatsapp.business_account.deleted`. The callback is `/functions/v1/ingest-message` on the PREPHUB Supabase project. Configure `YCLOUD_WEBHOOK_SECRET`, `WA_WABA_ID`, and `WA_BUSINESS_NUMBER` on Supabase. The ingress accepts a signed request only and ignores history and group events. It does not use a YCloud sending or Cloud API access token.
+
+Set `OPENAI_API_KEY` on Supabase to use the model for eligible non-Partner drafts. Without that key, approved group wording remains available. Partner drafting uses approved, bounded phrasing and checks the other Partner sheet locally. Personal sheets and contact names are seeded in the private database. The version field represents tenths, so integer 10 is v1.0. Phase 1 records app echoes without modifying any skill sheet.
+
+The owner can classify new contacts in Messages after a routine #319 card. The Send control opens WhatsApp Click to Chat with the selected draft. The phone's link handler determines which WhatsApp app opens. An exact signed app echo updates sent status. Owner edits are handed off when the owner clicks Send. There is no WhatsApp or SMS sending code or scheduled polling. Messages refresh only while the owner has the panel open.
+
+Run `node --test integrations/whatsapp-assistant/phase1.test.mjs` for the local no-send checks. From the release checkout, `node integrations/whatsapp-assistant/apply-site.mjs <lifestyle-site-checkout>` applies the reviewed Site changes to the owned Site source.
