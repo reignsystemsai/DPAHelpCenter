@@ -1,0 +1,13 @@
+export type Card = "assessment" | "portal" | "application" | "live";
+export type End = "question" | "task" | "offer" | "anything_else" | "none";
+export type Mode = "reply" | "repair" | "nudge" | "reconnect" | "anything_else" | "close";
+export type Proposal = { step: number; bubbles: string[]; cards: Card[]; cardAfter: number; end: End;
+  score: number | null; areas: string[]; name: string | null; handoff: boolean; wait: boolean };
+export type Turn = {role: "user" | "assistant"; content: string; key?: string; at?: number;
+  delivery?: "accepted"; proposal?: Proposal; mode?: Mode};
+export type Lookup = {status: "verified" | "unavailable" | "sign_in" | "unmatched"; score?: number; areas?: string[]};
+export type State = {pending: string[]; lookup?: Lookup; firstName?: string; claim?: {key: string; at: number}; closedAt?: number};
+export type Thread = {contact_id: string; revision: number; history: Turn[]; fields: Record<string, unknown> & {v3?: State};
+  last_inbound_at: string | null; last_dm_at: string | null; handoff: boolean};
+export type Due = {mode: Mode; key: string; inputs: string[]};
+export const state = (row: Thread): State => row.fields.v3 ?? {pending: []};
