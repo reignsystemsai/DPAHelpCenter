@@ -1,3 +1,4 @@
+import {isReferralAcknowledgement} from "../_shared/prephub-credit-repair-referral.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.112.3";
 
@@ -172,6 +173,38 @@ async function backfill(){
   return json({ok:true,available:ids.length,counts:tally});
 }
 
+async function acknowledgePartnerEmail(event: {data?: {email_id?: string; to?: unknown}}) {
+  const domain = Deno.env.get("PREPHUB_PARTNER_REPLY_DOMAIN")?.trim().toLowerCase();
+  const key = Deno.env.get("RESEND_API_KEY");
+  const id = event.data?.email_id ?? "";
+  const recipients = Array.isArray(event.data?.to) ? event.data.to : [];
+  if (!domain || !key || !uuid.test(id)) return false;
+  const matching = recipients.filter((recipient: unknown): recipient is string =>
+    typeof recipient === "string" && recipient.toLowerCase().endsWith("@" + domain));
+  if (matching.length !== 1) return false;
+  const local = matching[0].split("@")[0];
+  const reference = local.startsWith("prephub-") ? local.slice(8) : "";
+  if (!uuid.test(reference)) return false;
+  const received = await fetch("https://api.resend.com/emails/receiving/" + id, {
+    headers: {authorization: "Bearer " + key}, signal: AbortSignal.timeout(7000),
+  });
+  if (!received.ok) throw new Error("Inbound email could not be retrieved");
+  const message = await received.json();
+  if (!Array.isArray(message.to) || !message.to.some((address: unknown) =>
+    typeof address === "string" && address.toLowerCase() === matching[0].toLowerCase())) return false;
+  const headers = message.headers as Record<string,string> | undefined;
+  const automated = Object.entries(headers ?? {}).some(([name,value]) =>
+    name.toLowerCase()==="auto-submitted" && String(value).trim().toLowerCase()!=="no");
+  if (automated || typeof message.from!=="string" || typeof message.text!=="string") return false;
+  const sender = message.from.match(/<([^<>]+)>$/)?.[1] ?? message.from;
+  const firstLine = message.text.trim().split(/\r?\n/)[0] ?? "";
+  if (!isReferralAcknowledgement(firstLine)) return false;
+  const {data,error} = await db.rpc("prephub_ack_partner_referral",{p_channel:"email",
+    p_sender:sender.trim(),p_event_id:id,p_reference:reference});
+  if (error) throw error;
+  return data===true;
+}
+
 Deno.serve(async req=>{
   if(req.method!=="POST")return json({error:"Use POST"},405);
   try {
@@ -191,6 +224,7 @@ Deno.serve(async req=>{
     if(raw.length>64000)return json({error:"Payload too large"},413);
     if(!await signatureValid(req,raw,await savedSecret()))return json({error:"Invalid signature"},401);
     const event=JSON.parse(raw);
+    if(event.type==="email.received")return json({ok:true,acknowledged:await acknowledgePartnerEmail(event)});
     await record(event.data?.email_id||"",String(event.type||"").replace(/^email\./,""),event.data?.to);
     return json({ok:true});
   }catch{
