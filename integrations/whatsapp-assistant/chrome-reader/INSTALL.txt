@@ -7,7 +7,7 @@ In Lifestyle 6 > Business & Tools > Messages, click Pair Chrome reader. Copy
 the one-time code into this extension's popup and click Pair Chrome.
 
 Use the signed-in WhatsApp Web tab for your current WhatsApp Business number.
-Select the relevant WhatsApp List and open a direct chat. The extension reads
-visible text that appeared after pairing. It does not open chats or send messages.
-If WhatsApp Web does not show a verified list or contact identity, reading pauses
-for that chat. Leave Chrome and WhatsApp Web running for the heartbeat.
+The reader checks the approved WhatsApp Lists and opens changed chats while
+you're idle. It restores the previous view and never types or sends a message.
+If WhatsApp Web does not show a verifiable List, chat or restoration target,
+the reader waits. Leave Chrome and WhatsApp Web open for the heartbeat.

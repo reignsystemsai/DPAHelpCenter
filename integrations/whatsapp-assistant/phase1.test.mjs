@@ -3,7 +3,7 @@ import test from "node:test";
 import { createRequire } from "node:module";
 import { createDraft, digest, newReaderKey } from "../../supabase/functions/_shared/whatsapp-assistant.mjs";
 const require = createRequire(import.meta.url);
-const { activeList, address, timestamp } = require("./chrome-reader/read-dom.js");
+const { activeList, address, timestamp, newActivity } = require("./chrome-reader/read-dom.js");
 
 const family = { person: { id: "family", name: "Brother", list_group: "Family", language: "en" },
   message: { contact_id: "family", text: "The kids won their basketball game." },
@@ -56,4 +56,16 @@ test("skips excluded groups and holds unknown contacts", async () => {
   for (const list_group of ["Notifications", "Miscellaneous", "Unknown", "Friends"]) {
     assert.equal(await createDraft({ ...family, person: { ...family.person, list_group } }), null);
   }
+});
+
+test("sidebar reads changed conversations and leaves unchanged or known group chats alone", () => {
+  const now = new Date(2026, 11, 12, 15, 30).getTime();
+  const start = now - 60000;
+  const row = { key: "latest preview", when: "3:30 PM", badge: "", knownGroup: false };
+  assert.equal(newActivity(row, undefined, start, now), true);
+  assert.equal(newActivity(row, row.key, start, now), false);
+  assert.equal(newActivity({ ...row, when: "Yesterday" }, undefined, start, now), false);
+  assert.equal(newActivity({ ...row, when: "Yesterday" }, "old preview", start, now), true);
+  assert.equal(newActivity({ ...row, when: "Yesterday", badge: "1 unread" }, undefined, start, now), true);
+  assert.equal(newActivity({ ...row, knownGroup: true }, "old preview", start, now), false);
 });

@@ -1,6 +1,6 @@
 # WhatsApp Web Reader
 
-Chrome reads visible one-to-one text from the signed-in WhatsApp Web tab when an approved List and a unique matching chat are rendered. The extension never clicks chat rows, reads WhatsApp storage, or sends a message. Unrendered chats, unsupported markup, group chats, and unapproved Lists are skipped. It uses only manifest V3 isolated content scripts and Chrome storage scoped to the extension. It keeps message bodies transient in the content script and submits over HTTPS.
+Chrome watches the approved WhatsApp Web Lists, uses native chat navigation to read changed one-to-one conversations, and restores the previous view. It waits while the owner uses the composer or the page and never types or sends a message. Group transcripts and unapproved Lists are excluded. It uses manifest V3 isolated content scripts, holds message bodies transiently, and submits over HTTPS.
 
 The Lifestyle 6 owner creates a one-time pairing code in Messages. It expires after ten minutes and only its hash is kept. Pairing Chrome exchanges the code for a scoped reader token, replacing the previous reader. The extension restricts observatory messages to the signed-in WhatsApp Web top frame. SQL validates identity, List, time, and deduplicates using chat key, timestamp and text. A heartbeat while the WhatsApp Web sidebar is open is checked by a once-per-minute database job, which writes an inbox alert after 30 minutes of silence.
 
