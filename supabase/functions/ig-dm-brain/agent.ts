@@ -117,7 +117,8 @@ export async function runDotAgent(input: Input, config: Config) {
       Date.parse(thread.last_inbound_at ?? "") > Date.parse(thread.timer_started_at)))) return empty;
 
   const recovery = input.event === "inbound" &&
-    (thread.fields.dot_recovery_pending || thread.history.at(-1)?.role === "user");
+    (thread.fields.dot_recovery_pending || thread.history.at(-1)?.role === "user" ||
+      (thread.history.length > 0 && /^(?:\?+|hello\?+)$/i.test(input.message?.trim() ?? "")));
   const recoveryState = typeof recovery === "object" ? recovery.state : undefined;
   const greeted = Boolean(recovery || thread.fields.dot_greeted ||
     thread.history.some((turn) => turn.role === "assistant" && greeting.test(turn.content)));
@@ -151,7 +152,9 @@ export async function runDotAgent(input: Input, config: Config) {
         method: "POST",
         headers: { authorization: "Bearer " + config.apiKey, "content-type": "application/json" },
         body: JSON.stringify({
-          model: config.model, instructions: config.playbook, input: JSON.stringify(context),
+          model: config.model, instructions: config.playbook, input: JSON.stringify({
+            ...context, ...(attempt > 0 ? { retry_instruction: "Rewrite for the current step using at most two short plain-text bubbles. Follow the required button layout when applicable." } : {}),
+          }),
           text: { format: resultFormat }, store: false, max_output_tokens: 460,
         }),
         signal: AbortSignal.timeout(attempt ? 2400 : 3300),
@@ -247,17 +250,18 @@ export async function runDotAgent(input: Input, config: Config) {
         buttons: selected.map((key) => ({ type: "url" as const, caption: links[key][0], url: links[key][1] })),
       };
     } catch {
-      // Retry the model with the same approved sheet. There is no scripted reply path.
+      // The next draft uses the same approved sheet and the simpler retry format.
     }
   }
   if (input.event === "timeout") return empty;
 
+  const firstName = redact(input.firstName).trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{M}'’-]/gu, "").slice(0, 40);
+  const greetingPrefix = greeted ? "" : firstName ? "Hi " + firstName + "! 😊 " : "Hi! 😊 ";
+  const recoveryPrefix = recovery ? "Sorry about the delay! 😊 Let’s pick up where we left off.\n\n" : greetingPrefix;
   if (thread.prephubLookupAttempted) {
     const clearRecovery = recovery ? { dot_recovery_pending: false as const } : {};
-    const name = redact(input.firstName).replace(/[^\p{L}\p{M}'’-]/gu, "").slice(0, 40);
-    const greeting = greeted ? "" : name ? "Hi " + name + "! 😊 " : "Hi! 😊 ";
     if (!lookup || typeof lookupScore !== "number") {
-      return { ...empty, text: greeting + (thread.prephubLookupUnavailable
+      return { ...empty, text: recoveryPrefix + (thread.prephubLookupUnavailable
         ? "I couldn’t check PREPHUB right now. You can sign in to PREPHUB to see your results."
         : lookupRetry ? "You can sign in to PREPHUB to see your readiness results."
         : "Could you double-check the spelling or number you used for the assessment?"),
@@ -269,29 +273,56 @@ export async function runDotAgent(input: Input, config: Config) {
       ? "Talk with your tax professional about filing, then upload your returns in PREPHUB."
       : remaining ? "Open PREPHUB to work on " + remaining + "." : "Open PREPHUB to review your next step.";
     const stage = lookupScore === 100 ? "score_100" : "score_shared";
-    return { ...empty, stage, text: greeting + "Great progress! 🙌 Your PREPHUB readiness is " + lookupScore + "%." +
-      (remaining ? " Still to go: " + remaining + "." : "") + "\n\n" + nextStep,
+    return { ...empty, stage, text: recoveryPrefix + "Great progress! 🙌 Your PREPHUB readiness is " + lookupScore + "%." +
+      (remaining ? " Still to go: " + remaining + "." : "") + (recovery ? " " : "\n\n") + nextStep,
       fields: { ...clearRecovery, ...(!greeted ? { dot_greeted: true } : {}), score: lookupScore, readiness_score: lookupScore,
         dot_lookup_retry_asked: false, dot_status_note: "readiness",
         dot_reply_fallback: { id: "", stage, reason: "lookup_draft_unavailable_after_retry" } } };
   }
-  const opener = greeted ? "" : "Hi there! 😊 ";
-  const knownState = confirmedState ?? recoveryState;
-  const place = knownState === "FL" ? "Florida" : "Georgia";
-  const stage = knownState ? "state_known" : empty.stage;
+  const knownState = confirmedState ?? recoveryState ?? thread.fields.state;
+  const place = knownState === "FL" ? "Florida" : knownState === "GA" ? "Georgia" : undefined;
+  const fields: Fields = {
+    ...(recovery ? { dot_recovery_pending: false } : {}),
+    ...(!greeted ? { dot_greeted: true } : {}),
+  };
+  let stage = empty.stage;
+  let text: string;
+  if (/\b(?:thank you|thanks|have a (?:good|great) (?:day|weekend))\b/i.test(input.message ?? "") &&
+      /^(?:thank you|thanks|have a (?:good|great) (?:day|weekend))[!.,\s]*(?:and\s+)?(?:have a (?:good|great) (?:day|weekend))?[!.,\s]*$/i.test(input.message?.trim() ?? "")) {
+    text = "You’re welcome! I look forward to helping you. Have a great day! 😊";
+  } else if ((confirmedState || recoveryState || stage === "state_known" || stage === "state_asked") && place &&
+      !thread.fields.assessment_offered && !thread.fields.purchase_area) {
+    fields.state = knownState;
+    stage = "state_known";
+    text = (confirmedState && !recovery ? place + " is a great choice 🙌 " : "") +
+      "What part of " + place + " are you looking to buy in?";
+  } else if (stage === "state_known" && !thread.opener_sent) {
+    fields.assessment_offered = true;
+    text = "Would you like the link to the free Homebuyer Readiness Assessment?";
+  } else if (stage === "new" && /\b(?:qualif\w*|approv\w*|programs?|buy(?:ing)? (?:a |my )?home|down payment|closing costs?)\b/i.test(input.message ?? "")) {
+    stage = "state_asked";
+    text = "Are you looking to buy in Florida or Georgia?";
+  } else {
+    const stageReplies = {
+      new: "Have you had a chance to take the free Homebuyer Readiness Assessment yet?",
+      state_asked: "Are you looking to buy in Florida or Georgia?",
+      state_known: "Let me know your readiness score when you’re done 😊",
+      opener_sent: "Let me know your readiness score when you’re done 😊",
+      assessment_started: "Let me know your readiness score when you’re done 😊",
+      score_shared: "Which areas are still open in PREPHUB? You can also share the email you used for the assessment.",
+      gap_named: "How long do you think you’ll need for your next PREPHUB task?",
+      plan_chosen: "When do you expect to start your PREPHUB plan?",
+      start_date_set: "Please sign in to PREPHUB and keep working through your next task.",
+      score_100: "When are you hoping to buy?",
+      live_invited: "Please sign in to PREPHUB to see your next task.",
+      handoff: "I’ll flag this for Doug so he can help you directly.",
+    } satisfies Record<Stage, string>;
+    text = stageReplies[stage];
+  }
   return {
-    ...empty, stage,
-    text: recovery
-      ? "Sorry about the delay! 😊 Let’s pick up where we left off.\n\n" +
-        (knownState ? "What part of " + place + " are you looking to buy in?" : "What would help you move forward from your last step?")
-      : confirmedState
-      ? opener + place + " is a great choice 🙌\n\nWhat part of " + place + " are you looking to buy in?"
-      : opener + "I’m here to help you take the next step. Could you tell me a little more about what you’d like help with?",
-    fields: {
-      ...(knownState ? { state: knownState } : {}),
-      ...(recovery ? { dot_recovery_pending: false } : {}),
-      ...(!greeted ? { dot_greeted: true } : {}),
-      dot_reply_fallback: { id: "", stage, reason: config.apiKey ? "draft_unavailable_after_retry" : "model_unconfigured" },
-    },
+    ...empty, stage, text: recoveryPrefix + text,
+    waitForState: stage === "state_asked" && !thread.timer_started_at,
+    fields: { ...fields, dot_reply_fallback: { id: "", stage,
+      reason: config.apiKey ? "draft_unavailable_after_retry" : "model_unconfigured" } },
   };
 }
