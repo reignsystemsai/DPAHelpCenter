@@ -44,7 +44,7 @@ for (const example of examples) {
       assert.equal(input.message_text, example.inbound);
       assert.equal(input.first_name, "Rico");
       assert.equal(input.conversation_stage, "opener");
-      assert.match(payload.instructions, /write a fresh response .*actually wrote/i);
+      assert.match(payload.instructions, /write each reply to the person.s actual message/i);
       assert.match(payload.instructions, /first reply.*respond directly.*Florida or Georgia/i);
       if (failOnce) {
         failOnce = false;
