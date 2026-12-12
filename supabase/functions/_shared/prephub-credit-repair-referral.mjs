@@ -1,10 +1,14 @@
 export const SHARE_CONSENT_VERSION = "credit-repair-partner-v1";
 export const CREDIT_REPAIR_PARTNER_SECRET = "prephub_credit_repair_partner_phil";
 
-const PLAN_LABELS = {
-  full: "First-Time Homebuyer Credit Pathway",
-  sweep: "Credit Sweep + Tradeline Assessment",
-};
+const PHIL_PLAN_KEY = "sweep";
+const PHIL_PLAN_LABEL = "Credit Sweep + Tradeline Assessment";
+const DOUG_PLAN_KEYS = new Set(["self", "review", "full"]);
+
+export function creditPlanRoute(planKey) {
+  if (planKey === PHIL_PLAN_KEY) return "phil";
+  return DOUG_PLAN_KEYS.has(planKey) ? "doug" : null;
+}
 const GAP_LABELS = {
   credit: "Credit preparation",
   dti: "Income and debt-to-income",
@@ -59,10 +63,9 @@ export function referralDestination({ mode, partner, ownerPhone, ownerEmail, syn
 }
 
 export function buildReferral({ lead, consent, mode, partner, ownerPhone, ownerEmail, channel = "sms" }) {
-  if (!lead || !UUID.test(lead.id ?? "")) return null;
+  if (!lead || !UUID.test(lead.id ?? "") || creditPlanRoute(lead.planKey) !== "phil") return null;
 
-  const plan = Object.hasOwn(PLAN_LABELS, lead.planKey) ? PLAN_LABELS[lead.planKey] : null;
-  if (!plan || consent?.granted !== true || consent.version !== SHARE_CONSENT_VERSION ||
+  if (consent?.granted !== true || consent.version !== SHARE_CONSENT_VERSION ||
       consent.partnerId !== partner?.id || consent.leadId !== lead.id ||
       consent.planKey !== lead.planKey || !Number.isFinite(Date.parse(consent.grantedAt))) {
     return null;
@@ -91,7 +94,7 @@ export function buildReferral({ lead, consent, mode, partner, ownerPhone, ownerE
     `State: ${lead.state}`,
     `Readiness: ${lead.score}%`,
     `Prep areas: ${gaps.join(", ") || "None recorded"}`,
-    `Plan: ${plan}`,
+    `Plan: ${PHIL_PLAN_LABEL}`,
     "Reply Got it or Yes received.",
   ].join("\n");
 
