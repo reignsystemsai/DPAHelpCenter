@@ -209,6 +209,13 @@ async function deliver(){
   for(const job of jobs){
     let status="needs_review",provider_id=null,detail=null;
     try{
+      const ownerSms = job.channel === "sms" && !["consent","next_step"].includes(job.purpose);
+      if(ownerSms && Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true"){
+        checked(await db.from("prephub_audit_outbox").update({
+          status:"blocked",detail:"Logged for the daily Business Alerts status",
+        }).eq("id",job.id).eq("status","sending"));
+        continue;
+      }
       const result=await (["consent","next_step"].includes(job.purpose)?leadEmail(job):ownerDelivery(job));
       if(result&&typeof result==="object"){
         checked(await db.from("prephub_audit_outbox").update({status:"pending",available_at:result.defer,
