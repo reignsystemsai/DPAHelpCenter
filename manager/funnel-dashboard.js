@@ -32,7 +32,7 @@ view.innerHTML=`<h3>Funnel Dashboard</h3><form data-filters style="display:flex;
   <button class="secondary">Apply</button><button class="secondary" type="button" data-manychat-filter>ManyChat</button></form>
   <details data-manychat-log><summary>ManyChat request log</summary><div data-manychat-log-results></div></details>
   <p>Dates select when the leads entered. Conversion and stage time use recorded activity. Missing stage timestamps are excluded from averages.</p>
-  <p role="status" data-funnel-status></p><div data-funnel-results></div>`;
+  <p role="status" data-funnel-status></p><p data-intake-check hidden></p><div data-funnel-results></div>`;
 const modal=document.createElement("dialog");
 modal.className="call-history";
 modal.innerHTML=`<header><h2 data-label></h2><button type="button" data-close aria-label="Close funnel lead list">×</button></header><div data-detail></div>`;
@@ -90,6 +90,13 @@ async function load() {
   const params=Object.fromEntries(["from","to","track","state","source"].map(key=>["p_"+key,String(filters.get(key)||"").trim()||null]));
   if(params.p_from&&params.p_to&&params.p_from>params.p_to){status.textContent="Choose an end date on or after the start date.";return;}
   status.textContent="Loading funnel…";
+  const intakeCheck=view.querySelector("[data-intake-check]");
+  intakeCheck.hidden=true;
+  void supabaseClient.rpc("prephub_manager_intake_check").then(({data,error})=>{
+    if(request!==requested||error||!data)return;
+    intakeCheck.textContent="Last 48 hours: "+data.saved+" customer assessments · "+data.engaged+" signed in. Owner/test: "+data.test_saved+" saved · "+data.test_engaged+" signed in (excluded from customer totals).";
+    intakeCheck.hidden=false;
+  }).catch(()=>{});
   try {
     const all=[];
     for(let offset=0;;offset+=500){
