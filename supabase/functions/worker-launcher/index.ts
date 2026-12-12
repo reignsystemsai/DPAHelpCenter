@@ -37,8 +37,24 @@ Deno.serve(async (request) => {
           typeof detail !== "string" || detail.length > 450 || !Number.isSafeInteger(agentRunId) ||
           ![id, lease].every((x) => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))
         return json({ error: "Invalid agent operation" }, 400);
+      let providerStatus: number | null = null;
+      if (operation === "manychat_health") {
+        if (!await rpc("doug_render_agent_provider_allowed", { p_key: key, p_id: id, p_lease: lease, p_run: agentRunId }))
+          return json({ error: "Expired or unauthorized ManyChat check" }, 409);
+        const providerKey = Deno.env.get("MANYCHAT_API_KEY")?.trim() || Deno.env.get("MANYCHAT_API_TOKEN")?.trim();
+        if (providerKey) {
+          try {
+            const response = await fetch("https://api.manychat.com/fb/page/getInfo", {
+              method: "GET", redirect: "error", signal: AbortSignal.timeout(6500),
+              headers: { Authorization: "Bearer " + providerKey },
+            });
+            providerStatus = response.status;
+            await response.body?.cancel();
+          } catch { providerStatus = null; }
+        }
+      }
       const outcome = await rpc("doug_render_agent_work", {
-        p_key: key, p_id: id, p_lease: lease, p_run: agentRunId, p_operation: operation, p_detail: detail,
+        p_key: key, p_id: id, p_lease: lease, p_run: agentRunId, p_operation: operation, p_detail: detail, p_provider_status: providerStatus,
       });
       return outcome ? json(outcome) : json({ error: "Expired lease or unauthorized" }, 409);
     }
