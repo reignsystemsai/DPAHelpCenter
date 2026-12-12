@@ -364,6 +364,15 @@
             <p data-audit-status role="status" style="padding:0 18px">Open Self-Audit to load the latest results.</p>
             <ul data-audit-issues aria-label="Delivery issues"></ul>
             <div style="padding:0 18px"><h3>30-minute report</h3><p data-half-hour-summary></p><p data-half-hour-next></p><ul data-half-hour-needs></ul><h4>Needs Doug’s OK</h4><ul data-half-hour-approval></ul><p data-build-scheduler></p></div>
+            <section data-doug-approvals hidden aria-labelledby="dougApprovalsTitle" style="padding:0 18px">
+              <div class="panel-head"><h4 id="dougApprovalsTitle">Doug Approvals</h4><button type="button" class="secondary" data-doug-approval-refresh>Refresh</button></div>
+              <p data-doug-approval-status role="status"></p>
+              <div class="table-wrap"><table>
+                <thead><tr><th scope="col">Action</th><th scope="col">Worker</th><th scope="col">Status</th><th scope="col">Decision</th></tr></thead>
+                <tbody data-doug-approval-rows></tbody>
+              </table></div>
+            </section>
+
             <div data-engagement-targets style="padding:0 18px">
               <h4>Engagement targets</h4>
               <p data-targets-summary role="status"></p>
@@ -1759,5 +1768,5 @@
 <script src="/manager/nurture-report.js?v=2" type="module"></script>
 <script src="/manager/autopilot.js?v=20261204-dpa-email-brand" type="module"></script>
 <script src="/manager/texts-inbox.js" type="module"></script>
-<script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261203-adaptive"></script></body>
+<script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261203-adaptive"></script><script src="/manager/doug-approvals.js?v=20261212"></script></body>
 </html>
