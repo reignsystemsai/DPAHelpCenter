@@ -26,8 +26,22 @@ Deno.serve(async (request) => {
   if (!/^[A-Za-z0-9_-]{43}$/.test(key)) return json({ error: "Unauthorized" }, 401);
   try {
     const raw = await request.text();
-    if (raw.length > 120) return json({ error: "Invalid request" }, 400);
-    const { mode } = JSON.parse(raw);
+    if (raw.length > 1500) return json({ error: "Invalid request" }, 400);
+    const { mode, action, id, lease, run_id: agentRunId, operation, detail } = JSON.parse(raw);
+    if (mode === "agent") {
+      if (action === "claim") {
+        const claim = await rpc("doug_render_agent_claim", { p_key: key });
+        return claim ? json(claim) : json({ error: "Unauthorized" }, 401);
+      }
+      if (action !== "work" || typeof operation !== "string" || operation.length > 48 ||
+          typeof detail !== "string" || detail.length > 450 || !Number.isSafeInteger(agentRunId) ||
+          ![id, lease].every((x) => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))
+        return json({ error: "Invalid agent operation" }, 400);
+      const outcome = await rpc("doug_render_agent_work", {
+        p_key: key, p_id: id, p_lease: lease, p_run: agentRunId, p_operation: operation, p_detail: detail,
+      });
+      return outcome ? json(outcome) : json({ error: "Expired lease or unauthorized" }, 409);
+    }
     if (mode !== "pilot" && mode !== "scheduled" && mode !== "launcher") return json({ error: "Invalid mode" }, 400);
     const token = Deno.env.get("MANYCHAT_API_KEY")?.trim() || Deno.env.get("MANYCHAT_API_TOKEN")?.trim();
     const tick = await rpc("doug_worker_scheduled_tick", { p_key: key, p_mode: mode, p_dispatch: mode === "scheduled" && Boolean(token) });
