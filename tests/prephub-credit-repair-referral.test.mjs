@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildReferral,
+  creditPlanRoute,
   isReferralAcknowledgement,
   isReferralReminderDue,
   matchesReferralAcknowledgement,
@@ -17,7 +18,7 @@ const partner = {
 const lead = {
   id: "a4a6dad5-8f76-40cf-a002-d02301afa139",
   name: "Jordan Example", email: "jordan@example.test", phone: "+12025550102",
-  state: "GA", score: 75, gapKeys: ["credit", "private report details"], planKey: "full", synthetic: true,
+  state: "GA", score: 75, gapKeys: ["credit", "private report details"], planKey: "sweep", synthetic: true,
 };
 const consent = {
   granted: true, version: SHARE_CONSENT_VERSION, partnerId: partner.id, leadId: lead.id,
@@ -25,11 +26,11 @@ const consent = {
 };
 const fixture = { lead, consent, partner, ownerPhone, mode: "test" };
 
-test("a consenting synthetic credit plan routes to the authorized owner only", () => {
+test("the consenting synthetic sweep plan routes to the authorized owner only", () => {
   const result = buildReferral(fixture);
   assert.equal(result.to, ownerPhone);
   assert.match(result.body, /TEST credit repair referral/);
-  assert.match(result.body, /First-Time Homebuyer Credit Pathway/);
+  assert.match(result.body, /Credit Sweep \+ Tradeline Assessment/);
   assert.match(result.body, /Credit preparation/);
   assert.doesNotMatch(result.body, /private report details/);
 });
@@ -43,11 +44,38 @@ test("test delivery refuses real leads, mismatched recipients and the partner's 
 test("referrals require explicit, versioned consent bound to the lead, partner and plan", () => {
   for (const patch of [
     { granted: false }, { version: "" }, { partnerId: "other" }, { leadId: "" },
-    { planKey: "sweep" }, { grantedAt: "not a timestamp" },
+    { planKey: "full" }, { grantedAt: "not a timestamp" },
   ]) {
     assert.equal(buildReferral({ ...fixture, consent: { ...consent, ...patch } }), null);
   }
   assert.equal(buildReferral({ ...fixture, lead: { ...lead, planKey: "self" } }), null);
+});
+
+test("the other three plans route to Doug even if partner consent is present", () => {
+  const testPartner = {
+    ...partner,
+    email: "partner@example.test", test_email: "owner@example.test", delivery_enabled: true,
+  };
+
+  for (const planKey of ["self", "review", "full"]) {
+    assert.equal(creditPlanRoute(planKey), "doug");
+    for (const channel of ["sms", "email"]) {
+      for (const mode of ["test", "live"]) {
+        assert.equal(buildReferral({
+          ...fixture,
+          channel,
+          mode,
+          ownerEmail: testPartner.test_email,
+          lead: { ...lead, planKey, synthetic: mode === "test" },
+          consent: { ...consent, planKey },
+          partner: testPartner,
+        }), null);
+      }
+    }
+  }
+
+  assert.equal(creditPlanRoute("sweep"), "phil");
+  assert.equal(creditPlanRoute("unknown"), null);
 });
 
 test("disabled and unconfigured delivery modes do not resolve a destination", () => {
