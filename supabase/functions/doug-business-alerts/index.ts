@@ -50,9 +50,12 @@ Deno.serve(async (request) => {
       if (await verified.json() !== true) return reply({ error: "unauthorized" }, 401);
     }
     if (read) {
-      const response = await database(TABLE + "?select=" + FIELDS + "&order=created_at.desc&limit=25");
+      const [response, counts] = await Promise.all([
+        database(TABLE + "?select=" + FIELDS + "&order=created_at.desc&limit=25"),
+        database("rpc/prephub_intake_business_counts", { method: "POST", body: "{}" }).catch(() => null),
+      ]);
       if (!response.ok) return reply({ error: "storage_unavailable" }, 502);
-      return reply({ alerts: await response.json() });
+      return reply({ alerts: await response.json(), intake_metrics: counts?.ok ? await counts.json() : null });
     }
 
     const raw = await request.text();
@@ -81,7 +84,8 @@ Deno.serve(async (request) => {
       return reply({ error: "invalid_event" }, 400);
     }
 
-    const shouldText = kind === "approval_needed" && input.urgency === "critical";
+    const intakeFailure = kind === "failed" && source === "PREPHUB Intake" && /^prephub-intake-failed:[a-f0-9]{28}$/.test(event_key);
+    const shouldText = input.urgency === "critical" && (kind === "approval_needed" || intakeFailure);
     const inserted = await database(TABLE + "?on_conflict=event_key", {
       method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=representation" },
       body: JSON.stringify({ event_key, kind, source, summary, next_step,
@@ -98,7 +102,7 @@ Deno.serve(async (request) => {
 
     let sms_status = "blocked";
     let sms_provider_id = null;
-    const sendingEnabled = Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true" ||
+    const sendingEnabled = intakeFailure || Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true" ||
       await database("rpc/prephub_doug_alert_sms_enabled", { method: "POST", body: "{}" })
         .then((response) => response.ok ? response.json() === true : false).catch(() => false);
     const optIn = sendingEnabled
