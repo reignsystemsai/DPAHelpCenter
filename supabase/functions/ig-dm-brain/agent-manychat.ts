@@ -86,15 +86,30 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
         let storedMessage = message;
         if (event === "inbound" && !thread.handoff) {
           const emailPattern = /[a-z0-9.!#$%&'*+\/=?^_{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+\b/gi;
-          const emails = rawMessage.match(emailPattern);
-          if (emails?.length) {
-            storedMessage = redact(rawMessage.replace(emailPattern, "[email omitted]"));
-            if (emails.length === 1) {
-              thread.prephubLookupAttempted = true;
+          const phonePattern = /(?<!\w)(?:\+?1[\s.-]*)?(?:\(\d{3}\)|\d{3})[\s.-]*\d{3}[\s.-]*\d{4}(?!\w)/g;
+          const leadIdPattern = /\bDPA-(?:[A-Z0-9]+-)+[A-Z0-9]+\b/gi;
+          const emails = rawMessage.match(emailPattern) ?? [];
+          const withoutEmail = rawMessage.replace(emailPattern, "[email omitted]");
+          const leadIds = withoutEmail.match(leadIdPattern) ?? [];
+          const withoutIds = withoutEmail.replace(leadIdPattern, "[lead ID omitted]");
+          const phones = withoutIds.match(phonePattern) ?? [];
+          const identifiers = emails.length ? { kind: "email", values: emails.map((value) => value.toLowerCase()) }
+            : phones.length ? { kind: "phone", values: phones.map((value) => value.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "")) }
+            : { kind: "lead_id", values: leadIds.map((value) => value.toUpperCase()) };
+          const values = [...new Set(identifiers.values)];
+          if (values.length) {
+            storedMessage = redact(withoutIds.replace(phonePattern, "[phone omitted]"));
+            thread.prephubLookupAttempted = true;
+            thread.prephubStatus = null;
+            if (values.length === 1) {
               try {
-                thread.prephubStatus = await rpc("dot_link_pilot_prephub", { p_contact: contact, p_email: emails[0].trim().replace(/[.\s]+$/u, "").toLowerCase() }) as PrephubStatus | null;
+                thread.prephubStatus = await rpc("dot_lookup_linked_pilot_prephub", {
+                  p_contact: contact, p_kind: identifiers.kind, p_value: values[0],
+                }) as PrephubStatus | null;
+                console.info("Dot PREPHUB lookup", { id: inboundKey ?? String(thread.revision + 1), kind: identifiers.kind, matched: Boolean(thread.prephubStatus) });
               } catch {
-                console.warn("Dot assessment lookup unavailable");
+                thread.prephubLookupUnavailable = true;
+                console.warn("Dot PREPHUB lookup unavailable", { id: inboundKey ?? String(thread.revision + 1), kind: identifiers.kind });
               }
             }
           }

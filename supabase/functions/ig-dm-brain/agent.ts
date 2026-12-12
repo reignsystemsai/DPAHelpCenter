@@ -7,6 +7,7 @@ const stages = ["new", "state_asked", "state_known", "opener_sent", "assessment_
   "gap_named", "plan_chosen", "start_date_set", "score_100", "live_invited", "handoff"] as const;
 type Stage = typeof stages[number];
 type Fields = {
+  dot_lookup_retry_asked?: boolean;
   dot_greeted?: boolean; dot_clarified?: boolean; dot_status_note?: "readiness" | "reply";
   assessment_offered?: boolean;
   dot_recovery_pending?: false | { state?: "FL" | "GA"; step?: "purchase_area" };
@@ -18,7 +19,7 @@ type Fields = {
 export type Thread = {
   history: Turn[]; fields: Fields; opener_sent: boolean; timer_started_at?: string | null;
   last_inbound_at?: string | null; handoff?: boolean; conversation_stage?: Stage;
-  prephubStatus?: PrephubStatus | null; prephubLookupAttempted?: boolean;
+  prephubStatus?: PrephubStatus | null; prephubLookupAttempted?: boolean; prephubLookupUnavailable?: boolean;
   smsContext?: string;
 };
 type Input = { firstName: string; thread: Thread; event: "inbound" | "timeout"; message?: string };
@@ -124,6 +125,11 @@ export async function runDotAgent(input: Input, config: Config) {
   const confirmedState = thread.conversation_stage === "state_asked" && directState
     ? (directState.startsWith("fl") ? "FL" : "GA") : undefined;
   const lookup = thread.prephubLookupAttempted ? thread.prephubStatus : undefined;
+  const areaLabels = { credit: "credit", income: "income and debts", employment: "work history", taxes: "taxes" } as const;
+  const areaNames = (Object.keys(areaLabels) as (keyof typeof areaLabels)[])
+    .filter((area) => lookup?.areas[area] === "missing").map((area) => areaLabels[area]);
+  const lookupScore = lookup?.readiness_score;
+  const lookupRetry = Boolean(thread.fields.dot_lookup_retry_asked);
   const context = {
     first_name: redact(input.firstName).slice(0, 60),
     event: input.event, ...easternCalendar(now), greeted,
@@ -133,10 +139,9 @@ export async function runDotAgent(input: Input, config: Config) {
     confirmed_state_this_turn: confirmedState,
     assessment_sent: thread.opener_sent, assessment_offered: Boolean(thread.fields.assessment_offered), stage: thread.conversation_stage ?? "new",
     known_fields: thread.fields,
-    verified_email_lookup: lookup === undefined ? undefined : lookup && {
-      readiness_score: lookup.readiness_score,
-      areas: Object.keys(lookup.areas).filter((key) => lookup.areas[key as keyof typeof lookup.areas] === "missing"),
-    },
+    prephub_lookup: lookup === undefined ? undefined : lookup
+      ? { result: "match", readiness_score: lookupScore, areas_left: areaNames }
+      : { result: thread.prephubLookupUnavailable ? "unavailable" : "no_match", already_asked_to_retry: lookupRetry },
     history: thread.history.slice(-12).map(({ role, content }) => ({ role, content: redact(content).slice(0, 1100) })),
     inbound: redact(input.message ?? "").slice(0, 1500),
   };
@@ -208,6 +213,12 @@ export async function runDotAgent(input: Input, config: Config) {
         fields.score = fields.readiness_score = latestScore;
       }
       if (confirmedState) fields.state = confirmedState;
+      if (thread.prephubLookupAttempted) {
+        if (!lookup || result.clarification || !claims.some((claim) => Number(claim[1]) === lookupScore) ||
+            !areaNames.every((area) => new RegExp(area.replace(" and ", "(?: and | & )"), "i").test(plain))) continue;
+        if (typeof lookupScore === "number") fields.score = fields.readiness_score = lookupScore;
+        fields.dot_lookup_retry_asked = false;
+      }
       const amounts = raw.match(/\$[\d,]+/g) ?? [];
       if (amounts.length) {
         const amount = program === "fl_hometown_heroes" ? "$35,000" :
@@ -241,6 +252,29 @@ export async function runDotAgent(input: Input, config: Config) {
   }
   if (input.event === "timeout") return empty;
 
+  if (thread.prephubLookupAttempted) {
+    const clearRecovery = recovery ? { dot_recovery_pending: false as const } : {};
+    const name = redact(input.firstName).replace(/[^\p{L}\p{M}'’-]/gu, "").slice(0, 40);
+    const greeting = greeted ? "" : name ? "Hi " + name + "! 😊 " : "Hi! 😊 ";
+    if (!lookup || typeof lookupScore !== "number") {
+      return { ...empty, text: greeting + (thread.prephubLookupUnavailable
+        ? "I couldn’t check PREPHUB right now. You can sign in to PREPHUB to see your results."
+        : lookupRetry ? "You can sign in to PREPHUB to see your readiness results."
+        : "Could you double-check the spelling or number you used for the assessment?"),
+        fields: { ...clearRecovery, ...(!greeted ? { dot_greeted: true } : {}),
+          ...(!thread.prephubLookupUnavailable ? { dot_lookup_retry_asked: true } : {}) } };
+    }
+    const remaining = new Intl.ListFormat("en").format(areaNames);
+    const nextStep = areaNames.length === 1 && areaNames[0] === "taxes"
+      ? "Talk with your tax professional about filing, then upload your returns in PREPHUB."
+      : remaining ? "Open PREPHUB to work on " + remaining + "." : "Open PREPHUB to review your next step.";
+    const stage = lookupScore === 100 ? "score_100" : "score_shared";
+    return { ...empty, stage, text: greeting + "Great progress! 🙌 Your PREPHUB readiness is " + lookupScore + "%." +
+      (remaining ? " Still to go: " + remaining + "." : "") + "\n\n" + nextStep,
+      fields: { ...clearRecovery, ...(!greeted ? { dot_greeted: true } : {}), score: lookupScore, readiness_score: lookupScore,
+        dot_lookup_retry_asked: false, dot_status_note: "readiness",
+        dot_reply_fallback: { id: "", stage, reason: "lookup_draft_unavailable_after_retry" } } };
+  }
   const opener = greeted ? "" : "Hi there! 😊 ";
   const knownState = confirmedState ?? recoveryState;
   const place = knownState === "FL" ? "Florida" : "Georgia";
