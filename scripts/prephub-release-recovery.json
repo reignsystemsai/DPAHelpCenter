@@ -1,13 +1,7 @@
 {
   "functions": [
-    "manager-actions",
-    "manychat-lead",
-    "prephub-application",
     "prephub-autopilot",
-    "prephub-intake",
-    "prephub-self-audit",
-    "prephub-sms",
-    "prephub-workbook-auth"
+    "prephub-self-audit"
   ],
   "migrations": []
 }
