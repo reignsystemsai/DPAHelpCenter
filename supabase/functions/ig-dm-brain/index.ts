@@ -253,6 +253,21 @@ export function createHandler(config: Config) {
       });
     }
 
+    if (input.conversation_stage === "opener" &&
+        !input.last_10_messages.some((turn) => turn.role === "agent") &&
+        /^how do i qualify[?!.]*$/i.test(input.message_text.trim())) {
+      const name = /^[\p{L}\p{M}][\p{L}\p{M} .’'-]{0,39}$/u.test(input.first_name)
+        ? ` ${input.first_name}`
+        : "";
+      return reply({
+        reply_text: `Hey${name}! Great question. 😊 The first step is our free 2-minute Homebuyer Readiness Assessment, no credit check. Click this link and let me know your score when you're done!`,
+        next_stage: "opener",
+        extracted_fields: {},
+        handoff: false,
+        button_actions: ["assessment"],
+      }, input);
+    }
+
     try {
       const instructions = await config.playbook();
       const response = await config.fetch("https://api.openai.com/v1/responses", {
