@@ -16,6 +16,8 @@ export type Thread = {
   timer_started_at?: string | null;
   last_inbound_at?: string | null;
   handoff?: boolean;
+  conversation_stage?: Stage;
+  last_dm_at?: string | null;
   smsContext?: "available" | "pending" | "recorded" | "unavailable";
 };
 type Button = { type: "url"; caption: string; url: string };
@@ -28,6 +30,7 @@ export type Decision = {
   waitForState: boolean;
   toolsUsed: string[];
   requestSms?: boolean;
+  stage: Stage;
 };
 type Input = {
   firstName: string;
@@ -88,11 +91,61 @@ const live: Button[] = [
   { type: "url", caption: "Save my live spot", url: "https://www.dpahelpcenter.com/webinar/prephub-live/?utm_source=instagram" },
   { type: "url", caption: "Log in to PREPHUB", url: "https://www.dpahelpcenter.com/prephub/" },
 ];
+const stages = ["new", "state_asked", "state_known", "opener_sent", "assessment_started", "score_shared",
+  "gap_named", "plan_chosen", "start_date_set", "score_100", "live_invited", "handoff"] as const;
+export type Stage = typeof stages[number];
+const stateQuestionPattern = /(?:florida\s+or\s+georgia|georgia\s+or\s+florida)[^?]*\?/i;
+const helpFunnelPattern = /\b(?:qualif\w*|down payment|buy(?:ing)?|assistance|homebuy\w*|house|mortgage)\b/i;
+
+function nextStep(text: string): boolean {
+  const parts = Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(text));
+  const ending = parts.at(-1)?.segment.trim() ?? "";
+  return /\?[”"']?$/.test(ending) || /^(?:please\s+)?(?:tell me|let me know|send me|reply(?:\s+with)?|click|tap|start|complete|take|choose|pick|log in|sign in|register|save your spot|review|visit|open|share|check|book|apply|watch|use|compare)\b/i.test(ending);
+}
+
+function inferredStage(input: Input, decision: Decision, modelStage?: Stage): Stage {
+  const saved = { ...input.thread.fields, ...decision.fields };
+  const prior = input.thread.conversation_stage;
+  if (decision.handoff || input.thread.handoff) return "handoff";
+  if (decision.opener) return "opener_sent";
+  if (decision.toolsUsed.includes("send_live_invite") && decision.buttons.length) return "live_invited";
+  if (saved.score === 100) return "score_100";
+  if (saved.start_date) return "start_date_set";
+  if (saved.plan) return "plan_chosen";
+  if (saved.gaps?.length) return "gap_named";
+  if (saved.score != null) return "score_shared";
+  if (input.thread.opener_sent && (modelStage === "assessment_started" || prior === "assessment_started")) return "assessment_started";
+  if (prior === "live_invited") return prior;
+  if (input.thread.opener_sent) return "opener_sent";
+  if (saved.state) return "state_known";
+  if (stateQuestionPattern.test(decision.text) || prior === "state_asked") return "state_asked";
+  return "new";
+}
+
+function forwardFallback(input: Input, decision: Decision, clarifyState: boolean): string {
+  if (clarifyState) return "What would you like help with today?";
+  const saved = { ...input.thread.fields, ...decision.fields };
+  if (decision.handoff) return "Tell me what you’d like Doug to focus on when he reviews this.";
+  if (decision.toolsUsed.includes("send_live_invite")) return "Tap Save my live spot to register for PREPHUB Live.";
+  if (!saved.state && !input.thread.opener_sent && helpFunnelPattern.test(input.message ?? "")) {
+    return "Are you looking to buy in Florida or Georgia?";
+  }
+  if (saved.score === 100) return "Would you like to start your application or talk through timing first?";
+  if (saved.start_date) return "What would help you get ready for your start date?";
+  if (saved.plan) return "When would you like to start your PREPHUB plan?";
+  if (saved.gaps?.length) return "Which PREPHUB plan would you like to explore first?";
+  if (saved.score != null) return "What areas did the assessment say you need to work on?";
+  if (input.thread.opener_sent && /\b(?:assessment|score)\b/i.test(input.message ?? "")) {
+    return "Let me know your score when you finish the assessment.";
+  }
+  return "What would you like help with today?";
+}
+
 const resultSchema = {
   type: "json_schema", name: "dot_instagram_reply", strict: true,
   schema: {
-    type: "object", additionalProperties: false, required: ["text", "wait_for_state"],
-    properties: { text: { type: "string" }, wait_for_state: { type: "boolean" } },
+    type: "object", additionalProperties: false, required: ["text", "wait_for_state", "conversation_stage"],
+    properties: { text: { type: "string" }, wait_for_state: { type: "boolean" }, conversation_stage: { type: "string", enum: stages } },
   },
 };
 
@@ -159,7 +212,7 @@ function safeModelText(value: unknown): string {
 
 export async function runDotAgent(input: Input, config: Config): Promise<Decision> {
   const decision: Decision = {
-    text: "", buttons: [], fields: {}, opener: false, handoff: false, waitForState: false, toolsUsed: [],
+    text: "", buttons: [], fields: {}, opener: false, handoff: false, waitForState: false, toolsUsed: [], stage: input.thread.conversation_stage ?? "new",
   };
   if (input.thread.handoff) return decision;
   const now = Date.now();
@@ -170,11 +223,13 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
 
   const lastAssistant = input.thread.history.findLast((turn) => turn.role === "assistant")?.content ?? "";
   const standaloneState = /^\s*(?:florida|georgia|fl|ga)[.!?]*\s*$/i.test(input.message ?? "");
-  const stateQuestion = /(?:florida\s+or\s+georgia|georgia\s+or\s+florida)[^?]*\?/i.test(lastAssistant);
+  const stateQuestion = stateQuestionPattern.test(lastAssistant);
   const clarifyState = input.event === "inbound" && standaloneState && !stateQuestion;
   const context = {
     first_name: boundedText(input.firstName, 60),
     saved_fields: input.thread.fields,
+    current_funnel_stage: inferredStage(input, decision),
+    last_dm_at: input.thread.last_dm_at ?? null,
     history: input.thread.history.map((turn) => ({ role: turn.role, content: redact(turn.content) })),
     current_inbound: input.event === "inbound" ? redact(input.message ?? "") : null,
     event: input.event,
@@ -187,43 +242,76 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
     : config.playbook;
   const transcript: unknown[] = [{ role: "user", content: JSON.stringify(context) }];
   const deadline = now + 18_000;
+  let repaired = false;
+  let repairFallback = "";
+  let repairStage: Stage | undefined;
+  const finish = (text: string, modelStage?: Stage) => {
+    decision.text = text;
+    decision.stage = inferredStage(input, decision, modelStage);
+    decision.waitForState = input.event === "inbound" && !input.thread.opener_sent && !decision.handoff &&
+      !(decision.fields.state ?? input.thread.fields.state) && stateQuestionPattern.test(text);
+    return decision;
+  };
   for (let round = 0; round < 5; round++) {
     const remaining = deadline - Date.now();
-    if (remaining <= 0) throw new Error("dot_timeout");
+    if (remaining <= 0) {
+      if (repaired) return finish(repairFallback, repairStage);
+      throw new Error("dot_timeout");
+    }
     const response = await config.fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { authorization: `Bearer ${config.apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({
         model: config.model, instructions, input: transcript,
-        ...(clarifyState ? {} : {
+        ...(clarifyState || repaired ? {} : {
           tools: input.thread.smsContext === "available" && input.event === "inbound" ? [...tools, requestSmsTool] : tools,
           parallel_tool_calls: false,
         }),
         store: false, text: { format: resultSchema },
         max_output_tokens: 700,
       }),
-      signal: AbortSignal.timeout(remaining),
+      signal: AbortSignal.timeout(repaired ? Math.min(remaining, 4_000) : remaining),
+    }).catch((error) => {
+      if (repaired) return null;
+      throw error;
     });
-    if (!response.ok) throw new Error(`dot_model_http_${response.status}`);
+    if (!response?.ok) {
+      if (repaired) return finish(repairFallback, repairStage);
+      throw new Error(`dot_model_http_${response?.status}`);
+    }
     const data = await response.json() as { status?: string; output?: ModelItem[] };
-    if (data.status !== "completed" || !Array.isArray(data.output)) throw new Error("dot_incomplete");
+    if (data.status !== "completed" || !Array.isArray(data.output)) {
+      if (repaired) return finish(repairFallback, repairStage);
+      throw new Error("dot_incomplete");
+    }
     const calls = data.output.filter((item) => item.type === "function_call");
     if (!calls.length) {
       const item = data.output.flatMap((x) => x.content ?? []).find((x) => x.type === "output_text");
-      if (!item?.text) throw new Error("dot_empty");
+      if (!item?.text) {
+        if (repaired) return finish(repairFallback, repairStage);
+        throw new Error("dot_empty");
+      }
       const reply = JSON.parse(item.text);
       const text = safeModelText(reply.text);
-      if (clarifyState && (!text.includes("?") || /\b(?:assessment|score|buy(?:ing)?|homebuying|assistance|qualify|\d+|you(?:’re|'re| are) in|you live)\b/i.test(text))) {
-        transcript.push(...data.output, {
-          role: "user",
-          content: "Rewrite your last reply as a neutral acknowledgement of the word they typed and one open-ended question.",
-        });
-        continue;
-      }
-      decision.text = text;
-      decision.waitForState = input.event === "inbound" && !input.thread.opener_sent &&
-        !decision.handoff && Boolean(decision.text) && reply.wait_for_state === true;
-      return decision;
+      const neutral = !clarifyState || !/\b(?:assessment|score|buy(?:ing)?|homebuying|assistance|qualify|\d+|you(?:’re|'re| are) in|you live)\b/i.test(text);
+      const needsState = input.event === "inbound" && !clarifyState && !decision.handoff &&
+        !input.thread.opener_sent && !(decision.fields.state ?? input.thread.fields.state) &&
+        /\b(?:qualif\w*|down payment assistance)\b/i.test(input.message ?? "");
+      const advances = nextStep(text) && (!needsState || stateQuestionPattern.test(text));
+      if (neutral && advances) return finish(text, reply.conversation_stage);
+      if (repaired) return finish(repairFallback, repairStage);
+      repaired = true;
+      repairStage = reply.conversation_stage;
+      const action = forwardFallback(input, decision, clarifyState);
+      const first = Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(text))[0]?.segment.trim();
+      repairFallback = neutral && first && !first.endsWith("?") ? first + "\n\n" + action : action;
+      transcript.push(...data.output, {
+        role: "user",
+        content: clarifyState
+          ? "Rewrite your last reply as a neutral acknowledgement of the word they typed and one open-ended question."
+          : "Rewrite your last reply in at most two short sentences. It must end with a specific question or one immediate next step. Use this next action when relevant: " + action,
+      });
+      continue;
     }
 
     transcript.push(...data.output);
@@ -270,7 +358,8 @@ export async function runDotAgent(input: Input, config: Config): Promise<Decisio
         }),
       });
     }
-    if (decision.opener || decision.requestSms) return decision;
+    if (decision.opener || decision.requestSms) return finish(decision.text);
   }
+  if (repaired) return finish(repairFallback, repairStage);
   throw new Error("dot_tool_limit");
 }
