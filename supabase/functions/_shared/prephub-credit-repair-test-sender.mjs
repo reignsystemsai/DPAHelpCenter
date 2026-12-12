@@ -17,13 +17,9 @@ const TEST_LEAD = Object.freeze({
 const E164 = /^\+[1-9]\d{7,14}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export async function sendOwnerReferralTest({
-  mode, partner, ownerPhone, attemptId, provider, claimAttempt, recordResult,
-  fetchImpl = fetch, now = () => new Date(),
-}) {
-  if (mode !== "test" || !UUID.test(attemptId ?? "")) return { state: "disabled" };
-  const referral = buildReferral({
-    lead: TEST_LEAD, mode, partner, ownerPhone,
+function fixtureReferral({ mode, partner, ownerPhone, ownerEmail, channel, now }) {
+  return buildReferral({
+    lead: TEST_LEAD, mode, partner, ownerPhone, ownerEmail, channel,
     consent: {
       granted: true,
       version: SHARE_CONSENT_VERSION,
@@ -33,6 +29,14 @@ export async function sendOwnerReferralTest({
       grantedAt: now().toISOString(),
     },
   });
+}
+
+export async function sendOwnerReferralTest({
+  mode, partner, ownerPhone, attemptId, provider, claimAttempt, recordResult,
+  fetchImpl = fetch, now = () => new Date(),
+}) {
+  if (mode !== "test" || !UUID.test(attemptId ?? "")) return { state: "disabled" };
+  const referral = fixtureReferral({ mode, partner, ownerPhone, channel: "sms", now });
   if (!referral || referral.to !== ownerPhone) return { state: "disabled" };
 
   const { account, token, service, from } = provider ?? {};
@@ -44,7 +48,7 @@ export async function sendOwnerReferralTest({
   }
 
   // The caller must atomically claim the attempt in durable storage.
-  if (!await claimAttempt(attemptId)) return { state: "duplicate" };
+  if (!await claimAttempt(attemptId, "sms")) return { state: "duplicate" };
 
   let outcome = { state: "uncertain", sid: null };
   try {
@@ -74,6 +78,50 @@ export async function sendOwnerReferralTest({
   } catch {
     // Keep the durable claim after any ambiguous network response.
   }
-  await recordResult(attemptId, outcome);
+  await recordResult(attemptId, outcome, "sms");
+  return outcome;
+}
+
+export async function sendOwnerReferralTestEmail({
+  mode, partner, ownerEmail, attemptId, provider, claimAttempt, recordResult,
+  fetchImpl = fetch, now = () => new Date(),
+}) {
+  if (mode !== "test" || !UUID.test(attemptId ?? "")) return { state: "disabled" };
+  const referral = fixtureReferral({ mode, partner, ownerEmail, channel: "email", now });
+  if (!referral || referral.to !== ownerEmail.trim().toLowerCase()) return { state: "disabled" };
+
+  const { apiKey, from, replyTo } = provider ?? {};
+  if (!apiKey || !from || !replyTo) return { state: "provider_unavailable" };
+
+  // Bind each provider claim to its own channel under the same referral.
+  if (!await claimAttempt(attemptId, "email")) return { state: "duplicate" };
+
+  let outcome = { state: "uncertain", id: null };
+  try {
+    const response = await fetchImpl("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `prephub-referral-test-email/${attemptId}`,
+      },
+      body: JSON.stringify({
+        from, to: [referral.to], reply_to: replyTo,
+        subject: "[TEST] PREPHUB credit repair referral",
+        text: referral.body,
+      }),
+      signal: AbortSignal.timeout(9000),
+    });
+    const receipt = await response.json();
+    if (response.ok && UUID.test(receipt.id ?? "")) {
+      outcome = { state: "accepted", id: receipt.id };
+    } else if (!response.ok && response.status >= 400 && response.status < 500 &&
+        ![408, 409].includes(response.status) && !receipt.id) {
+      outcome = { state: "rejected", id: null };
+    }
+  } catch {
+    // Keep the durable claim after any ambiguous network response.
+  }
+  await recordResult(attemptId, outcome, "email");
   return outcome;
 }
