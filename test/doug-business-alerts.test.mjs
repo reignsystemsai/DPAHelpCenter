@@ -28,8 +28,9 @@ function fixture({ enabled = true } = {}) {
     if (path.hostname === "api.twilio.com") {
       outgoing.push(options.body);
       if (providerOutage) return Response.json({}, { status: 503 });
-      return Response.json({ sid: "SM" + "c".repeat(32), to: owner, from: business });
+      return Response.json({ sid: "SM" + "c".repeat(32), to: owner, from: business, status: "queued" });
     }
+    if (path.pathname.endsWith("rpc/prephub_doug_alert_sms_enabled")) return Response.json(false);
     if (path.pathname.endsWith("rpc/prephub_audit_owner_sms_allowed")) return Response.json(true);
     if (path.pathname.endsWith("rpc/prephub_doug_daily_status")) {
       return Response.json({ day: "2026-12-12", completed: 3, blocked: 1, decisions: 2, leads: 4, partner: 0 });
@@ -62,36 +63,36 @@ function fixture({ enabled = true } = {}) {
   };
 }
 
-const decision = { event_key: "approval:request:1", kind: "approval_needed", source: "Worker",
+const decision = { event_key: "approval:request:1", kind: "approval_needed", urgency: "critical", source: "Worker",
   summary: "Decision needed", next_step: "Reply YES A123 or NO A123." };
 
 test("routine events reach the feed without an owner SMS", async () => {
   const app = fixture();
   const row = await app.post({ ...decision, kind: "completed" });
   assert.equal(row.sms_status, "logged");
+  assert.equal((await app.post({ ...decision, event_key: "approval:request:2", urgency: "routine" })).sms_status, "logged");
   assert.equal(app.outgoing.length, 0);
 });
 
-test("decision and digest texts each have one provider submission", async () => {
+test("critical decisions deduplicate provider submission and daily digests stay in the inbox", async () => {
   const app = fixture();
   assert.equal((await app.post(decision)).sms_status, "sent");
   const duplicate = await app.post(decision);
   assert.equal(duplicate.sms_status, "sent");
   assert.equal(duplicate.event_key, decision.event_key);
-  assert.equal((await app.post({ action: "daily_status" })).sms_status, "sent");
+  assert.equal((await app.post({ action: "daily_status" })).sms_status, "logged");
   assert.equal((await app.post({ action: "daily_status" })).log, "duplicate");
-  assert.equal(app.outgoing.length, 2);
+  assert.equal(app.outgoing.length, 1);
   assert.equal(app.outgoing[0].get("To"), owner);
   assert.equal(app.outgoing[0].get("From"), business);
   assert.match(app.outgoing[0].get("Body"), /YES A123 or NO A123/);
   assert.match(app.outgoing[0].get("Body"), /\nEvent: approval:request:1\n/);
-  assert.match(app.outgoing[1].get("Body"), /\nEvent: daily-status:2026-12-12\n/);
 });
 
 test("the release flag blocks provider submissions and uncertain results are not retried", async () => {
   const off = fixture({ enabled: false });
   assert.equal((await off.post(decision)).sms_status, "blocked");
-  assert.equal((await off.post({ action: "daily_status" })).log, "disabled");
+  assert.equal((await off.post({ action: "daily_status" })).sms_status, "logged");
   assert.equal(off.outgoing.length, 0);
   const on = fixture();
   on.setProviderOutage();

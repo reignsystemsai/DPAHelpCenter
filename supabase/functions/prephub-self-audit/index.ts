@@ -210,9 +210,9 @@ async function deliver(){
     let status="needs_review",provider_id=null,detail=null;
     try{
       const ownerSms = job.channel === "sms" && !["consent","next_step"].includes(job.purpose);
-      if(ownerSms && Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true"){
+      if(ownerSms){
         checked(await db.from("prephub_audit_outbox").update({
-          status:"blocked",detail:"Logged for the daily Business Alerts status",
+          status:"blocked",detail:"Logged in Business Alerts",
         }).eq("id",job.id).eq("status","sending"));
         continue;
       }

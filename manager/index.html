@@ -359,6 +359,11 @@
           </table></div></div>
         </section>
         <section class="view" id="view-self-audit">
+          <section class="panel" data-business-alerts hidden>
+            <div class="panel-head"><h3>Business Alerts</h3><button type="button" class="secondary" data-business-alerts-refresh>Refresh</button></div>
+            <p style="padding:0 18px" data-business-alerts-status role="status"></p>
+            <ul style="padding:0 38px" data-business-alerts-items></ul>
+          </section>
           <div class="panel">
             <div class="panel-head"><h3>PREPHUB Self-Audit</h3><button type="button" class="secondary" data-audit-refresh>Refresh</button></div>
             <p data-audit-status role="status" style="padding:0 18px">Open Self-Audit to load the latest results.</p>
@@ -1753,6 +1758,7 @@
 <script src="/manager/application-review.js?v=1"></script>
 <script src="/manager/funnel-dashboard.js?v=4" type="module"></script>
 <script src="/manager/prephub-self-audit.js?v=13" type="module"></script>
+<script src="/manager/business-alerts.mjs" type="module"></script>
 <script src="/manager/engagement-results.js?v=2" type="module"></script>
 <script src="/manager/build-board.mjs?v=2" type="module"></script>
 <script src="/manager/daisy-guidance.js?v=1" type="module"></script>

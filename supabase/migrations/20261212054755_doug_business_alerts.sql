@@ -12,6 +12,35 @@ create table public.doug_business_alerts (
 alter table public.doug_business_alerts enable row level security;
 revoke all on public.doug_business_alerts from public, anon, authenticated;
 grant select, insert, update on public.doug_business_alerts to service_role;
+grant select (event_key,kind,source,summary,next_step,sms_status,created_at)
+  on public.doug_business_alerts to authenticated;
+create policy doug_business_alerts_owner_read on public.doug_business_alerts
+  for select to authenticated using (exists (
+    select 1 from public.manager_members member
+    where member.user_id=(select auth.uid()) and member.active and member.role='owner'
+  ));
+create index doug_business_alerts_by_date on public.doug_business_alerts(created_at desc);
+
+create function public.prephub_doug_alert_key_allowed(p_read boolean, p_key text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select p_key ~ '^[A-Za-z0-9_-]{43}$' and exists (
+    select 1 from vault.decrypted_secrets
+    where name = case when p_read then 'doug_business_alerts_read_digest' else 'doug_business_alerts_ingest_key' end
+      and (case when p_read then decrypted_secret else encode(sha256(convert_to(decrypted_secret,'UTF8')),'hex') end)
+        = encode(sha256(convert_to(p_key,'UTF8')),'hex')
+  );
+$$;
+revoke all on function public.prephub_doug_alert_key_allowed(boolean,text) from public,anon,authenticated;
+grant execute on function public.prephub_doug_alert_key_allowed(boolean,text) to service_role;
+
+create function public.prephub_doug_alert_sms_enabled()
+returns boolean language sql stable security definer set search_path='' as $$
+  select exists (
+    select 1 from vault.decrypted_secrets where name='doug_business_alerts_sms_enabled' and decrypted_secret='true'
+  );
+$$;
+revoke all on function public.prephub_doug_alert_sms_enabled() from public,anon,authenticated;
+grant execute on function public.prephub_doug_alert_sms_enabled() to service_role;
 
 create function private.log_doug_hot_lead_alert()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -19,9 +48,9 @@ begin
   if new.channel = 'sms' and new.purpose = 'ready' and new.lead_id is not null then
     insert into public.doug_business_alerts
       (event_key, kind, source, summary, next_step, sms_status, sms_provider_id, created_at)
-    values ('audit:' || new.id, 'hot_lead', 'PREPHUB', left(new.subject, 240), 'Review the lead in Manager.',
+    values ('audit:' || new.id, 'hot_lead', 'PREPHUB', 'A lead reached a PREPHUB review milestone.', 'Review the lead in Manager.',
       case when new.status = 'needs_review' then 'uncertain'
-        when new.status = 'blocked' and new.detail = 'Logged for the daily Business Alerts status' then 'logged'
+        when new.status = 'blocked' and new.detail = 'Logged in Business Alerts' then 'logged'
         else new.status end, new.provider_id, new.created_at)
     on conflict (event_key) do update
       set sms_status = excluded.sms_status, sms_provider_id = excluded.sms_provider_id;
@@ -106,16 +135,14 @@ $$;
 revoke all on function public.prephub_doug_daily_status() from public, anon, authenticated;
 grant execute on function public.prephub_doug_daily_status() to service_role;
 
--- The Edge Function rechecks Eastern time, delivery configuration, and owner SMS preference.
-select cron.schedule('doug-business-alerts-daily','*/5 * * * *',$job$
-  select net.http_post(
-    url:=(select decrypted_secret from vault.decrypted_secrets where name='doug_business_alerts_url' limit 1),
-    headers:=jsonb_build_object('Content-Type','application/json','x-business-alerts-key',s.decrypted_secret),
-    body:='{"action":"daily_status"}'::jsonb,
-    timeout_milliseconds:=20000
-  )
-  from vault.decrypted_secrets s
-  where s.name='doug_business_alerts_ingest_key'
-    and exists(select 1 from vault.decrypted_secrets where name='doug_business_alerts_url')
-    and extract(hour from now() at time zone 'America/New_York')=18;
+-- 6 p.m. Eastern falls at 22:00 or 23:00 UTC. The digest function checks the local window.
+select cron.schedule('doug-business-alerts-daily','0 22,23 * * *',$job$
+  insert into public.doug_business_alerts(event_key,kind,source,summary,next_step,sms_status)
+  select 'daily-status:' || (status->>'day'), 'daily_status', 'Lifestyle 6',
+    format('Daily status: %s completed, %s blocked or failed, %s decision requests, %s hot leads, %s partner replies.',
+      status->>'completed', status->>'blocked', status->>'decisions', status->>'leads', status->>'partner'),
+    'Review current items in Business Alerts.', 'logged'
+  from (select public.prephub_doug_daily_status() as status) digest
+  where status is not null
+  on conflict (event_key) do nothing;
 $job$);

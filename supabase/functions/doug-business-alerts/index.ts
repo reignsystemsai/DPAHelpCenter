@@ -23,11 +23,6 @@ function line(input: unknown, max: number) {
 Deno.serve(async (request) => {
   const read = request.method === "GET";
   if (!read && request.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
-  const secret = Deno.env.get(read ? "BUSINESS_ALERTS_READ_KEY" : "BUSINESS_ALERTS_INGEST_KEY") ?? "";
-  if (!allowed(request.headers.get("x-business-alerts-key") ?? "", secret)) {
-    return reply({ error: "unauthorized" }, 401);
-  }
-
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return reply({ error: "storage_unavailable" }, 503);
@@ -44,6 +39,16 @@ Deno.serve(async (request) => {
   }
 
   try {
+    const presentedKey = request.headers.get("x-business-alerts-key") ?? "";
+    const secret = Deno.env.get(read ? "BUSINESS_ALERTS_READ_KEY" : "BUSINESS_ALERTS_INGEST_KEY") ?? "";
+    if (!allowed(presentedKey, secret)) {
+      if (!/^[A-Za-z0-9_-]{43}$/.test(presentedKey)) return reply({ error: "unauthorized" }, 401);
+      const verified = await database("rpc/prephub_doug_alert_key_allowed", {
+        method: "POST", body: JSON.stringify({ p_read: read, p_key: presentedKey }),
+      });
+      if (!verified.ok) return reply({ error: "authorization_unavailable" }, 503);
+      if (await verified.json() !== true) return reply({ error: "unauthorized" }, 401);
+    }
     if (read) {
       const response = await database(TABLE + "?select=" + FIELDS + "&order=created_at.desc&limit=25");
       if (!response.ok) return reply({ error: "storage_unavailable" }, 502);
@@ -60,10 +65,8 @@ Deno.serve(async (request) => {
     let source = line(input?.source, 60);
     let summary = line(input?.summary, 240);
     let next_step = line(input?.next_step, 160);
-    const sendingEnabled = Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true";
 
     if (daily) {
-      if (!sendingEnabled) return reply({ log: "disabled" });
       const response = await database("rpc/prephub_doug_daily_status", { method: "POST", body: "{}" });
       if (!response.ok) return reply({ error: "storage_unavailable" }, 502);
       const status = await response.json();
@@ -72,13 +75,13 @@ Deno.serve(async (request) => {
       event_key = "daily-status:" + status.day;
       source = "Lifestyle 6";
       summary = `Daily status: ${status.completed} completed, ${status.blocked} blocked or failed, ${status.decisions} decision requests, ${status.leads} hot leads, ${status.partner} partner replies.`;
-      next_step = "Reply to individual approval texts when needed.";
+      next_step = "Review current items in Business Alerts.";
     } else if (!KINDS.has(kind) || !/^[a-zA-Z0-9:_-]{1,160}$/.test(event_key) ||
         event_key.startsWith("daily-status:") || !source || !summary || !next_step) {
       return reply({ error: "invalid_event" }, 400);
     }
 
-    const shouldText = kind === "approval_needed" || kind === "daily_status";
+    const shouldText = kind === "approval_needed" && input.urgency === "critical";
     const inserted = await database(TABLE + "?on_conflict=event_key", {
       method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=representation" },
       body: JSON.stringify({ event_key, kind, source, summary, next_step,
@@ -95,6 +98,9 @@ Deno.serve(async (request) => {
 
     let sms_status = "blocked";
     let sms_provider_id = null;
+    const sendingEnabled = Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true" ||
+      await database("rpc/prephub_doug_alert_sms_enabled", { method: "POST", body: "{}" })
+        .then((response) => response.ok ? response.json() === true : false).catch(() => false);
     const optIn = sendingEnabled
       ? await database("rpc/prephub_audit_owner_sms_allowed", { method: "POST", body: "{}" })
         .then((response) => response.ok ? response.json() : false).catch(() => false) : false;
@@ -118,9 +124,13 @@ Deno.serve(async (request) => {
         });
         const result = await provider.json();
         const accepted = provider.ok && /^SM[0-9a-f]{32}$/i.test(result.sid ?? "");
+        const rejected = ["failed", "undelivered", "canceled"].includes(result.status);
         sms_provider_id = accepted ? result.sid : null;
         sms_status = accepted
-          ? result.to === OWNER && result.from === BUSINESS_LINE ? "sent" : "uncertain"
+          ? rejected ? "failed"
+            : result.to === OWNER && result.from === BUSINESS_LINE &&
+                ["accepted", "scheduled", "queued", "sending", "sent", "delivered"].includes(result.status)
+              ? "sent" : "uncertain"
           : provider.ok || provider.status >= 500 ? "uncertain" : "failed";
       } catch { sms_status = "uncertain"; }
     }
