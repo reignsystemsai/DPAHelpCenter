@@ -28,7 +28,7 @@ Deno.serve(async (request) => {
     const raw = await request.text();
     if (raw.length > 120) return json({ error: "Invalid request" }, 400);
     const { mode } = JSON.parse(raw);
-    if (mode !== "pilot" && mode !== "scheduled") return json({ error: "Invalid mode" }, 400);
+    if (mode !== "pilot" && mode !== "scheduled" && mode !== "launcher") return json({ error: "Invalid mode" }, 400);
     const token = Deno.env.get("MANYCHAT_API_KEY")?.trim() || Deno.env.get("MANYCHAT_API_TOKEN")?.trim();
     const tick = await rpc("doug_worker_scheduled_tick", { p_key: key, p_mode: mode, p_dispatch: mode === "scheduled" && Boolean(token) });
     if (!tick) return json({ error: "Unauthorized" }, 401);
