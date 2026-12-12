@@ -7,6 +7,8 @@ const project = 'fklchtsxahepzfzgcqdp';
 const branch = 'refs/heads/release/network-manager-live';
 const approvedFunctions = new Set([
   'daisy-practice',
+  'dot-event-worker',
+  'ig-dm-brain',
   'prephub-call-guide',
   'manager-actions',
   'manychat-lead',
@@ -20,6 +22,17 @@ const approvedFunctions = new Set([
   'prephub-sms',
   'prephub-workbook-auth',
   'webinar-public',
+]);
+const dotGatewayJwt = false; // These endpoints authenticate the callback or worker in the handler.
+const dotEntrypoint = 'supabase/functions/ig-dm-brain/agent-entry.ts';
+const dotConfig = 'supabase/config.toml';
+const dotPlaybook = 'supabase/functions/ig-dm-brain/agent-playbook.md';
+const dotHistoricalMigrations = new Map([
+  ['20261212044119', ['20261212045030', 'c038ed8bb596d5f624df781cfabec75d316989665c6391eb3f140ddb6e41b77f']],
+  ['20261212051800', ['20261212060642', '50e94142564600a8fb5d6b2846f32bad79d3489fc30c7a574d21c77e1c43e7a8']],
+  ['20261212061916', ['20261212062127', '1e88c40510157c098f09b64aed18d00792752538262f8f69001291e4c32a909a']],
+  ['20261212064400', ['20261212070200', '8892f031fa240403c1c7e5033dc3e8ba4b532b0dfa4cd6f9c790e23741ba847e']],
+  ['20261212065000', ['20261212072512', '8bbe78ae213f0a3edfc7491b096fff4007231b802cbd7ac09b85ae68eb014920']],
 ]);
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
@@ -68,8 +81,8 @@ for (const [file, status] of migrationChanges) {
   }
   const [, version, stem] = match;
   const sql = readFileSync(file, 'utf8');
-  const digest = createHash('sha256').update(sql).digest('hex').slice(0, 12);
-  migrations.push({ file, version, stem, name: 'ci_' + version + '_' + digest, sql });
+  const digest = createHash('sha256').update(sql).digest('hex');
+  migrations.push({ file, version, stem, name: 'ci_' + version + '_' + digest.slice(0, 12), digest, sql });
 }
 migrations.sort((a, b) => a.file.localeCompare(b.file));
 
@@ -96,8 +109,12 @@ for (const file of changed) {
   }
 }
 for (const name of approvedFunctions) {
-  const files = dependencies('supabase/functions/' + name + '/index.ts');
+  const files = dependencies(name === 'ig-dm-brain' ? dotEntrypoint : 'supabase/functions/' + name + '/index.ts');
   if ([...files].some((file) => changed.has(file))) functions.add(name);
+}
+if (changed.has(dotConfig)) {
+  functions.add('ig-dm-brain');
+  functions.add('dot-event-worker');
 }
 if ([...changed].some((file) => file.startsWith('supabase/functions/_shared/')) && !functions.size) {
   throw new Error('No approved function owns the modified shared file. Review its consumers before deployment.');
@@ -138,10 +155,37 @@ async function applyRelease(request) {
   const previous = [];
   for (const name of functions) {
     const info = live.find((item) => item.slug === name && item.status === 'ACTIVE');
+    const isDot = name === 'ig-dm-brain' || name === 'dot-event-worker';
+    if (!info && name === 'dot-event-worker' && !live.some((item) => item.slug === name)) {
+      previous.push({ slug: name, version: 0, verify_jwt: dotGatewayJwt });
+      continue;
+    }
     if (!info || typeof info.verify_jwt !== 'boolean' || info.import_map) {
       throw new Error('Review the active function and authentication configuration for ' + name);
     }
+    if (isDot && info.verify_jwt !== dotGatewayJwt) {
+      throw new Error('Existing Dot gateway authentication differs from its reviewed configuration: ' + name);
+    }
     previous.push(info);
+  }
+
+  if (functions.has('ig-dm-brain') || functions.has('dot-event-worker')) {
+    const secrets = await request('/secrets').then((response) => response.json());
+    const required = [
+      'DOT_IG_CALLBACK_SHA256', 'DOT_IG_ATTRIBUTION_SECRET', 'OPENAI_API_KEY',
+      'DOT_IG_WORKER_SECRET', 'DOT_IG_MANYCHAT_APP_KEY', 'DOT_IG_MANYCHAT_TRIGGER',
+    ];
+    const missing = required.filter((name) => !secrets.some((secret) => secret.name === name));
+    if (missing.length) throw new Error('Configure protected Dot pilot inputs: ' + missing.join(', '));
+    const preflight = await request('/database/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: "select count(distinct name)::int as configured from vault.secrets where name in ('dot_ig_worker_url', 'dot_ig_worker_secret')",
+        read_only: true,
+      }),
+    }).then((response) => response.json());
+    if (preflight[0]?.configured !== 2) throw new Error('Configure Dot worker URL and authentication in Supabase Vault.');
   }
 
   if (migrations.length) {
@@ -150,6 +194,15 @@ async function applyRelease(request) {
       const prior = history.find((row) => row.name === migration.name);
       if (prior) {
         console.log('Migration already applied by CI: ' + migration.file);
+        continue;
+      }
+      const historical = dotHistoricalMigrations.get(migration.version);
+      if (historical && history.some((row) => row.name === migration.stem)) {
+        const [version, digest] = historical;
+        if (digest !== migration.digest || !history.some((row) => row.version === version && row.name === migration.stem)) {
+          throw new Error('Historical Dot migration does not match the reviewed production entry: ' + migration.file);
+        }
+        console.log('Verified previously applied Dot migration: ' + migration.file);
         continue;
       }
       if (history.some((row) => row.version === migration.version || row.name === migration.stem ||
@@ -170,9 +223,12 @@ async function applyRelease(request) {
   }
   for (const before of previous) {
     const name = before.slug;
-    const entry = 'supabase/functions/' + name + '/index.ts';
+    const entry = name === 'ig-dm-brain' ? dotEntrypoint : 'supabase/functions/' + name + '/index.ts';
     if (!existsSync(entry)) throw new Error('Function entrypoint is missing: ' + entry);
-    const args = ['functions', 'deploy', name, '--remote=' + project, '--use-api', '--yes'];
+    if (name === 'ig-dm-brain' && (!existsSync(dotConfig) || !existsSync(dotPlaybook))) {
+      throw new Error('Dot deploy configuration or playbook is missing.');
+    }
+    const args = ['functions', 'deploy', name, '--project-ref', project, '--use-api', '--yes'];
     if (!before.verify_jwt) args.push('--no-verify-jwt');
     execFileSync('supabase', args, { stdio: 'inherit' });
     const after = await request('/functions/' + name).then((response) => response.json());

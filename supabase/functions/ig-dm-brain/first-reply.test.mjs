@@ -2,10 +2,36 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { manychatTestHandler } from "./manychat-test.ts";
+import { manychatAgentHandler } from "./agent-manychat.ts";
 
 const playbook = readFileSync(new URL("./dot-playbook.md", import.meta.url), "utf8");
 const token = "ab".repeat(32);
 const digest = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))).toString("hex");
+
+test("the production callback authenticates and serves only the two pilot contacts", async (t) => {
+  const priorDeno = globalThis.Deno;
+  globalThis.Deno = {
+    env: { get: (key) => key === "DOT_IG_ROUTE_MODE" ? "live" : undefined },
+  };
+  t.after(() => {
+    if (priorDeno === undefined) delete globalThis.Deno;
+    else globalThis.Deno = priorDeno;
+  });
+  t.mock.method(globalThis, "fetch", async () => assert.fail("Disabled pilot follow-ups must not call providers."));
+  const handler = manychatAgentHandler(digest, playbook);
+  const send = (contact_id, secret = token) => handler(new Request("https://test.invalid/callback", {
+    method: "POST",
+    headers: { "x-ig-dm-secret": secret },
+    body: JSON.stringify({ contact_id, event: "proactive" }),
+  }));
+  assert.equal((await send("391446899", "0".repeat(64))).status, 401);
+  assert.equal((await send("999999999")).status, 403);
+  for (const contact of ["391446899", "1410084545"]) {
+    const reply = await send(contact);
+    assert.equal(reply.status, 200);
+    assert.deepEqual((await reply.json()).content.messages, []);
+  }
+});
 
 const examples = [
   { inbound: "hi", draft: "Hi, Rico! 😊\n\nAre you looking to buy in Florida or Georgia?", startsWith: "Hi, Rico!", isQuestion: false },

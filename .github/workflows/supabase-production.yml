@@ -6,6 +6,7 @@ on:
   push:
     branches: [release/network-manager-live]
     paths:
+      - supabase/config.toml
       - supabase/functions/**
       - supabase/migrations/**
       - manager/dpa-email-brand.mjs
@@ -45,6 +46,9 @@ jobs:
         run: node --test test/prephub-sms-destination.test.mjs
       - name: Check the deployment runner
         run: node --check scripts/deploy-supabase.mjs
+      - name: Check Dot pilot reply and attribution
+        if: ${{ hashFiles('test/dot-attribution.test.mjs') != '' }}
+        run: node --test test/dot-attribution.test.mjs supabase/functions/ig-dm-brain/first-reply.test.mjs
 
   deploy:
     name: Deploy reviewed production changes

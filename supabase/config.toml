@@ -1,0 +1,10 @@
+project_id = "DPAHelpCenter"
+
+[functions.ig-dm-brain]
+verify_jwt = false
+entrypoint = "./functions/ig-dm-brain/agent-entry.ts"
+static_files = ["./functions/ig-dm-brain/agent-playbook.md"]
+
+[functions.dot-event-worker]
+verify_jwt = false
+entrypoint = "./functions/dot-event-worker/index.ts"

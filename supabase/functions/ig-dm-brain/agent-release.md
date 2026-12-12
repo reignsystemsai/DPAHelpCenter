@@ -1,6 +1,12 @@
 # Dot Instagram rollout
 
-Doug approved the all-contact rollout after ManyChat routing and SMS consent pass. The default stays in pilot mode. `DOT_IG_PILOT_CONTACTS` is a comma-separated list of owner-controlled contact IDs and defaults to Rico’s approved contact. Set `DOT_IG_ROUTE_MODE=live` only after the pilot passes. Keep the authenticated callback and the consent and messaging-window checks.
+This release accepts only the two owner-controlled contacts, Cajamoda `391446899` and Rico `1410084545`, at the authenticated entrypoint. An environment change cannot expand this build to all contacts. Broader release requires a reviewed change after both live routing and correctly matched SMS consent gates pass and Doug approves the cutover.
+
+## Protected production configuration
+
+Deploy both functions through the `supabase-production` GitHub environment. The production runner checks for the existing callback digest and OpenAI configuration, a shared attribution secret, a worker authentication secret and the ManyChat app key and published external trigger name. Set these through protected Supabase Edge Function secrets. Use the same worker authentication secret in Vault, with names `dot_ig_worker_secret` and `dot_ig_worker_url`. The URL is the production `dot-event-worker` Edge Function URL. Never copy these values into GitHub issues, chat, or source.
+
+The external trigger must run only for the pilot contacts. Point its authenticated callback at `ig-dm-brain`, pass the current ManyChat contact ID and `event: "proactive"`, and use ManyChat's returned Instagram response. Do not turn on `DOT_IG_PROACTIVE_ENABLED` until the published route and secure configuration are verified. Preserve the existing inbound Default Reply, DM-keyword, comment and story flows.
 
 ## Pilot
 

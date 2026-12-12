@@ -1,8 +1,7 @@
 import {issueDotAttribution} from "../_shared/dot-attribution.mjs";
 import { inMessagingWindow, redact, reportedScore, runDotAgent, type Thread, type PrephubStatus } from "./agent.ts";
 
-const DEFAULT_TEST_CONTACT = "1410084545";
-const CONTACT_ID = /^[0-9]{1,30}$/;
+const pilotContacts = new Set(["391446899", "1410084545"]);
 const EVENT_ID = /^[A-Za-z0-9:_-]{1,200}$/;
 const PROVIDER_TIME = /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:?\d{2})$/i;
 const TIMER_TAG = "Dot State Timer - 294";
@@ -34,12 +33,11 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
       return Response.json({ error: "invalid_input" }, { status: 400 });
     }
     const contact = String(input?.contact_id ?? "");
-    const pilotIds = (Deno.env.get("DOT_IG_PILOT_CONTACTS") ?? DEFAULT_TEST_CONTACT).split(",").map((id) => id.trim());
-    if (!CONTACT_ID.test(contact) || (Deno.env.get("DOT_IG_ROUTE_MODE") !== "live" && !pilotIds.includes(contact))) {
+    const isTest = pilotContacts.has(contact);
+    if (!isTest) {
       return Response.json({ error: "test_contact_required" }, { status: 403 });
     }
     const readStatus = Deno.env.get("DOT_IG_PREPHUB_STATUS") === "enabled";
-    const isTest = pilotIds.includes(contact);
     const event = input.event ?? "inbound";
     if (event === "proactive") {
       if (!isTest || Deno.env.get("DOT_IG_PROACTIVE_ENABLED") !== "true") return instagram([]);
