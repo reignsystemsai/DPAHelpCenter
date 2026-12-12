@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { generate, getOtherSpecial, json, rest, rpc, specialCheck, uuid } from "../_shared/whatsapp-assistant.mjs";
+import { activeWhatsAppNumber, generate, getOtherSpecial, json, rest, rpc, specialCheck, uuid } from "../_shared/whatsapp-assistant.mjs";
 
 import { sendOnOwnerTap, specialLabel } from "../_shared/whatsapp-owner-send.mjs";
 
@@ -17,7 +17,7 @@ Deno.serve(async (request) => {
       const [drafts, unknown, state] = await Promise.all([
         rest("wa_drafts?select=id,message_id,revision,draft_text,why,flags,opened_at,wa_contacts(name,phone,list_group),wa_messages(text,sent_at)&status=in.(pending,redo,edited)&order=created_at.desc&limit=40"),
         rest("wa_contacts?select=id,name,wa_messages!inner(id)&wa_messages.direction=eq.in&list_group=eq.Unknown&order=created_at.desc&limit=40"),
-        rest("wa_connection?select=status,event_at&limit=1"),
+        rest("wa_connection?select=status,event_at,business_phone&limit=1"),
       ]);
       const waiting = drafts.filter((draft: { draft_text: string | null }) => !draft.draft_text).slice(0, 4);
       if (waiting.length) EdgeRuntime.waitUntil(Promise.allSettled(waiting.map((row: { message_id: string }) => generate(row.message_id))));
@@ -51,7 +51,7 @@ Deno.serve(async (request) => {
         }
       }
       const result = await sendOnOwnerTap(data.tap_id, {
-        key: Deno.env.get("YCLOUD_API_KEY"), number: Deno.env.get("WA_BUSINESS_NUMBER"),
+        key: Deno.env.get("YCLOUD_API_KEY"), number: await activeWhatsAppNumber(),
         reserve: (ready: boolean) => rpc("wa_reserve_tap", { p_draft: data.id, p_revision: data.revision,
           p_tap: data.tap_id, p_actor: data.owner_actor, p_tapped_at: data.tapped_at, p_edit: data.text ?? null, p_api_ready: ready }),
         finish: (status: string, id: string | null) => rpc("wa_finish_tap", { p_tap: data.tap_id, p_status: status, p_provider: id }),

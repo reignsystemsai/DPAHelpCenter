@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { eventItems, generate, json, rpc, verifyYCloud } from "../_shared/whatsapp-assistant.mjs";
+import { activeWhatsAppNumber, eventItems, generate, json, rpc, verifyYCloud } from "../_shared/whatsapp-assistant.mjs";
 
 Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -16,7 +16,7 @@ Deno.serve(async (request) => {
   catch { return json({ error: "invalid_event" }, 400); }
   if (typeof event?.id !== "string" || typeof event.type !== "string") return json({ error: "invalid_event" }, 400);
   try {
-    const items = eventItems(event, { waba: Deno.env.get("WA_WABA_ID"), number: Deno.env.get("WA_BUSINESS_NUMBER") });
+    const items = eventItems(event, { waba: Deno.env.get("WA_WABA_ID"), number: await activeWhatsAppNumber() });
     const messages: string[] = [];
     for (const item of items) {
       const id = await rpc("wa_ingest", { p_event: item });
