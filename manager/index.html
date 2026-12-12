@@ -1027,7 +1027,26 @@
       });
       data.calls.forEach(call=>{if(call.last_call_at)entries.push({at:call.last_call_at,text:`${call.ai_agent||"Daisy"} call · ${call.last_call_result||"Outcome not recorded"}${call.call_summary?" · "+call.call_summary:""}`})});
       entries.sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
-      return `<button type="button" class="secondary" data-lead-webinar="${safeHtml(customer.dbId)}">Webinar activity</button> <button type="button" class="secondary" data-nurture-lead="${safeHtml(customer.dbId)}" data-nurture-name="${safeHtml(customer.name)}">Nurture activity</button>${window.DaisyPreparationQueue?.detail(data.task)||""}<details class="prep-workflow-records"><summary>Recorded activity (${entries.length})</summary><ul>${entries.length?entries.map(item=>`<li><strong>${safeHtml(item.at?dateTime(item.at):"Time not recorded")}</strong> — ${safeHtml(item.text)}</li>`).join(""):"<li>No contact activity recorded.</li>"}</ul></details>`;
+      return `<button type="button" class="secondary" data-lead-webinar="${safeHtml(customer.dbId)}">Webinar activity</button> <button type="button" class="secondary" data-nurture-lead="${safeHtml(customer.dbId)}" data-nurture-name="${safeHtml(customer.name)}">Nurture activity</button>${window.DaisyPreparationQueue?.detail(data.task)||""}<details class="prep-workflow-records"><summary>Recorded activity (${entries.length})</summary><ul>${entries.length?entries.map(item=>`<li><strong>${safeHtml(item.at?dateTime(item.at):"Time not recorded")}</strong> — ${safeHtml(item.text)}</li>`).join(""):"<li>No contact activity recorded.</li>"}</ul></details><details class="prep-workflow-records" data-ig-dm-lead="${safeHtml(customer.dbId)}"><summary>Instagram conversation</summary><div data-ig-dm-history aria-live="polite"></div></details>`;
+    }
+    async function loadInstagramConversation(panel){
+      const history=panel.querySelector("[data-ig-dm-history]");
+      history.textContent="Loading Instagram messages…";
+      const limit=50;
+      const {data,error}=await supabaseClient.from("ig_dm_messages")
+        .select("id,direction,occurred_at,body,ig_dm_conversations!inner(lead_id,ig_username)")
+        .eq("ig_dm_conversations.lead_id",panel.dataset.igDmLead)
+        .order("occurred_at",{ascending:false})
+        .order("id",{ascending:false})
+        .limit(limit+1);
+      if(!panel.isConnected||!panel.open)return;
+      if(error){history.textContent="Instagram messages are unavailable. Reopen to retry.";return}
+      if(!data.length){history.textContent="No Instagram messages linked to this lead.";return}
+      const rows=data.slice(0,limit).map(item=>{
+        const sender=item.direction==="outbound"?"DPA Help Center":item.ig_dm_conversations?.ig_username?"@"+item.ig_dm_conversations.ig_username:"Instagram contact";
+        return `<li><strong>${safeHtml(dateTime(item.occurred_at))} · ${safeHtml(sender)}</strong> — ${safeHtml(item.body)}</li>`;
+      });
+      history.innerHTML=`<ul>${rows.join("")}</ul>${data.length>limit?"<p>Showing the latest 50 messages.</p>":""}`;
     }
     function prepWorkflowValue(customer,data,column){
       const badge=(label,tone="neutral",detail=label)=>`<span class="prep-cell-status ${tone}" title="${safeHtml(detail)}">${safeHtml(label)}</span>`;
@@ -1060,6 +1079,7 @@
       prepBoard.querySelectorAll('[data-prep-workflow]').forEach(button=>button.addEventListener("click",()=>{const group=button.dataset.prepWorkflow;prepWorkflowGroups.has(group)?prepWorkflowGroups.delete(group):prepWorkflowGroups.add(group);renderPrep()}));
       prepBoard.querySelectorAll('[data-prep-group]').forEach(button=>button.addEventListener('click',()=>{const name=button.dataset.prepGroup;prepGroupCollapsed.has(name)?prepGroupCollapsed.delete(name):prepGroupCollapsed.add(name);renderPrep()}));
       prepBoard.querySelectorAll("[data-lead-webinar]").forEach(button=>button.addEventListener("click",()=>openLeadWebinarActivity(button.dataset.leadWebinar)));
+      prepBoard.querySelectorAll("[data-ig-dm-lead]").forEach(panel=>panel.addEventListener("toggle",()=>{if(panel.open)void loadInstagramConversation(panel)}));
       prepBoard.querySelectorAll("[data-prep-history]").forEach(button=>button.addEventListener("click",()=>{const id=button.dataset.prepHistory;prepWorkflowExpanded.has(id)?prepWorkflowExpanded.delete(id):prepWorkflowExpanded.add(id);renderPrep()}));
       prepBoard.scrollLeft=previousScroll;
       prepBoard.querySelectorAll(".prep-lead-check").forEach(check=>{check.addEventListener("click",event=>event.stopPropagation());check.addEventListener("change",()=>{check.checked?selectedPrepIds.add(check.dataset.prepId):selectedPrepIds.delete(check.dataset.prepId);renderPrep()})});
