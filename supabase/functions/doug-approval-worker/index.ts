@@ -11,6 +11,11 @@ function same(a:string,b:string) {
   return result===0;
 }
 
+async function sha256(value:string) {
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,"0")).join("");
+}
+
 async function rpc(name:string,args:Record<string,unknown>={}) {
   const {data,error}=await db.rpc(name,args);
   if(error)throw Error(name+":"+error.code);
@@ -24,8 +29,7 @@ type Notice = {
 
 const terminalStatuses = new Set(["sent","failed","uncertain","suppressed"]);
 
-async function dispatchNotice() {
-  const alertsKey=env("BUSINESS_ALERTS_INGEST_KEY");
+async function dispatchNotice(alertsKey:string) {
   if(!alertsKey)return reply({error:"Business Alerts is not configured"},503);
   const notice:Notice|null=await rpc("doug_approval_notice_claim");
   if(!notice)return reply({claimed:false});
@@ -39,6 +43,7 @@ async function dispatchNotice() {
     headers:{"Content-Type":"application/json","x-business-alerts-key":alertsKey},
     body:JSON.stringify({
       kind:"approval_needed",
+      urgency:"critical",
       event_key:notice.event_key,
       source:notice.kind==="initial"?"Doug Approvals":"Doug Approvals reminder",
       summary:notice.summary,
@@ -66,8 +71,24 @@ Deno.serve(async(request)=>{
     const supplied=request.headers.get("x-worker-secret")??"";
     if(input.action==="dispatch_notices"){
       const key=env("DOUG_APPROVAL_NOTICE_WORKER_SECRET");
-      if(key.length<32||!same(supplied,key))return reply({error:"Unauthorized"},401);
-      return await dispatchNotice();
+      if(supplied.length<32||supplied.length>128)return reply({error:"Unauthorized"},401);
+      if(key.length>=32&&same(supplied,key)){
+        const configured=env("BUSINESS_ALERTS_INGEST_KEY");
+        if(configured)return await dispatchNotice(configured);
+      }
+      const alertsKey=await rpc("doug_approval_notice_credentials",{p_key_hash:await sha256(supplied)});
+      if(!alertsKey)return reply({error:"Unauthorized"},401);
+      return await dispatchNotice(alertsKey);
+    }
+    if(input.action==="lifestyle_list"||input.action==="lifestyle_decide"){
+      const key=request.headers.get("x-approval-lifestyle-key")??"";
+      if(key.length<32||key.length>128)return reply({error:"Unauthorized"},401);
+      if(input.action==="lifestyle_decide"&&
+         (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.approval_id)||
+           !["YES","NO"].includes(input.decision)))return reply({error:"Invalid approval decision"},400);
+      const args=input.action==="lifestyle_list"?{}:{p_id:input.approval_id,p_decision:input.decision};
+      const result=await rpc("doug_approval_lifestyle",{p_key_hash:await sha256(key),...args});
+      return input.action==="lifestyle_list"?reply({approvals:result}):reply({approval:result},result?200:404);
     }
     const worker=request.headers.get("x-approval-worker")??"";
     if(!/^[a-z][a-z0-9_-]{1,31}$/.test(worker))return reply({error:"Unauthorized"},401);
@@ -77,12 +98,16 @@ Deno.serve(async(request)=>{
 
     switch(input.action){
       case "request": return reply({approval:await rpc("doug_approval_create",{p_worker:worker,
-        p_task_key:input.task_key,p_action:input.business_action,p_summary:input.summary})});
+        p_task_key:input.task_key,p_action:input.business_action,p_summary:input.summary,
+        p_urgency:input.urgency??"routine"})});
       case "status": return reply({approval:await rpc("doug_approval_worker_status",{p_worker:worker,p_task_key:input.task_key})});
       case "claim": return reply({continuation:await rpc("doug_approval_worker_claim",{p_worker:worker})});
       case "finish": return reply({recorded:await rpc("doug_approval_worker_finish",{p_worker:worker,
         p_id:input.approval_id,p_lease:input.lease_id,p_outcome:input.outcome})});
       default:return reply({error:"Unknown action"},400);
     }
-  }catch{return reply({error:"Approval request could not be processed"},503);}
+  }catch(error){
+    if(error instanceof Error&&error.message.endsWith(":42501"))return reply({error:"Unauthorized"},401);
+    return reply({error:"Approval request could not be processed"},503);
+  }
 });
