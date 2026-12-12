@@ -106,10 +106,14 @@ function validReply(raw: string, greeted: boolean, calendarEvent: boolean) {
 
 export async function runDotAgent(input: Input, config: Config) {
   const { thread } = input;
+  const savedStage = thread.conversation_stage ?? "new";
+  const currentStage = savedStage === "opener_sent" && !thread.opener_sent
+    ? (thread.fields.state || thread.fields.assessment_offered ? "state_known" : "state_asked")
+    : savedStage;
   const empty = { text: "", cardText: "", afterCard: "", fields: {} as Fields, opener: false, handoff: false,
     buttons: [] as { type: "url"; caption: string; url: string }[],
     waitForState: false, toolsUsed: [] as string[], requestSms: false,
-    stage: thread.conversation_stage ?? "new" as Stage };
+    stage: currentStage as Stage };
   const now = new Date();
   if (thread.handoff || (input.event === "timeout" &&
       (thread.opener_sent || !thread.timer_started_at || !inMessagingWindow(thread.last_inbound_at, +now) ||
@@ -121,7 +125,12 @@ export async function runDotAgent(input: Input, config: Config) {
       (thread.history.length > 0 && /^(?:\?+|hello\?+)$/i.test(input.message?.trim() ?? "")));
   const recoveryState = typeof recovery === "object" ? recovery.state : undefined;
   const greeted = Boolean(recovery || thread.fields.dot_greeted ||
-    thread.history.some((turn) => turn.role === "assistant" && greeting.test(turn.content)));
+    thread.history.some((turn) => turn.role === "assistant"));
+  const inbound = input.message?.trim() ?? "";
+  const acceptsAssessment = input.event === "inbound" && !thread.opener_sent &&
+    thread.fields.assessment_offered === true &&
+    /^(?:yes|yeah|yep|sure|absolutely|ok(?:ay)?|please do|go ahead|send (?:it|(?:me )?the link)|please)[.!,\s]*(?:please|thanks|thank you|send (?:it|(?:me )?the link))?[.!,\s]*(?:\p{Extended_Pictographic}|\uFE0F)*$/iu.test(inbound);
+  const qualificationQuestion = /^(?:(?:hi|hey|hello)[,!.\s]+)?(?:how|what|can|do|am|would)\b[^.!]*\b(?:qualif\w*|approv\w*|eligib\w*)\b/i.test(inbound);
   const directState = /^(florida|fl|georgia|ga)[.! ]*$/i.exec(input.message?.trim() ?? "")?.[1]?.toLowerCase();
   const confirmedState = thread.conversation_stage === "state_asked" && directState
     ? (directState.startsWith("fl") ? "FL" : "GA") : undefined;
@@ -138,7 +147,7 @@ export async function runDotAgent(input: Input, config: Config) {
     last_dot_reply: thread.history.findLast((message) => message.role === "assistant")?.content ?? null,
     clarified: Boolean(thread.fields.dot_clarified),
     confirmed_state_this_turn: confirmedState,
-    assessment_sent: thread.opener_sent, assessment_offered: Boolean(thread.fields.assessment_offered), stage: thread.conversation_stage ?? "new",
+    assessment_sent: thread.opener_sent, assessment_offered: Boolean(thread.fields.assessment_offered), assessment_accepted: acceptsAssessment, stage: currentStage,
     known_fields: thread.fields,
     prephub_lookup: lookup === undefined ? undefined : lookup
       ? { result: "match", readiness_score: lookupScore, areas_left: areaNames }
@@ -183,8 +192,9 @@ export async function runDotAgent(input: Input, config: Config) {
       if (confirmedState && (selected.length || !raw.includes("?"))) continue;
       if (sendsAssessment && input.event === "inbound" && thread.fields.state &&
           !thread.fields.assessment_offered && !thread.opener_sent) continue;
-      if (sendsAssessment && (!/\bfree\b/i.test(plain) || !/\bno credit check\b/i.test(plain) ||
-          !/\bscore\b/i.test(after) || !/\b0\s*%?\s*(?:[–—-]|to)\s*100\s*%/i.test(after))) continue;
+      if (acceptsAssessment && !sendsAssessment) continue;
+      if (sendsAssessment && (thread.opener_sent || selected.length !== 1 || !after || bubbles.length !== 2)) continue;
+      if (!sendsAssessment && !thread.opener_sent && result.stage === "opener_sent") continue;
       const fields: Fields = {};
       if (recovery) fields.dot_recovery_pending = false;
       if (sendsAssessment) fields.assessment_offered = false;
@@ -244,8 +254,9 @@ export async function runDotAgent(input: Input, config: Config) {
       if (result.clarification) fields.dot_clarified = true;
       if (lookup) fields.dot_status_note = "readiness";
       return {
-        ...empty, text: formatDotMessage(plain), cardText: card, afterCard: formatDotMessage(after), fields, stage: result.stage as Stage,
-        opener: selected.includes("assessment") && !thread.opener_sent,
+        ...empty, text: formatDotMessage(plain), cardText: card, afterCard: formatDotMessage(after), fields,
+        stage: sendsAssessment ? "opener_sent" as const : result.stage as Stage,
+        opener: sendsAssessment,
         handoff: Boolean(result.handoff), waitForState: Boolean(result.wait_for_state),
         buttons: selected.map((key) => ({ type: "url" as const, caption: links[key][0], url: links[key][1] })),
       };
@@ -258,6 +269,18 @@ export async function runDotAgent(input: Input, config: Config) {
   const firstName = redact(input.firstName).trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{M}'’-]/gu, "").slice(0, 40);
   const greetingPrefix = greeted ? "" : firstName ? "Hi " + firstName + "! 😊 " : "Hi! 😊 ";
   const recoveryPrefix = recovery ? "Sorry about the delay! 😊 Let’s pick up where we left off.\n\n" : greetingPrefix;
+  if (acceptsAssessment) {
+    return {
+      ...empty, stage: "opener_sent" as const, opener: true,
+      text: (recovery ? "Sorry about the delay! 😊 " : greetingPrefix) + "Outstanding! Here's the link 😊",
+      cardText: "Tap here to start 👇",
+      afterCard: "When you're done, share your readiness score. I'll be here waiting for you! 😊",
+      buttons: [{ type: "url", caption: links.assessment[0], url: links.assessment[1] }],
+      fields: { assessment_offered: false, ...(recovery ? { dot_recovery_pending: false } : {}),
+        ...(!greeted ? { dot_greeted: true } : {}),
+        dot_reply_fallback: { id: "", stage: "opener_sent", reason: "assessment_draft_unavailable_after_retry" } },
+    };
+  }
   if (thread.prephubLookupAttempted) {
     const clearRecovery = recovery ? { dot_recovery_pending: false as const } : {};
     if (!lookup || typeof lookupScore !== "number") {
@@ -287,9 +310,17 @@ export async function runDotAgent(input: Input, config: Config) {
   };
   let stage = empty.stage;
   let text: string;
+  let acknowledge = false;
   if (/\b(?:thank you|thanks|have a (?:good|great) (?:day|weekend))\b/i.test(input.message ?? "") &&
       /^(?:thank you|thanks|have a (?:good|great) (?:day|weekend))[!.,\s]*(?:and\s+)?(?:have a (?:good|great) (?:day|weekend))?[!.,\s]*$/i.test(input.message?.trim() ?? "")) {
     text = "You’re welcome! I look forward to helping you. Have a great day! 😊";
+  } else if (qualificationQuestion) {
+    if (!place && !thread.opener_sent) stage = "state_asked";
+    const nextQuestion = place && !thread.fields.purchase_area
+      ? "What part of " + place + " are you looking to buy in?"
+      : "Are you looking to buy in Florida or Georgia?";
+    text = "Great question" + (firstName ? ", " + firstName : "") + "! 😊 " + nextQuestion;
+    acknowledge = true;
   } else if ((confirmedState || recoveryState || stage === "state_known" || stage === "state_asked") && place &&
       !thread.fields.assessment_offered && !thread.fields.purchase_area) {
     fields.state = knownState;
@@ -320,7 +351,7 @@ export async function runDotAgent(input: Input, config: Config) {
     text = stageReplies[stage];
   }
   return {
-    ...empty, stage, text: recoveryPrefix + text,
+    ...empty, stage, text: (acknowledge && !recovery ? "" : recoveryPrefix) + text,
     waitForState: stage === "state_asked" && !thread.timer_started_at,
     fields: { ...fields, dot_reply_fallback: { id: "", stage,
       reason: config.apiKey ? "draft_unavailable_after_retry" : "model_unconfigured" } },
