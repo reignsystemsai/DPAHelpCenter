@@ -2,7 +2,9 @@ import {renderLivePiece,liveCalendar} from "./templates.mjs?v=mobile-phone";
 import {nextPrepHubWebinar} from "../../manager/prephub-webinar-schedule.mjs";
 
 const pane = document.querySelector("#live-registration");
-const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
+const attribution = new URLSearchParams(location.hash.slice(1));
+const invite = attribution.get("invite");
+const dotAttribution = attribution.get("dot");
 const preview = new URLSearchParams(location.search).get("preview")==="1";
 const service = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-live-registration";
 const event=nextPrepHubWebinar();
@@ -34,7 +36,7 @@ function renderRegistration(details) {
     const fields=Object.fromEntries(new FormData(form));
     try {
       const confirmation=preview ? {...details,join:"",...calendar}
-        : await request(invite?"register":"public_register",{firstName:fields.first_name,email:fields.email,phone:fields.phone,question:fields.question,smsConsent:fields.sms_consent==="on",event:details.event,source});
+        : await request(invite?"register":"public_register",{firstName:fields.first_name,email:fields.email,phone:fields.phone,question:fields.question,smsConsent:fields.sms_consent==="on",event:details.event,source,dot_attribution:dotAttribution});
       pane.innerHTML=renderLivePiece("confirmation",{...details,...calendar,...confirmation}).html;
     } catch(error) {
       status.textContent=error.message;
