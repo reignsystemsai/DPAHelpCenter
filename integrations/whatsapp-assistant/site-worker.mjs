@@ -7,7 +7,7 @@ async function lifestyleWhatsAppApi(request, env, url, ownerActor) {
   if (request.method === "POST") {
     const bytes = await limitedBody(request, 5000);
     try { body = bytes && JSON.parse(new TextDecoder().decode(bytes)); } catch { body = null; }
-    if (!body || !["send", "redo", "classify"].includes(body.action)) return json({ error: "Invalid Messages action." }, 400);
+    if (!body || !["send", "redo", "classify", "reader_pair", "bind_phone"].includes(body.action)) return json({ error: "Invalid Messages action." }, 400);
     if (body.action === "send") {
       body.owner_actor = ownerActor;
       body.tapped_at = new Date().toISOString();

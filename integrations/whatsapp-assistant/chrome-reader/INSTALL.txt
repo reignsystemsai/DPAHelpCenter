@@ -1,0 +1,13 @@
+Lifestyle 6 WhatsApp Reader for desktop Chrome
+
+Unzip this download. In Chrome, open chrome://extensions, turn on Developer mode,
+then choose Load unpacked and select the folder containing manifest.json.
+
+In Lifestyle 6 > Business & Tools > Messages, click Pair Chrome reader. Copy
+the one-time code into this extension's popup and click Pair Chrome.
+
+Use the signed-in WhatsApp Web tab for your current WhatsApp Business number.
+The reader checks the approved WhatsApp Lists and opens changed chats while
+you're idle. It restores the previous view and never types or sends a message.
+If WhatsApp Web does not show a verifiable List, chat or restoration target,
+the reader waits. Leave Chrome and WhatsApp Web open for the heartbeat.
