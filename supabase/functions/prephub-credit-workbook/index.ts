@@ -43,8 +43,19 @@ Deno.serve(async req=>{
   }
   if(action==='plan'){
    const key=clean(body.plan_key,30);const plan=plans[key as keyof typeof plans];if(!plan)return reply({error:'Choose a valid plan'},400);
-   const existing=planTarget.credit_plan_request;if(existing?.plan_key===key&&existing?.status==='follow_up_needed')return reply({saved:true,request:existing});
-   const request={plan_key:key,...plan,payment_type:'one_time',payment_status:'not_collected',status:'follow_up_needed',call_type:'human_closing_call',requested_at:new Date().toISOString()};const result=await db.from('prephub_leads').update({credit_plan_request:request}).eq('id',planTarget.id).select('id').single();if(result.error)throw result.error;return reply({saved:true,request});
+   const existing=planTarget.credit_plan_request;
+   let request=existing;
+   if(existing?.plan_key!==key||existing?.status!=='follow_up_needed'){
+    request={plan_key:key,...plan,payment_type:'one_time',payment_status:'not_collected',status:'follow_up_needed',call_type:'human_closing_call',requested_at:new Date().toISOString()};
+    const result=await db.from('prephub_leads').update({credit_plan_request:request}).eq('id',planTarget.id).select('id').single();if(result.error)throw result.error;
+   }
+   if(key==='sweep'&&body.partner_consent?.accepted===true){
+    const recorded=await db.rpc('prephub_accept_sweep_partner_consent',{p_profile:lead.id,p_user:uid,p_version:body.partner_consent.version});
+    if(recorded.error)throw recorded.error;
+    if(recorded.data!==true)return reply({error:'Your plan was saved, but partner sharing consent could not be recorded.'},409);
+    return reply({saved:true,request:{...request,partner_consent_recorded:true}});
+   }
+   return reply({saved:true,request});
   }
   if(action==='report'){
    const bureau=clean(body.bureau,20);if(!['experian','equifax','transunion'].includes(bureau))return reply({error:'Choose a bureau'},400);
