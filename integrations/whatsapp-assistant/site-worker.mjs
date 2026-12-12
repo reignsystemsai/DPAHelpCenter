@@ -1,4 +1,4 @@
-async function lifestyleWhatsAppApi(request, env, url) {
+async function lifestyleWhatsAppApi(request, env, url, ownerActor) {
   if (!env.WA_LIFESTYLE_BRIDGE_KEY) return json({ drafts: [], unknown: [], state: { status: "awaiting_setup" } });
   if (!["GET", "POST"].includes(request.method)) return json({ error: "Method not allowed." }, 405);
   if (request.method === "POST" && (request.headers.get("origin") !== url.origin ||
@@ -7,7 +7,11 @@ async function lifestyleWhatsAppApi(request, env, url) {
   if (request.method === "POST") {
     const bytes = await limitedBody(request, 5000);
     try { body = bytes && JSON.parse(new TextDecoder().decode(bytes)); } catch { body = null; }
-    if (!body || !["open", "redo", "classify"].includes(body.action)) return json({ error: "Invalid Messages action." }, 400);
+    if (!body || !["send", "redo", "classify"].includes(body.action)) return json({ error: "Invalid Messages action." }, 400);
+    if (body.action === "send") {
+      body.owner_actor = ownerActor;
+      body.tapped_at = new Date().toISOString();
+    }
   }
   try {
     const response = await fetch("https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/make-draft", {

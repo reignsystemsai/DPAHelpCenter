@@ -4,7 +4,7 @@
   const list = panel.querySelector("#whatsapp-messages-list");
   const unknown = panel.querySelector("#whatsapp-messages-unknown");
   const status = panel.querySelector("#whatsapp-messages-status");
-  const groupOptions = ["Partner", "Family", "Neighbors", "Business", "Notifications", "Miscellaneous",
+  const groupOptions = ["Family", "Neighbors", "Business", "Notifications", "Miscellaneous",
     "Friends", "Cartagena Amigos", "Someone New", "Networking", "Services"];
   let running = false;
   let snapshot = "";
@@ -21,11 +21,14 @@
   async function request(data) {
     const result = await fetch("/api/whatsapp-messages", {
       cache: "no-store", credentials: "same-origin",
-      ...(data ? { method: "POST", keepalive: data.action === "open",
+      ...(data ? { method: "POST",
         headers: { "content-type": "application/json" }, body: JSON.stringify(data) } : {}),
     });
     const payload = await result.json();
-    if (!result.ok) throw Error(result.status === 409 ? "Draft changed. Refresh Messages and try again." : "Messages are temporarily unavailable.");
+    if (!result.ok) {
+      if (payload.error === "special_check_failed" || payload.error === "invalid_edit") throw Error("Review the edit before sending.");
+      throw Error(result.status === 409 ? "Draft changed. Refresh Messages and try again." : "Messages are temporarily unavailable.");
+    }
     return payload;
   }
 
@@ -85,25 +88,47 @@
     note.placeholder = "How should the draft change?";
     note.setAttribute("aria-label", "Redo instructions");
     note.maxLength = 250;
-    const send = element("a", "Send", "button primary");
-    send.target = "_blank";
-    send.rel = "noopener noreferrer";
-    const updateLink = () => {
-      const text = (edit.hidden ? draft.draft_text : edit.value).trim();
-      if (/^[1-9][0-9]{7,14}$/.test(person.phone || "") && text) {
-        send.href = "https://wa.me/" + person.phone + "?text=" + encodeURIComponent(text);
-      } else send.removeAttribute("href");
-    };
-    updateLink();
-    edit.addEventListener("input", updateLink);
-    send.addEventListener("click", (event) => {
-      if (!send.hasAttribute("href")) { event.preventDefault(); return; }
-      const data = { action: "open", id: draft.id, revision: draft.revision };
-      if (!edit.hidden) data.text = edit.value.trim();
-      request(data).then(() => {
-        activeEdit = null;
-        return load(true);
-      }).catch((error) => { status.textContent = error.message; });
+    const fallback = element("a", "Open in WhatsApp", "button outline");
+    fallback.rel = "noopener noreferrer";
+    fallback.hidden = true;
+    const send = element("button", "Send", "button primary");
+    send.type = "button";
+    send.disabled = !/^[1-9][0-9]{7,14}$/.test(person.phone || "");
+    send.addEventListener("click", async (event) => {
+      if (!event.isTrusted || send.disabled) return;
+      const data = { action: "send", id: draft.id, revision: draft.revision, tap_id: crypto.randomUUID() };
+      if (!edit.hidden) {
+        data.text = edit.value.trim();
+        if (!data.text) { status.textContent = "Enter a reply first."; return; }
+      }
+      send.disabled = true;
+      status.textContent = "Checking WhatsApp window…";
+      try {
+        const reply = await request(data);
+        if (reply.status === "handoff" && reply.phone === person.phone && typeof reply.text === "string") {
+          fallback.href = "https://wa.me/" + reply.phone + "?text=" + encodeURIComponent(reply.text);
+          fallback.hidden = false;
+          status.textContent = "The API window is closed. Tap Send in WhatsApp.";
+          window.location.assign(fallback.href);
+          return;
+        }
+        if (reply.status === "submitted") {
+          activeEdit = null;
+          await load(true);
+          status.textContent = "WhatsApp accepted your message.";
+          return;
+        }
+        const messages = {
+          not_ready: "Connect YCloud in Messages before sending through the API.",
+          uncertain: "WhatsApp did not confirm the result. Check the conversation before sending again.",
+          failed: "WhatsApp did not accept this send. Refresh Messages before trying again.",
+          refresh: "Draft changed. Refresh Messages and try again.",
+        };
+        status.textContent = messages[reply.status] ?? "This send could not be confirmed.";
+        if (reply.status === "not_ready") send.disabled = false;
+      } catch (error) {
+        status.textContent = error.message;
+      }
     });
     const redo = async (instruction) => {
       actions.querySelectorAll("button").forEach((button) => { button.disabled = true; });
@@ -123,15 +148,14 @@
       preview.hidden = !edit.hidden;
       activeEdit = edit.hidden && redoArea.hidden ? null : draft.id;
       if (!edit.hidden) edit.focus();
-      updateLink();
     }));
     for (const [label, value] of [["Warmer", "warmer"], ["Shorter", "shorter"], ["Talk tonight", "say let’s talk tonight"]]) {
       redoArea.append(control(label, () => redo(value)));
     }
     redoArea.append(note, control("Redo draft", () => redo(note.value)));
     const reason = draft.flags.length ? draft.why + " · " + draft.flags.join(", ") : draft.why;
-    row.append(preview, edit, element("small", reason), actions, redoArea,
-      element("small", "Send opens WhatsApp. Tap Send there to deliver."));
+    row.append(preview, edit, element("small", reason), actions, redoArea, fallback,
+      element("small", "Send uses WhatsApp when the 24-hour API window is closed."));
     return row;
   }
 

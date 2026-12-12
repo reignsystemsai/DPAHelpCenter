@@ -1,5 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { generate, json, rest, rpc, uuid } from "../_shared/whatsapp-assistant.mjs";
+import { generate, getOtherSpecial, json, rest, rpc, specialCheck, uuid } from "../_shared/whatsapp-assistant.mjs";
+
+import { sendOnOwnerTap, specialLabel } from "../_shared/whatsapp-owner-send.mjs";
 
 Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -23,19 +25,38 @@ Deno.serve(async (request) => {
     }
     if (!uuid(data.id)) return json({ error: "invalid_id" }, 400);
     if (data.action === "classify") {
-      if (!["Partner", "Family", "Neighbors", "Business", "Notifications", "Miscellaneous", "Friends",
+      if (!["Family", "Neighbors", "Business", "Notifications", "Miscellaneous", "Friends",
         "Cartagena Amigos", "Someone New", "Networking", "Services"].includes(data.group)) return json({ error: "invalid_group" }, 400);
       const id = await rpc("wa_classify", { p_contact: data.id, p_group: data.group });
       if (id) EdgeRuntime.waitUntil(generate(id).catch(() => false));
       return json({ ok: true });
     }
     if (!Number.isInteger(data.revision) || data.revision < 0) return json({ error: "invalid_revision" }, 400);
-    if (data.action === "open") {
-      if (data.text !== undefined && (typeof data.text !== "string" || !data.text.trim() || data.text.length > 1200)) {
+    if (data.action === "send") {
+      if (!uuid(data.tap_id) || typeof data.owner_actor !== "string" ||
+          typeof data.tapped_at !== "string" || !Number.isFinite(Date.parse(data.tapped_at))) {
+        return json({ error: "invalid_tap" }, 400);
+      }
+      if (data.text !== undefined && (typeof data.text !== "string" || !data.text.trim() ||
+          data.text.length > 1200 || specialLabel.test(data.text))) {
         return json({ error: "invalid_edit" }, 400);
       }
-      const handoff = await rpc("wa_open_draft", { p_id: data.id, p_revision: data.revision, p_edit: data.text ?? null });
-      return handoff ? json(handoff) : json({ error: "refresh_draft" }, 409);
+      if (typeof data.text === "string") {
+        const [row] = await rest("wa_drafts?select=wa_contacts(id,name,list_group)&id=eq." + data.id);
+        const person = row?.wa_contacts;
+        if (!person) return json({ status: "refresh" });
+        if (person.list_group === "Special 1" || person.list_group === "Special 2") {
+          const others = await getOtherSpecial(person);
+          if (!others || !specialCheck(data.text, person, others)) return json({ error: "special_check_failed" }, 422);
+        }
+      }
+      const result = await sendOnOwnerTap(data.tap_id, {
+        key: Deno.env.get("YCLOUD_API_KEY"), number: Deno.env.get("WA_BUSINESS_NUMBER"),
+        reserve: (ready: boolean) => rpc("wa_reserve_tap", { p_draft: data.id, p_revision: data.revision,
+          p_tap: data.tap_id, p_actor: data.owner_actor, p_tapped_at: data.tapped_at, p_edit: data.text ?? null, p_api_ready: ready }),
+        finish: (status: string, id: string | null) => rpc("wa_finish_tap", { p_tap: data.tap_id, p_status: status, p_provider: id }),
+      });
+      return json(result);
     }
     if (data.action === "redo" && typeof data.note === "string" && data.note.length <= 250) {
       const [row] = await rest("wa_drafts?select=message_id&id=eq." + data.id + "&limit=1");

@@ -1,5 +1,6 @@
 const encoder = new TextEncoder();
-const activeGroups = new Set(["Partner", "Family", "Neighbors", "Business"]);
+const specialGroups = new Set(["Special 1", "Special 2"]);
+const activeGroups = new Set([...specialGroups, "Family", "Neighbors", "Business"]);
 const riskRules = {
   money: /[$€£]|\b(money|payment|pay|cash|loan|invoice|price|dollar|dinero|pago|pagar|cuesta|pr[eé]stamo|reais|pix)\b/iu,
   date: /\b(flight|travel|visit|trip|fecha|viaje|vuelo|visita|arriv\w*|depart\w*|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/iu,
@@ -59,10 +60,15 @@ export function eventItems(event, config) {
       message.group || phone(incoming ? message.to : message.from) !== phone(config.number)) return [];
   const destination = phone(incoming ? message.from : message.to);
   const text = message.text?.body;
-  if (!destination || message.type !== "text" || typeof text !== "string" || !text.trim() ||
-      typeof message.wamid !== "string" || !message.wamid.startsWith("wamid.") || message.wamid.length > 600) return [];
+  const sentAt = Number.isFinite(Date.parse(message.sendTime)) ? message.sendTime : at;
+  if (!destination || typeof message.wamid !== "string" || !message.wamid.startsWith("wamid.") ||
+      message.wamid.length > 600) return [];
+  if (message.type !== "text" || typeof text !== "string" || !text.trim()) {
+    return incoming && ["audio","image","video","document","sticker","location","contacts","button","interactive","order"]
+      .includes(message.type) ? [{ kind: "activity", phone: destination, at: sentAt }] : [];
+  }
   return [{ kind: incoming ? "in" : "out", phone: destination, id: message.wamid, text: text.slice(0, 12000),
-    at: Number.isFinite(Date.parse(message.sendTime)) ? message.sendTime : at }];
+    at: sentAt }];
 }
 
 export async function rest(resource, { method = "GET", body } = {}) {
@@ -87,8 +93,8 @@ const portuguese = (text) => /[ãõç]|\b(olá|obrigad[oa]|bom dia|boa noite|tud
 const normalize = (text) => String(text ?? "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const contains = (text, phrase) => (" " + normalize(text) + " ").includes(" " + normalize(phrase) + " ");
 
-function partnerCheck(draft, person, others) {
-  if (!others.length) return false;
+export function specialCheck(draft, person, others) {
+  if (others.length !== 1 || /\bspecial\s*[12]\b/iu.test(draft)) return false;
   return others.every(({ name, sheet_json }) => {
     const restricted = [name, ...(sheet_json?.private_terms ?? [])];
     return restricted.every((term) => typeof term !== "string" || !normalize(term) || (normalize(term).length <= 2
@@ -106,7 +112,7 @@ function safeReply(group, language, style, incoming, flags, redo) {
     return es ? "Te respondo en un rato." : "I’ll get back to you.";
   }
   const short = redo.includes("shorter");
-  if (group === "Partner") {
+  if (specialGroups.has(group)) {
     if (/\b(am[eé]n|dios|bendiciones|bless)\b/iu.test(incoming)) return es ? "Amén. Dios te bendiga." : "Amen. God bless you.";
     if (style === "short_checkin") return short ? "¿Cómo vas?" : "Bendiciones, mi reina. ¿Cómo van tú y el bebé?";
     if (/\b(buenos d[ií]as|good morning)\b/iu.test(incoming)) return es ?
@@ -126,7 +132,7 @@ function safeReply(group, language, style, incoming, flags, redo) {
 
 export async function createDraft(input, preferred = "", model = null) {
   const { person, message, groupSheet, personalSheet, others = [], thread = [] } = input;
-  if (!activeGroups.has(person.list_group) || person.id !== message.contact_id || !groupSheet) return null;
+  if (!activeGroups.has(person.list_group) || person.id !== message.contact_id || !(specialGroups.has(person.list_group) ? personalSheet : groupSheet)) return null;
   const group = person.list_group;
   const sheet = { ...groupSheet, ...personalSheet };
   const language = person.language === "es" || person.language !== "en" && spanish(message.text) ? "es" :
@@ -136,7 +142,7 @@ export async function createDraft(input, preferred = "", model = null) {
   const fallback = safeReply(group, language, sheet.style, message.text, flags, redo);
   let text = fallback;
   // Partner drafts use bounded phrases. Another partner's sheet never reaches the generator.
-  if (model && group !== "Partner" && !flags.length && !redo.includes("tonight")) {
+  if (model && !specialGroups.has(group) && !flags.length && !redo.includes("tonight")) {
     const onlyThisThread = thread.filter((entry) => entry.contact_id === person.id).slice(0, 20)
       .map(({ direction, text }) => ({ direction, text: text.slice(0, 900) }));
     try {
@@ -145,9 +151,9 @@ export async function createDraft(input, preferred = "", model = null) {
           !Object.values(riskRules).some((rule) => rule.test(candidate))) text = candidate;
     } catch { /* The approved group wording remains available if generation fails. */ }
   }
-  if (group === "Partner" && !partnerCheck(text, person, others)) return null;
+  if (specialGroups.has(group) && !specialCheck(text, person, others)) return null;
   return { text, flags, why: flags.length ? "Leaves the decision for you." :
-    group === "Partner" ? "Matches this contact’s tone and stays personal." : "Keeps the reply in the contact’s usual tone." };
+    specialGroups.has(group) ? "Matches this contact’s tone and stays personal." : "Keeps the reply in the contact’s usual tone." };
 }
 
 export async function modelReply(context) {
@@ -169,6 +175,16 @@ export async function modelReply(context) {
   return (await response.json()).choices?.[0]?.message?.content ?? "";
 }
 
+export async function getOtherSpecial(person) {
+  if (!specialGroups.has(person.list_group)) return [];
+  const otherGroup = person.list_group === "Special 1" ? "Special 2" : "Special 1";
+  const [other] = await rest("wa_contacts?select=id,name&list_group=eq." + encodeURIComponent(otherGroup) + "&limit=1");
+  if (!other) return null;
+  const [sheet] = await rest("wa_skill_sheets?select=sheet_json&contact_id=eq." + other.id +
+    "&list_group=eq." + encodeURIComponent(otherGroup) + "&order=version.desc&limit=1");
+  return sheet ? [{ name: other.name, sheet_json: sheet.sheet_json }] : null;
+}
+
 export async function generate(messageId, preferred = "", expectedRevision = null) {
   const drafts = await rest("wa_drafts?select=id,revision,contact_id,draft_text,status&message_id=eq." + messageId + "&limit=1");
   const draft = drafts[0];
@@ -183,15 +199,8 @@ export async function generate(messageId, preferred = "", expectedRevision = nul
   ]);
   const person = people[0];
   if (!person || !message[0]) return false;
-  let others = [];
-  if (person.list_group === "Partner") {
-    const partners = await rest("wa_contacts?select=id,name&list_group=eq.Partner&id=neq." + draft.contact_id);
-    others = await Promise.all(partners.map(async (other) => ({
-      name: other.name,
-      sheet_json: (await rest("wa_skill_sheets?select=sheet_json&contact_id=eq." + other.id + "&list_group=eq.Partner&order=version.desc&limit=1"))[0]?.sheet_json,
-    })));
-    if (others.some((other) => !other.sheet_json)) return false;
-  }
+  const others = await getOtherSpecial(person);
+  if (others === null) return false;
   const result = await createDraft({ person, thread, message: message[0], others,
     groupSheet: sheets.find((sheet) => !sheet.contact_id && sheet.list_group === person.list_group)?.sheet_json,
     personalSheet: sheets.find((sheet) => sheet.contact_id && sheet.list_group === person.list_group)?.sheet_json,
