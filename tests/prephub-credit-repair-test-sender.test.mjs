@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sendOwnerReferralTest } from "../supabase/functions/_shared/prephub-credit-repair-test-sender.mjs";
+import { sendOwnerReferralTest, sendOwnerReferralTestEmail } from "../supabase/functions/_shared/prephub-credit-repair-test-sender.mjs";
 
 const ownerPhone = "+12025550140";
 const partner = {
@@ -73,4 +73,41 @@ test("network failure stays uncertain and replay does not call the provider agai
   assert.deepEqual(await sendOwnerReferralTest(options), { state: "uncertain", sid: null });
   assert.deepEqual(await sendOwnerReferralTest(options), { state: "duplicate" });
   assert.equal(requests.length, 1);
+});
+
+test("mocked email sends once to the configured owner and labels the provider claim", async () => {
+  const ownerEmail = "owner@example.test";
+  const emailProvider = { apiKey: "mock-token", from: "sender@example.test", replyTo: "inbound@example.test" };
+  const claims = new Set();
+  const messages = [];
+  const options = {
+    mode: "test", ownerEmail, attemptId, provider: emailProvider,
+    partner: { ...partner, email: "partner@example.test", test_email: ownerEmail },
+    claimAttempt(id, channel) {
+      const key = id + "/" + channel;
+      if (claims.has(key)) return false;
+      claims.add(key);
+      return true;
+    },
+    recordResult(id, outcome, channel) {
+      assert.equal(channel, "email");
+      assert.equal(id, attemptId);
+      assert.equal(outcome.state, "accepted");
+    },
+    fetchImpl(url, request) {
+      assert.equal(url, "https://api.resend.com/emails");
+      assert.equal(request.headers["Idempotency-Key"], "prephub-referral-test-email/" + attemptId);
+      messages.push(JSON.parse(request.body));
+      return Response.json({ id: attemptId });
+    },
+  };
+  assert.deepEqual(await sendOwnerReferralTestEmail(options), { state: "accepted", id: attemptId });
+  assert.deepEqual(await sendOwnerReferralTestEmail(options), { state: "duplicate" });
+  assert.deepEqual(await sendOwnerReferralTestEmail({ ...options, ownerEmail: options.partner.email }), {
+    state: "disabled",
+  });
+  assert.equal(messages.length, 1);
+  assert.deepEqual(messages[0].to, [ownerEmail]);
+  assert.match(messages[0].text, /Plan: First-Time Homebuyer Credit Pathway/);
+  assert.match(messages[0].subject, /TEST/);
 });
