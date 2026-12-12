@@ -38,6 +38,23 @@ Deno.serve(async (request) => {
     });
   }
 
+  async function smsConfig(intakeFailure = false) {
+    // Wait for PostgREST's parsed boolean rather than comparing its promise.
+    const enabled = intakeFailure || Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true" ||
+      await database("rpc/prephub_doug_alert_sms_enabled", { method: "POST", body: "{}" })
+        .then(async (response) => response.ok && (await response.json()) === true).catch(() => false);
+    const optedIn = enabled && await database("rpc/prephub_audit_owner_sms_allowed", { method: "POST", body: "{}" })
+      .then(async (response) => response.ok && (await response.json()) === true).catch(() => false);
+    const config = optedIn ? await database("rpc/prephub_sms_config", { method: "POST", body: "{}" })
+      .then((response) => response.ok ? response.json() : null).catch(() => null) : null;
+    const account = config?.account?.trim() || Deno.env.get("TWILIO_ACCOUNT_SID")?.trim() || "";
+    const service = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim() || config?.service?.trim() || "";
+    const token = Deno.env.get("TWILIO_AUTH_TOKEN")?.trim() ?? "";
+    const ready = optedIn && /^AC[0-9a-f]{32}$/i.test(account) &&
+      /^MG[0-9a-f]{32}$/i.test(service) && Boolean(token);
+    return { enabled, optedIn, account, service, token, ready };
+  }
+
   try {
     const presentedKey = request.headers.get("x-business-alerts-key") ?? "";
     const secret = Deno.env.get(read ? "BUSINESS_ALERTS_READ_KEY" : "BUSINESS_ALERTS_INGEST_KEY") ?? "";
@@ -62,6 +79,20 @@ Deno.serve(async (request) => {
     if (raw.length > 4_000) return reply({ error: "payload_too_large" }, 413);
     let input;
     try { input = JSON.parse(raw); } catch { return reply({ error: "invalid_event" }, 400); }
+    if (input?.action === "owner_sms_check") {
+      const { enabled, optedIn, account, service, token, ready } = await smsConfig();
+      let providerReady = false;
+      if (ready) {
+        const response = await fetch("https://messaging.twilio.com/v1/Services/" + service + "/PhoneNumbers", {
+          headers: { authorization: "Basic " + btoa(account + ":" + token) },
+          redirect: "error", signal: AbortSignal.timeout(7000),
+        }).catch(() => null);
+        const data = response?.ok ? await response.json().catch(() => null) : null;
+        providerReady = data?.phone_numbers?.some((sender: { phone_number: string }) =>
+          sender.phone_number === BUSINESS_LINE) === true;
+      }
+      return reply({ enabled, owner_opted_in: optedIn, credentials_ready: ready, provider_ready: providerReady });
+    }
     const daily = input?.action === "daily_status";
     let kind = input?.kind;
     let event_key = line(input?.event_key, 160);
@@ -102,23 +133,8 @@ Deno.serve(async (request) => {
 
     let sms_status = "blocked";
     let sms_provider_id = null;
-    const sendingEnabled = intakeFailure || Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true" ||
-      await database("rpc/prephub_doug_alert_sms_enabled", { method: "POST", body: "{}" })
-        .then((response) => response.ok ? response.json() === true : false).catch(() => false);
-    const optIn = sendingEnabled
-      ? await database("rpc/prephub_audit_owner_sms_allowed", { method: "POST", body: "{}" })
-        .then((response) => response.ok ? response.json() : false).catch(() => false) : false;
-    let account = Deno.env.get("TWILIO_ACCOUNT_SID")?.trim() ?? "";
-    let service = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim() ?? "";
-    const token = Deno.env.get("TWILIO_AUTH_TOKEN")?.trim() ?? "";
-    if (optIn === true && (!account || !service)) {
-      const config = await database("rpc/prephub_sms_config", { method: "POST", body: "{}" })
-        .then((response) => response.ok ? response.json() : null).catch(() => null);
-      account ||= config?.account?.trim() ?? "";
-      service ||= config?.service?.trim() ?? "";
-    }
-    if (optIn === true && /^AC[0-9a-f]{32}$/i.test(account) &&
-        /^MG[0-9a-f]{32}$/i.test(service) && token) {
+    const { account, service, token, ready } = await smsConfig(intakeFailure);
+    if (ready) {
       try {
         const provider = await fetch("https://api.twilio.com/2010-04-01/Accounts/" + account + "/Messages.json", {
           method: "POST", signal: AbortSignal.timeout(8_000),
