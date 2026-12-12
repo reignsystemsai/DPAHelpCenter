@@ -1,6 +1,6 @@
 # Dot v1.18
 
-This directory contains the released Instagram Default Reply code and skill sheet. The production Supabase artifact is dot-v2 deployment version 16. The directory is outside the production deployment workflow.
+This directory preserves the archived Instagram Default Reply code. The checked-in playbook is the approved v1.20 text. This directory is outside the production deployment workflow.
 
 Set DOT_CALLBACK_SHA256 and DOT_SWEEP_SHA256 via private production configuration. Set the comma-separated DOT_OWNER_FIXTURE_CONTACT_IDS only for approved owner fixtures. Ordinary assessment lookups go through PREPHUB sign-in. The current PREPHUB database functions and scheduled worker are platform dependencies.
 
