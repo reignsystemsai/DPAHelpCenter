@@ -108,6 +108,6 @@ test("mocked email sends once to the configured owner and labels the provider cl
   });
   assert.equal(messages.length, 1);
   assert.deepEqual(messages[0].to, [ownerEmail]);
-  assert.match(messages[0].text, /Plan: First-Time Homebuyer Credit Pathway/);
+  assert.match(messages[0].text, /Plan: Credit Sweep \+ Tradeline Assessment/);
   assert.match(messages[0].subject, /TEST/);
 });
