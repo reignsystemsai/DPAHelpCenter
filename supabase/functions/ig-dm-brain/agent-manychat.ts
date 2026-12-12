@@ -1,4 +1,5 @@
-import { inMessagingWindow, redact, runDotAgent, type Thread, type PrephubStatus } from "./agent.ts";
+import {issueDotAttribution} from "../_shared/dot-attribution.mjs";
+import { inMessagingWindow, redact, reportedScore, runDotAgent, type Thread, type PrephubStatus } from "./agent.ts";
 
 const DEFAULT_TEST_CONTACT = "1410084545";
 const CONTACT_ID = /^[0-9]{1,30}$/;
@@ -40,6 +41,10 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
     const readStatus = Deno.env.get("DOT_IG_PREPHUB_STATUS") === "enabled";
     const isTest = pilotIds.includes(contact);
     const event = input.event ?? "inbound";
+    if (event === "proactive") {
+      if (!isTest || Deno.env.get("DOT_IG_PROACTIVE_ENABLED") !== "true") return instagram([]);
+      return serveProactive(contact, playbook).catch(() => instagram([]));
+    }
     if (event !== "inbound" && event !== "timeout") return Response.json({ error: "invalid_event" }, { status: 400 });
     const message = typeof input.message_text === "string" ? redact(input.message_text.trim()) : "";
     if (event === "inbound" && !message) return Response.json({ error: "invalid_input" }, { status: 400 });
@@ -110,6 +115,13 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
           p_contact: contact, p_revision: thread.revision, p_event: event,
           p_inbound_at: event === "inbound" ? inboundAt : null, p_inbound: event === "inbound" ? storedMessage : null,
           p_reply: decision.text, p_fields: { ...decision.fields, __dot_stage: decision.stage,
+            ...(providerTime && event === "inbound" ? {
+              dot_provider_inbound_at: providerTime,
+              ...(reportedScore(message) !== undefined ? {last_reported_score_at:providerTime} : {}),
+              ...(/\b(?:i (?:just )?(?:registered|signed up|saved my spot)|i['’]m registered)\b/i.test(message)
+                || (/^done[!. ]*$/i.test(message) && thread.conversation_stage === "live_invited")
+                ? {last_reported_registration_at:providerTime} : {}),
+            } : {}),
             ...(readStatus && event === "inbound" ? { dot_status_test_mode: isTest,
               dot_status_note: decision.fields.dot_status_note ?? "reply" } : {}) }, p_opener: decision.opener,
           p_handoff: decision.handoff, p_start_timer: decision.waitForState,
@@ -118,9 +130,22 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
         if (committed.status === "conflict") continue;
         if (committed.status !== "committed") return instagram([]);
 
+        const attributionSecret = Deno.env.get("DOT_IG_ATTRIBUTION_SECRET") ?? "";
+        const buttons = await Promise.all(decision.buttons.map(async (button) => {
+          const purpose = button.caption === "Start assessment" ? "assessment"
+            : button.caption === "Save my live spot" ? "registration" : null;
+          if (!isTest || !purpose) return button;
+          const token = await issueDotAttribution({contact,purpose,secret:attributionSecret});
+          if (!token) return button;
+          const destination = new URL(button.url);
+          const fragment = new URLSearchParams(destination.hash.slice(1));
+          fragment.set("dot",token);
+          destination.hash = fragment.toString();
+          return {...button,url:destination.href};
+        }));
         const reply = committed.reply;
         const messages = reply
-          ? [{ type: "text", text: reply, ...(!committed.sms_status && decision.buttons.length ? { buttons: decision.buttons } : {}) }]
+          ? [{ type: "text", text: reply, ...(!committed.sms_status && buttons.length ? { buttons } : {}) }]
           : [];
         const actions = [];
         if (committed.start_timer) actions.push({ action: "add_tag", tag_name: TIMER_TAG });
@@ -133,4 +158,48 @@ export function manychatAgentHandler(expectedDigest: string, playbook: string) {
       return Response.json({ error: "dot_unavailable" }, { status: 502 });
     }
   };
+}
+
+async function serveProactive(contact:string, playbook:string) {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const apiKey = Deno.env.get("OPENAI_API_KEY");
+  if (!url || !key || !apiKey) return instagram([]);
+  const rpc = (name:string, args:Record<string,unknown>) => fetch(url + "/rest/v1/rpc/" + name, {
+    method:"POST", headers:{apikey:key,authorization:"Bearer " + key,"content-type":"application/json"},
+    body:JSON.stringify(args),signal:AbortSignal.timeout(2500),
+  });
+  const response = await rpc("dot_take_contact_event",{p_contact:contact});
+  if (!response.ok) return instagram([]);
+  const event = await response.json();
+  if (!event) return instagram([]);
+  if (event.kind === "registration") {
+    return instagram([{type:"text",text:"Congratulations, I see you’re registered! 🎉 I look forward to seeing you at PREPHUB Live."}]);
+  }
+  if (event.kind === "check_in") return instagram([{type:"text",text:"Did you get signed up?"}]);
+  try {
+    const score = event.readiness?.score;
+    if (![0,25,50,75,100].includes(score) || !Array.isArray(event.readiness?.gaps)) throw Error("missing_readiness");
+    const gaps = new Set(event.readiness.gaps);
+    const status = (aliases:string[]) => aliases.some(key=>gaps.has(key)) ? "missing" : "done";
+    const reply = await runDotAgent({firstName:"",event:"inbound",message:"PREPHUB readiness score",
+      thread:{history:[],fields:{},opener_sent:true,prephubLookupAttempted:true,
+        prephubStatus:{readiness_score:score,areas:{credit:status(["credit"]),income:status(["income","dti"]),
+          employment:status(["job","employment"]),taxes:status(["taxes"])},plan_requested:null,last_login:null,last_daisy_call:null}},
+    },{apiKey,model:Deno.env.get("DOT_RESPONSES_MODEL")||"gpt-4.1",playbook,fetch});
+    const token = await issueDotAttribution({contact,purpose:"registration",secret:Deno.env.get("DOT_IG_ATTRIBUTION_SECRET")});
+    if (!token || !reply.text) throw Error("missing_registration_link");
+    const buttons = [{type:"url",caption:"Save my live spot",
+      url:"https://www.dpahelpcenter.com/webinar/prephub-live/?utm_source=instagram#dot="+token},
+      ...reply.buttons.filter(button=>button.caption!=="Save my live spot").slice(0,2)];
+    const parts = reply.text.split("\n\n");
+    if (reply.stage === "live_invited") {
+      parts[parts.length-1] = parts[parts.length-1].split(/(?<=\.)\s+Tap Save my live spot/i)[0];
+    }
+    parts.push("Do you have a minute now to save your spot for PREPHUB Live? Just type done when you do.");
+    return instagram([{type:"text",text:parts.join("\n\n"),buttons}]);
+  } catch {
+    await rpc("dot_fail_contact_event",{p_event:event.id}).catch(()=>undefined);
+    return instagram([]);
+  }
 }
