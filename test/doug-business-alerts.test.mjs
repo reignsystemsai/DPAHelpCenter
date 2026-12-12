@@ -75,13 +75,17 @@ test("routine events reach the feed without an owner SMS", async () => {
 test("decision and digest texts each have one provider submission", async () => {
   const app = fixture();
   assert.equal((await app.post(decision)).sms_status, "sent");
-  assert.equal((await app.post(decision)).sms_status, "sent");
+  const duplicate = await app.post(decision);
+  assert.equal(duplicate.sms_status, "sent");
+  assert.equal(duplicate.event_key, decision.event_key);
   assert.equal((await app.post({ action: "daily_status" })).sms_status, "sent");
   assert.equal((await app.post({ action: "daily_status" })).log, "duplicate");
   assert.equal(app.outgoing.length, 2);
   assert.equal(app.outgoing[0].get("To"), owner);
   assert.equal(app.outgoing[0].get("From"), business);
   assert.match(app.outgoing[0].get("Body"), /YES A123 or NO A123/);
+  assert.match(app.outgoing[0].get("Body"), /\nEvent: approval:request:1\n/);
+  assert.match(app.outgoing[1].get("Body"), /\nEvent: daily-status:2026-12-12\n/);
 });
 
 test("the release flag blocks provider submissions and uncertain results are not retried", async () => {

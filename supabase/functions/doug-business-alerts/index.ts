@@ -89,9 +89,9 @@ Deno.serve(async (request) => {
       const existing = await database(TABLE + "?select=sms_status&event_key=eq." + encodeURIComponent(event_key) + "&limit=1");
       if (!existing.ok) return reply({ error: "delivery_state_unconfirmed" }, 502);
       const rows = await existing.json();
-      return reply({ log: "duplicate", sms_status: rows[0]?.sms_status ?? "uncertain" });
+      return reply({ log: "duplicate", event_key, sms_status: rows[0]?.sms_status ?? "uncertain" });
     }
-    if (!shouldText) return reply({ log: "recorded", sms_status: "logged" }, 201);
+    if (!shouldText) return reply({ log: "recorded", event_key, sms_status: "logged" }, 201);
 
     let sms_status = "blocked";
     let sms_provider_id = null;
@@ -114,7 +114,7 @@ Deno.serve(async (request) => {
           method: "POST", signal: AbortSignal.timeout(8_000),
           headers: { authorization: "Basic " + btoa(account + ":" + token) },
           body: new URLSearchParams({ To: OWNER, From: BUSINESS_LINE, MessagingServiceSid: service,
-            Body: source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out." }),
+            Body: source + ": " + summary + "\n" + next_step + "\nEvent: " + event_key + "\nReply STOP to opt out." }),
         });
         const result = await provider.json();
         const accepted = provider.ok && /^SM[0-9a-f]{32}$/i.test(result.sid ?? "");
@@ -128,7 +128,10 @@ Deno.serve(async (request) => {
     const saved = await database(TABLE + "?event_key=eq." + encodeURIComponent(event_key), {
       method: "PATCH", body: JSON.stringify({ sms_status, sms_provider_id }),
     });
-    return reply(saved.ok ? { log: "recorded", sms_status } : { error: "delivery_state_unconfirmed" }, saved.ok ? 201 : 502);
+    return reply(
+      saved.ok ? { log: "recorded", event_key, sms_status } : { error: "delivery_state_unconfirmed", event_key },
+      saved.ok ? 201 : 502,
+    );
   } catch {
     return reply({ error: "alert_unavailable" }, 502);
   }
