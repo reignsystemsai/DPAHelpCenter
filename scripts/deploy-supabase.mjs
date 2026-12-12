@@ -7,6 +7,8 @@ const project = 'fklchtsxahepzfzgcqdp';
 const branch = 'refs/heads/release/network-manager-live';
 const approvedFunctions = new Set([
   'daisy-practice',
+  'doug-business-alerts',
+  'doug-approval-worker',
   'prephub-call-guide',
   'manager-actions',
   'manychat-lead',
@@ -21,6 +23,8 @@ const approvedFunctions = new Set([
   'prephub-workbook-auth',
   'webinar-public',
 ]);
+// The alerts endpoint authenticates every request with a scoped server-side key.
+const newFunctionJwt = new Map([['doug-business-alerts', false], ['doug-approval-worker', false]]);
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 const sha = (value) => /^[a-f0-9]{40}$/.test(value ?? '') && !/^0+$/.test(value);
@@ -138,10 +142,15 @@ async function applyRelease(request) {
   const previous = [];
   for (const name of functions) {
     const info = live.find((item) => item.slug === name && item.status === 'ACTIVE');
-    if (!info || typeof info.verify_jwt !== 'boolean' || info.import_map) {
-      throw new Error('Review the active function and authentication configuration for ' + name);
+    if (!info && !live.some((item) => item.slug === name) && newFunctionJwt.has(name)) {
+      previous.push({ slug: name, version: 0, verify_jwt: newFunctionJwt.get(name) });
+    } else {
+      if (!info || typeof info.verify_jwt !== 'boolean' || info.import_map ||
+          (newFunctionJwt.has(name) && info.verify_jwt !== newFunctionJwt.get(name))) {
+        throw new Error('Review the active function and authentication configuration for ' + name);
+      }
+      previous.push(info);
     }
-    previous.push(info);
   }
 
   if (migrations.length) {
