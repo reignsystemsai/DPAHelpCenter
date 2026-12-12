@@ -67,13 +67,15 @@ export function manychatTestHandler(expectedDigest: string) {
     if (!output.ok) return output;
 
     const reply = await output.json();
-    const links = Array.isArray(reply.buttons)
-      ? reply.buttons.filter((button: { url?: string }) => typeof button.url === "string" &&
-          !reply.reply_text?.includes(button.url)).map((button: { url: string }) => button.url)
+    const buttons = Array.isArray(reply.buttons)
+      ? reply.buttons.slice(0, 3).map((button: { title: string; url: string }) => ({
+          type: "url", caption: button.title, url: button.url,
+        }))
       : [];
     const messages = reply.reply_text && !reply.handoff
-      ? [{ type: "text", text: [reply.reply_text, ...links].join("\n") }]
+      ? [{ type: "text", text: reply.reply_text, ...(buttons.length ? { buttons } : {}) }]
       : [];
+    console.info("ig-dm-brain approved contact response", { hasReply: messages.length > 0 });
     return Response.json({ version: "v2", content: { type: "instagram", messages } });
   };
 }
