@@ -1,0 +1,7 @@
+# Business Alerts
+
+Apply the migration before deploying `doug-business-alerts`. The function routes owner alerts from the PREPHUB business line to Doug and records a provider acceptance or failure when known. It honors the existing owner SMS opt-out check. The read and ingest keys are separate secrets. Never expose either in the browser.
+
+Worker dispatchers and the credit repair acknowledgment handler post an authenticated event after confirming the underlying result. Use a stable unique `event_key`, one of `completed`, `blocked`, `failed`, `approval_needed`, or `phil_reply`, and `source`, `summary`, and `next_step` strings. Do not include consumer financial information in those strings. The existing PREPHUB readiness SMS outbox writes its corresponding status to Business Alerts. It keeps sending over its currently configured path.
+
+Set `BUSINESS_ALERTS_INGEST_KEY` and `BUSINESS_ALERTS_READ_KEY` in the Edge Function project. Configure the read key only as a server-side Lifestyle 6 secret under the same name. Use header `x-business-alerts-key`. When authorizing release, connect each producer and confirm a worker fixture, an eligible hot-lead fixture, and a synthetic partner acknowledgment without sending to Phil.
