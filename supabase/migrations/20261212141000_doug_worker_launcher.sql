@@ -58,28 +58,33 @@ begin
 end;
 $$;
 
-create function public.doug_worker_ticket_verified_intake(p_source text, p_event text, p_request text)
+create function public.doug_worker_ticket_verified_intake(p_source text, p_event text, p_request text, p_lane text default 'gate')
 returns uuid language plpgsql security definer set search_path = '' as $$
 begin
   -- Call only after the channel adapter validates the owner and provider event.
-  if p_source not in ('sms', 'voice') or p_source is null
+  if p_source not in ('lifestyle', 'sms', 'voice') or p_source is null
     then raise exception 'Invalid verified source' using errcode = '22023'; end if;
   if p_source = 'sms' and p_event !~* '^SM[0-9a-f]{32}$'
     then raise exception 'Invalid provider event ID' using errcode = '22023'; end if;
-  return private.doug_worker_ticket_intake(p_source, p_event, 'gate', p_request);
+  return private.doug_worker_ticket_intake(p_source, p_event, p_lane, p_request);
 end;
 $$;
 
+create function public.doug_worker_ticket_verified_list()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(recent order by recent.created_at desc), '[]'::jsonb)
+  from (
+    select id, source, lane, request, state, progress, evidence, approval_id, created_at, updated_at
+    from private.doug_worker_tickets order by created_at desc limit 100
+  ) recent;
+$$;
+
 create function public.doug_worker_ticket_list()
-returns table (id uuid, source text, lane text, request text, state text, progress text, evidence text,
-  approval_id uuid, created_at timestamptz, updated_at timestamptz)
-language plpgsql stable security definer set search_path = '' as $$
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
   if not exists (select 1 from public.manager_members where user_id = auth.uid() and role = 'owner' and active)
     then raise exception 'Owner access required' using errcode = '42501'; end if;
-  return query select t.id, t.source, t.lane, t.request, t.state, t.progress, t.evidence,
-    t.approval_id, t.created_at, t.updated_at
-    from private.doug_worker_tickets t order by t.created_at desc limit 100;
+  return public.doug_worker_ticket_verified_list();
 end;
 $$;
 
@@ -183,11 +188,13 @@ $$;
 revoke execute on function private.doug_worker_ticket_intake(text,text,text,text),
   private.doug_worker_log_terminal() from public, anon, authenticated, service_role;
 revoke execute on function public.doug_worker_ticket_submit(text,text,text),
-  public.doug_worker_ticket_list(), public.doug_worker_ticket_verified_intake(text,text,text),
+  public.doug_worker_ticket_list(), public.doug_worker_ticket_verified_list(),
+  public.doug_worker_ticket_verified_intake(text,text,text,text),
   public.doug_worker_ticket_claim(text), public.doug_worker_ticket_report(text,uuid,uuid,text,text,text)
   from public, anon, authenticated, service_role;
 grant execute on function public.doug_worker_ticket_submit(text,text,text),
   public.doug_worker_ticket_list() to authenticated;
-grant execute on function public.doug_worker_ticket_verified_intake(text,text,text),
+grant execute on function public.doug_worker_ticket_verified_list(),
+  public.doug_worker_ticket_verified_intake(text,text,text,text),
   public.doug_worker_ticket_claim(text),
   public.doug_worker_ticket_report(text,uuid,uuid,text,text,text) to service_role;
