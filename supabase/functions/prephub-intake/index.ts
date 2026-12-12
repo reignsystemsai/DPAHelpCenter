@@ -1,3 +1,4 @@
+import {verifyDotAttribution} from "../_shared/dot-attribution.mjs";
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {preparationEmailHtml,preparationEmailText} from "../../../manager/prephub-plan-email.mjs";
 import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
@@ -329,6 +330,24 @@ Deno.serve(async (req: Request) => {
     }
 
     let leadId = clean(payload.lead_id, 100);
+    const dotAttribution = req.method === "POST" ? await verifyDotAttribution({
+      token:payload.dot_attribution,purpose:"assessment",secret:Deno.env.get("DOT_IG_ATTRIBUTION_SECRET")
+    }) : null;
+    delete payload.dot_attribution;
+    delete payload.dot_pilot_attribution;
+    if (dotAttribution) {
+      leadId = "DPA-IG-" + dotAttribution.nonce;
+      const bytes = new TextEncoder().encode(JSON.stringify([payload.email,payload.phone,payload.first_name,payload.last_name,
+        payload.readiness_score,payload.credit_640_plus,payload.income_70k_plus,payload.job_history_2yrs,payload.tax_returns_2yrs]));
+      const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),byte=>byte.toString(16).padStart(2,"0")).join("");
+      const check = await supabase.rpc("dot_check_assessment_attribution",{
+        p_contact:dotAttribution.contact,p_lead_key:leadId,p_fingerprint:fingerprint,
+      });
+      if(check.error)throw check.error;
+      if(check.data!==true)return json({error:"This assessment link cannot be used again. Contact Dot for help."},409,origin);
+    } else if (leadId.startsWith("DPA-IG-")) {
+      return json({error:"This assessment link is no longer valid."},409,origin);
+    }
     const email = clean(payload.email, 320).toLowerCase();
     const firstName = clean(payload.first_name, 100);
     const lastName = clean(payload.last_name, 100);
@@ -458,6 +477,12 @@ Deno.serve(async (req: Request) => {
 
     if (leadError) throw leadError;
     leadId = lead.lead_id;
+    if(dotAttribution) {
+      const result=await supabase.rpc("dot_record_contact_event",{
+        p_contact:dotAttribution.contact,p_kind:"assessment",p_source:lead.id,
+      });
+      if(result.error)console.warn("Dot assessment attribution could not be recorded");
+    }
 
     await supabase.from("preparation_tasks").delete().eq("lead_id", lead.id).eq("completed", false);
     if (focusAreas.length) {
