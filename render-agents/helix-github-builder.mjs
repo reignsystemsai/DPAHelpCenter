@@ -52,7 +52,7 @@ async function choose(openai, input, instructions, name, schema, limit, observeU
   });
   if (!response.ok) throw new Error("The build model could not produce an edit.");
   const result = await response.json();
-  observeUsage(result.usage);
+  await observeUsage(result.usage);
   const output = result.output?.flatMap((item) => item.content ?? []).find((item) => item.type === "output_text");
   return JSON.parse(output?.text ?? "");
 }
