@@ -205,7 +205,7 @@ async function daisyJobs() {
       let reply = await ask(ticket.request, ticket.ticket_id);
       // Daisy asks which number to dial when a job also mentions Doug's own text-back number.
       // Answer her with the one number that is not Doug's, using her normal follow-up step.
-      if (reply.ok && /phone number/i.test(reply.answer)) {
+      if (reply.ok && /phone number|who are you asking me to call|which number|what number/i.test(reply.answer)) {
         const numbers = [...new Set((ticket.request.match(/\+?1?[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g) ?? [])
           .map((raw) => raw.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "")))].filter((digits) => digits !== "6892828783");
         if (numbers.length === 1) reply = await ask("+1" + numbers[0], randomUUID());
