@@ -28,13 +28,13 @@ export async function runCody(context) {
   try {
     const result = await request({ action: "cody_audit" });
     if (result.status !== "completed" || typeof result.ticket_id !== "string" || !Number.isInteger(result.score)) {
-      throw new Error("Cody could not verify the hourly audit receipt.");
+      throw new Error("Cody could not verify the audit receipt.");
     }
     receipt = result;
   } finally {
     await request({
       ...run, ticket_id: receipt?.ticket_id, status: receipt ? "completed" : "blocked",
-      blocked_reason: receipt ? undefined : "Cody could not verify the hourly audit receipt.",
+      blocked_reason: receipt ? undefined : "Cody could not verify the audit receipt.",
       finished_at: new Date().toISOString(), render_runtime_ms: Date.now() - started,
       usage: { model: "gpt-4.1-mini", input_tokens: 0, output_tokens: 0, cached_input_tokens: 0 },
     });
@@ -42,7 +42,44 @@ export async function runCody(context) {
   return receipt;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Always-on mode: check the 45-second sweep every minute; report once per 10-minute window.
+export async function watchCody() {
+  const gateway = process.env.WORKER_LAUNCHER_GATEWAY_JWT?.trim();
+  const key = process.env.WORKER_LAUNCHER_RENDER_KEY?.trim();
+  if (!gateway || !key) throw new Error("Cody's queue credentials are unavailable.");
+  let stop = false;
+  process.on("SIGTERM", () => { stop = true; });
+  let lastWindow = "";
+  console.log("Cody is on: sweep check every 60s, ManyChat report every 10 minutes.");
+  while (!stop) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(30000),
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + gateway, "x-worker-launcher-key": key },
+        body: JSON.stringify({ action: "cody_audit" }),
+      });
+      if (!response.ok) throw new Error("Cody's audit endpoint returned HTTP " + response.status + ".");
+      const result = await response.json();
+      const sweep = result.sweep ?? {};
+      if (sweep.sweep_ok === false) {
+        console.error(JSON.stringify({ agent_id: "cody", alert: "45-second sweep stalled", last_success: sweep.last_success }));
+      }
+      if (result.window_ending && result.window_ending !== lastWindow) {
+        lastWindow = result.window_ending;
+        await runCody({ metadata: {} }).catch((error) => console.error(error.message));
+        console.log(JSON.stringify({ agent_id: "cody", window_ending: result.window_ending, score: result.score,
+          sweep_ok: sweep.sweep_ok, report: result.report }));
+      }
+    } catch (error) {
+      console.error(error.message);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 60000));
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === "watch") {
+  await watchCody();
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const result = await runCody();
     console.log(JSON.stringify({ agent_id: "cody", ...result }));
