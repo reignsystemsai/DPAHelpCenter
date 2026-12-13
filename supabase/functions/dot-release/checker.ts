@@ -1,5 +1,5 @@
 import {type Card,type Due,type Proposal,type Thread} from "./types.ts";
-import {creditChoice,missingResults,no,readinessScore,yes} from "./safety.ts";
+import {creditChoice,missingResults,no,offeredAssessment,readinessScore,yes} from "./safety.ts";
 import {nextLive} from "./live.ts";
 const assessmentIntro = "Outstanding! Here's the link. It'll only take about 1 to 2 minutes.";
 const assessmentTask = "When you're done, let me know you're finished. I'll be here waiting for you! 😊";
@@ -26,7 +26,7 @@ export function check(raw: unknown,row:Thread,due:Due): Proposal|string {
       normalize(turn.proposal?.bubbles.join("\n\n") ?? turn.content) === clean)) return "repeat";
   if (p.cards.some(card=>card!=="portal" && row.history.some(turn=>turn.delivery==="accepted" && turn.proposal?.cards.includes(card)))) return "card_already_delivered";
   if (p.cards.includes("assessment") && (!lastDecision || !yes(lastDecision.content) ||
-      prior?.proposal?.end !== "offer" || row.history.lastIndexOf(prior) >= row.history.lastIndexOf(lastDecision))) {
+      !prior || !offeredAssessment(prior) || row.history.lastIndexOf(prior) >= row.history.lastIndexOf(lastDecision))) {
     return "assessment_without_current_yes";
   }
   if (due.mode==="nudge"||due.mode==="anything_else") {

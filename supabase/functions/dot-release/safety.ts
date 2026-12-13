@@ -1,4 +1,4 @@
-import type {Thread} from "./types.ts";
+import type {Thread,Turn} from "./types.ts";
 
 export const insideWindow = (row: Thread, now = Date.now()) => {
   const age = now - Date.parse(row.last_inbound_at ?? "");
@@ -6,6 +6,13 @@ export const insideWindow = (row: Thread, now = Date.now()) => {
 };
 export const stop = (value: string) => /^(?:please\s+)?(?:stop(?:\s+(?:contacting|messaging|texting) me)?|unsubscribe|opt out|(?:i(?:'m| am) )?not interested)[.!\s]*$/i.test(value.trim());
 export const yes = (value: string) => /^(?:yes|yeah|sure|absolutely|please do|go ahead|send (?:it|me the link))(?:[!,.\s]*(?:please|thanks|thank you))?[!.\s]*$/i.test(value.trim());
+// Earlier accepted offers can have a generic question label even when the lead saw a clear offer.
+export function offeredAssessment(turn: Turn | undefined) {
+  if (turn?.delivery !== "accepted" || turn.proposal?.step !== 4) return false;
+  return turn.proposal.end === "offer" || (turn.proposal.end === "question" &&
+    /free First-Time Homebuyer Readiness Assessment/i.test(turn.content) &&
+    /(?:would you like|do you want) me to send (?:you )?(?:the |a )?link[^?]*\?\s*$/i.test(turn.content));
+}
 export const no = (value: string) => /^(?:no(?:[, ]+(?:thank(?:s| you)|i(?:['’]m| am) (?:good|all set)))?|nothing else|that(?:['’]s| is) all|i(?:['’]m| am) (?:good|all set))[!.\s]*$/i.test(value.trim());
 export function readinessScore(value: string) {
   const score = /^(?:(?:i got|my (?:readiness )?score (?:is|was))\s+)?(\d{1,3})(?:\s*%)?[.!]?$/i.exec(value.trim());

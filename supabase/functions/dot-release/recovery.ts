@@ -1,4 +1,4 @@
-import {cleanName,missingResults,no,readinessScore,yes} from "./safety.ts";
+import {cleanName,missingResults,no,offeredAssessment,readinessScore,yes} from "./safety.ts";
 import {nextLive} from "./live.ts";
 import {state,type Due,type Proposal,type Thread} from "./types.ts";
 
@@ -14,7 +14,8 @@ const areas: Record<string,[string,string]> = {
 };
 
 export function recover(row: Thread, action: Due): Proposal | undefined {
-  const last = row.history.findLast(turn=>turn.role==="assistant" && turn.delivery==="accepted")?.proposal;
+  const lastAccepted = row.history.findLast(turn=>turn.role==="assistant" && turn.delivery==="accepted");
+  const last = lastAccepted?.proposal;
   const pending = row.history.filter(turn => turn.role === "user" && action.inputs.includes(turn.key ?? ""));
   const assessmentDecision = pending.findLast(turn => yes(turn.content) || no(turn.content));
   const input = row.history.findLast(turn=>turn.role==="user" && action.inputs.includes(turn.key??""))?.content;
@@ -66,7 +67,7 @@ export function recover(row: Thread, action: Due): Proposal | undefined {
   if (action.mode!=="reply" || !input) return;
   if (last?.end==="anything_else" && no(input)) return {...draft,step:10,end:"none",
     bubbles:["Thank you for your time"+named+"! I look forward to seeing you. Wishing you all the best! 🙌"]};
-  if (last?.end==="offer" && assessmentDecision && yes(assessmentDecision.content)) {
+  if (offeredAssessment(lastAccepted) && assessmentDecision && yes(assessmentDecision.content)) {
     const apology = /^\?+$|^hello\?+$/i.test(input) ? "Sorry about the delay" + named + "! 😊\n\n" : "";
     return {...draft,step:5,end:"task",cards:["assessment"],bubbles:[
       apology + "Outstanding! Here's the link. It'll only take about 1 to 2 minutes.",
