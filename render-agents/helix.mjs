@@ -176,10 +176,39 @@ async function routePending() {
   }
 }
 
+// Daisy: hand her call/text jobs to her existing owner-call path in the DPA Manager and record her answer.
+const daisyEndpoint = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/manager-daisy";
+async function daisyJobs() {
+  const { tickets } = await queue({ action: "daisy_pending" });
+  for (const ticket of Array.isArray(tickets) ? tickets : []) {
+    let status = "blocked";
+    let answer = "Daisy could not be reached.";
+    try {
+      const response = await fetch(daisyEndpoint, {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(60000),
+        headers: {
+          "Content-Type": "application/json",
+          authorization: "Bearer " + process.env.WORKER_LAUNCHER_GATEWAY_JWT,
+          "x-worker-launcher-key": process.env.WORKER_LAUNCHER_RENDER_KEY,
+        },
+        body: JSON.stringify({ action: "report", question: ticket.request, request_id: ticket.ticket_id }),
+      });
+      const result = await response.json().catch(() => ({}));
+      answer = typeof result.answer === "string" && result.answer.trim() ? result.answer : (result.error || "HTTP " + response.status);
+      status = response.ok && result.ok !== false ? "completed" : "blocked";
+    } catch (error) {
+      answer = "Daisy could not be reached: " + error.message;
+    }
+    await queue({ action: "daisy_done", ticket_id: ticket.ticket_id, status, answer });
+    console.log(JSON.stringify({ agent_id: "daisy", ticket_id: ticket.ticket_id, status, answer: answer.slice(0, 200) }));
+  }
+}
+
 console.log(credentials[0] ? "Helix is listening for assigned jobs." : "Helix is waiting for its scoped Render API key.");
 while (!stop.signal.aborted) {
   try {
     await routePending().catch((error) => console.error(error.message));
+    await daisyJobs().catch((error) => console.error("Daisy: " + error.message));
     const jobs = render ? await discoverJobs() : [];
     const now = Date.now();
     for (const [key, expires] of recentlyStarted) {
