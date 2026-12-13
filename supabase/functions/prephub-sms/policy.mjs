@@ -30,6 +30,27 @@ export function smsKeyword(body, providerType) {
   return "MESSAGE";
 }
 
+export function isOwnerAgentsReport(input) {
+  return input.get("From") === TEST_PHONE && input.get("To") === SMS_SENDER_PHONE &&
+    /^SM[0-9a-f]{32}$/i.test(input.get("MessageSid") ?? "") && !input.get("OptOutType") &&
+    [null, "0"].includes(input.get("NumMedia")) && /^agents[ \t]+report$/i.test((input.get("Body") ?? "").trim());
+}
+
+export function agentsReportMessages(report) {
+  const messages = [];
+  let message = "";
+  for (const line of report.split("\n")) {
+    const text = line.length > 1500 ? line.slice(0, 1499).replace(/[\uD800-\uDBFF]$/, "") + "…" : line;
+    if (message && message.length + text.length + 1 > 1500) {
+      messages.push(message);
+      message = "";
+    }
+    message = message ? `${message}\n${text}` : text;
+  }
+  if (message) messages.push(message);
+  return messages;
+}
+
 export function localZone({ zip, state, timezone, phone }) {
   if (typeof timezone === "string" && /^America\/[A-Za-z_]+(?:\/[A-Za-z_]+)?$/.test(timezone)) {
     try { new Intl.DateTimeFormat("en", {timeZone:timezone}); return timezone; } catch {}

@@ -3,6 +3,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 const commandId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const agentsReport = /^agents\s+report[.!?]*$/i;
 
 Deno.serve(async (request) => {
   if (!["GET", "POST"].includes(request.method)) return reply({ error: "Method not allowed." }, 405);
@@ -26,7 +27,8 @@ Deno.serve(async (request) => {
     if (!runtimeUrl || !serviceKey) return reply({ error: "Work queue unavailable." }, 503);
 
     const submit = request.method === "POST";
-    let args = {};
+    let event: string | undefined;
+    let message: string | undefined;
     if (submit) {
       const raw = await request.text();
       if (raw.length > 14000) return reply({ error: "Task is too long." }, 413);
@@ -34,13 +36,15 @@ Deno.serve(async (request) => {
       if (typeof body?.id !== "string" || !commandId.test(body.id) || typeof body.message !== "string" ||
           !body.message.trim() || Array.from(body.message.trim()).length > 2000)
         return reply({ error: "Enter a work task of up to 2,000 characters." }, 400);
-      args = { p_source: "lifestyle", p_event: "helix:" + body.id, p_request: body.message.trim() };
+      event = "helix:" + body.id;
+      message = body.message.trim();
     }
-    const rpc = bridge ? "doug_helix_lifestyle_bridge" : submit ? "doug_helix_enqueue" : "doug_helix_commands";
-    if (bridge) {
-      const { p_event, p_request } = args as { p_event?: string; p_request?: string };
-      args = { p_key: bridge, p_event, p_request };
-    }
+    const report = message !== undefined && agentsReport.test(message);
+    const rpc = bridge ? "doug_helix_lifestyle_bridge"
+      : report ? "doug_helix_agents_report"
+      : submit ? "doug_helix_enqueue" : "doug_helix_commands";
+    const args = bridge ? { p_key: bridge, p_event: event, p_request: report ? "agents report" : message }
+      : submit && !report ? { p_source: "lifestyle", p_event: event, p_request: message } : {};
     const upstream = await fetch(runtimeUrl + "/rest/v1/rpc/" + rpc, {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
       headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
@@ -50,6 +54,12 @@ Deno.serve(async (request) => {
     const payload = await upstream.json();
     if (bridge && payload?.allowed !== true) return reply({ error: "Sign in required." }, 401);
     const result = bridge ? payload.result : payload;
+    if (report || (bridge && typeof result?.report === "string")) {
+      const confirmation = bridge ? result?.report : result;
+      if (typeof confirmation !== "string" || !confirmation.trim())
+        return reply({ error: "Helix couldn’t read the agents report." }, 503);
+      return reply({ confirmation });
+    }
     return submit
       ? reply({ ticket: result, confirmation: "Got it, queued: " + result.request }, result.created ? 201 : 200)
       : reply({ tickets: result });

@@ -7,7 +7,7 @@ import {makeJourneySms} from "../_shared/dpa-journey.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {renderSmsStep,approvedSmsFormat} from "../../../manager/prephub-sms-plan.mjs";
 import {createClient} from "npm:@supabase/supabase-js@2.112.3";
-import {TEST_PHONE, SMS_SENDER_PHONE, outboundSmsRecipient, HELP_TEXT, STOP_TEXT, START_TEXT, smsText, smsKeyword, localZone, deliveryWindow, webhookSignature} from "./policy.mjs";
+import {TEST_PHONE, SMS_SENDER_PHONE, outboundSmsRecipient, HELP_TEXT, STOP_TEXT, START_TEXT, smsText, smsKeyword, isOwnerAgentsReport, agentsReportMessages, localZone, deliveryWindow, webhookSignature} from "./policy.mjs";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
@@ -69,7 +69,11 @@ function helixConfirmation(request:string) {
   const preview=prefix+request;
   return preview.length<=1600 ? preview : preview.slice(0,1599).replace(/[\uD800-\uDBFF]$/,"")+"…";
 }
-const twiml = (body="") => new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${body?`<Message>${xmlText(body)}</Message>`:""}</Response>`,{headers:{"Content-Type":"application/xml"}});
+const twiml = (body:string|string[]="") => {
+  const messages = Array.isArray(body) ? body : body ? [body] : [];
+  const xml = messages.map(message => `<Message>${xmlText(message)}</Message>`).join("");
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${xml}</Response>`,{headers:{"Content-Type":"application/xml"}});
+};
 function equal(a:string,b:string) {
   let bad=a.length^b.length;
   for(let i=0;i<Math.max(a.length,b.length);i++)bad|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);
@@ -288,6 +292,10 @@ Deno.serve(async req=>{
         if(!automatic&&type==="MESSAGE"&&approvalReply){
           await rpc("doug_approval_sms_reply",{p_sid:sid,p_code:approvalReply[2].toUpperCase(),p_decision:approvalReply[1].toUpperCase()});
           return twiml();
+        }
+        if(isOwnerAgentsReport(input)){
+          const report=await rpc("doug_helix_agents_report_sms",{p_sid:sid});
+          return twiml(typeof report==="string" ? agentsReportMessages(report) : "");
         }
         const reminderReply=await rpc("owner_sms_multi_reply",{p_sid:sid,p_body:input.get("Body")||"",p_kind:type});
         if(!automatic&&type==="MESSAGE"&&reminderReply?.handled)
