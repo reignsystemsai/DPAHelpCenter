@@ -1,0 +1,25 @@
+services:
+  - type: worker
+    name: helix
+    runtime: node
+    region: virginia
+    plan: starter
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node helix.mjs
+    maxShutdownDelaySeconds: 45
+    envVars:
+      - key: HELIX_WORKFLOW_SLUG
+        value: dpa-agent-jobs
+      - key: HELIX_ENABLED_AGENTS
+        value: forge,quill,aria,sterling,maverick,echo,reel,barry-school,mr-auditor,atlas
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY

@@ -1,0 +1,127 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import { randomUUID } from "node:crypto";
+import { Render } from "@renderinc/sdk";
+
+const taskNames = new Map([
+  ["atlas", "atlas"],
+  ["cody", "cody"],
+  ["dot", "dot"],
+  ["mr-auditor", "mr-auditor"],
+  ["approvals", "gatekeeper"],
+  ["daisy", "daisy"],
+  ["forge", "forge"],
+  ["quill", "quill"],
+  ["aria", "aria"],
+  ["sterling", "sterling"],
+  ["maverick", "maverick"],
+  ["echo", "echo"],
+  ["reel", "reel"],
+  ["barry-school", "barry-school"],
+]);
+
+const endpoint = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/specialist-runner";
+const enabledAgents = new Set((process.env.HELIX_ENABLED_AGENTS ?? "").split(",").map((id) => id.trim()).filter(Boolean));
+const workflow = process.env.HELIX_WORKFLOW_SLUG;
+const credentials = [
+  process.env.RENDER_API_KEY,
+  process.env.WORKER_LAUNCHER_GATEWAY_JWT,
+  process.env.WORKER_LAUNCHER_RENDER_KEY,
+];
+
+if (!workflow || credentials.slice(1).some((credential) => !credential?.trim())) {
+  throw new Error("Helix needs its workflow slug and queue credentials.");
+}
+for (const agent of enabledAgents) {
+  if (!taskNames.has(agent)) throw new Error("Helix has an unrecognized enabled agent.");
+}
+
+const render = new Render();
+const recentlyStarted = new Map();
+const stop = new AbortController();
+const pollInterval = 5000;
+const redispatchDelay = 180_000;
+
+process.on("SIGTERM", () => stop.abort());
+process.on("SIGINT", () => stop.abort());
+
+async function queue(body) {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      "Content-Type": "application/json",
+      authorization: "Bearer " + process.env.WORKER_LAUNCHER_GATEWAY_JWT,
+      "x-worker-launcher-key": process.env.WORKER_LAUNCHER_RENDER_KEY,
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(18000),
+  });
+  if (!response.ok) throw new Error("The Supabase queue returned HTTP " + response.status);
+  return response.json();
+}
+
+async function discover() {
+  const result = await queue({ action: "dispatch" });
+  if (!["off", "idle", "ready"].includes(result.status) || !Array.isArray(result.jobs)) {
+    throw new Error("The Supabase queue returned an invalid dispatch response.");
+  }
+  return result.jobs;
+}
+
+async function startAgent(job, now) {
+  const id = job.agent_id;
+  if (!enabledAgents.has(id) || stop.signal.aborted) return;
+  if (typeof job.dispatch_key !== "string" || !job.dispatch_key ||
+      typeof job.ticket_id !== "string" || !/^[0-9a-f-]{36}$/.test(job.ticket_id)) {
+    throw new Error("Helix received an invalid job.");
+  }
+  if (recentlyStarted.has(job.dispatch_key)) return;
+  // A failed provider call also backs off briefly. Supabase controls ticket lease retries.
+  recentlyStarted.set(job.dispatch_key, now + 30_000);
+  const started = Date.now();
+  const report = {
+    action: "run_report", run_id: randomUUID(), agent_id: "helix",
+    ticket_id: job.ticket_id, started_at: new Date(started).toISOString(),
+  };
+  await queue({ ...report, status: "working" });
+  let status = "blocked";
+  let blockedReason = "Render did not confirm that the assigned job started.";
+  try {
+    const start = await render.workflows.startTask(
+      workflow + "/" + taskNames.get(id),
+      [job.ticket_id],
+      { idempotencyKey: job.dispatch_key },
+    );
+    status = "completed";
+    blockedReason = undefined;
+    recentlyStarted.set(job.dispatch_key, now + redispatchDelay);
+    console.log(JSON.stringify({ agent_id: id, ticket_id: job.ticket_id, render_run_id: start.taskRunId, status: "started" }));
+  } finally {
+    const finished = Date.now();
+    await queue({
+      ...report, status, blocked_reason: blockedReason, finished_at: new Date(finished).toISOString(),
+      render_runtime_ms: finished - started,
+      usage: { model: "gpt-4.1-mini", input_tokens: 0, output_tokens: 0, cached_input_tokens: 0 },
+    });
+  }
+}
+
+console.log(credentials[0] ? "Helix is listening for assigned jobs." : "Helix is waiting for its scoped Render API key.");
+while (!stop.signal.aborted) {
+  try {
+    const jobs = credentials[0] ? await discover() : [];
+    const now = Date.now();
+    for (const [key, expires] of recentlyStarted) {
+      if (expires <= now) recentlyStarted.delete(key);
+    }
+    const outcomes = await Promise.allSettled(jobs.map((job) => startAgent(job, now)));
+    for (const outcome of outcomes) {
+      if (outcome.status === "rejected") console.error("Helix could not start an assigned Render job.");
+    }
+  } catch (error) {
+    console.error(error.message);
+  }
+  await sleep(pollInterval, undefined, { signal: stop.signal }).catch((error) => {
+    if (error.name !== "AbortError") throw error;
+  });
+}

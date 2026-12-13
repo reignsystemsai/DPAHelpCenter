@@ -1,0 +1,8 @@
+{
+  "name": "dpahc-render-agents",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@renderinc/sdk": "1.15.0"
+  }
+}
