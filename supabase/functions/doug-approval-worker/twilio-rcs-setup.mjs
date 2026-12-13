@@ -125,3 +125,16 @@ export async function readApprovalRcsMessage({ account, token, messageSid }) {
     "/Messages/" + messageSid + ".json");
   return { from: msg.from, status: msg.status, code: msg.error_code ?? null };
 }
+
+export async function findApprovalRcsReceipt({ account, token, approval, service }) {
+  const call = twilioCall(account, token);
+  const messages = "https://api.twilio.com/2010-04-01/Accounts/" + account + "/Messages.json";
+  const result = await call("find approval test receipt", messages + "?PageSize=100");
+  const submitted = Date.parse(approval.created_at);
+  return (result.messages ?? []).filter((msg) =>
+    msg.messaging_service_sid === service && msg.direction === "outbound-api" &&
+    ["+16892828783", "rcs:+16892828783"].includes(msg.to) &&
+    Math.abs(Date.parse(msg.date_created) - submitted) <= 120_000 &&
+    (msg.body === "" || msg.body == null || msg.body.startsWith(approval.summary))
+  ).map((msg) => ({ sid: msg.sid, from: msg.from, status: msg.status, code: msg.error_code ?? null }));
+}

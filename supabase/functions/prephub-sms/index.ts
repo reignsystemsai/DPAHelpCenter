@@ -274,7 +274,7 @@ Deno.serve(async req=>{
       if(!equal(req.headers.get("x-twilio-signature")||"",await webhookSignature(token,address,input))||input.get("AccountSid")!==account||
           (action!=="approval-rcs"&&input.get("MessagingServiceSid")&&input.get("MessagingServiceSid")!==service))return json({error:"Invalid Twilio signature"},403);
       const sid=input.get("MessageSid")||"";
-      const sidPattern=action==="inbound"?/^(SM|MM)[0-9a-f]{32}$/i:/^SM[0-9a-f]{32}$/i;
+      const sidPattern=(action==="inbound"||action==="approval-rcs")?/^(SM|MM)[0-9a-f]{32}$/i:/^SM[0-9a-f]{32}$/i;
       if(!sidPattern.test(sid))return json({error:"Missing MessageSid"},400);
       if(action==="approval-rcs"){
         const rcs=approvalRcsConfig(await rpc("doug_approval_rcs_config"));
