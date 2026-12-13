@@ -50,7 +50,7 @@ export async function watchCody() {
   let stop = false;
   process.on("SIGTERM", () => { stop = true; });
   let lastWindow = "";
-  console.log("Cody is on: sweep check every 60s, ManyChat report every 10 minutes.");
+  console.log("Cody is on: runs the ManyChat sweep every 45s, ManyChat report every 10 minutes.");
   while (!stop) {
     try {
       const response = await fetch(endpoint, {
@@ -73,7 +73,7 @@ export async function watchCody() {
     } catch (error) {
       console.error(error.message);
     }
-    await new Promise((resolve) => setTimeout(resolve, 60000));
+    await new Promise((resolve) => setTimeout(resolve, 45000));
   }
 }
 
