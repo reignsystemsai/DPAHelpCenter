@@ -12,7 +12,7 @@ services:
       - key: HELIX_WORKFLOW_SLUG
         value: dpa-agent-jobs
       - key: HELIX_ENABLED_AGENTS
-        value: forge,quill,aria,sterling,maverick,echo,reel,barry-school,mr-auditor,atlas
+        value: barry-school,maverick,atlas,forge,aria,quill,sterling,mr-auditor,reel,echo,dot,daisy,approvals
       - key: WORKER_LAUNCHER_GATEWAY_JWT
         fromService:
           name: dpa-worker-launcher
