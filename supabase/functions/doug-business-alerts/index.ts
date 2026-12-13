@@ -1,3 +1,5 @@
+import { approvalRcsConfig } from "../_shared/approval-rcs.mjs";
+
 const TABLE = "doug_business_alerts";
 const OWNER = "+16892828783";
 const BUSINESS_LINE = "+16892681400";
@@ -170,22 +172,35 @@ Deno.serve(async (request) => {
     const { account, service, token, ready } = await smsConfig();
     if (ready) {
       try {
+        const approvalSummary = summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim().slice(0, 95) || "Approval requested";
+        const rcs = approvalLink ? approvalRcsConfig(await database("rpc/doug_approval_rcs_config", {
+          method: "POST", body: "{}",
+        }).then((response) => response.ok ? response.json() : null).catch(() => null)) : null;
+        const form = rcs ? {
+          To: OWNER, MessagingServiceSid: rcs.service, FallbackFrom: BUSINESS_LINE, ContentSid: rcs.content,
+          ContentVariables: JSON.stringify({ "1": approvalSummary, "2": approvalLink.slice(-22), "3": approvalLink }),
+        } : {
+          To: OWNER, From: BUSINESS_LINE, MessagingServiceSid: service,
+          Body: approvalLink ? approvalSummary + "\nTap to answer YES or NO:\n" + approvalLink :
+            approvalDone ? "Done. " + (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim() || "Job completed").slice(0, 135) :
+            helixPreviewVerified ? "Helix works: YES" :
+            source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out.",
+        };
         const provider = await fetch("https://api.twilio.com/2010-04-01/Accounts/" + account + "/Messages.json", {
           method: "POST", signal: AbortSignal.timeout(8_000),
           headers: { authorization: "Basic " + btoa(account + ":" + token) },
-          body: new URLSearchParams({ To: OWNER, From: BUSINESS_LINE, MessagingServiceSid: service,
-            Body: approvalLink ? (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim().slice(0, 95) || "Approval requested") + "\nTap to answer YES or NO:\n" + approvalLink :
-              approvalDone ? "Done. " + (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim() || "Job completed").slice(0, 135) :
-                helixPreviewVerified ? "Helix works: YES" :
-                source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out." }),
+          body: new URLSearchParams(form as Record<string, string>),
         });
         const result = await provider.json();
         const accepted = provider.ok && /^SM[0-9a-f]{32}$/i.test(result.sid ?? "");
+        const matchesRecipient = result.to === OWNER || Boolean(rcs && result.to === "rcs:" + OWNER);
+        const matchesSender = result.from === BUSINESS_LINE || Boolean(rcs && result.messaging_service_sid === rcs.service &&
+          (result.from === rcs.sender || (!result.from && ["accepted", "queued", "scheduled"].includes(result.status))));
         const rejected = ["failed", "undelivered", "canceled"].includes(result.status);
         sms_provider_id = accepted ? result.sid : null;
         sms_status = accepted
           ? rejected ? "failed"
-            : result.to === OWNER && result.from === BUSINESS_LINE &&
+            : matchesRecipient && matchesSender &&
                 ["accepted", "scheduled", "queued", "sending", "sent", "delivered"].includes(result.status)
               ? "sent" : "uncertain"
           : provider.ok || provider.status >= 500 ? "uncertain" : "failed";

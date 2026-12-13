@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { approvalRcsConfig, approvalRcsChip } from "../supabase/functions/_shared/approval-rcs.mjs";
 
-const handlerSource = stripTypeScriptTypes(readFileSync(new URL("../supabase/functions/doug-business-alerts/index.ts", import.meta.url), "utf8"));
+const handlerSource = stripTypeScriptTypes(readFileSync(new URL("../supabase/functions/doug-business-alerts/index.ts", import.meta.url), "utf8")).replace(/^import .*;\n/m, "");
 const owner = "+16892828783";
 const business = "+16892681400";
 
-function fixture({ enabled = true } = {}) {
+function fixture({ enabled = true, rcs = null } = {}) {
   const values = {
     BUSINESS_ALERTS_READ_KEY: "read-fixture",
     BUSINESS_ALERTS_INGEST_KEY: "ingest-fixture",
@@ -28,8 +29,11 @@ function fixture({ enabled = true } = {}) {
     if (path.hostname === "api.twilio.com") {
       outgoing.push(options.body);
       if (providerOutage) return Response.json({}, { status: 503 });
-      return Response.json({ sid: "SM" + "c".repeat(32), to: owner, from: business, status: "queued" });
+      const useRcs = options.body.has("ContentSid");
+      return Response.json({ sid: "SM" + "c".repeat(32), to: useRcs ? "rcs:" + owner : owner,
+        from: useRcs ? rcs.sender : business, messaging_service_sid: options.body.get("MessagingServiceSid"), status: "queued" });
     }
+    if (path.pathname.endsWith("rpc/doug_approval_rcs_config")) return Response.json(rcs);
     if (path.pathname.endsWith("rpc/doug_approval_alert_allowed")) {
       const { p_event, p_token } = JSON.parse(options.body);
       return Response.json((p_event === decision.event_key && p_token === approvalToken)
@@ -56,7 +60,7 @@ function fixture({ enabled = true } = {}) {
   }
   runInNewContext(handlerSource, {
     Deno: { env: { get: (name) => values[name] }, serve: (callback) => { handler = callback; } },
-    Response, URLSearchParams, AbortSignal, btoa, fetch,
+    Response, URLSearchParams, AbortSignal, btoa, fetch, approvalRcsConfig,
   });
   return {
     outgoing,
@@ -117,4 +121,44 @@ test("only the verified completion sends a final SMS, once", async () => {
   assert.equal((await app.post(done)).log, "duplicate");
   assert.equal(app.outgoing.length, 1);
   assert.equal(app.outgoing[0].get("Body"), "Done. Decision needed");
+});
+
+
+const rcs = { tester_confirmed: true, sender: "rcs:dpa_help_center_agent", service: "MG" + "a".repeat(32), content: "HX" + "d".repeat(32) };
+
+test("RCS approval uses one provider request with native fallback and a card-bound token", async () => {
+  const app = fixture({ rcs });
+  assert.equal((await app.post(decision)).sms_status, "sent");
+  assert.equal((await app.post(decision)).log, "duplicate");
+  assert.equal(app.outgoing.length, 1);
+  const form = app.outgoing[0];
+  assert.equal(form.get("To"), owner);
+  assert.equal(form.get("MessagingServiceSid"), rcs.service);
+  assert.equal(form.get("FallbackFrom"), business);
+  assert.equal(form.get("ContentSid"), rcs.content);
+  assert.deepEqual(JSON.parse(form.get("ContentVariables")), {
+    "1": decision.summary, "2": approvalToken, "3": decision.approval_link,
+  });
+  assert.equal(form.has("From"), false);
+  assert.equal(form.has("Body"), false);
+});
+
+test("RCS awaits tester confirmation and applies only to approval requests", async () => {
+  const unconfirmed = fixture({ rcs: { ...rcs, tester_confirmed: false } });
+  assert.equal((await unconfirmed.post(decision)).sms_status, "sent");
+  assert.equal(unconfirmed.outgoing[0].has("ContentSid"), false);
+  const confirmed = fixture({ rcs });
+  assert.equal((await confirmed.post(done)).sms_status, "sent");
+  assert.equal(confirmed.outgoing[0].has("ContentSid"), false);
+});
+
+test("Only a token-bearing quick reply can decide an RCS approval", () => {
+  const yes = "approval:yes:" + approvalToken;
+  assert.deepEqual(approvalRcsChip(new URLSearchParams({ ButtonPayload: yes, Body: "YES" })),
+    { decision: "YES", token: approvalToken });
+  assert.deepEqual(approvalRcsChip(new URLSearchParams({
+    ChannelMetadata: JSON.stringify({ data: { context: { buttonPayload: "approval:no:" + approvalToken } } }),
+  })), { decision: "NO", token: approvalToken });
+  assert.equal(approvalRcsChip(new URLSearchParams({ Body: "YES" })), null);
+  assert.equal(approvalRcsChip(new URLSearchParams({ ButtonPayload: "approval:no" })), null);
 });
