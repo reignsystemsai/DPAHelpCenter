@@ -35,7 +35,7 @@ for (const agent of enabledAgents) {
   if (!taskNames.has(agent)) throw new Error("Helix has an unrecognized enabled agent.");
 }
 
-const render = new Render();
+const render = credentials[0] ? new Render() : null;
 const recentlyStarted = new Map();
 const stop = new AbortController();
 const pollInterval = 5000;
@@ -109,7 +109,7 @@ async function startAgent(job, now) {
 console.log(credentials[0] ? "Helix is listening for assigned jobs." : "Helix is waiting for its scoped Render API key.");
 while (!stop.signal.aborted) {
   try {
-    const jobs = credentials[0] ? await discover() : [];
+    const jobs = render ? await discover() : [];
     const now = Date.now();
     for (const [key, expires] of recentlyStarted) {
       if (expires <= now) recentlyStarted.delete(key);
