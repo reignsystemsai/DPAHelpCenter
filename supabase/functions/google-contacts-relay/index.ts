@@ -1,3 +1,5 @@
+import { diagnoseBroker, handleHandoff, synchronize } from "./broker.ts";
+
 const tokenUrl = "https://oauth2.googleapis.com/token";
 const userInfoUrl = "https://openidconnect.googleapis.com/v1/userinfo";
 const contactsUrl = "https://people.googleapis.com/v1/people/me/connections";
@@ -55,12 +57,19 @@ function googleTokenRequest(input: unknown) {
 }
 
 Deno.serve(async (request) => {
+  if (request.method === "GET") return handleHandoff(new URL(request.url).searchParams.get("handoff") ?? "");
   if (request.method !== "POST") return json({ error: "method" }, 405);
   try {
-    if (!await authenticate(request.headers.get("x-contacts-sync-key") ?? "")) return json({ error: "unauthorized" }, 401);
+    const key = request.headers.get("x-contacts-sync-key") ?? "";
+    if (!await authenticate(key)) return json({ error: "unauthorized" }, 401);
     const raw = await request.text();
     if (raw.length > 12000) return json({ error: "request_too_large" }, 413);
     const payload = JSON.parse(raw);
+    if (payload?.action === "diagnose_broker") return json(await diagnoseBroker(key));
+    if (payload?.action === "sync") {
+      const result = await synchronize(key, payload.force === true);
+      return json(result, ["sync_failed", "reconnect_required"].includes(result.status) ? 502 : 200);
+    }
     if (payload?.action === "token") {
       const form = googleTokenRequest(payload.form);
       if (!form) return json({ error: "invalid_request" }, 400);
