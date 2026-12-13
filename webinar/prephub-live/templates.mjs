@@ -79,6 +79,6 @@ export function liveText(key,event,join,replay) {
     "1d":"DPA Help Center: Tomorrow at 7 PM ET: PREPHUB Live with Doug. Bring your question. "+join,
     "1h":"DPA Help Center: We go live in 1 hour. Your link: "+join,
     start:"DPA Help Center: Doug is live now. Tap to join: "+join,
-    replay:"DPA Help Center: Missed PREPHUB Live? Watch the replay: "+replay
+    replay:"DPA Help Center: Your PREPHUB Live replay is ready: "+replay
   })[key]+stop;
 }
