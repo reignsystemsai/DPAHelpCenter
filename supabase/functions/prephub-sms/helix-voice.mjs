@@ -21,10 +21,20 @@ export function helixVoiceMedia(input, account, sid) {
 }
 
 export async function transcribeHelixVoice(media, username, password, openaiKey) {
-  const response = await fetch(media.url, {
+  let response = await fetch(media.url, {
     headers: { Authorization: "Basic " + btoa(username + ":" + password) },
-    redirect: "error", signal: AbortSignal.timeout(12000),
+    redirect: "manual", signal: AbortSignal.timeout(12000),
   });
+  if ([301, 302, 303, 307, 308].includes(response.status)) {
+    const location = response.headers.get("Location");
+    if (!location) throw new Error("Voice media redirect missing");
+    const target = new URL(location, media.url);
+    if (target.origin !== "https://mms.twiliocdn.com" || target.username || target.password || target.hash)
+      throw new Error("Unexpected voice media redirect");
+    await response.body?.cancel();
+    // The signed URL authorizes this download. Do not forward Twilio credentials.
+    response = await fetch(target, { redirect: "error", signal: AbortSignal.timeout(12000) });
+  }
   if (!response.ok || !response.body || Number(response.headers.get("Content-Length")) > maxBytes)
     throw new Error("Voice media unavailable");
   const reader = response.body.getReader();

@@ -335,6 +335,51 @@ Deno.serve(async req=>{
       if(!recorded||automatic)return twiml();
       return twiml(type==="HELP"?HELP_TEXT:type==="STOP"?STOP_TEXT:type==="START"?START_TEXT:"");
     }
+    if(action==="helix-voice-recover"){
+      const sid=await rpc("doug_helix_claim_voice_retry");
+      if(typeof sid!=="string")return json({status:"idle"});
+      EdgeRuntime.waitUntil((async()=>{
+        try {
+          if(!/^(SM|MM)[0-9a-f]{32}$/i.test(sid))throw Error("Invalid voice receipt");
+          const messageUrl=`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages/${sid}`;
+          const message=await twilio(account,messageUrl+".json");
+          if(!message.ok||message.data.sid!==sid||message.data.account_sid!==account||
+              message.data.from!==TEST_PHONE||message.data.to!==SMS_SENDER_PHONE||String(message.data.num_media)!=="1")
+            throw Error("Unverified owner voice receipt");
+          const mediaList=await twilio(account,messageUrl+"/Media.json");
+          const file=mediaList.data.media_list?.[0];
+          if(!mediaList.ok||!/^ME[0-9a-f]{32}$/i.test(file?.sid??""))
+            throw Error("Voice file unavailable");
+          const params=new URLSearchParams({NumMedia:"1",MediaContentType0:file.content_type??"",
+            MediaUrl0:messageUrl+"/Media/"+file.sid});
+          const media=helixVoiceMedia(params,account,sid);
+          if(!media)throw Error("Unsupported voice media");
+          await queueHelixVoice(media,sid,account,service);
+        }catch{await rpc("doug_helix_voice_outcome",{p_sid:sid,p_ack:"unconfirmed"});}
+      })().catch(()=>{}));
+      return json({status:"recovering"},202);
+    }
+    if(action==="helix-outage-notice"){
+      const outage=await rpc("doug_helix_claim_outage_notice");
+      if(typeof outage!=="string")return json({status:"idle"});
+      let outcome="uncertain";
+      try {
+        if(!await rpc("prephub_audit_owner_sms_allowed")){
+          outcome="suppressed";
+        }else{
+          const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
+            To:TEST_PHONE,From:SMS_SENDER_PHONE,MessagingServiceSid:service,
+            Body:"Helix dispatch is down. Gatekeeper has your request in the queue and is holding it for follow-up.",
+          });
+          if(receipt.ok&&receipt.data.to===TEST_PHONE&&receipt.data.from===SMS_SENDER_PHONE&&
+            /^SM[0-9a-f]{32}$/i.test(receipt.data.sid))outcome="accepted";
+          else if(receipt.status>=400&&receipt.status<500)outcome="failed";
+        }
+      } finally {
+        await rpc("doug_helix_finish_outage_notice",{p_outage:outage,p_status:outcome});
+      }
+      return json({status:outcome});
+    }
     if(action==="owner-command-confirm"){
       const id=query.get("ticket")||"";
       if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))return json({error:"Invalid ticket ID"},400);
