@@ -58,7 +58,15 @@ Deno.serve(async (request) => {
   try {
     const presentedKey = request.headers.get("x-business-alerts-key") ?? "";
     const secret = Deno.env.get(read ? "BUSINESS_ALERTS_READ_KEY" : "BUSINESS_ALERTS_INGEST_KEY") ?? "";
-    if (!allowed(presentedKey, secret)) {
+    const contactsKey = read ? "" : request.headers.get("x-contacts-sync-key") ?? "";
+    if (contactsKey) {
+      if (!/^[A-Za-z0-9_-]{43}$/.test(contactsKey)) return reply({ error: "unauthorized" }, 401);
+      const verified = await database("rpc/prephub_contacts_notice_key_allowed", {
+        method: "POST", body: JSON.stringify({ p_key: contactsKey }),
+      });
+      if (!verified.ok) return reply({ error: "authorization_unavailable" }, 503);
+      if (await verified.json() !== true) return reply({ error: "unauthorized" }, 401);
+    } else if (!allowed(presentedKey, secret)) {
       if (!/^[A-Za-z0-9_-]{43}$/.test(presentedKey)) return reply({ error: "unauthorized" }, 401);
       const verified = await database("rpc/prephub_doug_alert_key_allowed", {
         method: "POST", body: JSON.stringify({ p_read: read, p_key: presentedKey }),
@@ -79,6 +87,15 @@ Deno.serve(async (request) => {
     if (raw.length > 4_000) return reply({ error: "payload_too_large" }, 413);
     let input;
     try { input = JSON.parse(raw); } catch { return reply({ error: "invalid_event" }, 400); }
+    if (contactsKey) {
+      if (input?.action !== "contacts_imported" || !Number.isInteger(input.count) || input.count < 1)
+        return reply({ error: "invalid_event" }, 400);
+      input = {
+        kind: "completed", source: "Helix Release", event_key: "helix-release:google-contacts",
+        summary: `Google Contacts is connected. ${input.count} contacts are now in Lifestyle 6.`,
+        next_step: "Open Contacts: https://lifestylesix.com/manager#google-contacts", urgency: "owner_requested",
+      };
+    }
     if (input?.action === "owner_sms_check") {
       const { enabled, optedIn, account, service, token, ready } = await smsConfig();
       let providerReady = false;
@@ -117,7 +134,7 @@ Deno.serve(async (request) => {
 
     const intakeFailure = kind === "failed" && source === "PREPHUB Intake" && /^prephub-intake-failed:[a-f0-9]{28}$/.test(event_key);
     const ownerRelease = kind === "completed" && source === "Helix Release" &&
-      /^helix-release:(google-contacts|voice-memos|daisy-handoff|prephub-auditor|render-builder)$/.test(event_key);
+      /^helix-release:(google-contacts|voice-memos|daisy-handoff|prephub-auditor|render-builder|helix-lifestyle-fix)$/.test(event_key);
     const shouldText = (input.urgency === "critical" && (kind === "approval_needed" || intakeFailure)) ||
       (input.urgency === "owner_requested" && ownerRelease);
     const inserted = await database(TABLE + "?on_conflict=event_key", {
