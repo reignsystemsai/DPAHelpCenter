@@ -59,25 +59,44 @@ as $$
       ((input_tokens - cached_tokens) * 0.40 + cached_tokens * 0.10 + output_tokens * 1.60) / 1000000
     end
   from usage
-  on conflict do nothing;
+  on conflict (run_id, (finished_at is not null)) do update
+  set model = excluded.model, input_tokens = excluded.input_tokens,
+      output_tokens = excluded.output_tokens, cached_input_tokens = excluded.cached_input_tokens,
+      openai_usd = excluded.openai_usd
+  where private.doug_agent_run_events.finished_at is null
+    and private.doug_agent_run_events.agent_id = excluded.agent_id
+    and private.doug_agent_run_events.ticket_id is not distinct from excluded.ticket_id
+    and excluded.openai_usd > coalesce(private.doug_agent_run_events.openai_usd, -1);
 $$;
 revoke all on function private.doug_agent_run_record(uuid,text,text,uuid,timestamptz,timestamptz,jsonb)
   from public, anon, authenticated, service_role;
+
+-- Pick one row per run, retaining the last known cost if a lease expires.
+create view private.doug_agent_run_totals with (security_invoker = true) as
+select distinct on (agent_id,run_id)
+  run_id, event, agent_id, ticket_id, started_at, finished_at, render_runtime_ms,
+  rendered_run_id, blocked_reason, input_tokens, output_tokens,
+  max(openai_usd) over (partition by agent_id,run_id) as openai_usd,
+  coalesce(finished_at,started_at) as cost_at
+from private.doug_agent_run_events
+order by agent_id,run_id,(finished_at is not null) desc;
+
+revoke all on private.doug_agent_run_totals from public, anon, authenticated, service_role;
 
 create function private.doug_agent_run_metrics(p_agent_id text)
 returns jsonb language sql stable set search_path = ''
 as $$
   with runs as (
-    select * from private.doug_agent_run_events where agent_id = p_agent_id
+    select * from private.doug_agent_run_totals where agent_id = p_agent_id
   ), latest as (
-    select * from runs order by coalesce(finished_at, started_at) desc, run_id limit 1
+    select * from runs order by started_at desc, run_id limit 1
   ), totals as (
     select jsonb_build_object(
       'today_usd', coalesce(sum(openai_usd) filter (
-        where finished_at >= date_trunc('day', now(), 'America/New_York')
+        where cost_at >= date_trunc('day', now(), 'America/New_York')
       ), 0),
       'month_usd', coalesce(sum(openai_usd) filter (
-        where finished_at >= date_trunc('month', now(), 'America/New_York')
+        where cost_at >= date_trunc('month', now(), 'America/New_York')
       ), 0),
       'all_time_usd', coalesce(sum(openai_usd), 0),
       'unmetered_runs', count(*) filter (where finished_at is not null and openai_usd is null),
@@ -143,7 +162,7 @@ begin
       (p_data->>'run_id')::uuid, outcome, named_agent, requested_id, (p_data->>'started_at')::timestamptz,
       case when outcome <> 'working' then (p_data->>'finished_at')::timestamptz end, p_data
     );
-    if outcome <> 'working' then perform private.lifestyle_agents_publish(); end if;
+    perform private.lifestyle_agents_publish();
     return jsonb_build_object('status','recorded');
   end if;
 
@@ -199,8 +218,8 @@ begin
       'dispatch_key',agent_id || '-' || ticket_id::text || '-' || attempts || '-' ||
         floor(extract(epoch from moment)/180)::bigint
     ) order by enqueued_at,ticket_id),'[]'::jsonb) into jobs from pending;
-    select coalesce(sum(openai_usd),0) into metered_usd from private.doug_agent_run_events
-      where finished_at >= date_trunc('month',now(),'America/New_York');
+    select coalesce(sum(openai_usd),0) into metered_usd from private.doug_agent_run_totals
+      where cost_at >= date_trunc('month',now(),'America/New_York');
     return jsonb_build_object(
       'status',case when jsonb_array_length(jobs)>0 then 'ready' else 'idle' end,
       'jobs',jobs,'openai_month_usd',metered_usd,'openai_budget_usd',50,
@@ -385,18 +404,21 @@ notify pgrst, 'reload schema';
 
 CREATE OR REPLACE FUNCTION private.lifestyle_agents_publish()
  RETURNS bigint
- LANGUAGE sql
+ LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
+declare request_id bigint;
+begin
+  perform private.doug_ingest_agent_instructions();
   with roster as (
     select a, ordinality, sheet.registered_at is not null as specialist
-    from jsonb_array_elements(private.lifestyle_agents_skill_roster()) with ordinality as data(a, ordinality)
+    from jsonb_array_elements(private.doug_agent_dashboard_rows()) with ordinality as data(a, ordinality)
     left join private.doug_agent_skill_sheets sheet on sheet.agent_id = a->>'id'
   ), budget as (
     select coalesce(sum(openai_usd),0) as month_usd,
-      count(*) filter (where openai_usd is null) as unmetered_runs
-    from private.doug_agent_run_events
-    where finished_at >= date_trunc('month',now(),'America/New_York')
+      count(*) filter (where finished_at is not null and openai_usd is null) as unmetered_runs
+    from private.doug_agent_run_totals
+    where cost_at >= date_trunc('month',now(),'America/New_York')
   ), reports as (
     select jsonb_agg(a || private.doug_agent_run_metrics(a->>'id') || jsonb_build_object(
       'last_moved_at', coalesce(a->>'reported_at', a->>'started_at'),
@@ -433,8 +455,24 @@ AS $function$
   select net.http_post(
     url := 'https://lifestylesix.com/api/internal/agents-status',
     headers := jsonb_build_object('Authorization','Bearer ' || key.decrypted_secret,'Content-Type','application/json'),
-    body := jsonb_build_object('agents', reports.agents, 'source_time', floor(extract(epoch from clock_timestamp())*1000)::bigint),
+    body := jsonb_build_object('agents', reports.agents, 'source_time', floor(extract(epoch from clock_timestamp())*1000)::bigint,
+      'agent_ack', coalesce((select jsonb_agg(message_id) from (select message_id from private.doug_agent_dialogue order by sent_at desc limit 500) accepted),'[]'::jsonb)),
     timeout_milliseconds := 15000
   )
+  into request_id
   from vault.decrypted_secrets key cross join reports where key.name='lifestyle_agents_status_push';
+  if request_id is not null then
+    insert into private.doug_agent_site_deliveries (slot,request_id)
+    values ((request_id % 60)::smallint,request_id)
+    on conflict (slot) do update set request_id = excluded.request_id,requested_at=now(),processed=false;
+  end if;
+  if to_regprocedure('public.doug_direct_agent_reply(text,uuid,uuid,text)') is null
+    and exists (select 1 from private.doug_agent_dialogue where reply is null and (reply_lease_until is null or reply_lease_until < now())) then
+    perform net.http_post(url := 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/lifestyle-agent-dialogue',
+      headers := jsonb_build_object('x-agents-publisher',decrypted_secret,'Content-Type','application/json'),
+      body := '{}'::jsonb, timeout_milliseconds := 55000)
+    from vault.decrypted_secrets where name = 'lifestyle_agents_status_push';
+  end if;
+  return request_id;
+end;
 $function$;
