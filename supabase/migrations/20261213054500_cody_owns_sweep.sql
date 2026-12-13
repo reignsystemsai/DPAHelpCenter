@@ -23,7 +23,7 @@ begin
       update private.cody_sweep_state set last_status = code where singleton;
     end if;
   end if;
-  if p_source = 'fallback' and st.last_fired_at > now() - interval '3 minutes' then
+  if p_source = 'fallback' and st.last_fired_at > now() - interval '90 seconds' then
     return jsonb_build_object('fired', false);
   end if;
   if st.last_fired_at > now() - interval '40 seconds' then
@@ -86,7 +86,7 @@ $fn$;
 revoke all on function public.doug_render_cody_hourly(text) from public, anon, authenticated;
 grant execute on function public.doug_render_cody_hourly(text) to service_role;
 
--- The Supabase schedule becomes Cody's backup: it only fires when Cody hasn't swept for 3 minutes.
+-- The Supabase schedule becomes Cody's backup: it only fires when Cody hasn't swept for 90 seconds.
 select cron.unschedule('prephub-dot-pilot-inbox-sweep') where exists (select 1 from cron.job where jobname='prephub-dot-pilot-inbox-sweep');
 select cron.schedule('cody-sweep-fallback', '45 seconds', $c$select private.cody_fire_sweep('fallback');$c$);
 notify pgrst, 'reload schema';
