@@ -1,4 +1,4 @@
-import {RcsSetupError,readApprovalRcsMessage,setupApprovalRcs} from "./twilio-rcs-setup.mjs";
+import {RcsSetupError,findApprovalRcsReceipt,readApprovalRcsMessage,setupApprovalRcs} from "./twilio-rcs-setup.mjs";
 import {createClient} from "npm:@supabase/supabase-js@2.112.3";
 
 const url = Deno.env.get("SUPABASE_URL") ?? "";
@@ -166,11 +166,16 @@ Deno.serve(async(request)=>{
       if(!/^AC[0-9a-f]{32}$/i.test(account)||!token)return reply({error:"Twilio credentials unavailable"},503);
       try {
         if(input.action==="verify_rcs_test"){
-          const {data,error}=await db.from("doug_business_alerts").select("sms_provider_id").eq("event_key",
+          if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.approval_id??""))
+            return reply({error:"Invalid approval ID"},400);
+          const {data,error}=await db.from("doug_business_alerts").select("sms_provider_id,summary,created_at").eq("event_key",
             "doug-approval:"+input.approval_id+":initial").eq("source","Doug Approvals").maybeSingle();
-          if(error||!/^SM[0-9a-f]{32}$/i.test(data?.sms_provider_id??""))
-            return reply({error:"Approval provider receipt unavailable"},404);
-          return reply(await readApprovalRcsMessage({account,token,messageSid:data.sms_provider_id}));
+          if(error||!data)return reply({error:"Approval provider submission unavailable"},404);
+          if(/^(SM|MM)[0-9a-f]{32}$/i.test(data.sms_provider_id??""))
+            return reply(await readApprovalRcsMessage({account,token,messageSid:data.sms_provider_id}));
+          const rcs=await rpc("doug_approval_rcs_config");
+          if(!/^MG[0-9a-f]{32}$/i.test(rcs?.service??""))return reply({error:"Dedicated RCS service unavailable"},404);
+          return reply({matches:await findApprovalRcsReceipt({account,token,approval:data,service:rcs.service})});
         }
         if(!/^XE[0-9a-f]{32}$/i.test(input.sender_sid??""))return reply({error:"Invalid RCS sender SID"},400);
         return reply(await setupApprovalRcs({account,token,senderSid:input.sender_sid,

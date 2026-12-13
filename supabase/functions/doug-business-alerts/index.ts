@@ -192,7 +192,8 @@ Deno.serve(async (request) => {
           body: new URLSearchParams(form as Record<string, string>),
         });
         const result = await provider.json();
-        const accepted = provider.ok && /^SM[0-9a-f]{32}$/i.test(result.sid ?? "");
+        const accepted = provider.ok && (rcs ? /^(SM|MM)[0-9a-f]{32}$/i : /^SM[0-9a-f]{32}$/i).test(result.sid ?? "");
+        if (rcs && !provider.ok) console.warn("Twilio rejected an RCS approval request", provider.status, Number(result.code) || null);
         const matchesRecipient = result.to === OWNER || Boolean(rcs && result.to === "rcs:" + OWNER);
         const matchesSender = result.from === BUSINESS_LINE || Boolean(rcs && result.messaging_service_sid === rcs.service &&
           (result.from === rcs.sender || (!result.from && ["accepted", "queued", "scheduled"].includes(result.status))));
