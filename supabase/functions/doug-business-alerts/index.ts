@@ -141,7 +141,9 @@ Deno.serve(async (request) => {
       /^doug-approval:[a-f0-9-]{36}:completion$/.test(event_key);
     const ownerRelease = kind === "completed" && source === "Helix Release" &&
       /^helix-release:(google-contacts|voice-memos|daisy-handoff|prephub-auditor|render-builder|helix-lifestyle-fix)$/.test(event_key);
-    let shouldText = input.urgency === "owner_requested" && ownerRelease;
+    const helixPreviewVerified = !contactsKey && kind === "completed" && source === "Helix Release" &&
+      event_key === "helix-release:render-preview-verified" && summary === "Helix works: YES";
+    let shouldText = input.urgency === "owner_requested" && (ownerRelease || helixPreviewVerified);
     if (approvalLink || approvalDone) {
       const verified = await database("rpc/doug_approval_alert_allowed", {
         method: "POST", body: JSON.stringify({ p_event: event_key, p_token: approvalLink ? approvalLink.slice(-22) : null }),
@@ -174,6 +176,7 @@ Deno.serve(async (request) => {
           body: new URLSearchParams({ To: OWNER, From: BUSINESS_LINE, MessagingServiceSid: service,
             Body: approvalLink ? (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim().slice(0, 95) || "Approval requested") + "\nTap to answer YES or NO:\n" + approvalLink :
               approvalDone ? "Done. " + (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim() || "Job completed").slice(0, 135) :
+                helixPreviewVerified ? "Helix works: YES" :
                 source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out." }),
         });
         const result = await provider.json();
