@@ -129,7 +129,10 @@ export async function runSpecialist(context, agentId, ticketId) {
     ticket_id: ticketId,
     render_run_id: renderRunId,
   });
-  if (["off", "idle"].includes(claim.status)) return { status: claim.status };
+  if (["off", "idle"].includes(claim.status)) {
+    if (claim.reason) console.log(JSON.stringify({ agent_id: agentId, ticket_id: ticketId, status: claim.status, reason: claim.reason }));
+    return claim.reason ? { status: claim.status, reason: claim.reason } : { status: claim.status };
+  }
   if (claim.status !== "claimed" || !claim.lease || !claim.ticket_id ||
       (ticketId && claim.ticket_id !== ticketId) || (!isAuditor && claim.agent_id !== agentId)) {
     throw new Error("Specialist claim could not be verified.");
