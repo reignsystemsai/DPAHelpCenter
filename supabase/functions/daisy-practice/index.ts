@@ -13,6 +13,7 @@ const headers={"Access-Control-Allow-Origin":"https://www.dpahelpcenter.com",
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
 const text=(value:unknown,limit=100)=>String(value??"").trim().slice(0,limit);
 const ids=/^[a-f0-9-]{36}$/i;
+const ownerCandidate=(row:any)=>({owner_test_candidate:!!row?.payload?.owner_fixture_id});
 const testLeadFilter="lead_id.ilike.DPA-MC-TEST-%,lead_id.ilike.DPA-TEST-%,assessment->>is_test.eq.true";
 const selectLead="id,lead_id,first_name,nurture_state,current_readiness_score,focus_areas,claimed_at";
 const cleanCaller=(value:unknown)=>{
@@ -30,14 +31,16 @@ function sharedSecret(expected:string,supplied:string) {
   for(let i=0;i<Math.max(expected.length,supplied.length);i++)different|=(expected.charCodeAt(i)||0)^(supplied.charCodeAt(i)||0);
   return different===0;
 }
+const ownerTestPhone="+16892828783";
 const sessionFields="id,mode,label,created_at,updated_at,test_only,verdict,notes,ended,turns";
 async function providerTurn(row:any) {
   const secret=Deno.env.get("HELUX_API_KEY");
   if(!secret)throw Error("Daisy practice provider is unavailable.");
   const host=providers[row.mode as keyof typeof providers];
+  const {owner_fixture_id: _ownerFixture,...practicePayload}=row.payload;
   const response=await fetch(host+"/api/v1/manager/text-practice",{
     method:"POST",headers:{"Content-Type":"application/json","x-helux-key":secret},signal:AbortSignal.timeout(25000),
-    body:JSON.stringify({mode:row.mode,test_only:true,payload:row.payload,
+    body:JSON.stringify({mode:row.mode,test_only:true,payload:practicePayload,
       stage:row.stage,program_questions:row.program_questions,
       history:row.turns.filter((turn:any)=>turn.role!=="system")})
   });
@@ -122,7 +125,8 @@ Deno.serve(async req=>{
         const fakeSection=["credit","dti","job","taxes","documents","savings"].includes(body.fake_section)?body.fake_section:null;
         const fakeStage=["started","connected"].includes(body.fake_stage)?body.fake_stage:"";
         // Synthetic recipient context only. No phone, email, CRM records, or production action ID.
-        payload={lead_id:"DPA-TEXT-TEST",first_name:text(lead.first_name,40)||name,state:lead.nurture_state||state,test_only:true,
+        payload={lead_id:"DPA-TEXT-TEST",
+          ...(lead.id&&lead.current_readiness_score===100&&member.role==="owner"?{owner_fixture_id:lead.id}:{}),first_name:text(lead.first_name,40)||name,state:lead.nurture_state||state,test_only:true,
           script:script.content,script_sources:script.sources,
           prephub_snapshot:{logged_in:lead.id?!!lead.claimed_at:null,current_score:lead.current_readiness_score,next_section:lead.id ? take(nextTask)?.task_key||null : fakeSection,
             email_allowed:true,sms_allowed:true,
@@ -134,22 +138,60 @@ Deno.serve(async req=>{
       }
       const row=take(await client.from("daisy_text_practice_sessions").insert({mode,label,owner_id:member.user_id,payload}).select("*").single());
       const session=await appendReply(client,row);
-      return json({ok:true,session});
+      return json({ok:true,session:{...session,...ownerCandidate(row)}});
     }
     if(!ids.test(text(body.id)))return json({error:"Choose a test session."},400);
     const row=take(await client.from("daisy_text_practice_sessions").select("*").eq("id",body.id)
       .eq("owner_id",member.user_id).maybeSingle());
     if(!row)return json({error:"Test session not found."},404);
+    if(operation==="owner_call_status"||operation==="start_owner_call"){
+      if(member.role!=="owner"||row.mode!=="outbound"||!row.payload.owner_fixture_id)
+        return json({error:"This practice is not an owner TestRun100 rehearsal."},403);
+      if(operation==="owner_call_status"){
+        const call=take(await client.from("daisy_crm_actions").select("status,result").eq("id",row.id)
+          .eq("created_by",member.user_id).eq("payload->>owner_test","true").maybeSingle());
+        return json({ok:true,call});
+      }
+      if(row.verdict!=="pass"||body.confirmation!=="Call only the approved owner test line")
+        return json({error:"A passing TestRun100 practice and explicit call confirmation are required."},403);
+      const key=Deno.env.get("HELUX_API_KEY");
+      if(!key)return json({error:"The owner test call provider is unavailable."},503);
+      const brief=row.payload.script;
+      if(!brief?.objective||!brief?.opening||!brief?.key_points?.length)
+        return json({error:"The rehearsal script is incomplete."},422);
+      const reserved=take(await client.rpc("daisy_reserve_owner_test_call",{p_session:row.id,p_owner:member.user_id}));
+      if(!reserved)return json({error:"The owner test call could not be authorized, or this practice already has a call."},409);
+      try{
+        const response=await fetch(providers.outbound+"/api/v1/manager/calls",{
+          method:"POST",redirect:"error",headers:{"Content-Type":"application/json","x-helux-key":key},
+          signal:AbortSignal.timeout(26000),
+          body:JSON.stringify({
+            action_id:reserved.id,lead_id:reserved.lead_id,first_name:reserved.first_name,state:reserved.state,
+            phone:ownerTestPhone,owner_test:true,owner_authorized:true,permission_verified:true,
+            requested_by:member.user_id,script:brief,script_sources:row.payload.script_sources,
+            caller_settings:row.payload.caller_settings,
+            callback_url:"https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/manager-daisy-call-result",
+          }),
+        });
+        const result=await response.json();
+        if(!response.ok||result.ok!==true)throw Error("Owner provider did not confirm the call");
+        return json({ok:true,call:{status:result.status}});
+      }catch{
+        await client.from("daisy_crm_actions").update({status:"needs_review"})
+          .eq("id",row.id).eq("status","executing");
+        return json({error:"Owner test dispatch unconfirmed. Check its status before making any new request."},503);
+      }
+    }
     if(operation==="session"){
       const {payload,owner_id,...session}=row;
-      return json({ok:true,session});
+      return json({ok:true,session:{...session,...ownerCandidate(row)}});
     }
     if(operation==="notes"){
       const verdict=text(body.verdict);
       if(!["pending","pass","fail"].includes(verdict))return json({error:"Choose a test result."},400);
       const session=take(await client.from("daisy_text_practice_sessions").update({verdict,notes:cleanCaller(body.notes),updated_at:new Date().toISOString()})
         .eq("id",row.id).eq("owner_id",member.user_id).select(sessionFields).single());
-      return json({ok:true,session});
+      return json({ok:true,session:{...session,...ownerCandidate(row)}});
     }
     if(operation==="turn"){
       const message=cleanCaller(body.message);
@@ -159,7 +201,8 @@ Deno.serve(async req=>{
         turns:[...row.turns,{role:"user",text:message,at:new Date().toISOString()}],revision:row.revision+1,updated_at:new Date().toISOString()
       }).eq("id",row.id).eq("owner_id",member.user_id).eq("revision",row.revision).select("*").maybeSingle());
       if(!claim)return json({error:"This test changed. Reload it before continuing."},409);
-      return json({ok:true,session:await appendReply(client,claim)});
+      const session=await appendReply(client,claim);
+      return json({ok:true,session:{...session,...ownerCandidate(row)}});
     }
     return json({error:"Unknown practice operation."},400);
   }catch(error){

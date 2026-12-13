@@ -15,6 +15,7 @@ const approvedFunctions = new Set([
   'doug-approval-worker',
   'prephub-call-guide',
   'manager-actions',
+  'manager-daisy-call-result',
   'manychat-lead',
   'ingest-message',
   'make-draft',

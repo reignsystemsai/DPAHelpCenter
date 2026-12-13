@@ -42,6 +42,12 @@ Deno.serve(async req=>{
   if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(body.action_id||'')))return reply({allowed:false},400);
   const phone=phoneDigits(body.phone);
   if(!/^[2-9]\d{9}$/.test(phone))return reply({allowed:false},400);
+  if(body.owner_test===true){
+   if(phone!=='6892828783')return reply({allowed:false},403);
+   const proof=await db.rpc('daisy_authorize_owner_test_call',{p_action:body.action_id,p_phone:'+1'+phone});
+   if(proof.error)return reply({allowed:false},503);
+   return reply(proof.data===true?{allowed:true,owner_test:true}:{allowed:false});
+  }
   const {data,error}=await db.rpc('prephub_provider_dispatch_allowed',{p_action:body.action_id,p_phone:'+1'+phone});
   if(error)return reply({allowed:false},503);
   return reply({allowed:data===true});
