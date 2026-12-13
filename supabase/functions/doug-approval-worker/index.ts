@@ -63,7 +63,72 @@ async function dispatchNotice(alertsKey:string) {
   return reply({claimed:true,outcome});
 }
 
+function approvalTapPage(head=false) {
+  const nonce=crypto.randomUUID();
+  const page='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>Doug Approvals</title><style>body{font:17px system-ui;background:#10151e;color:white;margin:0}' +
+    'main{max-width:36rem;margin:10vh auto;padding:1.25rem}form:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:.75rem}' +
+    'button,a{font:700 1.25rem system-ui;display:inline-block;padding:1rem;border:2px solid #aaa;border-radius:.75rem;' +
+    'background:white;color:#182738;text-align:center;text-decoration:none;min-height:56px;box-sizing:border-box}[hidden]{display:none!important}button:first-child{background:#d9f8eb}</style>' +
+    '<main><h1 id="approval-heading">Doug Approvals</h1><p id="approval-message" role="status">Loading approval…</p>' +
+    '<form id="approval-choices" hidden><button name="decision" value="YES" type="submit">YES</button>' +
+    '<button name="decision" value="NO" type="submit">NO</button></form>' +
+    '<a id="google-approval-next" hidden href="https://lifestylesix.com/manager?contacts=approve#google-contacts">Continue to Google Contacts</a></main>' +
+    '<script nonce="'+nonce+'">' + approvalTapScript + '</script></html>';
+  return new Response(head?null:page,{headers:{
+    "Content-Type":"text/html; charset=utf-8","Cache-Control":"private, no-store","Referrer-Policy":"no-referrer",
+    "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","X-Robots-Tag":"noindex, nofollow",
+    "Content-Security-Policy":"default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+  }});
+}
+
+const approvalTapScript=`(() => {
+  const token=location.hash.slice(1);
+  history.replaceState(null,"",location.pathname);
+  const form=document.getElementById("approval-choices");
+  const heading=document.getElementById("approval-heading");
+  const message=document.getElementById("approval-message");
+  const google=document.getElementById("google-approval-next");
+  const buttons=Array.from(form.querySelectorAll("button"));
+  if(!/^[A-Za-z0-9_-]{22}$/.test(token)){
+    message.textContent="Open the approval link from your text.";
+    return;
+  }
+  let shown=false;
+  async function load(decision){
+    for(const button of buttons)button.disabled=true;
+    try {
+      const response=await fetch(location.pathname,{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:decision?"tap_decide":"tap_view",token,decision}),cache:"no-store",referrerPolicy:"no-referrer"});
+      const {approval}=await response.json();
+      if(!approval){
+        form.hidden=true;
+        message.textContent=response.status>=500?"Approvals are temporarily unavailable.":"This approval link is unavailable. Open a current request in Lifestyle 6.";
+        return;
+      }
+      const pending=approval.decision==="PENDING";
+      heading.textContent=pending?"Doug Approvals":"Recorded "+approval.decision;
+      message.textContent=approval.summary;
+      shown=pending;
+      form.hidden=!pending;
+      google.hidden=!(approval.google_reconnect&&approval.decision==="YES");
+    }catch{
+      form.hidden=!shown;
+      message.textContent="Connection interrupted. Reopen your approval link to try again.";
+    }finally{
+      for(const button of buttons)button.disabled=false;
+    }
+  }
+  form.addEventListener("submit",event=>{
+    event.preventDefault();
+    const decision=event.submitter?.value;
+    if(decision==="YES"||decision==="NO")load(decision);
+  });
+  load();
+})();`;
+
 Deno.serve(async(request)=>{
+  if(request.method==="GET"||request.method==="HEAD")return approvalTapPage(request.method==="HEAD");
   if(request.method!=="POST")return reply({error:"Use POST"},405);
   if(Number(request.headers.get("content-length"))>4096)return reply({error:"Payload too large"},413);
   try {
