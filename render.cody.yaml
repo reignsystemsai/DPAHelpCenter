@@ -1,12 +1,12 @@
 services:
-  - type: cron
+  - type: worker
     name: cody
+    plan: starter
     runtime: node
     region: virginia
     rootDir: render-agents
-    schedule: '*/10 * * * *'
     buildCommand: node --check cody.mjs
-    startCommand: node cody.mjs
+    startCommand: node cody.mjs watch
     envVars:
       - key: WORKER_LAUNCHER_GATEWAY_JWT
         fromService:
