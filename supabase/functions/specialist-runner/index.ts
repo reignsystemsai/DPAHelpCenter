@@ -11,7 +11,7 @@ Deno.serve(async (request: Request) => {
     const raw = await request.text();
     if (raw.length > 17000) return reply({ error: "Invalid request" }, 400);
     const { action, ...data } = JSON.parse(raw);
-    if (!["claim", "finish", "audit_claim", "audit_finish", "dispatch", "run_report", "atlas_claim", "cody_audit"].includes(action)) {
+    if (!["claim", "finish", "audit_claim", "audit_finish", "dispatch", "run_report", "atlas_claim", "cody_audit", "route_pending", "route_assign"].includes(action)) {
       return reply({ error: "Invalid request" }, 400);
     }
     const url = Deno.env.get("SUPABASE_URL");
@@ -19,7 +19,9 @@ Deno.serve(async (request: Request) => {
     if (!url || !key) return reply({ error: "Worker database unavailable" }, 503);
     const atlas = action === "atlas_claim";
     const cody = action === "cody_audit";
-    const rpc = atlas ? "doug_render_atlas_claim" : cody ? "doug_render_cody_hourly" : "doug_specialist_runner";
+    const route = action === "route_pending" || action === "route_assign";
+    const rpc = atlas ? "doug_render_atlas_claim" : cody ? "doug_render_cody_hourly"
+      : route ? "doug_helix_router" : "doug_specialist_runner";
     const parameters = atlas
       ? { p_key: launcherKey, p_id: data.ticket_id ?? null }
       : cody ? { p_key: launcherKey } : { p_key: launcherKey, p_action: action, p_data: data };
