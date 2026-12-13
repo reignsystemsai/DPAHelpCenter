@@ -4,7 +4,7 @@ services:
     runtime: node
     region: virginia
     rootDir: render-agents
-    schedule: '0 * * * *'
+    schedule: '*/10 * * * *'
     buildCommand: node --check cody.mjs
     startCommand: node cody.mjs
     envVars:
