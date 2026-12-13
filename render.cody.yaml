@@ -23,3 +23,8 @@ services:
           name: dpa-worker-launcher
           type: cron
           envVarKey: OPENAI_API_KEY
+      - key: GITHUB_TOKEN
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: GITHUB_TOKEN

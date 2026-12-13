@@ -51,6 +51,7 @@ export async function watchCody() {
   let stop = false;
   process.on("SIGTERM", () => { stop = true; });
   let lastWindow = "";
+  let jobRunning = false;
   console.log("Cody is on: runs the ManyChat sweep every 45s, ManyChat report every 10 minutes.");
   while (!stop) {
     try {
@@ -75,15 +76,17 @@ export async function watchCody() {
       console.error(error.message);
     }
     // Jobs Helix assigned to Cody: claim and do them here, on Cody's own worker.
-    if (process.env.OPENAI_API_KEY) {
-      try {
-        const job = await runSpecialist({ metadata: { taskRunId: "cody-" + randomUUID() } }, "cody");
-        if (job.status !== "idle" && job.status !== "off") {
-          console.log(JSON.stringify({ agent_id: "cody", job: job.ticket_id, status: job.status }));
-        }
-      } catch (error) {
-        console.error("Cody job: " + error.message);
-      }
+    // Jobs run alongside the sweep (a coding job can take many minutes), one job at a time.
+    if (process.env.OPENAI_API_KEY && !jobRunning) {
+      jobRunning = true;
+      runSpecialist({ metadata: { taskRunId: "cody-" + randomUUID() } }, "cody")
+        .then((job) => {
+          if (job.status !== "idle" && job.status !== "off") {
+            console.log(JSON.stringify({ agent_id: "cody", job: job.ticket_id, status: job.status }));
+          }
+        })
+        .catch((error) => console.error("Cody job: " + error.message))
+        .finally(() => { jobRunning = false; });
     }
     await new Promise((resolve) => setTimeout(resolve, 45000));
   }
