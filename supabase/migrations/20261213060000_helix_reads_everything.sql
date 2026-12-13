@@ -34,7 +34,7 @@ begin
       continue;
     end if;
     insert into private.doug_worker_tickets(source, source_event, lane, request, state, progress, route_category, assigned_agent, route_reason)
-    values ('helix-split', 'split:' || parent.id || ':' || gen_random_uuid(), parent.lane, task,
+    values ('lifestyle', 'split:' || parent.id || ':' || gen_random_uuid(), parent.lane, task,
       case when target = any(specialists) then 'blocked' else 'queued' end,
       case when target = any(specialists) then 'I have this assignment and need a connected worker to start.' else 'Assigned by Helix.' end,
       parent.route_category, target, 'Helix routed this part to ' || target || ': ' || why)
