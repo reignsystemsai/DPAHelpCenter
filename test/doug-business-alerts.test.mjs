@@ -94,7 +94,7 @@ test("critical decisions deduplicate provider submission and daily digests stay 
   assert.equal(app.outgoing.length, 1);
   assert.equal(app.outgoing[0].get("To"), owner);
   assert.equal(app.outgoing[0].get("From"), business);
-  assert.equal(app.outgoing[0].get("Body"), "Decision needed " + decision.approval_link);
+  assert.equal(app.outgoing[0].get("Body"), "Decision needed\nTap to answer YES or NO:\n" + decision.approval_link);
 });
 
 test("the release flag blocks provider submissions and uncertain results are not retried", async () => {

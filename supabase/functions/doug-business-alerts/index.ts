@@ -172,7 +172,7 @@ Deno.serve(async (request) => {
           method: "POST", signal: AbortSignal.timeout(8_000),
           headers: { authorization: "Basic " + btoa(account + ":" + token) },
           body: new URLSearchParams({ To: OWNER, From: BUSINESS_LINE, MessagingServiceSid: service,
-            Body: approvalLink ? (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim().slice(0, 95) || "Approval requested") + " " + approvalLink :
+            Body: approvalLink ? (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim().slice(0, 95) || "Approval requested") + "\nTap to answer YES or NO:\n" + approvalLink :
               approvalDone ? "Done. " + (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim() || "Job completed").slice(0, 135) :
                 source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out." }),
         });
