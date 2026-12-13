@@ -133,10 +133,13 @@ Deno.serve(async (request) => {
     }
 
     const intakeFailure = kind === "failed" && source === "PREPHUB Intake" && /^prephub-intake-failed:[a-f0-9]{28}$/.test(event_key);
+    const approvalLink = kind === "approval_needed" && input.urgency === "critical" && source === "Doug Approvals" &&
+      /^doug-approval:[a-f0-9-]{36}:initial$/.test(event_key) &&
+      /^https:\/\/lifestylesix[.]com\/a\/[A-Za-z0-9_-]{22}$/.test(input.approval_link ?? "")
+      ? String(input.approval_link) : "";
     const ownerRelease = kind === "completed" && source === "Helix Release" &&
       /^helix-release:(google-contacts|voice-memos|daisy-handoff|prephub-auditor|render-builder|helix-lifestyle-fix)$/.test(event_key);
-    const shouldText = (input.urgency === "critical" && (kind === "approval_needed" || intakeFailure)) ||
-      (input.urgency === "owner_requested" && ownerRelease);
+    const shouldText = Boolean(approvalLink) || (input.urgency === "owner_requested" && ownerRelease);
     const inserted = await database(TABLE + "?on_conflict=event_key", {
       method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=representation" },
       body: JSON.stringify({ event_key, kind, source, summary, next_step,
@@ -160,7 +163,8 @@ Deno.serve(async (request) => {
           method: "POST", signal: AbortSignal.timeout(8_000),
           headers: { authorization: "Basic " + btoa(account + ":" + token) },
           body: new URLSearchParams({ To: OWNER, From: BUSINESS_LINE, MessagingServiceSid: service,
-            Body: source + ": " + summary + "\n" + next_step + "\nEvent: " + event_key + "\nReply STOP to opt out." }),
+            Body: approvalLink ? (summary.replace(/[^ -~]/g, "").trim().slice(0, 90) || "Approval requested") + " " + approvalLink :
+              source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out." }),
         });
         const result = await provider.json();
         const accepted = provider.ok && /^SM[0-9a-f]{32}$/i.test(result.sid ?? "");
