@@ -117,7 +117,7 @@ Deno.serve(async (request) => {
 
     const intakeFailure = kind === "failed" && source === "PREPHUB Intake" && /^prephub-intake-failed:[a-f0-9]{28}$/.test(event_key);
     const ownerRelease = kind === "completed" && source === "Helix Release" &&
-      /^helix-release:(google-contacts|voice-memos|daisy-handoff|prephub-auditor)$/.test(event_key);
+      /^helix-release:(google-contacts|voice-memos|daisy-handoff|prephub-auditor|render-builder)$/.test(event_key);
     const shouldText = (input.urgency === "critical" && (kind === "approval_needed" || intakeFailure)) ||
       (input.urgency === "owner_requested" && ownerRelease);
     const inserted = await database(TABLE + "?on_conflict=event_key", {
