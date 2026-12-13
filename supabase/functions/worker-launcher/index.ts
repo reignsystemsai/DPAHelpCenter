@@ -27,11 +27,25 @@ Deno.serve(async (request) => {
   try {
     const raw = await request.text();
     if (raw.length > 1500) return json({ error: "Invalid request" }, 400);
-    const { mode, action, id, lease, run_id: agentRunId, operation, detail } = JSON.parse(raw);
+    const { mode, action, id, lease, run_id: agentRunId, operation, detail, step, pr, head_sha, base_sha, merge_sha } = JSON.parse(raw);
     if (mode === "agent") {
       if (action === "claim") {
         const claim = await rpc("doug_render_agent_claim", { p_key: key });
         return claim ? json(claim) : json({ error: "Unauthorized" }, 401);
+      }
+      if (action === "github") {
+        if (!["prepared", "resume", "waiting", "merged", "checked"].includes(step) || !Number.isSafeInteger(agentRunId) ||
+            ![id, lease].every((value) => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value)) ||
+            (step !== "resume" && (!Number.isSafeInteger(pr) || pr < 1 ||
+              ![head_sha, base_sha].every((value) => typeof value === "string" && /^[0-9a-f]{40}$/.test(value)))) ||
+            (step === "merged" && (typeof merge_sha !== "string" || !/^[0-9a-f]{40}$/.test(merge_sha)))) {
+          return json({ error: "Invalid GitHub operation" }, 400);
+        }
+        const result = await rpc("doug_render_agent_github_step", {
+          p_key: key, p_id: id, p_lease: lease, p_run: agentRunId, p_step: step,
+          p_pr: pr ?? null, p_head_sha: head_sha ?? null, p_base_sha: base_sha ?? null, p_merge_sha: merge_sha ?? null,
+        });
+        return result ? json(result) : json({ error: "GitHub operation has no valid lease or approval" }, 409);
       }
       if (action !== "work" || typeof operation !== "string" || operation.length > 48 ||
           typeof detail !== "string" || detail.length > 450 || !Number.isSafeInteger(agentRunId) ||
