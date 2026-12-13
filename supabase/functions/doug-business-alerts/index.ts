@@ -38,9 +38,9 @@ Deno.serve(async (request) => {
     });
   }
 
-  async function smsConfig(intakeFailure = false) {
+  async function smsConfig() {
     // Wait for PostgREST's parsed boolean rather than comparing its promise.
-    const enabled = intakeFailure || Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true" ||
+    const enabled = Deno.env.get("BUSINESS_ALERTS_SMS_ENABLED") === "true" ||
       await database("rpc/prephub_doug_alert_sms_enabled", { method: "POST", body: "{}" })
         .then(async (response) => response.ok && (await response.json()) === true).catch(() => false);
     const optedIn = enabled && await database("rpc/prephub_audit_owner_sms_allowed", { method: "POST", body: "{}" })
@@ -96,6 +96,7 @@ Deno.serve(async (request) => {
         next_step: "Open Contacts: https://lifestylesix.com/manager#google-contacts", urgency: "owner_requested",
       };
     }
+    if (input?.action === "approval_dispatch_check") return reply({ ready: true });
     if (input?.action === "owner_sms_check") {
       const { enabled, optedIn, account, service, token, ready } = await smsConfig();
       let providerReady = false;
@@ -132,14 +133,22 @@ Deno.serve(async (request) => {
       return reply({ error: "invalid_event" }, 400);
     }
 
-    const intakeFailure = kind === "failed" && source === "PREPHUB Intake" && /^prephub-intake-failed:[a-f0-9]{28}$/.test(event_key);
     const approvalLink = kind === "approval_needed" && input.urgency === "critical" && source === "Doug Approvals" &&
       /^doug-approval:[a-f0-9-]{36}:initial$/.test(event_key) &&
-      /^https:\/\/lifestylesix[.]com\/a\/[A-Za-z0-9_-]{22}$/.test(input.approval_link ?? "")
+      /^https:\/\/(?:www[.]dpahelpcenter[.]com\/a\/#|lifestylesix[.]com\/a\/)[A-Za-z0-9_-]{22}$/.test(input.approval_link ?? "")
       ? String(input.approval_link) : "";
+    const approvalDone = kind === "completed" && source === "Doug Approvals" &&
+      /^doug-approval:[a-f0-9-]{36}:completion$/.test(event_key);
     const ownerRelease = kind === "completed" && source === "Helix Release" &&
       /^helix-release:(google-contacts|voice-memos|daisy-handoff|prephub-auditor|render-builder|helix-lifestyle-fix)$/.test(event_key);
-    const shouldText = Boolean(approvalLink) || (input.urgency === "owner_requested" && ownerRelease);
+    let shouldText = input.urgency === "owner_requested" && ownerRelease;
+    if (approvalLink || approvalDone) {
+      const verified = await database("rpc/doug_approval_alert_allowed", {
+        method: "POST", body: JSON.stringify({ p_event: event_key, p_token: approvalLink ? approvalLink.slice(-22) : null }),
+      });
+      if (!verified.ok) return reply({ error: "approval_state_unavailable" }, 503);
+      shouldText = await verified.json() === true;
+    }
     const inserted = await database(TABLE + "?on_conflict=event_key", {
       method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=representation" },
       body: JSON.stringify({ event_key, kind, source, summary, next_step,
@@ -156,15 +165,16 @@ Deno.serve(async (request) => {
 
     let sms_status = "blocked";
     let sms_provider_id = null;
-    const { account, service, token, ready } = await smsConfig(intakeFailure);
+    const { account, service, token, ready } = await smsConfig();
     if (ready) {
       try {
         const provider = await fetch("https://api.twilio.com/2010-04-01/Accounts/" + account + "/Messages.json", {
           method: "POST", signal: AbortSignal.timeout(8_000),
           headers: { authorization: "Basic " + btoa(account + ":" + token) },
           body: new URLSearchParams({ To: OWNER, From: BUSINESS_LINE, MessagingServiceSid: service,
-            Body: approvalLink ? (summary.replace(/[^ -~]/g, "").trim().slice(0, 90) || "Approval requested") + " " + approvalLink :
-              source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out." }),
+            Body: approvalLink ? (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim().slice(0, 95) || "Approval requested") + " " + approvalLink :
+              approvalDone ? "Done. " + (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim() || "Job completed").slice(0, 135) :
+                source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out." }),
         });
         const result = await provider.json();
         const accepted = provider.ok && /^SM[0-9a-f]{32}$/i.test(result.sid ?? "");

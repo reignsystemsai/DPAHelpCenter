@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://fklchtsxahepzfzgcqdp.supabase.co; base-uri 'none'; form-action 'none'">
+  <title>Doug Approvals</title>
+  <link rel="stylesheet" href="./approval.css">
+  <script src="./approval.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Approval request</h1>
+    <p id="summary"></p>
+    <p id="effect"></p>
+    <div id="choices" hidden>
+      <button type="button" data-decision="YES">YES</button>
+      <button type="button" data-decision="NO">NO</button>
+    </div>
+    <a id="google-approval-next" href="https://lifestylesix.com/manager?contacts=approve#google-contacts" hidden>Continue to Google Contacts</a>
+    <p id="status" role="status">Loading approval…</p>
+  </main>
+</body>
+</html>
