@@ -33,6 +33,7 @@ async function runOperationalJob(context, agentId, ticketId) {
   const report = {
     action: "run_report",
     agent_id: agentId,
+    ticket_id: ticketId,
     run_id: randomUUID(),
     render_run_id: context.metadata?.taskRunId,
     started_at: new Date(startedAt).toISOString(),
@@ -45,7 +46,13 @@ async function runOperationalJob(context, agentId, ticketId) {
     if (!["completed", "blocked", "idle", "off"].includes(outcome.status)) {
       throw new Error("The worker queue returned an invalid result.");
     }
-    blockedReason = outcome.status === "blocked" ? outcome.summary : undefined;
+    if (outcome.status === "blocked") {
+      blockedReason = outcome.summary || "The worker queue reported a blocker.";
+    } else if (outcome.status === "off") {
+      blockedReason = "The operational runner is disabled.";
+    } else if (outcome.status === "idle" && ticketId) {
+      blockedReason = "This Render run did not claim the assigned ticket.";
+    }
   } catch (error) {
     blockedReason = "I could not verify the queue status.";
     throw error;
@@ -53,7 +60,7 @@ async function runOperationalJob(context, agentId, ticketId) {
     const finishedAt = Date.now();
     await callRunner("specialist-runner", {
       ...report,
-      ticket_id: outcome?.ticket_id,
+      ticket_id: outcome?.ticket_id ?? ticketId,
       status: blockedReason ? "blocked" : "completed",
       blocked_reason: blockedReason,
       finished_at: new Date(finishedAt).toISOString(),
