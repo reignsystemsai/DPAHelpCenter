@@ -20,6 +20,7 @@ const taskNames = new Map([
 ]);
 
 const endpoint = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/specialist-runner";
+const operationalEndpoint = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/operational-runner";
 const enabledAgents = new Set((process.env.HELIX_ENABLED_AGENTS ?? "").split(",").map((id) => id.trim()).filter(Boolean));
 const workflow = process.env.HELIX_WORKFLOW_SLUG;
 const agentWorkflows = new Map();
@@ -53,8 +54,8 @@ const redispatchDelay = 180_000;
 process.on("SIGTERM", () => stop.abort());
 process.on("SIGINT", () => stop.abort());
 
-async function queue(body) {
-  const response = await fetch(endpoint, {
+async function queue(body, url = endpoint) {
+  const response = await fetch(url, {
     method: "POST",
     redirect: "error",
     headers: {
@@ -69,12 +70,25 @@ async function queue(body) {
   return response.json();
 }
 
-async function discover() {
-  const result = await queue({ action: "dispatch" });
+async function discover(body, url) {
+  const result = await queue(body, url);
   if (!["off", "idle", "ready"].includes(result.status) || !Array.isArray(result.jobs)) {
     throw new Error("The Supabase queue returned an invalid dispatch response.");
   }
   return result.jobs;
+}
+
+async function discoverJobs() {
+  const requests = [discover({ action: "dispatch" })];
+  if (["dot", "approvals", "daisy"].some(agent => enabledAgents.has(agent) && agentWorkflows.has(agent))) {
+    requests.push(discover({ agent_id: "dispatch" }, operationalEndpoint));
+  }
+  const results = await Promise.allSettled(requests);
+  return results.flatMap((result) => {
+    if (result.status === "fulfilled") return result.value;
+    console.error(result.reason.message);
+    return [];
+  });
 }
 
 async function startAgent(job, now) {
@@ -118,7 +132,7 @@ async function startAgent(job, now) {
 console.log(credentials[0] ? "Helix is listening for assigned jobs." : "Helix is waiting for its scoped Render API key.");
 while (!stop.signal.aborted) {
   try {
-    const jobs = render ? await discover() : [];
+    const jobs = render ? await discoverJobs() : [];
     const now = Date.now();
     for (const [key, expires] of recentlyStarted) {
       if (expires <= now) recentlyStarted.delete(key);
