@@ -1,3 +1,4 @@
+import {helixVoiceMedia, transcribeHelixVoice} from "./helix-voice.mjs";
 import {ownerForwardLeadId,suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
 import {prephubPlanSms,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
@@ -82,6 +83,28 @@ async function rpc(name:string,args:Record<string,unknown>={}) {
 async function twilio(account:string,address:string,form?:Record<string,string>) {
   const res=await fetch(address,{method:form?"POST":"GET",signal:AbortSignal.timeout(9000),headers:{Authorization:"Basic "+btoa(account+":"+token)},body:form?new URLSearchParams(form):undefined});
   return {ok:res.ok,status:res.status,data:await res.json()};
+}
+
+async function queueHelixVoice(media:ReturnType<typeof helixVoiceMedia>, sid:string, account:string, service:string) {
+  if(!media)return;
+  let acknowledgement="unconfirmed";
+  try {
+    const openaiKey=Deno.env.get("OPENAI_API_KEY");
+    if(!openaiKey)throw Error("Transcription not configured");
+    const mediaSid=Deno.env.get("TWILIO_MEDIA_API_KEY_SID");
+    const mediaSecret=Deno.env.get("TWILIO_MEDIA_API_KEY_SECRET");
+    const transcript=await transcribeHelixVoice(media,mediaSid&&mediaSecret?mediaSid:account,mediaSid&&mediaSecret?mediaSecret:token,openaiKey);
+    if(!await rpc("doug_helix_voice_queue",{p_sid:sid,p_transcript:transcript}))return;
+    if(await rpc("prephub_audit_owner_sms_allowed")){
+      const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
+        To:TEST_PHONE,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:helixConfirmation(transcript),
+      });
+      if(receipt.ok&&receipt.data.to===TEST_PHONE&&receipt.data.from===SMS_SENDER_PHONE&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid))
+        acknowledgement="accepted";
+      else if(receipt.status>=400&&receipt.status<500)acknowledgement="failed";
+    } else acknowledgement="suppressed";
+  } catch { /* Do not replay a provider request with an uncertain receipt. */ }
+  await rpc("doug_helix_voice_outcome",{p_sid:sid,p_ack:acknowledgement});
 }
 
 async function dispatchOwnerReminder(service:string,account:string,key?:string) {
@@ -246,7 +269,8 @@ Deno.serve(async req=>{
       if(!equal(req.headers.get("x-twilio-signature")||"",await webhookSignature(token,address,input))||input.get("AccountSid")!==account||
           (input.get("MessagingServiceSid")&&input.get("MessagingServiceSid")!==service))return json({error:"Invalid Twilio signature"},403);
       const sid=input.get("MessageSid")||"";
-      if(!/^SM[0-9a-f]{32}$/i.test(sid))return json({error:"Missing MessageSid"},400);
+      const sidPattern=action==="inbound"?/^(SM|MM)[0-9a-f]{32}$/i:/^SM[0-9a-f]{32}$/i;
+      if(!sidPattern.test(sid))return json({error:"Missing MessageSid"},400);
       if(action==="owner-delivery"){
         if(input.get("To")!==TEST_PHONE||input.get("From")!==SMS_SENDER_PHONE)return json({error:"Unexpected reminder numbers"},403);
         await rpc("owner_sms_reminder_send_status",{p_id:attempt,p_sid:sid,p_status:input.get("MessageStatus")||""});
@@ -268,8 +292,14 @@ Deno.serve(async req=>{
         const reminderReply=await rpc("owner_sms_multi_reply",{p_sid:sid,p_body:input.get("Body")||"",p_kind:type});
         if(!automatic&&type==="MESSAGE"&&reminderReply?.handled)
           return twiml(reminderReply.ambiguous?"Several reminders are open. Reply YES followed by the number shown in the reminder text.":"");
+        const media=!automatic&&type==="MESSAGE" ? helixVoiceMedia(input,account,sid) : null;
+        if(media){
+          if(await rpc("doug_helix_voice_claim",{p_sid:sid}))
+            EdgeRuntime.waitUntil(queueHelixVoice(media,sid,account,service).catch(()=>{}));
+          return twiml();
+        }
         const command=(input.get("Body")??"").trim();
-        if (!automatic && type==="MESSAGE" && command && Array.from(command).length<=2000 &&
+        if (!automatic && type==="MESSAGE" && /^SM/i.test(sid) && command && Array.from(command).length<=2000 &&
             !/^(?:YES|NO|STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT|HELP|INFO|START|UNSTOP)(?:\s|$)/i.test(command)) {
           const ticket=await rpc("doug_helix_enqueue",{p_source:"sms",p_event:sid,p_request:command});
           const optedIn=ticket.created && await rpc("prephub_audit_owner_sms_allowed");
