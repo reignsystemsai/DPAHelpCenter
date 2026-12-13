@@ -184,18 +184,33 @@ async function daisyJobs() {
     let status = "blocked";
     let answer = "Daisy could not be reached.";
     try {
-      const response = await fetch(daisyEndpoint, {
-        method: "POST", redirect: "error", signal: AbortSignal.timeout(60000),
-        headers: {
-          "Content-Type": "application/json",
-          authorization: "Bearer " + process.env.WORKER_LAUNCHER_GATEWAY_JWT,
-          "x-worker-launcher-key": process.env.WORKER_LAUNCHER_RENDER_KEY,
-        },
-        body: JSON.stringify({ action: "report", question: ticket.request, request_id: ticket.ticket_id }),
-      });
-      const result = await response.json().catch(() => ({}));
-      answer = typeof result.answer === "string" && result.answer.trim() ? result.answer : (result.error || "HTTP " + response.status);
-      status = response.ok && result.ok !== false ? "completed" : "blocked";
+      const ask = async (question, requestId) => {
+        const response = await fetch(daisyEndpoint, {
+          method: "POST", redirect: "error", signal: AbortSignal.timeout(60000),
+          headers: {
+            "Content-Type": "application/json",
+            authorization: "Bearer " + process.env.WORKER_LAUNCHER_GATEWAY_JWT,
+            "x-worker-launcher-key": process.env.WORKER_LAUNCHER_RENDER_KEY,
+          },
+          body: JSON.stringify({ action: "report", question, request_id: requestId }),
+        });
+        const result = await response.json().catch(() => ({}));
+        return {
+          ok: response.ok && result.ok !== false,
+          answer: typeof result.answer === "string" && result.answer.trim() ? result.answer : (result.error || "HTTP " + response.status),
+        };
+      };
+      let reply = await ask(ticket.request, ticket.ticket_id);
+      // Daisy asks which number to dial when a job also mentions Doug's own text-back number.
+      // Answer her with the one number that is not Doug's, using her normal follow-up step.
+      if (reply.ok && /phone number/i.test(reply.answer)) {
+        const numbers = [...new Set((ticket.request.match(/\+?1?[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g) ?? [])
+          .map((raw) => raw.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "")))].filter((digits) => digits !== "6892828783");
+        if (numbers.length === 1) reply = await ask("+1" + numbers[0], randomUUID());
+      }
+      answer = reply.answer;
+      const stillAsking = /\?\s*$|which|what complete|should i/i.test(answer) && !/calling|i.m calling|call (is )?(started|placed)/i.test(answer);
+      status = reply.ok && !stillAsking ? "completed" : "blocked";
     } catch (error) {
       answer = "Daisy could not be reached: " + error.message;
     }
