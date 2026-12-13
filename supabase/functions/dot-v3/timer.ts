@@ -9,9 +9,14 @@ export function due(row: Thread, now: number): Due | undefined {
   const reverse = [...row.history].reverse();
   const lastInbound=reverse.findIndex(turn=>turn.role==="user");
   const current = reverse.slice(0,lastInbound<0?undefined:lastInbound);
-  const prompts = current.filter(turn=>turn.proposal?.end==="anything_else").length;
+  const prompts = current.filter(turn => turn.mode !== "reconnect" && turn.proposal?.end === "anything_else").length;
   if (finished(row)) return;
   if (tail.proposal.step===10) return {mode:"repair",key:tail.key+":incomplete-journey",inputs:[]};
+  if (tail.proposal.step === 8 && tail.proposal.areas.length && !row.fields.plan &&
+      (!tail.proposal.cards.includes("portal") || !/\?(?:\s*Just curious)?[^\p{L}\p{N}]*$/iu.test(tail.content))) {
+    if (now - tail.at < interval) return;
+    return {mode:"repair", key:tail.key+":missing-area-step", inputs:[]};
+  }
   if (now-tail.at<(tail.proposal.end==="task" && tail.mode!=="nudge"?120_000:interval)) return;
   if (prompts>=3) return {mode:"close",key:tail.key+":closed",inputs:[]};
   const mode = tail.mode==="reconnect" || tail.mode==="anything_else" ? "anything_else" :

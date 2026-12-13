@@ -6,7 +6,7 @@ export function followUp(row: Thread, now = new Date()) {
   const lead = row.history.findLast(turn=>turn.role==="user");
   const before = row.history.slice(0,lead?row.history.lastIndexOf(lead):0).findLast(turn=>turn.role==="assistant");
   const prior = row.history.findLast(turn=>turn.role==="assistant" && (turn.proposal?.step===8 || turn.step===8));
-  if (!lead || !before || !prior || (!/how long|timeline|when (?:do|can|will|are)/i.test(before.content) && before!==prior)) return;
+  if (!lead || !before || !prior || !/how long|timeline|when (?:do|can|will|are)/i.test(before.content)) return;
   const timeline = lead.content.trim();
   if (/\b(?:maybe|or|between|not sure|depending)\b/i.test(timeline)) return;
   const today = new Date(new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(now)+"T00:00:00Z");

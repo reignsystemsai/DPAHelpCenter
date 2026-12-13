@@ -6,7 +6,23 @@ export const insideWindow = (row: Thread, now = Date.now()) => {
 };
 export const stop = (value: string) => /^(?:please\s+)?(?:stop(?:\s+(?:contacting|messaging|texting) me)?|unsubscribe|opt out|(?:i(?:'m| am) )?not interested)[.!\s]*$/i.test(value.trim());
 export const yes = (value: string) => /^(?:yes|yeah|sure|absolutely|please do|go ahead|send (?:it|me the link))(?:[!,.\s]*(?:please|thanks|thank you))?[!.\s]*$/i.test(value.trim());
-export const no = (value: string) => /^(?:no(?:[, ]+thank(?:s| you))?|nothing else|that(?:'s| is) all)[!.\s]*$/i.test(value.trim());
+export const no = (value: string) => /^(?:no(?:[, ]+(?:thank(?:s| you)|i(?:['’]m| am) (?:good|all set)))?|nothing else|that(?:['’]s| is) all|i(?:['’]m| am) (?:good|all set))[!.\s]*$/i.test(value.trim());
+export function readinessScore(value: string) {
+  const score = /^(?:(?:i got|my (?:readiness )?score (?:is|was))\s+)?(\d{1,3})(?:\s*%)?[.!]?$/i.exec(value.trim());
+  if (!score || Number(score[1]) > 100) return undefined;
+  return Number(score[1]);
+}
+
+export const missingResults = (value: string) =>
+  /\b(?:not (?:getting|receiving) (?:the |an |my )?email|can['’]?t see (?:my |the )?results)\b/i.test(value);
+
+export function creditChoice(value: string) {
+  if (value.length > 140 || /[?@]|\b(?:maybe|not sure|don['’]t know)\b/i.test(value)) return undefined;
+  const choice = /^(?:i(?:'ll| will| want to) (?:take|pick|choose|go with)|i (?:choose|prefer))\s+(.+)$/i.exec(value)?.[1] ?? value;
+  return /\b(?:credit sweep|tradeline|diy|self[- ]guided|(?:first|second|third) (?:plan|option|one)|[\w-]+ plan)\b/i.test(choice)
+    ? choice.trim() : undefined;
+}
+
 export const stableHash = async (s: string) => Array.from(new Uint8Array(
   await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))), v => v.toString(16).padStart(2,"0")).join("");
 export async function authorized(raw: string, expected: string) {

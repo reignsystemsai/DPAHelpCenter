@@ -3,7 +3,7 @@ import {nextLive} from "./live.ts";
 import {core} from "./core.ts";
 import {lookup} from "./lookup.ts";
 import {authorized,cleanName,stableHash,stop,stripPrivate,suppliedName} from "./safety.ts";
-import {alert,candidates,change,ensure,get,patchState} from "./store.ts";
+import {alert,candidates,change,ensure,get,patchState,reportFailure} from "./store.ts";
 import {due} from "./timer.ts";
 import {state} from "./types.ts";
 
@@ -11,14 +11,22 @@ const callbackVerifier = Deno.env.get("DOT_CALLBACK_SHA256") ?? "__DOT_CALLBACK_
 const sweepVerifier = Deno.env.get("DOT_SWEEP_SHA256") ?? "__DOT_SWEEP_VERIFIER__";
 const empty = () => Response.json({version:"v2",content:{type:"instagram",messages:[],actions:[]}});
 
+async function recoverCrash(id: string, key: string, source: string) {
+  await reportFailure(id,key+":crash","Dot "+source+" failed. Recovery is queued.");
+  try { await core(id,true); } catch { console.error("dot_v3_recovery_failed"); }
+}
+
 async function sweep() {
   for await (const stored of candidates()) {
-    const row=legacy(stored);
     try {
-      if (state(row).claim && Date.now()-state(row).claim!.at>45_000) {
-        await alert(row,state(row).claim!.key,"Dot still has a delivery awaiting reconciliation.");
+      const row=legacy(stored), claim=state(row).claim;
+      if (claim && Date.now()-claim.at>45_000) {
+        await alert(row,claim.key,"Dot still has a delivery awaiting reconciliation.");
       } else if (due(row,Date.now())) await core(row.contact_id);
-    } catch { console.error("dot_v3_sweep_failed"); }
+    } catch {
+      console.error("dot_v3_sweep_failed");
+      await recoverCrash(stored.contact_id,state(stored).pending[0]??"sweep:"+stored.revision,"conversation sweep");
+    }
   }
 }
 
@@ -46,7 +54,10 @@ export async function route(request:Request) {
       return Response.json({ready,event},{status:ready?200:503});
     }
     if (input?.mode!=="sweep") return new Response(null,{status:400});
-    await sweep();
+    try { await sweep(); } catch {
+      await reportFailure("sweep","candidates:"+Math.floor(Date.now()/3_600_000),"Dot could not read the sweep queue. The next scheduled run will retry.");
+      return Response.json({accepted:false},{status:503});
+    }
     return Response.json({accepted:true});
   }
   if (input?.event && input.event!=="inbound") return empty();
@@ -57,7 +68,7 @@ export async function route(request:Request) {
   const fingerprint=await stableHash(id+"\0"+message);
   const providerKey=typeof input.event_id==="string"&&input.event_id.length<=160&&input.event_id;
   const key=providerKey || await stableHash(fingerprint+"\0"+(input.inbound_at ? new Date(at).toISOString() : Math.floor(at/30_000)));
-  for (let attempt=0;attempt<3;attempt++) {
+  try { for (let attempt=0;attempt<3;attempt++) {
     const row=await ensure(id);
     if (row.handoff || row.history.some(t=>t.key===key || (!providerKey&&!input.inbound_at&&
       (t as typeof t & {fingerprint?:string}).fingerprint===fingerprint && Math.abs(at-(t.at??0))<30_000))) return empty();
@@ -70,12 +81,20 @@ export async function route(request:Request) {
     if (!stop(message)) {
       const job=new Promise(resolve=>setTimeout(resolve,850)).then(async()=>{
         if (state(await get(id)).pending.at(-1)===key) await core(id);
-      }).catch(()=>console.error("dot_v3_inbound_failed"));
+      }).catch(async()=>{
+        console.error("dot_v3_inbound_failed");
+        await recoverCrash(id,key,"inbound processing");
+      });
       const runtime=(globalThis as typeof globalThis & {EdgeRuntime?: {waitUntil(p:Promise<unknown>):void}}).EdgeRuntime;
       if (runtime) runtime.waitUntil(job); else await job;
     }
     return empty();
   }
+  } catch {
+    await recoverCrash(id,key,"inbound storage");
+    return new Response(null,{status:503});
+  }
+  await reportFailure(id,key+":storage","Dot could not save the inbound message after retrying.");
   return new Response(null,{status:503});
 }
 Deno.serve(route);
