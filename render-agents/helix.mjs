@@ -22,6 +22,15 @@ const taskNames = new Map([
 const endpoint = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/specialist-runner";
 const enabledAgents = new Set((process.env.HELIX_ENABLED_AGENTS ?? "").split(",").map((id) => id.trim()).filter(Boolean));
 const workflow = process.env.HELIX_WORKFLOW_SLUG;
+const agentWorkflows = new Map();
+for (const entry of (process.env.HELIX_AGENT_WORKFLOWS ?? "").split(",").map(value => value.trim()).filter(Boolean)) {
+  const [agent, slug, ...extra] = entry.split("=");
+  if (!taskNames.has(agent) || typeof slug !== "string" ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || extra.length || agentWorkflows.has(agent)) {
+    throw new Error("Helix has an invalid agent workflow assignment.");
+  }
+  agentWorkflows.set(agent, slug);
+}
 const credentials = [
   process.env.RENDER_API_KEY,
   process.env.WORKER_LAUNCHER_GATEWAY_JWT,
@@ -88,7 +97,7 @@ async function startAgent(job, now) {
   let blockedReason = "Render did not confirm that the assigned job started.";
   try {
     const start = await render.workflows.startTask(
-      workflow + "/" + taskNames.get(id),
+      (agentWorkflows.get(id) ?? workflow) + "/" + taskNames.get(id),
       [job.ticket_id],
       { idempotencyKey: job.dispatch_key },
     );

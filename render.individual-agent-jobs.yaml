@@ -1,0 +1,237 @@
+# Apply as a separate Blueprint so the shared workflow remains available.
+services:
+  - type: workflow
+    name: atlas
+    runtime: node
+    region: virginia
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node standalone-job.mjs atlas
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
+      - key: GITHUB_TOKEN
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: GITHUB_TOKEN
+  - type: workflow
+    name: mr-auditor
+    runtime: node
+    region: virginia
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node standalone-job.mjs mr-auditor
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
+  - type: workflow
+    name: forge
+    runtime: node
+    region: virginia
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node standalone-job.mjs forge
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
+  - type: workflow
+    name: quill
+    runtime: node
+    region: virginia
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node standalone-job.mjs quill
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
+  - type: workflow
+    name: aria
+    runtime: node
+    region: virginia
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node standalone-job.mjs aria
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
+  - type: workflow
+    name: sterling
+    runtime: node
+    region: virginia
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node standalone-job.mjs sterling
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
+  - type: workflow
+    name: maverick
+    runtime: node
+    region: virginia
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node standalone-job.mjs maverick
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
+  - type: workflow
+    name: echo
+    runtime: node
+    region: virginia
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node standalone-job.mjs echo
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
+  - type: workflow
+    name: reel
+    runtime: node
+    region: virginia
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node standalone-job.mjs reel
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
+  - type: workflow
+    name: barry-school
+    runtime: node
+    region: virginia
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node standalone-job.mjs barry-school
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
