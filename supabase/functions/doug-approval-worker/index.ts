@@ -24,37 +24,45 @@ async function rpc(name:string,args:Record<string,unknown>={}) {
 
 type Notice = {
   id:string; lease_id:string; code:string; worker:string; task_key:string; summary:string; event_key:string;
-  kind:"initial"; tap_token:string;
+  kind:"initial"|"completion"; tap_token:string; job_outcome?:"completed"|"failed"|"blocked";
 };
 
+const tapOrigin = "https://www.dpahelpcenter.com";
 const terminalStatuses = new Set(["sent","failed","uncertain","suppressed"]);
 
 async function dispatchNotice(alertsKey:string) {
   if(!alertsKey)return reply({error:"Business Alerts is not configured"},503);
+  const readiness=await fetch(url+"/functions/v1/doug-business-alerts",{
+    method:"POST",headers:{"Content-Type":"application/json","x-business-alerts-key":alertsKey},
+    body:'{"action":"approval_dispatch_check"}',signal:AbortSignal.timeout(3500),
+  }).catch(()=>null);
+  if(!readiness?.ok)return reply({error:"Approval text deployment is not ready"},503);
   const notice:Notice|null=await rpc("doug_approval_notice_claim");
   if(!notice)return reply({claimed:false});
-  const current=await rpc("doug_approval_worker_status",{p_worker:notice.worker,p_task_key:notice.task_key});
-  if(current?.decision!=="PENDING"){
+  const initial=notice.kind==="initial";
+  const current=initial?await rpc("doug_approval_worker_status",{p_worker:notice.worker,p_task_key:notice.task_key}):null;
+  if(initial&&current?.decision!=="PENDING"){
     await rpc("doug_approval_notice_finish",{p_id:notice.id,p_kind:notice.kind,p_lease:notice.lease_id,p_outcome:"suppressed"});
     return reply({claimed:true,outcome:"suppressed"});
   }
-  if(!/^[A-Za-z0-9_-]{22}$/.test(notice.tap_token))return reply({error:"Approval link unavailable"},503);
+  if(initial&&!/^[A-Za-z0-9_-]{22}$/.test(notice.tap_token))return reply({error:"Approval link unavailable"},503);
   const response=await fetch(url+"/functions/v1/doug-business-alerts",{
     method:"POST",
     headers:{"Content-Type":"application/json","x-business-alerts-key":alertsKey},
     body:JSON.stringify({
-      kind:"approval_needed",
-      urgency:"critical",
+      kind:initial?"approval_needed":notice.job_outcome,
+      urgency:initial?"critical":undefined,
       event_key:notice.event_key,
       source:"Doug Approvals",
       summary:notice.summary,
-      next_step:"Review this approval in Lifestyle 6.",
-      approval_link:"https://lifestylesix.com/a/"+notice.tap_token,
+      next_step:initial?"Review this approval in Lifestyle 6.":"See the job in Business Alerts.",
+      approval_link:initial?tapOrigin+"/a/#"+notice.tap_token:undefined,
     }),
-    signal:AbortSignal.timeout(9000),
+    signal:AbortSignal.timeout(21000),
   }).catch(()=>null);
   const result=response?.ok?await response.json().catch(()=>null):null;
-  const outcome=result?.sms_status==="blocked"?"suppressed":result?.sms_status;
+  const outcome=["blocked","logged"].includes(result?.sms_status)?"suppressed":
+    result?.log==="duplicate"&&result.sms_status==="sending"?"uncertain":result?.sms_status;
   if(!terminalStatuses.has(outcome)){
     // A timed-out transport can be recovered by retrying the same #317 event key after its lease.
     return reply({claimed:true,pending:true},202);
@@ -141,7 +149,9 @@ Deno.serve(async(request)=>{
         (decide&&!["YES","NO"].includes(input.decision)))return reply({approval:null},404);
       const args=decide?{p_token:input.token,p_decision:input.decision}:{p_token:input.token};
       const approval=await rpc(decide?"doug_approval_tap_decide":"doug_approval_tap_view",args);
-      return reply({approval},approval?200:404);
+      return Response.json({approval},{status:approval?200:404,headers:{
+        "Cache-Control":"no-store","Access-Control-Allow-Origin":tapOrigin,"Vary":"Origin",
+      }});
     }
     const supplied=request.headers.get("x-worker-secret")??"";
     if(input.action==="dispatch_notices"){

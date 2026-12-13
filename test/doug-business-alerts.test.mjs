@@ -30,6 +30,11 @@ function fixture({ enabled = true } = {}) {
       if (providerOutage) return Response.json({}, { status: 503 });
       return Response.json({ sid: "SM" + "c".repeat(32), to: owner, from: business, status: "queued" });
     }
+    if (path.pathname.endsWith("rpc/doug_approval_alert_allowed")) {
+      const { p_event, p_token } = JSON.parse(options.body);
+      return Response.json((p_event === decision.event_key && p_token === approvalToken)
+        || (p_event === done.event_key && p_token === null));
+    }
     if (path.pathname.endsWith("rpc/prephub_doug_alert_sms_enabled")) return Response.json(false);
     if (path.pathname.endsWith("rpc/prephub_audit_owner_sms_allowed")) return Response.json(true);
     if (path.pathname.endsWith("rpc/prephub_doug_daily_status")) {
@@ -63,8 +68,12 @@ function fixture({ enabled = true } = {}) {
   };
 }
 
-const decision = { event_key: "approval:request:1", kind: "approval_needed", urgency: "critical", source: "Worker",
-  summary: "Decision needed", next_step: "Reply YES A123 or NO A123." };
+const approvalId = "92626e22-c97d-4aae-90dc-19fd32fc7f26";
+const approvalToken = "a".repeat(22);
+const decision = { event_key: `doug-approval:${approvalId}:initial`, kind: "approval_needed", urgency: "critical",
+  source: "Doug Approvals", summary: "Decision needed", next_step: "Review this approval in Lifestyle 6.",
+  approval_link: "https://www.dpahelpcenter.com/a/#" + approvalToken };
+const done = { ...decision, event_key: `doug-approval:${approvalId}:completion`, kind: "completed", approval_link: undefined };
 
 test("routine events reach the feed without an owner SMS", async () => {
   const app = fixture();
@@ -85,8 +94,7 @@ test("critical decisions deduplicate provider submission and daily digests stay 
   assert.equal(app.outgoing.length, 1);
   assert.equal(app.outgoing[0].get("To"), owner);
   assert.equal(app.outgoing[0].get("From"), business);
-  assert.match(app.outgoing[0].get("Body"), /YES A123 or NO A123/);
-  assert.match(app.outgoing[0].get("Body"), /\nEvent: approval:request:1\n/);
+  assert.equal(app.outgoing[0].get("Body"), "Decision needed " + decision.approval_link);
 });
 
 test("the release flag blocks provider submissions and uncertain results are not retried", async () => {
@@ -99,4 +107,14 @@ test("the release flag blocks provider submissions and uncertain results are not
   assert.equal((await on.post(decision)).sms_status, "uncertain");
   assert.equal((await on.post(decision)).sms_status, "uncertain");
   assert.equal(on.outgoing.length, 1);
+});
+
+test("only the verified completion sends a final SMS, once", async () => {
+  const app = fixture();
+  assert.equal((await app.post({ ...done, event_key: "doug-approval:" + approvalId + ":status", kind: "blocked" })).sms_status, "logged");
+  assert.equal((await app.post({ ...decision, approval_link: "https://www.dpahelpcenter.com/a/#" + "b".repeat(22) })).sms_status, "logged");
+  assert.equal((await app.post(done)).sms_status, "sent");
+  assert.equal((await app.post(done)).log, "duplicate");
+  assert.equal(app.outgoing.length, 1);
+  assert.equal(app.outgoing[0].get("Body"), "Done. Decision needed");
 });

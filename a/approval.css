@@ -1,0 +1,11 @@
+:root { color: #000d24; background: #f3f5f8; font: 18px/1.5 system-ui, sans-serif; }
+body { margin: 0; padding: clamp(1rem, 5vw, 3rem); }
+main { max-width: 28rem; margin: 4vh auto; padding: clamp(1rem, 5vw, 2rem); background: #fff; border: 1px solid #dce1e9; border-radius: 1rem; }
+h1 { margin: 0 0 .65em; font: bold 1.75rem Georgia, serif; }
+p:empty { display: none; }
+#choices { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin: 1.5rem 0 0; }
+#choices[hidden] { display: none; }
+button { min-height: 3.4rem; border: 2px solid #000d24; border-radius: .5rem; color: #fff; background: #000d24; font: bold 1rem system-ui, sans-serif; cursor: pointer; }
+button[data-decision="NO"] { color: #000d24; background: #fff; }
+button:focus-visible { outline: 3px solid #f10b1c; outline-offset: 3px; }
+button:disabled { opacity: .55; cursor: wait; }
