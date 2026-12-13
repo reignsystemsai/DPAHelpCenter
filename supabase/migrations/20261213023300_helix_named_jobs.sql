@@ -383,37 +383,34 @@ grant execute on function public.doug_specialist_runner(text,text,jsonb) to serv
 
 notify pgrst, 'reload schema';
 
+-- Extend both the Sites status snapshot and the Render preview feed without
+-- replacing the directed conversation intake, acknowledgements, or delivery receipts.
+create function private.doug_agent_add_run_metrics(p_agent jsonb)
+returns jsonb language sql stable set search_path = ''
+as $$
+  select p_agent || private.doug_agent_run_metrics(p_agent->>'id') ||
+    jsonb_build_object('openai_budget', case when p_agent->>'id'='helix' then (
+      select jsonb_build_object('metered_month_usd',coalesce(sum(openai_usd),0),
+        'cap_usd',50,'warning',coalesce(sum(openai_usd),0)>=40,
+        'unmetered_runs',count(*) filter (where openai_usd is null))
+      from private.doug_agent_run_events
+      where finished_at >= date_trunc('month',now(),'America/New_York')
+    ) end);
+$$;
+revoke all on function private.doug_agent_add_run_metrics(jsonb) from public, anon, authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION private.lifestyle_agents_publish()
  RETURNS bigint
- LANGUAGE sql
+ LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
-  with roster as (
-    select a, ordinality, sheet.registered_at is not null as specialist
-    from jsonb_array_elements(private.lifestyle_agents_skill_roster()) with ordinality as data(a, ordinality)
-    left join private.doug_agent_skill_sheets sheet on sheet.agent_id = a->>'id'
-  ), budget as (
-    select coalesce(sum(openai_usd),0) as month_usd,
-      count(*) filter (where openai_usd is null) as unmetered_runs
-    from private.doug_agent_run_events
-    where finished_at >= date_trunc('month',now(),'America/New_York')
-  ), reports as (
-    select jsonb_agg(a || private.doug_agent_run_metrics(a->>'id') || jsonb_build_object(
+declare request_id bigint;
+begin
+  perform private.doug_ingest_agent_instructions();
+  with reports as (
+    select jsonb_agg(private.doug_agent_add_run_metrics(a) || jsonb_build_object(
       'last_moved_at', coalesce(a->>'reported_at', a->>'started_at'),
-      'openai_budget', case when a->>'id'='helix' then (
-        select jsonb_build_object('metered_month_usd',month_usd,'cap_usd',50,
-          'warning',month_usd>=40,'unmetered_runs',unmetered_runs) from budget
-      ) end,
-      'status', case when specialist and a->>'last_report' = 'I have this assignment and need a connected worker to start.'
-                     then 'idle' else a->>'status' end,
-      'last_report', case when specialist and a->>'last_report' = 'I have this assignment and need a connected worker to start.'
-                          then 'I have your request and am waiting for the next Render run.'
-                          else a->>'last_report' end,
-      'status_line', case
-        when specialist and a->>'last_report' = 'I have this assignment and need a connected worker to start.'
-          then 'I have your request and am waiting for the next Render run.'
-        when specialist and a->>'last_report' is not null then a->>'last_report'
-        else case a->>'status'
+      'status_line', case a->>'status'
         when 'waiting_on_doug' then 'I’m waiting on Doug before I can continue.'
         when 'working' then 'I’m working on this now.'
         when 'blocked' then case when (a->>'active')::boolean then 'I’m blocked on this assignment.' else 'I don’t have an active assignment or a current status report.' end
@@ -422,19 +419,58 @@ AS $function$
           when (a->>'active')::boolean then 'I have an assignment and am waiting for a worker to start.'
           else 'I’m available for an assignment.'
         end
-      end end,
+      end,
       'audits_today', case when a->>'id' = 'mr-auditor' then (
         select count(*) from private.doug_agent_completion_audits
         where completed_at >= date_trunc('day', now(), 'America/New_York')
       ) end
     ) order by ordinality) as agents
-    from roster
+    from jsonb_array_elements(private.doug_agent_dashboard_rows()) with ordinality as data(a, ordinality)
   )
   select net.http_post(
     url := 'https://lifestylesix.com/api/internal/agents-status',
     headers := jsonb_build_object('Authorization','Bearer ' || key.decrypted_secret,'Content-Type','application/json'),
-    body := jsonb_build_object('agents', reports.agents, 'source_time', floor(extract(epoch from clock_timestamp())*1000)::bigint),
+    body := jsonb_build_object('agents', reports.agents, 'source_time', floor(extract(epoch from clock_timestamp())*1000)::bigint,
+      'agent_ack', coalesce((select jsonb_agg(message_id) from (select message_id from private.doug_agent_dialogue order by sent_at desc limit 500) accepted),'[]'::jsonb)),
     timeout_milliseconds := 15000
   )
+  into request_id
   from vault.decrypted_secrets key cross join reports where key.name='lifestyle_agents_status_push';
+  if request_id is not null then
+    insert into private.doug_agent_site_deliveries (slot,request_id)
+    values ((request_id % 60)::smallint,request_id)
+    on conflict (slot) do update set request_id = excluded.request_id,requested_at=now(),processed=false;
+  end if;
+  if exists (select 1 from private.doug_agent_dialogue where reply is null and (reply_lease_until is null or reply_lease_until < now())) then
+    perform net.http_post(url := 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/lifestyle-agent-dialogue',
+      headers := jsonb_build_object('x-agents-publisher',decrypted_secret,'Content-Type','application/json'),
+      body := '{}'::jsonb, timeout_milliseconds := 55000)
+    from vault.decrypted_secrets where name = 'lifestyle_agents_status_push';
+  end if;
+  return request_id;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.doug_agents_dashboard(p_key text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if p_key is null or p_key !~ '^[A-Za-z0-9_-]{43}$' or not exists (
+    select 1 from vault.decrypted_secrets
+    where name = 'helix_lifestyle_bridge_key'
+      and sha256(convert_to(decrypted_secret,'UTF8')) = sha256(convert_to(p_key,'UTF8'))
+  ) then
+    return null;
+  end if;
+
+  return (
+    select jsonb_build_object('agents', coalesce(
+      jsonb_agg(private.doug_agent_add_run_metrics(a) order by ordinality), '[]'::jsonb))
+    from jsonb_array_elements(private.doug_agent_dashboard_rows())
+      with ordinality as data(a, ordinality)
+  );
+end;
 $function$;
