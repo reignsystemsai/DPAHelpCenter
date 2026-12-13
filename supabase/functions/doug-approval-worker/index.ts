@@ -24,7 +24,7 @@ async function rpc(name:string,args:Record<string,unknown>={}) {
 
 type Notice = {
   id:string; lease_id:string; code:string; worker:string; task_key:string; summary:string; event_key:string;
-  kind:"initial"|"reminder";
+  kind:"initial"; tap_token:string;
 };
 
 const terminalStatuses = new Set(["sent","failed","uncertain","suppressed"]);
@@ -38,6 +38,7 @@ async function dispatchNotice(alertsKey:string) {
     await rpc("doug_approval_notice_finish",{p_id:notice.id,p_kind:notice.kind,p_lease:notice.lease_id,p_outcome:"suppressed"});
     return reply({claimed:true,outcome:"suppressed"});
   }
+  if(!/^[A-Za-z0-9_-]{22}$/.test(notice.tap_token))return reply({error:"Approval link unavailable"},503);
   const response=await fetch(url+"/functions/v1/doug-business-alerts",{
     method:"POST",
     headers:{"Content-Type":"application/json","x-business-alerts-key":alertsKey},
@@ -45,9 +46,10 @@ async function dispatchNotice(alertsKey:string) {
       kind:"approval_needed",
       urgency:"critical",
       event_key:notice.event_key,
-      source:notice.kind==="initial"?"Doug Approvals":"Doug Approvals reminder",
+      source:"Doug Approvals",
       summary:notice.summary,
-      next_step:"Reply YES "+notice.code+" or NO "+notice.code+".",
+      next_step:"Review this approval in Lifestyle 6.",
+      approval_link:"https://lifestylesix.com/a/"+notice.tap_token,
     }),
     signal:AbortSignal.timeout(9000),
   }).catch(()=>null);
@@ -68,6 +70,14 @@ Deno.serve(async(request)=>{
     const body=await request.text();
     if(body.length>4096)return reply({error:"Payload too large"},413);
     const input=JSON.parse(body);
+    if(input?.action==="tap_view"||input?.action==="tap_decide"){
+      const decide=input.action==="tap_decide";
+      if(typeof input.token!=="string"||!/^[A-Za-z0-9_-]{22}$/.test(input.token)||
+        (decide&&!["YES","NO"].includes(input.decision)))return reply({approval:null},404);
+      const args=decide?{p_token:input.token,p_decision:input.decision}:{p_token:input.token};
+      const approval=await rpc(decide?"doug_approval_tap_decide":"doug_approval_tap_view",args);
+      return reply({approval},approval?200:404);
+    }
     const supplied=request.headers.get("x-worker-secret")??"";
     if(input.action==="dispatch_notices"){
       const key=env("DOUG_APPROVAL_NOTICE_WORKER_SECRET");
