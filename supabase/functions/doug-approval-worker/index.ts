@@ -1,3 +1,4 @@
+import {RcsSetupError,readApprovalRcsMessage,setupApprovalRcs} from "./twilio-rcs-setup.mjs";
 import {createClient} from "npm:@supabase/supabase-js@2.112.3";
 
 const url = Deno.env.get("SUPABASE_URL") ?? "";
@@ -154,6 +155,31 @@ Deno.serve(async(request)=>{
       }});
     }
     const supplied=request.headers.get("x-worker-secret")??"";
+    if(input.action==="setup_rcs"||input.action==="verify_rcs_test"){
+      const setupKey=request.headers.get("x-rcs-setup-key")??"";
+      if(!/^[a-f0-9]{64}$/.test(setupKey)||
+        !await rpc("doug_approval_rcs_setup_allowed",{p_key_hash:await sha256(setupKey)}))
+        return reply({error:"Unauthorized"},401);
+      const configuration=await rpc("prephub_sms_config");
+      const account=configuration?.account?.trim()||env("TWILIO_ACCOUNT_SID");
+      const token=env("TWILIO_AUTH_TOKEN");
+      if(!/^AC[0-9a-f]{32}$/i.test(account)||!token)return reply({error:"Twilio credentials unavailable"},503);
+      try {
+        if(input.action==="verify_rcs_test"){
+          const {data,error}=await db.from("doug_business_alerts").select("sms_provider_id").eq("event_key",
+            "doug-approval:"+input.approval_id+":initial").eq("source","Doug Approvals").maybeSingle();
+          if(error||!/^SM[0-9a-f]{32}$/i.test(data?.sms_provider_id??""))
+            return reply({error:"Approval provider receipt unavailable"},404);
+          return reply(await readApprovalRcsMessage({account,token,messageSid:data.sms_provider_id}));
+        }
+        if(!/^XE[0-9a-f]{32}$/i.test(input.sender_sid??""))return reply({error:"Invalid RCS sender SID"},400);
+        return reply(await setupApprovalRcs({account,token,senderSid:input.sender_sid,
+          webhook:url+"/functions/v1/prephub-sms?action=approval-rcs"}));
+      }catch(error){
+        if(error instanceof RcsSetupError)return reply({stage:error.stage,provider_status:error.status,provider_code:error.code},502);
+        return reply({error:"Twilio RCS setup failed"},502);
+      }
+    }
     if(input.action==="dispatch_notices"){
       const key=env("DOUG_APPROVAL_NOTICE_WORKER_SECRET");
       if(supplied.length<32||supplied.length>128)return reply({error:"Unauthorized"},401);
