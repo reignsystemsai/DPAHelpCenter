@@ -34,7 +34,7 @@ Deno.serve(async (request) => {
         return claim ? json(claim) : json({ error: "Unauthorized" }, 401);
       }
       if (action === "github") {
-        if (!["prepared", "resume", "waiting", "merged", "checked"].includes(step) || !Number.isSafeInteger(agentRunId) ||
+        if (!["prepared", "prepared_lifestyle", "resume", "waiting", "merged", "checked"].includes(step) || !Number.isSafeInteger(agentRunId) ||
             ![id, lease].every((value) => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value)) ||
             (step !== "resume" && (!Number.isSafeInteger(pr) || pr < 1 ||
               ![head_sha, base_sha].every((value) => typeof value === "string" && /^[0-9a-f]{40}$/.test(value)))) ||
