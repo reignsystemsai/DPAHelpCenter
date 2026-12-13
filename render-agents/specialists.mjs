@@ -143,9 +143,18 @@ export async function runSpecialist(context, agentId, ticketId) {
   }
 
   // Cody is the coder: CODE jobs become a real branch + pull request (never merged by Cody).
-  const result = isAuditor ? await audit(apiKey, claim)
-    : agentId === "cody" && isCodeJob(claim.request) ? await runCodeJob(apiKey, claim)
-    : await produce(apiKey, claim);
+  // Cody can also reset Doug's registered Dot test account (Cajamoda) on his own; the old thread is backed up first.
+  const wantsReset = agentId === "cody" && /\b(reset|clear|wipe|start fresh)\b/i.test(claim.request) && /\b(cajamoda|test (account|thread|conversation))\b/i.test(claim.request);
+  let result;
+  if (isAuditor) result = await audit(apiKey, claim);
+  else if (agentId === "cody" && isCodeJob(claim.request)) result = await runCodeJob(apiKey, claim);
+  else if (wantsReset) {
+    const reset = await specialist({ action: "cody_reset_test", account: "cajamoda" }).catch((error) => ({ ok: false, error: error.message }));
+    result = reset.ok
+      ? { status: "completed", summary: "I reset the Cajamoda test thread (backed up first): it's now empty at stage " + reset.stage + ", ready for Doug to test Dot.",
+          artifact: "Cajamoda test thread reset by Cody's worker.\nEvidence: " + JSON.stringify(reset) + "\nThe previous conversation was saved to private.dot_test_thread_backups before the reset." }
+      : { status: "blocked", summary: "I tried to reset the Cajamoda test thread but it failed: " + String(reset.error || "unknown error").slice(0, 200), artifact: "" };
+  } else result = await produce(apiKey, claim);
   const receipt = await specialist({
     action: isAuditor ? "audit_finish" : "finish",
     ticket_id: claim.ticket_id,
