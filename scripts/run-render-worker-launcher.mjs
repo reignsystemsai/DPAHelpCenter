@@ -1,3 +1,4 @@
+import { runSpecialists } from "./render-specialist-runner.mjs";
 import { checkGitHubBuilder, mergeGitHubBuild, prepareGitHubBuild } from "./helix-github-builder.mjs";
 
 const key = process.env.WORKER_LAUNCHER_RENDER_KEY ?? "";
@@ -80,24 +81,32 @@ async function work(claim, choice) {
   return await launcher({ action: "work", operation: choice.operation, detail: choice.reason.slice(0, 400), ...lease });
 }
 
-const claim = await launcher({ action: "claim" });
-if (claim.status === "idle" || claim.status === "busy" || claim.status === "off") {
-  console.log(JSON.stringify({ status: claim.status, run_id: claim.run_id }));
-} else {
-  if (claim.status !== "claimed" || typeof claim.request !== "string" || typeof claim.lease !== "string")
-    throw new Error("Unverified ticket claim");
-  let choice;
-  try {
-    choice = claim.resumed
-      ? { operation: claim.operation, reason: "Continuing the approved operation." }
-      : claim.request.trim() === "Verify Helix GitHub branch and draft PR access"
-        ? { operation: "github_check" }
-        : await plan(claim.request);
-  } catch {
-    choice = { operation: "blocked", reason: "OpenAI could not select an available operation. No action was taken." };
+async function runAtlas() {
+  const claim = await launcher({ action: "claim" });
+  if (claim.status === "idle" || claim.status === "busy" || claim.status === "off") {
+    console.log(JSON.stringify({ status: claim.status, run_id: claim.run_id }));
+  } else {
+    if (claim.status !== "claimed" || typeof claim.request !== "string" || typeof claim.lease !== "string")
+      throw new Error("Unverified ticket claim");
+    let choice;
+    try {
+      choice = claim.resumed
+        ? { operation: claim.operation, reason: "Continuing the approved operation." }
+        : claim.request.trim() === "Verify Helix GitHub branch and draft PR access"
+          ? { operation: "github_check" }
+          : await plan(claim.request);
+    } catch {
+      choice = { operation: "blocked", reason: "OpenAI could not select an available operation. No action was taken." };
+    }
+    const result = await work(claim, choice);
+    if (!["completed", "blocked", "awaiting_approval"].includes(result.status) ||
+        result.run_id !== claim.run_id || result.ticket_id !== claim.id) throw new Error("Unverified ticket result");
+    console.log(JSON.stringify({ run_id: result.run_id, ticket_id: result.ticket_id, status: result.status }));
   }
-  const result = await work(claim, choice);
-  if (!["completed", "blocked", "awaiting_approval"].includes(result.status) ||
-      result.run_id !== claim.run_id || result.ticket_id !== claim.id) throw new Error("Unverified ticket result");
-  console.log(JSON.stringify({ run_id: result.run_id, ticket_id: result.ticket_id, status: result.status }));
+}
+
+try {
+  await runAtlas();
+} finally {
+  await runSpecialists({ key, jwt, openai });
 }
