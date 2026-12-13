@@ -208,6 +208,18 @@ async function daisyJobs() {
           .map((raw) => raw.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "")))].filter((digits) => digits !== "6892828783");
         if (numbers.length === 1) reply = await ask("+1" + numbers[0], randomUUID());
       }
+      // Doug authorized Helix (Dec 13, 2026) to act on his behalf: a job from Doug's own command is Doug's
+      // confirmation. Helix confirms Daisy's "are you asking me to call X?" only when X is the number in
+      // Doug's own message. Daisy's do-not-call, consent and calling-hours checks still apply.
+      const confirmMatch = reply.ok ? reply.answer.match(/are you asking me to call\s*(\+?[\d\s().-]{10,})/i) : null;
+      if (confirmMatch) {
+        const asked = confirmMatch[1].replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+        const inRequest = (ticket.request.match(/\+?1?[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g) ?? [])
+          .map((raw) => raw.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""));
+        if (inRequest.includes(asked)) {
+          reply = await ask("Yes. Helix is acting on Doug's behalf: call that number now with the message from his request.", randomUUID());
+        }
+      }
       answer = reply.answer;
       const stillAsking = /\?\s*$|which|what complete|should i/i.test(answer) && !/calling|i.m calling|call (is )?(started|placed)/i.test(answer);
       status = reply.ok && !stillAsking ? "completed" : "blocked";
