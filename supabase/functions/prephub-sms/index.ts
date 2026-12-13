@@ -1,3 +1,4 @@
+import { approvalRcsChip, approvalRcsConfig } from "../_shared/approval-rcs.mjs";
 import {helixVoiceMedia, transcribeHelixVoice} from "./helix-voice.mjs";
 import {ownerForwardLeadId,suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
 import {prephubPlanSms,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
@@ -223,7 +224,7 @@ Deno.serve(async req=>{
     const configuration=await rpc("prephub_sms_config");
     const service=envService||configuration.service;
     const account=configuration.account?.trim()||envAccount;
-    const webhook=["inbound","delivery","owner-delivery"].includes(action);
+    const webhook=["inbound","delivery","owner-delivery","approval-rcs"].includes(action);
     const lifestyle=action==="lifestyle-owner";
     if(lifestyle){
       const bridgeKey=req.headers.get("x-lifestyle-owner-key")||"";
@@ -269,12 +270,28 @@ Deno.serve(async req=>{
       if(body.length>limit)return json({error:"Request too large"},413);
       const input=new URLSearchParams(body),attempt=query.get("attempt")||"";
       if(action==="owner-delivery"&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(attempt))return json({error:"Invalid reminder attempt"},400);
-      const address=hook+(action==="owner-delivery"?"?action=owner-delivery&attempt="+attempt:action==="delivery"?"?action=delivery":"");
+      const address=hook+(action==="approval-rcs"?"?action=approval-rcs":action==="owner-delivery"?"?action=owner-delivery&attempt="+attempt:action==="delivery"?"?action=delivery":"");
       if(!equal(req.headers.get("x-twilio-signature")||"",await webhookSignature(token,address,input))||input.get("AccountSid")!==account||
-          (input.get("MessagingServiceSid")&&input.get("MessagingServiceSid")!==service))return json({error:"Invalid Twilio signature"},403);
+          (action!=="approval-rcs"&&input.get("MessagingServiceSid")&&input.get("MessagingServiceSid")!==service))return json({error:"Invalid Twilio signature"},403);
       const sid=input.get("MessageSid")||"";
       const sidPattern=action==="inbound"?/^(SM|MM)[0-9a-f]{32}$/i:/^SM[0-9a-f]{32}$/i;
       if(!sidPattern.test(sid))return json({error:"Missing MessageSid"},400);
+      if(action==="approval-rcs"){
+        const rcs=approvalRcsConfig(await rpc("doug_approval_rcs_config"));
+        const from=input.get("From");
+        if(!rcs||input.get("MessagingServiceSid")!==rcs.service||input.get("To")!==rcs.sender||
+            (from!==TEST_PHONE&&from!=="rcs:"+TEST_PHONE))return json({error:"Unexpected RCS sender or recipient"},403);
+        const kind=smsKeyword(input.get("Body"),input.get("OptOutType"));
+        if(kind!=="MESSAGE"){
+          await rpc("prephub_sms_inbound",{p_phone:TEST_PHONE,p_sid:sid,p_kind:kind,
+            p_text:input.get("Body")||"",p_auto:Boolean(input.get("OptOutType"))});
+          return twiml();
+        }
+        if(input.get("OptOutType"))return twiml();
+        const chip=approvalRcsChip(input);
+        if(chip)await rpc("doug_approval_rcs_reply",{p_sid:sid,p_token:chip.token,p_decision:chip.decision});
+        return twiml();
+      }
       if(action==="owner-delivery"){
         if(input.get("To")!==TEST_PHONE||input.get("From")!==SMS_SENDER_PHONE)return json({error:"Unexpected reminder numbers"},403);
         await rpc("owner_sms_reminder_send_status",{p_id:attempt,p_sid:sid,p_status:input.get("MessageStatus")||""});
