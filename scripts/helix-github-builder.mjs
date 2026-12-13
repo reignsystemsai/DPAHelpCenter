@@ -133,6 +133,33 @@ function verifyPull(pr, branch, expectedHead) {
   return pr;
 }
 
+async function releaseCheck(token, branch, head) {
+  const query = new URLSearchParams({ event: "pull_request", head_sha: head, per_page: "20" });
+  const actions = await github(token, "/actions/workflows/supabase-production.yml/runs?" + query);
+  const run = actions.workflow_runs?.find((candidate) => candidate.head_sha === head &&
+    candidate.event === "pull_request" && candidate.head_branch === branch);
+  return run?.status === "completed" ? (run.conclusion === "success" ? "passed" : "failed") : "pending";
+}
+
+async function verifyBuildForApproval(token, pr, branch, head, base) {
+  // Leave ample time to record the outcome within the ten-minute queue lease.
+  const deadline = Date.now() + 4 * 60_000;
+  while (Date.now() < deadline) {
+    const status = await releaseCheck(token, branch, head);
+    if (status === "failed") throw new Error("PR #" + pr + " failed its release checks.");
+    if (status === "passed") {
+      const current = verifyPull(await github(token, "/pulls/" + pr), branch, head);
+      if (current.state !== "open" || current.draft || current.base.sha !== base)
+        throw new Error("PR #" + pr + " changed before its approval could be requested.");
+      if (current.mergeable_state === "clean" && current.mergeable === true) return;
+      if (!(current.mergeable === null || current.mergeable_state === "unknown"))
+        throw new Error("PR #" + pr + " needs a GitHub review or merge conflict resolution before owner approval.");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 8_000));
+  }
+  throw new Error("PR #" + pr + " did not finish verifying its release checks within four minutes.");
+}
+
 export async function prepareGitHubBuild(token, openai, claim) {
   requireToken(token);
   const branch = branchName(claim.id);
@@ -154,6 +181,7 @@ export async function prepareGitHubBuild(token, openai, claim) {
       ".\n\nReview the diff before approving in #319. Helix merges only this exact commit after approval and GitHub checks.",
   }), branch, commitSha);
   if (pr.base.sha !== base || pr.state !== "open") throw new Error("The release changed while the pull request opened.");
+  await verifyBuildForApproval(token, pr.number, branch, commitSha, base);
   return { pr: pr.number, head_sha: commitSha, base_sha: base };
 }
 
@@ -169,12 +197,9 @@ export async function mergeGitHubBuild(token, id, build) {
   if (pr.state !== "open" || pr.draft || pr.base.sha !== base)
     throw new Error("The approved PR changed or its release base moved. A new review is required.");
 
-  const query = new URLSearchParams({ event: "pull_request", head_sha: head, per_page: "20" });
-  const actions = await github(token, "/actions/workflows/supabase-production.yml/runs?" + query);
-  const run = actions.workflow_runs?.find((candidate) => candidate.head_sha === head &&
-    candidate.event === "pull_request" && candidate.head_branch === branch);
-  if (!run || run.status !== "completed") return { merged: false };
-  if (run.conclusion !== "success") throw new Error("The approved GitHub commit did not pass its release checks.");
+  const check = await releaseCheck(token, branch, head);
+  if (check === "pending") return { merged: false };
+  if (check === "failed") throw new Error("The approved GitHub commit did not pass its release checks.");
   if (pr.mergeable !== true || pr.mergeable_state !== "clean") {
     if (pr.mergeable === null || pr.mergeable_state === "unknown") return { merged: false };
     throw new Error("GitHub requires PR review or a merge conflict to be resolved.");
