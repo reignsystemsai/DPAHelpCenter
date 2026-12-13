@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { runSpecialist } from "./specialists.mjs";
 
 const endpoint = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/specialist-runner";
 
@@ -72,6 +73,17 @@ export async function watchCody() {
       }
     } catch (error) {
       console.error(error.message);
+    }
+    // Jobs Helix assigned to Cody: claim and do them here, on Cody's own worker.
+    if (process.env.OPENAI_API_KEY) {
+      try {
+        const job = await runSpecialist({ metadata: { taskRunId: "cody-" + randomUUID() } }, "cody");
+        if (job.status !== "idle" && job.status !== "off") {
+          console.log(JSON.stringify({ agent_id: "cody", job: job.ticket_id, status: job.status }));
+        }
+      } catch (error) {
+        console.error("Cody job: " + error.message);
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 45000));
   }
