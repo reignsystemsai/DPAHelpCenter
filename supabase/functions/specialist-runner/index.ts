@@ -11,17 +11,18 @@ Deno.serve(async (request: Request) => {
     const raw = await request.text();
     if (raw.length > 17000) return reply({ error: "Invalid request" }, 400);
     const { action, ...data } = JSON.parse(raw);
-    if (!["claim", "finish", "audit_claim", "audit_finish", "dispatch", "run_report", "atlas_claim"].includes(action)) {
+    if (!["claim", "finish", "audit_claim", "audit_finish", "dispatch", "run_report", "atlas_claim", "cody_audit"].includes(action)) {
       return reply({ error: "Invalid request" }, 400);
     }
     const url = Deno.env.get("SUPABASE_URL");
     const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) return reply({ error: "Worker database unavailable" }, 503);
     const atlas = action === "atlas_claim";
-    const rpc = atlas ? "doug_render_atlas_claim" : "doug_specialist_runner";
+    const cody = action === "cody_audit";
+    const rpc = atlas ? "doug_render_atlas_claim" : cody ? "doug_render_cody_hourly" : "doug_specialist_runner";
     const parameters = atlas
       ? { p_key: launcherKey, p_id: data.ticket_id ?? null }
-      : { p_key: launcherKey, p_action: action, p_data: data };
+      : cody ? { p_key: launcherKey } : { p_key: launcherKey, p_action: action, p_data: data };
     const response = await fetch(url + "/rest/v1/rpc/" + rpc, {
       method: "POST",
       redirect: "error",
