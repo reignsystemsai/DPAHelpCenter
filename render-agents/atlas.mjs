@@ -48,7 +48,7 @@ async function plan(openai, claim, observeUsage) {
   });
   if (!response.ok) throw new Error("OpenAI could not classify the ticket");
   const result = await response.json();
-  observeUsage(result.usage);
+  await observeUsage(result.usage);
   const output = result.output?.flatMap((part) => part.content ?? []).find((part) => part.type === "output_text");
   const chosen = JSON.parse(output?.text ?? "");
   if (!operations.includes(chosen.operation) || typeof chosen.reason !== "string") throw new Error("Invalid agent choice");
@@ -103,14 +103,19 @@ export async function runAtlas(context, ticketId) {
 
   const startedAt = new Date();
   const usage = { model: "gpt-4.1-mini", input_tokens: 0, output_tokens: 0, cached_input_tokens: 0 };
-  function observeUsage(value) {
+  const report = { action: "run_report", run_id: crypto.randomUUID(), agent_id: "render-agent", ticket_id: claim.id,
+    started_at: startedAt.toISOString(), render_run_id: context.metadata?.taskRunId };
+  async function observeUsage(value) {
     if (!value) return;
     usage.input_tokens += value.input_tokens ?? 0;
     usage.output_tokens += value.output_tokens ?? 0;
     usage.cached_input_tokens += value.input_tokens_details?.cached_tokens ?? 0;
+    try {
+      await specialist({ ...report, status: "working", usage });
+    } catch {
+      console.warn("Atlas could not send an interim cost update. The final run report will retry with the running total.");
+    }
   }
-  const report = { action: "run_report", run_id: crypto.randomUUID(), agent_id: "render-agent", ticket_id: claim.id,
-    started_at: startedAt.toISOString(), render_run_id: context.metadata?.taskRunId };
   const lease = { id: claim.id, lease: claim.lease, run_id: claim.run_id };
   let result;
   let reason;
