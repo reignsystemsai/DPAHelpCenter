@@ -627,7 +627,7 @@
         await nextRoom.connect(connection.url, connection.token);
         if(monthly){
           const tracking = new URL(supabaseUrl+"/functions/v1/prephub-live-sequence");
-          tracking.search = new URLSearchParams({action:"joined",token:monthly});
+          tracking.search = new URLSearchParams({action:"joined",token:monthly,...(fragment.get("event")?{event:fragment.get("event")}:{})});
           const join = crypto.randomUUID();
           void fetch(tracking,{method:"POST",headers:{"Content-Type":"application/json"},
             body:JSON.stringify({guest,session:connection.session,join}),keepalive:true}).catch(()=>{});

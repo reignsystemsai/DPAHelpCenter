@@ -14,6 +14,13 @@ function replayPlaceholder(event: string) {
   url.searchParams.set("event", event);
   return url.href;
 }
+function eventPage(event: string, token: string, seat=false, test=false) {
+  const day = new Date(event+"T12:00:00Z");
+  const month = new Intl.DateTimeFormat("en-US",{month:"short",timeZone:"UTC"}).format(day).toLowerCase();
+  const target = new URL("/prephub-live/"+month+"-"+day.getUTCDate()+"/",site);
+  target.hash=new URLSearchParams({...(token?{invite:token}:{}),...(seat?{seat:"1"}:{}),...(test?{test:"1"}:{})}).toString();
+  return target.href;
+}
 const route = project + "/functions/v1/prephub-live-sequence";
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const origins = [site,"https://dpahelpcenter.com"];
@@ -45,7 +52,7 @@ async function deliver(job: any, from: string) {
   const unsubscribe=new URL(project+"/functions/v1/webinar-public");
   unsubscribe.search=new URLSearchParams({action:"unsubscribe",email,sig:await signedOptOut(email,secret)}).toString();
   const date=new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(job.event+"T12:00Z"));
-  const links={date,register:link("register"),join:link("join"),replay:link("replay"),prephub:site+"/prephub/",unsubscribe:unsubscribe.href,pixel:link("open")};
+  const links={date,register:link("register"),join:link("join"),replay:link("replay"),prephub:link("join"),unsubscribe:unsubscribe.href,pixel:link("open")};
   let response: Response;
   if(job.channel==="email"){
     if(!get("RESEND_API_KEY"))return ["held",null];
@@ -59,7 +66,8 @@ async function deliver(job: any, from: string) {
         headers:{"List-Unsubscribe":"<"+unsubscribe.href+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
   }else{
     if(!from)return ["held",null];
-    const message=render(job.piece,job.edit,links);
+    const first=typeof job.firstName==="string"?job.firstName:await rpc("prephub_live_email_first_name",{p_delivery:job.id});
+    const message=render(job.piece,job.edit,{...links,first:first?.trim()||"there"});
     const account=get("TWILIO_ACCOUNT_SID");
     response=await fetch("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json",{method:"POST",signal:AbortSignal.timeout(8000),
       headers:{Authorization:"Basic "+btoa(account+":"+get("TWILIO_AUTH_TOKEN"))},
@@ -105,7 +113,63 @@ Deno.serve(async request=>{
       }));
       return json({processed:jobs?.length??0});
     }
+    if(action.startsWith("event-")){
+      const event=url.searchParams.get("event")||"";
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(event))return json({error:"Event unavailable"},404);
+      const cfg=await rpc("prephub_live_event_details",{p_date:event});
+      if(!cfg)return json({error:"Event unavailable"},404);
+      const start=Date.parse(cfg.start);
+      if(action==="event-info"&&request.method==="GET")return json({event,start,video:cfg.video});
+      if(action==="event-replay"&&request.method==="GET"){
+        headers.set("Location",cfg.replay||replayPlaceholder(event));
+        return new Response(null,{status:302,headers});
+      }
+      const signed=url.searchParams.get("token")||"";
+      const [deliveryId,mac]=signed.split(".");
+      const valid=uuid.test(deliveryId||"")&&signed.length===101;
+      const personal=valid&&same(mac,await signature(deliveryId));
+      const guest=valid&&same(mac,await signature("guest:"+event+":"+deliveryId));
+      const detail=personal?await rpc("prephub_live_tracking",{p_id:deliveryId,p_action:"details"}):null;
+      if(personal&&detail?.event!==event)return json({error:"The link belongs to a different PREPHUB Live event."},409);
+      if(action==="event-join"&&request.method==="GET"){
+        if(Date.now()<start-5*60000){headers.set("Location",eventPage(event,signed));return new Response(null,{status:302,headers});}
+        if(Date.now()>=start+3*3600000){headers.set("Location",cfg.replay||replayPlaceholder(event));return new Response(null,{status:302,headers});}
+        const target=new URL(joinUrl(cfg,personal?signed:""));
+        if(guest)target.hash=new URLSearchParams({invite:cfg.invite,monthly:signed,event}).toString();
+        headers.set("Location",target.href);
+        return new Response(null,{status:302,headers});
+      }
+      if(action==="event-register"&&request.method==="POST"&&origins.includes(origin)){
+        if(Date.now()>=start+2*3600000)return json({error:"This registration has closed."},410);
+        if(personal){
+          const result=await rpc("prephub_live_tracking",{p_id:deliveryId,p_action:"register"});
+          return json(result?{ok:true}:{error:"This registration could not be saved."},result?200:409);
+        }
+        if(guest)return json({ok:true,guestToken:signed});
+        if(signed)return json({error:"This invitation is unavailable."},404);
+        const body=await request.json();
+        const first=typeof body.firstName==="string"?body.firstName.trim():"";
+        const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
+        if(!first||first.length>80||email.length>254||!/^\S+@\S+\.\S+$/.test(email))return json({error:"Enter your first name and a valid email address."},400);
+        const ip=(request.headers.get("cf-connecting-ip")||request.headers.get("x-real-ip")||"unknown").trim();
+        const visitor=hex(await crypto.subtle.digest("SHA-256",enc.encode(secret+"|"+ip)));
+        const result=await rpc("reserve_public_prephub_live",{p_webinar:cfg.room,p_event:cfg.start,p_email:email,p_first:first,p_question:"",p_instagram:false,p_visitor:visitor});
+        if(!result?.id)return json({error:result?.error==="registration_limit"?"Too many registration attempts. Please try later.":"This registration could not be saved."},result?.error==="registration_limit"?429:409);
+        return json({ok:true,guestToken:result.id+"."+await signature("guest:"+event+":"+result.id)});
+      }
+      return json({error:"Event unavailable"},404);
+    }
+
     const token=url.searchParams.get("token")||"";
+    const joinedDate=url.searchParams.get("event")||"";
+    if(action==="joined"&&request.method==="POST"&&origins.includes(origin)&&/^\d{4}-\d{2}-\d{2}$/.test(joinedDate)){
+      const [registration,mac]=token.split(".");
+      if(!uuid.test(registration||"")||token.length!==101||!same(mac,await signature("guest:"+joinedDate+":"+registration)))return json({ok:false},403);
+      const room=await rpc("prephub_live_event_details",{p_date:joinedDate});
+      const body=await request.json();
+      if(!room||!await verifyJoin(room,body))return json({ok:false},403);
+      return json({ok:await rpc("prephub_live_guest_attended",{p_registration:registration,p_date:joinedDate,p_session:body.session,p_join:body.join})});
+    }
     const [id,sig]=token.split(".");
     if(!uuid.test(id||"")||!sig||token.length!==101||!same(sig,await signature(id)))return json({error:"Link unavailable"},404);
     const track=(p_action: string,p_session: string|null=null,p_join: string|null=null)=>
@@ -121,21 +185,10 @@ Deno.serve(async request=>{
       if(!room||!await verifyJoin(room,body))return json({ok:false},403);
       return json({ok:!!await track("joined",body.session,body.join)});
     }
-    if(action==="register"&&request.method==="GET"&&request.headers.get("sec-fetch-user")!=="?1"){
-      headers.set("Content-Type","text/html;charset=utf-8");
-      return new Response('<!doctype html><title>PREPHUB Live</title><h1>PREPHUB Live</h1><form method="post"><button>Save my seat</button></form>',{headers});
-    }
-    if(action==="register"&&["GET","POST"].includes(request.method)){
-      const room=await track("register");
-      if(!room)return json({error:"This event registration is closed"},410);
-      headers.set("Location",joinUrl(room,token));
-      return new Response(null,{status:303,headers});
-    }
-    if(["join","replay"].includes(action)&&request.method==="GET"){
-      const room=await track(action);
-      const destination=room&&(action==="join"?joinUrl(room,token):room.replay||replayPlaceholder(room.event));
-      if(!destination)return json({error:"This link is unavailable"},404);
-      headers.set("Location",destination);
+    if(["register","join","replay"].includes(action)&&request.method==="GET"){
+      const room=await track(action==="replay"?"replay":"join");
+      if(!room)return json({error:"This link is unavailable"},404);
+      headers.set("Location",eventPage(room.event,token,action==="register"));
       return new Response(null,{status:302,headers});
     }
     return json({error:"Link unavailable"},404);
