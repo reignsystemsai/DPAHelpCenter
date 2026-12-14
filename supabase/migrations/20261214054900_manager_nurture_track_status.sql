@@ -18,7 +18,7 @@ returns jsonb language sql stable security definer set search_path='' as $$
       s.autopilot and s.calls_released and j.autopilot as calls,
       j.sms and exists(select 1 from private.prephub_sms_release r where r.activated_at<=now()) as sms,
       s.autopilot and j.dpa and j.outbox and exists(
-        select 1 from private.prephub_dpa_journey_release r where r.activated_at<=now()
+        select 1 from private.prephub_dpa_journey_release r where r.released_at<=now()
       ) as journey,
       s.autopilot and j.weekly and j.outbox as weekly,
       j.booking, s.pilot_lead_id
