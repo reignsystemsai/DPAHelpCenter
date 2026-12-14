@@ -79,7 +79,10 @@ const migrations = [];
 for (const [file, status] of migrationChanges) {
   if (!file.startsWith('supabase/migrations/')) continue;
   const match = /^supabase\/migrations\/(\d{14})_([a-z0-9_]+)\.sql$/.exec(file);
-  if (status !== 'A' || !match) {
+  // Only explicit recovery entries may correct an unrecorded failed migration.
+  // applyRelease still rejects an existing version or different recorded digest.
+  const reviewedRecovery = status === 'M' && recovery.migrations.includes(file);
+  if ((status !== 'A' && !reviewedRecovery) || !match) {
     throw new Error('Production accepts new named SQL migrations. Review historical edits separately: ' + file);
   }
   const [, version, stem] = match;
