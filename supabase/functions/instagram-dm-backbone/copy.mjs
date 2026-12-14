@@ -24,13 +24,18 @@ export const prompts = {
   greeting_reply: { text: "How are you doing? 😊" },
   state: { text: stateQuestion, replies: ["Florida", "Georgia", "Somewhere else"] },
   interest: { text: "Is that something that would interest you?", replies: ["Yes!"] },
+  first_live: { text: "Would you like to save your spot for the live?", link: saveSpot },
+  timeline_live: { text: "Would you like to save your spot for the live?", link: saveSpot },
+  awaiting_application: { text: "Let me know when you finish your application.", link: link("Start my application", links.application) },
+  awaiting_booking: { text: "Let me know if you’d like to set up a time to talk." },
+  booking_opened: { text: "How did it go with picking a time to talk?" },
   readiness: { text: "When you're done, come back and let me know, okay? 👍", link: startHere },
   email: { text: "Go ahead and send me the email you used, so I can look you up and go over your readiness score with you." },
   manual_score: { text: "Just tell me your score and the areas it showed you 😊" },
   area: { text: "Which one would you like to start with?", replies: Object.values(areas).map(area => area.label) },
   timeline: { text: "About how long will that take?", replies: ["2 weeks", "1 month", "3 months", "6+ months"] },
   // The wrap-up question is sent once by ManyChat, then the stored choice stays available.
-  wrap: { replies: ["Talk to Doug", "No, thanks"] },
+  wrap: { text: "Anything else I can help with?", replies: ["Talk to Doug", "No, thanks"] },
 };
 
 export function greeting(name, answer) {
@@ -44,8 +49,9 @@ export function resumeBubble(answer) {
   const prompt = prompts[answer.resume_stage];
   if (answer.action !== "resume" || !prompt) return { text: answer.reply };
   if (!prompt.text) return { ...prompt, text: answer.reply };
+  if (!answer.reply) return prompt;
   const question = answer.reply.match(emoji) ? prompt.text.replace(emoji, "").trim() : prompt.text;
-  return { ...prompt, text: bubble(answer.reply, question) };
+  return { ...prompt, text: answer.reply === "Hey! 😊" ? `${answer.reply} ${question}` : bubble(answer.reply, question) };
 }
 
 export const statePrompt = {

@@ -4,7 +4,7 @@ import { classify, cleanEmail, firstName, links, nextLiveEvent, states, areas, t
 import { cardsForState } from "./cards.mjs";
 import { offScript } from "./overseer.mjs";
 import { instagramCardBlock } from "./manychat.mjs";
-import { askEmail, greeting, liveInvite, manual, miss, planReply, program, readiness, resumeBubble, wrap } from "./copy.mjs";
+import { askEmail, greeting, prompts, liveInvite, manual, miss, planReply, program, readiness, resumeBubble, wrap } from "./copy.mjs";
 import { conversationState, easternNight, nextFromSavedStep } from "./follow-up.mjs";
 import { runNightlySweep } from "./sweep.mjs";
 import { personalReadinessCard } from "./personal-card.mjs";
@@ -32,6 +32,7 @@ type PilotConfig = {
   readinessFlow: string;
   wrapFlow: string;
   manychatKey?: string;
+  handoffFlow?: string;
 };
 
 async function pilotConfig() {
@@ -54,7 +55,7 @@ async function authorized(request: Request, nightly: boolean, pilot: PilotConfig
 type Input = { stage: string; message: string; previousEmail: string; sharedAd: boolean; history: unknown[] };
 
 // The overseer handles the approved reply patterns locally. Unknown questions go to Doug.
-const chooseAnswer = async () => "handoff";
+const chooseAnswer = async () => "unanswered";
 
 function check(result: { data: unknown; error: unknown }) {
   if (result.error) throw new Error("PREPHUB operation failed");
@@ -235,15 +236,30 @@ async function handleInbound(contact: string, payload: Record<string, unknown>, 
       if (!image) console.error("instagram_readiness_portrait_unavailable");
       return personalReadinessCard(record, image);
     },
+  }).catch(() => {
+    console.error("instagram_stage_reply_unavailable");
+    const stage = String(fields.stage ?? "hello");
+    const active = ({ awaiting_email: "email", awaiting_score: "readiness", awaiting_area: "area" } as Record<string,string>)[stage] ?? stage;
+    return { bubble: Object.hasOwn(prompts, active) && prompts[active as keyof typeof prompts].text
+      ? prompts[active as keyof typeof prompts] : { text: "Could you try that once more?" } };
   });
-  if (response.blocked) return json(instagramCardBlock({ text: "I’ll ask Doug to help you find a time to talk." }));
+  if ("handoff" in response && response.handoff) {
+    const delivery = inviteDelivery(draft);
+    if (delivery && draft.handoffFlow && /^content[0-9A-Za-z_]+$/.test(draft.handoffFlow)) {
+      const assigned = await sendHelper(contact, delivery.apiKey, draft.handoffFlow);
+      if (assigned === "accepted") await releaseStage(contact, pilot, { stage: "handoff" });
+      if (assigned !== "rejected") return json(emptyPilot());
+    }
+    console.error("instagram_handoff_not_accepted");
+    return json(instagramCardBlock({ text: "Could you tell me a little more about what you need help with?" }));
+  }
+  if ("blocked" in response && response.blocked) return json(instagramCardBlock({ text: "Could you try opening the booking page again in a moment?" }));
   if (response.patch) await releaseStage(contact, pilot, response.patch);
   if (response.emailHelper) {
     if (payload.inline === true) return json(instagramCardBlock(askEmail));
     const delivery = inviteDelivery(draft);
     if (!delivery) return json(instagramCardBlock(askEmail));
     const sent = await sendHelper(contact, delivery.apiKey, emailHelperFlow);
-    if (payload.pilot_check === true) return json({ step: 6, delivery: sent }, sent === "accepted" ? 200 : 502);
     if (sent === "rejected") return json(instagramCardBlock(askEmail));
     return json(emptyPilot());
   }
@@ -387,13 +403,6 @@ Deno.serve(async (request) => {
     if (stageRequired && !allowedStages.has(input.stage)) return json({ error: "Invalid stage" }, 400);
 
     const priorEmoji = lastMessageEmoji(input.history);
-    if (action === "verify_step6" && draft && contact === draft.contact) {
-      const probe = await releaseStage(contact, true, null, "release-step6-verification-v1");
-      if (!probe || probe.duplicate) return json({ status: "already_attempted" }, 409);
-      await releaseStage(contact, true, { stage: "awaiting_score" });
-      return await handleInbound(contact, { message: "I did it already",
-        event_id: "release-step6-verification-reply-v1", pilot_check: true }, draft, true);
-    }
     if (action === "route_message" && draft) {
       const event = text(payload.event_id, 180) ||
         Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",
@@ -412,7 +421,7 @@ Deno.serve(async (request) => {
     if (action === "classify") return json(classify(input));
     if (action === "off_script") {
       const answer = await offScript(input, chooseAnswer);
-      if (answer.action === "none") return json(answer);
+      if (answer.action === "none" || answer.action === "handoff") return json(answer);
       const firstQuestion = input.stage === "hello" && answer.action === "resume";
       return json({
         ...answer,

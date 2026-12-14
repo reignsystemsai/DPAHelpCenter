@@ -57,7 +57,7 @@ const otherStates = new Set([
 ]);
 const yes = /^(?:yes(?: please)?|yeah|yep|absolutely|sure|i am|i'm interested|interested)[.!\s]*$/i;
 const no = /^(?:no|no thanks|no, thanks|not really|nope|not interested)[.!\s]*$/i;
-const greeting = /^(?:hi|hey|hello|hi there|good (?:morning|afternoon|evening)|yo)[!.\s👋😊]*$/i;
+export const greetingPattern = /^(?:hi|hey|hello|hi there|good (?:morning|afternoon|evening)|yo)[!.\s👋😊]*$/i;
 const helpDoug = /\b(?:talk|speak|connect) (?:with|to) (?:doug|a human|a person)\b/i;
 export const timelines = { "2 weeks": 14, "1 month": 30, "3 months": 90, "6+ months": 180 };
 
@@ -67,7 +67,7 @@ export function classify({ stage, message, previousEmail, sharedAd }) {
   if (helpDoug.test(value)) return { route: "handoff" };
   switch (stage) {
     case "hello":
-      return { route: sharedAd || greeting.test(value) ? "greet" : "first_question" };
+      return { route: sharedAd || greetingPattern.test(value) ? "greet" : "first_question" };
     case "greeting_reply":
       return { route: /^(?:i(?:'m| am) )?(?:good|great|well|fine|okay|ok|doing well|doing good|not bad)(?:[,. ]|$)/i.test(value) ? "state" : "off_script" };
     case "state": {

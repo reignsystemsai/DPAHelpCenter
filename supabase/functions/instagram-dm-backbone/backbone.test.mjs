@@ -79,8 +79,8 @@ test("both invites use the next Eastern event, including year and daylight rollo
 });
 
 test("the model cannot generate unscripted URLs or force a workflow step", async () => {
-  const invalid = await offScript({ stage: "timeline", message: "an unfamiliar phrase" }, async () => "https://wrong.example");
-  assert.deepEqual(invalid, { action: "handoff", reply: "I'll connect you with Doug.", resume_stage: null });
+  const invalid = await offScript({ stage: "timeline", message: "What about an unfamiliar phrase?" }, async () => "https://wrong.example");
+  assert.deepEqual(invalid, { action: "resume", reply: "", resume_stage: "timeline" });
 });
 
 test("the portrait image and button prompt share a response with a text-only fallback", async () => {
@@ -107,4 +107,18 @@ test("presentation rotates repeated emoji, keeps one per card, and rejects visib
   assert.throws(() => presentBubble({text:"Welcome", link:{label:"https://example.com",url:links.live}}), /labels/);
   assert.equal(readiness.link.label,"Start → Get My DPA");
   assert.equal(nudge.link.label,"Start → Get My DPA");
+});
+
+
+test("a waiting-stage greeting repeats Step 6, while overseer failure keeps the current step", async () => {
+  const { pilotReply } = await import("./pilot-reply.mjs");
+  const waiting = { fields: { stage: "awaiting_email" }, contact: "1", firstName: "Test" };
+  const tools = { offScript: input => offScript(input, async () => { throw Error("timeout"); }) };
+  const hello = await pilotReply({ ...waiting, message: "Hello" }, tools);
+  assert.equal(hello.bubble.text, "Hey! 😊 Go ahead and send me the email you used, so I can look you up and go over your readiness score with you.");
+  assert.equal(hello.patch, undefined);
+  const retry = await pilotReply({ ...waiting, message: "Which one belongs here?" }, tools);
+  assert.equal(retry.bubble.text, "Go ahead and send me the email you used, so I can look you up and go over your readiness score with you.");
+  assert.deepEqual(await pilotReply({ ...waiting, message: "Can I talk to Doug?" }, tools), { handoff: true });
+  assert.equal((await pilotReply({ ...waiting, fields: {}, message: "hi" }, tools)).patch.stage, "greeting_reply");
 });

@@ -1,4 +1,4 @@
-import { classify, cleanEmail } from "./flow.mjs";
+import { classify, cleanEmail, greetingPattern } from "./flow.mjs";
 import {
   goodbye, greeting, later, manual, miss, outside, planReply, readiness, resumeBubble, statePrompt, wrap,
 } from "./copy.mjs";
@@ -14,6 +14,11 @@ export async function pilotReply({ fields, message, firstName, contact }, tools)
   const input = { stage: canonical, message, previousEmail: fields.previous_email };
   const route = classify(input);
 
+  if (["paused", "closed", "handoff"].includes(stage)) return {};
+  if (route.route === "handoff") return { handoff: true };
+  if (stage !== "hello" && greetingPattern.test(String(message).trim())) {
+    return { bubble: resumeBubble({ action: "resume", reply: "Hey! 😊", resume_stage: canonical }) };
+  }
   switch (stage) {
     case "awaiting_application": {
       let result = applicationReply(message);
@@ -37,6 +42,8 @@ export async function pilotReply({ fields, message, firstName, contact }, tools)
       return { patch: { stage: "greeting_reply" }, bubble: greeting(firstName) };
     case "first_question": {
       const reply = await tools.offScript(input);
+      if (reply.action === "handoff") return { handoff: true };
+      if (reply.action === "pause") return { patch: { stage: "paused" }, bubble: resumeBubble(reply) };
       return { patch: { stage: "state" }, bubble: greeting(firstName, reply.reply) };
     }
     case "state":
@@ -84,7 +91,8 @@ export async function pilotReply({ fields, message, firstName, contact }, tools)
       return {};
     default: {
       const answer = await tools.offScript(input);
-      const ended = answer.action === "close" ? "closed" : answer.action === "pause" ? "paused" : answer.action === "handoff" ? "handoff" : null;
+      if (answer.action === "handoff") return { handoff: true };
+      const ended = answer.action === "close" ? "closed" : answer.action === "pause" ? "paused" : null;
       return { patch: ended ? { stage: ended } : undefined,
         bubble: answer.action === "none" ? undefined : resumeBubble(answer) };
     }

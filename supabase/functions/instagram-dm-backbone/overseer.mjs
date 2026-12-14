@@ -1,4 +1,4 @@
-import { classify } from "./flow.mjs";
+import { classify, greetingPattern } from "./flow.mjs";
 import { decline } from "./copy.mjs";
 
 const replies = Object.freeze({
@@ -14,7 +14,6 @@ const replies = Object.freeze({
   florida: "Florida's Hometown Heroes program can offer eligible frontline workers 5% of the loan amount, from $10,000 up to $35,000.",
   georgia: "Georgia Dream offers up to $12,500 through PEN or CHOICE for those who qualify. Standard assistance is up to $10,000.",
   realtor: "Doug is a licensed Realtor.",
-  handoff: "I'll connect you with Doug.",
 });
 
 function commonAnswer(message) {
@@ -43,16 +42,28 @@ export async function offScript(input, chooseAnswer) {
   if (input.stage === "interest" && /^(?:no|nope|not really|no,? thanks|not interested)[.!\s]*$/i.test(input.message.trim())) {
     return { action: "close", reply: decline.text, bubble: decline, resume_stage: null };
   }
-  const answer = current.route === "handoff" ? "handoff"
-    : commonAnswer(input.message) || await chooseAnswer(input, Object.keys(replies));
-  const safe = Object.hasOwn(replies, answer) ? answer : "handoff";
+  const resume = (reply = "") => ({ action: "resume", reply, resume_stage: input.stage });
+  if (greetingPattern.test(input.message.trim())) return resume("Hey! 😊");
+  const known = current.route === "handoff" ? "handoff" : commonAnswer(input.message);
+  if (known === "handoff") return { action: "handoff", resume_stage: null };
+  if (!known && !/\?|^(?:what|why|how|when|where|which|who|can|could|do|does|is|are|would|will|should)\b/i.test(input.message.trim())) {
+    return resume(/^(?:thanks|thank you|okay|ok|got it|yep|yes)\b/i.test(input.message.trim()) ? "Of course! 😊" : "Got it. 😊");
+  }
+  let answer = known;
+  if (!answer) {
+    try { answer = await chooseAnswer?.(input, Object.keys(replies)); }
+    catch { return resume(); }
+  }
+  if (answer === "unanswered") return { action: "handoff", resume_stage: null };
+  if (!Object.hasOwn(replies, answer)) return resume();
+  const safe = answer;
   const helpText = replies.help.replace(" 😊", "");
   const repeatedHelp = safe === "help" && Array.isArray(input.history) && input.history.some(
     turn => turn?.role === "assistant" && typeof turn.text === "string" && turn.text.includes(helpText),
   );
   return {
-    action: safe === "handoff" ? "handoff" : safe === "pause" ? "pause" : "resume",
+    action: safe === "pause" ? "pause" : "resume",
     reply: repeatedHelp ? "Yes, I'm here to help you get started." : replies[safe],
-    resume_stage: safe === "handoff" || safe === "pause" ? null : input.stage,
+    resume_stage: safe === "pause" ? null : input.stage,
   };
 }
