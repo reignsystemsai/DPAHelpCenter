@@ -1,3 +1,4 @@
+import { instagramEmail, instagramHandoff } from "../_shared/prephub-instagram-handoff.ts";
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {preparationEmailHtml,preparationEmailText} from "../../../manager/prephub-plan-email.mjs";
 import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
@@ -73,9 +74,10 @@ async function sendPrepHubEmail(
   focusAreas: Array<keyof typeof taskCatalog>,
   loginUrl: string,
   idempotencyKey?: string,
-  dpaWelcome?: {subject:string;html:string},
+  dpaWelcome?: {subject:string;html:string;text?:string},
   tracking?: Awaited<ReturnType<typeof emailActivity>>,
   state?:string|null,
+  dpa = Boolean(dpaWelcome),
 ) {
   const apiKey = clean(Deno.env.get("RESEND_API_KEY"), 500);
   if (!apiKey) {
@@ -105,11 +107,11 @@ async function sendPrepHubEmail(
         subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your ${score}% PREPHUB plan is ready`,
         html: tracking?.html(html) || html,
         headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl),
-        ...(!dpaWelcome ? {text:preparationEmailText(firstName,score,focusAreas,loginUrl,state) +
+        ...(dpaWelcome?.text ? {text:dpaWelcome.text} : !dpaWelcome ? {text:preparationEmailText(firstName,score,focusAreas,loginUrl,state) +
           "\n\n" + publisher.address + "\nUnsubscribe: " + publisher.unsubscribeUrl} : {}),
         tags: [{
           name: "email_type",
-          value: dpaWelcome ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
+          value: dpa ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
         }],
       }),
     });
@@ -439,6 +441,7 @@ Deno.serve(async (req: Request) => {
     delete payload.manychat;
     const campaignSource = clean(payload.utm_source,150);
     payload.source = /^(ig|instagram|instagram\.com)$/i.test(campaignSource) ? "Instagram (website)" : "DPA Help Center Desktop Funnel";
+    payload.website_readiness_submitted_at = new Date().toISOString();
 
     // SMS permission is separate from phone/email contact details. Never infer opt-in.
     payload.sms_consent = normalizeSmsConsent(payload.sms_consent, phone);
@@ -504,7 +507,8 @@ Deno.serve(async (req: Request) => {
     const sendResultsEmail = async () => {
     const dpa=lead.nurture_track==="dpa";
     const tracking=await emailActivity(supabase,lead.id).catch(()=>undefined);
-    const dpaWelcome=dpa ? await renderDpaIntakeWelcome(supabase,lead,email,tracking) : undefined;
+    const instagram=instagramHandoff(lead.assessment) && !cohort && !ownerTest;
+    const dpaWelcome=dpa && !instagram ? await renderDpaIntakeWelcome(supabase,lead,email,tracking) : undefined;
     let loginUrl="";
     if(!dpa) {
       try {
@@ -519,8 +523,11 @@ Deno.serve(async (req: Request) => {
         console.warn("PREPHUB intake could not issue a personal sign-in link");
       }
     }
+    const handoff = instagram ? instagramEmail(firstName,
+      dpa ? await prephubEntry(supabase,lead.id,"application") : loginUrl,
+      await dpaEmailPublisher(supabase,email)) : undefined;
     const result=dpa||loginUrl ? await sendPrepHubEmail(supabase, email,firstName,score,focusAreas,loginUrl,
-      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,dpaWelcome,tracking,resolveDpaOfferState(lead)) : {ok:false,status:"temporarily_unavailable"};
+      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,handoff||dpaWelcome,tracking,resolveDpaOfferState(lead),dpa) : {ok:false,status:"temporarily_unavailable"};
     const emailSent=result.ok,emailStatus=result.status,emailProviderId="id" in result ? result.id : null;
 
     await supabase.from("lead_communications").insert({
@@ -529,11 +536,11 @@ Deno.serve(async (req: Request) => {
       direction: "outbound",
       provider: "resend",
       template_key: dpa ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
-      subject: dpaWelcome?.subject || `${firstName}, your ${score}% PREPHUB plan is ready`,
+      subject: handoff?.subject || dpaWelcome?.subject || `${firstName}, your ${score}% PREPHUB plan is ready`,
       summary: dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,
-      metadata: { email_status: emailStatus, readiness_score: score, offer_state:resolveDpaOfferState(lead), secure_entry_link_sent: Boolean(emailSent&&(loginUrl||dpaWelcome?.secureEntry)), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },
+      metadata: { email_status: emailStatus, readiness_score: score, offer_state:resolveDpaOfferState(lead), secure_entry_link_sent: Boolean(emailSent&&(handoff||loginUrl||dpaWelcome?.secureEntry)), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },
       occurred_at: new Date().toISOString(),
     });
 
