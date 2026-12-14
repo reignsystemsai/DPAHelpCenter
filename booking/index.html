@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Meet with Doug | DPA Help Center</title>
+  <link rel="stylesheet" href="/booking/booking.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js"
+    integrity="sha384-mgnUpkmaZcOb1YpuYfvc9oPtGiRL7gqnGGzj6BUPIv1Sd4MuYXyl0CJ0hYjGUg0z" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"
+    integrity="sha384-l8ah+VgaWtk1mvOe9VC+OirC6qHFF4yH7l7mKRidV9MSti3E9F463bMp6ZVN4kuC" crossorigin="anonymous"></script>
+  <script defer src="/booking/booking.js"></script>
+</head>
+<body>
+  <main>
+    <p class="brand">DPA Help Center</p>
+    <h1>Meet with Doug</h1>
+    <p id="status" role="status">Loading your booking…</p>
+    <form id="schedule" hidden>
+      <label>Date and time (Eastern)
+        <select name="slot" required></select>
+      </label>
+      <label>How would you like to meet?
+        <select name="method" required>
+          <option value="video">Video in the DPA Live Room</option>
+          <option value="phone">Phone call</option>
+        </select>
+      </label>
+      <button type="submit">Confirm booking</button>
+    </form>
+    <section id="room" hidden aria-label="DPA Live Room">
+      <button id="join" type="button">Join video call</button>
+      <button id="leave" type="button" hidden>Leave call</button>
+      <div id="participants"></div>
+    </section>
+  </main>
+</body>
+</html>
