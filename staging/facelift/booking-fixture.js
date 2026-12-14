@@ -6,6 +6,7 @@ window.fetch = async (_request, init) => {
     return Response.json({booking:{slot:body.slot,method:body.method,completed:false}});
   }
   if (body.action === 'list') {
+    if (location.hash === '#video-confirmed') return Response.json({booking:{slot:'2027-01-05T19:00:00Z',method:'video',completed:false}});
     if (location.hash === '#confirmed') return Response.json({booking:{slot:previewSlots[0],method:'phone',completed:false}});
     return Response.json({slots:previewSlots});
   }
