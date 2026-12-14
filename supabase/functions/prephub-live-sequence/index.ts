@@ -8,6 +8,11 @@ const project = get("SUPABASE_URL");
 const secret = get("SUPABASE_SERVICE_ROLE_KEY");
 const db = createClient(project,secret,{auth:{persistSession:false}});
 const site = "https://www.dpahelpcenter.com";
+function replayPlaceholder(event: string) {
+  const url = new URL("/webinar/prephub-live/replay/", site);
+  url.searchParams.set("event", event);
+  return url.href;
+}
 const route = project + "/functions/v1/prephub-live-sequence";
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const origins = [site,"https://dpahelpcenter.com"];
@@ -127,12 +132,12 @@ Deno.serve(async request=>{
     if(action==="register"&&["GET","POST"].includes(request.method)){
       const room=await track("register");
       if(!room)return json({error:"This event registration is closed"},410);
-      headers.set("Content-Type","text/html;charset=utf-8");
-      return new Response('<!doctype html><title>Seat saved | PREPHUB Live</title><h1>Your seat is saved</h1><p>PREPHUB Live · '+esc(room.event)+' · 7 PM ET</p><a href="'+esc(joinUrl(room,token))+'">Open the PREPHUB Live Room</a>',{headers});
+      headers.set("Location",joinUrl(room,token));
+      return new Response(null,{status:303,headers});
     }
     if(["join","replay"].includes(action)&&request.method==="GET"){
       const room=await track(action);
-      const destination=room&&(action==="join"?joinUrl(room,token):room.replay);
+      const destination=room&&(action==="join"?joinUrl(room,token):room.replay||replayPlaceholder(room.event));
       if(!destination)return json({error:"This link is unavailable"},404);
       headers.set("Location",destination);
       return new Response(null,{status:302,headers});
