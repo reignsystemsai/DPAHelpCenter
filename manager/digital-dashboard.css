@@ -4,11 +4,13 @@
   --digital-line: #dce5f3;
   --digital-soft: #eff5ff;
 }
-.digital-view .digital-tiles {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+.digital-view .stats.digital-tiles {
+  grid-template-columns: repeat(var(--digital-columns, 4), minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 20px;
 }
+#view-marketing { --digital-columns: 5; }
+#view-self-audit { --digital-columns: 2; }
 .digital-tiles .stat-value {
   font-size: clamp(1.65rem, 3vw, 2.3rem);
   font-variant-numeric: tabular-nums;
@@ -165,8 +167,12 @@
 .digital-alerts .build-flag, .digital-alerts .build-state { display: inline-block; margin-right: .45rem; }
 @keyframes dashboard-enter { from { opacity: .5; transform: translateY(-4px); } }
 @keyframes dashboard-bar { from { transform: scaleY(.08); transform-origin: bottom; } }
-@media (max-width: 720px) {
-  .digital-view .digital-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1100px) {
+  #view-marketing { --digital-columns: 3; }
+  .digital-view { --digital-columns: 2; }
+}
+@media (max-width: 760px) {
+  #view-marketing { --digital-columns: 2; }
   .digital-section-body { padding-inline: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
