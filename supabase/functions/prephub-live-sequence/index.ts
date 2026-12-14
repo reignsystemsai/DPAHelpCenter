@@ -42,8 +42,8 @@ async function rpc(name: string,args: Record<string,unknown>={}) {
   return result.data;
 }
 const esc = (s: string) => s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]!);
-const smsFrom = () => get("PREPHUB_LIVE_TWILIO_APPROVED")==="true" && get("PREPHUB_TWILIO_STOP_CONFIGURED")==="true" &&
-  /^\+1(?:800|833|844|855|866|877|888)\d{7}$/.test(get("PREPHUB_LIVE_TWILIO_FROM")) &&
+const smsFrom = () => get("PREPHUB_TWILIO_STOP_CONFIGURED")==="true" &&
+  get("PREPHUB_LIVE_TWILIO_FROM")==="+18333028953" &&
   get("TWILIO_ACCOUNT_SID") && get("TWILIO_AUTH_TOKEN") ? get("PREPHUB_LIVE_TWILIO_FROM") : "";
 async function deliver(job: any, from: string) {
   const token=job.id+"."+await signature(job.id);
@@ -65,7 +65,7 @@ async function deliver(job: any, from: string) {
         text:message.text,html:message.html,
         headers:{"List-Unsubscribe":"<"+unsubscribe.href+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
   }else{
-    if(!from)return ["held",null];
+    if(!from||!await rpc("prephub_live_sms_send_allowed",{p_delivery:job.id,p_phone:job.phone}))return ["held",null];
     const first=typeof job.firstName==="string"?job.firstName:await rpc("prephub_live_email_first_name",{p_delivery:job.id});
     const message=render(job.piece,job.edit,{...links,first:first?.trim()||"there"});
     const account=get("TWILIO_ACCOUNT_SID");

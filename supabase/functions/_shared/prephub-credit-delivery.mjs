@@ -1,5 +1,5 @@
 import { mergeCreditCopy } from "../../../manager/credit-journey-model.mjs";
-import { dpaEmailParagraphs, renderDpaEmail } from "../../../manager/dpa-email-brand.mjs";
+import { renderCreditJourneyEmail } from "../../../manager/credit-journey-email.mjs";
 
 export const creditFollowUp = "handoff-100-email-2";
 export const creditBooking = "handoff-application-submitted-email";
@@ -30,10 +30,7 @@ export function creditEmail(template, fields, publisher, requiredUrl) {
   // Application and booking messages each need their own recipient-specific destination.
   if(!copy.subject || !copy.body || !copy.actions.some(action=>action.url===requiredUrl))
     throw Error("The Credit Journey template needs its secure action link");
-  return {
-    subject:copy.subject,
-    text:[copy.body,...copy.actions.map(({label,url})=>label+": "+url)].join("\n\n"),
-    html:renderDpaEmail({...publisher,title:copy.subject,preheader:copy.preheader,
-      bodyHtml:dpaEmailParagraphs(copy.body),actions:copy.actions}),
-  };
+  return renderCreditJourneyEmail({
+    ...copy,t:template,preview:copy.preheader,firstName:fields.first_name,readiness:fields.readiness_score,
+  },publisher);
 }
