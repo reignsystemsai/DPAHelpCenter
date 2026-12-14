@@ -33,6 +33,12 @@ for (const entry of (process.env.HELIX_AGENT_WORKFLOWS ?? "").split(",").map(val
   }
   agentWorkflows.set(agent, slug);
 }
+const codyWorkflow = process.env.HELIX_CODY_WORKFLOW_SLUG?.trim();
+if (codyWorkflow) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(codyWorkflow)) throw new Error("Helix has an invalid Cody workflow slug.");
+  agentWorkflows.set("cody", codyWorkflow);
+  enabledAgents.add("cody");
+}
 const credentials = [
   process.env.RENDER_API_KEY,
   process.env.WORKER_LAUNCHER_GATEWAY_JWT,
@@ -80,7 +86,7 @@ async function discover(body, url) {
 }
 
 async function discoverJobs() {
-  const requests = [discover({ action: "dispatch" })];
+  const requests = [discover({ action: "dispatch", include_cody: Boolean(codyWorkflow) })];
   if (["dot", "approvals", "daisy"].some(agent => enabledAgents.has(agent) && agentWorkflows.has(agent))) {
     requests.push(discover({ agent_id: "dispatch" }, operationalEndpoint));
   }
@@ -263,7 +269,13 @@ while (!stop.signal.aborted) {
     for (const [key, expires] of recentlyStarted) {
       if (expires <= now) recentlyStarted.delete(key);
     }
-    const outcomes = await Promise.allSettled([...jobs.map((job) => startAgent(job, now)), ...(render ? [startMillieAudit(now)] : [])]);
+    // Spread Cody starts across polls to give the workspace's Render API room for other agents.
+    const codyJobs = jobs.filter(job => job.agent_id === "cody" && !recentlyStarted.has(job.dispatch_key)).slice(0, 3);
+    const otherJobs = jobs.filter(job => job.agent_id !== "cody");
+    const outcomes = await Promise.allSettled([
+      ...[...otherJobs, ...codyJobs].map(job => startAgent(job, now)),
+      ...(render ? [startMillieAudit(now)] : []),
+    ]);
     for (const outcome of outcomes) {
       if (outcome.status === "rejected") console.error("Helix could not start an assigned Render job.");
     }

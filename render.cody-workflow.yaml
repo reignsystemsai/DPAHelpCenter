@@ -1,0 +1,31 @@
+services:
+  - type: workflow
+    name: cody-jobs
+    runtime: node
+    region: virginia
+    repo: https://github.com/reignsystemsai/DPAHelpCenter
+    branch: main
+    rootDir: render-agents
+    buildCommand: npm ci
+    startCommand: node agents/cody/workflow.mjs
+    envVars:
+      - key: WORKER_LAUNCHER_GATEWAY_JWT
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_GATEWAY_JWT
+      - key: WORKER_LAUNCHER_RENDER_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: WORKER_LAUNCHER_RENDER_KEY
+      - key: OPENAI_API_KEY
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: OPENAI_API_KEY
+      - key: GITHUB_TOKEN
+        fromService:
+          name: dpa-worker-launcher
+          type: cron
+          envVarKey: GITHUB_TOKEN
