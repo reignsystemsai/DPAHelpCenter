@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
 import { nextPrepHubWebinar, PREPHUB_TIME_ZONE } from "../manager/prephub-webinar-schedule.mjs";
 
 const run = promisify(execFile);
@@ -209,15 +210,42 @@ function storageAdapter(project, { serviceKey, uploadKey }) {
     });
   }
 
-  async function exists(filename, cacheKey = Date.now()) {
-    const response = await request(`${storage}/object/public/${bucket}/${filename}?format=portrait-v1&check=${cacheKey}`, {
-      headers: { range: "bytes=0-23", "cache-control": "no-cache" },
-    });
+  async function exists(filename) {
+    const response = await request(
+      `${storage}/object/public/${bucket}/${filename}?format=portrait-v1&check=${crypto.randomUUID()}`,
+      { headers: { "cache-control": "no-cache" } },
+    );
     if ([400, 404].includes(response.status)) return false;
     if (!response.ok) throw new Error(`Card inventory returned HTTP ${response.status}`);
-    const bytes = Buffer.from(await response.arrayBuffer());
-    return bytes.length >= 24 && bytes.subarray(0, 8).equals(signature)
-      && bytes.readUInt32BE(16) === 1170 && bytes.readUInt32BE(20) === 2532;
+    const reader = response.body?.getReader();
+    if (!reader) return false;
+    const header = Buffer.alloc(24);
+    let offset = 0;
+    try {
+      while (offset < header.length) {
+        const { done, value } = await reader.read();
+        if (done) return false;
+        const size = Math.min(header.length - offset, value.byteLength);
+        header.set(value.subarray(0, size), offset);
+        offset += size;
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+    return header.subarray(0, 8).equals(signature)
+      && header.readUInt32BE(16) === 1170 && header.readUInt32BE(20) === 2532;
+  }
+
+  async function verifyUploads(uploaded) {
+    let missing = uploaded.map(({ filename }) => filename);
+    for (const wait of [0, 2_000, 5_000, 10_000, 20_000]) {
+      if (!missing.length) return;
+      if (wait) await delay(wait);
+      const results = await Promise.allSettled(missing.map(exists));
+      missing = missing.filter((_, index) =>
+        results[index].status !== "fulfilled" || !results[index].value);
+    }
+    if (missing.length) throw new Error(`Public portrait verification pending for: ${missing.join(", ")}`);
   }
 
   async function put(filename, bytes, type, replace = false) {
@@ -268,8 +296,7 @@ function storageAdapter(project, { serviceKey, uploadKey }) {
 
       for (const { filename, bytes } of rendered) await put(filename, bytes, "image/png", true);
       // Verify every uploaded object before making the new schedule visible.
-      const verified = await Promise.all(rendered.map(({ filename }) => exists(filename)));
-      if (verified.some(published => !published)) throw new Error("Card upload did not pass public verification");
+      await verifyUploads(rendered);
       if (schedule !== null) await put("live_card_schedule.csv", schedule, "text/csv", true);
     },
     async alert(event) {
@@ -318,7 +345,12 @@ async function main() {
   const bootstrap = mode === "--bootstrap" || !await storage.hasSchedule()
     || (await storage.inventory(programCards())).size !== programCards().length;
   if (!bootstrap && !isDayAfterLive(now)) {
-    console.log(JSON.stringify({ status: "outside_refresh_day" }));
+    const expected = [...upcomingCards(now), ...programCards()];
+    const verified = await storage.inventory(expected);
+    console.log(JSON.stringify({
+      status: verified.size === expected.length ? "portrait_inventory_verified" : "outside_refresh_day",
+      verified: verified.size, expected: expected.length,
+    }));
     return;
   }
   const result = await refreshLiveCards({
