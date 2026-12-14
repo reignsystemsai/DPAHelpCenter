@@ -1,3 +1,4 @@
+import { runBrowserSmoke } from "./browser-smoke.mjs";
 import { readFile } from "node:fs/promises";
 import { inspectCodePull, isCodeJob, runCodeJob } from "./cody-code.mjs";
 const plans = {
@@ -159,7 +160,29 @@ export async function runSpecialist(context, agentId, ticketId) {
   // Cody can also reset Doug's registered Dot test account (Cajamoda) on his own; the old thread is backed up first.
   const wantsReset = agentId === "cody" && /\b(reset|clear|wipe|start fresh)\b/i.test(claim.request) && /\b(cajamoda|test (account|thread|conversation))\b/i.test(claim.request);
   let result;
+  const smoke = /^SMOKE:\s*(DPA_PUBLIC|PREPHUB_TEST)$/i.exec(claim.request.trim())?.[1]?.toUpperCase();
   if (isAuditor) result = await audit(apiKey, claim);
+  else if (smoke && ["cody", "millie"].includes(agentId)) {
+    try {
+      const proof = await runBrowserSmoke(smoke === "DPA_PUBLIC" ? "public" : "prephub", {
+        evidenceDir: process.env.DPA_SMOKE_EVIDENCE_DIR,
+      });
+      result = {
+        status: "completed",
+        summary: "I verified the " + proof.mode + " browser check.",
+        artifact: "Verified browser result: " + JSON.stringify({ ...proof, screenshot: undefined }) +
+          "\nScreenshot kept on the worker as " + proof.screenshotKind + ".",
+      };
+    } catch {
+      result = {
+        status: "blocked",
+        summary: smoke === "DPA_PUBLIC"
+          ? "I could not verify the DPA page. Check Render Chromium and network access, then rerun the public smoke job."
+          : "I could not verify the synthetic PrepHub account. Check dedicated fixture setup and Chromium, or run the public smoke job.",
+        artifact: "",
+      };
+    }
+  }
   else if (["cody", "millie"].includes(agentId) && isCodeJob(claim.request)) result = await runCodeJob(apiKey, claim, agentId);
   else if (wantsReset) {
     const reset = await specialist({ action: "cody_reset_test", account: "cajamoda" }).catch((error) => ({ ok: false, error: error.message }));
