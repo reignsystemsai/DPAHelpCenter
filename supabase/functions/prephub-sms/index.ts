@@ -482,6 +482,37 @@ Deno.serve(async req=>{
       }
       return json({results});
     }
+    if (action === "credit-qa-send-root") {
+      const lookup = await twilio(account,
+        `https://api.twilio.com/2010-04-01/Accounts/${account}/IncomingPhoneNumbers.json?` +
+        new URLSearchParams({PhoneNumber:creditQaSender}));
+      const sender = lookup.ok && lookup.data.incoming_phone_numbers?.some((n:any) =>
+        n.phone_number === creditQaSender && n.capabilities?.sms === true);
+      if (!sender) return json({error:"Toll-free QA sender unavailable"},409);
+      const results = [];
+      for (const job of await rpc("prephub_credit_qa_claim_root_done")) {
+        if (job.phone !== TEST_PHONE || job.email?.toLowerCase() !== "drtglobal+prep1213@gmail.com" ||
+            !job.is_test || job.context?.credit_qa_sender !== "tollfree_root" ||
+            !["n-day-0-3h-text","handoff-100-text"].includes(job.template_id)) continue;
+        try {
+          const message = await creditTextCopy(db,job);
+          const link=message.split("\n").find((line:string)=>/^dpahelpcenter[.]com\/[A-Z2-9]{5}$/.test(line));
+          if (!link) throw Error("Missing root short link");
+          const preview=await fetch("https://"+link,{signal:AbortSignal.timeout(5000)});
+          if (!preview.ok || !(await preview.text()).includes('content="Start your application"')) {
+            await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Root short link preview is unavailable"});
+            results.push({template:job.template_id,state:"preview_unavailable"});
+            continue;
+          }
+          const result = await send(job,service,account,message);
+          results.push({template:job.template_id,state:result.state});
+        } catch {
+          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"uncertain",p_sid:null,p_detail:"Credit QA text acceptance could not be confirmed"});
+          results.push({template:job.template_id,state:"uncertain"});
+        }
+      }
+      return json({results});
+    }
     if(action!=="work")return json({error:"Unknown action"},404);
     try{for(let index=0;index<5;index++){if(!await dispatchOwnerReminder(service,account))break;}}
     catch(error){console.error("Owner reminder processing failed",error instanceof Error?error.message:"unknown");}
