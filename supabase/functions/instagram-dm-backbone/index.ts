@@ -619,15 +619,18 @@ Deno.serve(async (request) => {
     const action = text(payload.action, 40);
     const rawContact = payload.contact_id;
     // ManyChat can render its Contact ID variable as either a JSON number or string.
-    const contact = action === "qc_event" && typeof rawContact === "number" && Number.isSafeInteger(rawContact)
+    const contact = typeof rawContact === "number" && Number.isSafeInteger(rawContact)
       ? String(rawContact)
       : text(rawContact, 32);
-    const pilot = mode === "pilot";
     const validContact = /^\d{1,16}$/.test(contact) && Number.isSafeInteger(Number(contact)) && Number(contact) > 0;
-    if (!validContact || (pilot && contact !== (draft?.contact ?? Deno.env.get("INSTAGRAM_DM_PILOT_CONTACT")))) {
-      if (action === "qc_event") console.warn(validContact ? "instagram_qc_pilot_contact_rejected" : "instagram_qc_contact_id_invalid");
+    const pilotContact = draft?.contact ?? Deno.env.get("INSTAGRAM_DM_PILOT_CONTACT");
+    const liveCallback = action === "qc_event" || action === "get_prephub_status" || action === "late_reply";
+    if (!validContact || (mode === "pilot" && contact !== pilotContact && !liveCallback)) {
+      if (liveCallback) console.warn("instagram_live_callback_contact_id_invalid");
       return json({ error: "Contact unavailable" }, 403);
     }
+    // A callback for a real subscriber uses live data even if ManyChat sends the pilot scope header.
+    const pilot = mode === "pilot" && contact === pilotContact;
     if (action === "qc_event") return await captureQcEvent(contact, pilot, payload);
     const state = text(payload.state, 4);
     const input: Input = {
