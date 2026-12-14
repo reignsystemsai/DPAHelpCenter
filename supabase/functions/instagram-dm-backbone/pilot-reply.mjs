@@ -1,4 +1,4 @@
-import { classify, cleanEmail, greetingPattern } from "./flow.mjs";
+import { classify, cleanEmail } from "./flow.mjs";
 import {
   goodbye, greeting, later, manual, miss, outside, planReply, readiness, resumeBubble, statePrompt, wrap,
 } from "./copy.mjs";
@@ -16,9 +16,6 @@ export async function pilotReply({ fields, message, firstName, contact }, tools)
 
   if (["paused", "closed", "handoff"].includes(stage)) return {};
   if (route.route === "handoff") return { handoff: true };
-  if (stage !== "hello" && greetingPattern.test(String(message).trim())) {
-    return { bubble: resumeBubble({ action: "resume", reply: "Hey! 😊", resume_stage: canonical }) };
-  }
   switch (stage) {
     case "awaiting_application": {
       let result = applicationReply(message);
