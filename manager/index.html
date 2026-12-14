@@ -507,6 +507,18 @@
 
         </section>
         <section class="view digital-view" id="view-marketing">
+<section class="panel" id="prephub-live-marketing">
+  <div class="panel-head"><div><h3>PREPHUB Live</h3><small data-next>Monthly · Last Tuesday at 7 PM ET</small></div><button type="button" class="secondary" data-load>Refresh</button></div>
+  <div style="padding:16px;display:grid;gap:12px">
+    <p role="status"></p><a data-room hidden target="_blank" rel="noopener">Open PREPHUB Live Room</a>
+    <div><label><input type="checkbox" data-enabled> Sequence on</label> <button class="secondary" type="button" data-toggle>Save switch</button></div>
+    <details><summary>12-month calendar</summary><ul data-dates></ul></details>
+    <details><summary>Templates</summary><div data-templates></div><button class="secondary" type="button" data-save-templates>Save templates</button></details>
+    <details><summary>Replay link</summary><label>Event <select data-event></select></label> <label>URL <input type="url" data-replay></label> <button class="secondary" type="button" data-save-replay>Save replay link</button></details>
+    <details><summary>Registrations, attendance and Dot metrics</summary><ul data-metrics></ul></details>
+    <details><summary>Recent sends</summary><ul data-log></ul></details>
+  </div>
+</section>
 <div id="marketingAttribution" aria-labelledby="marketingAttributionTitle">
           <div class="stats crm-stats digital-tiles">
             <article class="stat"><div class="stat-value" data-digital-value data-metric="spend">—</div><div class="stat-top"><span class="stat-label">Google Spend</span></div><div class="digital-trend" data-trend="spend"></div></article>
@@ -2129,8 +2141,9 @@
 <script src="/manager/nurture-report.js?v=2" type="module"></script>
 <script src="/manager/autopilot.js?v=20261204-dpa-email-brand" type="module"></script>
 <script src="/manager/texts-inbox.js" type="module"></script>
-<script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=engagement-20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261214-ladder-live"></script><script src="/manager/doug-approvals.js?v=20261212-inbox-first"></script><script src="/manager/doug-booking.js?v=20261214-design"></script>
+<script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=engagement-20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261214-ladder-live"></script><script src="/manager/doug-approvals.js?v=20261212-inbox-first"></script><script src="/manager/doug-booking.js?v=prephub-live-1"></script>
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
+<script type="module" src="/manager/prephub-live-manager.mjs?v=1"></script>
 </body>
 </html>

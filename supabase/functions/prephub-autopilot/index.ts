@@ -329,6 +329,10 @@ async function dispatchCall(job:any,lead:any,state:any) {
 }
 
 async function dispatch(job:any) {
+  if (/^webinar-live-(?:build|1d|1h|start)-/.test(job.step_key) && check(await db.rpc("prephub_live_sequence_enabled"))) {
+    await finish(job,"canceled","Replaced by the PREPHUB Live monthly sequence");
+    return;
+  }
   const [settings, lead, state]=await Promise.all([
     config(),db.from("prephub_autopilot_snapshot").select("*").eq("id",job.lead_id).single().then(check),
     db.from("prephub_autopilot_leads").select("*").eq("lead_id",job.lead_id).single().then(check)
