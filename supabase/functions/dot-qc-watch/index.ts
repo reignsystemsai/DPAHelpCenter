@@ -85,6 +85,20 @@ async function draftFor(work: Work) {
     : "Sorry for the repeat. I can pick up where we left off and help with your question.";
 }
 
+async function runAlarm() {
+  const contacts: string[] = await rpc("dot_qc_alarm_poll") ?? [];
+  if (!contacts.length) return { pending: 0, tagged: 0 };
+  const config = await rpc("instagram_dm_backbone_pilot_config");
+  const token = config?.manychatKey || env("INSTAGRAM_DM_MANYCHAT_API_KEY") || env("MANYCHAT_API_KEY");
+  if (!token) return { pending: contacts.length, tagged: 0 };
+  const results = await Promise.allSettled(contacts.map(async contact => {
+    if (!await hold(token, contact)) return false;
+    await rpc("dot_qc_alarm_tagged", { p_contact: contact });
+    return true;
+  }));
+  return { pending: contacts.length, tagged: results.filter(result => result.status === "fulfilled" && result.value).length };
+}
+
 async function run() {
   const flagged = await rpc("dot_qc_scan");
   const work: Work[] = await rpc("dot_qc_next_work") ?? [];
@@ -138,7 +152,7 @@ Deno.serve(async (request) => {
     if (!await rpc("dot_qc_worker_auth", { p_digest: await sha256(key) })) {
       return reply({ error: "Unauthorized" }, 401);
     }
-    return reply(await run());
+    return reply(new URL(request.url).searchParams.get("task") === "alarm" ? await runAlarm() : await run());
   } catch {
     return reply({ error: "Dot QC Watch failed" }, 503);
   }

@@ -146,6 +146,21 @@ Deno.serve(async (request) => {
     const helixPreviewVerified = !contactsKey && kind === "completed" && source === "Helix Release" &&
       event_key === "helix-release:render-preview-verified" && summary === "Helix works: YES";
     let shouldText = input.urgency === "owner_requested" && (ownerRelease || helixPreviewVerified);
+    const dotAlarm = /^dot-qc-alarm:[0-9]{1,16}$/.test(event_key);
+    if (dotAlarm) {
+      if (contactsKey || kind !== "failed" || source !== "Dot QC Watch") return reply({ error: "invalid_event" }, 400);
+      const verified = await database("rpc/dot_qc_alarm_message", {
+        method: "POST", body: JSON.stringify({ p_event: event_key }),
+      });
+      if (!verified.ok) return reply({ error: "qc_state_unavailable" }, 503);
+      const alarm = await verified.json();
+      if (!alarm?.summary || !/^https:\/\/app[.]manychat[.]com\/fb3752972\/chat\/[0-9]{1,16}$/.test(alarm.url)) {
+        return reply({ error: "invalid_event" }, 400);
+      }
+      summary = alarm.summary;
+      next_step = alarm.url;
+      shouldText = true;
+    }
     if (approvalLink || approvalDone) {
       const verified = await database("rpc/doug_approval_alert_allowed", {
         method: "POST", body: JSON.stringify({ p_event: event_key, p_token: approvalLink ? approvalLink.slice(-22) : null }),
@@ -184,6 +199,7 @@ Deno.serve(async (request) => {
           Body: approvalLink ? approvalSummary + "\nTap to answer YES or NO:\n" + approvalLink :
             approvalDone ? "Done. " + (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim() || "Job completed").slice(0, 135) :
             helixPreviewVerified ? "Helix works: YES" :
+            dotAlarm ? summary + "\n" + next_step :
             source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out.",
         };
         const provider = await fetch("https://api.twilio.com/2010-04-01/Accounts/" + account + "/Messages.json", {
