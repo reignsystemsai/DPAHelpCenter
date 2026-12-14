@@ -152,6 +152,9 @@ async function leadEmail(job:any) {
   if(checked(await db.rpc("prephub_dated_email_displaces_nurture",{p_lead:job.lead_id})))
     return await deferNurtureForDot(job);
   if(String(job.event_key||"").startsWith("dpa-journey:"))return await sendDpaJourney(job);
+  const nancy=/^(?:dot-)?nancy:/.test(String(job.event_key||""));
+  const nancyCurrent=async ()=>!nancy||checked(await db.rpc("prephub_nancy_catch_up_current",{p_job:job.id}));
+  if(!await nancyCurrent())return null;
   const recovery=String(job.event_key||"").startsWith("access-recovery:");
   const scoreStep=String(job.event_key||"").startsWith("next-step:");
   const weekly75=String(job.event_key||"").startsWith("next-step:weekly75:");
@@ -164,8 +167,8 @@ async function leadEmail(job:any) {
     return !settings.paused&&(!scoreStep||settings.enabled&&(!settings.pilot_lead_id||settings.pilot_lead_id===job.lead_id));
   };
   const retryLater=()=>({defer:new Date(Date.now()+60*60000).toISOString(),reason:"Lead email paused"});
-  if((recovery||scoreStep)&&!await checkRelease())return retryLater();
-  if(!await weeklyCurrent()||!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
+  if((recovery||scoreStep||nancy)&&!await checkRelease())return retryLater();
+  if(!await nancyCurrent()||!await weeklyCurrent()||!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
   const lead=checked(await db.from("prephub_autopilot_snapshot").select("email,first_name,nurture_track,claimed_at,last_seen_at").eq("id",job.lead_id).single());
   if(recovery&&(lead.claimed_at||lead.last_seen_at))return null;
   if(scoreStep&&checked(await db.rpc("prephub_access_priority_pending",{p_lead:job.lead_id})))
@@ -195,8 +198,8 @@ async function leadEmail(job:any) {
     ...publisher,firstName:lead.first_name,subject:job.subject,message:job.content,
     contactUrl:contactLink,preparationUrl:preparationURL,applicationUrl:applicationURL
   });
-  if((recovery||scoreStep)&&!await checkRelease())return retryLater();
-  if(!await weeklyCurrent()||!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
+  if((recovery||scoreStep||nancy)&&!await checkRelease())return retryLater();
+  if(!await nancyCurrent()||!await weeklyCurrent()||!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
   const reserved=recoveryException
     ?checked(await db.rpc("prephub_recovery_email_exception",{...exceptionArgs,p_reserve:true}))
     :checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id}));
