@@ -67,7 +67,8 @@ async function deliver(job: any, from: string) {
   }else{
     if(!from||!await rpc("prephub_live_sms_send_allowed",{p_delivery:job.id,p_phone:job.phone}))return ["held",null];
     const first=typeof job.firstName==="string"?job.firstName:await rpc("prephub_live_email_first_name",{p_delivery:job.id});
-    const message=render(job.piece,job.edit,{...links,first:first?.trim()||"there"});
+    const join = await rpc("prephub_sms_root_mint",{p_destination:links.join,p_live_job:job.id});
+    const message=render(job.piece,job.edit,{...links,join,prephub:join,first:first?.trim()||"there"});
     const account=get("TWILIO_ACCOUNT_SID");
     response=await fetch("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json",{method:"POST",signal:AbortSignal.timeout(8000),
       headers:{Authorization:"Basic "+btoa(account+":"+get("TWILIO_AUTH_TOKEN"))},

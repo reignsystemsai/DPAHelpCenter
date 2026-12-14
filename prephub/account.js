@@ -92,6 +92,11 @@ async function init(){
  await window.PrepHubAccountReady;
  const visitor=localStorage.getItem('dpa_visitor_id')||crypto.randomUUID();localStorage.setItem('dpa_visitor_id',visitor);
  const heartbeat=()=>client.functions.invoke('track-site-visit',{body:{scope:'prephub',visitor_id:visitor,path:location.pathname}}).catch(()=>{});heartbeat();setInterval(heartbeat,30000);
+ const pendingSms=localStorage.getItem('dpa_pending_sms_root');
+ if (/^[A-Z2-9]{5}$/.test(pendingSms||'') && (await client.auth.getSession()).data.session) {
+  const {data,error}=await client.rpc('prephub_sms_root_open',{p_code:pendingSms});
+  if(!error){localStorage.removeItem('dpa_pending_sms_root');if(data){location.replace(data);return;}}
+ }
  await refresh();
  if(connected){
  if(!window.PrepHubWorkbookLoaded)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Your saved preparation could not finish loading. Refresh to retry.')),15000);window.addEventListener('prephub-workbook-loaded',()=>{clearTimeout(timer);resolve();},{once:true});});
