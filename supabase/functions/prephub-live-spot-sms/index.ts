@@ -1,4 +1,3 @@
-import { shortDomain, shortSmsFits } from "../_shared/prephub-short-sms.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { reminderText } from "./copy.mjs";
 
@@ -42,11 +41,6 @@ type Job = { id: string; phone: string; piece: string; first_name: string; state
 type Provider = Awaited<ReturnType<typeof provider>>;
 
 async function send(job: Job, twilio: Provider) {
-  const body = reminderText(job);
-  if (!shortSmsFits(body)) {
-    await rpc("prephub_live_spot_sms_result", { p_id: job.id, p_status: "canceled", p_sid: null });
-    return { piece: job.piece, status: "canceled" };
-  }
   let status = "uncertain";
   let sid: string | null = null;
   try {
@@ -55,7 +49,7 @@ async function send(job: Job, twilio: Provider) {
       headers: twilio.headers,
       signal: AbortSignal.timeout(7500),
       body: new URLSearchParams({
-        From: sender, To: job.phone, MessagingServiceSid: twilio.service, ShortenUrls: "true", Body: body,
+        From: sender, To: job.phone, MessagingServiceSid: twilio.service, Body: reminderText(job),
       }),
     });
     const receipt = await response.json();
@@ -88,9 +82,6 @@ Deno.serve(async request => {
       return Response.json({ processed: 0 });
     }
 
-    if (action !== "test-status" && Deno.env.get("PREPHUB_SMS_SHORT_DOMAIN") !== shortDomain) {
-      return Response.json({ error: "Verified Twilio short domain not configured" }, { status: 409 });
-    }
     const twilio = await provider();
     if (action === "test-status") {
       const rows = await rpc("prephub_live_spot_sms_test_receipts");

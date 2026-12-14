@@ -1,0 +1,7 @@
+body { margin:0; background:#f4f7fc; color:#07122b; font:1rem/1.5 Arial,sans-serif; }
+main { max-width:26rem; margin:12vh auto; padding:2rem; background:#fff; border-radius:.625rem; }
+.wordmark { font-weight:800; letter-spacing:.14em; }
+.wordmark span { color:#d22630; }
+h1 { font:700 2rem/1.15 Georgia,serif; }
+button { width:100%; padding:.85rem; border:0; border-radius:.625rem; color:#fff; background:#07122b; font:700 1rem Arial,sans-serif; cursor:pointer; }
+button:disabled { opacity:.65; }
