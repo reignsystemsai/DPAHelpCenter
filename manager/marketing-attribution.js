@@ -1,4 +1,6 @@
-import { metric, refreshWhileVisible, trend } from "./digital-dashboard.mjs";
+import { metric, refreshWhileVisible } from "./digital-dashboard.mjs";
+
+import { dailyTrend } from "./marketing-history.mjs";
 
 const panel = document.getElementById("marketingAttribution");
 const view = document.getElementById("view-marketing");
@@ -41,7 +43,10 @@ window.loadMarketingAttribution = async function (db, quiet = false) {
   refresh.disabled = true;
   if (!quiet) status.textContent = "Checking for the latest synced report…";
   try {
-    const { data, error } = await db.rpc("prephub_marketing_attribution");
+    const [{ data, error }, history] = await Promise.all([
+      db.rpc("prephub_marketing_attribution"),
+      db.rpc("manager_marketing_trend", { p_days: 30 }),
+    ]);
     if (error || !data) throw new Error("Marketing attribution is unavailable.");
 
     const money = new Intl.NumberFormat("en-US", { style: "currency", currency: data.currency || "USD" });
@@ -59,7 +64,13 @@ window.loadMarketingAttribution = async function (db, quiet = false) {
       [data.campaign, period, data.includes_partial_day && "Latest day is partial"].filter(Boolean).join(" · ");
     for (const chart of panel.querySelectorAll("[data-trend]")) {
       const key = chart.dataset.trend;
-      trend(chart, data[key], formats[key].format, data.campaign + "|" + data.currency);
+      if (history.error) {
+        const caption = document.createElement("small");
+        caption.textContent = "Daily history unavailable";
+        chart.replaceChildren(caption);
+      } else {
+        dailyTrend(chart, history.data || [], key, formats[key]);
+      }
     }
     sourceSplit(data);
 
