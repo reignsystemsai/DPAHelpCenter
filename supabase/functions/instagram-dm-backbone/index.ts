@@ -517,7 +517,33 @@ async function recordQcEvent(event: Record<string, unknown>, timeout: number) {
   return result.data;
 }
 
-async function captureQcEvent(contact: string, pilot: boolean, payload: Record<string, unknown>) {
+async function qcInboundContact(contact: string, token?: string) {
+  if (!token) return {};
+  try {
+    const response = await fetch("https://api.manychat.com/fb/subscriber/getInfo?subscriber_id=" + contact, {
+      headers: { authorization: "Bearer " + token },
+      redirect: "error",
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!response.ok) return {};
+    const result = await response.json();
+    const subscriber = result?.data;
+    if (result?.status !== "success" || String(subscriber?.id) !== contact ||
+      !Array.isArray(subscriber.tags) ||
+      !subscriber.tags.every((tag: { name?: string } | null) => typeof tag?.name === "string")) return {};
+
+    const subscribedAt = typeof subscriber.subscribed === "string" ? Date.parse(subscriber.subscribed) : NaN;
+    return {
+      started_flow: subscriber.tags.some((tag: { name: string }) => tag.name === "Started flow"),
+      subscribed_at: Number.isFinite(subscribedAt) ? new Date(subscribedAt).toISOString() : null,
+    };
+  } catch {
+    console.warn("instagram_dot_qc_contact_snapshot_unavailable");
+    return {};
+  }
+}
+
+async function captureQcEvent(contact: string, pilot: boolean, payload: Record<string, unknown>, token?: string) {
   const event = text(payload.event, 24);
   const message = text(payload.message, 2500);
   const step = event === "step1_sent" ? "step1" : text(payload.step, 80);
@@ -527,14 +553,17 @@ async function captureQcEvent(contact: string, pilot: boolean, payload: Record<s
   }
   const supplied = text(payload.event_id, 150);
   if (supplied && !eventId.test(supplied)) return json({ error: "Invalid QC event ID" }, 400);
+  const occurredAt = new Date().toISOString();
+  const inboundContact = event === "inbound" && !pilot ? await qcInboundContact(contact, token) : {};
   const entry = await recordQcEvent({
     event_id: await qcEventId("manychat", contact, pilot, event, supplied),
     contact_id: contact,
     event_kind: event === "inbound" ? "inbound" : "step",
-    occurred_at: new Date().toISOString(),
+    occurred_at: occurredAt,
     step: step || null,
     body: privateText(message),
-    meta: { ...qcMetadata(payload, pilot), actor: event === "inbound" ? "lead" : "manychat", source_event: event },
+    meta: { ...qcMetadata(payload, pilot), ...inboundContact,
+      actor: event === "inbound" ? "lead" : "manychat", source_event: event },
   }, 2500);
   return entry === false ? json({ error: "QC event rejected" }, 400) : json({ ok: true });
 }
@@ -659,7 +688,10 @@ Deno.serve(async (request) => {
     }
     // A callback for a real subscriber uses live data even if ManyChat sends the pilot scope header.
     const pilot = mode === "pilot" && contact === pilotContact;
-    if (action === "qc_event") return await captureQcEvent(contact, pilot, payload);
+    if (action === "qc_event") {
+      const token = draft?.manychatKey || Deno.env.get("INSTAGRAM_DM_MANYCHAT_API_KEY") || Deno.env.get("MANYCHAT_API_KEY");
+      return await captureQcEvent(contact, pilot, payload, token);
+    }
     const state = text(payload.state, 4);
     const input: Input = {
       stage: text(payload.stage, 24), message: text(payload.message, 2500),
