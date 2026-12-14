@@ -27,7 +27,8 @@ Deno.serve(async (req) => {
     const {customerId, campaignId, campaign, currency, timeZone, days} = JSON.parse(raw);
     if (customerId !== "101-476-4962" || typeof campaignId !== "string" || !/^\d{1,20}$/.test(campaignId)
         || typeof campaign !== "string" || !campaign.trim() || campaign.length > 255
-        || !/^[A-Z]{3}$/.test(currency) || typeof timeZone !== "string" || !Array.isArray(days) || days.length !== 30) throw Error();
+        || typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)
+        || typeof timeZone !== "string" || !Array.isArray(days) || ![30, 31].includes(days.length)) throw Error();
     const todayParts = new Intl.DateTimeFormat("en-US", {
       timeZone, year: "numeric", month: "2-digit", day: "2-digit",
     }).formatToParts(new Date());
@@ -52,6 +53,6 @@ Deno.serve(async (req) => {
     }
     return Response.json({ok: true, days: rows.length});
   } catch {
-    return Response.json({error: "Expected 30 complete days of DPA campaign metrics."}, {status: 400});
+    return Response.json({error: "Expected 30 complete account-local days, with today as an optional 31st day."}, {status: 400});
   }
 });
