@@ -152,7 +152,8 @@ export async function runSpecialist(context, agentId, ticketId) {
   const wantsReset = agentId === "cody" && /\b(reset|clear|wipe|start fresh)\b/i.test(claim.request) && /\b(cajamoda|test (account|thread|conversation))\b/i.test(claim.request);
   let result;
   if (isAuditor) result = await audit(apiKey, claim);
-  else if (["cody", "millie"].includes(agentId) && isCodeJob(claim.request)) result = await runCodeJob(apiKey, claim, agentId);
+  else if (["cody", "millie", "helix-coder"].includes(agentId) && isCodeJob(claim.request)) result = await runCodeJob(apiKey, claim, agentId);
+  else if (agentId === "helix-coder") result = { status: "blocked", summary: "This worker only accepts CODE jobs.", artifact: "" };
   else if (wantsReset) {
     const reset = await specialist({ action: "cody_reset_test", account: "cajamoda" }).catch((error) => ({ ok: false, error: error.message }));
     result = reset.ok
