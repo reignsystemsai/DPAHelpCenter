@@ -59,6 +59,7 @@ const yes = /^(?:yes(?: please)?|yeah|yep|absolutely|sure|i am|i'm interested|in
 const no = /^(?:no|no thanks|no, thanks|not really|nope|not interested)[.!\s]*$/i;
 export const greetingPattern = /^(?:hi|hey|hello|hi there|good (?:morning|afternoon|evening)|yo)[!.\s👋😊]*$/i;
 const helpDoug = /\b(?:talk|speak|connect) (?:with|to) (?:doug|a human|a person)\b/i;
+export const isQuestion = value => /\?|^(?:what|why|how|when|where|which|who|can|could|do|does|is|are|would|will|should)\b/i.test(value.trim());
 export const timelines = { "2 weeks": 14, "1 month": 30, "3 months": 90, "6+ months": 180 };
 
 export function classify({ stage, message, previousEmail, sharedAd }) {
@@ -69,7 +70,7 @@ export function classify({ stage, message, previousEmail, sharedAd }) {
     case "hello":
       return { route: sharedAd || greetingPattern.test(value) ? "greet" : "first_question" };
     case "greeting_reply":
-      return { route: /^(?:i(?:'m| am) )?(?:good|great|well|fine|okay|ok|doing well|doing good|not bad)(?:[,. ]|$)/i.test(value) ? "state" : "off_script" };
+      return { route: !value || isQuestion(value) ? "off_script" : "state" };
     case "state": {
       if (otherStates.has(plain.replace(/^(?:i(?:'m| am) in|i live in) /, "")) ||
         /^(?:somewhere else|neither|other state|outside (?:florida|georgia)|no)$/i.test(plain)) return { route: "outside" };
@@ -81,12 +82,12 @@ export function classify({ stage, message, previousEmail, sharedAd }) {
       return { route: yes.test(value) ? "accept" : "off_script" };
     case "first_live":
     case "timeline_live":
-      return /^save my spot$/i.test(plain)
+      return value && !isQuestion(value) && !greetingPattern.test(value)
         ? { route: stage === "first_live" ? "readiness" : "wrap" }
         : { route: "off_script" };
     case "readiness":
       if (/^(?:later|not right now|maybe later|not now)$/i.test(plain)) return { route: "later" };
-      return { route: /^(?:done|i(?:'m| am) done|i finished|finished|i did it(?: already)?|already did it|ok(?:ay)?|100\s*%?|\d{1,2}\s*%?)$/i.test(plain) ? "ask_email" : "off_script" };
+      return { route: /^(?:done|i(?:'m| am) done|i finished|finished|i did it(?: already)?|already did it|ok(?:ay)?|[+-]?\d+(?:\.\d+)?\s*%?)$/i.test(plain) ? "ask_email" : "off_script" };
     case "email": {
       const email = cleanEmail(value, previousEmail);
       if (email) return { route: "lookup", email };

@@ -3,8 +3,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { classify, cleanEmail, firstName, links, nextLiveEvent, states, areas, timelines } from "./flow.mjs";
 import { cardsForState } from "./cards.mjs";
 import { offScript } from "./overseer.mjs";
+import { draftDotReply } from "./dot-model.mjs";
 import { instagramCardBlock } from "./manychat.mjs";
-import { askEmail, greeting, prompts, liveInvite, manual, miss, planReply, program, readiness, resumeBubble, wrap } from "./copy.mjs";
+import { askEmail, dougHandoff, greeting, prompts, liveInvite, manual, miss, planReply, program, readiness, resumeBubble, wrap } from "./copy.mjs";
 import { conversationState, easternNight, nextFromSavedStep } from "./follow-up.mjs";
 import { runNightlySweep } from "./sweep.mjs";
 import { personalReadinessCard } from "./personal-card.mjs";
@@ -54,8 +55,18 @@ async function authorized(request: Request, nightly: boolean, pilot: PilotConfig
 
 type Input = { stage: string; message: string; previousEmail: string; sharedAd: boolean; history: unknown[] };
 
-// The overseer handles the approved reply patterns locally. Unknown questions go to Doug.
-const chooseAnswer = async () => "unanswered";
+async function draftSideAnswer(input: Input, contact: string, pilot: boolean) {
+  const history = input.history?.length ? input.history : await loadSideHistory(contact, pilot);
+  return draftDotReply({
+    apiKey: Deno.env.get("OPENAI_API_KEY"), stage: input.stage, message: input.message, history,
+  });
+}
+
+async function loadSideHistory(contact: string, pilot: boolean) {
+  const result = await db.rpc("instagram_dm_backbone_context", { p_contact: contact, p_pilot: pilot });
+  return Array.isArray(result.data?.thread) ? result.data.thread : [];
+}
+
 
 function check(result: { data: unknown; error: unknown }) {
   if (result.error) throw new Error("PREPHUB operation failed");
@@ -134,7 +145,7 @@ async function nightlySweep() {
     },
   });
   const done = await runNightlySweep({
-    now, conversations: conversations(), deliver, chooseAnswer,
+    now, conversations: conversations(), deliver, chooseAnswer: undefined,
     persistSummary: (conversation: { contact: string }, decision: { inbound: { id: string }; summary: object }) =>
       checkPromise(db.rpc("instagram_dm_backbone_summary", {
         p_contact: conversation.contact, p_pilot: false, p_inbound: decision.inbound.id, p_summary: decision.summary,
@@ -202,6 +213,16 @@ async function deliverInvite(claim: InviteClaim, delivery: NonNullable<ReturnTyp
 
 const emptyPilot = () => ({ version: "v2", content: { type: "instagram", messages: [] } });
 
+async function silentHandoff(contact: string, draft: PilotConfig, pilot: boolean) {
+  const delivery = inviteDelivery(draft);
+  if (!delivery || !draft.handoffFlow || !/^content[0-9A-Za-z_]+$/.test(draft.handoffFlow)) return "rejected";
+  const status = await sendHelper(contact, delivery.apiKey, draft.handoffFlow);
+  if (status === "accepted") await releaseStage(contact, pilot, { stage: "handoff" });
+  return status;
+}
+
+
+
 async function handleInbound(contact: string, payload: Record<string, unknown>, draft: PilotConfig, pilot: boolean) {
   const message = text(payload.message, 2500);
   const event = text(payload.event_id, 180);
@@ -213,21 +234,14 @@ async function handleInbound(contact: string, payload: Record<string, unknown>, 
     now: Date.now(), storageBaseUrl: project + "/storage/v1/object/public/prephub-instagram-cards/",
   });
   const response = await pilotReply({ fields, message, firstName: text(payload.first_name, 100), contact }, {
-    offScript: (input: Input) => offScript(input, chooseAnswer),
+    offScript: (input: Input) => offScript(input, turn => draftSideAnswer(turn, contact, pilot)),
     booking: async (id: string, email: string) => {
       if (!email) return null;
       const booking = check(await db.rpc("instagram_dm_release_booking", {
         p_contact: id, p_pilot: pilot, p_email: email,
       }));
       if (typeof booking !== "string" || !/^https:\/\/www\.dpahelpcenter\.com\/booking\/#[a-f0-9]{48}$/.test(booking)) return null;
-      const handle = crypto.randomUUID();
-      await releaseStage(contact, pilot, {
-        booking_url: booking, booking_handle: handle,
-        booking_expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      });
-      const redirect = new URL("/functions/v1/instagram-dm-backbone/booking-tap", project);
-      redirect.searchParams.set("tap", handle);
-      return redirect.href;
+      return booking;
     },
     program: async (state: string) => program(state, (await getImages(state)).program_image_url),
     lookup: async (email: string) => check(await db.rpc("instagram_dm_backbone_status", { p_email: email })),
@@ -244,12 +258,7 @@ async function handleInbound(contact: string, payload: Record<string, unknown>, 
       ? prompts[active as keyof typeof prompts] : { text: "Could you try that once more?" } };
   });
   if ("handoff" in response && response.handoff) {
-    const delivery = inviteDelivery(draft);
-    if (delivery && draft.handoffFlow && /^content[0-9A-Za-z_]+$/.test(draft.handoffFlow)) {
-      const assigned = await sendHelper(contact, delivery.apiKey, draft.handoffFlow);
-      if (assigned === "accepted") await releaseStage(contact, pilot, { stage: "handoff" });
-      if (assigned !== "rejected") return json(emptyPilot());
-    }
+    if (await silentHandoff(contact, draft, pilot) !== "rejected") return json(instagramCardBlock(dougHandoff));
     console.error("instagram_handoff_not_accepted");
     return json(instagramCardBlock({ text: "Could you tell me a little more about what you need help with?" }));
   }
@@ -272,9 +281,7 @@ async function handleInbound(contact: string, payload: Record<string, unknown>, 
       p_contact: contact, p_pilot: pilot, p_first: first,
     }));
     if (typeof token !== "string") return json({ error: "Live invite unavailable" }, 503);
-    const target = new URL("/functions/v1/instagram-dm-backbone/live-tap", project);
-    target.searchParams.set("tap", token);
-    const invite = liveInvite(state, event, (await getImages(state)).live_image_url, first, target.href);
+    const invite = liveInvite(state, event, (await getImages(state)).live_image_url, first);
     if (!invite) return json({ error: "Live invite unavailable" }, 503);
     if (["awaiting_booking", "booking_opened"].includes(String(fields.stage))) invite.title = `Outstanding! 😊 Also, I go live ${event.date}, 7 PM ET. Bring your questions!`;
     if (["awaiting_booking", "booking_opened"].includes(String(fields.stage))) invite.line = "";
@@ -399,7 +406,7 @@ Deno.serve(async (request) => {
       previousEmail: text(payload.previous_email, 254), sharedAd: payload.shared_ad === true,
       history: Array.isArray(payload.history) ? payload.history : [],
     };
-    const stageRequired = action === "classify" || action === "off_script" || action === "save_fields";
+    const stageRequired = action === "classify" || action === "off_script" || action === "native_side_reply" || action === "save_fields";
     if (stageRequired && !allowedStages.has(input.stage)) return json({ error: "Invalid stage" }, 400);
 
     const priorEmoji = lastMessageEmoji(input.history);
@@ -419,16 +426,28 @@ Deno.serve(async (request) => {
       return json({ status: "saved" });
     }
     if (action === "classify") return json(classify(input));
-    if (action === "off_script") {
-      const answer = await offScript(input, chooseAnswer);
+    if (action === "off_script" || action === "native_side_reply") {
+      const answer = await offScript(input, turn => draftSideAnswer(turn, contact, pilot));
+      if (action === "native_side_reply" && draft) {
+        if (answer.action === "none") return json(emptyPilot());
+        if (answer.action === "handoff") {
+          return json(await silentHandoff(contact, draft, pilot) !== "rejected"
+            ? instagramCardBlock(dougHandoff)
+            : instagramCardBlock({ text: "Could you tell me a little more about what you need help with?" }));
+        }
+        if (answer.action === "close") await releaseStage(contact, pilot, { stage: "closed" });
+      }
       if (answer.action === "none" || answer.action === "handoff") return json(answer);
       const firstQuestion = input.stage === "hello" && answer.action === "resume";
-      return json({
-        ...answer,
-        bubble: presentBubble(firstQuestion ? greeting(text(payload.first_name, 100), answer.reply) : resumeBubble(answer), priorEmoji),
-      });
+      const bubble = firstQuestion
+        ? (answer.reply ? greeting(text(payload.first_name, 100), answer.reply) : prompts.state)
+        : resumeBubble(answer);
+      return action === "native_side_reply" ? json(instagramCardBlock(bubble, priorEmoji))
+        : json({ ...answer, bubble: presentBubble(bubble, priorEmoji) });
     }
     if (action === "first_invite_timeout") {
+      const saved = await releaseStage(contact, pilot);
+      if (saved?.stage !== "first_live") return json({ status: "already_advanced" });
       const delivery = inviteDelivery(draft);
       if (!delivery) return json({ status: "awaiting_wiring" }, 503);
       const claim = check(await db.rpc("instagram_dm_backbone_claim_invite", {
@@ -459,9 +478,7 @@ Deno.serve(async (request) => {
           p_contact: contact, p_pilot: pilot, p_first: payload.first === true,
         }));
         if (typeof token !== "string") return json({ error: "Invite unavailable" }, 503);
-        const relay = new URL("/functions/v1/instagram-dm-backbone/live-tap", project);
-        relay.searchParams.set("tap", token);
-        tapUrl = relay.href;
+        // This reservation is used only by the one-hour timeout. The DM displays the live page itself.
       }
       const bubble = event
         ? liveInvite(selectedState, event, images.live_image_url, payload.first === true, tapUrl)
@@ -527,7 +544,7 @@ Deno.serve(async (request) => {
       const saved = check(await db.rpc("instagram_dm_backbone_summary", {
         p_contact: contact, p_pilot: pilot, p_inbound: snapshot.inbound.id, p_summary: snapshot.summary,
       }));
-      return json(saved ? await nextFromSavedStep(snapshot, chooseAnswer) : { action: "none" });
+      return json(saved ? await nextFromSavedStep(snapshot) : { action: "none" });
     }
     if (action === "advance_live_card") {
       const cardEvent = text(payload.card_event, 181);

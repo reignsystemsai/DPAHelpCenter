@@ -16,7 +16,7 @@ export async function pilotReply({ fields, message, firstName, contact }, tools)
 
   if (["paused", "closed", "handoff"].includes(stage)) return {};
   if (route.route === "handoff") return { handoff: true };
-  if (stage !== "hello" && greetingPattern.test(String(message).trim())) {
+  if (stage !== "hello" && stage !== "greeting_reply" && greetingPattern.test(String(message).trim())) {
     return { bubble: resumeBubble({ action: "resume", reply: "Hey! 😊", resume_stage: canonical }) };
   }
   switch (stage) {
@@ -44,7 +44,7 @@ export async function pilotReply({ fields, message, firstName, contact }, tools)
       const reply = await tools.offScript(input);
       if (reply.action === "handoff") return { handoff: true };
       if (reply.action === "pause") return { patch: { stage: "paused" }, bubble: resumeBubble(reply) };
-      return { patch: { stage: "state" }, bubble: greeting(firstName, reply.reply) };
+      return { patch: { stage: "state" }, bubble: reply.reply ? greeting(firstName, reply.reply) : statePrompt };
     }
     case "state":
       return { patch: { stage: "state" }, bubble: statePrompt };

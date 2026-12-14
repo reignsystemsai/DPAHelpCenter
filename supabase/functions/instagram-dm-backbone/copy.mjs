@@ -65,6 +65,7 @@ export const readiness = {
     "When you're done, come back and tell me what percentage it gave you, okay? 👍"),
   link: startHere,
 };
+export const dougHandoff = { text: "Absolutely! I'll have Doug reach out to you 😊" };
 export const askEmail = { text: bubble("Excellent 😁", prompts.email.text) };
 export const miss = { text: bubble("I couldn't find that one.", "Can you double-check the email?") };
 export const manual = { text: bubble("No worries!", prompts.manual_score.text) };

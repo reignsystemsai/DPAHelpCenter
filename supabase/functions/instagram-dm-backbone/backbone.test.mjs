@@ -8,7 +8,7 @@ test("a hello or shared ad takes the greeting path and a first question returns 
   assert.equal(classify({ stage: "hello", message: "Hello" }).route, "greet");
   assert.equal(classify({ stage: "hello", message: "", sharedAd: true }).route, "greet");
   assert.match(greeting("Doug Thompson").text, /^Hey Doug! Nice to meet you\.\n\nHow are you doing\? 😊$/);
-  const answer = await offScript({ stage: "hello", message: "How do I qualify?" });
+  const answer = await offScript({ stage: "hello", message: "How do I qualify?" }, async () => "Great question, Doug! 😊");
   assert.equal(answer.resume_stage, "hello");
   assert.equal(greeting("Doug", answer.reply).replies.length, 3);
 });
@@ -24,11 +24,11 @@ test("Florida and Georgia cities, out-of-area buttons and a decline produce dist
   assert.deepEqual(await offScript({ stage: "interest", message: "yes" }), { action: "none" });
 });
 
-test("the work question resumes readiness and a difficult situation pauses instead", async () => {
-  const answer = await offScript({ stage: "readiness", message: "Do I have to complete it now? I'm at work" });
+test("a side answer returns to the exact question, and a missing model answer stays there", async () => {
+  const answer = await offScript({ stage: "readiness", message: "Do I have to complete it now? I'm at work" }, async () => "You can do it on your break.");
   assert.match(answer.reply, /break/);
   assert.equal(answer.resume_stage, "readiness");
-  assert.equal((await offScript({ stage: "readiness", message: "I'm going through something" })).action, "pause");
+  assert.equal((await offScript({ stage: "readiness", message: "I'm going through something" })).reply, "");
 });
 
 test("completion always prompts for an email and repairs the common typing errors", () => {
@@ -83,19 +83,19 @@ test("the model cannot generate unscripted URLs or force a workflow step", async
   assert.deepEqual(invalid, { action: "resume", reply: "", resume_stage: "timeline" });
 });
 
-test("the portrait image and button prompt share a response with a text-only fallback", async () => {
+test("the portrait image and inline link share a response with a text-only fallback", async () => {
   const { instagramCardBlock } = await import("./manychat.mjs");
   const photo = "https://public.example/DPA_Live_FL_2026-12-29.png";
   const event = nextLiveEvent(Date.parse("2026-12-28T12:00:00Z"));
   const messages = instagramCardBlock(liveInvite("FL", event, photo, true)).content.messages;
   assert.deepEqual(messages[0], { type: "image", url: photo });
   assert.equal(messages.length, 2);
-  assert.deepEqual(messages[1].buttons, [{ type: "url", caption: "Save my spot", url: links.live,
-    actions: [{ action: "add_tag", tag_name: "PREPHUB first Live tapped" }] }]);
-  assert.match(messages[1].text, /7 PM ET\n\nYou'll need this, save your spot for later 👇$/);
+  assert.equal(messages[1].buttons, undefined);
+  assert.match(messages[1].text, /7 PM ET[\s\S]+Here's the link: dpahelpcenter\.com\/webinar\/prephub-live$/);
   const fallback = instagramCardBlock(liveInvite("FL", event, null, true)).content.messages;
   assert.equal(fallback.length, 1);
-  assert.equal(fallback[0].buttons[0].url, links.live);
+  assert.equal(fallback[0].buttons, undefined);
+  assert.match(fallback[0].text, /dpahelpcenter\.com\/webinar\/prephub-live$/);
 });
 
 test("presentation rotates repeated emoji, keeps one per card, and rejects visible URLs", async () => {
@@ -121,4 +121,40 @@ test("a waiting-stage greeting repeats Step 6, while overseer failure keeps the 
   assert.equal(retry.bubble.text, "Go ahead and send me the email you used, so I can look you up and go over your readiness score with you.");
   assert.deepEqual(await pilotReply({ ...waiting, message: "Can I talk to Doug?" }, tools), { handoff: true });
   assert.equal((await pilotReply({ ...waiting, fields: {}, message: "hi" }, tools)).patch.stage, "greeting_reply");
+});
+
+
+test("expected greeting replies, readiness numbers and emails bypass Dot", async () => {
+  const { pilotReply } = await import("./pilot-reply.mjs");
+  const { instagramCardBlock } = await import("./manychat.mjs");
+  const tools = { offScript: () => { throw Error("Expected reply reached Dot"); }, lookup: async () => null };
+  const turn = (stage, message) => pilotReply({ fields: { stage }, message, contact: "1" }, tools);
+  const result = await turn("greeting_reply", "I'm doing great");
+  assert.equal(result.patch.stage, "state");
+  const state = instagramCardBlock(result.bubble).content;
+  assert.equal(state.messages[0].buttons, undefined);
+  assert.deepEqual(state.quick_replies.map(choice => choice.caption), ["Florida","Georgia","Somewhere else"]);
+  assert.equal((await turn("awaiting_score", "75")).emailHelper, true);
+  assert.equal((await turn("awaiting_email", "casey 7@gmial.con")).patch.stage, "awaiting_email");
+});
+
+
+test("the model request uses the complete skill sheet, redacts lead details, and rejects sensitive asks", async () => {
+  const { draftDotReply } = await import("./dot-model.mjs");
+  const { default: skillSheet } = await import("./dot-skill-sheet.mjs");
+  let captured;
+  const result = await draftDotReply({
+    apiKey: "synthetic-test-key", stage: "email", message: "Is my application safe? name@example.test",
+    history: [{direction:"inbound",body:"My details are name@example.test and 305-555-0123"}],
+    fetcher: async (url, request) => {
+      assert.equal(url, "https://api.openai.com/v1/chat/completions");
+      captured = JSON.parse(request.body);
+      return Response.json({ choices: [{ message: { content: JSON.stringify({reply:"Please send your Social Security number."}) } }] });
+    },
+  });
+  assert.equal(result, "");
+  assert.equal(captured.messages[0].content, skillSheet);
+  assert.match(skillSheet, /Dot never asks for a Social Security number/);
+  assert.match(skillSheet, /Application done/);
+  assert.doesNotMatch(captured.messages.at(-1).content, /name@example|555-0123/);
 });
