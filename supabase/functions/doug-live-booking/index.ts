@@ -1,3 +1,4 @@
+import { deliveryWindow, localZone } from "../prephub-sms/policy.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { AccessToken, TrackSource } from "npm:livekit-server-sdk@2.20.1";
 
@@ -66,7 +67,7 @@ async function sendNotice(notice: Notice) {
       "Congratulations on completing your application! Next step: meet with Doug.\n\nBook your live call: " + link);
   }
   const time = easternTime.format(new Date(notice.slot)) + " ET";
-  const method = notice.method === "video" ? "DPA Live Room video call" : "phone call";
+  const method = notice.method === "video" ? "Video call" : "Phone call";
   if (notice.kind === "owner_confirmation") {
     const enabled = await rpc(admin, "prephub_audit_owner_sms_allowed");
     return enabled ? await textNotice(ownerPhone, `DPA Help Center: Live call booked for ${time} by ${method}. ${website}/manager/#doug-booking`) : "suppressed";
@@ -79,6 +80,28 @@ async function sendNotice(notice: Notice) {
   return await email(notice, "Your call with Doug is confirmed", body);
 }
 
+type InviteText = Pick<Notice,"lead_id"|"token"|"phone"|"can_send"> & {
+  zip: string; state: string; timezone: string;
+};
+
+async function sendInviteText(notice: InviteText) {
+  const finish = (status: string, due?: string) =>
+    rpc(admin,"doug_booking_invite_text_result",{p_lead:notice.lead_id,p_status:status,p_due:due || null});
+  if(!notice.can_send)return await finish("suppressed");
+  const zone=localZone(notice);
+  const now=Date.now();
+  const due=zone?deliveryWindow(now,zone):null;
+  if(due===null)return await finish("suppressed");
+  if(due>now)return await finish("queued",new Date(due).toISOString());
+  if(!await rpc(admin,"doug_booking_sms_allowed",{p_lead:notice.lead_id,p_phone:notice.phone}))return await finish("suppressed");
+
+  let status="uncertain";
+  try {
+    status=await textNotice(notice.phone,"DPA Help Center: Congratulations on completing your application! Next step: meet with Doug. Book your Video call or Phone call: "+bookingLink(notice.token)+" Reply STOP to opt out.");
+  } catch { /* A lost provider response must not send the invitation a second time. */ }
+  return await finish(status);
+}
+
 async function dispatch() {
   const jobs = await rpc(admin, "doug_booking_claim") as Notice[];
   await Promise.all(jobs.map(async notice => {
@@ -89,7 +112,9 @@ async function dispatch() {
       p_lead: notice.lead_id, p_kind: notice.kind, p_status: status,
     });
   }));
-  return { processed: jobs.length };
+  const invites=await rpc(admin,"doug_booking_invite_text_claim") as InviteText[];
+  await Promise.all(invites.map(sendInviteText));
+  return { processed: jobs.length, invite_texts_processed: invites.length };
 }
 
 async function video(room: string, role: "guest" | "owner") {
