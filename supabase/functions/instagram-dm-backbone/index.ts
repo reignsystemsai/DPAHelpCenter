@@ -1,3 +1,4 @@
+import { completedLead, returningWelcome, returningOffer, acceptsDoug, pressingForHelp, restartLanguage } from "./returning-lead.mjs";
 import { draftDotReply, privateText } from "./dot-model.mjs";
 import { addPathTags } from "./manychat-paths.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -56,16 +57,17 @@ type ReadinessStatus = { name: string; score: number; areaKeys: string[] };
 type Input = { stage: string; message: string; previousEmail: string; sharedAd: boolean; history: unknown[];
   late?: boolean; storedHistoryLoaded?: boolean; status?: Pick<ReadinessStatus, "score" | "areaKeys"> };
 
-async function storedConversation(contact: string, pilot: boolean) {
+async function storedConversation(contact: string, pilot: boolean, since = "") {
   const { data, error } = await db.from("ig_dm_conversations")
-    .select("id,email,conversation_stage,handoff").eq("contact_id", contact).eq("is_test", pilot).maybeSingle();
+    .select("id,lead_id,email,conversation_stage,handoff").eq("contact_id", contact).eq("is_test", pilot).maybeSingle();
   if (error) throw new Error("PREPHUB conversation unavailable");
   const thread: { direction: string; body: string; occurred_at: string }[] = [];
   if (data) {
     const pageSize = 500;
     for (let offset = 0; ; offset += pageSize) {
-      const page = await db.from("ig_dm_messages").select("direction,body,occurred_at")
-        .eq("conversation_id", data.id).order("occurred_at").order("id").range(offset, offset + pageSize - 1);
+      let messages = db.from("ig_dm_messages").select("direction,body,occurred_at").eq("conversation_id", data.id);
+      if (since) messages = messages.gte("occurred_at", since);
+      const page = await messages.order("occurred_at").order("id").range(offset, offset + pageSize - 1);
       if (page.error) throw new Error("PREPHUB conversation history unavailable");
       thread.push(...page.data);
       if (page.data.length < pageSize) break;
@@ -174,6 +176,17 @@ async function handleInbound(contact: string, payload: Record<string, unknown>, 
   if (!message || !eventId.test(event)) return json({ error: "Invalid pilot event" }, 400);
   let fields = await releaseStage(contact, pilot, null, event);
   if (!fields || fields.duplicate || fields.stage === "handoff") return json(emptyPilot());
+  const reportedStage = text(payload.stage, 40);
+  const history = Array.isArray(payload.history) ? payload.history : [];
+  const returning = { stage: reportedStage, history, message, previousEmail: "", sharedAd: false };
+  if (completedLead(fields, null, returning, payload) || payload.late === true || reportedStage === "closed") {
+    const since = text(fields.reset_at, 40);
+    const saved = await storedConversation(contact, pilot, since);
+    const turn = { ...returning, history: [...saved.thread, ...(since ? [] : history)] };
+    if (completedLead(fields, saved.conversation, turn, payload)) {
+      return json(await returningReply(contact, pilot, draft, payload, fields, saved, turn));
+    }
+  }
   const late = payload.action === "late_reply" || payload.late === true ||
     ["closed", "wrap", "paused"].includes(String(fields.stage));
   const incomingEmail = message.includes("@") || Boolean(cleanEmail(message, String(fields.previous_email ?? "")));
@@ -440,16 +453,63 @@ async function lookupReply(contact: string, pilot: boolean, draft: PilotConfig |
     areas: result.areaKeys, path_tags_applied: tagged, bubble: presentBubble(bubble, priorEmoji) }), result);
 }
 
+async function returningReply(
+  contact: string, pilot: boolean, draft: PilotConfig | null, payload: Record<string, unknown>,
+  fields: Record<string, unknown> | null, saved: Awaited<ReturnType<typeof storedConversation>>, input: Input,
+) {
+  const phase = text(fields?.returning_phase, 20);
+  const linked = saved.conversation?.lead_id
+    ? check(await db.from("prephub_leads").select("first_name,email")
+      .eq("id", saved.conversation.lead_id).maybeSingle()) as { first_name?: string; email?: string } | null
+    : null;
+  const name = firstName(text(linked?.first_name, 100) || text(payload.first_name, 100));
+  const addressed = (value: string) => name ? `${name}, ${value}` : value;
+  const plain = (value: string) => withDotRoute(instagramCardBlock({ text: value }), "late");
+  const status = await lookupStatus(text(linked?.email, 254) || text(fields?.lookup_email, 254) ||
+    text(saved.conversation?.email, 254) || text(fields?.previous_email, 254));
+  if (classify({ ...input, stage: "returning_completed" }).route === "handoff" ||
+      (phase === "offered" && acceptsDoug(input.message))) {
+    const token = draft?.manychatKey || Deno.env.get("INSTAGRAM_DM_MANYCHAT_API_KEY");
+    const handoffFlow = draft?.handoffFlow || Deno.env.get("INSTAGRAM_DM_HANDOFF_FLOW_NS");
+    if (token && handoffFlow && /^content[0-9A-Za-z_]+$/.test(handoffFlow) &&
+        await sendHelper(contact, token, handoffFlow) === "accepted") {
+      await releaseStage(contact, pilot, { stage: "handoff", returning_phase: "assigned" });
+      return plain("Absolutely! I'll have Doug reach out to you 😊");
+    }
+    return plain(addressed("You can keep working through your next steps in PREPHUB while we get you help."));
+  }
+  if (!phase) {
+    await releaseStage(contact, pilot, { stage: "returning_completed", returning_phase: "asked" });
+    return plain(addressed(returningWelcome));
+  }
+
+  const answer = await draftDotReply({
+    apiKey: Deno.env.get("OPENAI_API_KEY"), stage: "returning_completed", message: input.message,
+    history: input.history, readinessStatus: status ? { score: status.score, areaKeys: status.areaKeys } : null,
+    returningGuided: phase === "guided",
+  }).catch(() => null);
+  if (phase === "guided" && (answer?.disposition === "needs_doug" || pressingForHelp(input.message))) {
+    await releaseStage(contact, pilot, { returning_phase: "offered" });
+    return plain(addressed(returningOffer));
+  }
+  const guidance = "Open PREPHUB to see your readiness score, the areas left to work on, and the plans available to you.";
+  const drafted = answer?.reply && !restartLanguage.test(answer.reply) ? answer.reply : "";
+  await releaseStage(contact, pilot, { returning_phase: "guided" });
+  return plain(addressed(drafted ? `${drafted}\n\n${guidance}` : guidance));
+}
+
 async function lateDynamicReply(contact: string, pilot: boolean, draft: PilotConfig | null, payload: Record<string, unknown>, input: Input) {
   const lateReply = (reply: ReturnType<typeof instagramCardBlock>) => json(withDotRoute(reply, "late"));
   if (!input.message) return lateReply(emptyPilot());
-  const [fields, saved] = await Promise.all([releaseStage(contact, pilot), storedConversation(contact, pilot)]);
+  const fields = await releaseStage(contact, pilot);
+  const since = text(fields?.reset_at, 40);
+  const saved = await storedConversation(contact, pilot, since);
   if (fields?.stage === "handoff" || saved.conversation?.handoff) return lateReply(emptyPilot());
   const previousEmail = text(fields?.previous_email, 254) || input.previousEmail;
   const aliases: Record<string, string> = { awaiting_score: "readiness", awaiting_email: "email", awaiting_area: "area" };
   const savedStage = text(fields?.stage, 40) || text(saved.conversation?.conversation_stage, 40) || input.stage;
   const stage = aliases[savedStage] ?? savedStage;
-  const history = [...saved.thread, ...input.history];
+  const history = [...saved.thread, ...(since ? [] : input.history)];
   const turn = { ...input, stage, history, previousEmail, late: true, storedHistoryLoaded: true };
   const emailTurn = Boolean(cleanEmail(input.message, previousEmail)) || /[^\s@]+@[a-z0-9]/i.test(input.message)
     || (stage === "email" && declinesEmail(input.message));
@@ -462,6 +522,9 @@ async function lateDynamicReply(contact: string, pilot: boolean, draft: PilotCon
     ig_username: /^[a-z0-9._]{1,30}$/i.test(handle) ? handle : null,
   }, p_fields: {} });
   if (stored.error) console.warn("instagram_dot_inbound_history_unavailable");
+  if (completedLead(fields, saved.conversation, { ...turn, stage: input.stage || turn.stage }, payload)) {
+    return json(await returningReply(contact, pilot, draft, payload, fields, saved, turn));
+  }
   const manualScore = stage === "manual_score" ? parseManualScore(input.message) : null;
   if (manualScore !== null) return await manualScoreReply(contact, pilot, manualScore, payload);
   if (emailTurn) return await lookupReply(contact, pilot, draft, payload, turn, fields);

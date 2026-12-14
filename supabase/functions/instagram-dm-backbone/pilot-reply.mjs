@@ -81,7 +81,7 @@ export async function pilotReply({ fields, message, firstName, contact }, tools)
     case "save_timeline":
       return { patch: { timeline: route.timeline }, nextInvite: true };
     case "close":
-      return { patch: { stage: "closed" }, bubble: goodbye(firstName) };
+      return { patch: { stage: "returning_completed" }, bubble: goodbye(firstName) };
     case "readiness":
       return { patch: { stage: "awaiting_score" }, bubble: readiness };
     case "stop":
