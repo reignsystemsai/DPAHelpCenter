@@ -408,7 +408,14 @@
         </section>
         <section class="view" id="view-marketing">
           <section class="panel" id="marketingAttribution" aria-labelledby="marketingAttributionTitle" style="margin-bottom:16px">
-            <div class="panel-head"><div><h3 id="marketingAttributionTitle">DPA Google Ads and PrepHub leads</h3><small data-report-period>Last 30 complete days</small></div></div>
+            <div class="panel-head">
+              <div>
+                <h3 id="marketingAttributionTitle">DPA Google Ads and PrepHub leads</h3>
+                <small data-report-period>Last 30 days</small>
+                <small>Last updated <time data-google-updated>—</time></small>
+              </div>
+              <button type="button" class="secondary" id="refreshGoogleData">Refresh Google data</button>
+            </div>
             <div class="stats marketing-primary-stats">
               <article class="stat"><div class="stat-top"><span class="stat-label">Google Spend</span></div><div class="stat-value" data-metric="spend">—</div></article>
               <article class="stat marketing-google-leads"><div class="stat-top"><span class="stat-label">Google Leads</span></div><div class="stat-value" data-metric="google">—</div></article>
@@ -1320,6 +1327,9 @@
       const people=new Map(leads.map(lead=>[lead.id,lead]));
       document.getElementById("marketingActivity").innerHTML=emails.slice(0,30).map(item=>`<tr><td>${safeText(people.get(item.lead_id)?.email||"Customer")}</td><td>${safeText(item.subject||item.template_key)}</td><td>${safeText(resendActivity(item)||item.metadata?.resend_event||item.status)}</td><td>${safeText(new Date(item.occurred_at).toLocaleString())}</td></tr>`).join("")||'<tr><td colspan="4">No Resend activity in the last 30 days.</td></tr>';
     }
+    document.getElementById("refreshGoogleData").addEventListener("click",()=>{
+      if(managerSession)void window.loadMarketingAttribution?.(supabaseClient);
+    });
     document.getElementById("refreshMarketing").addEventListener("click",()=>{
       void window.loadMarketingAttribution?.(supabaseClient);
       loadManagerData().catch(error=>showToast(error.message));
@@ -1825,7 +1835,7 @@
 <script src="/manager/daisy.js?v=20261202-practice"></script>
 <script src="/manager/daisy-practice.js?v=20261203-adaptive"></script>
 <script src="/manager/call-history.js?v=20261202-transfer-times"></script>
-<script src="/manager/marketing-attribution.js?v=2"></script>
+<script src="/manager/marketing-attribution.js?v=3"></script>
 <script src="/manager/application-review.js?v=1"></script>
 <script src="/manager/funnel-dashboard.js?v=4" type="module"></script>
 <script src="/manager/prephub-self-audit.js?v=13" type="module"></script>
