@@ -1,3 +1,4 @@
+import { instagramEmail, instagramHandoff } from "../_shared/prephub-instagram-handoff.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {postWithContactCardFallback,withFirstContactCard} from "../_shared/prephub-sms-contact-card.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
@@ -355,7 +356,7 @@ async function dispatch(job:any) {
     return;
   }
   if(["welcome","dpa-welcome"].includes(job.step_key)) {
-    const templates=job.step_key==="welcome"?["prephub_intake_welcome","prephub_manychat_welcome"]:["prephub_intake_dpa_welcome"];
+    const templates=job.step_key==="welcome"?(instagramHandoff(lead.assessment)?["prephub_intake_welcome"]:["prephub_intake_welcome","prephub_manychat_welcome"]):["prephub_intake_dpa_welcome"];
     const receipt=check(await db.from("lead_communications").select("provider_message_id")
       .eq("lead_id",lead.id).in("template_key",templates)
       .not("provider_message_id","is",null).in("status",["sent","delivered","opened","clicked"]).limit(1).maybeSingle());
@@ -407,7 +408,10 @@ async function dispatch(job:any) {
     oneTap.searchParams.set("ref",applicationRef);
     applicationURL=tracking.link(oneTap.href);
   }
-  const {subject,html}=buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:nurtureLeadContext(recipient).state,
+  const handoff = ["welcome","dpa-welcome"].includes(key) && instagramHandoff(recipient.assessment);
+  const {subject,html}=handoff ? instagramEmail(recipient.first_name,
+    key === "dpa-welcome" ? applicationURL || await prephubEntry(db,recipient.id,"application") : login,
+    {...details,unsubscribeUrl:details.unsubscribe}) : buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:nurtureLeadContext(recipient).state,
     register,address:details.address,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
     ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,applicationURL,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});

@@ -1,3 +1,5 @@
+import { instagramHandoff, instagramMessage, instagramEmail } from "./prephub-instagram-handoff.ts";
+import { approvedSmsFormat } from "../../../manager/prephub-sms-plan.mjs";
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {DPA_READINESS_REEL_URL,renderDpaReadinessEmail,renderCompactDpaReadinessSms,dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {prephubEntry} from "./prephub-entry.ts";
@@ -49,6 +51,10 @@ export async function makeJourneyEmail(db:any,job:any,settings:{business:string,
  const links=await actions(db,job);
  const get=(key:string)=>links.find(link=>link.action===key)?.url;
  const app=get("application");
+ if(job.step==="ready" && app) {
+   const lead=verified(await db.from("prephub_leads").select("assessment").eq("id",job.lead_id).single()) as {assessment?:unknown};
+   if(instagramHandoff(lead.assessment)) return instagramEmail(job.first_name,tracking?tracking.link(app):app,settings);
+ }
  const reel=get("reel");
  const trackedReel=reel?await compact(db,job.lead_id,[{action:"reel",url:reel}]):undefined;
  return renderDpaReadinessEmail(stages[job.step],{
@@ -65,6 +71,7 @@ export async function makeJourneySms(db:any,job:any){
  if (stage === "ready") {
    const lead = verified(await db.from("prephub_leads").select("assessment,zip,phone,nurture_state")
      .eq("id",job.lead_id).single()) as {assessment?:Record<string,unknown> | null,zip?:string,phone?:string,nurture_state?:string};
+   if(instagramHandoff(lead.assessment)) return approvedSmsFormat(instagramMessage(job.first_name)+" "+link);
    state = resolveDpaOfferState(lead);
  }
  const body=renderCompactDpaReadinessSms(stage,{state,link});

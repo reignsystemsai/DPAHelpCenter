@@ -1,3 +1,4 @@
+import { instagramHandoff, instagramMessage } from "../_shared/prephub-instagram-handoff.ts";
 import { approvalRcsChip, approvalRcsConfig } from "../_shared/approval-rcs.mjs";
 import {helixVoiceMedia, transcribeHelixVoice} from "./helix-voice.mjs";
 import {ownerForwardLeadId,suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
@@ -137,6 +138,11 @@ async function dispatchOwnerReminder(service:string,account:string,key?:string) 
 }
 async function planIntakeBody(details:any){
   const url=await prephubEntry(db,details.lead_id);
+  const lead=await db.from("prephub_leads").select("assessment").eq("id",details.lead_id).single();
+  if(lead.error)throw lead.error;
+  if(instagramHandoff(lead.data?.assessment)) {
+    return approvedSmsFormat(instagramMessage(details.first_name) + " " + url);
+  }
   const body=prephubPlanSms({firstName:details.first_name,score:details.score,section:details.section,state:resolveDpaOfferState(details),url});
   if(dpaReadinessSmsSegments(body).segments>2)throw Error("PREPHUB plan text exceeds two segments");
   return body;
