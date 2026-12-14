@@ -10,6 +10,7 @@ export async function purgeOne(client:any,item:any){
  try{
   const reports=check(await client.from('prephub_credit_reports').select('storage_path').eq('lead_id',item.id)),docs=check(await client.from('prephub_documents').select('storage_path').eq('lead_id',item.id)),calls=check(await client.from('daisy_crm_actions').select('result').eq('lead_id',item.id));
   for(const [bucket,paths] of [['prephub-credit-reports',reports.map((r:any)=>r.storage_path)],['prephub-documents',docs.map((r:any)=>r.storage_path)],['daisy-call-recordings',calls.map((r:any)=>r.result?.recording_storage_path)]] as any){const keys=paths.filter(Boolean);if(keys.length)check(await client.storage.from(bucket).remove(keys));}
-  check(await client.rpc('finalize_trashed_lead',{p_lead:item.id,p_deleted:item.deletedAt}));
+  const deleted=check(await client.rpc('finalize_trashed_lead',{p_lead:item.id,p_deleted:item.deletedAt}));
+  if(deleted!==true)throw Error('Permanent deletion could not be confirmed');
  }catch(e){await client.from('lead_operations').update({purging_at:null}).eq('lead_id',item.id);throw e;}
 }

@@ -23,6 +23,5 @@ export function engagementFor(lead:any, data:any){
 
 export function engagementGroup(engagement:any,fields:any={}){
  if(['DPA Transfers','DPA Transfer Leads'].includes(fields.prep_group))return 'DPA Transfers';
- if(fields.prep_group==='New Leads'&&(Date.parse(engagement.at)||0)<=(Date.parse(fields.prep_group_updated_at)||0))return 'New Leads';
  return fields.prep_group==='Engaged Leads'||engagement.engaged?'Engaged Leads':'New Leads';
 }
