@@ -1,4 +1,4 @@
-const plans:Record<string,string>={self:'Instant Prep Plan',review:'Agent Review + Plan',full:'First-Time Homebuyer Credit Pathway',sweep:'Credit Sweep + Tradeline Assessment'};
+const plans:Record<string,string>={self:'Instant Credit Prep Plan',review:'Credit Review + Plan',full:'First-Time Homebuyer Credit Pathway',sweep:'Credit Sweep + Tradeline Assessment'};
 export function creditInterestNote(action:any,result:any,verifiedPlan?:any){
  const request=result.credit_support_request,turns=result.transcript||[],quote=String(request?.client_quote||'').trim();
  if(!action.lead_id||request?.requested!==true||!quote||quote.length>1200||request.plan_key&&!plans[request.plan_key])return null;
