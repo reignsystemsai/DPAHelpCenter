@@ -50,16 +50,17 @@ export function daisyFilter(prompt) {
 }
 
 const stateOffers = {
-  FL: 'Up to $35,000 toward your down payment and closing costs\nFlorida Hometown Heroes · for those who qualify',
-  GA: 'Up to $12,500 toward your down payment and closing costs\nGeorgia Dream PEN/CHOICE · for those who qualify',
+  FL: 'Up to $35,000 toward your down payment / closing costs\nFlorida Hometown Heroes · for those who qualify',
+  GA: 'Up to $12,500 toward your down payment / closing costs\nGeorgia Dream PEN/CHOICE · for those who qualify',
 };
 export const sampleFields = { first_name: 'Avery', readiness_score: 75,
   chosen_plan: 'Credit Pathway', check_back_date: 'March 16', plan_url: 'https://www.dpahelpcenter.com/prephub/',
   credit_url: 'https://www.dpahelpcenter.com/prephub/?view=credit',
   application_url: 'https://www.dpahelpcenter.com/application/', booking_url: 'https://www.dpahelpcenter.com/booking/' };
 
-export function mergeCreditCopy(text, fields, state) {
+export function mergeCreditCopy(text, fields, state, channel) {
   const offer = Object.hasOwn(stateOffers, state) ? stateOffers[state] : 'Down payment assistance starts here';
-  const values = { ...fields, state_amount: offer };
+  const stateAmount = channel === 'call' ? offer.replace(' / closing costs', ' or closing costs') : offer;
+  const values = { ...fields, state_amount: stateAmount };
   return text.replace(/\{\{([a-z_]+)\}\}/g, (token, name) => Object.hasOwn(values, name) ? values[name] : token);
 }
