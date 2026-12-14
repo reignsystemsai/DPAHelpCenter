@@ -1,40 +1,23 @@
-<!DOCTYPE html>
-<html><head><meta charset="utf-8"><style>
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{width:1200px;height:628px;font-family:Inter,Arial,sans-serif;background:#fff;color:#081F5C;overflow:hidden;position:relative}
-.top{position:absolute;left:64px;top:46px}
-.wm{font-size:34px;font-weight:800;letter-spacing:-.5px}
-.swoosh{width:178px;height:5px;background:#D32630;border-radius:4px;margin-top:4px;transform:rotate(-1.5deg)}
-.tag{font-size:13px;font-weight:700;letter-spacing:4px;margin-top:10px}
-.stars{position:absolute;right:64px;top:54px;color:#D32630;font-size:34px;letter-spacing:6px}
-.left{position:absolute;left:64px;top:190px;width:500px}
-.state{display:inline-block;background:#081F5C;color:#fff;font-size:20px;font-weight:700;letter-spacing:4px;padding:8px 16px;border-radius:6px}
-.get{font-size:30px;font-weight:600;margin-top:22px}
-.amt{font-size:148px;font-weight:800;line-height:.95;letter-spacing:-5px;white-space:nowrap}
-.amt span{color:#D32630}
-.toward{font-size:24px;font-weight:500;color:#3B4A73;margin-top:10px}
-.divider{position:absolute;left:600px;top:200px;bottom:90px;width:2px;background:#E3E7F0}
-.right{position:absolute;left:640px;top:196px;width:500px}
-.prog{display:inline-block;background:#D32630;color:#fff;font-size:22px;font-weight:700;padding:9px 18px;border-radius:6px}
-ul{list-style:none;margin-top:22px}
-li{font-size:23px;font-weight:500;line-height:1.3;margin-bottom:16px;padding-left:34px;position:relative;color:#1E2A4F}
-li:before{content:"✓";position:absolute;left:0;top:0;color:#D32630;font-weight:800}
-.foot{position:absolute;left:64px;right:64px;bottom:30px;font-size:16px;color:#6B7698;display:flex;justify-content:space-between}
-.bar{position:absolute;left:0;right:0;bottom:0;height:10px;background:linear-gradient(90deg,#081F5C 0 50%,#D32630 50% 100%)}
+body{width:1170px;height:2532px;font-family:Inter,Arial,sans-serif;background:#fff;color:#081F5C;overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:120px 90px 110px}
+.bar{position:absolute;left:0;right:0;bottom:0;height:24px;background:linear-gradient(90deg,#081F5C 0 50%,#D32630 50% 100%)}
+.wm{font-size:58px;font-weight:800;letter-spacing:-1px}.wm span{color:#D32630}
+.sw{width:280px;height:9px;background:#D32630;border-radius:6px;margin-top:10px;transform:rotate(-1.5deg)}
+.tag{font-size:24px;font-weight:700;letter-spacing:7px;margin-top:18px}
+.stars{color:#D32630;font-size:56px;letter-spacing:10px}
+.foot{display:flex;justify-content:space-between;font-size:30px;color:#6B7698}
+.state{display:inline-block;background:#081F5C;color:#fff;font-size:38px;font-weight:700;letter-spacing:7px;padding:16px 28px;border-radius:12px}
+.get{font-size:64px;font-weight:600;margin-top:40px}
+.amt{font-size:270px;font-weight:800;line-height:.92;letter-spacing:-12px}.amt span{color:#D32630}
+.toward{font-size:46px;font-weight:500;color:#3B4A73;margin-top:20px;line-height:1.3}
+.prog{display:inline-block;background:#D32630;color:#fff;font-size:44px;font-weight:700;padding:18px 32px;border-radius:12px}
+ul{list-style:none;margin-top:44px}li{font-size:43px;font-weight:500;line-height:1.3;margin-bottom:30px;padding-left:70px;position:relative;color:#1E2A4F}
+li:before{content:"✓";position:absolute;left:0;color:#D32630;font-weight:800}
 </style></head><body>
-<div class="top"><div class="wm">DPA HELP CENTER</div><div class="swoosh"></div><div class="tag">DOWN PAYMENT ASSISTANCE</div></div>
+<div><div class="wm">DPA HELP CENTER</div><div class="sw"></div><div class="tag">DOWN PAYMENT ASSISTANCE</div></div>
 <div class="stars">★★★★★</div>
-<div class="left">
-<div class="state">{{STATE}}</div>
-<div class="get">Get up to</div>
-<div class="amt">{{AMT}}<span>K</span></div>
-<div class="toward">toward your down payment &amp; closing costs</div>
-</div>
-<div class="divider"></div>
-<div class="right">
-<div class="prog">{{PROG}}</div>
-<ul>{{BULLETS}}</ul>
-</div>
-<div class="foot"><span>For first-time homebuyers who qualify</span><span>dpahelpcenter.com</span></div>
-<div class="bar"></div>
+<div><div class="state">{{STATE}}</div><div class="get">Get up to</div><div class="amt">{{AMT}}<span>K</span></div><div class="toward">toward your down payment<br>&amp; closing costs</div></div>
+<div><div class="prog">{{PROG}}</div><ul>{{BULLETS}}</ul></div>
+<div class="foot"><span>For first-time homebuyers who qualify</span><span>dpahelpcenter.com</span></div><div class="bar"></div>
 </body></html>
