@@ -28,6 +28,7 @@ function render(data) {
   event.replaceChildren(...dates.map(day=>new Option(format(day),day)));
   event.value=dates.includes(selected)?selected:data.event;
   panel.querySelector('[data-replay]').value=data.replays[event.value]||'';
+  panel.querySelector('[data-video-url]').value=data.video||'';
   summaryList(panel.querySelector('[data-dates]'),data.dates.map(format),'Upcoming PREPHUB Live dates');
   summaryList(panel.querySelector('[data-log]'),data.log.map(r=>[r.event_date,r.piece,r.channel,r.status,
     new Date(r.created_at).toLocaleString('en-US',{timeZone:'America/New_York'}),'ET'].join(' · ')),'Recent sends');
@@ -75,3 +76,24 @@ window.prepHubLiveCalendar=async container=>{
 const view=panel.closest('#view-marketing');
 const openObserver=new MutationObserver(()=>{if(view.classList.contains('active')&&!state)void update(null);});
 openObserver.observe(view,{attributes:true,attributeFilter:['class']});
+
+panel.querySelector('[data-video-save]').onclick=async event=>{
+  const button=event.currentTarget;
+  const status=panel.querySelector('[role=status]');
+  button.disabled=true;
+  try{
+    const file=panel.querySelector('[data-video-file]').files[0];
+    let video=panel.querySelector('[data-video-url]').value.trim();
+    if(file){
+      if(!['video/mp4','video/webm'].includes(file.type)||file.size>50*1024*1024)throw Error('Choose an MP4 or WebM up to 50 MB.');
+      const bucket=supabaseClient.storage.from('prephub-live-event-media');
+      const path=crypto.randomUUID()+(file.type==='video/mp4'?'.mp4':'.webm');
+      const {error}=await bucket.upload(path,file,{contentType:file.type});
+      if(error)throw Error(error.message);
+      video=bucket.getPublicUrl(path).data.publicUrl;
+      panel.querySelector('[data-video-file]').value='';
+    }
+    await update({video});
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+};
