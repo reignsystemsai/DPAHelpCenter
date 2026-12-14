@@ -185,6 +185,7 @@
   <link rel="stylesheet" href="/manager/engagement-ladder.css?v=20261214-live">
   <script src="/manager/engagement-ladder.js?v=20261214-live"></script>
   <link rel="stylesheet" href="/manager/premium-panels.css?v=20261214">
+  <link rel="stylesheet" href="/manager/credit-journey.css">
 </head>
 <body class="auth-pending">
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
@@ -507,6 +508,10 @@
 
         </section>
         <section class="view digital-view" id="view-marketing">
+          <nav class="credit-journey-nav" aria-label="Marketing sections">
+            <button type="button" class="secondary" id="creditJourneyOpen">Credit Journey</button>
+          </nav>
+          <section id="creditJourney" hidden></section>
 <section class="panel" id="prephub-live-marketing">
   <div class="panel-head"><div><h3>PREPHUB Live</h3><small data-next>Monthly · Last Tuesday at 7 PM ET</small></div><button type="button" class="secondary" data-load>Refresh</button></div>
   <div style="padding:16px;display:grid;gap:12px">
@@ -2127,7 +2132,8 @@
     renderKanban();updateMetrics();renderMonths();renderPrep();renderCredit();renderTax();renderReview();renderHelux();syncWebinarForm();renderWebinarLibrary();bindToasts();bootstrapManager();window.setInterval(()=>managerSession&&loadManagerData(),10000);
   </script>
 <script src="/manager/live-call.js?v=20261022-fast-live"></script>
-<script src="/manager/daisy.js?v=20261202-practice"></script>
+<script src="/manager/daisy.js?v=20261214-credit-journey"></script>
+<script type="module" src="/manager/credit-journey.mjs"></script>
 <script src="/manager/daisy-practice.js?v=20261203-adaptive"></script>
 <script src="/manager/call-history.js?v=20261202-transfer-times"></script>
 <script src="/manager/marketing-attribution.js?v=20261214-ladder-live" type="module"></script>
