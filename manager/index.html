@@ -603,9 +603,9 @@
           <p><a class="secondary" href="/webinar/prephub-live/preview.html" target="_blank" rel="noopener">Preview PREPHUB Live campaign</a></p>
 
           <div class="campaign-grid">
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">0–50</span><span class="pill">Sequence</span></div><h3>Preparation Foundation</h3><p>Credit, DTI, employment and tax education based on each buyer’s missing areas.</p></article>
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">75%</span><span class="pill">Sequence</span></div><h3>Almost Lender-Ready</h3><p>Finish the final preparation area, organize documents and return to PrepHub.</p></article>
-            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">100</span><span class="pill">Sequence</span></div><h3>Ready Buyer Sequence</h3><p>Application instructions, document organization and partner matching.</p></article>
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">0–50</span><span class="pill" data-nurture-state="foundation">Checking</span></div><h3>Preparation Foundation</h3><p>Credit, DTI, employment and tax education based on each buyer’s missing areas.</p><p data-nurture-enrollment="foundation"></p><p data-nurture-steps="foundation"></p></article>
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">75%</span><span class="pill" data-nurture-state="almost">Checking</span></div><h3>Almost Lender-Ready</h3><p>Finish the final preparation area, organize documents and return to PrepHub.</p><p data-nurture-enrollment="almost"></p><p data-nurture-steps="almost"></p></article>
+            <article class="campaign"><div class="campaign-top"><span class="campaign-icon">100</span><span class="pill" data-nurture-state="ready">Checking</span></div><h3>Ready Buyer Sequence</h3><p>Application instructions, document organization and partner matching.</p><p data-nurture-enrollment="ready"></p><p data-nurture-steps="ready"></p></article>
           </div>
           <div class="two-col">
             <section class="panel"><div class="panel-head"><div><h3>Recent Email Activity</h3><small>Resend delivery events stored with the buyer record.</small></div><button class="secondary" id="refreshMarketing">EVENT LOG</button></div><div class="table-wrap"><table><thead><tr><th>Recipient</th><th>Campaign</th><th>Status</th><th>Sent</th></tr></thead><tbody id="marketingActivity"><tr><td colspan="4">No Resend activity yet.</td></tr>
@@ -1575,6 +1575,31 @@
     function bindToasts(){document.querySelectorAll("[data-toast]").forEach(btn=>{if(!btn.dataset.bound){btn.dataset.bound="1";btn.addEventListener("click",()=>showToast(btn.dataset.toast))}})}
     const webinarValueFields={title:"webinarTitle",mode:"webinarMode",frequency:"webinarFrequency",startMinute:"webinarStartMinute",timezone:"webinarTimezone",duration:"webinarDuration",capacity:"webinarCapacity",host:"webinarHost",hostTitle:"webinarHostTitle",videoUrl:"webinarVideo",path:"webinarPath",replay:"webinarReplay",description:"webinarDescription",ctaMinute:"webinarCtaMinute",ctaText:"webinarCtaText",ctaUrl:"webinarCtaUrl",redirect:"webinarRedirect"};
     const webinarCheckFields={alwaysOn:"webinarAlwaysOn",countdown:"webinarCountdown",lateJoin:"webinarLateJoin",chat:"webinarChat",captions:"webinarCaptions",phoneRequired:"webinarPhoneRequired",sourceTracking:"webinarSourceTracking"};
+    let nurtureStatusRequest=null;
+    function loadNurtureTrackStatus(){
+      if(nurtureStatusRequest)return nurtureStatusRequest;
+      const count=document.getElementById("marketingSequences");
+      nurtureStatusRequest=(async()=>{
+        const {data,error}=await supabaseClient.rpc("manager_nurture_track_status");
+        const keys=["foundation","almost","ready"];
+        if(error||!data){
+          count.textContent="–";
+          for(const key of keys)document.querySelector('[data-nurture-state="'+key+'"]').textContent="Unavailable";
+          return;
+        }
+        let active=0;
+        for(const key of keys){
+          const track=data[key], steps=Object.entries(track.steps);
+          const enabled=steps.some(([,on])=>on);
+          if(enabled)active++;
+          document.querySelector('[data-nurture-state="'+key+'"]').textContent=enabled?(data.pilot?"Pilot":"Active"):"Paused";
+          document.querySelector('[data-nurture-enrollment="'+key+'"]').textContent=Number(track.leads).toLocaleString()+" enrolled";
+          document.querySelector('[data-nurture-steps="'+key+'"]').textContent=steps.map(([name,on])=>name+" "+(on?"on":"off")).join(" · ");
+        }
+        count.textContent=String(active);
+      })().finally(()=>{nurtureStatusRequest=null;});
+      return nurtureStatusRequest;
+    }
     function renderMarketing(leads,communications,operations){
       const emails=communications.filter(item=>item.channel==="email"&&item.provider==="resend"&&item.direction==="outbound"&&item.provider_message_id&&Date.parse(item.occurred_at)>Date.now()-30*86400000);
       const delivered=emails.filter(item=>["delivered","opened","clicked"].includes(item.status)).length;
@@ -1583,7 +1608,7 @@
       if(deliveredMetric)deliveredMetric.textContent=emails.length?`${delivered} / ${emails.length}`:"–";
       const opened=emails.filter(item=>item.status==="opened"||item.metadata?.resend_open_seen===true).length;
       document.getElementById("marketingOpened").textContent=emails.length?opened:"–";
-      document.getElementById("marketingSequences").textContent=new Set(operations.filter(item=>!item.archived_at&&!item.deleted_at).map(item=>item.drip_campaign).filter(Boolean)).size;
+      void loadNurtureTrackStatus();
       document.getElementById("marketingReview").textContent=emails.filter(item=>item.status==="failed").length;
       const people=new Map(leads.map(lead=>[lead.id,lead]));
       document.getElementById("marketingActivity").innerHTML=emails.slice(0,30).map(item=>`<tr><td>${safeText(people.get(item.lead_id)?.email||"Customer")}</td><td>${safeText(item.subject||item.template_key)}</td><td>${safeText(resendActivity(item)||item.metadata?.resend_event||item.status)}</td><td>${safeText(new Date(item.occurred_at).toLocaleString())}</td></tr>`).join("")||'<tr><td colspan="4">No Resend activity in the last 30 days.</td></tr>';
