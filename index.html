@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/google-tracking.js" defer></script>
+<head><script src="/assets/lead-attribution.js"></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -814,6 +814,15 @@ app.innerHTML=`
 <input type="hidden" id="leadPayloadField" name="lead_payload">
 <div id="screenTwo" class="dpa-step-screen">
 <div id="buyerContactForm">
+<input type="hidden" name="utm_source" data-lead-attribution>
+<input type="hidden" name="utm_medium" data-lead-attribution>
+<input type="hidden" name="utm_campaign" data-lead-attribution>
+<input type="hidden" name="utm_term" data-lead-attribution>
+<input type="hidden" name="utm_content" data-lead-attribution>
+<input type="hidden" name="gclid" data-lead-attribution>
+<input type="hidden" name="fbclid" data-lead-attribution>
+<input type="hidden" name="referrer" data-lead-attribution>
+<input type="hidden" name="landing_path" data-lead-attribution>
 <div id="homePriceEstimate">
 <div class="dpa-question-kicker">Home Price Slider</div>
 <div class="dpa-slider-title">How Much Are the Homes You Like?</div>
@@ -1211,12 +1220,7 @@ return{
 lead_id:leadData.lead_id,
 item_name:leadData.item_name,
 source:leadData.source,
-utm_source:new URLSearchParams(location.search).get("utm_source")?.slice(0,150)||"",
-utm_campaign:new URLSearchParams(location.search).get("utm_campaign")?.slice(0,150)||"",
-utm_medium:new URLSearchParams(location.search).get("utm_medium")?.slice(0,150)||"",
-utm_content:new URLSearchParams(location.search).get("utm_content")?.slice(0,150)||"",
-utm_term:new URLSearchParams(location.search).get("utm_term")?.slice(0,150)||"",
-landing_path:location.pathname.slice(0,160),
+...window.DpaLeadAttribution,
 created_at:leadData.created_at,
 last_updated_at:leadData.last_updated_at,
 submission_stage:leadData.submission_stage,

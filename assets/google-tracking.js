@@ -7,7 +7,9 @@
   url.searchParams.set("page", path);
   const query = new URLSearchParams(location.search);
   for (const key of ["gclid", "gbraid", "wbraid"]) {
-    const value = query.get(key);
+    const value = key === "gclid"
+      ? window.DpaLeadAttribution?.gclid || query.get(key)
+      : query.get(key);
     if (/^[A-Za-z0-9_-]{16,200}$/.test(value || "")) url.searchParams.set(key, value);
   }
   if (navigator.globalPrivacyControl) url.searchParams.set("gpc", "1");
@@ -48,7 +50,6 @@
       if (seen.has(key)) return;
       try {
         if (localStorage.getItem(key)) return;
-        localStorage.setItem(key, "1");
       } catch { /* Keep in-page deduplication if storage is blocked. */ }
       seen.add(key);
       const scoreBand = [0, 25, 50].includes(score) ? "0-50" : score === 75 || score === 100 ? String(score) : undefined;
@@ -61,7 +62,10 @@
           confirmations.delete(id);
           resolve();
         }
-        confirmations.set(id, finish);
+        confirmations.set(id, () => {
+          try { localStorage.setItem(key, "1"); } catch { /* In-page deduplication still applies. */ }
+          finish();
+        });
       });
     }
   };
