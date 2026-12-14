@@ -247,7 +247,9 @@ async function handleInbound(contact: string, payload: Record<string, unknown>, 
     if (delivery && draft.handoffFlow && /^content[0-9A-Za-z_]+$/.test(draft.handoffFlow)) {
       const assigned = await sendHelper(contact, delivery.apiKey, draft.handoffFlow);
       if (assigned === "accepted") await releaseStage(contact, pilot, { stage: "handoff" });
-      if (assigned !== "rejected") return json(emptyPilot());
+      if (assigned !== "rejected") {
+        return json(instagramCardBlock({ text: "Absolutely! I'll have Doug reach out to you 😊", useApprovedEmoji: true }));
+      }
     }
     console.error("instagram_handoff_not_accepted");
     return json(instagramCardBlock({ text: "Could you tell me a little more about what you need help with?" }));
