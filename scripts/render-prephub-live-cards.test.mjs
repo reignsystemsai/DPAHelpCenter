@@ -48,11 +48,11 @@ test("counts full future pairs and only renders missing objects below three pair
   assert.equal(published.csv.trim().split("\n").length, 25);
 });
 
-test("bootstraps missing program images without replacing a sufficient live schedule", async () => {
+test("monthly refresh fills missing program images when enough live cards remain", async () => {
   const rendered = [];
   const result = await refreshLiveCards({
     now,
-    bootstrap: true,
+    bootstrap: false,
     inventory: async () => new Set(all.slice(0, 6)),
     render: async card => {
       rendered.push(card.filename);

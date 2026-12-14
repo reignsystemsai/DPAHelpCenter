@@ -65,19 +65,12 @@ Deno.serve(async (request) => {
     return saved.error ? json({ error: "Alert unavailable" }, 503) : json({ ok: true });
   }
   if (schedule ? !isSchedule(new TextDecoder().decode(bytes)) : !isExpectedPng(bytes)) {
-    return json({ error: schedule ? "Invalid schedule" : "Expected a 1200×628 PNG" }, 400);
+    return json({ error: schedule ? "Invalid schedule" : "Expected a 1170×2532 PNG" }, 400);
   }
   const saved = await db.storage.from(bucket).upload(name, bytes, {
     contentType: schedule ? "text/csv" : "image/png",
-    cacheControl: schedule ? "0" : "3600",
-    upsert: schedule,
+    cacheControl: "0",
+    upsert: true,
   });
-  if (saved.error && !schedule) {
-    const existing = await fetch(`${project}/storage/v1/object/public/${bucket}/${name}`,
-      { method: "HEAD", signal: AbortSignal.timeout(4000) }).catch(() => null);
-    if (existing?.ok && /^image\/png(?:;|$)/i.test(existing.headers.get("Content-Type") ?? "")) {
-      return json({ ok: true, existing: true });
-    }
-  }
   return saved.error ? json({ error: "Storage unavailable" }, 503) : json({ ok: true });
 });
