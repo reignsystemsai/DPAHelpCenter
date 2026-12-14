@@ -3,7 +3,7 @@ import {dpaEmailPublisher} from "../_shared/dpa-email-publisher.ts";
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 const origins=new Set(['https://dpa-prephub-credit-staging.reign-ai-sys-8696.chatgpt.site','https://www.dpahelpcenter.com','https://dpahelpcenter.com']);
 let modelCheck:{checked_at:number;accepted:boolean;status:number}|null=null;
-const plans={self:{title:'Instant Prep Plan',price_cents:4997},review:{title:'Agent Review + Plan',price_cents:9700},full:{title:'First-Time Homebuyer Credit Pathway',price_cents:24900},sweep:{title:'Credit Sweep + Tradeline Assessment',price_cents:59900}};
+const plans={self:{title:'Instant Credit Prep Plan',price_cents:4997},review:{title:'Credit Review + Plan',price_cents:9700},full:{title:'First-Time Homebuyer Credit Pathway',price_cents:24900},sweep:{title:'Credit Sweep + Tradeline Assessment',price_cents:59900}};
 const clean=(v:unknown,n=1000)=>typeof v==='string'?v.trim().slice(0,n):'';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
 Deno.serve(async req=>{

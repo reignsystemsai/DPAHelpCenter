@@ -1,4 +1,4 @@
-import { draftDotReply } from "./dot-model.mjs";
+import { draftDotReply, privateText } from "./dot-model.mjs";
 import { addPathTags } from "./manychat-paths.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
@@ -6,7 +6,7 @@ import { classify, cleanEmail, firstName, links, nextLiveEvent, states, areas, t
 import { cardsForState } from "./cards.mjs";
 import { offScript } from "./overseer.mjs";
 import { instagramCardBlock } from "./manychat.mjs";
-import { askEmail, greeting, prompts, liveInvite, manual, miss, planReply, program, readiness, resumeBubble, wrap } from "./copy.mjs";
+import { askEmail, greeting, prompts, liveInvite, manual, miss, planReply, program, readiness, readinessReply, resumeBubble, wrap } from "./copy.mjs";
 import { conversationState, nextFromSavedStep } from "./follow-up.mjs";
 import { personalReadinessCard } from "./personal-card.mjs";
 import { pilotReply } from "./pilot-reply.mjs";
@@ -52,18 +52,40 @@ async function authorized(request: Request, nightly: boolean, pilot: PilotConfig
   return !!expected && expected.reduce((difference, byte, index) => difference | (byte ^ actual[index]), 0) === 0;
 }
 
-type Input = { stage: string; message: string; previousEmail: string; sharedAd: boolean; history: unknown[]; late?: boolean };
+type ReadinessStatus = { name: string; score: number; areaKeys: string[] };
+type Input = { stage: string; message: string; previousEmail: string; sharedAd: boolean; history: unknown[];
+  late?: boolean; storedHistoryLoaded?: boolean; status?: Pick<ReadinessStatus, "score" | "areaKeys"> };
+
+async function storedConversation(contact: string, pilot: boolean) {
+  const { data, error } = await db.from("ig_dm_conversations")
+    .select("id,email,conversation_stage,handoff").eq("contact_id", contact).eq("is_test", pilot).maybeSingle();
+  if (error) throw new Error("PREPHUB conversation unavailable");
+  const thread: { direction: string; body: string; occurred_at: string }[] = [];
+  if (data) {
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const page = await db.from("ig_dm_messages").select("direction,body,occurred_at")
+        .eq("conversation_id", data.id).order("occurred_at").order("id").range(offset, offset + pageSize - 1);
+      if (page.error) throw new Error("PREPHUB conversation history unavailable");
+      thread.push(...page.data);
+      if (page.data.length < pageSize) break;
+    }
+  }
+  return { conversation: data, thread };
+}
 
 async function dotAnswer(input: Input, contact: string, pilot: boolean) {
-  const context = await db.rpc("instagram_dm_backbone_context", { p_contact: contact, p_pilot: pilot });
-  if (context.error) console.error("instagram_dot_history_unavailable");
-  const history = [...(Array.isArray(context.data?.thread) ? context.data.thread : []), ...(input.history ?? [])];
-  const unique = new Map(history.map(turn => [JSON.stringify([
+  const saved = input.storedHistoryLoaded ? null : await storedConversation(contact, pilot).catch(() => {
+    console.error("instagram_dot_history_unavailable");
+    return null;
+  });
+  const history = [...(saved?.thread ?? []), ...input.history];
+  const unique = new Map(history.map((turn: any) => [JSON.stringify([
     turn?.direction ?? turn?.role, turn?.body ?? turn?.text ?? turn?.content, turn?.occurred_at ?? turn?.at,
   ]), turn]));
   return await draftDotReply({
     apiKey: Deno.env.get("OPENAI_API_KEY"), stage: (input.late ? "late reply; resume after " : "") + input.stage,
-    message: input.message, history: [...unique.values()],
+    message: input.message, history: [...unique.values()], readinessStatus: input.status ?? null,
   });
 }
 
@@ -328,6 +350,145 @@ async function redirectBooking(request: Request, url: URL) {
   });
 }
 
+
+type DotRoute = "found_area" | "found_100" | "found_manual" | "email_retry" | "manual_score" | "late";
+function withDotRoute(response: ReturnType<typeof instagramCardBlock>, value: DotRoute) {
+  return { ...response, content: { ...response.content, actions: [
+    { action: "set_field_value", field_name: "Dot Route", value },
+  ] } };
+}
+
+function declinesEmail(message: string) {
+  return /(?:rather not|prefer not|don't want|do not want|won't|can't|cannot).{0,48}(?:email|share|give)/i.test(message);
+}
+
+async function lookupStatus(email: string) {
+  const normalized = cleanEmail(email);
+  return normalized ? check(await db.rpc("instagram_dm_backbone_status", { p_email: normalized })) as ReadinessStatus | null : null;
+}
+
+function parseManualScore(message: string) {
+  const match = message.match(/^\s*(?:(?:my\s+(?:readiness\s+)?score\s+(?:is|was)|i got)\s+)?(100|[1-9]?[0-9])\s*(?:%|percent|\/\s*100)?[.!]?\s*$/i);
+  return match ? Number(match[1]) : null;
+}
+
+async function manualScoreReply(contact: string, pilot: boolean, score: number, payload: Record<string, unknown>) {
+  await releaseStage(contact, pilot, { stage: "awaiting_area", manual_readiness_score: score });
+  const name = firstName(text(payload.first_name, 100));
+  const reply = instagramCardBlock({ text: name ? `Got it, ${name}! 😊` : "Got it! 😊" });
+  return json(withDotRoute(reply, "found_manual"));
+}
+
+async function lookupReply(contact: string, pilot: boolean, draft: PilotConfig | null, payload: Record<string, unknown>, input: Input, savedFields?: Record<string, unknown> | null) {
+  const dynamic = payload.dynamic_block === true;
+  const priorEmoji = lastMessageEmoji(input.history);
+  const fields = dynamic ? savedFields ?? await releaseStage(contact, pilot) : null;
+  const manualScore = fields?.stage === "manual_score" ? parseManualScore(input.message) : null;
+  if (manualScore !== null) return await manualScoreReply(contact, pilot, manualScore, payload);
+  const previousEmail = text(fields?.previous_email, 254) || input.previousEmail;
+  const email = cleanEmail(input.message, previousEmail);
+  const readinessStatus = await lookupStatus(email);
+  const result = readinessStatus ? { ...readinessStatus, name: text(payload.first_name, 100) } : null;
+  const proposed = result && personalReadinessCard(result, null);
+  if (!result || !proposed) {
+    const attempt = Math.min(2, (typeof fields?.email_misses === "number" ? fields.email_misses : 0) + 1);
+    const manualRoute = payload.second_miss === true || (dynamic && (attempt > 1 || declinesEmail(input.message)));
+    const fallback = manualRoute ? manual : miss;
+    if (dynamic) {
+      await releaseStage(contact, pilot, {
+        stage: manualRoute ? "manual_score" : "awaiting_email",
+        email_misses: attempt,
+        previous_email: email || (input.message.includes("@") ? text(input.message, 254) : previousEmail),
+      });
+      console.info(manualRoute ? "instagram_email_lookup_manual" : "instagram_email_lookup_miss");
+      return json(withDotRoute(instagramCardBlock(fallback, priorEmoji), manualRoute ? "manual_score" : "email_retry"));
+    }
+    return json({ route: payload.second_miss === true ? "manual_score" : "email_retry",
+      bubble: presentBubble(fallback, priorEmoji) });
+  }
+  const tagged = await addPathTags(contact, result.areaKeys,
+    draft?.manychatKey ?? Deno.env.get("INSTAGRAM_DM_MANYCHAT_API_KEY"));
+  if (!tagged) console.error("instagram_path_tags_not_applied");
+  if (dynamic || draft) await releaseStage(contact, pilot, {
+    stage: result.score === 100 ? "awaiting_application" : "awaiting_area",
+    lookup_email: email, previous_email: email, email_misses: 0,
+  });
+
+  if (result.score < 100) {
+    const scoreReply = readinessReply(result);
+    if (!scoreReply) return json({ error: "Readiness reply unavailable" }, 503);
+    if (!dynamic) return json({ route: "area", score: result.score, areas: result.areaKeys,
+      path_tags_applied: tagged, bubble: scoreReply });
+    const reply = instagramCardBlock(scoreReply, priorEmoji);
+    console.info("instagram_email_lookup_areas");
+    return json(withDotRoute(reply, "found_area"));
+  }
+
+  const image = dynamic
+    ? await privateReadinessImage(result, draft).catch(() => null)
+    : await privateReadinessImage(result, draft);
+  if (!image && !dynamic) return json({ error: "Personal readiness card temporarily unavailable" }, 503);
+  const bubble = personalReadinessCard(result, image) ?? proposed;
+  if (dynamic) {
+    console.info("instagram_email_lookup_application");
+    if (!image) console.warn("instagram_readiness_portrait_unavailable");
+    return json(withDotRoute(instagramCardBlock(bubble, priorEmoji), "found_100"));
+  }
+  return json({ route: "application", score: result.score,
+    areas: result.areaKeys, path_tags_applied: tagged, bubble: presentBubble(bubble, priorEmoji) });
+}
+
+async function lateDynamicReply(contact: string, pilot: boolean, draft: PilotConfig | null, payload: Record<string, unknown>, input: Input) {
+  const lateReply = (reply: ReturnType<typeof instagramCardBlock>) => json(withDotRoute(reply, "late"));
+  if (!input.message) return lateReply(emptyPilot());
+  const [fields, saved] = await Promise.all([releaseStage(contact, pilot), storedConversation(contact, pilot)]);
+  if (fields?.stage === "handoff" || saved.conversation?.handoff) return lateReply(emptyPilot());
+  const previousEmail = text(fields?.previous_email, 254) || input.previousEmail;
+  const aliases: Record<string, string> = { awaiting_score: "readiness", awaiting_email: "email", awaiting_area: "area" };
+  const savedStage = text(fields?.stage, 40) || text(saved.conversation?.conversation_stage, 40) || input.stage;
+  const stage = aliases[savedStage] ?? savedStage;
+  const history = [...saved.thread, ...input.history];
+  const turn = { ...input, stage, history, previousEmail, late: true, storedHistoryLoaded: true };
+  const emailTurn = Boolean(cleanEmail(input.message, previousEmail)) || /[^\s@]+@[a-z0-9]/i.test(input.message)
+    || (stage === "email" && declinesEmail(input.message));
+  const suppliedId = text(payload.event_id, 150);
+  const event = eventId.test(suppliedId) ? suppliedId : crypto.randomUUID();
+  const handle = text(payload.ig_handle, 31).replace(/^@/, "");
+  const stored = await db.rpc("ig_dm_record_event", { p_event: {
+    contact_id: contact, event_id: "dot-late:" + event, direction: "inbound",
+    is_test: pilot, occurred_at: new Date().toISOString(), body: privateText(input.message),
+    ig_username: /^[a-z0-9._]{1,30}$/i.test(handle) ? handle : null,
+  }, p_fields: {} });
+  if (stored.error) console.warn("instagram_dot_inbound_history_unavailable");
+  const manualScore = stage === "manual_score" ? parseManualScore(input.message) : null;
+  if (manualScore !== null) return await manualScoreReply(contact, pilot, manualScore, payload);
+  if (emailTurn) return await lookupReply(contact, pilot, draft, payload, turn, fields);
+
+  const status = await lookupStatus(cleanEmail(text(fields?.lookup_email, 254) || saved.conversation?.email || ""));
+  const current = stage && stage !== "hello" ? stage : status ? status.score === 100 ? "awaiting_application" : "area" : "returning";
+  const choice = classify({ ...turn, stage: current });
+  const priorEmoji = lastMessageEmoji(history);
+  if (choice.route === "ask_email") {
+    await releaseStage(contact, pilot, { stage: "awaiting_email", email_misses: 0 });
+    return lateReply(instagramCardBlock(askEmail, priorEmoji));
+  }
+  const answer = await offScript({ ...turn, stage: current }, next => dotAnswer({
+    ...next, status: status ? { score: status.score, areaKeys: status.areaKeys } : undefined,
+  }, contact, pilot));
+  if (answer.action === "handoff") {
+    const delivery = inviteDelivery(draft);
+    if (delivery && draft?.handoffFlow && await sendHelper(contact, delivery.apiKey, draft.handoffFlow) === "accepted") {
+      await releaseStage(contact, pilot, { stage: "handoff" });
+      return lateReply(instagramCardBlock({ text: "Absolutely! I'll have Doug reach out to you 😊" }, priorEmoji));
+    }
+  }
+  if (answer.action === "pause" || answer.action === "close") {
+    await releaseStage(contact, pilot, { stage: answer.action === "pause" ? "paused" : "closed" });
+  }
+  const reply = answer.bubble?.text || answer.reply || "I’m here if you have a question.";
+  return lateReply(instagramCardBlock({ text: reply }, priorEmoji));
+}
+
 Deno.serve(async (request) => {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname.endsWith("/live-tap")) return redirectInvite(request, url);
@@ -380,7 +541,10 @@ Deno.serve(async (request) => {
     if (stageRequired && !allowedStages.has(input.stage)) return json({ error: "Invalid stage" }, 400);
 
     const priorEmoji = lastMessageEmoji(input.history);
-    if ((action === "route_message" || action === "late_reply") && draft) {
+    if (action === "late_reply") {
+      return await lateDynamicReply(contact, pilot, draft, { ...payload, dynamic_block: true }, input);
+    }
+    if (action === "route_message" && draft) {
       const event = text(payload.event_id, 180) ||
         Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",
           encoder.encode(contact + "\0" + input.message + "\0" + Math.floor(Date.now() / 30000)))),
@@ -456,6 +620,7 @@ Deno.serve(async (request) => {
       const handle = text(payload.ig_handle, 31).replace(/^@/, "").toLowerCase();
       const plan = text(payload.plan_name, 100).toLowerCase();
       const plans = new Map([
+        ["instant credit prep plan", "self"], ["credit review + plan", "review"],
         ["instant prep plan", "self"], ["agent review + plan", "review"],
         ["first-time homebuyer credit pathway", "full"], ["credit sweep + tradeline assessment", "sweep"],
       ]);
@@ -469,34 +634,7 @@ Deno.serve(async (request) => {
       if (status === "saved" || status === "already_requested") return json({ saved: true, status });
       return json({ saved: false, status }, 409);
     }
-    if (action === "get_prephub_status") {
-      const email = cleanEmail(input.message, input.previousEmail);
-      const result = email ? check(await db.rpc("instagram_dm_backbone_status", {
-        p_email: email,
-      })) as { name: string; score: number; areaKeys: string[] } | null : null;
-      const proposed = result && personalReadinessCard(result, null);
-      if (!result || !proposed) {
-        const fallback = payload.second_miss === true ? manual : miss;
-        return payload.dynamic_block === true
-          ? json(instagramCardBlock(fallback, priorEmoji))
-          : json({ route: payload.second_miss === true ? "manual_score" : "email_retry",
-            bubble: presentBubble(fallback, priorEmoji) });
-      }
-      const tagged = await addPathTags(contact, result.areaKeys,
-        draft?.manychatKey ?? Deno.env.get("INSTAGRAM_DM_MANYCHAT_API_KEY"));
-      if (!tagged) console.error("instagram_path_tags_not_applied");
-      const image = await privateReadinessImage(result, draft);
-      if (!image) return json({ error: "Personal readiness card temporarily unavailable" }, 503);
-      if (draft) await releaseStage(contact, pilot, {
-        stage: result.score === 100 ? "awaiting_application" : "awaiting_area",
-        lookup_email: email, previous_email: email, email_misses: 0,
-      });
-      const bubble = { ...proposed, image };
-      return payload.dynamic_block === true
-        ? json(instagramCardBlock(bubble, priorEmoji))
-        : json({ route: result.score === 100 ? "application" : "area", score: result.score,
-          areas: result.areaKeys, path_tags_applied: tagged, bubble: presentBubble(bubble, priorEmoji) });
-    }
+    if (action === "get_prephub_status") return await lookupReply(contact, pilot, draft, payload, input);
 
     if (action === "record_message") {
       const providerId = text(payload.event_id, 181);
