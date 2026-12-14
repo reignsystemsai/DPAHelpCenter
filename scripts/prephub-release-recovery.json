@@ -1,6 +1,4 @@
 {
-  "functions": [
-    "manager-trash"
-  ],
-  "migrations": []
+  "functions": [],
+  "migrations": ["supabase/migrations/20261214054900_manager_nurture_track_status.sql"]
 }
