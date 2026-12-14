@@ -7,6 +7,7 @@ const trackingRef=params.get("ref");
 const emailTouch=params.get("touch");
 const view=params.get("view");
 const creditAction=params.get("credit_action");
+const creditPanel=params.get("credit_panel");
 const key="sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk";
 
 async function openEntry(){
@@ -25,6 +26,8 @@ async function openEntry(){
   next.searchParams.set("view",view);
  if(destination==="prephub" && view==="credit" && /^[a-z0-9-]{1,30}$/.test(creditAction||""))
   next.searchParams.set("credit_action",creditAction);
+ if(destination==="prephub"&&view==="credit"&&["reports","flags","disputes","followup","plans"].includes(creditPanel))
+  next.searchParams.set("credit_panel",creditPanel);
  location.replace(next.href);
 }
 

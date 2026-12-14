@@ -501,7 +501,7 @@ Deno.serve(async req=>{
       const ownerTest=job.context?.dpa_journey===true&&await rpc("prephub_owner_cohort_journey_cap_exempt",{
         p_lead:job.context.lead_id,p_channel:"sms",p_job:job.id
       });
-      const next=ownerTest?now:deliveryWindow(now,zone);
+      const next=ownerTest?now:deliveryWindow(now,zone,job.context?.credit_journey===true?8:9);
       if(next===null||next>now){
         await rpc("prephub_sms_defer",{p_id:job.id,p_due:next===null?new Date(now+30*60000).toISOString():new Date(next).toISOString(),p_reason:next===null?"Recipient time zone unverified":"Recipient quiet hours"});
         continue;

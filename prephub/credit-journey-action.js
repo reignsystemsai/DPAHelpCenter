@@ -15,6 +15,19 @@
     'going-well':'Confirm your plan is going well',
     'not-started':'Confirm you haven’t started your plan',
   };
+  const panel=url.searchParams.get('credit_panel');
+  if (['reports','flags','disputes','followup','plans'].includes(panel)) {
+    const waitForCredit=new MutationObserver(() => {
+      if (document.body.classList.contains('prep-locked')) return;
+      const link=panel==='plans'?document.querySelector('#cp-plan-options'):
+        document.querySelector('[data-workbook="'+panel+'"]');
+      if(!link||!link.getClientRects().length)return;
+      waitForCredit.disconnect();
+      if(panel==='plans')link.scrollIntoView({block:'start'});
+      else if(link.getAttribute('aria-expanded')!=='true')link.click();
+    });
+    waitForCredit.observe(document.body,{attributes:true,subtree:true,attributeFilter:['hidden','class']});
+  }
   if (!lead || !Object.hasOwn(titles, action)) return;
 
   function showAction() {
@@ -42,6 +55,8 @@
       event.preventDefault();
       submit.disabled=true;
       try{
+        // Use the exact same workbook action as the plan card on the website.
+        if(action.startsWith('paid-'))await window.PrepHubWorkbook.requestPlan(action.slice(5));
         const {data,error}=await window.PrepHubAccount.rpc('prephub_credit_journey_action',
           {p_lead:lead,p_action:action,p_date:field.value||null,p_nonce:nonce});
         if(error||!data?.saved)throw Error(error?.message||'The choice could not be saved');
@@ -50,7 +65,9 @@
         history.replaceState(history.state,'',url);
         if(action==='free'){
           dialog.close();
-          document.querySelector('#cp-plan-options')?.nextElementSibling?.scrollIntoView({behavior:'smooth'});
+          const reports=document.querySelector('[data-workbook=reports]');
+          if(reports?.getAttribute('aria-expanded')==='false')reports.click();
+          reports?.scrollIntoView({behavior:'smooth'});
         }
         if(action.startsWith('paid-'))await window.PrepHubWorkbook?.reload();
       }catch(error){
