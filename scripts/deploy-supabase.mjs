@@ -29,6 +29,7 @@ const approvedFunctions = new Set([
   'prephub-sms',
   'prephub-workbook-auth',
   'webinar-public',
+  'prephub-instagram-card-upload',
 ]);
 // The alerts endpoint authenticates every request with a scoped server-side key.
 const newFunctionJwt = new Map([['dpa-google-ads-report', false], ['doug-business-alerts', false], ['google-contacts-relay', false], ['doug-approval-worker', false], ['ingest-message', false], ['make-draft', false], ['daisy-chat', true], ['helix-commands', true], ['worker-launcher', true], ['prephub-instagram-card-upload', false]]);
