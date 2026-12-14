@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>PREPHUB Live Replay | DPA Help Center</title>
+  <style>
+    body{margin:0;padding:40px 20px;background:#eff5ff;color:#081f5c;font:16px/1.6 system-ui,sans-serif}
+    main{max-width:560px;margin:auto;padding:32px;background:#fff;border-top:4px solid #d22630;border-radius:8px}
+    h1{font:700 2.25rem/1.15 Georgia,serif}a{color:#081f5c;font-weight:700}
+  </style>
+</head>
+<body>
+  <main>
+    <strong>DPA HELP CENTER</strong>
+    <h1>PREPHUB Live Replay</h1>
+    <p id="event" hidden></p>
+    <p>The replay will be available here once it is posted.</p>
+    <a href="/prephub/">Open PREPHUB</a>
+  </main>
+  <script>
+    const eventDate = new URLSearchParams(location.search).get("event") || "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
+      const date = new Date(eventDate + "T12:00:00Z");
+      if (!Number.isNaN(date.valueOf()) && date.toISOString().startsWith(eventDate)) {
+        const label = document.getElementById("event");
+        label.textContent = new Intl.DateTimeFormat("en-US", {
+          dateStyle: "full", timeZone: "UTC"
+        }).format(date);
+        label.hidden = false;
+      }
+    }
+  </script>
+</body>
+</html>

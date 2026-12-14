@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { RoomServiceClient } from "npm:livekit-server-sdk@2.20.1";
 import { signedOptOut } from "../_shared/webinar-email.ts";
+import { renderBrandedEmail } from "../../../manager/prephub-live-email.mjs";
 import { render } from "../../../manager/prephub-live-sequence.mjs";
 
 const get = (name: string) => Deno.env.get(name) || "";
@@ -8,6 +9,11 @@ const project = get("SUPABASE_URL");
 const secret = get("SUPABASE_SERVICE_ROLE_KEY");
 const db = createClient(project,secret,{auth:{persistSession:false}});
 const site = "https://www.dpahelpcenter.com";
+function replayPlaceholder(event: string) {
+  const url = new URL("/webinar/prephub-live/replay/", site);
+  url.searchParams.set("event", event);
+  return url.href;
+}
 const route = project + "/functions/v1/prephub-live-sequence";
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const origins = [site,"https://dpahelpcenter.com"];
@@ -29,15 +35,6 @@ async function rpc(name: string,args: Record<string,unknown>={}) {
   return result.data;
 }
 const esc = (s: string) => s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]!);
-function bodyHtml(text: string, pixel: string) {
-  const body=text.split("\n").map(line=>{
-    const match=line.match(/^(.*?): (https:\/\/[^\s]+)$/);
-    return match ? '<p><a href="'+esc(match[2])+'">'+esc(match[1])+'</a></p>'
-      : line ? '<p>'+esc(line)+'</p>' : '';
-  }).join("");
-  return '<main style="font:16px Arial,sans-serif;color:#081f5c"><strong>PREPHUB LIVE</strong>'+body+
-    '<img src="'+esc(pixel)+'" width="1" height="1" alt=""></main>';
-}
 const smsFrom = () => get("PREPHUB_LIVE_TWILIO_APPROVED")==="true" && get("PREPHUB_TWILIO_STOP_CONFIGURED")==="true" &&
   /^\+1(?:800|833|844|855|866|877|888)\d{7}$/.test(get("PREPHUB_LIVE_TWILIO_FROM")) &&
   get("TWILIO_ACCOUNT_SID") && get("TWILIO_AUTH_TOKEN") ? get("PREPHUB_LIVE_TWILIO_FROM") : "";
@@ -48,17 +45,21 @@ async function deliver(job: any, from: string) {
   const unsubscribe=new URL(project+"/functions/v1/webinar-public");
   unsubscribe.search=new URLSearchParams({action:"unsubscribe",email,sig:await signedOptOut(email,secret)}).toString();
   const date=new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(job.event+"T12:00Z"));
-  const message=render(job.piece,job.edit,{date,register:link("register"),join:link("join"),replay:link("replay"),prephub:site+"/prephub/",unsubscribe:unsubscribe.href});
+  const links={date,register:link("register"),join:link("join"),replay:link("replay"),prephub:site+"/prephub/",unsubscribe:unsubscribe.href,pixel:link("open")};
   let response: Response;
   if(job.channel==="email"){
     if(!get("RESEND_API_KEY"))return ["held",null];
+    const firstName = typeof job.firstName === "string" ? job.firstName
+      : await rpc("prephub_live_email_first_name",{p_delivery:job.id});
+    const message=renderBrandedEmail(job.piece,job.edit,links,firstName);
     response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8000),
       headers:{Authorization:"Bearer "+get("RESEND_API_KEY"),"Content-Type":"application/json","Idempotency-Key":"prephub-live/"+job.id},
       body:JSON.stringify({from:"DPA Help Center <ready@mail.dpahelpcenter.com>",to:[email],subject:message.subject,
-        text:message.text,html:bodyHtml(message.text,link("open")),
+        text:message.text,html:message.html,
         headers:{"List-Unsubscribe":"<"+unsubscribe.href+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
   }else{
     if(!from)return ["held",null];
+    const message=render(job.piece,job.edit,links);
     const account=get("TWILIO_ACCOUNT_SID");
     response=await fetch("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json",{method:"POST",signal:AbortSignal.timeout(8000),
       headers:{Authorization:"Basic "+btoa(account+":"+get("TWILIO_AUTH_TOKEN"))},
@@ -127,12 +128,12 @@ Deno.serve(async request=>{
     if(action==="register"&&["GET","POST"].includes(request.method)){
       const room=await track("register");
       if(!room)return json({error:"This event registration is closed"},410);
-      headers.set("Content-Type","text/html;charset=utf-8");
-      return new Response('<!doctype html><title>Seat saved | PREPHUB Live</title><h1>Your seat is saved</h1><p>PREPHUB Live · '+esc(room.event)+' · 7 PM ET</p><a href="'+esc(joinUrl(room,token))+'">Open the PREPHUB Live Room</a>',{headers});
+      headers.set("Location",joinUrl(room,token));
+      return new Response(null,{status:303,headers});
     }
     if(["join","replay"].includes(action)&&request.method==="GET"){
       const room=await track(action);
-      const destination=room&&(action==="join"?joinUrl(room,token):room.replay);
+      const destination=room&&(action==="join"?joinUrl(room,token):room.replay||replayPlaceholder(room.event));
       if(!destination)return json({error:"This link is unavailable"},404);
       headers.set("Location",destination);
       return new Response(null,{status:302,headers});

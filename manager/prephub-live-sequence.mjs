@@ -1,18 +1,19 @@
+import { emailDesign, emailEditorBody } from './prephub-live-email.mjs';
 export const zone = 'America/New_York';
 export const footer = 'DPA Help Center · 30 N Gould St, Ste R, Sheridan, WY 82801 · NMLS #1577487 · Equal Housing Opportunity';
 export const smsFooter = 'Reply STOP to opt out.';
 export const pieces = {
-  invite28: ['email','Save your seat for PREPHUB Live','PREPHUB Live takes place {{date}} at 7 PM ET. Bring your first-time homebuyer preparation questions.\n\nSave my seat: {{register}}'],
-  invite21: ['email','Three weeks until PREPHUB Live','Join PREPHUB Live {{date}} at 7 PM ET for help planning your next steps toward buying a home.\n\nSave my seat: {{register}}'],
-  invite14: ['email','Two weeks until PREPHUB Live','PREPHUB Live is {{date}} at 7 PM ET. We’ll walk through homebuyer preparation and answer questions live.\n\nSave my seat: {{register}}'],
-  invite7: ['email','PREPHUB Live is one week away','Join PREPHUB Live {{date}} at 7 PM ET. Bring a question about your next PREPHUB step.\n\nSave my seat: {{register}}'],
-  tomorrowEmail: ['email','Tomorrow, 7 PM ET | PREPHUB Live','PREPHUB Live starts tomorrow at 7 PM ET.\n\nJoin the PREPHUB Live Room: {{join}}'],
+  invite28: ['email',emailDesign.invite28.subject,emailEditorBody('invite28')],
+  invite21: ['email',emailDesign.invite21.subject,emailEditorBody('invite21')],
+  invite14: ['email',emailDesign.invite14.subject,emailEditorBody('invite14')],
+  invite7: ['email',emailDesign.invite7.subject,emailEditorBody('invite7')],
+  tomorrowEmail: ['email',emailDesign.tomorrowEmail.subject,emailEditorBody('tomorrowEmail')],
   tomorrowSms: ['sms','','DPA Help Center: PREPHUB Live is tomorrow, 7 PM ET. Join: {{join}}'],
-  todayEmail: ['email','Tonight at 7 PM ET | PREPHUB Live','PREPHUB Live starts tonight at 7 PM ET.\n\nJoin the PREPHUB Live Room: {{join}}'],
+  todayEmail: ['email',emailDesign.todayEmail.subject,emailEditorBody('todayEmail')],
   hourSms: ['sms','','DPA Help Center: PREPHUB Live starts at 7 PM ET. Join the room: {{join}}'],
   quarterSms: ['sms','','DPA Help Center: PREPHUB Live starts in 15 minutes. Join the room: {{join}}'],
-  replay: ['email','Watch the PREPHUB Live replay','The PREPHUB Live replay is available. Watch when you have time, then open PREPHUB for your next preparation step.\n\nWatch the replay: {{replay}}\nOpen PREPHUB: {{prephub}}'],
-  thanks: ['email','Thanks for joining PREPHUB Live','Thanks for joining PREPHUB Live. Your next preparation step is waiting in PREPHUB.\n\nOpen PREPHUB: {{prephub}}'],
+  replay: ['email',emailDesign.replay.subject,emailEditorBody('replay')],
+  thanks: ['email',emailDesign.thanks.subject,emailEditorBody('thanks')],
 };
 export const windows = [
   ['invite28',-28,'10:00'],['invite21',-21,'10:00'],['invite14',-14,'10:00'],['invite7',-7,'10:00'],
