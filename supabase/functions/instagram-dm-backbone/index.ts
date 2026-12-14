@@ -537,8 +537,34 @@ async function captureQcEvent(contact: string, pilot: boolean, payload: Record<s
   return entry === false ? json({ error: "QC event rejected" }, 400) : json({ ok: true });
 }
 
+async function watchDotCallback(
+  callback: () => Promise<Response>, contact: string, pilot: boolean, payload: Record<string, unknown>,
+) {
+  const response = await callback().catch(() => {
+    console.warn("instagram_dot_callback_failed");
+    return json({ error: "Temporarily unavailable" }, 503);
+  });
+  if (response.status !== 200) {
+    if (!pilot) {
+      try {
+        await recordQcEvent({
+          event_id: crypto.randomUUID(),
+          contact_id: contact,
+          event_kind: "tag",
+          occurred_at: new Date().toISOString(),
+          meta: { ...qcMetadata(payload, pilot), actor: "dot", source_event: text(payload.action, 40),
+            callback_error: true, status: response.status },
+        }, 1000);
+      } catch {
+        console.warn("instagram_dot_qc_failure_observation_failed");
+      }
+    }
+    return response;
+  }
+  return await observeDotReply(response, contact, pilot, payload);
+}
+
 async function observeDotReply(response: Response, contact: string, pilot: boolean, payload: Record<string, unknown>) {
-  if (!response.ok) return response;
   try {
     const data = await response.clone().json();
     const messages = data.version === "v2" && Array.isArray(data.content?.messages)
@@ -643,8 +669,9 @@ Deno.serve(async (request) => {
 
     const priorEmoji = lastMessageEmoji(input.history);
     if (action === "late_reply") {
-      const response = await lateDynamicReply(contact, pilot, draft, { ...payload, dynamic_block: true }, input);
-      return await observeDotReply(response, contact, pilot, payload);
+      return await watchDotCallback(
+        () => lateDynamicReply(contact, pilot, draft, { ...payload, dynamic_block: true }, input), contact, pilot, payload,
+      );
     }
     if (action === "route_message" && draft) {
       const event = text(payload.event_id, 180) ||
@@ -737,8 +764,7 @@ Deno.serve(async (request) => {
       return json({ saved: false, status }, 409);
     }
     if (action === "get_prephub_status") {
-      const response = await lookupReply(contact, pilot, draft, payload, input);
-      return await observeDotReply(response, contact, pilot, payload);
+      return await watchDotCallback(() => lookupReply(contact, pilot, draft, payload, input), contact, pilot, payload);
     }
 
     if (action === "record_message") {
