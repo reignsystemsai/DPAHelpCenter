@@ -3,7 +3,7 @@ import '/prephub-live/event.mjs?v=1';
 const hero = document.querySelector('.hero');
 const styles = document.createElement('link');
 styles.rel = 'stylesheet';
-styles.href = '/prephub-live/dec-29/page.css?v=1';
+styles.href = '/prephub-live/dec-29/page.css?v=2';
 document.head.append(styles);
 
 hero.classList.add('december-hero');
@@ -21,14 +21,18 @@ intro.textContent = "Join the DPA Help Center team live. We'll walk you through 
 
 const benefits = document.createElement('ul');
 benefits.className = 'event-benefits';
-for (const benefit of [
-  'Get your questions answered live',
-  'Join a community of first-time homebuyers',
-  'Stay accountable and keep your goal in sight',
-  'Learn how much down payment help is available + program details',
+for (const [icon, benefit] of [
+  ['?', 'Get your questions answered live'],
+  ['⌂', 'Join a community of first-time homebuyers'],
+  ['✓', 'Stay accountable and keep your goal in sight'],
+  ['$', 'Learn how much down payment help is available + program details'],
 ]) {
   const item = document.createElement('li');
-  item.textContent = benefit;
+  const symbol = document.createElement('span');
+  symbol.className = 'benefit-icon';
+  symbol.setAttribute('aria-hidden', 'true');
+  symbol.textContent = icon;
+  item.append(symbol, benefit);
   benefits.append(item);
 }
 intro.before(benefits);
