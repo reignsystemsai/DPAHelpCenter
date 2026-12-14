@@ -1,3 +1,5 @@
+import { metric, visualBar } from "./digital-dashboard.mjs";
+
 const view = document.querySelector("#funnelDashboard");
 const funnel = document.querySelector("#funnelDashboardTab");
 const customers = document.querySelector("#customerNurtureTab");
@@ -32,7 +34,7 @@ view.innerHTML=`<h3>Funnel Dashboard</h3><form data-filters style="display:flex;
   <button class="secondary">Apply</button><button class="secondary" type="button" data-manychat-filter>ManyChat</button></form>
   <details data-manychat-log><summary>ManyChat request log</summary><div data-manychat-log-results></div></details>
   <p>Dates select when the leads entered. Conversion and stage time use recorded activity. Missing stage timestamps are excluded from averages.</p>
-  <p role="status" data-funnel-status></p><p data-intake-check hidden></p><div data-funnel-results></div>`;
+  <p role="status" data-funnel-status></p><p data-intake-check hidden></p><div class="digital-flow" data-funnel-flow></div><div data-funnel-results></div>`;
 const modal=document.createElement("dialog");
 modal.className="call-history";
 modal.innerHTML=`<header><h2 data-label></h2><button type="button" data-close aria-label="Close funnel lead list">×</button></header><div data-detail></div>`;
@@ -46,8 +48,22 @@ function count(id,label,leads,value=leads.length) {
 
 function report() {
   drilldown=new Map();
+  const flow=view.querySelector("[data-funnel-flow]");
+  if(!flow.children.length) for(const [,label] of stages){
+    const row=document.createElement("div");
+    const text=document.createElement("label");
+    text.textContent=label+" ";
+    const value=document.createElement("b");
+    value.dataset.digitalValue="";
+    text.append(value);
+    row.append(text);
+    flow.append(row);
+  }
   const table=stages.map(([key,label],index)=>{
     const achieved=rows.filter(row=>stageHit(row,key));
+    const line=flow.children[index];
+    metric(line.querySelector("b"),achieved.length.toLocaleString("en-US"));
+    visualBar(line.firstElementChild,rows.length?100*achieved.length/rows.length:0,{className:"digital-stage-bar"});
     const previous=index?rows.filter(row=>stageHit(row,stages[index-1][0])):[];
     const advanced=previous.filter(row=>stageHit(row,key));
     const drop=previous.filter(row=>!stageHit(row,key));

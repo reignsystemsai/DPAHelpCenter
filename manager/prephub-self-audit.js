@@ -1,4 +1,5 @@
 import { renderEngagementTargets } from "./engagement-targets.mjs";
+import { initSection, metric, refreshWhileVisible } from "./digital-dashboard.mjs";
 
 const section=document.querySelector("#view-self-audit");
 const state=section.querySelector("[data-audit-status]");
@@ -55,8 +56,14 @@ function renderWorkers(snapshot){
   }
 }
 
-async function refresh(){
-  state.textContent="Loading the latest audit…";
+let loading=false;
+let lastReport;
+
+async function refresh(quiet=false){
+  if(!managerSession||loading)return;
+  if(quiet&&section.contains(document.activeElement)&&document.activeElement.matches("button,[href]"))return;
+  loading=true;
+  if(!quiet)state.textContent="Loading the latest audit…";
   try{
     const [report,contacts,half,progress]=await Promise.all([
       supabaseClient.from("prephub_audit_runs").select("mode,ran_at,summary").in("mode",["full","light","summary"]).order("ran_at",{ascending:false}).limit(1).maybeSingle(),
@@ -65,6 +72,8 @@ async function refresh(){
       supabaseClient.from("prephub_build_progress").select("area,item,status,detail,changed_at").order("priority")
     ]);
     if(report.error||contacts.error)throw Error();
+    const snapshot=JSON.stringify([report.data,contacts.data,half.data,progress.data]);
+    if(quiet&&snapshot===lastReport)return;
     const halfSummary=section.querySelector("[data-half-hour-summary]");
     const halfNext=section.querySelector("[data-half-hour-next]");
     const halfNeeds=section.querySelector("[data-half-hour-needs]");
@@ -103,6 +112,9 @@ async function refresh(){
       if(!verifiedPanel){
         verifiedPanel=document.createElement("details");
         verifiedPanel.dataset.verifiedReport="";
+        verifiedPanel.className="digital-section";
+        verifiedPanel.dataset.digitalSection="audit-verified";
+        initSection(verifiedPanel);
         halfSummary.after(verifiedPanel);
       }
       verifiedPanel.replaceChildren();
@@ -142,6 +154,9 @@ async function refresh(){
       if(!cohortPanel){
         cohortPanel=document.createElement("details");
         cohortPanel.dataset.cohortReport="";
+        cohortPanel.className="digital-section";
+        cohortPanel.dataset.digitalSection="audit-cohort";
+        initSection(cohortPanel);
         halfSummary.after(cohortPanel);
       }
       cohortPanel.replaceChildren();
@@ -175,6 +190,9 @@ async function refresh(){
       if(!buildersPanel){
         buildersPanel=document.createElement("details");
         buildersPanel.dataset.buildersReport="";
+        buildersPanel.className="digital-section";
+        buildersPanel.dataset.digitalSection="audit-builders";
+        initSection(buildersPanel);
         halfSummary.after(buildersPanel);
       }
       buildersPanel.replaceChildren();
@@ -206,7 +224,7 @@ async function refresh(){
         halfNeeds.append(li);
       }
     }else halfSummary.textContent="The first 30-minute report is scheduled for 4:30 p.m. Eastern, December 4.";
-    if(!report.data){state.textContent="The first audit has not completed.";return;}
+    if(!report.data){state.textContent="The first audit has not completed.";lastReport=snapshot;return;}
     state.textContent="Audit ran "+date(report.data.ran_at)+". Outreach totals cover the last 24 hours.";
     const issues=section.querySelector("[data-audit-issues]");
     issues.replaceChildren();
@@ -216,20 +234,26 @@ async function refresh(){
       issues.append(item);
     }
     if(!issues.children.length){const item=document.createElement("li");item.textContent="No audit delivery failures requiring review.";issues.append(item);}
-    metrics.replaceChildren();
-    for(const [field,label] of Object.entries(summaryFields)){
+    if(!metrics.children.length) for(const [field,label] of Object.entries(summaryFields)){
       const term=document.createElement("dt");
       term.textContent=label;
       const value=document.createElement("dd");
-      value.textContent=report.data.summary[field]??"Unavailable";
+      value.dataset.digitalValue="";
+      value.dataset.auditField=field;
       metrics.append(term,value);
     }
+    for(const value of metrics.querySelectorAll("[data-audit-field]"))metric(value,report.data.summary[value.dataset.auditField]??"Unavailable");
     results.replaceChildren();
     const latest=contacts.data.filter(lead=>new Date(lead.audited_at).getTime()===new Date(report.data.ran_at).getTime());
     for(const lead of latest){
       const row=results.insertRow();
       cell(row,[lead.first_name,lead.last_name].filter(Boolean).join(" "));
-      cell(row,lead.track.toUpperCase()+" · "+lead.score+"%"+(lead.activity?.login_or_claim_at||lead.activity?.last_prephub_visit_at?"":" at intake, not started")+(lead.state?" · "+lead.state:""));
+      const readiness=row.insertCell();
+      const score=document.createElement("span");
+      score.dataset.digitalValue="";
+      readiness.append(lead.track.toUpperCase()+" · ",score);
+      metric(score,lead.score==null?"—":lead.score+"%");
+      readiness.append((lead.activity?.login_or_claim_at||lead.activity?.last_prephub_visit_at?"":" at intake, not started")+(lead.state?" · "+lead.state:""));
       cell(row,lead.stall);
       cell(row,lead.next_action);
       cell(row,date(lead.next_at));
@@ -253,9 +277,16 @@ async function refresh(){
         }
       }
     }
+    lastReport=snapshot;
   }catch{
     state.textContent="Could not load Self-Audit. Refresh to try again.";
+  }finally{
+    loading=false;
   }
 }
-document.querySelector('[data-view="self-audit"]').addEventListener("click",refresh);
-section.querySelector("[data-audit-refresh]").addEventListener("click",refresh);
+document.querySelector('[data-view="self-audit"]').addEventListener("click",()=>refresh());
+section.querySelector("[data-audit-refresh]").addEventListener("click",()=>refresh());
+
+refreshWhileVisible(section,()=>refresh(true));
+
+if(section.classList.contains("active"))void refresh(true);
