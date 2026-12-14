@@ -94,63 +94,8 @@ begin
     if p_change ? 'replay' and (coalesce(p_change->>'replay','') !~ '^https://[^[:space:]]+$' or (p_change->>'event')::date <> private.prephub_live_date((p_change->>'event')::date)) then
       raise exception 'Enter an HTTPS replay link and a Live date';
     end if;
-    if p_change ? 'video' and coalesce(p_change->>'video','') !~ '^$|^https://[^[:space:]]+
-      enabled=coalesce((p_change->>'enabled')::boolean,enabled),
-      templates=coalesce(p_change->'templates',templates),
-      replay_links=case when p_change ? 'replay' then replay_links || jsonb_build_object(p_change->>'event',p_change->>'replay') else replay_links end;
-  end if;
-  select * into settings from private.prephub_live_sequence;
-  select min(date) into next_date from (
-    select private.prephub_live_date((today + make_interval(months => n))::date) as date from generate_series(0,12) n
-  ) d where (date+time '19:00') at time zone 'America/New_York'>now();
-  select jsonb_build_object('enabled', settings.enabled,'video',settings.video_url,'templates',settings.templates,'replays',settings.replay_links,'event',next_date,
-    'dates',(select jsonb_agg(private.prephub_live_date((next_date+make_interval(months=>n))::date) order by n) from generate_series(0,11) n),
-    'room',(select '/webinar/live/?id='||a.intro_webinar||'#invite='||r.invite_key from public.prephub_autopilot_settings a
-      join public.webinar_live_rooms r on r.webinar_id=a.intro_webinar where a.id and a.intro_webinar is distinct from a.dpa_webinar),
-    'events',(select coalesce(jsonb_agg(to_jsonb(s) order by event_date desc),'[]') from (
-      select event_date, count(*) filter(where status='accepted' and piece like 'invite%') as invites,
-        count(*) filter(where opened_at is not null) as opens, count(*) filter(where clicked_at is not null) as clicks,
-        count(*) filter(where replay_at is not null) as replay_views,
-        (select count(distinct r.lead_id) from public.webinar_registrations r join public.prephub_autopilot_settings a
-          on a.id and a.intro_webinar=r.webinar_id where r.source='prephub-live'
-          and timezone('America/New_York',r.session_at)::date=d.event_date) as registrations,
-        (select count(distinct j.lead_id) from private.prephub_live_joins j where j.event_date=d.event_date) as attendees,
-        (select count(*) from private.prephub_live_joins j where j.event_date=d.event_date) as joins,
-        (select count(distinct j.lead_id) from private.prephub_live_joins j
-          join public.webinar_registrations r on r.lead_id=j.lead_id and timezone('America/New_York',r.session_at)::date=j.event_date
-          join public.prephub_autopilot_settings a on a.id and a.intro_webinar=r.webinar_id
-          where j.event_date=d.event_date and r.source='prephub-live') as registered_attendees,
-        (select count(distinct d2.lead_id) from private.prephub_live_deliveries d2
-          where d2.event_date=d.event_date and d2.status='accepted' and exists (
-            select from public.preparation_tasks t where t.lead_id=d2.lead_id and t.completed
-              and t.completed_at between ((d2.event_date+time '19:00') at time zone 'America/New_York')
-                and ((d2.event_date+7+time '19:00') at time zone 'America/New_York')
-            union all
-            select from public.prephub_workflow_events w cross join lateral
-              jsonb_each(coalesce(w.data#>'{evidence,readiness,sections}','{}')) section
-            where w.lead_id=d2.lead_id and w.event_type='saved_progress' and section.value='25'::jsonb
-              and w.data#>array['evidence','readiness','assessed',section.key]='true'::jsonb
-              and w.created_at between ((d2.event_date+time '19:00') at time zone 'America/New_York')
-                and ((d2.event_date+7+time '19:00') at time zone 'America/New_York')
-              and not exists(select from public.prephub_workflow_events older
-                where older.lead_id=w.lead_id and older.event_type='saved_progress'
-                  and older.created_at<((d2.event_date+time '19:00') at time zone 'America/New_York')
-                  and older.data#>array['evidence','readiness','assessed',section.key]='true'::jsonb
-                  and older.data#>array['evidence','readiness','sections',section.key]='25'::jsonb)
-          )) as finished
-      from private.prephub_live_deliveries d group by d.event_date order by d.event_date desc limit 12
-    ) s),
-    'log',(select coalesce(jsonb_agg(to_jsonb(s) order by created_at desc),'[]') from
-      (select event_date,piece,channel,status,created_at from private.prephub_live_deliveries order by created_at desc limit 50) s),
-    'registrations',(select count(distinct lead_id) from public.webinar_registrations r join public.prephub_autopilot_settings a on a.id and a.intro_webinar=r.webinar_id
-      where r.source='prephub-live' and timezone('America/New_York',r.session_at)::date=next_date),
-    'joins',(select count(*) from private.prephub_live_joins where event_date=next_date)
-  ) into result;
-  return result;
-end
-$function$
- then
-      raise exception 'Enter a valid video URL';
+    if p_change ? 'video' and coalesce(p_change->>'video','') !~ '^$|^https://[^[:space:]]+$' then
+      raise exception 'Enter a HTTPS video URL';
     end if;
     update private.prephub_live_sequence set
       video_url=case when p_change ? 'video' then nullif(p_change->>'video','') else video_url end,
@@ -162,7 +107,7 @@ $function$
   select min(date) into next_date from (
     select private.prephub_live_date((today + make_interval(months => n))::date) as date from generate_series(0,12) n
   ) d where (date+time '19:00') at time zone 'America/New_York'>now();
-  select jsonb_build_object('enabled', settings.enabled,'templates',settings.templates,'replays',settings.replay_links,'event',next_date,
+  select jsonb_build_object('enabled', settings.enabled,'video',settings.video_url,'templates',settings.templates,'replays',settings.replay_links,'event',next_date,
     'dates',(select jsonb_agg(private.prephub_live_date((next_date+make_interval(months=>n))::date) order by n) from generate_series(0,11) n),
     'room',(select '/webinar/live/?id='||a.intro_webinar||'#invite='||r.invite_key from public.prephub_autopilot_settings a
       join public.webinar_live_rooms r on r.webinar_id=a.intro_webinar where a.id and a.intro_webinar is distinct from a.dpa_webinar),
@@ -282,7 +227,6 @@ begin
   return result;
 end
 $function$;
-
 
 create or replace function public.prephub_live_email_first_name(p_delivery uuid) returns text
 language sql stable security definer set search_path='' as $$
