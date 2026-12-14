@@ -5,6 +5,7 @@
   const webinarId = params.get("id");
   const fragment = new URLSearchParams(location.hash.slice(1));
   const invite = fragment.get("invite");
+  const monthly = fragment.get("monthly");
   const personal = fragment.get("personal");
   const $ = (id) => document.getElementById(id);
   const kit = window.LivekitClient;
@@ -624,6 +625,13 @@
       });
       try {
         await nextRoom.connect(connection.url, connection.token);
+        if(monthly){
+          const tracking = new URL(supabaseUrl+"/functions/v1/prephub-live-sequence");
+          tracking.search = new URLSearchParams({action:"joined",token:monthly});
+          const join = crypto.randomUUID();
+          void fetch(tracking,{method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({guest,session:connection.session,join}),keepalive:true}).catch(()=>{});
+        }
         connectedAt = performance.now();
         $("audio").hidden = false;
       } catch (error) {

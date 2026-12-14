@@ -26,6 +26,7 @@
           <button type="submit" class="premium-save">Save hours</button></div>
       </form>
       <section class="premium-section"><h3>Booked calls</h3><ul class="premium-card-list" data-bookings></ul></section>
+      <details class="premium-section"><summary>PREPHUB Live dates</summary><ul class="premium-card-list" data-live-dates></ul></details>
     </div>`;
   document.body.append(dialog);
   const form = dialog.querySelector('form');
@@ -150,6 +151,7 @@
   async function open() {
     if (!managerSession || dialog.open) return;
     dialog.showModal();
+    void window.prepHubLiveCalendar?.(dialog.querySelector('[data-live-dates]'));
     status.textContent = 'Loading availability…';
     try { show(await ownerRequest('list')); status.textContent = ''; }
     catch (error) { status.textContent = error.message; }
