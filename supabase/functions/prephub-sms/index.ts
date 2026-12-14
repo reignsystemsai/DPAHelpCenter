@@ -195,7 +195,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
     const form={
       To:destination,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
     };
-    const attachCard=await rpc("prephub_claim_first_sms_contact_card",{p_job:job.id,p_to:destination}).catch(()=>{
+    const attachCard=context.credit_qa_text!==true&&await rpc("prephub_claim_first_sms_contact_card",{p_job:job.id,p_to:destination}).catch(()=>{
       console.warn("PREPHUB contact card claim unavailable");
       return false;
     });
@@ -451,6 +451,16 @@ Deno.serve(async req=>{
       return json(await send(job,service,account));
     }
     if(action!=="work")return json({error:"Unknown action"},404);
+    for(const job of await rpc("prephub_credit_qa_claim_texts")){
+      if(job.phone!==TEST_PHONE||job.email?.toLowerCase()!=="drtglobal+prep1213@gmail.com"||!job.is_test||
+        !["n-day-0-3h-text","handoff-100-text"].includes(job.template_id))continue;
+      try{
+        const message=await creditTextCopy(db,job);
+        await send(job,service,account,message);
+      }catch{
+        await rpc("prephub_sms_complete",{p_id:job.id,p_status:"uncertain",p_sid:null,p_detail:"Credit QA text acceptance could not be confirmed"});
+      }
+    }
     try{for(let index=0;index<5;index++){if(!await dispatchOwnerReminder(service,account))break;}}
     catch(error){console.error("Owner reminder processing failed",error instanceof Error?error.message:"unknown");}
     for(const job of await rpc("prephub_claim_requested_owner_welcome")){
