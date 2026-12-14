@@ -1,3 +1,4 @@
+import {asksWhoIsOnline,onlinePresenceReport} from './online-presence.mjs';
 import {dispatchOwnerCallRequest,cancelOwnerCallRequest} from '../_shared/owner-call-request.ts';
 import {startLeadCall,startWorklistCall,worklistSession} from '../_shared/lead-call.ts';
 import {savedScriptNumber} from '../_shared/saved-script-dispatch.ts';
@@ -21,12 +22,14 @@ import {crmQueryTool,businessClean} from '../_shared/crm-query.ts';
 const headers={'Access-Control-Allow-Origin':'https://www.dpahelpcenter.com','Access-Control-Allow-Headers':'authorization,apikey,x-client-info,content-type','Access-Control-Allow-Methods':'POST,OPTIONS','Content-Type':'application/json','Cache-Control':'no-store'};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const clean=(x:unknown,n=4000)=>String(x??'').trim().slice(0,n);
+// Helix (Render) can hand Daisy owner call jobs using the worker-launcher key; everyone else signs in as before.
+async function helixOrManager(client:any,req:Request){const k=(req.headers.get('x-worker-launcher-key')||'').trim();if(k&&/^[A-Za-z0-9_-]{43}$/.test(k)){const ok=await client.rpc('doug_render_key_valid',{p_key:k});if(ok.error)throw ok.error;if(ok.data!==true)throw Error('Authentication required');const o=await client.from('manager_members').select('user_id,role,active').eq('role','owner').eq('active',true).limit(1).maybeSingle();if(o.error)throw o.error;if(!o.data)throw Error('Owner access required');return o.data;}return await manager(client,req);}
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers});if(req.method!=='POST')return json({error:'POST required'},405);
  let finishCommandAudit:any=null;const commandToolErrors:any[]=[];
  async function reportJson(data:any,status=200){if(finishCommandAudit)try{data.command_audit_saved=await finishCommandAudit(data,commandToolErrors);}catch{data.command_audit_saved=false;}return json(data,status);}
  try{
-  const requestStartedAt=Date.now(),client=db(),member=await manager(client,req),body=await req.json(),action=body.action||'report';
+  const requestStartedAt=Date.now(),client=db(),member=await helixOrManager(client,req),body=await req.json(),action=body.action||'report';
   if(action==='test_room'){const r=await testRoomAction(client,member,body);if(r.audio_response){const bytes=new Uint8Array(await r.audio_response.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return json({ok:true,audio_base64:btoa(binary)});}return json(r);}
   if(action==='preparation_queue')return json(await preparationQueue(client,member));
   if(action==='worklist_session')return json(await worklistSession(client,member,body));
@@ -73,6 +76,14 @@ Deno.serve(async req=>{
    return new Response(speech.body,{headers:{...headers,'Content-Type':'application/octet-stream','X-Daisy-Voice':'marin'}});
   }
   if(action==='report'){
+   const presenceQuestion=clean(body.question);
+   if(asksWhoIsOnline(presenceQuestion)){
+    // This report needs a signed-in owner. The Helix worker key is for dispatch.
+    const owner=req.headers.has('x-worker-launcher-key')?await manager(client,req):member;
+    if(owner.role!=='owner')return await reportJson({error:'Owner access required'},403);
+    try{return await reportJson(await onlinePresenceReport(client,owner));}
+    catch{return await reportJson({error:'Live presence is temporarily unavailable'},503);}
+   }
    try{finishCommandAudit=await beginCommandAudit(client,member,body);}catch{console.error('Daisy command audit unavailable');}
    const question=clean(body.question);if(!question)return await reportJson({error:'Ask a CRM question first'},400);
    if(member.role==='owner'&&stopCallCommand(question)){const pendingCancelled=await cancelOwnerCallRequest(client,member,body.conversation_id);const stopped=await stopOwnerCalls(client,member,question);return await reportJson({ok:true,answer:pendingCancelled?'The pending call request is cancelled. '+stopped.answer:stopped.answer,action_drafts:stopped.actions,query_evidence:[],script_changes:[],caller_settings_changes:[]});}

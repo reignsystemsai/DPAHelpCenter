@@ -19,6 +19,7 @@ const approvedFunctions = new Set([
   'prephub-call-guide',
   'prephub-credit-journey',
   'manager-actions',
+  'manager-daisy',
   'manager-prephub-engagement',
   'manager-trash',
   'manychat-lead',
