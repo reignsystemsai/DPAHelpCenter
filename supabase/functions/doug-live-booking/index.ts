@@ -1,0 +1,156 @@
+import { createClient } from "npm:@supabase/supabase-js@2.112.3";
+import { AccessToken, TrackSource } from "npm:livekit-server-sdk@2.20.1";
+
+const environment = (key: string) => Deno.env.get(key)?.trim() || "";
+const project = environment("SUPABASE_URL");
+const secret = environment("SUPABASE_SERVICE_ROLE_KEY");
+const admin = createClient(project, secret, { auth: { persistSession: false } });
+const website = "https://www.dpahelpcenter.com";
+const ownerPhone = "+16892828783";
+const defaultSender = "DPA Help Center <ready@mail.dpahelpcenter.com>";
+const easternTime = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "full", timeStyle: "short", timeZone: "America/New_York",
+});
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+async function rpc(client: typeof admin, name: string, args: Record<string, unknown> = {}) {
+  const { data, error } = await client.rpc(name, args);
+  if (error) throw error;
+  return data;
+}
+
+type Notice = {
+  lead_id: string; token: string; kind: string; email: string; phone: string;
+  can_send: boolean; method: "video" | "phone"; slot: string;
+};
+
+function bookingLink(token: string) {
+  return website + "/booking/#" + token;
+}
+
+async function email(notice: Notice, subject: string, message: string) {
+  const key = environment("RESEND_API_KEY");
+  if (!key || !notice.email) return "failed";
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST", signal: AbortSignal.timeout(8000),
+    headers: {
+      Authorization: "Bearer " + key, "Content-Type": "application/json",
+      "Idempotency-Key": "doug-booking/" + notice.lead_id + "/" + notice.kind,
+    },
+    body: JSON.stringify({ from: defaultSender, to: [notice.email], subject, text: message }),
+  });
+  return response.ok ? "accepted" : response.status >= 500 ? "uncertain" : "failed";
+}
+
+async function textNotice(to: string, message: string) {
+  const config = await rpc(admin, "prephub_sms_config");
+  const account = environment("TWILIO_ACCOUNT_SID") || config?.account;
+  const auth = environment("TWILIO_AUTH_TOKEN");
+  const service = environment("TWILIO_MESSAGING_SERVICE_SID") || config?.service;
+  if (!/^AC[a-f0-9]{32}$/i.test(account) || !/^MG[a-f0-9]{32}$/i.test(service) || !auth) return "failed";
+  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`, {
+    method: "POST", signal: AbortSignal.timeout(8000),
+    headers: { Authorization: "Basic " + btoa(account + ":" + auth) },
+    body: new URLSearchParams({ To: to, MessagingServiceSid: service, Body: message }),
+  });
+  if (!response.ok) return response.status >= 500 ? "uncertain" : "failed";
+  const receipt = await response.json();
+  return receipt.to === to && /^SM[a-f0-9]{32}$/i.test(receipt.sid) ? "accepted" : "uncertain";
+}
+
+async function sendNotice(notice: Notice) {
+  if (!notice.can_send) return "suppressed";
+  const link = bookingLink(notice.token);
+  if (notice.kind === "invite") {
+    return await email(notice, "Congratulations on completing your application!",
+      "Congratulations on completing your application! Next step: meet with Doug.\n\nBook your live call: " + link);
+  }
+  const time = easternTime.format(new Date(notice.slot)) + " ET";
+  const method = notice.method === "video" ? "DPA Live Room video call" : "phone call";
+  if (notice.kind === "owner_confirmation") {
+    const enabled = await rpc(admin, "prephub_audit_owner_sms_allowed");
+    return enabled ? await textNotice(ownerPhone, `DPA Help Center: Live call booked for ${time} by ${method}. ${website}/manager/#doug-booking`) : "suppressed";
+  }
+  const body = `DPA Help Center: Your ${method} with Doug is confirmed for ${time}. ${link}`;
+  if (await rpc(admin, "doug_booking_sms_allowed", { p_lead: notice.lead_id, p_phone: notice.phone })) {
+    return await textNotice(notice.phone, body + " Reply STOP to opt out.");
+  }
+  return await email(notice, "Your call with Doug is confirmed", body);
+}
+
+async function dispatch() {
+  const jobs = await rpc(admin, "doug_booking_claim") as Notice[];
+  await Promise.all(jobs.map(async notice => {
+    let status = "uncertain";
+    try { status = await sendNotice(notice); }
+    catch { /* A lost provider receipt must not cause a duplicate message. */ }
+    await rpc(admin, "doug_booking_notice_result", {
+      p_lead: notice.lead_id, p_kind: notice.kind, p_status: status,
+    });
+  }));
+  return { processed: jobs.length };
+}
+
+async function video(room: string, role: "guest" | "owner") {
+  const url = environment("LIVEKIT_URL");
+  const key = environment("LIVEKIT_API_KEY");
+  const apiSecret = environment("LIVEKIT_API_SECRET");
+  if (!url.startsWith("wss://") || !key || !apiSecret) return { error: "Video calling is unavailable." };
+  const token = new AccessToken(key, apiSecret, { identity: role, name: role === "owner" ? "Doug" : "Guest", ttl: "3m" });
+  token.addGrant({
+    room: "doug-booking-" + room, roomJoin: true, canPublish: true, canSubscribe: true,
+    canPublishData: false, canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE],
+  });
+  return { url, token: await token.toJwt() };
+}
+
+Deno.serve(async request => {
+  const origin = request.headers.get("origin");
+  const headers = new Headers({ "Cache-Control": "no-store", "Vary": "Origin" });
+  if (origin && ![website, "https://dpahelpcenter.com"].includes(origin)) {
+    return Response.json({ error: "Origin unavailable." }, { status: 403, headers });
+  }
+  if (origin) headers.set("Access-Control-Allow-Origin", origin);
+  headers.set("Access-Control-Allow-Headers", "authorization,apikey,content-type,x-client-info");
+  headers.set("Access-Control-Allow-Methods", "POST,OPTIONS");
+  const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (request.method !== "POST") return reply({ error: "Method unavailable." }, 405);
+  try {
+    const text = await request.text();
+    if (text.length > 6000) return reply({ error: "Request is too large." }, 413);
+    const body = JSON.parse(text);
+    if (body?.action === "dispatch") {
+      const candidate = request.headers.get("x-booking-worker");
+      if (!candidate || !await rpc(admin, "doug_booking_worker_authorized", { p_secret: candidate })) {
+        return reply({ error: "Worker access required." }, 403);
+      }
+      return reply(await dispatch());
+    }
+    if (body?.action === "host") {
+      const authorization = request.headers.get("authorization") || "";
+      if (!authorization.startsWith("Bearer ") || !uuid.test(body.booking || "")) {
+        return reply({ error: "Sign in to the Manager first." }, 401);
+      }
+      const client = createClient(project, environment("SUPABASE_ANON_KEY"), {
+        global: { headers: { Authorization: authorization } }, auth: { persistSession: false },
+      });
+      const result = await rpc(client, "doug_booking_owner", { p_action: "join", p_booking: body.booking });
+      return reply(result.room ? await video(result.room, "owner") : result);
+    }
+    if (!["list", "book", "join"].includes(body?.action) || !/^[a-f0-9]{48}$/.test(body.token || "")) {
+      return reply({ error: "This booking link is unavailable." }, 400);
+    }
+    if (body.action === "book" && (!Number.isFinite(Date.parse(body.slot)) || !["video", "phone"].includes(body.method))) {
+      return reply({ error: "Choose a call time and method." }, 400);
+    }
+    const result = await rpc(admin, "doug_booking_guest", {
+      p_token: body.token, p_action: body.action,
+      p_slot: body.action === "book" ? new Date(body.slot).toISOString() : null,
+      p_method: body.action === "book" ? body.method : null,
+    });
+    return reply(result.room ? await video(result.room, "guest") : result);
+  } catch {
+    return reply({ error: "Booking is temporarily unavailable." }, 500);
+  }
+});
