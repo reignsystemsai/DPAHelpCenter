@@ -4,8 +4,8 @@ begin
   -- Reign authorized these two messages to his own opted-in phone. Keep every other legacy test paused.
   if new.is_test and new.kind='manual' and new.phone='+16892828783'
     and new.context->>'template_id' in ('n-day-0-3h-text','handoff-100-text')
-    and new.event_key=case when new.context->>'credit_qa_sender'='a2p' then 'reign-credit-qa-a2p-dec14-'
-      else 'reign-credit-qa-dec14-' end || (new.context->>'template_id')
+    and new.event_key=(case when new.context->>'credit_qa_sender'='a2p' then 'reign-credit-qa-a2p-dec14-'
+      else 'reign-credit-qa-dec14-' end) || (new.context->>'template_id')
     and new.context->'credit_qa_text'='true'::jsonb
     and new.expires_at>now() and new.expires_at<=timestamptz '2026-12-14 20:00 America/New_York'
     and private.prephub_sms_can_send(new.lead_id,new.phone)
