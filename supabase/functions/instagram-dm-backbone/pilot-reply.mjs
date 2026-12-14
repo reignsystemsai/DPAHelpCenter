@@ -1,6 +1,6 @@
 import { classify, cleanEmail } from "./flow.mjs";
 import {
-  goodbye, greeting, later, manual, miss, outside, planReply, readiness, resumeBubble, statePrompt,
+  goodbye, greeting, later, manual, miss, outside, planReply, readiness, resumeBubble, statePrompt, wrap,
 } from "./copy.mjs";
 import { applicationReply } from "./application-path.mjs";
 
@@ -29,6 +29,7 @@ export async function pilotReply({ fields, message, firstName, contact }, tools)
       return { nextInvite: true };
     case "paused":
     case "closed":
+    case "handoff":
       return {};
   }
   switch (route.route) {
@@ -67,6 +68,10 @@ export async function pilotReply({ fields, message, firstName, contact }, tools)
         previous_email: message, email_misses: misses,
       }, bubble: misses >= 2 ? manual : miss };
     }
+    case "manual_score":
+      return { patch: { stage: "manual_score" }, bubble: manual };
+    case "wrap":
+      return { patch: { stage: "wrap" }, bubble: wrap };
     case "plan":
       return { patch: { stage: "timeline", plan: route.plan }, bubble: planReply(route.plan) };
     case "save_timeline":
@@ -79,7 +84,7 @@ export async function pilotReply({ fields, message, firstName, contact }, tools)
       return {};
     default: {
       const answer = await tools.offScript(input);
-      const ended = answer.action === "close" ? "closed" : answer.action === "pause" ? "paused" : null;
+      const ended = answer.action === "close" ? "closed" : answer.action === "pause" ? "paused" : answer.action === "handoff" ? "handoff" : null;
       return { patch: ended ? { stage: ended } : undefined,
         bubble: answer.action === "none" ? undefined : resumeBubble(answer) };
     }
