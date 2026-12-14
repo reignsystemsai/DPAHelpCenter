@@ -1,4 +1,10 @@
 {
-  "functions": [],
-  "migrations": ["supabase/migrations/20261214054900_manager_nurture_track_status.sql"]
+  "functions": [
+    "prephub-live-sequence",
+    "prephub-live-spot-sms",
+    "prephub-sms"
+  ],
+  "migrations": [
+    "supabase/migrations/20261214125915_prephub_branded_short_texts.sql"
+  ]
 }
