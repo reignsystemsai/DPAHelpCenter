@@ -8,7 +8,8 @@ const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVI
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:cors});
 
 async function exchange(token:string){
- const {data:recipient,error}=await db.rpc("prephub_redeem_entry_link",{p_token:token});
+ let {data:recipient,error}=await db.rpc("prephub_redeem_entry_link",{p_token:token});
+ if(!error&&!recipient)({data:recipient,error}=await db.rpc("prephub_credit_qa_redeem",{p_token:token}));
  if(error)throw Error("Sign-in is temporarily unavailable.");
  if(!recipient)return null;
  const generated=await db.auth.admin.generateLink({type:"magiclink",email:recipient.email});
