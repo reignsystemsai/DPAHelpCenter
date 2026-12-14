@@ -1,3 +1,4 @@
+import { smsSender, shortDomain, shortSmsFits } from "../_shared/prephub-short-sms.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { RoomServiceClient } from "npm:livekit-server-sdk@2.20.1";
 import { signedOptOut } from "../_shared/webinar-email.ts";
@@ -42,10 +43,16 @@ async function rpc(name: string,args: Record<string,unknown>={}) {
   return result.data;
 }
 const esc = (s: string) => s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]!);
-const smsFrom = () => get("PREPHUB_TWILIO_STOP_CONFIGURED")==="true" &&
-  get("PREPHUB_LIVE_TWILIO_FROM")==="+18333028953" &&
-  get("TWILIO_ACCOUNT_SID") && get("TWILIO_AUTH_TOKEN") ? get("PREPHUB_LIVE_TWILIO_FROM") : "";
-async function deliver(job: any, from: string) {
+async function smsRoute() {
+  const token = get("TWILIO_AUTH_TOKEN").trim();
+  if (get("PREPHUB_SMS_SHORT_DOMAIN") !== shortDomain || !token) return null;
+  const config = await rpc("prephub_sms_config");
+  const service = get("TWILIO_MESSAGING_SERVICE_SID").trim() || config.service;
+  const account = config.account?.trim() || get("TWILIO_ACCOUNT_SID").trim();
+  if (!/^MG[0-9a-f]{32}$/i.test(service) || !/^AC[0-9a-f]{32}$/i.test(account)) return null;
+  return {service, account, token};
+}
+async function deliver(job: any, sms: Awaited<ReturnType<typeof smsRoute>>) {
   const token=job.id+"."+await signature(job.id);
   const link=(action: string)=>route+"?action="+action+"&token="+token;
   const email=String(job.email||"").trim().toLowerCase();
@@ -65,16 +72,19 @@ async function deliver(job: any, from: string) {
         text:message.text,html:message.html,
         headers:{"List-Unsubscribe":"<"+unsubscribe.href+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
   }else{
-    if(!from||!await rpc("prephub_live_sms_send_allowed",{p_delivery:job.id,p_phone:job.phone}))return ["held",null];
+    if(!sms||!await rpc("prephub_live_sms_send_allowed",{p_delivery:job.id,p_phone:job.phone}))return ["held",null];
     const first=typeof job.firstName==="string"?job.firstName:await rpc("prephub_live_email_first_name",{p_delivery:job.id});
     const message=render(job.piece,job.edit,{...links,first:first?.trim()||"there"});
-    const account=get("TWILIO_ACCOUNT_SID");
+    if (!shortSmsFits(message.text)) return ["held",null];
+    const {account,service,token} = sms;
     response=await fetch("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json",{method:"POST",signal:AbortSignal.timeout(8000),
-      headers:{Authorization:"Basic "+btoa(account+":"+get("TWILIO_AUTH_TOKEN"))},
-      body:new URLSearchParams({From:from,To:job.phone,Body:message.text})});
+      headers:{Authorization:"Basic "+btoa(account+":"+token)},
+      body:new URLSearchParams({From:smsSender,To:job.phone,MessagingServiceSid:service,ShortenUrls:"true",Body:message.text})});
   }
   if(!response.ok)return [response.status>=500?"uncertain":"failed",null];
   const result=await response.json();
+  if (job.channel === "sms" && (result.from !== smsSender || result.to !== job.phone ||
+      result.messaging_service_sid !== sms?.service)) return ["uncertain",null];
   const id=result.id||result.sid;
   return typeof id==="string"?["accepted",id]:["uncertain",null];
 }
@@ -104,11 +114,11 @@ Deno.serve(async request=>{
     if(action==="dispatch"&&request.method==="POST"){
       const candidate=request.headers.get("x-prephub-live-worker")||"";
       if(!candidate||!await rpc("prephub_live_worker_authorized",{p_secret:candidate}))return json({error:"Forbidden"},403);
-      const from=smsFrom();
-      const jobs=await rpc("prephub_live_due",{p_sms:!!from});
+      const sms=await smsRoute().catch(()=>null);
+      const jobs=await rpc("prephub_live_due",{p_sms:!!sms});
       await Promise.all((jobs??[]).map(async (job:any)=>{
         let result:any[]=["uncertain",null];
-        try {result=await deliver(job,from);}catch {/* Uncertain deliveries are held to avoid duplicates. */}
+        try {result=await deliver(job,sms);}catch {/* Uncertain deliveries are held to avoid duplicates. */}
         await rpc("prephub_live_delivery_result",{p_id:job.id,p_status:result[0],p_provider:result[1]});
       }));
       return json({processed:jobs?.length??0});
