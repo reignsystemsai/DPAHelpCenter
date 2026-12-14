@@ -158,6 +158,7 @@ async function leadEmail(job:any) {
   const recovery=String(job.event_key||"").startsWith("access-recovery:");
   const scoreStep=String(job.event_key||"").startsWith("next-step:");
   const weekly75=String(job.event_key||"").startsWith("next-step:weekly75:");
+  if(!weekly75 && String(job.subject||"").toLowerCase()==="pick up your prephub plan")return null;
   const weeklyCurrent=async ()=>!weekly75||checked(await db.rpc("prephub_weekly_75_current",{
     p_lead:job.lead_id,p_key:job.event_key,p_channel:"email"
   }));
