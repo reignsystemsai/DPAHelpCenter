@@ -6,7 +6,6 @@ import { emailActivity } from "./prephub-email-activity.ts";
 import { prephubEntry } from "./prephub-entry.ts";
 import { application } from "./dpa-journey.ts";
 import { resolveDpaOfferState } from "../../../manager/dpa-state-offer.mjs";
-import { approvedSmsFormat } from "../../../manager/prephub-sms-plan.mjs";
 import { planCreditJourney } from "./credit-journey-plan.mjs";
 
 const site = "https://www.dpahelpcenter.com";
@@ -131,8 +130,15 @@ export async function sendCreditEmail(db:any, job:any) {
 
 export async function creditTextCopy(db:any, job:any) {
   const {body,actions}=await renderCreditDelivery(db,job);
-  const message=body.replace(/(?:\s*Reply STOP to opt out\.?)+/gi,"").trim();
-  return approvedSmsFormat([message,...actions.map((action:any)=>action.url)].join(" "));
+  const [action]=actions;
+  if (!action) return body;
+  if (actions.length !== 1) throw Error("Credit SMS requires one preview link");
+  const {data,error}=await db.rpc("prephub_credit_sms_mint",{p_destination:action.url});
+  if (error || typeof data !== "string") throw Error("Credit SMS short link unavailable");
+  const footer="Questions? Just reply — we answer fast. Reply STOP to opt out.";
+  const hasFooter=body.endsWith(footer);
+  const copy=hasFooter ? body.slice(0,-footer.length).trimEnd() : body;
+  return [copy,data,...(hasFooter ? [footer] : [])].join("\n");
 }
 
 export async function creditCallCopy(db:any, job:any) {
