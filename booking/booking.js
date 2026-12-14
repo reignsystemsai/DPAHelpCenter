@@ -230,7 +230,7 @@
   });
 
   if (host) {
-    heading.textContent = 'DPA Live Room';
+    heading.textContent = 'Video call';
     status.textContent = 'Join your scheduled video call.';
     controls.hidden = false;
   } else {
