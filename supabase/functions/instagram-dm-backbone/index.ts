@@ -4,10 +4,11 @@ import { classify, cleanEmail, firstName, links, nextLiveEvent, states, areas, t
 import { cardsForState } from "./cards.mjs";
 import { offScript } from "./overseer.mjs";
 import { instagramCardBlock } from "./manychat.mjs";
-import { greeting, liveInvite, manual, miss, planReply, program, readiness, resumeBubble, wrap } from "./copy.mjs";
+import { askEmail, greeting, liveInvite, manual, miss, planReply, program, readiness, resumeBubble, wrap } from "./copy.mjs";
 import { conversationState, easternNight, nextFromSavedStep } from "./follow-up.mjs";
 import { runNightlySweep } from "./sweep.mjs";
 import { personalReadinessCard } from "./personal-card.mjs";
+import { pilotReply } from "./pilot-reply.mjs";
 import { lastMessageEmoji, presentBubble } from "./presentation.mjs";
 import { buildDelivery } from "./manychat-sweep.mjs";
 
@@ -200,25 +201,104 @@ function inviteDelivery(pilot: PilotConfig | null) {
   return apiKey && valid(readiness) && valid(wrap) ? { apiKey, readiness, wrap } : null;
 }
 
-async function deliverInvite(claim: InviteClaim, delivery: NonNullable<ReturnType<typeof inviteDelivery>>) {
-  const subscriberId = Number(claim.contact_id);
-  let status = "rejected";
-  if (Number.isSafeInteger(subscriberId) && subscriberId > 0) {
-    try {
-      const receipt = await fetch("https://api.manychat.com/fb/sending/sendFlow", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${delivery.apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ subscriber_id: subscriberId, flow_ns: claim.first_invite ? delivery.readiness : delivery.wrap }),
-        signal: AbortSignal.timeout(5500),
-      });
-      const result = await receipt.json().catch(() => null);
-      status = receipt.ok && result?.status === "success" ? "accepted" : receipt.status >= 500 ? "uncertain" : "rejected";
-    } catch {
-      status = "uncertain";
-    }
+const emailHelperFlow = "content20261214044124_601239";
+
+async function pilotStage(contact: string, patch: object | null = null, event: string | null = null) {
+  return check(await db.rpc("instagram_dm_pilot_stage", {
+    p_contact: contact, p_patch: patch, p_event: event,
+  })) as Record<string, unknown> | null;
+}
+
+async function sendHelper(contact: string, apiKey: string, flow: string) {
+  const subscriberId = Number(contact);
+  if (!Number.isSafeInteger(subscriberId) || subscriberId <= 0) return "rejected";
+  try {
+    const receipt = await fetch("https://api.manychat.com/fb/sending/sendFlow", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ subscriber_id: subscriberId, flow_ns: flow }),
+      signal: AbortSignal.timeout(5500),
+    });
+    const result = await receipt.json().catch(() => null);
+    return receipt.ok && result?.status === "success" ? "accepted" : receipt.status >= 500 || receipt.ok ? "uncertain" : "rejected";
+  } catch {
+    return "uncertain";
   }
+}
+
+async function deliverInvite(claim: InviteClaim, delivery: NonNullable<ReturnType<typeof inviteDelivery>>) {
+  if (claim.first_invite) await pilotStage(claim.contact_id, { stage: "awaiting_score" });
+  else await pilotStage(claim.contact_id, { stage: "wrap" });
+  const status = await sendHelper(claim.contact_id, delivery.apiKey, claim.first_invite ? delivery.readiness : delivery.wrap);
   check(await db.rpc("instagram_dm_backbone_finish_invite", { p_token: claim.token, p_status: status }));
   return status;
+}
+
+const emptyPilot = () => ({ version: "v2", content: { type: "instagram", messages: [] } });
+
+async function handlePilotInbound(contact: string, payload: Record<string, unknown>, draft: PilotConfig) {
+  const message = text(payload.message, 2500);
+  const event = text(payload.event_id, 180);
+  if (!message || !eventId.test(event)) return json({ error: "Invalid pilot event" }, 400);
+  const fields = await pilotStage(contact, null, event);
+  if (!fields || fields.duplicate) return json(emptyPilot());
+
+  const getImages = (state: string) => cardsForState(state, {
+    now: Date.now(), storageBaseUrl: project + "/storage/v1/object/public/prephub-instagram-cards/",
+  });
+  const response = await pilotReply({ fields, message, firstName: text(payload.first_name, 100), contact }, {
+    offScript: (input: Input) => offScript(input, chooseAnswer),
+    booking: async (id: string, email: string) => {
+      if (!email) return null;
+      const booking = check(await db.rpc("instagram_dm_pilot_booking", {
+        p_contact: id, p_email: email,
+      }));
+      if (typeof booking !== "string" || !/^https:\/\/www\.dpahelpcenter\.com\/booking\/#[a-f0-9]{48}$/.test(booking)) return null;
+      const handle = crypto.randomUUID();
+      await pilotStage(contact, {
+        booking_url: booking, booking_handle: handle,
+        booking_expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      });
+      const redirect = new URL("/functions/v1/instagram-dm-backbone/booking-tap", project);
+      redirect.searchParams.set("tap", handle);
+      return redirect.href;
+    },
+    program: async (state: string) => program(state, (await getImages(state)).program_image_url),
+    lookup: async (email: string) => check(await db.rpc("instagram_dm_backbone_status", { p_email: email })),
+    render: async (record: { name: string; score: number; areaKeys: string[] }) => {
+      const image = await privateReadinessImage(record, draft);
+      if (!image) throw Error("Readiness portrait unavailable");
+      return personalReadinessCard(record, image);
+    },
+  });
+  if (response.blocked) return json({ error: "Guest booking invite unavailable" }, 409);
+  if (response.patch) await pilotStage(contact, response.patch);
+  if (response.emailHelper) {
+    const delivery = inviteDelivery(draft);
+    if (!delivery) return json({ error: "Pilot helper unavailable" }, 503);
+    const sent = await sendHelper(contact, delivery.apiKey, emailHelperFlow);
+    if (sent === "rejected") return json(instagramCardBlock(askEmail));
+    return json(emptyPilot());
+  }
+  if (response.nextInvite) {
+    const state = String(fields.state ?? "");
+    if (!Object.hasOwn(states, state)) return json({ error: "State not selected" }, 409);
+    const first = response.firstInvite === true;
+    const event = nextLiveEvent(Date.now());
+    const token = check(await db.rpc("instagram_dm_backbone_issue_invite", {
+      p_contact: contact, p_pilot: true, p_first: first,
+    }));
+    if (typeof token !== "string") return json({ error: "Live invite unavailable" }, 503);
+    const target = new URL("/functions/v1/instagram-dm-backbone/live-tap", project);
+    target.searchParams.set("tap", token);
+    const invite = liveInvite(state, event, (await getImages(state)).live_image_url, first, target.href);
+    if (!invite) return json({ error: "Live invite unavailable" }, 503);
+    if (["awaiting_booking", "booking_opened"].includes(String(fields.stage))) invite.title = `Outstanding! 😊 Also, I go live ${event.date}, 7 PM ET. Bring your questions!`;
+    if (["awaiting_booking", "booking_opened"].includes(String(fields.stage))) invite.line = "";
+    await pilotStage(contact, { stage: first ? "first_live" : "timeline_live" });
+    return json(instagramCardBlock(invite));
+  }
+  return json(response.bubble ? instagramCardBlock(response.bubble) : emptyPilot());
 }
 
 async function redirectInvite(request: Request, url: URL) {
@@ -247,11 +327,65 @@ async function redirectInvite(request: Request, url: URL) {
   return redirect();
 }
 
+async function redirectBooking(request: Request, url: URL) {
+  const handle = url.searchParams.get("tap") ?? "";
+  const validHandle = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(handle);
+  let destination = "https://www.dpahelpcenter.com/booking/";
+  if (validHandle) {
+    try {
+      const draft = await pilotConfig();
+      const delivery = inviteDelivery(draft);
+      const navigated = request.headers.get("sec-fetch-user") === "?1" || request.headers.get("sec-fetch-mode") === "navigate";
+      const prefetch = /prefetch|preview/i.test([request.headers.get("purpose"), request.headers.get("sec-purpose")].join(" "));
+      const result = check(await db.rpc("instagram_dm_pilot_booking_tap", {
+        p_handle: handle, p_claim: Boolean(draft && delivery && navigated && !prefetch),
+      })) as { url: string; claimed: boolean } | null;
+      if (result?.url && /^https:\/\/www\.dpahelpcenter\.com\/booking\/#[a-f0-9]{48}$/.test(result.url)) {
+        destination = result.url;
+        if (result.claimed && draft && delivery) {
+          const syntheticTurn = await handlePilotInbound(draft.contact, {
+            event_id: "booking-tap:" + handle, message: "Booking link opened",
+          }, draft);
+          if (syntheticTurn.ok) {
+            const data = await syntheticTurn.json();
+            await fetch("https://api.manychat.com/fb/sending/sendContent", {
+              method: "POST",
+              headers: { Authorization: `Bearer ${delivery.apiKey}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ subscriber_id: Number(draft.contact), data }),
+              signal: AbortSignal.timeout(5500),
+            });
+          }
+        }
+      }
+    } catch {
+      console.error("Instagram booking transition unavailable");
+    }
+  }
+  return new Response(null, {
+    status: 303, headers: { Location: destination, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+  });
+}
+
 Deno.serve(async (request) => {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname.endsWith("/live-tap")) return redirectInvite(request, url);
+  if (request.method === "GET" && url.pathname.endsWith("/booking-tap")) return redirectBooking(request, url);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const nightly = url.pathname.endsWith("/nightly");
+  const inboundBridge = url.pathname.endsWith("/pilot-inbound");
+  if (inboundBridge) {
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!serviceKey || request.headers.get("authorization") !== `Bearer ${serviceKey}`) return json({ error: "Unauthorized" }, 401);
+    try {
+      const draft = await pilotConfig();
+      const payload = await request.json();
+      if (!draft || payload?.contact_id !== draft.contact) return json({ handled: false }, 404);
+      return await handlePilotInbound(draft.contact, payload, draft);
+    } catch {
+      return json({ error: "Pilot reply temporarily unavailable" }, 503);
+    }
+  }
+
   const candidate = request.headers.get("X-Instagram-Backbone-Key");
   const draft = !nightly && /^[a-f0-9]{64}$/.test(candidate ?? "") ? await pilotConfig() : null;
   if (!await authorized(request, nightly, draft)) return json({ error: "Unauthorized" }, 401);
@@ -282,6 +416,14 @@ Deno.serve(async (request) => {
     if (stageRequired && !allowedStages.has(input.stage)) return json({ error: "Invalid stage" }, 400);
 
     const priorEmoji = lastMessageEmoji(input.history);
+    if (action === "mark_program_stage" && draft && Object.hasOwn(states, state)) {
+      await pilotStage(contact, { stage: "interest", state });
+      return json({ status: "saved" });
+    }
+    if (action === "mark_awaiting_score" && draft) {
+      await pilotStage(contact, { stage: "awaiting_score" });
+      return json({ status: "saved" });
+    }
     if (action === "classify") return json(classify(input));
     if (action === "off_script") {
       const answer = await offScript(input, chooseAnswer);
@@ -331,6 +473,9 @@ Deno.serve(async (request) => {
         ? liveInvite(selectedState, event, images.live_image_url, payload.first === true, tapUrl)
         : program(selectedState, images.program_image_url);
       if (!bubble) return json({ error: "Card unavailable" }, 503);
+      if (draft) await pilotStage(contact, { state: selectedState,
+        stage: !isLive ? "interest" : payload.first === true ? "first_live" : "timeline_live" });
+
       return payload.dynamic_block === true
         ? json(instagramCardBlock(bubble, priorEmoji))
         : json({ ...event, ...images, bubble: presentBubble(bubble, priorEmoji) });

@@ -6,7 +6,7 @@ export function instagramCardBlock(input, previousEmoji) {
     ? [{ type: "url", caption: bubble.link.label, url: bubble.link.url }] : []);
   const messages = [];
   if (bubble.title && bubble.image) messages.push({ type: "image", url: bubble.image });
-  const text = bubble.title ? bubble.title + "\n\n" + bubble.line : bubble.text;
+  const text = bubble.title ? [bubble.title, bubble.line].filter(Boolean).join("\n\n") : bubble.text;
   if (!text) throw new Error("Missing Instagram message content");
 
   const message = { type: "text", text };

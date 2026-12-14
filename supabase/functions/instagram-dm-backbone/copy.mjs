@@ -73,7 +73,7 @@ export function program(state, image) {
   return {
     image, title: `Excellent 😊 ${info.name} has programs up to ${info.amount}`,
     line: prompts.interest.text,
-    buttons: [node("Yes!", "PREPHUB First Live")],
+    buttons: [node("Yes!", `Step 4 · ${info.name} live invite`)],
   };
 }
 

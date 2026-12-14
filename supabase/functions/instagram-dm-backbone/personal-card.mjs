@@ -1,5 +1,7 @@
 import { areas, firstName, links } from "./flow.mjs";
 
+import { applicationLine } from "./application-path.mjs";
+
 const areaTargets = {
   credit: "PREPHUB Area Credit",
   income: "PREPHUB Area Income",
@@ -15,7 +17,8 @@ export function personalReadinessCard({ name, score, areaKeys }, image) {
   if (score === 100) return {
     image,
     title: `Got it, ${who}! 🎉 You're 100% ready`,
-    line: "Your next step is your application",
+    line: applicationLine,
+    useApprovedEmoji: true,
     buttons: [{ type: "url", caption: "Start my application", url: links.application }],
   };
   const buttons = remaining.map(key => ({ type: "node", caption: areas[key].label, target: areaTargets[key] }));

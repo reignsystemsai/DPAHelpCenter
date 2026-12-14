@@ -16,7 +16,9 @@ export function presentBubble(bubble, previousEmoji) {
     if (visibleUrl.test(result[field])) throw Error("Put URLs on button actions, not in visible copy");
     result[field] = result[field].replace(pictograph, (symbol) => {
       if (symbol === "👇" && field === "line" && result[field] === firstInviteLine) return symbol;
-      if (used || !emojis.includes(symbol)) return "";
+      if (!emojis.includes(symbol)) return "";
+      if (bubble.useApprovedEmoji === true) return symbol;
+      if (used) return "";
       used = true;
       return symbol === previousEmoji ? emojis[(emojis.indexOf(symbol) + 1) % emojis.length] : symbol;
     }).replace(/[ \t]+(?=\r?$)/gm, "");
