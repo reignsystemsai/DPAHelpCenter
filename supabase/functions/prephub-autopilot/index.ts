@@ -341,6 +341,12 @@ async function dispatch(job:any) {
     await finish(job,"canceled","Lead moved or was archived");
     return;
   }
+  const heldCreditCheck = /^stalled-(7|14)-.*-credit-\d+$/.test(job.step_key) ||
+    job.channel==="call" && job.script_number===41 && /^stalled-(7|14)-/.test(job.step_key);
+  if(heldCreditCheck) {
+    await finish(job,"blocked","Credit check-in held: no approved Credit call script");
+    return;
+  }
   if(job.channel==="task") {
     await finish(job,"blocked",job.step_key.startsWith("review-next-step-")?"Internal review of stage and contact eligibility":"Doug credit repair follow-up");
     return;
