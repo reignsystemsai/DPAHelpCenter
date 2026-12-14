@@ -1,0 +1,26 @@
+name: Deploy Dot lookup-only change
+on:
+  push:
+    branches: [ops/dot-lookup-only-deploy]
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: supabase-production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
+        with:
+          version: '3.5.0'
+      - name: Deploy the single function and verify configuration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN"
+          test -f supabase/config.toml || supabase init
+          supabase functions deploy instagram-dm-backbone --remote=fklchtsxahepzfzgcqdp --use-api --yes --no-verify-jwt
