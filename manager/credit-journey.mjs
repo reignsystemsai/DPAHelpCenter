@@ -57,7 +57,7 @@ export function mountCreditJourney(root, client) {
         <label>Body <textarea name="body" rows="9" required></textarea></label>
         <p class="cj-fields">Merge fields <code>{{first_name}}</code>, <code>{{state_amount}}</code>,
           <code>{{chosen_plan}}</code>, <code>{{check_back_date}}</code>, <code>{{readiness_score}}</code></p>
-        <label>Buttons <textarea name="buttons" rows="4" placeholder="One button per line, label | URL"></textarea></label>
+        <label>Buttons <textarea name="buttons" rows="4" placeholder="One button per line, label | HTTPS URL or merge field"></textarea></label>
         <label>Call branches <textarea name="branches" rows="4" placeholder="One branch per line"></textarea></label>
         <label class="cj-count"><input type="checkbox" name="counted"> Counts as a nudge</label>
         <p class="cj-save-status" role="status"></p><button type="submit">Save template</button>
@@ -313,8 +313,8 @@ export function mountCreditJourney(root, client) {
       return { label: label.trim(), url: url.join('|').trim() };
     });
     if (buttons.some(button => !button.label || (button.url &&
-      !/^(https:\/\/[^\s]+|\{\{plan_url\}\})$/.test(button.url)))) {
-      status.textContent = 'Use a button label and an HTTPS URL or {{plan_url}}.';
+      !/^(https:\/\/[^\s]+|\{\{(?:plan|credit|application|booking)_url\}\})$/.test(button.url)))) {
+      status.textContent = 'Use a button label and an HTTPS URL or a destination merge field.';
       return;
     }
     const values = {

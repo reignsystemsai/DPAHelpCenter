@@ -8,6 +8,7 @@ import {monthlyInvite,MONTHLY_SITE} from "../_shared/prephub-monthly-live.ts";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {outboundSmsRecipient,TEST_PHONE,SMS_SENDER_PHONE} from "../prephub-sms/policy.mjs";
 import {loadWorkerScorecard,workerScorecardText} from "../_shared/prephub-workers.mjs";
+import {creditEmail,creditFollowUp,creditHandoff,creditTemplate} from "../_shared/prephub-credit-delivery.mjs";
 import {makeJourneyEmail} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
@@ -116,6 +117,8 @@ async function sendDpaJourney(job:any) {
   if(!api)throw Error("Email provider unavailable");
   const latest=checked(await db.from("prephub_autopilot_snapshot").select("email").eq("id",job.lead_id).single());
   if(latest.email.trim().toLowerCase()!==email||!checked(await db.rpc("prephub_dpa_journey_job",params)))return null;
+  const creditId="creditTemplateId" in message?message.creditTemplateId:null;
+  if(creditId&&!(await creditHandoff(db,job.lead_id))?.pending)return null;
   if(!ownerException&&!checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id})))
     return {defer:new Date(Date.now()+60*60000).toISOString(),reason:"DPA journey waiting for the contact cap"};
   const limit=await reserveDatedNurtureSlot(job);
@@ -131,7 +134,7 @@ async function sendDpaJourney(job:any) {
     ? `Workshop watched · ${stage.watched_percent}%` : "";
   checked(await db.from("lead_communications").upsert({id:job.id,lead_id:job.lead_id,provider:"resend",channel:"email",
     direction:"outbound",template_key:"prephub_dpa_journey_"+step,subject:message.subject,summary:watchSummary,status:"sent",
-    provider_message_id:receipt.id,metadata:{journey_step:step,owner_test:ownerException,audience:ownerException?"owner test":null,workshop_percent:stage.watched_percent,test:lead.assessment?.test_cohort?.is_test===true}},{onConflict:"id",ignoreDuplicates:true}));
+    provider_message_id:receipt.id,metadata:{journey_step:step,credit_template_id:creditId,owner_test:ownerException,audience:ownerException?"owner test":null,workshop_percent:stage.watched_percent,test:lead.assessment?.test_cohort?.is_test===true}},{onConflict:"id",ignoreDuplicates:true}));
   await tracking?.bind(receipt.id);
   return String(receipt.id);
 }
@@ -158,6 +161,10 @@ async function leadEmail(job:any) {
   const recovery=String(job.event_key||"").startsWith("access-recovery:");
   const scoreStep=String(job.event_key||"").startsWith("next-step:");
   const weekly75=String(job.event_key||"").startsWith("next-step:weekly75:");
+  const creditReminder=String(job.event_key||"").startsWith("next-step:credit-application:");
+  const nancyApplication=nancy&&String(job.event_key||"").split(":")[2]==="application_start";
+  const credit=creditReminder||nancyApplication ? await creditHandoff(db,job.lead_id) : null;
+  if((creditReminder||credit)&&!credit?.pending)return null;
   if(!weekly75 && String(job.subject||"").toLowerCase()==="pick up your prephub plan")return null;
   const weeklyCurrent=async ()=>!weekly75||checked(await db.rpc("prephub_weekly_75_current",{
     p_lead:job.lead_id,p_key:job.event_key,p_channel:"email"
@@ -195,12 +202,16 @@ async function leadEmail(job:any) {
     oneTap.searchParams.set("ref",applicationRef);
     applicationURL=tracking?tracking.link(oneTap.href):oneTap.href;
   }
-  const body=renderDpaAuditEmail(job.purpose,{
+  const handoff=credit?creditEmail(await creditTemplate(db,creditFollowUp,"email"),
+    {...credit,application_url:applicationURL},publisher,applicationURL):null;
+  const subject=handoff?.subject||job.subject;
+  const body=handoff?.html||renderDpaAuditEmail(job.purpose,{
     ...publisher,firstName:lead.first_name,subject:job.subject,message:job.content,
     contactUrl:contactLink,preparationUrl:preparationURL,applicationUrl:applicationURL
   });
   if((recovery||scoreStep||nancy)&&!await checkRelease())return retryLater();
   if(!await nancyCurrent()||!await weeklyCurrent()||!checked(await db.rpc(emailGate,{p_lead:job.lead_id})))return null;
+  if(credit&&!(await creditHandoff(db,job.lead_id))?.pending)return null;
   const reserved=recoveryException
     ?checked(await db.rpc("prephub_recovery_email_exception",{...exceptionArgs,p_reserve:true}))
     :checked(await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id}));
@@ -210,13 +221,13 @@ async function leadEmail(job:any) {
   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8500),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"prephub-audit/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
-      to:[email],subject:job.subject,html:tracking?tracking.html(body):body,
+      to:[email],subject,html:tracking?tracking.html(body):body,...(handoff?{text:handoff.text}:{}),
       headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl)})});
   if(!response.ok)throw Error("Resend rejected the email ("+response.status+")");
   const result=await response.json();
   if(!result.id)throw Error("Resend receipt missing");
   checked(await db.from("lead_communications").insert({lead_id:job.lead_id,provider:"resend",channel:"email",
-    direction:"outbound",template_key:recovery?"prephub_access_recovery":"prephub_audit_"+job.purpose,subject:job.subject,status:"sent",provider_message_id:result.id,
+    direction:"outbound",template_key:handoff?"prephub_credit_"+creditFollowUp:recovery?"prephub_access_recovery":"prephub_audit_"+job.purpose,subject,status:"sent",provider_message_id:result.id,
     ...(recoveryException?{metadata:{approval:"Doug batch one-tap release 2026-12-04",outbox_job_id:job.id}}:{})}));
   await tracking?.bind(String(result.id));
   return String(result.id);

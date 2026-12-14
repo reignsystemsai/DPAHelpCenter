@@ -54,7 +54,9 @@ const stateOffers = {
   GA: 'Up to $12,500 toward your down payment and closing costs\nGeorgia Dream PEN/CHOICE · for those who qualify',
 };
 export const sampleFields = { first_name: 'Avery', readiness_score: 75,
-  chosen_plan: 'Credit Pathway', check_back_date: 'March 16', plan_url: 'https://www.dpahelpcenter.com/prephub/' };
+  chosen_plan: 'Credit Pathway', check_back_date: 'March 16', plan_url: 'https://www.dpahelpcenter.com/prephub/',
+  credit_url: 'https://www.dpahelpcenter.com/prephub/?view=credit',
+  application_url: 'https://www.dpahelpcenter.com/application/', booking_url: 'https://www.dpahelpcenter.com/booking/' };
 
 export function mergeCreditCopy(text, fields, state) {
   const offer = Object.hasOwn(stateOffers, state) ? stateOffers[state] : 'Down payment assistance starts here';

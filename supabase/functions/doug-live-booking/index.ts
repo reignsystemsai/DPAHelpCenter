@@ -1,3 +1,5 @@
+import {creditBooking,creditEmail,creditHandoff,creditTemplate} from "../_shared/prephub-credit-delivery.mjs";
+import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import { deliveryWindow, localZone } from "../prephub-sms/policy.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { AccessToken, TrackSource } from "npm:livekit-server-sdk@2.20.1";
@@ -29,7 +31,7 @@ function bookingLink(token: string) {
   return website + "/booking/#" + token;
 }
 
-async function email(notice: Notice, subject: string, message: string) {
+async function email(notice: Notice, subject: string, message: string, branded?: {html:string;unsubscribe:string}) {
   const key = environment("RESEND_API_KEY");
   if (!key || !notice.email) return "failed";
   const response = await fetch("https://api.resend.com/emails", {
@@ -38,7 +40,8 @@ async function email(notice: Notice, subject: string, message: string) {
       Authorization: "Bearer " + key, "Content-Type": "application/json",
       "Idempotency-Key": "doug-booking/" + notice.lead_id + "/" + notice.kind,
     },
-    body: JSON.stringify({ from: defaultSender, to: [notice.email], subject, text: message }),
+    body: JSON.stringify({ from: defaultSender, to: [notice.email], subject, text: message,
+      ...(branded?{html:branded.html,headers:dpaUnsubscribeHeaders(branded.unsubscribe)}:{}) }),
   });
   return response.ok ? "accepted" : response.status >= 500 ? "uncertain" : "failed";
 }
@@ -63,6 +66,15 @@ async function sendNotice(notice: Notice) {
   if (!notice.can_send) return "suppressed";
   const link = bookingLink(notice.token);
   if (notice.kind === "invite") {
+    const handoff=await creditHandoff(admin,notice.lead_id);
+    if(handoff){
+      if(!handoff.submitted)return "suppressed";
+      const [template,publisher]=await Promise.all([
+        creditTemplate(admin,creditBooking,"email"),dpaEmailPublisher(admin,notice.email),
+      ]);
+      const message=creditEmail(template,{...handoff,booking_url:link},publisher,link);
+      return await email(notice,message.subject,message.text,{html:message.html,unsubscribe:publisher.unsubscribeUrl});
+    }
     return await email(notice, "Congratulations on completing your application!",
       "Congratulations on completing your application! Next step: meet with Doug.\n\nBook your live call: " + link);
   }

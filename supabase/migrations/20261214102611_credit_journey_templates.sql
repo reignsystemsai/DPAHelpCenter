@@ -64,7 +64,7 @@ from jsonb_array_elements($credit_journey$
       },
       {
         "label": "Start step 1",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -87,7 +87,7 @@ from jsonb_array_elements($credit_journey$
       },
       {
         "label": "Start step 1",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -110,7 +110,7 @@ from jsonb_array_elements($credit_journey$
       },
       {
         "label": "Start step 1",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -292,7 +292,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Start step 1",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -343,7 +343,7 @@ from jsonb_array_elements($credit_journey$
       },
       {
         "label": "Start free in PREPHUB",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -362,7 +362,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Choose my path",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -439,7 +439,7 @@ from jsonb_array_elements($credit_journey$
       },
       {
         "label": "I'll do it myself — free",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -458,7 +458,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Choose my path",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -522,7 +522,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Open my next PREPHUB step",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -541,7 +541,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Track Your Progress",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -602,7 +602,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Track Your Progress",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -630,11 +630,11 @@ from jsonb_array_elements($credit_journey$
     "label": "Plan done",
     "subject": "Credit is done, {{first_name}} 🎉",
     "preview": "Your readiness score just hit 100%",
-    "body": "DPA HELP CENTER · PREPHUB\nCredit complete100%Your plan did its job. Credit is done, and your readiness score just hit 100%. Next: your down payment assistance.\nBook my call with my loan officer",
+    "body": "Your readiness score just hit 100%. Next: start your application.",
     "buttons": [
       {
-        "label": "Book my call with my loan officer",
-        "url": ""
+        "label": "Start my application",
+        "url": "{{application_url}}"
       }
     ],
     "branches": [],
@@ -666,7 +666,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Pick up my plan",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -703,7 +703,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Pick up my plan",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -748,7 +748,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "My PREPHUB plan",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -780,7 +780,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Upload my new reports",
-        "url": ""
+        "url": "{{credit_url}}"
       },
       {
         "label": "Pick a new date",
@@ -818,11 +818,11 @@ from jsonb_array_elements($credit_journey$
     "label": "Credit ready",
     "subject": "Credit is done, {{first_name}} 🎉",
     "preview": "Your readiness score just hit 100%",
-    "body": "DPA HELP CENTER · PREPHUB\nCredit complete100%Your new reports are in. Credit is done, and your readiness score just hit 100%. Next: your down payment assistance.\nBook my call with my loan officer",
+    "body": "Your readiness score just hit 100%. Next: start your application.",
     "buttons": [
       {
-        "label": "Book my call with my loan officer",
-        "url": ""
+        "label": "Start my application",
+        "url": "{{application_url}}"
       }
     ],
     "branches": [],
@@ -854,7 +854,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Upload my reports",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -873,7 +873,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "See my free credit analysis",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -892,11 +892,11 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Start my disputes",
-        "url": ""
+        "url": "{{credit_url}}"
       },
       {
         "label": "See plans",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -915,7 +915,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Start my disputes",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -934,7 +934,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Track my progress",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -966,7 +966,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Track Your Progress",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -994,11 +994,11 @@ from jsonb_array_elements($credit_journey$
     "label": "Analysis clears",
     "subject": "Credit is done, {{first_name}} 🎉",
     "preview": "Your readiness score just hit 100%",
-    "body": "DPA HELP CENTER · PREPHUB\nCredit complete100%Your disputes did their job. Credit is done, and your readiness score just hit 100%. Next: your down payment assistance.\nBook my call with my loan officer",
+    "body": "Your readiness score just hit 100%. Next: start your application.",
     "buttons": [
       {
-        "label": "Book my call with my loan officer",
-        "url": ""
+        "label": "Start my application",
+        "url": "{{application_url}}"
       }
     ],
     "branches": [],
@@ -1043,7 +1043,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "See my free credit analysis",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1062,7 +1062,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "See my analysis",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1134,7 +1134,7 @@ from jsonb_array_elements($credit_journey$
       },
       {
         "label": "Keep going myself",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1153,7 +1153,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Pick up where I left off",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1172,7 +1172,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Pick up where I left off",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1204,7 +1204,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "My Free Homebuyer Credit Analysis",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1223,7 +1223,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Open my next step",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1273,11 +1273,11 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "See our plans",
-        "url": ""
+        "url": "{{credit_url}}"
       },
       {
         "label": "Do it myself — free",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1296,7 +1296,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Start step 1",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1347,7 +1347,7 @@ from jsonb_array_elements($credit_journey$
       },
       {
         "label": "Start free in PREPHUB",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1380,7 +1380,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Open my next step",
-        "url": "{{plan_url}}"
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1399,7 +1399,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Track my progress",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1418,7 +1418,7 @@ from jsonb_array_elements($credit_journey$
     "buttons": [
       {
         "label": "Continue my step",
-        "url": ""
+        "url": "{{credit_url}}"
       }
     ],
     "branches": [],
@@ -1433,11 +1433,11 @@ from jsonb_array_elements($credit_journey$
     "label": "Credit done · email",
     "subject": "Credit is done, {{first_name}} 🎉",
     "preview": "Your readiness score just hit 100%",
-    "body": "DPA HELP CENTER · PREPHUB\nCredit complete100%Credit was your last piece. Your readiness score just hit 100%. You did this.\nBook my call with my loan officer",
+    "body": "Your readiness score just hit 100%. Next: start your application.",
     "buttons": [
       {
-        "label": "Book my call with my loan officer",
-        "url": ""
+        "label": "Start my application",
+        "url": "{{application_url}}"
       }
     ],
     "branches": [],
@@ -1452,11 +1452,11 @@ from jsonb_array_elements($credit_journey$
     "label": "Credit done · text",
     "subject": "",
     "preview": "",
-    "body": "{{first_name}}, you did it 🎉 Your readiness score just hit 100%. Book your call with your loan officer 👇\nQuestions? Just reply\n— we answer fast.\nReply STOP to opt out.",
+    "body": "Your readiness score just hit 100%. Next: start your application.",
     "buttons": [
       {
-        "label": "Book my call",
-        "url": "{{plan_url}}"
+        "label": "Start my application",
+        "url": "{{application_url}}"
       }
     ],
     "branches": [],
@@ -1468,14 +1468,33 @@ from jsonb_array_elements($credit_journey$
     "row_code": "Handoff",
     "day_label": "100%",
     "channel": "email",
-    "label": "Instant",
-    "subject": "Book your call with your loan officer",
-    "preview": "You're 100% ready",
-    "body": "DPA HELP CENTER · PREPHUB\nYou're 100% readyThe next step is your down payment assistance with your loan officer — the keys are close.\nBook my call",
+    "label": "Application not started · follow-up",
+    "subject": "Ready to start your application?",
+    "preview": "Your secure application link is ready",
+    "body": "{{first_name}}, you reached 100% readiness. Start your application when you’re ready to take the next step.",
+    "buttons": [
+      {
+        "label": "Start my application",
+        "url": "{{application_url}}"
+      }
+    ],
+    "branches": [],
+    "counted": true,
+    "state_variant": ""
+  },
+  {
+    "id": "handoff-application-submitted-email",
+    "row_code": "Handoff",
+    "day_label": "100%",
+    "channel": "email",
+    "label": "Application submitted · instant",
+    "subject": "Application in — book your call",
+    "preview": "Choose a time to speak with your loan officer",
+    "body": "{{first_name}}, your application is in. Choose a time to speak with your loan officer.",
     "buttons": [
       {
         "label": "Book my call",
-        "url": ""
+        "url": "{{booking_url}}"
       }
     ],
     "branches": [],
