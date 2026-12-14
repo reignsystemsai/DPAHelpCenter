@@ -15,7 +15,7 @@
     }
     const money = new Intl.NumberFormat("en-US", {style: "currency", currency: data.currency || "USD"});
     const formats = {
-      spend: money, clicks: count, impressions: count, conversions: count,
+      spend: money, clicks: count, impressions: count,
       ctr: percent, cpc: money, cost_per_google_lead: money,
       google: count, instagram: count, direct: count,
     };
