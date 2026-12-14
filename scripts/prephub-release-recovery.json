@@ -1,10 +1,6 @@
 {
   "functions": [
-    "manager-actions",
-    "manager-prephub-engagement",
     "manager-trash"
   ],
-  "migrations": [
-    "supabase/migrations/20261214035500_manager_prep_engagement.sql"
-  ]
+  "migrations": []
 }
