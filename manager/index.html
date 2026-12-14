@@ -182,6 +182,8 @@
 #webinarVideoPreviewStatus:empty{display:none}
 #webinarVideoPlayer{width:100%;max-height:65vh;margin-top:16px;background:var(--navy);border-radius:10px}
 </style>
+  <link rel="stylesheet" href="/manager/engagement-ladder.css?v=20261214-live">
+  <script src="/manager/engagement-ladder.js?v=20261214-live"></script>
 </head>
 <body class="auth-pending">
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
@@ -306,7 +308,7 @@
           <section class="panel" id="prephubAutopilot"></section>
           <section class="panel"><div class="panel-head"><div><h3>PrepHub</h3><small>Leads and preparation workflow.</small></div>
             <label for="prepLeadSource">Lead Source
-              <select id="prepLeadSource"><option value="">All sources</option><option>Google</option><option>Instagram</option><option>Direct/Other</option></select>
+              <select id="prepLeadSource"><option value="">All sources</option><option>Google</option><option>Instagram</option><option>Shared / Direct</option></select>
             </label></div><div class="credit-board" id="prepBoard"></div></section>
         </section>
 
@@ -347,6 +349,15 @@
           </div>
           <div class="digital-toolbar"><div><label>Period <select><option value="hour">Past hour</option><option value="day" selected>Past day</option><option value="week">Past week</option></select></label>
               <button type="button" class="secondary" data-engagement-refresh>Refresh</button></div><p data-engagement-status role="status"></p></div>
+          <section class="panel engagement-ladder-counts" data-engagement-ladder-counts aria-labelledby="engagementLadderCountsTitle">
+            <h3 id="engagementLadderCountsTitle">Leads by highest level</h3>
+            <p data-ladder-count-status role="status">Loading engagement level counts…</p>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">Level</th><th scope="col">Milestone</th><th scope="col">Leads</th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </section>
+
           <details class="digital-section" data-digital-section="engagement-messages">
             <summary>Messages (email and text)</summary>
             <div class="digital-section-body">
@@ -497,7 +508,7 @@
             <article class="stat"><div class="stat-value" data-digital-value data-metric="google">—</div><div class="stat-top"><span class="stat-label">Google Leads</span></div><div class="digital-trend" data-trend="google"></div></article>
             <article class="stat"><div class="stat-value" data-digital-value data-metric="cost_per_google_lead">—</div><div class="stat-top"><span class="stat-label">Cost per Google Lead</span></div></article>
             <article class="stat"><div class="stat-value" data-digital-value data-metric="instagram">—</div><div class="stat-top"><span class="stat-label">Instagram Leads</span></div><div class="digital-trend" data-trend="instagram"></div></article>
-            <article class="stat"><div class="stat-value" data-digital-value data-metric="direct">—</div><div class="stat-top"><span class="stat-label">Direct/Other Leads</span></div><div class="digital-trend" data-trend="direct"></div></article>
+            <article class="stat"><div class="stat-value" data-digital-value data-metric="direct">—</div><div class="stat-top"><span class="stat-label">Shared / Direct Leads</span></div><div class="digital-trend" data-trend="direct"></div></article>
           </div>
           <div class="digital-toolbar">
               <div>
@@ -909,7 +920,7 @@
       const fields=lead.assessment||{},source=String(fields.utm_source||"").trim().toLowerCase();
       if(String(fields.gclid||"").trim()||source==="google")return "Google";
       if(source==="instagram"||["Instagram (website)","Instagram (ManyChat)","Instagram · PREPHUB Live"].includes(fields.source))return "Instagram";
-      return "Direct/Other";
+      return "Shared / Direct";
     }
     const employmentLabel=value=>/1099|self/i.test(value||"")?"1099 / Self-employed":"W-2";
     const employmentReady=value=>["employed_2_years","switched_jobs_2_years","switched_jobs_continuous_2_years","recent_college_graduate"].includes(value||"");
@@ -920,6 +931,12 @@
       return {id:index+1,dbId:lead.id,initials:`${lead.first_name?.[0]||""}${lead.last_name?.[0]||""}`.toUpperCase(),name:`${lead.first_name||""} ${lead.last_name||""}`.trim(),firstName:lead.first_name,lastName:lead.last_name,email:lead.email,phone:lead.phone,city:lead.city,zip:lead.zip,stage:op.pipeline_stage||"New Leads",score:0,prequalScore:lead.initial_readiness_score,employmentType:employmentLabel(lead.employment_history),docStatus:{},welcomeEmailStatus:welcome?displayStatus(welcome.status):"Not sent",welcomeEmailSentAt:welcome?dateTime(welcome.occurred_at):"No tracked email yet",initialDaisyCall:callStatus,dripCampaign:op.drip_campaign||"No campaign",notes:note?.body||"",focus:lead.focus_areas||[],emailStatus:welcome?displayStatus(welcome.status):"—",daisy:call?`${call.ai_agent||"Daisy"} · ${callStatus}`:"Ready",owner:owner?.display_name||"—",ownerUserId:op.owner_user_id||null,next:op.next_action||"Continue PrepHub readiness plan",home:money(lead.home_price),homeValue:Number(lead.home_price)||0,dpa:money(lead.estimated_dpa),dpaValue:Number(lead.estimated_dpa)||0,credit:String(lead.credit_score||0),income:money(lead.household_income),incomeValue:Number(lead.household_income)||0,employment:lead.employment_history,taxes:lead.tax_return_history,firstHome:lead.assessment?.first_home===false||String(lead.assessment?.first_home).toLowerCase()==="no"?"No":"Yes",leadId:lead.lead_id,updated:dateTime(lead.updated_at),appStarted:op.app_started?"Yes":"No",route:lead.route,source:leadSource(lead),intakeMonth:new Date(lead.created_at).getMonth(),forecastMonth:op.forecast_month?new Date(`${op.forecast_month}T12:00:00`).getMonth():null,archived:Boolean(op.archived_at||op.deleted_at),deletedAt:op.deleted_at||null,transactionWorkflow:{...workflow},departmentStatus:{...departments},creditPlanRequest:lead.credit_plan_request||null,creditDepartment:departments.credit_fields||{},taxDepartment:departments.tax_fields||{},reviewDepartment:departments.review_fields||{},...workflow,prephubLogin:lead.claimed_at?"Yes":"No",prephubLoginAt:dateTime(lead.claimed_at)};
     }
     function mapPrepCustomer(lead,index,operationsByLead){const route=lead.route||"",op=operationsByLead.get(lead.id)||{},fields=op.department_status?.prep_fields||{},creditComplete=Number(lead.credit_score)>=640,taxComplete=lead.tax_return_history==="filed_2_years",incomeComplete=Number(lead.household_income)>=70000,jobComplete=employmentReady(lead.employment_history);return {nurtureState:lead.nurture_state,workflowStage:fields.workflow_stage||null,workflowStageAt:fields.prep_group_updated_at||null,workflowOwner:op.owner_user_id||null,workflowNext:op.next_action||"",intakeCreatedAt:lead.created_at,claimedAt:lead.claimed_at||null,intakeScore:lead.initial_readiness_score,readinessScore:lead.current_readiness_score,creditPlanRequest:lead.credit_plan_request||null,id:`prep-${lead.id}`,dbId:lead.id,name:`${lead.first_name||""} ${lead.last_name||""}`.trim(),taxesFiled:lead.tax_return_history,taxStatus:fields.taxStatus||(taxComplete?"Complete":"Department"),householdIncome:String(lead.household_income||0),incomeStatus:fields.incomeStatus||(incomeComplete?"Complete":"Department"),monthlyDebtStatus:fields.monthlyDebtStatus||"—",dti:fields.dti||"—",dtiStatus:fields.dtiStatus||(incomeComplete?"Complete":"Department"),creditScore:String(lead.credit_score||0),creditStatus:fields.creditStatus||(creditComplete?"Complete":"Department"),midFico:String(fields.midFico??lead.credit_score??0),employment:lead.employment_history,employmentStatus:fields.employmentStatus||(jobComplete?"Complete":"Department"),leadId:lead.lead_id,createdAt:dateTime(lead.created_at),firstName:lead.first_name,lastName:lead.last_name,email:lead.email,phone:lead.phone,zip:lead.zip,city:lead.city,source:leadSource(lead),leadSource:attributionSource(lead),route,group:"New Leads",archived:Boolean(op.archived_at||op.deleted_at),deletedAt:op.deleted_at||null};}
+    let engagementLadder=null;
+    function renderLeadLadder(dbId,expanded=false){
+      const ladder=window.ManagerEngagementLadder;
+      const record=engagementLadder?.get(dbId);
+      return expanded?ladder.detail(record,engagementLadder===null,safeHtml):ladder.render(record,engagementLadder===null,safeHtml);
+    }
     async function loadManagerData(){
       const sync=document.getElementById("managerSync");sync.hidden=true;
       const [leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,siteVisitsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
@@ -942,6 +959,8 @@
       heluxCases.forEach(item=>{if(item.direction==="outbound"&&!callsByLead.has(item.lead_id))callsByLead.set(item.lead_id,item)});
       const engagementByLead=new Map((engagementResult.data?.leads||[]).map(item=>[item.id,item]));
       const liveLeads=leadsResult.data||[];
+      engagementLadder=await window.ManagerEngagementLadder.load(supabaseClient,liveLeads);
+      void window.ManagerEngagementLadder.refreshCounts(supabaseClient);
       const readyForDpa=lead=>lead.nurture_track==="dpa"||lead.initial_readiness_score===100||lead.current_readiness_score===100;
       renderMarketing(liveLeads,communicationsResult.data||[],operationsResult.data||[]);
       loadPublisherSettings();
@@ -1099,7 +1118,7 @@
       const header=index===0?`<div class="workflow-grid workflow-grid-head"><div class="crm-select-cell"><input class="stage-check" type="checkbox" data-stage="${b.stage}" aria-label="Select all ${b.stage} workflow leads"></div>${workflowHeaders.map(h=>`<div>${h}</div>`).join("")}</div>`:"";
       return `${header}<div class="workflow-grid workflow-grid-row crm-row ${selectedBuyerIds.has(b.id)?"selected":""}" draggable="true" data-buyer="${b.id}">
         <div class="crm-select-cell"><input class="lead-check" type="checkbox" data-buyer="${b.id}" aria-label="Select ${b.name}" ${selectedBuyerIds.has(b.id)?"checked":""}></div>
-        <div class="crm-name"><span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${b.name}</span></div>
+        <div class="crm-name"><span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${b.name}${renderLeadLadder(b.dbId)}</span></div>
         <div><span class="crm-status score">${b.score}%</span></div>
         <div>${workflowSelect(b,"welcomeEmailStatus",["Not sent","Queued","Sent"])}</div>
         <div>${workflowSelect(b,"initialDaisyCall",["Not started","Queued","Calling","Attempted","Connected","Completed"])}</div>
@@ -1262,7 +1281,7 @@
     function prepStatus(value){const cls=value==="Complete"?"complete":value==="Department"?"department":"working";return `<span class="prep-status ${cls}">${value}</span>`}
     function planRequestValue(request){if(!request)return '—';const escape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));const title=escape(request.title||request.plan_key),date=escape(dateTime(request.requested_at)),status=request.status==='follow_up_needed'?'Requested':escape(request.status||'Requested');return '<strong>'+title+'</strong><br><span class="prep-status working">'+status+'</span><br><small>'+date+'</small>';}
     function prepValue(customer,key){
-      if(key==="Lead Source")return customer.leadSource||"Direct/Other";
+      if(key==="Lead Source")return customer.leadSource||"Shared / Direct";
       if(key==="Plans Requested")return planRequestValue(customer.creditPlanRequest);
       const values={Name:customer.name,Taxes_Filed:customer.taxesFiled,Tax_Status:prepStatus(customer.taxStatus),Household_income:money(Number(customer.householdIncome)),Income:prepStatus(customer.incomeStatus),Household_monthly__Debt:customer.monthlyDebtStatus,"DTI%":customer.dti,DTI_Status:prepStatus(customer.dtiStatus),Credit_Score:customer.creditScore,Credit_Status:prepStatus(customer.creditStatus),Mid_Fico_Score:customer.midFico,Employment:customer.employment,Employment_Status:prepStatus(customer.employmentStatus),Lead_Id:customer.leadId,Created_at:customer.createdAt,First_name:customer.firstName,Last_name:customer.lastName,Email:customer.email,Phone:customer.phone,ZIP:customer.zip,City:customer.city,Source:customer.source,Route:customer.route};
       return values[key]??"—";
@@ -1366,7 +1385,7 @@
       const creditCount=active.filter(customer=>customer.creditStatus==="Department").length,taxCount=active.filter(customer=>customer.taxStatus==="Department").length,reviewCount=active.filter(customer=>customer.incomeStatus==="Department"||customer.dtiStatus==="Department"||customer.employmentStatus==="Department").length,actionCount=active.filter(customer=>customer.creditStatus==="Department"||customer.taxStatus==="Department"||customer.incomeStatus==="Department"||customer.dtiStatus==="Department"||customer.employmentStatus==="Department").length;
       document.getElementById("prepCustomerCount").textContent=active.length;document.getElementById("prepCustomerSub").textContent="Active customer records";document.getElementById("prepActionCount").textContent=actionCount;document.getElementById("prepActionSub").textContent=`Credit ${creditCount} · Tax ${taxCount} · Review ${reviewCount}`;document.querySelector('[data-view="prephub"] .nav-count').textContent=active.length;
 
-      const renderRows=(group,workflowOpen,columns,grid)=>group.map(customer=>{const data=workflowOpen?prepWorkflowData(customer):null;return `<div class="credit-grid ${grid} credit-grid-row ${selectedPrepIds.has(customer.id)?"selected":""}" data-prep-customer="${customer.id}"><div class="crm-select-cell"><input class="prep-lead-check lead-check" type="checkbox" data-prep-id="${customer.id}" aria-label="Select ${safeHtml(customer.name)}" ${selectedPrepIds.has(customer.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${workflowOpen?prepWorkflowValue(customer,data,column):index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${safeHtml(customer.name)}<small style="display:block">${customer.claimedAt?Number(customer.readinessScore||0)+"% current readiness":Number(customer.intakeScore||0)+"% at intake, not started"}</small></span>`:prepValue(customer,column)}</div>`).join("")}</div>${workflowOpen&&prepWorkflowExpanded.has(customer.id)?prepWorkflowHistory(customer,data):""}`}).join("");
+      const renderRows=(group,workflowOpen,columns,grid)=>group.map(customer=>{const data=workflowOpen?prepWorkflowData(customer):null;return `<div class="credit-grid ${grid} credit-grid-row ${selectedPrepIds.has(customer.id)?"selected":""}" data-prep-customer="${customer.id}"><div class="crm-select-cell"><input class="prep-lead-check lead-check" type="checkbox" data-prep-id="${customer.id}" aria-label="Select ${safeHtml(customer.name)}" ${selectedPrepIds.has(customer.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${workflowOpen?prepWorkflowValue(customer,data,column)+(index===0?renderLeadLadder(customer.dbId):""):index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${safeHtml(customer.name)}<small style="display:block">${customer.claimedAt?Number(customer.readinessScore||0)+"% current readiness":Number(customer.intakeScore||0)+"% at intake, not started"}</small>${renderLeadLadder(customer.dbId)}</span>`:prepValue(customer,column)}</div>`).join("")}</div>${workflowOpen&&prepWorkflowExpanded.has(customer.id)?renderLeadLadder(customer.dbId,true)+prepWorkflowHistory(customer,data):""}`}).join("");
       const groups=["New Leads","Engaged Leads","DPA Transfers","Engagement Unavailable"].filter(name=>name!=="Engagement Unavailable"||active.some(c=>c.group===name));
       prepBoard.innerHTML=groups.map(name=>{const group=visible.filter(customer=>customer.group===name),collapsed=prepGroupCollapsed.has(name),workflowOpen=prepWorkflowGroups.has(name),columns=workflowOpen?["Name","Lead Source","Preparation Gap","Daily Next Action","Due","Latest Outcome","Owner","Status","View"]:prepColumns,grid=workflowOpen?"prep-workflow-grid":"prep-lead-grid";return `<section style="--group:${({'New Leads':'#c8102e','Engaged Leads':'#c99a00','DPA Transfers':'#22a06b'})[name]||'#68758f'}" class="credit-group prep-group ${collapsed?"collapsed":""} ${workflowOpen?"workflow-mode":""}"><div class="credit-group-title"><button class="credit-collapse prep-collapse" type="button" data-prep-group="${name}" aria-expanded="${!collapsed}"><span class="credit-arrow">⌄</span>${name} <small>(${group.length})</small></button><button class="workflow-toggle ${workflowOpen?"active":""}" type="button" data-prep-workflow="${name}" aria-expanded="${workflowOpen}"><span aria-hidden="true">${workflowOpen?"⌄":"›"}</span> Buyer Preparation Workflow</button></div><div class="credit-grid ${grid} credit-grid-head"><div class="crm-select-cell"><input class="prep-stage-check stage-check" type="checkbox" data-prep-select-group="${name}" aria-label="Select ${name}" ${group.length&&group.every(c=>selectedPrepIds.has(c.id))?"checked":""}></div>${columns.map(column=>`<div>${column}</div>`).join("")}</div>${renderRows(group,workflowOpen,columns,grid)||`<p style="padding:18px;color:#667085">${name==="Engaged Leads"?"Clients move here when engagement is recorded.":name==="DPA Transfers"?"Select a client and choose Move → DPA Transfers to save the handoff.":"No leads in this group."}</p>`}</section>`}).join("");
       prepBoard.querySelectorAll('[data-prep-workflow]').forEach(button=>button.addEventListener("click",()=>{const group=button.dataset.prepWorkflow;prepWorkflowGroups.has(group)?prepWorkflowGroups.delete(group):prepWorkflowGroups.add(group);renderPrep()}));
@@ -1403,6 +1422,7 @@
       return `<select class="credit-status" data-credit-status="${key}" data-buyer="${b.id}" aria-label="${key} for ${b.name}"><option value="">—</option>${creditStatusOptions[key].map(option=>`<option${option===selected?" selected":""}>${option}</option>`).join("")}</select>`;
     }
     function creditValue(b,key){
+      if(key==="Name")return safeHtml(b.name)+renderLeadLadder(b.dbId);
       if(key==="Plans Requested")return `<span class="credit-plan-cell">${planRequestValue(b.creditPlanRequest)}</span>`;
       b.creditDepartment??={};
       if(key==="Owner")return ownerButton(b);
@@ -1431,7 +1451,7 @@
         .sort((a,b)=>Number(hasPendingCreditPlan(b))-Number(hasPendingCreditPlan(a))||
           (Date.parse(b.creditPlanRequest?.requested_at)||0)-(Date.parse(a.creditPlanRequest?.requested_at)||0));
       const columns=creditWorkflowOpen?creditWorkflowColumns:creditColumns,allSelected=active.length&&active.every(b=>selectedBuyerIds.has(b.id));
-      const buyerRows=active.map(b=>`<div class="credit-grid credit-plan-grid ${creditWorkflowOpen?"credit-workflow-grid ":""}credit-grid-row ${selectedBuyerIds.has(b.id)?"selected":""}" data-credit-buyer="${b.id}"><div class="crm-select-cell"><input class="credit-lead-check lead-check" type="checkbox" data-buyer="${b.id}" aria-label="Select ${b.name}" ${selectedBuyerIds.has(b.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${b.name}</span>`:creditValue(b,column)}</div>`).join("")}</div>`).join("");
+      const buyerRows=active.map(b=>`<div class="credit-grid credit-plan-grid ${creditWorkflowOpen?"credit-workflow-grid ":""}credit-grid-row ${selectedBuyerIds.has(b.id)?"selected":""}" data-credit-buyer="${b.id}"><div class="crm-select-cell"><input class="credit-lead-check lead-check" type="checkbox" data-buyer="${b.id}" aria-label="Select ${b.name}" ${selectedBuyerIds.has(b.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${b.name}${renderLeadLadder(b.dbId)}</span>`:creditValue(b,column)}</div>`).join("")}</div>`).join("");
       creditBoard.innerHTML=`<section class="credit-group ${creditCollapsed?"collapsed":""} ${creditWorkflowOpen?"workflow-mode":""}"><div class="credit-group-title"><button class="credit-collapse" type="button" aria-expanded="${!creditCollapsed&&!creditWorkflowOpen}"><span class="credit-arrow">${creditWorkflowOpen?"›":"⌄"}</span>New Leads</button><button class="workflow-toggle ${creditWorkflowOpen?"active":""}" type="button" id="creditWorkflowToggle"><span aria-hidden="true">${creditWorkflowOpen?"⌄":"›"}</span> Credit Workflow</button></div><div class="credit-grid credit-plan-grid ${creditWorkflowOpen?"credit-workflow-grid ":""}credit-grid-head"><div class="crm-select-cell"><input class="credit-stage-check stage-check" type="checkbox" aria-label="Select all Credit Department leads" ${allSelected?"checked":""}></div>${columns.map(column=>`<div>${column}</div>`).join("")}</div>${buyerRows||'<p class="activity-summary">No leads match this filter.</p>'}</section>`;
       creditBoard.scrollLeft=0;
       creditBoard.querySelector(".credit-collapse").addEventListener("click",()=>{if(creditWorkflowOpen){creditWorkflowOpen=false;creditCollapsed=false}else creditCollapsed=!creditCollapsed;renderCredit()});
@@ -1446,6 +1466,7 @@
     const taxColumns=["Name","Owner","Updated_Date","lead_id","First_Name","Last_Name","Phone","Email","City","Taxes_status","Taxes_filed","Estimate_return","Dependents","Source","Route"];
     const taxWorkflowColumns=["Name","Owner","Taxes_status","Taxes_filed","Estimate_return","Dependents","Updated_Date","lead_id"];
     function taxField(b,key){
+      if(key==="Name")return safeHtml(b.name)+renderLeadLadder(b.dbId);
       b.taxDepartment??={};
       if(key==="Owner")return ownerButton(b);
       if(key==="Taxes_status")return `<select class="credit-status" data-tax-field="${key}" data-buyer="${b.id}" aria-label="Taxes status for ${b.name}"><option value="">—</option>${["Complete","Department"].map(option=>`<option${option===b.taxDepartment[key]?" selected":""}>${option}</option>`).join("")}</select>`;
@@ -1457,7 +1478,7 @@
     }
     function renderTax(){
       const active=departmentLeads.filter(b=>!b.archived&&b.taxes!=="filed_2_years"),columns=taxWorkflowOpen?taxWorkflowColumns:taxColumns,allSelected=active.length&&active.every(b=>selectedBuyerIds.has(b.id));
-      const buyerRows=active.map(b=>`<div class="credit-grid ${taxWorkflowOpen?"tax-workflow-grid":"tax-lead-grid"} credit-grid-row ${selectedBuyerIds.has(b.id)?"selected":""}" data-tax-buyer="${b.id}"><div class="crm-select-cell"><input class="tax-lead-check lead-check" type="checkbox" data-buyer="${b.id}" aria-label="Select ${b.name}" ${selectedBuyerIds.has(b.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${b.name}</span>`:taxField(b,column)}</div>`).join("")}</div>`).join("");
+      const buyerRows=active.map(b=>`<div class="credit-grid ${taxWorkflowOpen?"tax-workflow-grid":"tax-lead-grid"} credit-grid-row ${selectedBuyerIds.has(b.id)?"selected":""}" data-tax-buyer="${b.id}"><div class="crm-select-cell"><input class="tax-lead-check lead-check" type="checkbox" data-buyer="${b.id}" aria-label="Select ${b.name}" ${selectedBuyerIds.has(b.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${b.name}${renderLeadLadder(b.dbId)}</span>`:taxField(b,column)}</div>`).join("")}</div>`).join("");
       taxBoard.innerHTML=`<section class="credit-group tax-group ${taxCollapsed?"collapsed":""} ${taxWorkflowOpen?"workflow-mode":""}"><div class="credit-group-title"><button class="credit-collapse tax-collapse" type="button" aria-expanded="${!taxCollapsed&&!taxWorkflowOpen}"><span class="credit-arrow">${taxWorkflowOpen?"›":"⌄"}</span>New Leads</button><button class="workflow-toggle ${taxWorkflowOpen?"active":""}" type="button" id="taxWorkflowToggle"><span aria-hidden="true">${taxWorkflowOpen?"⌄":"›"}</span> Tax Workflow</button></div><div class="credit-grid ${taxWorkflowOpen?"tax-workflow-grid":"tax-lead-grid"} credit-grid-head"><div class="crm-select-cell"><input class="tax-stage-check stage-check" type="checkbox" aria-label="Select all Tax Department leads" ${allSelected?"checked":""}></div>${columns.map(column=>`<div>${column}</div>`).join("")}</div>${buyerRows}</section>`;
       taxBoard.scrollLeft=0;
       taxBoard.querySelector(".tax-collapse").addEventListener("click",()=>{if(taxWorkflowOpen){taxWorkflowOpen=false;taxCollapsed=false}else taxCollapsed=!taxCollapsed;renderTax()});
@@ -1472,6 +1493,7 @@
     const reviewColumns=["Name","Owner","Updated_Date","lead_id","First_Name","Last_Name","City","Zip","Email","Phone","Job","Job_Status","Income","Income_Status","Co-signer","DTI%","DTI_Status","Taxes_Filed","Credit_score","Route","Source"];
     const reviewWorkflowColumns=["Name","Owner","Job","Job_Status","Income","Income_Status","Co-signer","DTI%","DTI_Status","Taxes_Filed","Credit_score"];
     function reviewField(b,key,workflow=false){
+      if(key==="Name")return safeHtml(b.name)+renderLeadLadder(b.dbId);
       b.reviewDepartment??={};
       if(key==="Owner")return ownerButton(b);
       if(key==="Job_Status"||key==="Income_Status")return `<select class="credit-status" data-review-field="${key}" data-buyer="${b.id}" aria-label="${key} for ${b.name}"><option value="">—</option>${b.reviewDepartment[key]?`<option selected>${b.reviewDepartment[key]}</option>`:""}</select>`;
@@ -1484,7 +1506,7 @@
     }
     function renderReview(){
       const active=departmentLeads.filter(b=>!b.archived&&(b.incomeValue<70000||!employmentReady(b.employment))),columns=reviewWorkflowOpen?reviewWorkflowColumns:reviewColumns,allSelected=active.length&&active.every(b=>selectedBuyerIds.has(b.id));
-      const buyerRows=active.map(b=>`<div class="credit-grid ${reviewWorkflowOpen?"review-workflow-grid":"review-lead-grid"} credit-grid-row ${selectedBuyerIds.has(b.id)?"selected":""}" data-review-buyer="${b.id}"><div class="crm-select-cell"><input class="review-lead-check lead-check" type="checkbox" data-buyer="${b.id}" aria-label="Select ${b.name}" ${selectedBuyerIds.has(b.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${b.name}</span>`:reviewField(b,column,reviewWorkflowOpen)}</div>`).join("")}</div>`).join("");
+      const buyerRows=active.map(b=>`<div class="credit-grid ${reviewWorkflowOpen?"review-workflow-grid":"review-lead-grid"} credit-grid-row ${selectedBuyerIds.has(b.id)?"selected":""}" data-review-buyer="${b.id}"><div class="crm-select-cell"><input class="review-lead-check lead-check" type="checkbox" data-buyer="${b.id}" aria-label="Select ${b.name}" ${selectedBuyerIds.has(b.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${b.name}${renderLeadLadder(b.dbId)}</span>`:reviewField(b,column,reviewWorkflowOpen)}</div>`).join("")}</div>`).join("");
       reviewBoard.innerHTML=`<section class="credit-group review-group ${reviewCollapsed?"collapsed":""} ${reviewWorkflowOpen?"workflow-mode":""}"><div class="credit-group-title"><button class="credit-collapse review-collapse" type="button" aria-expanded="${!reviewCollapsed&&!reviewWorkflowOpen}"><span class="credit-arrow">${reviewWorkflowOpen?"›":"⌄"}</span>New Leads</button><button class="workflow-toggle ${reviewWorkflowOpen?"active":""}" type="button" id="reviewWorkflowToggle"><span aria-hidden="true">${reviewWorkflowOpen?"⌄":"›"}</span> Review Workflow</button></div><div class="credit-grid ${reviewWorkflowOpen?"review-workflow-grid":"review-lead-grid"} credit-grid-head"><div class="crm-select-cell"><input class="review-stage-check stage-check" type="checkbox" aria-label="Select all Review Department leads" ${allSelected?"checked":""}></div>${columns.map(column=>`<div>${column}</div>`).join("")}</div>${buyerRows}</section>`;
       reviewBoard.scrollLeft=0;
       reviewBoard.querySelector(".review-collapse").addEventListener("click",()=>{if(reviewWorkflowOpen){reviewWorkflowOpen=false;reviewCollapsed=false}else reviewCollapsed=!reviewCollapsed;renderReview()});
@@ -1499,7 +1521,7 @@
     function openBuyer(id){
       const b=buyers.find(x=>x.id===Number(id)); if(!b)return;
       const docs=requiredDocuments(b),verified=docs.filter(d=>b.docStatus[d.key]==="verified").length,uploaded=docs.filter(d=>b.docStatus[d.key]==="uploaded").length;
-      drawerContent.innerHTML=`<div class="eyebrow">Buyer Record</div><h2>${b.name}</h2><div class="drawer-sub">${b.city} · ${b.email} · ${b.phone}</div>
+      drawerContent.innerHTML=`<div class="eyebrow">Buyer Record</div><h2>${b.name}</h2><div class="drawer-sub">${b.city} · ${b.email} · ${b.phone}</div>${renderLeadLadder(b.dbId,true)}
         <div class="drawer-score"><div class="drawer-score-top"><div><small>Verified lender-file readiness</small><strong>${b.score}%</strong></div><span class="pill ${b.score===100?"green":"amber"}">${b.score===100?"Lender ready":"Files in review"}</span></div><div class="score-track"><i class="score-fill" style="--score:${b.score}%;--score-color:${scoreColor(b.score)}"></i></div></div>
         <section class="drawer-section"><button class="drawer-section-toggle" type="button" aria-expanded="true"><span>Buyer details</span><i>⌄</i></button><div class="drawer-section-body"><div class="detail-grid"><div class="detail"><span>First name</span><strong>${b.firstName}</strong></div><div class="detail"><span>Last name</span><strong>${b.lastName}</strong></div><div class="detail"><span>Email</span><strong>${b.email}</strong></div><div class="detail"><span>Phone</span><strong>${b.phone}</strong></div><div class="detail"><span>City / ZIP</span><strong>${b.city}, ${b.zip}</strong></div><div class="detail"><span>Lead ID</span><strong>${b.leadId}</strong></div><div class="detail"><span>Home price</span><strong>${b.home}</strong></div><div class="detail"><span>Estimated DPA</span><strong>${b.dpa}</strong></div><div class="detail"><span>Credit score</span><strong>${b.credit}</strong></div><div class="detail"><span>Household income</span><strong>${b.income}</strong></div><div class="detail"><span>Employment type</span><strong><span class="employment-badge">${b.employmentType}</span></strong></div><div class="detail"><span>Questionnaire score</span><strong>${b.prequalScore}% · self-reported</strong></div></div></div></section>
         <section class="drawer-section"><button class="drawer-section-toggle" type="button" aria-expanded="true"><span>Lender document vault</span><i>⌄</i></button><div class="drawer-section-body"><p class="file-rule">This checklist mirrors the buyer's PrepHub. Readiness reaches <strong>100% only when every required file is uploaded and verified.</strong></p><div class="doc-summary"><span class="sync-note">Synced with PrepHub</span><span>${verified} verified · ${uploaded} awaiting review · ${docs.length-verified-uploaded} missing</span></div><div class="doc-list">${docs.map(d=>{const status=b.docStatus[d.key]||"missing",label=status==="missing"?"Not uploaded":status;return `<div class="doc-row"><span class="doc-icon">▤</span><span class="doc-copy"><strong>${d.name}</strong><small>${d.note}</small></span><span class="doc-side"><span class="doc-status ${status}">${label}</span><button class="doc-action" type="button" data-doc-action="${status}" data-doc-name="${d.name}">${status==="missing"?"REQUEST UPLOAD":"OPEN FILE"}</button></span></div>`}).join("")}</div></div></section>
@@ -2066,7 +2088,7 @@
 <script src="/manager/daisy.js?v=20261202-practice"></script>
 <script src="/manager/daisy-practice.js?v=20261203-adaptive"></script>
 <script src="/manager/call-history.js?v=20261202-transfer-times"></script>
-<script src="/manager/marketing-attribution.js?v=20261214-daily-history" type="module"></script>
+<script src="/manager/marketing-attribution.js?v=20261214-ladder-live" type="module"></script>
 <script src="/manager/application-review.js?v=1"></script>
 <script src="/manager/funnel-dashboard.js?v=5" type="module"></script>
 <script src="/manager/prephub-self-audit.js?v=14" type="module"></script>
@@ -2077,7 +2099,7 @@
 <script src="/manager/nurture-report.js?v=2" type="module"></script>
 <script src="/manager/autopilot.js?v=20261204-dpa-email-brand" type="module"></script>
 <script src="/manager/texts-inbox.js" type="module"></script>
-<script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=engagement-20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=engagement-20261203-adaptive"></script><script src="/manager/doug-approvals.js?v=20261212-inbox-first"></script><script src="/manager/doug-booking.js?v=1"></script>
+<script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=engagement-20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261214-ladder-live"></script><script src="/manager/doug-approvals.js?v=20261212-inbox-first"></script><script src="/manager/doug-booking.js?v=1"></script>
 <script src="/manager/nancy-nurture.js?v=1"></script>
 <script src="/manager/prephub-eod.js?v=1"></script>
 </body>
