@@ -65,12 +65,12 @@ export async function renderCreditDelivery(db:any, job:any, track:any = null) {
   }) : "";
   const video = job.channel==="email" ? await videoFor(db,job,t.video_slot) : "";
   const values={
-    first_name:job.first_name||"Homebuyer",readiness_score:job.readiness_score??75,
+    first_name:job.first_name||"Homebuyer",readiness_score:job.test_run?(needsApp?100:75):job.readiness_score??75,
     chosen_plan:job.context?.chosen_plan||"your credit plan",check_back_date:job.context?.check_back_date||"the date you chose",
     plan_url:needsEntry?await entry("overview"):"",credit_url:needsEntry?await entry("credit"):"",
     application_url:app&&track?track.link(app):app,booking_url:booking||(needsBooking&&job.test_run?preview("booking"):""),
   };
-  const state=resolveDpaOfferState({assessment:job.assessment,zip:job.zip,nurture_state:job.state});
+  const state=t.state_variant||resolveDpaOfferState({assessment:job.assessment,zip:job.zip,nurture_state:job.state});
   const fill=(value:string)=>mergeCreditCopy(value,values,state);
   const result=await Promise.all(t.buttons.map(async (button:any)=>{
     const choice=String(button.url).match(/^\{\{credit_action:([a-z0-9-]+)\}\}$/)?.[1];
