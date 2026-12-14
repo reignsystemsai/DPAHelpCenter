@@ -161,7 +161,7 @@ async function run(scenario) {
   assert.equal(stage, scenario.expect);
   if (scenario.expectedEmails) assert.deepEqual(emails, scenario.expectedEmails);
   const transcript = history.map(turn => `${turn.role === "user" ? "Lead" : "Bot"}: ${turn.text}`).join("\n\n");
-  if (scenario.stage === "readiness" && scenario.expect === "readiness") assert.ok(transcript.includes("[Get my assistance]"));
+  if (scenario.stage === "readiness" && scenario.expect === "readiness") assert.ok(transcript.includes("[Start → Get My DPA]"));
   assert.doesNotMatch(history.filter(turn => turn.role === "assistant").map(turn => turn.text).join(" "), /https?:\/\/|www\.|dpahelpcenter\.com/i);
   return transcript;
 }

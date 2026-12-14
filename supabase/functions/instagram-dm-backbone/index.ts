@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { classify, cleanEmail, nextLiveEvent, states, areas, timelines } from "./flow.mjs";
+import { classify, cleanEmail, firstName, links, nextLiveEvent, states, areas, timelines } from "./flow.mjs";
 import { cardsForState } from "./cards.mjs";
 import { offScript } from "./overseer.mjs";
 import { instagramCardBlock } from "./manychat.mjs";
@@ -86,7 +86,7 @@ async function privateReadinessImage(record: { name: string; score: number; area
   const image = await fetch(endpoint, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(6000),
     headers: { "X-PREPHUB-Render-Key": secret, "Content-Type": "application/json" },
-    body: JSON.stringify(record),
+    body: JSON.stringify({ name: firstName(record.name), score: record.score, areaKeys: record.areaKeys }),
   });
   if (!image.ok || image.headers.get("Content-Type") !== "image/png") return null;
   const bytes = await image.arrayBuffer();
@@ -172,9 +172,67 @@ async function checkPromise(response: PromiseLike<{ data: unknown; error: unknow
   return check(await response);
 }
 
+type InviteClaim = { token: string; contact_id: string; first_invite: boolean };
+
+function inviteDelivery() {
+  const apiKey = Deno.env.get("INSTAGRAM_DM_MANYCHAT_API_KEY");
+  const readiness = Deno.env.get("INSTAGRAM_DM_READINESS_FLOW_NS");
+  const wrap = Deno.env.get("INSTAGRAM_DM_WRAP_FLOW_NS");
+  const valid = (target: string | undefined) => /^content[0-9A-Za-z_]+$/.test(target ?? "");
+  return apiKey && valid(readiness) && valid(wrap) ? { apiKey, readiness, wrap } : null;
+}
+
+async function deliverInvite(claim: InviteClaim, delivery: NonNullable<ReturnType<typeof inviteDelivery>>) {
+  const subscriberId = Number(claim.contact_id);
+  let status = "rejected";
+  if (Number.isSafeInteger(subscriberId) && subscriberId > 0) {
+    try {
+      const receipt = await fetch("https://api.manychat.com/fb/sending/sendFlow", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${delivery.apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ subscriber_id: subscriberId, flow_ns: claim.first_invite ? delivery.readiness : delivery.wrap }),
+        signal: AbortSignal.timeout(5500),
+      });
+      const result = await receipt.json().catch(() => null);
+      status = receipt.ok && result?.status === "success" ? "accepted" : receipt.status >= 500 ? "uncertain" : "rejected";
+    } catch {
+      status = "uncertain";
+    }
+  }
+  check(await db.rpc("instagram_dm_backbone_finish_invite", { p_token: claim.token, p_status: status }));
+  return status;
+}
+
+async function redirectInvite(request: Request, url: URL) {
+  const redirect = () => new Response(null, {
+    status: 303,
+    headers: { Location: links.live, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+  });
+  const token = url.searchParams.get("tap") ?? "";
+  const mode = Deno.env.get("INSTAGRAM_DM_BACKBONE_MODE");
+  const pilotContact = Deno.env.get("INSTAGRAM_DM_PILOT_CONTACT");
+  const pilot = mode === "pilot";
+  const delivery = inviteDelivery();
+  const navigated = request.headers.get("sec-fetch-user") === "?1" || request.headers.get("sec-fetch-mode") === "navigate";
+  const prefetch = /prefetch|preview/i.test([request.headers.get("purpose"), request.headers.get("sec-purpose")].join(" "));
+  if (!delivery || (mode !== "pilot" && mode !== "live") || (pilot && !pilotContact) || !navigated || prefetch
+    || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(token)) return redirect();
+  try {
+    const claim = check(await db.rpc("instagram_dm_backbone_claim_invite", {
+      p_token: token, p_contact: pilot ? pilotContact : null, p_pilot: pilot, p_reason: "tap",
+    })) as InviteClaim | null;
+    if (claim) await deliverInvite(claim, delivery);
+  } catch {
+    console.error("Instagram invite tap could not be reconciled");
+  }
+  return redirect();
+}
+
 Deno.serve(async (request) => {
+  const url = new URL(request.url);
+  if (request.method === "GET" && url.pathname.endsWith("/live-tap")) return redirectInvite(request, url);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  const nightly = new URL(request.url).pathname.endsWith("/nightly");
+  const nightly = url.pathname.endsWith("/nightly");
   if (!await authorized(request, nightly)) return json({ error: "Unauthorized" }, 401);
   const mode = Deno.env.get("INSTAGRAM_DM_BACKBONE_MODE");
   if (mode !== "pilot" && mode !== "live") return json({ error: "Unavailable" }, 503);
@@ -213,6 +271,14 @@ Deno.serve(async (request) => {
         bubble: presentBubble(firstQuestion ? greeting(text(payload.first_name, 100), answer.reply) : resumeBubble(answer), priorEmoji),
       });
     }
+    if (action === "first_invite_timeout") {
+      const delivery = inviteDelivery();
+      if (!delivery) return json({ status: "awaiting_wiring" }, 503);
+      const claim = check(await db.rpc("instagram_dm_backbone_claim_invite", {
+        p_token: null, p_contact: contact, p_pilot: pilot, p_reason: "timeout",
+      })) as InviteClaim | null;
+      return json({ status: claim ? await deliverInvite(claim, delivery) : "already_handled" });
+    }
     if (action === "next_live_event" || action === "program_card") {
       const isLive = action === "next_live_event";
       const selectedState = isLive
@@ -230,8 +296,18 @@ Deno.serve(async (request) => {
           project + "/storage/v1/object/public/prephub-instagram-cards/",
       });
       const event = isLive ? nextLiveEvent(now) : null;
+      let tapUrl = links.live;
+      if (event && inviteDelivery()) {
+        const token = check(await db.rpc("instagram_dm_backbone_issue_invite", {
+          p_contact: contact, p_pilot: pilot, p_first: payload.first === true,
+        }));
+        if (typeof token !== "string") return json({ error: "Invite unavailable" }, 503);
+        const relay = new URL("/functions/v1/instagram-dm-backbone/live-tap", project);
+        relay.searchParams.set("tap", token);
+        tapUrl = relay.href;
+      }
       const bubble = event
-        ? liveInvite(selectedState, event, images.live_image_url, payload.first === true)
+        ? liveInvite(selectedState, event, images.live_image_url, payload.first === true, tapUrl)
         : program(selectedState, images.program_image_url);
       if (!bubble) return json({ error: "Card unavailable" }, 503);
       return payload.dynamic_block === true

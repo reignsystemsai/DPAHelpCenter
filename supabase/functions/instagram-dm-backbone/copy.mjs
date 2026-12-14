@@ -15,7 +15,7 @@ const timelineLiveButtons = [
 const shortDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric",
 });
-const startHere = link("Get my assistance", links.readiness);
+const startHere = link("Start → Get My DPA", links.readiness);
 const greet = name => firstName(name) ? `Hey ${firstName(name)}!` : "Hey!";
 const stateQuestion = "Are you a first-time homebuyer in Florida or Georgia?";
 const emoji = /\p{Extended_Pictographic}(?:\uFE0F)?/gu;
@@ -62,9 +62,9 @@ export const readiness = {
 export const askEmail = { text: bubble("Excellent 😁", prompts.email.text) };
 export const miss = { text: bubble("I couldn't find that one.", "Can you double-check the email?") };
 export const manual = { text: bubble("No worries!", prompts.manual_score.text) };
-export const later = { text: bubble("No problem!", "Tap Get my assistance anytime. You're welcome to join me live if you have questions."),
+export const later = { text: bubble("No problem!", "Tap Start → Get My DPA anytime. You're welcome to join me live if you have questions."),
   buttons: [startHere, saveSpot].map(button => ({type: "url", caption: button.label, url: button.url})) };
-export const nudge = { text: bubble("Just checking in 😊", "Tap Get my assistance whenever you're ready."), link: startHere };
+export const nudge = { text: bubble("Just checking in 😊", "Tap Start → Get My DPA whenever you're ready."), link: startHere };
 export const wrap = { text: "Is there anything else I can help you with?", ...prompts.wrap };
 
 export function program(state, image) {
@@ -77,16 +77,16 @@ export function program(state, image) {
   };
 }
 
-export function liveInvite(state, nextEvent, image, first) {
+export function liveInvite(state, nextEvent, image, first, tapUrl = links.live) {
   if (!Object.hasOwn(states, state) || !nextEvent?.starts_at) return null;
   const date = shortDate.format(new Date(nextEvent.starts_at));
   return first ? {
     image, title: `Real quick, before I forget 😎 I go live ${date}, 7 PM ET`,
-    line: "You'll need this, save your spot for later 👇", buttons: firstLiveButtons,
+    line: "You'll need this, save your spot for later 👇", buttons: firstLiveButtons.map(button => ({ ...button, url: tapUrl })),
   } : {
     image, title: "Outstanding! I'll check back then 😊",
     line: `Meanwhile, I go live ${date}, 7 PM ET. Bring your questions!`,
-    buttons: timelineLiveButtons,
+    buttons: timelineLiveButtons.map(button => ({ ...button, url: tapUrl })),
   };
 }
 
