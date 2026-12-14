@@ -10,13 +10,13 @@ export function pathTags(areaKeys) {
 }
 
 export async function addPathTags(contact, areaKeys, apiKey, fetcher = fetch) {
-  const tags = pathTags(areaKeys);
-  if (!tags.length) return true;
+  const desired = new Set(pathTags(areaKeys));
   if (!apiKey) return false;
   const subscriberId = Number(contact);
   if (!Number.isSafeInteger(subscriberId) || subscriberId <= 0) return false;
-  const outcomes = await Promise.allSettled(tags.map(async tag => {
-    const response = await fetcher("https://api.manychat.com/fb/subscriber/addTagByName", {
+  const outcomes = await Promise.allSettled(Object.values(areaTags).map(async tag => {
+    const method = desired.has(tag) ? "addTagByName" : "removeTagByName";
+    const response = await fetcher("https://api.manychat.com/fb/subscriber/" + method, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({ subscriber_id: subscriberId, tag_name: tag }),
