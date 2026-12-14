@@ -44,12 +44,13 @@ async function send(job: Job, twilio: Provider) {
   let status = "uncertain";
   let sid: string | null = null;
   try {
+    const link = await rpc("prephub_sms_root_mint",{p_destination:job.link,p_spot_job:job.id});
     const response = await fetch(twilio.messages + ".json", {
       method: "POST",
       headers: twilio.headers,
       signal: AbortSignal.timeout(7500),
       body: new URLSearchParams({
-        From: sender, To: job.phone, MessagingServiceSid: twilio.service, Body: reminderText(job),
+        From: sender, To: job.phone, MessagingServiceSid: twilio.service, Body: reminderText({...job,link}),
       }),
     });
     const receipt = await response.json();

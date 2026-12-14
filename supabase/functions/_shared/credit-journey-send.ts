@@ -128,12 +128,12 @@ export async function sendCreditEmail(db:any, job:any) {
   return result.id;
 }
 
-export async function creditTextCopy(db:any, job:any) {
+export async function creditTextCopy(db:any, job:any, suppliedLink?: string) {
   const {body,actions}=await renderCreditDelivery(db,job);
   const [action]=actions;
   if (!action) return body;
   if (actions.length !== 1) throw Error("Credit SMS requires one preview link");
-  const {data,error}=await db.rpc("prephub_credit_sms_mint",{p_destination:action.url});
+  const {data,error}=suppliedLink ? {data:suppliedLink,error:null} : await db.rpc("prephub_sms_root_mint",{p_destination:action.url,p_lead:job.lead_id,p_template:job.template_id});
   if (error || typeof data !== "string") throw Error("Credit SMS short link unavailable");
   const footer="Questions? Just reply — we answer fast. Reply STOP to opt out.";
   const hasFooter=body.endsWith(footer);
