@@ -32,7 +32,7 @@ export const prompts = {
   readiness: { text: "When you're done, come back and let me know, okay? 👍", link: startHere },
   email: { text: "Go ahead and send me the email you used, so I can look you up and go over your readiness score with you." },
   manual_score: { text: "Just tell me your score and the areas it showed you 😊" },
-  area: { text: "Which one would you like to start with?", replies: Object.values(areas).map(area => area.label) },
+  area: { text: "You can see your next steps in PREPHUB." },
   timeline: { text: "About how long will that take?", replies: ["2 weeks", "1 month", "3 months", "6+ months"] },
   // The wrap-up question is sent once by ManyChat, then the stored choice stays available.
   wrap: { text: "Anything else I can help with?", replies: ["Talk to Doug", "No, thanks"] },
@@ -96,22 +96,22 @@ export function liveInvite(state, nextEvent, image, first, tapUrl = links.live) 
   };
 }
 
-export function readinessReply({ name, score, areaKeys }) {
-  if (!Number.isInteger(score) || score < 0 || score > 100) return null;
+export function readinessReply({ name, score, areaKeys = [] }) {
+  if (!Number.isInteger(score) || score < 0 || score > 100 || score % 25 !== 0) return null;
   const who = firstName(name);
   const gotIt = emoji => who ? `Got it, ${who}! ${emoji}` : `Got it! ${emoji}`;
   if (score === 100) return {
     text: bubble(gotIt("🎉"), "PREPHUB shows you're at 100%. You're ready!", "Your next step is your application."),
     link: link("Start my application", links.application),
   };
+  const count = (100 - score) / 25;
   const remaining = [...new Set(areaKeys)].filter(key => Object.hasOwn(areas, key));
-  if (!remaining.length) return null;
-  const names = remaining.map(key => areas[key].label);
+  const names = remaining.length <= count ? remaining.map(key => areas[key].label) : [];
   const prose = names.map(name => name.toLowerCase());
-  const areaList = prose.length > 1 ? `${prose.slice(0, -1).join(", ")}, and ${prose.at(-1)}` : prose[0];
-  return { ...prompts.area, replies: names,
-    text: bubble(gotIt("😊"), `PREPHUB shows you're at ${score}%, with ${names.length} ${names.length === 1 ? "area" : "areas"} left to work on: ${areaList}.`,
-      `Inside PREPHUB you'll see a plan for each one. ${prompts.area.text}`) };
+  const areaList = new Intl.ListFormat("en-US", { style: "long", type: "conjunction" }).format(prose);
+  const left = count === 1 ? "one area" : `${count} areas`;
+  const intro = who ? `Excellent, ${who}!` : "Excellent!";
+  return { text: `${intro} PREPHUB shows you're at ${score}%, which means you have ${left} left to work on${areaList ? `: ${areaList}` : ""}.` };
 }
 
 export function planReply(key) {
