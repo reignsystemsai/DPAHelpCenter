@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { isCodeJob, runCodeJob } from "./cody-code.mjs";
 const plans = {
   artifact: {
@@ -72,8 +73,12 @@ function specialistInstructions(skills) {
 }
 
 async function produce(apiKey, claim) {
+  const knowledge = claim.agent_id === "millie"
+    ? await Promise.all(["knowledge.md", "first-plan.md"].map((file) =>
+      readFile(new URL("./agents/millie/" + file, import.meta.url), "utf8")))
+    : undefined;
   const { result, usage } = await structuredResponse(apiKey, plans.artifact, specialistInstructions(claim.skills),
-    { title: claim.title, task: claim.request, auditFeedback: claim.feedback });
+    { title: claim.title, task: claim.request, auditFeedback: claim.feedback, knowledge });
   if (!["completed", "blocked"].includes(result?.status) ||
       typeof result.summary !== "string" || !result.summary.trim() || result.summary.length > 380 ||
       typeof result.artifact !== "string" || result.artifact.length > 14000 ||
@@ -103,7 +108,7 @@ async function audit(apiKey, claim) {
   return { ...result, usage };
 }
 
-async function specialist(body) {
+export async function specialist(body) {
   const key = process.env.WORKER_LAUNCHER_RENDER_KEY?.trim();
   const jwt = process.env.WORKER_LAUNCHER_GATEWAY_JWT?.trim();
   if (!key || !jwt) throw new Error("Worker queue credentials are unavailable.");
@@ -147,7 +152,7 @@ export async function runSpecialist(context, agentId, ticketId) {
   const wantsReset = agentId === "cody" && /\b(reset|clear|wipe|start fresh)\b/i.test(claim.request) && /\b(cajamoda|test (account|thread|conversation))\b/i.test(claim.request);
   let result;
   if (isAuditor) result = await audit(apiKey, claim);
-  else if (agentId === "cody" && isCodeJob(claim.request)) result = await runCodeJob(apiKey, claim);
+  else if (["cody", "millie"].includes(agentId) && isCodeJob(claim.request)) result = await runCodeJob(apiKey, claim, agentId);
   else if (wantsReset) {
     const reset = await specialist({ action: "cody_reset_test", account: "cajamoda" }).catch((error) => ({ ok: false, error: error.message }));
     result = reset.ok

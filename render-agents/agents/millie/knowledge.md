@@ -1,0 +1,21 @@
+# ManyChat and @douglasrthompson research memory
+
+Initial evidence collected December 14, 2026. Update this file with dated sources, verified account capabilities and experiments. Do not store lead data, credentials, or invented engagement figures.
+
+| Capability | Behavior and how to use it |
+| --- | --- |
+| [Instagram features](https://help.manychat.com/en/collections/19797083-instagram) | Verify account connection, conversation routing, starters, ads, custom audiences, post/reel and Live comments, Story replies and mentions, Ref URL, Share to DM, and Follow to DM. Check availability in Doug's workspace. Follow to DM is beta. |
+| [Post and Reel comments](https://help.manychat.com/en/articles/17741897-instagram-post-and-reel-comments-trigger) | Scope to selected posts and one specific keyword. A private reply can prompt the person to interact before the automated follow-up. Preserve the existing Dot handoff. |
+| [Keywords](https://help.manychat.com/en/articles/17742064-how-to-use-keywords-trigger-in-manychat) | Use precise matching to avoid catching normal conversation. Check priority against existing keywords and Default Reply. |
+| [Flow Builder](https://help.manychat.com/en/articles/17741989-how-to-build-a-manychat-automation) | Map trigger, message, named button, condition, action and handoff. Inventory tags, fields, waits, opt-in/opt-out behavior, channel constraints, and reporting before enabling an automation. |
+| [External Request](https://help.manychat.com/en/articles/17742126-dev-tools-external-request) | Send an event at a specific automation step to a controlled endpoint. Use stable event IDs and avoid collecting more fields than needed. This does not expose all inbox messages. |
+| [Share to DM](https://help.manychat.com/en/articles/17741919-share-to-dm-trigger) | Requires the enhanced Instagram connection. Test the private reply and repeat-trigger behavior before considering it for broad use. |
+| [API](https://api.manychat.com/swagger) | Published contact, field, tag, and send/flow execution methods do not provide general Flow Builder editing or a full Inbox transcript export. Check the actual token and channel before relying on an endpoint. |
+| [Instagram Conversations](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/conversations-api) | Account authorization and message permission required. Requests inactive for 30 days are excluded. Use webhooks for forward coverage and an authorized inbox review for gaps. |
+| [Instagram Insights](https://developers.facebook.com/docs/insights/references/) | Obtain authorized professional-account media insights or a Meta Business Suite export. Record metric availability per media object and separate unavailable metrics from zero. |
+
+Public observation for [@douglasrthompson](https://www.instagram.com/douglasrthompson/). The bio features first-time homebuyers, up to $35,000 and Start Here, and links to the DPA Instagram landing path. Highlights include PREPHUB, Florida, Georgia, Updates, Testimonies, and Scam v. Real. The public grid showed 12 reels, including three dated Dec 1, 2026. Show more required login. No engagement performance ranking is verified.
+
+Research backlog for the full plan. Enumerate all accessible media via paginated account data and map format, content topic, eligibility wording, CTA and date. Join authorized reach, likes, comments, saves and shares where available. Compare rates within format and time cohorts. Measure qualified conversations and PREPHUB starts alongside comments. Inventory the actual ManyChat automations and remaining Help Center collections before claiming platform-wide coverage.
+
+Pilot hypothesis. Test a specific comment keyword on one comparable DPA Reel, then a Story reply on a separate cohort. Keep each entry on a distinct source label and use one approved private reply followed by the existing Dot path. Confirm one message per turn, gray message and floating bubble rendering, named link buttons, and returning-lead behavior with an authorized test account. Compare qualified DM starts, duplicate or missed sends, and PREPHUB starts against comparable baseline posts. Disable the pilot trigger to roll back. This is a draft hypothesis pending post insights, a live automation inventory, and Doug's approval.
