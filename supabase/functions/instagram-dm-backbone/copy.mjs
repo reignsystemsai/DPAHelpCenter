@@ -3,7 +3,19 @@ import { areas, firstName, links, states } from "./flow.mjs";
 const bubble = (...ideas) => ideas.join("\n\n");
 const link = (label, url) => ({ label, url });
 const saveSpot = link("Save my spot", links.live);
-const startHere = link("Start here", links.readiness);
+const node = (caption, target) => ({ type: "node", caption, target });
+const firstLiveButtons = [
+  { type: "url", caption: "Save my spot", url: links.live,
+    actions: [{ action: "add_tag", tag_name: "PREPHUB first Live tapped" }] },
+];
+const timelineLiveButtons = [
+  { type: "url", caption: "Save my spot", url: links.live,
+    actions: [{ action: "add_tag", tag_name: "PREPHUB timeline Live tapped" }] },
+];
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric",
+});
+const startHere = link("Start here → Get my assistance", links.readiness);
 const greet = name => firstName(name) ? `Hey ${firstName(name)}!` : "Hey!";
 const stateQuestion = "Are you a first-time homebuyer in Florida or Georgia?";
 const emoji = /\p{Extended_Pictographic}(?:\uFE0F)?/gu;
@@ -11,8 +23,8 @@ const emoji = /\p{Extended_Pictographic}(?:\uFE0F)?/gu;
 export const prompts = {
   greeting_reply: { text: "How are you doing? 😊" },
   state: { text: stateQuestion, replies: ["Florida", "Georgia", "Somewhere else"] },
-  interest: { text: "Is that something that would interest you?", replies: ["Yes", "Not really"] },
-  readiness: { text: "When you're done, come back and let me know, okay? 😁", link: startHere },
+  interest: { text: "Is that something that would interest you?", replies: ["Yes!"] },
+  readiness: { text: "When you're done, come back and let me know, okay? 👍", link: startHere },
   email: { text: "Go ahead and send me the email you used, so I can look you up and go over your readiness score with you." },
   manual_score: { text: "Just tell me your score and the areas it showed you 😊" },
   area: { text: "Which one would you like to start with?", replies: Object.values(areas).map(area => area.label) },
@@ -28,6 +40,7 @@ export function greeting(name, answer) {
 }
 
 export function resumeBubble(answer) {
+  if (answer.bubble) return answer.bubble;
   const prompt = prompts[answer.resume_stage];
   if (answer.action !== "resume" || !prompt) return { text: answer.reply };
   if (!prompt.text) return { ...prompt, text: answer.reply };
@@ -37,7 +50,7 @@ export function resumeBubble(answer) {
 
 export const statePrompt = {
   ...prompts.state,
-  text: bubble("Glad to hear that!", `Real quick, ${stateQuestion[0].toLowerCase()}${stateQuestion.slice(1)}`),
+  text: bubble("Glad to hear that! 😎", `Real quick, ${stateQuestion[0].toLowerCase()}${stateQuestion.slice(1)}`),
 };
 export const outside = { text: bubble("Oh, I'm sorry to hear that.", "I only help people in Florida or Georgia right now.") };
 export const decline = { text: bubble("No problem!", "If anything changes, I'm right here 😊"), link: saveSpot };
@@ -50,27 +63,32 @@ export const readiness = {
 export const askEmail = { text: bubble("Excellent 😁", prompts.email.text) };
 export const miss = { text: bubble("I couldn't find that one.", "Can you double-check the email?") };
 export const manual = { text: bubble("No worries!", prompts.manual_score.text) };
-export const later = [{ text: bubble("No problem!", "Tap Start here anytime."), link: startHere },
-  { text: "You're welcome to join me live if you have questions.", link: saveSpot }];
-export const nudge = { text: bubble("Just checking in 😊", "Tap Start here whenever you're ready."), link: startHere };
-export const timelineSaved = { text: bubble("Outstanding!", "I'll check back then.") };
+export const later = { text: bubble("No problem!", "Tap Start here → Get my assistance anytime. You're welcome to join me live if you have questions."),
+  buttons: [startHere, saveSpot].map(button => ({type: "url", caption: button.label, url: button.url})) };
+export const nudge = { text: bubble("Just checking in 😊", "Tap Start here → Get my assistance whenever you're ready."), link: startHere };
 export const wrap = { text: "Anything else I can help with?", ...prompts.wrap };
 
 export function program(state, image) {
   const info = states[state];
   if (!info) return null;
-  return { ...prompts.interest, image, header: "Excellent 😊",
-    text: bubble(`${info.name} has programs where you could get up to ${info.amount}.`, prompts.interest.text) };
+  return {
+    image, title: `Excellent 😊 ${info.name} has programs up to ${info.amount}`,
+    line: prompts.interest.text,
+    buttons: [node("Yes!", "PREPHUB First Live")],
+  };
 }
 
 export function liveInvite(state, nextEvent, image, first) {
-  const info = states[state];
-  if (!info || !nextEvent?.date) return null;
-  const announcement = `I go live ${nextEvent.date} at 7 PM ET to talk about how to get up to ${info.amount} in ${info.name}.`;
-  return { text: first
-    ? bubble("Outstanding!", `Real quick, before I forget 😊 ${announcement}`, "You'll need this, save your spot for later 👇")
-    : bubble(announcement, "It's free, bring your questions!"),
-    image, link: saveSpot };
+  if (!Object.hasOwn(states, state) || !nextEvent?.starts_at) return null;
+  const date = shortDate.format(new Date(nextEvent.starts_at));
+  return first ? {
+    image, title: `Real quick, before I forget 😎 I go live ${date}, 7 PM ET`,
+    line: "You'll need this, save your spot for later 👇", buttons: firstLiveButtons,
+  } : {
+    image, title: "Outstanding! I'll check back then 😊",
+    line: `Meanwhile, I go live ${date}, 7 PM ET. Bring your questions!`,
+    buttons: timelineLiveButtons,
+  };
 }
 
 export function readinessReply({ name, score, areaKeys }) {
@@ -93,11 +111,11 @@ export function readinessReply({ name, score, areaKeys }) {
 
 export function planReply(key) {
   if (!Object.hasOwn(areas, key)) return null;
-  return { text: `Your ${areas[key].label.toLowerCase()} plan is ready in PREPHUB.`,
+  return { ...prompts.timeline, text: bubble(`Excellent! 🎉 Inside PREPHUB, you can open your ${areas[key].label.toLowerCase()} plan.`, prompts.timeline.text),
     link: link("Open PREPHUB", `${links.prephub}?view=${areas[key].section}`) };
 }
 
 export function goodbye(name) {
   const who = firstName(name);
-  return { text: bubble(who ? `Thank you ${who}!` : "Thank you!", "You're closer than you think 🏡") };
+  return { text: bubble(who ? `Thank you ${who}!` : "Thank you!", "You're closer than you think 😎") };
 }

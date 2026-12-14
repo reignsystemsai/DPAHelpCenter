@@ -1,0 +1,25 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1170px;height:2532px;font-family:Inter,Arial,sans-serif;background:#fff;color:#081F5C;overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:120px 90px 110px}
+.bar{position:absolute;left:0;right:0;bottom:0;height:24px;background:linear-gradient(90deg,#081F5C 0 50%,#D32630 50% 100%)}
+.wm{font-size:58px;font-weight:800;letter-spacing:-1px}.wm span{color:#D32630}
+.sw{width:200px;height:9px;background:#D32630;border-radius:6px;margin-top:10px;transform:rotate(-1.5deg)}
+.stars{color:#D32630;font-size:56px;letter-spacing:10px}
+.foot{display:flex;justify-content:space-between;font-size:30px;color:#6B7698}
+.name{font-size:76px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.ring{margin:0 auto;width:620px;height:620px;border-radius:50%;background:conic-gradient(#D32630 0 {{DEG}}deg,#E9ECF3 {{DEG}}deg 360deg);display:flex;align-items:center;justify-content:center}
+.ring > div{width:480px;height:480px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pct{font-size:190px;font-weight:800;letter-spacing:-8px;line-height:1}.lbl{font-size:38px;font-weight:700;letter-spacing:8px;color:#3B4A73;margin-top:10px}
+.h{font-size:58px;font-weight:800;margin:0 0 40px}
+.item{display:flex;align-items:center;gap:30px;font-size:54px;font-weight:600;margin-bottom:38px}
+.ok,.todo{width:78px;height:78px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:800;flex:none}
+.ok{background:#081F5C;color:#fff}
+.todo{border:6px solid #D32630;color:#D32630}
+.item small{font-size:30px;font-weight:700;color:#D32630;letter-spacing:2px;margin-left:auto}
+</style></head><body>
+<div style="display:flex;justify-content:space-between"><div><div class="wm">PREP<span>HUB</span></div><div class="sw"></div></div><div class="stars">★★★★★</div></div>
+<div class="name">{{NAME}},<br>here's where you stand</div>
+<div class="ring"><div><div class="pct">{{PCT}}%</div><div class="lbl">READY</div></div></div>
+<div><div class="h">Your 4 readiness areas</div>{{ITEMS}}</div>
+<div class="foot"><span>From your PREPHUB readiness score</span><span>dpahelpcenter.com</span></div><div class="bar"></div>
+</body></html>

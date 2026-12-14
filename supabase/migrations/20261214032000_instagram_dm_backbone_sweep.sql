@@ -232,3 +232,59 @@ select cron.schedule('instagram-dm-backbone-nightly','0 3,4 * * *',$night$
     and extract(hour from now() at time zone 'America/New_York')=23
   order by key.created_at desc limit 1
 $night$);
+
+-- A click and the one-hour fallback compete for the same locked stage.
+create function public.instagram_dm_backbone_advance_live(
+  p_contact text, p_pilot boolean, p_card_event text, p_click_event text
+)
+returns text
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  saved private.instagram_dm_backbone_state;
+  thread public.ig_dm_conversations;
+  last_input public.ig_dm_messages;
+  last_output public.ig_dm_messages;
+  next_stage text;
+  now_at timestamptz := clock_timestamp();
+begin
+  select * into saved from private.instagram_dm_backbone_state
+  where contact_id=p_contact and pilot=p_pilot for update;
+  if not found or p_card_event is null or saved.fields->>'live_card_event' is distinct from p_card_event
+    then return null; end if;
+  next_stage := case saved.fields->>'stage'
+    when 'first_live' then 'readiness' when 'timeline_live' then 'wrap' end;
+  if next_stage is null then return null; end if;
+
+  select * into thread from public.ig_dm_conversations
+  where contact_id=p_contact and is_test=p_pilot for update;
+  if not found or thread.handoff or coalesce(thread.conversation_stage,'') in ('paused','closed','handoff','finished')
+    then return null; end if;
+  select * into last_input from public.ig_dm_messages
+  where conversation_id=thread.id and direction='inbound' order by occurred_at desc,id desc limit 1;
+  if not found or last_input.occurred_at <= now_at - interval '24 hours' or last_input.occurred_at > now_at
+    then return null; end if;
+  select * into last_output from public.ig_dm_messages
+  where conversation_id=thread.id and direction='outbound' order by occurred_at desc,id desc limit 1;
+  if not found or last_output.event_id <> p_card_event then return null; end if;
+
+  if p_click_event is null then
+    if last_input.occurred_at >= last_output.occurred_at
+      or last_output.occurred_at > now_at - interval '1 hour' then return null; end if;
+  elsif last_input.event_id <> p_click_event or last_input.occurred_at <= last_output.occurred_at
+    or lower(btrim(last_input.body)) <> 'save my spot' then return null; end if;
+
+  update private.instagram_dm_backbone_state set fields=fields-'live_card_event'||jsonb_build_object('stage',next_stage)
+  where contact_id=p_contact and pilot=p_pilot;
+  return next_stage;
+end
+$$;
+
+revoke all on function public.instagram_dm_backbone_advance_live(text,boolean,text,text) from public, anon, authenticated;
+grant execute on function public.instagram_dm_backbone_advance_live(text,boolean,text,text) to service_role;
+
+-- Private, short-lived signed delivery. Personalized cards never enter the
+-- public program-card bucket.
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('prephub-personal-readiness','prephub-personal-readiness',false,2000000,array['image/png'])
+on conflict (id) do nothing;

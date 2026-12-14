@@ -15,7 +15,7 @@ export function isExpectedPng(bytes) {
   if (bytes.length < 33 || bytes.length > 2_000_000 || !signature.every((byte, index) => bytes[index] === byte)) return false;
   const fields = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return fields.getUint32(8) === 13 && fields.getUint32(12) === 0x49484452
-    && fields.getUint32(16) === 1200 && fields.getUint32(20) === 628;
+    && fields.getUint32(16) === 1170 && fields.getUint32(20) === 2532;
 }
 
 export function isSchedule(value, now = Date.now()) {

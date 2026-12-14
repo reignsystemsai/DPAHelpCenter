@@ -4,7 +4,7 @@ import { offScript } from "./overseer.mjs";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 const stalledAfterMs = 60 * 60 * 1000;
-const waiting = new Set(["greeting_reply", "state", "interest", "readiness", "email", "manual_score", "area", "timeline", "wrap"]);
+const waiting = new Set(["greeting_reply", "state", "interest", "first_live", "timeline_live", "readiness", "email", "manual_score", "area", "timeline", "wrap"]);
 const stopped = new Set(["assigned", "handoff", "paused", "closed", "finished", "outside", "declined"]);
 const pauseMessage = /\b(?:going through something|family emergency|need (?:some )?time)\b/i;
 const nightlyDate = new Intl.DateTimeFormat("en-US", {
@@ -61,23 +61,23 @@ function stageValue(value) {
   return typeof value === "string" ? value : "";
 }
 
-export function sweepDecision(conversation, now, sentNudges = []) {
+export function sweepDecision(conversation, now) {
   const snapshot = conversationState(conversation, now);
   const stage = snapshot.summary.last_step;
-  const night = easternNight(now);
-  if (!night || !snapshot.eligible || !waiting.has(stage)) return { kind: "skip", ...snapshot };
-  // Let the ordinary flow close or pause these messages. The sweep never chases them.
-  if (snapshot.open && (["outside", "decline", "close", "handoff"].includes(snapshot.latestRoute)
-    || pauseMessage.test(snapshot.inbound.body))) return { kind: "skip", ...snapshot };
-  if (snapshot.open) return { kind: "answer", ...snapshot };
+  // The only proactive send is the active Live card’s one-hour timeout.
+  if (!easternNight(now) || !snapshot.eligible || !waiting.has(stage) || !snapshot.open
+    || ["outside", "close", "handoff"].includes(snapshot.latestRoute)
+    || pauseMessage.test(snapshot.inbound.body)) return { kind: "skip", ...snapshot };
+  return { kind: "answer", ...snapshot };
+}
 
-  const afterInbound = sentNudges.filter(item => time(item.sent_at) >= time(snapshot.inbound.occurred_at));
-  if (stage === "wrap" || afterInbound.length >= 2 || afterInbound.some(item => item.night === night)
-    || now - time(snapshot.outbound?.occurred_at) < stalledAfterMs) {
-    return { kind: "skip", ...snapshot };
-  }
-  const prompt = prompts[stage];
-  return { kind: "nudge", bubble: { ...prompt, text: `Quick check-in 👋\n\n${prompt.text.replace(/\p{Extended_Pictographic}(?:\uFE0F)?/gu, "").trim()}` }, ...snapshot };
+export function liveTimeout(conversation, now) {
+  const snapshot = conversationState(conversation, now);
+  const stage = snapshot.summary.last_step;
+  if (!snapshot.eligible || snapshot.open || !["first_live", "timeline_live"].includes(stage)
+    || !snapshot.outbound?.event_id || snapshot.outbound.event_id !== conversation.fields.live_card_event
+    || now - time(snapshot.outbound.occurred_at) < stalledAfterMs) return null;
+  return stage === "first_live" ? "readiness" : "wrap";
 }
 
 export async function nextFromSavedStep(snapshot, chooseAnswer) {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cleanEmail } from "./flow.mjs";
 import { readinessReply } from "./copy.mjs";
-import { conversationState, easternNight, nextFromSavedStep, sweepDecision } from "./follow-up.mjs";
+import { conversationState, easternNight, liveTimeout, nextFromSavedStep, sweepDecision } from "./follow-up.mjs";
 import { runNightlySweep } from "./sweep.mjs";
 
 const now = Date.parse("2026-12-15T04:00:00Z");
@@ -46,8 +46,7 @@ test("a week-old thread resumes at the email prompt when the lead comes back", a
 
 test("summarizes the exact stage and skips closed windows, human assignments, and stop messages", () => {
   const decision = sweepDecision(stalled, now);
-  assert.equal(decision.kind, "nudge");
-  assert.match(decision.bubble.text, /About how long will that take/);
+  assert.equal(decision.kind, "skip");
   assert.equal(decision.summary.plan, "Credit");
   assert.equal(sweepDecision({ ...stalled, thread: [turn("a", "inbound", 24), turn("b", "outbound", 23)] }, now).kind, "skip");
   assert.equal(sweepDecision({ ...stalled, assignedToDoug: true }, now).kind, "skip");
@@ -56,12 +55,17 @@ test("summarizes the exact stage and skips closed windows, human assignments, an
   assert.equal(sweepDecision({ ...returned, thread: [turn("c", "inbound", 0, "I'm going through something")] }, now).kind, "skip");
 });
 
-test("skips a second nudge the same night and stops after two without an inbound", () => {
-  assert.equal(sweepDecision(stalled, now, [{ night: "2026-12-14", sent_at: turn("n", "outbound", 3).occurred_at }]).kind, "skip");
-  assert.equal(sweepDecision(stalled, now, [
-    { night: "2026-12-13", sent_at: turn("n", "outbound", 4).occurred_at },
-    { night: "2026-12-12", sent_at: turn("n", "outbound", 3).occurred_at },
-  ]).kind, "skip");
+test("only the active Live card can time out once after an hour", () => {
+  const input = turn("a", "inbound", 2, "yes");
+  const output = { ...turn("b", "outbound", 1, "Live card"), event_id: "card-a" };
+  for (const [stage, next] of [["first_live","readiness"], ["timeline_live","wrap"]]) {
+    const conversation = { fields: { stage, live_card_event: "card-a" }, thread: [input, output] };
+    assert.equal(liveTimeout(conversation, now - 1), null);
+    assert.equal(liveTimeout(conversation, now), next);
+    assert.equal(liveTimeout({ ...conversation, fields: { stage: next } }, now), null);
+    assert.equal(liveTimeout({ ...conversation, thread: [...conversation.thread, turn("c","inbound", 0, "Save my spot")] }, now), null);
+    assert.equal(sweepDecision(conversation, now).kind, "skip");
+  }
 });
 
 test("sweep only delivers reserved work, marks ambiguous delivery, and recaps confirmed counts", async () => {
@@ -76,6 +80,6 @@ test("sweep only delivers reserved work, marks ambiguous delivery, and recaps co
     finish: async (_event, status) => observed.push(status),
     recap: async night => observed.push(night),
   });
-  assert.deepEqual(observed, ["nudge", "sent", "answer", "uncertain", "2026-12-14"]);
-  assert.deepEqual(result, { status: "completed", answered: 0, nudged: 1, uncertain: 1 });
+  assert.deepEqual(observed, ["answer", "uncertain", "2026-12-14"]);
+  assert.deepEqual(result, { status: "completed", answered: 0, nudged: 0, uncertain: 1 });
 });

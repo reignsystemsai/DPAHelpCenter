@@ -4,15 +4,17 @@ import { classify, cleanEmail, nextLiveEvent, states, areas, timelines } from ".
 import { cardsForState } from "./cards.mjs";
 import { offScript } from "./overseer.mjs";
 import { instagramCardBlock } from "./manychat.mjs";
-import { greeting, liveInvite, manual, miss, planReply, program, readinessReply, resumeBubble } from "./copy.mjs";
+import { greeting, liveInvite, manual, miss, planReply, program, readiness, resumeBubble, wrap } from "./copy.mjs";
 import { conversationState, easternNight, nextFromSavedStep } from "./follow-up.mjs";
 import { runNightlySweep } from "./sweep.mjs";
+import { personalReadinessCard } from "./personal-card.mjs";
+import { lastMessageEmoji, presentBubble } from "./presentation.mjs";
 import { buildDelivery } from "./manychat-sweep.mjs";
 
 const project = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(project, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const encoder = new TextEncoder();
-const allowedStages = new Set(["hello", "greeting_reply", "state", "interest", "readiness", "email", "manual_score", "area", "timeline", "wrap", "closed", "handoff"]);
+const allowedStages = new Set(["hello", "greeting_reply", "state", "interest", "first_live", "timeline_live", "readiness", "email", "manual_score", "area", "timeline", "wrap", "closed", "handoff"]);
 const eventId = /^[A-Za-z0-9:._-]{1,180}$/;
 
 const text = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -73,6 +75,35 @@ async function chooseAnswer(input: Input, choices: string[]) {
 function check(result: { data: unknown; error: unknown }) {
   if (result.error) throw new Error("PREPHUB operation failed");
   return result.data;
+}
+
+async function privateReadinessImage(record: { name: string; score: number; areaKeys: string[] }) {
+  const origin = Deno.env.get("PREPHUB_READINESS_RENDER_ORIGIN");
+  const secret = Deno.env.get("PREPHUB_READINESS_RENDER_KEY");
+  if (!origin || !secret) return null;
+  const endpoint = new URL("/readiness-card", origin);
+  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password) return null;
+  const image = await fetch(endpoint, {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(6000),
+    headers: { "X-PREPHUB-Render-Key": secret, "Content-Type": "application/json" },
+    body: JSON.stringify(record),
+  });
+  if (!image.ok || image.headers.get("Content-Type") !== "image/png") return null;
+  const bytes = await image.arrayBuffer();
+  if (bytes.byteLength < 33 || bytes.byteLength > 2_000_000) return null;
+  const png = new DataView(bytes);
+  if (png.getUint32(0) !== 0x89504e47 || png.getUint32(4) !== 0x0d0a1a0a
+    || png.getUint32(12) !== 0x49484452 || png.getUint32(16) !== 1170 || png.getUint32(20) !== 2532) return null;
+  const bucket = db.storage.from("prephub-personal-readiness");
+  const object = crypto.randomUUID() + ".png";
+  const upload = await bucket.upload(object, bytes, { contentType: "image/png", cacheControl: "0", upsert: false });
+  if (upload.error) return null;
+  const result = await bucket.createSignedUrl(object, 1800);
+  if (result.error || !result.data?.signedUrl) {
+    await bucket.remove([object]);
+    return null;
+  }
+  return result.data.signedUrl;
 }
 
 async function nightlySweep() {
@@ -171,6 +202,7 @@ Deno.serve(async (request) => {
     const stageRequired = action === "classify" || action === "off_script" || action === "save_fields";
     if (stageRequired && !allowedStages.has(input.stage)) return json({ error: "Invalid stage" }, 400);
 
+    const priorEmoji = lastMessageEmoji(input.history);
     if (action === "classify") return json(classify(input));
     if (action === "off_script") {
       const answer = await offScript(input, chooseAnswer);
@@ -178,7 +210,7 @@ Deno.serve(async (request) => {
       const firstQuestion = input.stage === "hello" && answer.action === "resume";
       return json({
         ...answer,
-        bubble: firstQuestion ? greeting(text(payload.first_name, 100), answer.reply) : resumeBubble(answer),
+        bubble: presentBubble(firstQuestion ? greeting(text(payload.first_name, 100), answer.reply) : resumeBubble(answer), priorEmoji),
       });
     }
     if (action === "next_live_event" || action === "program_card") {
@@ -196,8 +228,8 @@ Deno.serve(async (request) => {
         : program(state, images.program_image_url);
       if (!bubble) return json({ error: "Card unavailable" }, 503);
       return payload.dynamic_block === true
-        ? json(instagramCardBlock(bubble, isLive))
-        : json({ ...event, ...images, bubble });
+        ? json(instagramCardBlock(bubble, priorEmoji))
+        : json({ ...event, ...images, bubble: presentBubble(bubble, priorEmoji) });
     }
     if (action === "get_prephub_status") {
       const email = cleanEmail(input.message, input.previousEmail);
@@ -219,12 +251,20 @@ Deno.serve(async (request) => {
         p_handle: /^[a-z0-9._]{1,30}$/.test(handle) ? handle : "",
         p_name: text(payload.profile_name, 100),
       })) as { name: string; score: number; areaKeys: string[] } | null;
-      const bubble = result && readinessReply(result);
-      return json(bubble && result
-        ? { route: result.score === 100 ? "application" : "area", score: result.score, areas: result.areaKeys, bubble }
-        : { route: payload.second_miss === true ? "manual_score" : "email_retry",
-          bubble: payload.second_miss === true ? manual : miss });
+      const proposed = result && personalReadinessCard(result, null);
+      if (!result || !proposed) return json({
+        route: payload.second_miss === true ? "manual_score" : "email_retry",
+        bubble: presentBubble(payload.second_miss === true ? manual : miss, priorEmoji),
+      });
+      const image = await privateReadinessImage(result);
+      if (!image) return json({ error: "Personal readiness card temporarily unavailable" }, 503);
+      const bubble = { ...proposed, image };
+      return payload.dynamic_block === true
+        ? json(instagramCardBlock(bubble, priorEmoji))
+        : json({ route: result.score === 100 ? "application" : "area", score: result.score,
+          areas: result.areaKeys, bubble: presentBubble(bubble, priorEmoji) });
     }
+
     if (action === "record_message") {
       const providerId = text(payload.event_id, 181);
       const direction = payload.direction;
@@ -254,14 +294,31 @@ Deno.serve(async (request) => {
       }));
       return json(saved ? await nextFromSavedStep(snapshot, chooseAnswer) : { action: "none" });
     }
+    if (action === "advance_live_card") {
+      const cardEvent = text(payload.card_event, 181);
+      const clickEvent = text(payload.click_event, 181);
+      if (!eventId.test(cardEvent) || (clickEvent && !eventId.test(clickEvent))) {
+        return json({ error: "Invalid Live card event" }, 400);
+      }
+      const stage = check(await db.rpc("instagram_dm_backbone_advance_live", {
+        p_contact: contact, p_pilot: pilot, p_card_event: cardEvent, p_click_event: clickEvent || null,
+      }));
+      if (stage !== "readiness" && stage !== "wrap") return json({ action: "none" });
+      return json({ action: "advance", stage, bubble: presentBubble(stage === "readiness" ? readiness : wrap, priorEmoji) });
+    }
     if (action === "plan") {
       const bubble = planReply(text(payload.plan, 20));
-      return bubble ? json({ bubble }) : json({ error: "Invalid plan" }, 400);
+      return bubble ? json({ bubble: presentBubble(bubble, priorEmoji) }) : json({ error: "Invalid plan" }, 400);
     }
     if (action === "save_fields" || action === "handoff_to_doug") {
       const id = text(payload.event_id, 181);
       if (!eventId.test(id)) return json({ error: "Event ID required" }, 400);
       const fields: Record<string, unknown> = { stage: action === "handoff_to_doug" ? "handoff" : input.stage };
+      if (input.stage === "first_live" || input.stage === "timeline_live") {
+        const cardEvent = text(payload.card_event, 181);
+        if (!eventId.test(cardEvent)) return json({ error: "Live card event ID required" }, 400);
+        fields.live_card_event = cardEvent;
+      }
       const plan = text(payload.plan, 20);
       const timeline = text(payload.timeline, 20);
       const score = typeof payload.score === "number" ? payload.score : Number.NaN;

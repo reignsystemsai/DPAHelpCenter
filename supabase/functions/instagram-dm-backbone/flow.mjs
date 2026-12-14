@@ -78,7 +78,12 @@ export function classify({ stage, message, previousEmail, sharedAd }) {
       return matches.length === 1 ? { route: "state_selected", state: matches[0] } : { route: "off_script" };
     }
     case "interest":
-      return { route: yes.test(value) ? "accept" : no.test(value) ? "decline" : "off_script" };
+      return { route: yes.test(value) ? "accept" : "off_script" };
+    case "first_live":
+    case "timeline_live":
+      return /^save my spot$/i.test(plain)
+        ? { route: stage === "first_live" ? "readiness" : "wrap" }
+        : { route: "off_script" };
     case "readiness":
       if (/^(?:later|not right now|maybe later|not now)$/i.test(plain)) return { route: "later" };
       return { route: /^(?:done|i(?:'m| am) done|i finished|finished|i did it(?: already)?|already did it|ok(?:ay)?|100\s*%?|\d{1,2}\s*%?)$/i.test(plain) ? "ask_email" : "off_script" };
@@ -91,6 +96,7 @@ export function classify({ stage, message, previousEmail, sharedAd }) {
     case "manual_score":
       return { route: /\b(?:100|\d{1,2})\s*%?(?=$|[\s,.])/.test(value) ? "manual_score_received" : "off_script" };
     case "area": {
+      if (/^\.?com$/i.test(plain) && cleanEmail(value, previousEmail)) return { route: "area_repeat" };
       const labels = Object.keys(areas).filter(area => ({
         credit: /^(?:my )?credit(?: score)?$/i, income: /^(?:my )?(?:income(?:\s*(?:&|and)\s*debts?)?|debts?)$/i,
         work: /^(?:my )?(?:work(?: history)?|employment|job)$/i, taxes: /^(?:my )?tax(?:es| returns?)?$/i,

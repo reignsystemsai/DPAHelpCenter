@@ -26,12 +26,10 @@ returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   with matches as (
-    select l.id, l.first_name, l.current_readiness_score as score, l.focus_areas,
-      w.content #> '{credit_inputs,prepHubReadiness,sections}' as sections
+    select l.id, l.first_name, l.current_readiness_score as score, l.focus_areas
     from private.dot_prephub_links x
     join public.prephub_leads l on l.id = x.lead_id
     join public.lead_operations o on o.lead_id = l.id
-    left join public.prephub_credit_workbooks w on w.lead_id = l.id
     where x.contact_id = p_contact and x.is_test = p_pilot
       and o.archived_at is null and o.deleted_at is null and o.purging_at is null
       and l.current_readiness_score between 0 and 100
@@ -51,11 +49,12 @@ as $$
     'name', first_name,
     'score', score,
     'areaKeys', (
-      select coalesce(jsonb_agg(area), '[]'::jsonb)
-      from (values ('credit','credit','credit'),('income','income','income'),
-        ('work','employment','job'),('taxes','taxes','taxes')) as a(area, section, focus)
-      where sections ->> section = '0'
-        or (sections is null and focus = any(focus_areas))
+      select coalesce(jsonb_agg(area order by position), '[]'::jsonb)
+      from (values
+        (1,'credit',array['credit']), (2,'income',array['dti','income']),
+        (3,'work',array['employment','job']), (4,'taxes',array['taxes'])
+      ) as a(position, area, keys)
+      where score < 100 and focus_areas && keys
     )
   )
   from unique_match

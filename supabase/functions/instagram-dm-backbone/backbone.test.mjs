@@ -17,7 +17,10 @@ test("Florida and Georgia cities, out-of-area buttons and a decline produce dist
   assert.deepEqual(classify({ stage: "state", message: "I'm in Miami" }), { route: "state_selected", state: "FL" });
   assert.deepEqual(classify({ stage: "state", message: "Atlanta" }), { route: "state_selected", state: "GA" });
   assert.equal(classify({ stage: "state", message: "Somewhere else" }).route, "outside");
-  assert.equal(classify({ stage: "interest", message: "not really" }).route, "decline");
+  assert.equal(classify({ stage: "interest", message: "not really" }).route, "off_script");
+  const refusal = await offScript({ stage: "interest", message: "not really" });
+  assert.equal(refusal.action, "close");
+  assert.equal(refusal.bubble.link.label, "Save my spot");
   assert.deepEqual(await offScript({ stage: "interest", message: "yes" }), { action: "none" });
 });
 
@@ -69,9 +72,9 @@ test("both invites use the next Eastern event, including year and daylight rollo
   assert.equal(nextLiveEvent(Date.parse("2027-03-20T12:00:00Z")).starts_at, "2027-03-30T23:00:00.000Z");
   for (const first of [true, false]) {
     const invite = liveInvite("GA", jan, null, first);
-    assert.match(invite.text, /Tuesday, January 26 at 7 PM ET/);
-    assert.match(invite.text, /\$12,500 in Georgia/);
-    assert.equal(invite.link.url, links.live);
+    assert.match(invite.title + invite.line, /Tue, Jan 26, 7 PM ET/);
+    assert.equal(invite.buttons.length, 1);
+    assert.equal(invite.buttons[0].url, links.live);
   }
 });
 
@@ -80,15 +83,28 @@ test("the model cannot generate unscripted URLs or force a workflow step", async
   assert.deepEqual(invalid, { action: "handoff", reply: "I'll connect you with Doug.", resume_stage: null });
 });
 
-test("a verified live image is tappable and has the real event button, with a text fallback", async () => {
+test("the portrait image and button prompt share a response with a text-only fallback", async () => {
   const { instagramCardBlock } = await import("./manychat.mjs");
   const photo = "https://public.example/DPA_Live_FL_2026-12-29.png";
   const event = nextLiveEvent(Date.parse("2026-12-28T12:00:00Z"));
-  const card = instagramCardBlock(liveInvite("FL", event, photo, true), true).content.messages[1].elements[0];
-  assert.equal(card.action_url, links.live);
-  assert.equal(card.image_url, photo);
-  assert.deepEqual(card.buttons, [{type: "url", caption: "Save my spot", url: links.live}]);
-  const fallback = instagramCardBlock(liveInvite("FL", event, null, true), true).content.messages;
+  const messages = instagramCardBlock(liveInvite("FL", event, photo, true)).content.messages;
+  assert.deepEqual(messages[0], { type: "image", url: photo });
+  assert.equal(messages.length, 2);
+  assert.deepEqual(messages[1].buttons, [{ type: "url", caption: "Save my spot", url: links.live,
+    actions: [{ action: "add_tag", tag_name: "PREPHUB first Live tapped" }] }]);
+  assert.match(messages[1].text, /7 PM ET\n\nYou'll need this, save your spot for later 👇$/);
+  const fallback = instagramCardBlock(liveInvite("FL", event, null, true)).content.messages;
   assert.equal(fallback.length, 1);
   assert.equal(fallback[0].buttons[0].url, links.live);
+});
+
+test("presentation rotates repeated emoji, keeps one per card, and rejects visible URLs", async () => {
+  const { presentBubble, lastMessageEmoji } = await import("./presentation.mjs");
+  const prior = lastMessageEmoji([{role:"assistant",text:"First 😊"}, {role:"assistant",text:"Plain"}]);
+  assert.equal(prior, "😊");
+  assert.deepEqual(presentBubble({title:"Hi 😊", line:"Welcome 🎉"}, prior), {title:"Hi 😁", line:"Welcome"});
+  assert.throws(() => presentBubble({text:"Visit dpahelpcenter.com/ig"}), /URLs/);
+  assert.throws(() => presentBubble({text:"Welcome", link:{label:"https://example.com",url:links.live}}), /labels/);
+  assert.equal(readiness.link.label,"Start here → Get my assistance");
+  assert.equal(nudge.link.label,"Start here → Get my assistance");
 });

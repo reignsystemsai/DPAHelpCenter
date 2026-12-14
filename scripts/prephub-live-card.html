@@ -1,31 +1,22 @@
-<!DOCTYPE html>
-<html><head><meta charset="utf-8"><style>
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{width:1200px;height:628px;font-family:Inter,Arial,sans-serif;background:#fff;color:#081F5C;overflow:hidden;position:relative}
-.photo{position:absolute;right:0;top:0;width:520px;height:628px;background:url(https://fklchtsxahepzfzgcqdp.supabase.co/storage/v1/object/public/prephub-live-brand/doug.jpg) center 18%/cover}
-.fade{position:absolute;right:420px;top:0;width:100px;height:628px;background:linear-gradient(90deg,#fff,rgba(255,255,255,0))}
-.top{position:absolute;left:64px;top:46px}
-.wm{font-size:30px;font-weight:800;letter-spacing:-.5px}
-.wm span{color:#D32630}
-.swoosh{width:150px;height:5px;background:#D32630;border-radius:4px;margin-top:4px;transform:rotate(-1.5deg)}
-.live{position:absolute;left:64px;top:150px;display:flex;align-items:center;gap:14px}
-.badge{background:#D32630;color:#fff;font-weight:800;font-size:20px;letter-spacing:3px;padding:7px 14px;border-radius:6px}
-.badge:before{content:"● ";}
-.free{font-size:20px;font-weight:700;letter-spacing:3px;color:#081F5C}
-.title{position:absolute;left:64px;top:205px;width:600px;font-size:54px;font-weight:800;line-height:1.05;letter-spacing:-1.5px}
-.title span{color:#D32630}
-.when{position:absolute;left:64px;top:360px;font-size:30px;font-weight:700}
-.when small{display:block;font-size:20px;font-weight:500;color:#3B4A73;margin-top:6px}
-.tap{position:absolute;left:64px;top:478px;font-size:26px;font-weight:600;color:#081F5C}.tap b{color:#D32630}.arr{display:inline-block;margin-left:8px;font-size:34px;color:#D32630;font-weight:800;transform:translateY(4px)}
-.stars{position:absolute;left:64px;top:540px;color:#D32630;font-size:26px;letter-spacing:4px}
-.bar{position:absolute;left:0;right:0;bottom:0;height:10px;background:linear-gradient(90deg,#081F5C 0 50%,#D32630 50% 100%)}
+body{width:1170px;height:2532px;font-family:Inter,Arial,sans-serif;background:#fff;color:#081F5C;overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:0}
+.bar{position:absolute;left:0;right:0;bottom:0;height:24px;background:linear-gradient(90deg,#081F5C 0 50%,#D32630 50% 100%)}
+.stars{color:#D32630;font-size:46px;letter-spacing:10px}
+.foot{display:flex;justify-content:space-between;font-size:30px;color:#6B7698}
+.photo{height:1250px;background:url(https://fklchtsxahepzfzgcqdp.supabase.co/storage/v1/object/public/prephub-live-brand/doug.jpg) center 25%/cover;position:relative}
+.photo:after{content:"";position:absolute;left:0;right:0;bottom:0;height:220px;background:linear-gradient(180deg,rgba(255,255,255,0),#fff)}
+.wmb{position:absolute;left:70px;top:90px;font-size:54px;font-weight:800;background:#fff;padding:14px 26px;border-radius:14px;z-index:2}.wmb span{color:#D32630}
+.badge{position:absolute;right:70px;top:96px;background:#D32630;color:#fff;font-weight:800;font-size:44px;letter-spacing:4px;padding:16px 30px;border-radius:14px;z-index:2}.badge:before{content:"● "}
+.b{padding:20px 90px 110px;display:flex;flex-direction:column;justify-content:space-between;flex:1}
+.free{font-size:40px;font-weight:700;letter-spacing:6px}
+.title{font-size:118px;font-weight:800;line-height:1.03;letter-spacing:-3px;margin-top:30px}.title span{color:#D32630}
+.when{font-size:72px;font-weight:800}.when small{display:block;font-size:42px;font-weight:500;color:#3B4A73;margin-top:16px}
+.tap{font-size:56px;font-weight:600}.tap b{color:#D32630}.arr{color:#D32630;font-weight:800;font-size:66px;margin-left:12px}
 </style></head><body>
-<div class="photo"></div><div class="fade"></div>
-<div class="top"><div class="wm">PREP<span>HUB</span> LIVE</div><div class="swoosh"></div></div>
-<div class="live"><div class="badge">LIVE</div><div class="free">FREE · WITH DOUG</div></div>
-<div class="title">How to get up to <span>{{AMT}}</span> in {{STATE}}</div>
+<div class="photo"></div><div class="wmb">PREP<span>HUB</span> LIVE</div><div class="badge">LIVE</div>
+<div class="b"><div><div class="free">FREE · WITH DOUG</div><div class="title">How to get up to <span>{{AMT}}</span> in {{STATE}}</div></div>
 <div class="when">{{DATE}} · 7 PM ET<small>Bring your questions. Get them answered live.</small></div>
 <div class="tap">Tap <b>Save my spot</b> below <span class="arr">↓</span></div>
-<div class="stars">★★★★★</div>
-<div class="bar"></div>
+<div class="foot"><span>dpahelpcenter.com</span><span class="stars">★★★★★</span></div></div><div class="bar"></div>
 </body></html>

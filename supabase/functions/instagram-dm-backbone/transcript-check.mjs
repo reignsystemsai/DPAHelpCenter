@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { classify, links, nextLiveEvent } from "./flow.mjs";
+import { personalReadinessCard } from "./personal-card.mjs";
+import { instagramCardBlock } from "./manychat.mjs";
+import { lastMessageEmoji, presentBubble } from "./presentation.mjs";
 import { offScript } from "./overseer.mjs";
 import {
-  askEmail, decline, goodbye, greeting, liveInvite, manual, miss, outside, planReply,
-  program, readiness, readinessReply, resumeBubble, timelineSaved, wrap,
+  askEmail, goodbye, greeting, liveInvite, manual, miss, outside, planReply,
+  program, readiness, resumeBubble, wrap,
 } from "./copy.mjs";
 
 const now = Date.parse("2026-12-14T02:00:00Z");
@@ -12,6 +15,7 @@ const eventDate = "2026-12-29";
 const liveImage = state => `DPA_Live_${state}_${eventDate}.png`;
 const programImage = state => state === "FL" ? "DPA_Card_Florida.png" : "DPA_Card_Georgia.png";
 const fixtures = new Map([
+  ["caseyjordan7@example.com", { name: "Casey", score: 50, areaKeys: ["credit", "income"] }],
   ["jordan100@example.test", { name: "Jordan", score: 100, areaKeys: [] }],
   ["jordan50@example.test", { name: "Jordan", score: 50, areaKeys: ["credit", "taxes"] }],
 ]);
@@ -26,21 +30,26 @@ const cases = [
   { title: "Form and secure link", stage: "readiness", messages: ["What's the form about?", "Is the link secure?"], expect: "readiness" },
   { title: "At work", stage: "readiness", messages: ["Do I have to complete it now? I'm at work"], expect: "readiness" },
   { title: "Completed, no number", stage: "readiness", messages: ["I did it already"], expect: "email" },
-  { title: "Corrected email and Com", stage: "email", messages: ["CaseyJordan 7@example.con", "Com"], expect: "manual_score",
+  { title: "Corrected email and Com", stage: "email", messages: ["CaseyJordan 7@example.con", "Com"], expect: "area",
     expectedEmails: ["caseyjordan7@example.com", "caseyjordan7@example.com"] },
   { title: "Unknown email twice", stage: "email", messages: ["unknown1@example.test", "unknown2@example.test"], expect: "manual_score" },
   { title: "100% verified fixture", stage: "email", messages: ["jordan100@example.test"], expect: "wrap" },
   { title: "50% Credit, 3 months, live again and wrap-up", stage: "interest", state: "GA",
-    messages: ["yes", "I did it already", "jordan50@example.test", "Credit", "3 months", "no, thanks"], expect: "closed" },
+    messages: ["yes", "Save my spot", "I did it already", "jordan50@example.test", "Credit", "3 months", "Save my spot", "no, thanks"], expect: "closed" },
   { title: "Going through something", stage: "readiness", messages: ["I'm going through something"], expect: "paused" },
   { title: "House price at wrap-up", stage: "wrap", messages: ["The house I want is 183,000"], expect: "wrap" },
 ];
 
 function format(bubble) {
-  let message = bubble.text ?? "";
-  if (bubble.link) message += `\n\n[${bubble.link.label}] ${bubble.link.url}`;
-  if (bubble.replies?.length) message += "\n\n" + bubble.replies.map(reply => "[" + reply + "]").join(" ");
-  return message;
+  const message = bubble.title
+    ? `[Portrait image: ${bubble.image}]\n${bubble.title}\n\n${bubble.line}`
+    : bubble.text;
+  const buttons = [
+    ...(bubble.buttons ?? []).map(button => button.caption),
+    ...(bubble.link ? [bubble.link.label] : []),
+    ...(bubble.replies ?? []),
+  ];
+  return buttons.length ? `${message}\n\n${buttons.map(label => `[${label}]`).join(" ")}` : message;
 }
 
 async function run(scenario) {
@@ -53,10 +62,16 @@ async function run(scenario) {
   let turnStart = 0;
 
   function send(bubble) {
-    const message = format(bubble);
+    const visible = presentBubble(bubble, lastMessageEmoji(history));
+    const wire = instagramCardBlock(visible).content.messages;
+    assert.deepEqual(wire.map(message => message.type), visible.image ? ["image", "text"] : ["text"]);
+    const symbols = [visible.title, visible.line?.replace(/👇$/u, ""), visible.text].join(" ").match(/\p{Extended_Pictographic}/gu) ?? [];
+    assert.ok(symbols.length <= 1);
+    if (symbols.length) assert.notEqual(symbols[0], lastMessageEmoji(history));
+    const message = format(visible);
     assert.ok(message, `No reply text in ${scenario.title}`);
-    assert.ok(!history.slice(turnStart).some(turn => turn.role === "assistant" && turn.text === message),
-      `Duplicate in ${scenario.title}`);
+    assert.ok(!history.slice(turnStart).some(turn => turn.role === "assistant"),
+      `Stacked message in ${scenario.title}`);
     history.push({role: "assistant", text: message});
   }
 
@@ -80,29 +95,36 @@ async function run(scenario) {
       case "state_selected": {
         state = result.state;
         const card = program(state, programImage(state));
-        send({text: card.header});
-        send({text: `[Image: ${card.image}]`});
-        send({text: card.text, replies: card.replies});
+        send(card);
         stage = "interest";
         break;
       }
       case "outside": send(outside); stage = "closed"; break;
-      case "decline": send(decline); stage = "closed"; break;
-      case "accept": {
-        const live = liveInvite(state, event, liveImage(state), true);
-        send({text: live.text});
-        send({text: `[Image: ${live.image}]`, link: live.link});
+      case "accept":
+        send(liveInvite(state, event, liveImage(state), true));
+        stage = "first_live";
+        break;
+      case "readiness":
+        assert.equal(readiness.link.url, links.readiness);
         send(readiness);
         stage = "readiness";
         break;
-      }
+      case "wrap":
+        send(wrap);
+        stage = "wrap";
+        break;
+      case "area_repeat":
+        emails.push(classify({ stage: "email", message, previousEmail }).email);
+        send({ text: "I have your email. Which area would you like to start with?", replies: ["Credit", "Income & debts"] });
+        break;
       case "ask_email": send(askEmail); stage = "email"; break;
       case "lookup":
       case "email_retry": {
         previousEmail = message;
         if (result.email) emails.push(result.email);
         const row = fixtures.get(result.email);
-        const reply = row && readinessReply(row);
+        const reply = row && personalReadinessCard(row, row.areaKeys.includes("taxes")
+          ? "readiness-fixture-50-credit-taxes.png" : `readiness-fixture-${row.score}.png`);
         if (reply) {
           send(reply);
           stage = row.score === 100 ? "wrap" : "area";
@@ -116,17 +138,12 @@ async function run(scenario) {
       }
       case "plan":
         send(planReply(result.plan));
-        send({text: "About how long will that take?", replies: ["2 weeks", "1 month", "3 months", "6+ months"]});
         stage = "timeline";
         break;
       case "save_timeline": {
         assert.equal(result.days, 90);
-        send(timelineSaved);
-        const live = liveInvite(state, event, liveImage(state), false);
-        send({text: live.text});
-        send({text: `[Image: ${live.image}]`, link: live.link});
-        send(wrap);
-        stage = "wrap";
+        send(liveInvite(state, event, liveImage(state), false));
+        stage = "timeline_live";
         break;
       }
       case "close": send(goodbye("Jordan")); stage = "closed"; break;
@@ -134,6 +151,7 @@ async function run(scenario) {
         const answer = await offScript(input);
         send(resumeBubble(answer));
         if (answer.action === "pause") stage = "paused";
+        if (answer.action === "close") stage = "closed";
         break;
       }
       default: assert.fail(`Unhandled route ${result.route} in ${scenario.title}`);
@@ -143,8 +161,8 @@ async function run(scenario) {
   assert.equal(stage, scenario.expect);
   if (scenario.expectedEmails) assert.deepEqual(emails, scenario.expectedEmails);
   const transcript = history.map(turn => `${turn.role === "user" ? "Lead" : "Bot"}: ${turn.text}`).join("\n\n");
-  if (scenario.stage === "readiness" && scenario.expect === "readiness") assert.ok(transcript.includes(links.readiness));
-  assert.doesNotMatch(transcript, /ig-dm-brain|dot-v3/);
+  if (scenario.stage === "readiness" && scenario.expect === "readiness") assert.ok(transcript.includes("[Start here → Get my assistance]"));
+  assert.doesNotMatch(history.filter(turn => turn.role === "assistant").map(turn => turn.text).join(" "), /https?:\/\/|www\.|dpahelpcenter\.com/i);
   return transcript;
 }
 

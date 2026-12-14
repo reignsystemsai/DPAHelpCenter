@@ -1,4 +1,5 @@
 import { classify } from "./flow.mjs";
+import { decline } from "./copy.mjs";
 
 const replies = Object.freeze({
   help: "Absolutely, that's what I'm here for! 😊",
@@ -38,6 +39,9 @@ export async function offScript(input, chooseAnswer) {
   const current = classify(input);
   if (!["off_script", "first_question", "handoff"].includes(current.route)) {
     return { action: "none" };
+  }
+  if (input.stage === "interest" && /^(?:no|nope|not really|no,? thanks|not interested)[.!\s]*$/i.test(input.message.trim())) {
+    return { action: "close", reply: decline.text, bubble: decline, resume_stage: null };
   }
   const answer = current.route === "handoff" ? "handoff"
     : commonAnswer(input.message) || await chooseAnswer(input, Object.keys(replies));

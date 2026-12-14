@@ -1,3 +1,4 @@
+import { lastMessageEmoji, presentBubble } from "./presentation.mjs";
 import { easternNight, nextFromSavedStep, sweepDecision } from "./follow-up.mjs";
 
 export async function runNightlySweep({
@@ -8,14 +9,17 @@ export async function runNightlySweep({
   const counts = { status: "completed", answered: 0, nudged: 0, uncertain: 0 };
 
   for await (const conversation of conversations) {
-    const decision = sweepDecision(conversation, now, conversation.sentNudges);
+    const decision = sweepDecision(conversation, now);
     if (!decision.inbound || !await persistSummary(conversation, decision)) continue;
     if (decision.kind === "skip") continue;
 
-    const answer = decision.kind === "nudge"
-      ? { action: "resume", stage: decision.summary.last_step, bubble: decision.bubble }
-      : await nextFromSavedStep(decision, chooseAnswer);
-    if (!["native", "resume"].includes(answer.action)) continue;
+    const answer = await nextFromSavedStep(decision, chooseAnswer);
+    if (answer.bubble) {
+      const lastText = decision.ordered.filter(turn => turn.direction === "outbound")
+        .map(turn => ({ role: "assistant", text: turn.body }));
+      answer.bubble = presentBubble(answer.bubble, lastMessageEmoji(lastText));
+    }
+    if (!["native", "resume", "close"].includes(answer.action)) continue;
     const event = { night, contact: conversation.contact, inbound: decision.inbound.id, kind: decision.kind };
     if (!await claim(event)) continue;
     let outcome = "uncertain";
@@ -30,10 +34,8 @@ export async function runNightlySweep({
     if (outcome === "skipped") continue;
     if (outcome !== "sent") {
       counts.uncertain += 1;
-    } else if (decision.kind === "answer") {
-      counts.answered += 1;
     } else {
-      counts.nudged += 1;
+      counts.answered += 1;
     }
   }
 
