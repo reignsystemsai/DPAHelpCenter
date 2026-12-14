@@ -4,6 +4,7 @@
   const identity = location.hash.slice(1);
   const host = identity.startsWith('host=');
   const status = document.getElementById('status');
+  const heading = document.getElementById('booking-heading');
   const form = document.getElementById('schedule');
   const controls = document.getElementById('room');
   const join = document.getElementById('join');
@@ -34,13 +35,16 @@
 
   function render(data) {
     form.hidden = true;
+    status.classList.toggle('booking-confirmed', Boolean(data.booking));
     if (data.booking) {
       const { method, slot, completed } = data.booking;
+      heading.textContent = completed ? 'Appointment complete' : 'Booking confirmed';
       status.textContent = completed ? 'Your call with Doug is complete.'
         : `Your ${method === 'video' ? 'video call' : 'phone call'} is booked for ${formatter.format(new Date(slot))} ET.`;
       controls.hidden = completed || method !== 'video';
       return;
     }
+    heading.textContent = 'Choose your appointment';
     const slots = data.slots || [];
     status.textContent = slots.length ? 'Choose a time to meet with Doug.' : 'No times are available yet. Please check back soon.';
     form.elements.slot.replaceChildren(...slots.map(slot => new Option(formatter.format(new Date(slot)) + ' ET', slot)));
@@ -89,6 +93,7 @@
   });
 
   if (host) {
+    heading.textContent = 'DPA Live Room';
     status.textContent = 'Join your scheduled video call.';
     controls.hidden = false;
   } else {

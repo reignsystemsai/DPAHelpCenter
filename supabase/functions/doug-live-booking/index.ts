@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { AccessToken, TrackSource } from "npm:livekit-server-sdk@2.20.1";
+import { bookingConfirmation } from "./confirmation.mjs";
 
 const environment = (key: string) => Deno.env.get(key)?.trim() || "";
 const project = environment("SUPABASE_URL");
@@ -28,7 +29,7 @@ function bookingLink(token: string) {
   return website + "/booking/#" + token;
 }
 
-async function email(notice: Notice, subject: string, message: string) {
+async function email(notice: Notice, subject: string, message: string, html?: string) {
   const key = environment("RESEND_API_KEY");
   if (!key || !notice.email) return "failed";
   const response = await fetch("https://api.resend.com/emails", {
@@ -37,7 +38,7 @@ async function email(notice: Notice, subject: string, message: string) {
       Authorization: "Bearer " + key, "Content-Type": "application/json",
       "Idempotency-Key": "doug-booking/" + notice.lead_id + "/" + notice.kind,
     },
-    body: JSON.stringify({ from: defaultSender, to: [notice.email], subject, text: message }),
+    body: JSON.stringify({ from: defaultSender, to: [notice.email], subject, text: message, ...(html ? { html } : {}) }),
   });
   return response.ok ? "accepted" : response.status >= 500 ? "uncertain" : "failed";
 }
@@ -71,11 +72,11 @@ async function sendNotice(notice: Notice) {
     const enabled = await rpc(admin, "prephub_audit_owner_sms_allowed");
     return enabled ? await textNotice(ownerPhone, `DPA Help Center: Live call booked for ${time} by ${method}. ${website}/manager/#doug-booking`) : "suppressed";
   }
-  const body = `DPA Help Center: Your ${method} with Doug is confirmed for ${time}. ${link}`;
+  const confirmation = bookingConfirmation({ method: notice.method, time, link });
   if (await rpc(admin, "doug_booking_sms_allowed", { p_lead: notice.lead_id, p_phone: notice.phone })) {
-    return await textNotice(notice.phone, body + " Reply STOP to opt out.");
+    return await textNotice(notice.phone, confirmation.text + "\nReply STOP to opt out.");
   }
-  return await email(notice, "Your call with Doug is confirmed", body);
+  return await email(notice, confirmation.subject, confirmation.text, confirmation.html);
 }
 
 async function dispatch() {
