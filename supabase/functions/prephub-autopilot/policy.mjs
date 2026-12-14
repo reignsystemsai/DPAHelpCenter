@@ -111,9 +111,10 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
     const video = nextVideo(lead.section);
     push((lead.sectionCompletedAt ? "completed-" : "engaged-")+version,"email",video,activity);
     if (lead.score >= 75) push("almost-ready","email","at100",activity);
-    const script = ({credit:41,dti:42,job:43,taxes:44})[lead.section] ?? 60;
-    push("stalled-7-"+version,"call",null,activity+7*DAY,{script});
-    push("stalled-14-"+version,"call",null,activity+14*DAY,{script});
+    const script = ({dti:42,job:43,taxes:44})[lead.section] ?? 60;
+    const credit=lead.section==="credit";
+    push("stalled-7-"+version,credit?"task":"call",null,activity+7*DAY,credit?{}:{script});
+    push("stalled-14-"+version,credit?"task":"call",null,activity+14*DAY,credit?{}:{script});
     return pending;
   }
   const legacy = Boolean(lead.legacyAt), start = legacy ? at(lead.legacyAt) : created;
