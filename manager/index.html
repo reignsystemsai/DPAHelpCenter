@@ -1177,7 +1177,41 @@
     function closeDelete(){deleteLayer.classList.remove("open");deleteLayer.setAttribute("aria-hidden","true")}
     function renderTrash(){const list=document.getElementById("trashList"),count=document.getElementById("trashCount");if(!list||!count)return;count.textContent=trashedItems.length;list.innerHTML=trashedItems.length?trashedItems.map(item=>{const elapsed=Math.max(0,Math.floor((Date.now()-new Date(item.deletedAt).getTime())/86400000)),remaining=Math.max(0,30-elapsed);return `<div class="trash-row"><input type="checkbox" class="trash-check" aria-label="Select ${safeHtml(item.name)}" data-trash-id="${item.id}"><div class="trash-copy"><strong>${safeHtml(item.name)}</strong><small>${safeHtml(item.board)} · Deleted ${safeHtml(dateTime(item.deletedAt))} · ${remaining} ${remaining===1?"day":"days"} remaining</small></div><button class="trash-restore" type="button" data-restore-kind="${item.kind}" data-restore-id="${item.id}">RESTORE</button><button type="button" class="trash-restore trash-permanent" data-permanent-id="${item.id}">DELETE</button></div>`}).join(""):`<div class="trash-empty">Trash is empty.</div>`;list.querySelectorAll("[data-permanent-id]").forEach(button=>button.onclick=()=>permanentTrash([button.dataset.permanentId]));list.querySelectorAll(".trash-restore[data-restore-id]").forEach(button=>button.addEventListener("click",()=>restoreTrashItem(button.dataset.restoreKind,button.dataset.restoreId)))}
     let trashDeleting=false;
-    async function permanentTrash(ids){if(trashDeleting)return;const items=trashedItems.filter(i=>ids.includes(i.id));if(!items.length){showToast("Select a Trash record first.");return}if(!confirm(`Permanently delete ${items.length} record(s), including their saved files and call records? This cannot be undone.`))return;trashDeleting=true;const controls=[...document.querySelectorAll("#trashLayer button,#trashLayer input")];controls.forEach(c=>c.disabled=true);try{const {data,error}=await supabaseClient.functions.invoke("manager-trash",{body:{action:"delete_permanently",confirm:true,items}});if(error||data?.error)throw Error(data?.error||error.message);await loadManagerData();showToast(`${data.deleted.length} permanently deleted.${data.failed.length?" "+data.failed.map(i=>i.error).join("; "):""}`);}catch(e){showToast(e.message)}finally{trashDeleting=false;controls.forEach(c=>c.disabled=false)}}
+    async function permanentTrash(ids){
+      if(trashDeleting)return;
+      const selected=new Set(ids),items=trashedItems.filter(item=>selected.has(item.id));
+      if(!items.length){showToast("Select a Trash record first.");return}
+      if(!confirm(`Permanently delete ${items.length} record(s), including their saved files and call records? This cannot be undone.`))return;
+      trashDeleting=true;
+      const controls=[...document.querySelectorAll("#trashLayer button,#trashLayer input")];
+      const previous=controls.map(control=>control.disabled);
+      controls.forEach(control=>control.disabled=true);
+      let deleted=0;
+      const failures=[];
+      try{
+        // Keep each request short enough for the Edge Function's execution limit.
+        for(let offset=0;offset<items.length;offset+=10){
+          const batch=items.slice(offset,offset+10).map(({id,kind,deletedAt})=>({id,kind,deletedAt}));
+          document.getElementById("trashEmpty").textContent=`Deleting ${offset+1}–${offset+batch.length} of ${items.length}…`;
+          const {data,error}=await supabaseClient.functions.invoke("manager-trash",{body:{action:"delete_permanently",confirm:true,items:batch}});
+          if(error){
+            const details=await error.context?.json?.().catch(()=>null);
+            throw Error(details?.error||error.message);
+          }
+          if(!Array.isArray(data?.deleted)||!Array.isArray(data?.failed))throw Error(data?.error||"Deletion could not be confirmed.");
+          deleted+=data.deleted.length;
+          failures.push(...data.failed.map(item=>item.error));
+        }
+      }catch(error){failures.push(error.message||"Deletion was interrupted.");}
+      finally{
+        try{await loadManagerData();}catch{failures.push("The Trash list could not refresh. Reload to check remaining records.");}
+        trashDeleting=false;
+        controls.forEach((control,index)=>control.disabled=previous[index]);
+        document.getElementById("trashEmpty").textContent="Empty trash";
+      }
+      const remaining=items.length-deleted;
+      showToast(`${deleted} permanently deleted.${remaining?` ${remaining} unconfirmed. ${[...new Set(failures)].join(" ")}`:""}`);
+    }
     function openTrash(){renderTrash();let tools=document.getElementById("trashPermanentTools");if(!tools){tools=document.createElement("div");tools.id="trashPermanentTools";tools.className="trash-actions";tools.innerHTML='<button type="button" id="trashSelectAll">Select all</button><button type="button" id="trashDeleteSelected">Delete selected</button><button type="button" id="trashEmpty">Empty trash</button>';document.getElementById("trashList").before(tools);document.getElementById("trashSelectAll").onclick=()=>document.querySelectorAll(".trash-check").forEach(c=>c.checked=true);document.getElementById("trashDeleteSelected").onclick=()=>permanentTrash([...document.querySelectorAll(".trash-check:checked")].map(c=>c.dataset.trashId));document.getElementById("trashEmpty").onclick=()=>permanentTrash(trashedItems.map(i=>i.id));}document.getElementById("trashLayer").classList.add("open");document.getElementById("trashLayer").setAttribute("aria-hidden","false")}
     function closeTrash(){document.getElementById("trashLayer").classList.remove("open");document.getElementById("trashLayer").setAttribute("aria-hidden","true")}
     async function restoreTrashItem(kind,id){if(kind==="helux"){const item=heluxCases.find(record=>record.id===id);if(!item){showToast("That call record could not be found.");return}const metadata={...(item.metadata||{})};delete metadata.deleted_at;delete metadata.archived_at;const {data,error}=await supabaseClient.from("helux_cases").update({metadata}).eq("id",id).select("id");if(error||(data?.length||0)!==1){showToast(`Restore failed: ${error?.message||"call record was not updated"}`);return}}else{const {data,error}=await supabaseClient.from("lead_operations").update({deleted_at:null,archived_at:null}).eq("lead_id",id).select("lead_id");if(error||(data?.length||0)!==1){showToast(`Restore failed: ${error?.message||"buyer record was not updated"}`);return}}await loadManagerData();showToast("Record restored to its original board.")}
