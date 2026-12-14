@@ -184,6 +184,7 @@
 </style>
   <link rel="stylesheet" href="/manager/engagement-ladder.css?v=20261214-live">
   <script src="/manager/engagement-ladder.js?v=20261214-live"></script>
+  <link rel="stylesheet" href="/manager/premium-panels.css?v=20261214">
 </head>
 <body class="auth-pending">
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
@@ -234,7 +235,11 @@
     <main class="main">
       <header class="topbar">
         <div class="top-title"><h1 id="topTitle">DPA Department</h1><p id="topSub">Qualified buyers moving from readiness to closing.</p></div>
-        <button class="secondary" id="dougBooking" type="button">Doug’s available hours</button>
+        <div class="manager-panel-actions" aria-label="Booking and reports">
+          <button class="manager-panel-trigger" id="dougBooking" type="button">Calendar</button>
+          <button class="manager-panel-trigger" id="nancyStuckLeads" type="button">Nancy · Stuck leads</button>
+          <button class="manager-panel-trigger" id="dailyLeadReport" type="button">Daily lead report</button>
+        </div>
         <button class="trash-trigger" id="trashOpen" type="button" aria-label="Open Trash"><span aria-hidden="true">🗑</span> Trash <b id="trashCount">0</b></button>
         <button class="ask-daisy" id="askDaisy" type="button" aria-label="Ask Daisy by voice"><span class="ask-daisy-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"></path></svg></span><span>Ask Daisy<small id="askDaisyStatus">Ready to speak</small></span><span class="voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
       </header>
@@ -2099,8 +2104,8 @@
 <script src="/manager/nurture-report.js?v=2" type="module"></script>
 <script src="/manager/autopilot.js?v=20261204-dpa-email-brand" type="module"></script>
 <script src="/manager/texts-inbox.js" type="module"></script>
-<script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=engagement-20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261214-ladder-live"></script><script src="/manager/doug-approvals.js?v=20261212-inbox-first"></script><script src="/manager/doug-booking.js?v=1"></script>
-<script src="/manager/nancy-nurture.js?v=1"></script>
-<script src="/manager/prephub-eod.js?v=1"></script>
+<script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=engagement-20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261214-ladder-live"></script><script src="/manager/doug-approvals.js?v=20261212-inbox-first"></script><script src="/manager/doug-booking.js?v=20261214-design"></script>
+<script src="/manager/nancy-nurture.js?v=20261214-design"></script>
+<script src="/manager/prephub-eod.js?v=20261214-design"></script>
 </body>
 </html>

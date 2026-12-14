@@ -4,6 +4,7 @@
   const identity = location.hash.slice(1);
   const host = identity.startsWith('host=');
   const status = document.getElementById('status');
+  const heading = document.getElementById('booking-heading');
   const form = document.getElementById('schedule');
   const controls = document.getElementById('room');
   const join = document.getElementById('join');
@@ -32,31 +33,171 @@
     return result;
   }
 
+  const days = document.getElementById('booking-days');
+  const times = document.getElementById('booking-times');
+  const monthLabel = document.getElementById('booking-month');
+  const previous = document.getElementById('previous-month');
+  const next = document.getElementById('next-month');
+  const timeSection = document.getElementById('times');
+  const details = document.getElementById('details');
+  const submit = form.querySelector('[type=submit]');
+  const addCalendar = document.getElementById('add-calendar');
+  const dateKey = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' });
+  const monthFormat = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const dayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
+  const slotsByDay = new Map();
+  let visibleMonth;
+  let lastMonth;
+  let firstMonth;
+  let selectedDay;
+  let selectedSlot;
+  let confirmedBooking;
+
+  function monthStart(day) {
+    return new Date(day.slice(0, 7) + '-01T00:00:00Z');
+  }
+
+  function dayDate(day) {
+    return new Date(day + 'T00:00:00Z');
+  }
+
+  function drawMonth() {
+    const year = visibleMonth.getUTCFullYear();
+    const month = visibleMonth.getUTCMonth();
+    monthLabel.textContent = monthFormat.format(visibleMonth);
+    previous.disabled = visibleMonth <= firstMonth;
+    next.disabled = visibleMonth >= lastMonth;
+    days.replaceChildren();
+    for (let gap = 0; gap < visibleMonth.getUTCDay(); gap++) days.append(document.createElement('span'));
+    const dayCount = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    for (let date = 1; date <= dayCount; date++) {
+      const day = new Date(Date.UTC(year, month, date));
+      const key = day.toISOString().slice(0, 10);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = date;
+      button.className = 'calendar-day';
+      button.disabled = !slotsByDay.has(key);
+      button.setAttribute('aria-label', dayFormat.format(day));
+      button.setAttribute('aria-pressed', String(key === selectedDay));
+      button.onclick = () => {
+        selectedDay = key;
+        selectedSlot = null;
+        days.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', 'true');
+        drawTimes();
+      };
+      days.append(button);
+    }
+  }
+
+  function drawTimes() {
+    timeSection.hidden = !selectedDay;
+    details.hidden = !selectedSlot;
+    times.replaceChildren();
+    if (!selectedDay) return;
+    document.getElementById('slot-heading').textContent = dayFormat.format(dayDate(selectedDay));
+    for (const slot of slotsByDay.get(selectedDay)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = timeFormat.format(new Date(slot));
+      button.setAttribute('aria-pressed', String(slot === selectedSlot));
+      button.onclick = () => {
+        selectedSlot = slot;
+        times.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', 'true');
+        details.hidden = false;
+      };
+      times.append(button);
+    }
+  }
+
+  function moveMonth(offset) {
+    const target = new Date(Date.UTC(visibleMonth.getUTCFullYear(), visibleMonth.getUTCMonth() + offset, 1));
+    if (target < firstMonth || target > lastMonth) return;
+    visibleMonth = target;
+    selectedDay = null;
+    selectedSlot = null;
+    drawMonth();
+    drawTimes();
+  }
+
+  previous.onclick = () => moveMonth(-1);
+  next.onclick = () => moveMonth(1);
+
   function render(data) {
     form.hidden = true;
+    controls.hidden = true;
+    addCalendar.hidden = true;
+    status.classList.toggle('booking-confirmed', Boolean(data.booking));
     if (data.booking) {
       const { method, slot, completed } = data.booking;
+      confirmedBooking = data.booking;
+      heading.textContent = completed ? 'Appointment complete' : 'Booking confirmed';
       status.textContent = completed ? 'Your call with Doug is complete.'
         : `Your ${method === 'video' ? 'video call' : 'phone call'} is booked for ${formatter.format(new Date(slot))} ET.`;
       controls.hidden = completed || method !== 'video';
+      addCalendar.hidden = completed;
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
       return;
     }
-    const slots = data.slots || [];
-    status.textContent = slots.length ? 'Choose a time to meet with Doug.' : 'No times are available yet. Please check back soon.';
-    form.elements.slot.replaceChildren(...slots.map(slot => new Option(formatter.format(new Date(slot)) + ' ET', slot)));
-    form.hidden = !slots.length;
+
+    slotsByDay.clear();
+    for (const slot of [...new Set(data.slots || [])].sort((a, b) => Date.parse(a) - Date.parse(b))) {
+      const key = dateKey.format(new Date(slot));
+      if (!slotsByDay.has(key)) slotsByDay.set(key, []);
+      slotsByDay.get(key).push(slot);
+    }
+    heading.textContent = 'Choose your appointment';
+    status.textContent = slotsByDay.size ? 'All appointment times are Eastern.' : 'No times are available yet. Please check back soon.';
+    if (!slotsByDay.size) return;
+    const availableDays = [...slotsByDay.keys()];
+    firstMonth = monthStart(dateKey.format(new Date()));
+    lastMonth = monthStart(availableDays.at(-1));
+    visibleMonth = visibleMonth >= firstMonth && visibleMonth <= lastMonth ? visibleMonth : monthStart(availableDays[0]);
+    if (!slotsByDay.has(selectedDay)) selectedDay = null;
+    selectedSlot = null;
+    drawMonth();
+    drawTimes();
+    form.hidden = false;
   }
+
+  addCalendar.onclick = () => {
+    const { method, slot } = confirmedBooking;
+    const start = new Date(slot);
+    const end = new Date(start.getTime() + 30 * 60 * 1000);
+    const calendarDate = date => date.toISOString().replace(/[-:]|\.\d{3}/g, '');
+    const location = method === 'video' ? 'Video call' : 'Phone call';
+    const calendar = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DPA Help Center//Booking//EN', 'BEGIN:VEVENT',
+      'UID:' + calendarDate(start) + '@dpahelpcenter.com', 'DTSTAMP:' + calendarDate(new Date()),
+      'DTSTART:' + calendarDate(start), 'DTEND:' + calendarDate(end),
+      'SUMMARY:Appointment with Doug', 'LOCATION:' + location,
+      'DESCRIPTION:See your booking confirmation for call details.', 'END:VEVENT', 'END:VCALENDAR', '',
+    ].join('\r\n');
+    const download = document.createElement('a');
+    download.href = URL.createObjectURL(new Blob([calendar], { type: 'text/calendar;charset=utf-8' }));
+    download.download = 'appointment-with-doug.ics';
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(download.href), 1000);
+  };
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const button = form.querySelector('button');
-    button.disabled = true;
+    if (!selectedSlot || submit.disabled) return;
+    submit.disabled = true;
+    form.inert = true;
     try {
-      render(await request('book', { slot: form.elements.slot.value, method: form.elements.method.value }));
+      render(await request('book', { slot: selectedSlot, method: form.elements.method.value }));
     } catch (error) {
       try { render(await request('list')); } catch {}
-      status.textContent = error.message;
-    } finally { button.disabled = false; }
+      if (!confirmedBooking) status.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+      form.inert = false;
+    }
   });
 
   join.addEventListener('click', async () => {
@@ -75,7 +216,7 @@
       await liveRoom.connect(credentials.url, credentials.token, { autoSubscribe: true });
       await liveRoom.startAudio();
       await liveRoom.localParticipant.enableCameraAndMicrophone();
-      status.textContent = 'Connected to the DPA Live Room.';
+      status.textContent = 'Connected to your video call.';
       join.hidden = true;
       leave.hidden = false;
     } catch (error) {
@@ -89,6 +230,7 @@
   });
 
   if (host) {
+    heading.textContent = 'DPA Live Room';
     status.textContent = 'Join your scheduled video call.';
     controls.hidden = false;
   } else {
