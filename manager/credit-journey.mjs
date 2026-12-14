@@ -39,6 +39,27 @@ export function mountCreditJourney(root, client) {
       </form>
       <p class="cj-response" role="status" hidden></p>
     </div>
+    <details class="cj-assistant" data-video-library><summary>Video library</summary>
+      <p data-video-status role="status"></p><div data-video-slots></div>
+    </details>
+    <details class="cj-assistant"><summary>Record a Credit Journey event</summary>
+      <form class="cj-ask" data-event-form>
+        <label>Lead email <input type="email" name="email" required></label>
+        <label>Event <select name="kind">
+          <option value="partner_contact">Partner contacted lead</option>
+          <option value="plan_started">Paid plan started</option>
+          <option value="going_well">Plan going well</option>
+          <option value="not_started">Plan not started</option>
+          <option value="outside_delay">Outside plan needs more time</option>
+          <option value="analysis_question">Asked about free analysis</option>
+          <option value="needs_person">Asked for a person</option>
+          <option value="challenge_choice">Didn’t choose a plan</option>
+          <option value="disputes_sent">Reported disputes sent</option>
+          <option value="returned">Returned after being away</option>
+        </select></label><button type="submit">Save event</button>
+        <p data-event-status role="status"></p>
+      </form>
+    </details>
     <div class="cj-summary">
       <p class="cj-result" role="status">Loading Credit Journey…</p>
       <div class="cj-zoom" role="group" aria-label="Grid zoom">
@@ -55,6 +76,11 @@ export function mountCreditJourney(root, client) {
         <label>Subject <input name="subject"></label>
         <label>Preview <input name="preview"></label>
         <label>Body <textarea name="body" rows="9" required></textarea></label>
+        <fieldset data-no-video hidden><legend>No-video version</legend>
+          <label>Subject <input name="no_video_subject"></label>
+          <label>Preview <input name="no_video_preview"></label>
+          <label>Body <textarea name="no_video_body" rows="6"></textarea></label>
+        </fieldset>
         <p class="cj-fields">Merge fields <code>{{first_name}}</code>, <code>{{state_amount}}</code>,
           <code>{{chosen_plan}}</code>, <code>{{check_back_date}}</code>, <code>{{readiness_score}}</code></p>
         <label>Buttons <textarea name="buttons" rows="4" placeholder="One button per line, label | HTTPS URL or merge field"></textarea></label>
@@ -98,6 +124,9 @@ export function mountCreditJourney(root, client) {
     const fields = editor.elements;
     for (const key of ['label', 'subject', 'preview', 'body']) fields[key].value = template[key];
     fields.counted.checked = template.counted;
+    find('[data-no-video]').hidden = !template.video_slot;
+    fields.no_video_body.required = !!template.video_slot;
+    for(const key of ['no_video_subject','no_video_preview','no_video_body'])fields[key].value=template[key]||'';
     fields.buttons.value = template.buttons.map(button => button.label + (button.url ? ' | ' + button.url : '')).join('\n');
     fields.branches.value = template.branches.join('\n');
     find('#cj-editor-title').textContent = template.label;
@@ -124,9 +153,14 @@ export function mountCreditJourney(root, client) {
     }
     const screen = node('div', null, 'cj-screen');
     if (template.channel === 'call') screen.append(node('p', 'Daisy · DPA Help Center', 'cj-call-name'));
-    if (template.subject) screen.append(node('strong', copy(template.subject), 'cj-subject'));
-    if (template.preview) screen.append(node('p', copy(template.preview), 'cj-preview'));
-    screen.append(node('p', copy(template.body), 'cj-message'));
+    if (template.subject) screen.append(node('strong', copy(template.no_video_subject || template.subject), 'cj-subject'));
+    if (template.preview) screen.append(node('p', copy(template.no_video_preview || template.preview), 'cj-preview'));
+    screen.append(node('p', copy(template.no_video_body || template.body), 'cj-message'));
+    if (template.video_slot) {
+      const withVideo = node('details', null, 'cj-branches');
+      withVideo.append(node('summary', 'With-video version'), node('strong', copy(template.subject)), node('p', copy(template.preview), 'cj-preview'), node('p', copy(template.body), 'cj-message'));
+      screen.append(withVideo);
+    }
     for (const button of template.buttons) screen.append(node('span', copy(button.label), 'cj-cta'));
     if (template.branches.length) {
       const branches = node('details', null, 'cj-branches');
@@ -313,12 +347,17 @@ export function mountCreditJourney(root, client) {
       return { label: label.trim(), url: url.join('|').trim() };
     });
     if (buttons.some(button => !button.label || (button.url &&
-      !/^(https:\/\/[^\s]+|\{\{(?:plan|credit|application|booking)_url\}\})$/.test(button.url)))) {
+      !/^(https:\/\/[^\s]+|\{\{(?:(?:plan|credit|application|booking)_url|credit_action:[a-z0-9-]+)\}\})$/.test(button.url)))) {
       status.textContent = 'Use a button label and an HTTPS URL or a destination merge field.';
       return;
     }
     const values = {
       label: fields.label.value.trim(), subject: fields.subject.value.trim(), preview: fields.preview.value.trim(),
+      ...(editing.video_slot ? {
+        no_video_subject:fields.no_video_subject.value.trim(),
+        no_video_preview:fields.no_video_preview.value.trim(),
+        no_video_body:fields.no_video_body.value.trim(),
+      } : {}),
       body: fields.body.value.trim(), buttons, counted: fields.counted.checked,
       branches: fields.branches.value.split('\n').map(line => line.trim()).filter(Boolean),
     };
@@ -339,6 +378,72 @@ export function mountCreditJourney(root, client) {
       render();
     } catch {
       status.textContent = 'The template could not be saved. Please try again.';
+    } finally {
+      submit.disabled = false;
+    }
+  };
+
+  const videoLibrary=find('[data-video-library]');
+  async function loadVideos() {
+    const status=find('[data-video-status]');
+    const slots=find('[data-video-slots]');
+    status.textContent='Loading video slots…';
+    try {
+      const {data,error}=await client.from('prephub_autopilot_videos').select('slot,title,object_path')
+        .like('slot','credit_journey_%').order('title');
+      if(error)throw error;
+      slots.replaceChildren();
+      for(const slot of data){
+        const form=node('form',null,'cj-ask');
+        const label=node('label',slot.title+' · '+(slot.object_path?'With-video version active':'No-video version active'));
+        const file=node('input');
+        file.type='file';
+        file.accept='video/mp4';
+        const submit=node('button','Upload MP4');
+        submit.type='submit';
+        label.append(file);
+        form.append(label,submit);
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          const video=file.files[0];
+          if(!video||video.type!=='video/mp4'){status.textContent='Choose an MP4 file.';return;}
+          submit.disabled=true;
+          const path=slot.slot+'/'+crypto.randomUUID()+'.mp4';
+          try{
+            const upload=await client.storage.from('prephub-nurture-videos').upload(path,video,{contentType:'video/mp4',upsert:false});
+            if(upload.error)throw upload.error;
+            const saved=await client.from('prephub_autopilot_videos')
+              .update({object_path:path,updated_at:new Date().toISOString()}).eq('slot',slot.slot).select('slot');
+            if(saved.error||!saved.data?.length)throw saved.error||new Error('Video library owner access required');
+            await loadVideos();
+            status.textContent='Uploaded. New messages will use the with-video version.';
+          }catch(error){
+            status.textContent=error.message||'The video could not be uploaded.';
+            submit.disabled=false;
+          }
+        };
+        slots.append(form);
+      }
+      status.textContent='';
+    }catch(error){status.textContent=error.message||'Video library unavailable.';}
+  }
+  videoLibrary.addEventListener('toggle',()=>{if(videoLibrary.open)void loadVideos();});
+
+  find('[data-event-form]').onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = find('[data-event-status]');
+    const submit = form.querySelector('[type=submit]');
+    submit.disabled = true;
+    try {
+      const {data,error} = await client.rpc('manager_credit_journey_event', {
+        p_email: form.elements.email.value, p_kind: form.elements.kind.value, p_nonce: crypto.randomUUID(),
+      });
+      if (error || !data?.saved) throw error || new Error('Event could not be saved');
+      status.textContent = 'Event saved.';
+      form.reset();
+    } catch (error) {
+      status.textContent = error.message || 'Event could not be saved.';
     } finally {
       submit.disabled = false;
     }

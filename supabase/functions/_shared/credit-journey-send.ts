@@ -1,0 +1,142 @@
+import { renderDpaEmail, dpaEmailParagraphs } from "../../../manager/dpa-email-brand.mjs";
+import { mergeCreditCopy } from "../../../manager/credit-journey-model.mjs";
+import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "./dpa-email-publisher.ts";
+import { emailActivity } from "./prephub-email-activity.ts";
+import { prephubEntry } from "./prephub-entry.ts";
+import { application } from "./dpa-journey.ts";
+import { resolveDpaOfferState } from "../../../manager/dpa-state-offer.mjs";
+import { approvedSmsFormat } from "../../../manager/prephub-sms-plan.mjs";
+import { planCreditJourney } from "./credit-journey-plan.mjs";
+
+const site = "https://www.dpahelpcenter.com";
+export async function creditRpc(db:any, name:string, args:Record<string,unknown> = {}) {
+  const {data,error}=await db.rpc("prephub_credit_journey_"+name,args);
+  if(error)throw Error("Credit Journey "+name+" failed");
+  return data;
+}
+
+export async function latestCreditJob(db:any,id:string) {
+  const job=await creditRpc(db,"job",{p_id:id});
+  if(!job||job.test_run)return job;
+  const [facts]=await creditRpc(db,"facts",{p_lead:job.lead_id});
+  return facts && planCreditJourney(facts,Date.now()).some(item=>item.id===job.template_id&&item.key===job.event_key)
+    ? job : null;
+}
+
+async function template(db:any, id:string) {
+  const {data,error}=await db.from("prephub_credit_journey_templates").select("*").eq("id",id).single();
+  if(error || !data)throw Error("Credit Journey template unavailable");
+  return data;
+}
+
+async function videoFor(db:any, job:any, slot:string) {
+  if(!slot)return "";
+  const {data,error}=await db.from("prephub_autopilot_videos").select("object_path").eq("slot",slot).maybeSingle();
+  if(error)throw Error("Credit Journey video lookup failed");
+  if(!data?.object_path)return "";
+  const link=await db.from("prephub_autopilot_video_links").upsert({
+    lead_id:job.lead_id,slot,object_path:data.object_path,destination:null,
+  },{onConflict:"lead_id,slot"}).select("id").single();
+  if(link.error||!link.data)throw Error("Credit Journey video link unavailable");
+  return site+"/prephub/video.html#"+link.data.id;
+}
+
+export async function renderCreditDelivery(db:any, job:any, track:any = null) {
+  const t=await template(db,job.template_id);
+  const needsEntry=t.buttons.some((button:any)=>/\{\{(?:credit|plan)_url\}\}|\{\{credit_action:/.test(button.url));
+  const needsApp=t.buttons.some((button:any)=>button.url==="{{application_url}}");
+  const needsBooking=t.buttons.some((button:any)=>button.url==="{{booking_url}}");
+  const choices=new Map<string,Promise<string>>();
+  function entry(view:string, action?:string) {
+    const key=view+":"+String(action||"");
+    if(!choices.has(key))choices.set(key, (async()=>{
+    const url=new URL(await prephubEntry(db,job.lead_id));
+    url.searchParams.set("view",view);
+    if(action)url.searchParams.set("credit_action",action);
+    return track?track.link(url.href):url.href;
+    })());
+    return choices.get(key)!;
+  }
+  const booking = needsBooking ? await creditRpc(db,"booking",{p_lead:job.lead_id,p_test:!!job.test_run}) : "";
+  const preview=(step:string)=>site+"/prephub/credit-journey-test.html?step="+step;
+  const app = needsApp ? await application(db,job.lead_id).catch(error=>{
+    if(!job.test_run)throw error;
+    return preview("application");
+  }) : "";
+  const video = job.channel==="email" ? await videoFor(db,job,t.video_slot) : "";
+  const values={
+    first_name:job.first_name||"Homebuyer",readiness_score:job.readiness_score??75,
+    chosen_plan:job.context?.chosen_plan||"your credit plan",check_back_date:job.context?.check_back_date||"the date you chose",
+    plan_url:needsEntry?await entry("overview"):"",credit_url:needsEntry?await entry("credit"):"",
+    application_url:app&&track?track.link(app):app,booking_url:booking||(needsBooking&&job.test_run?preview("booking"):""),
+  };
+  const state=resolveDpaOfferState({assessment:job.assessment,zip:job.zip,nurture_state:job.state});
+  const fill=(value:string)=>mergeCreditCopy(value,values,state);
+  const result=await Promise.all(t.buttons.map(async (button:any)=>{
+    const choice=String(button.url).match(/^\{\{credit_action:([a-z0-9-]+)\}\}$/)?.[1];
+    const url=choice?await entry("credit",choice):fill(button.url);
+    if(!url || !/^https:\/\//.test(url))return [];
+    const label=button.label;
+    if(t.video_slot&&/^(Watch now|Watch \+ continue)$/.test(label)&&!video)
+      return [{label:"Continue in PREPHUB",url}];
+    if(t.video_slot&&/^(Watch now|Watch \+ continue)$/.test(label))return [];
+    return [{label:fill(label),url}];
+  }));
+  const actions=result.flat();
+  if(video)actions.unshift({label:"Watch the video",url:video});
+  const fallback=t.video_slot&&!video;
+  return {t,actions,subject:fill(fallback?t.no_video_subject:t.subject),
+    preview:fill(fallback?t.no_video_preview:t.preview),body:fill(fallback?t.no_video_body:t.body),video};
+}
+
+export async function sendCreditEmail(db:any, job:any) {
+  const key=Deno.env.get("RESEND_API_KEY");
+  if(!key)throw Error("Credit Journey email provider unavailable");
+  const email=job.email.trim().toLowerCase();
+  if(job.test_run&&email!=="drtglobal+prep1213@gmail.com")throw Error("Credit Journey test recipient changed");
+  const publisher=await dpaEmailPublisher(db,email);
+  const tracking=await emailActivity(db,job.lead_id);
+  const copy=await renderCreditDelivery(db,job,tracking);
+  const html=renderDpaEmail({...publisher,title:copy.subject,preheader:copy.preview,
+    bodyHtml:dpaEmailParagraphs(copy.body),actions:copy.actions});
+  const fresh=await latestCreditJob(db,job.id);
+  if(!fresh||fresh.email.trim().toLowerCase()!==email)return null;
+  if(!job.test_run && copy.t.counted) {
+    const gate=await db.rpc("prephub_engagement_reserve_touch",{p_lead:job.lead_id,p_channel:"email",p_action:job.id});
+    if(gate.error)throw Error("Credit Journey cadence check failed");
+    if(!gate.data)return {defer:true};
+  }
+  const response=await fetch("https://api.resend.com/emails",{
+    method:"POST",signal:AbortSignal.timeout(10000),
+    headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"credit-journey/"+job.id},
+    body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
+      reply_to:"info@dpahelpcenter.com",to:[email],subject:copy.subject,html:tracking.html(html),
+      text:[copy.body,...copy.actions.map((action:any)=>action.label+": "+action.url)].join("\n\n"),
+      headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl)}),
+  });
+  if(response.status===429)return {defer:true};
+  const result=await response.json();
+  if(!response.ok||!result.id)throw Error("Credit Journey email acceptance could not be confirmed ("+response.status+")");
+  await creditRpc(db,"finish",{p_id:job.id,p_status:"accepted",p_receipt:result.id});
+  await tracking.bind(result.id);
+  if(!job.test_run)await db.from("lead_communications").upsert({id:job.id,lead_id:job.lead_id,channel:"email",
+    direction:"outbound",provider:"resend",status:"sent",template_key:"prephub_credit_"+job.template_id,
+    subject:copy.subject,provider_message_id:result.id},{onConflict:"id",ignoreDuplicates:true});
+  return result.id;
+}
+
+export async function creditTextCopy(db:any, job:any) {
+  const {body,actions}=await renderCreditDelivery(db,job);
+  const message=body.replace(/(?:\s*Reply STOP to opt out\.?)+/gi,"").trim();
+  return approvedSmsFormat([message,...actions.map((action:any)=>action.url)].join(" "));
+}
+
+export async function creditCallCopy(db:any, job:any) {
+  const t=await template(db,job.template_id);
+  const values={first_name:job.first_name||"Homebuyer",...job.context};
+  const fill=(wording:string)=>mergeCreditCopy(wording,values,job.state);
+  return {id:t.id,version:t.revision,
+    content:{opening:fill(t.body),objective:fill(t.label),
+      key_points:t.branches.map(fill),voicemail:t.branches.find((line:string)=>/^Voicemail/i.test(line))||"",
+      transfer_policy:"Record the lead's answer. Never describe a plan as purchased or promise a credit result."}};
+}

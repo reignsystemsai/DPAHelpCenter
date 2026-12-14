@@ -1,3 +1,4 @@
+import { creditRpc, creditTextCopy, latestCreditJob } from "../_shared/credit-journey-send.ts";
 import { instagramHandoff, instagramMessage } from "../_shared/prephub-instagram-handoff.ts";
 import { approvalRcsChip, approvalRcsConfig } from "../_shared/approval-rcs.mjs";
 import {helixVoiceMedia, transcribeHelixVoice} from "./helix-voice.mjs";
@@ -339,7 +340,11 @@ Deno.serve(async req=>{
       }
       const recorded=await rpc("prephub_sms_inbound",{p_phone:input.get("From"),p_sid:sid,p_kind:type,p_text:input.get("Body")||"",p_auto:automatic});
       if(!recorded||automatic)return twiml();
-      return twiml(type==="HELP"?HELP_TEXT:type==="STOP"?STOP_TEXT:type==="START"?START_TEXT:"");
+      if(type==="MESSAGE")await creditRpc(db,"sms_event",{
+        p_phone:input.get("From"),p_sid:sid,p_text:input.get("Body")||"",
+      }).catch(()=>null);
+      const stopCopy=type==="STOP"?await creditRpc(db,"stop_copy",{p_phone:input.get("From")}).catch(()=>null):null;
+      return twiml(type==="HELP"?HELP_TEXT:type==="STOP"?(stopCopy||STOP_TEXT):type==="START"?START_TEXT:"");
     }
     if(action==="helix-voice-recover"){
       const sid=await rpc("doug_helix_claim_voice_retry");
@@ -499,6 +504,34 @@ Deno.serve(async req=>{
       const next=ownerTest?now:deliveryWindow(now,zone);
       if(next===null||next>now){
         await rpc("prephub_sms_defer",{p_id:job.id,p_due:next===null?new Date(now+30*60000).toISOString():new Date(next).toISOString(),p_reason:next===null?"Recipient time zone unverified":"Recipient quiet hours"});
+        continue;
+      }
+      if(job.context?.credit_journey===true){
+        const finishCredit=(status:string,receipt?:string)=>
+          creditRpc(db,"finish",{p_id:job.id,p_status:status,p_receipt:receipt||null});
+        const credit=await latestCreditJob(db,job.id);
+        if(!credit||!await rpc("prephub_sms_eligible",{p_id:job.id})){
+          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Credit Journey stage or permission changed"});
+          await finishCredit("blocked");
+          continue;
+        }
+        let copy;
+        try{copy=await creditTextCopy(db,credit);}
+        catch{
+          await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(now+60*60000).toISOString(),p_reason:"Credit Journey link unavailable"});
+          continue;
+        }
+        if(!await latestCreditJob(db,job.id)||!await rpc("prephub_sms_eligible",{p_id:job.id})){
+          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Credit Journey stage or permission changed"});
+          await finishCredit("blocked");
+          continue;
+        }
+        if(!await rpc("prephub_engagement_sms_touch",{p_job:job.id})){
+          await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(now+60*60000).toISOString(),p_reason:"Credit Journey contact spacing"});
+          continue;
+        }
+        const outcome=await send(job,service,account,copy);
+        await finishCredit(outcome?.sent?"accepted":outcome?.state==="uncertain"?"uncertain":"blocked",outcome?.sid);
         continue;
       }
       if(job.context?.dpa_journey===true){
