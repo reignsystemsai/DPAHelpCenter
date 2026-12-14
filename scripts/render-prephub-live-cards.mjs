@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,6 +10,11 @@ import { nextPrepHubWebinar, PREPHUB_TIME_ZONE } from "../manager/prephub-webina
 
 const run = promisify(execFile);
 const bucket = "prephub-instagram-cards";
+// Replace only the two previously published program cards with outdated wording.
+const retiredProgramCards = new Map([
+  ["DPA_Card_Florida.png", "37486254dbf7d6d6c8afeae634fd974ce7688c69f0a66ae30422f921a9940182"],
+  ["DPA_Card_Georgia.png", "5bea96c52e74a36e91186acf507b6d9b919080d7ea04016aa123e01bde0bc215"],
+]);
 const portraitUrl = "https://fklchtsxahepzfzgcqdp.supabase.co/storage/v1/object/public/prephub-live-brand/doug.jpg";
 const dateFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: PREPHUB_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
@@ -285,6 +291,17 @@ function storageAdapter(project, { serviceKey, uploadKey }) {
   }
 
   return {
+    async hasRetiredProgramCard(filename) {
+      const response = await request(
+        `${storage}/object/public/${bucket}/${filename}?portraitCheck=${crypto.randomUUID()}`,
+        { headers: { "cache-control": "no-cache" } },
+      );
+      if (response.status === 404) return false;
+      if (response.status === 400 && String((await response.json().catch(() => null))?.statusCode) === "404") return false;
+      if (!response.ok) throw new Error(`Program card inventory returned HTTP ${response.status}`);
+      const digest = createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex");
+      return digest === retiredProgramCards.get(filename);
+    },
     async hasSchedule() {
       const response = await request(`${storage}/object/public/${bucket}/live_card_schedule.csv`, { method: "HEAD" });
       if ([400, 404].includes(response.status)) return false;
@@ -346,6 +363,19 @@ async function main() {
     serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
     uploadKey: process.env.CARD_UPLOAD_KEY,
   });
+  const programs = programCards();
+  const retired = await Promise.all(programs.map(card => storage.hasRetiredProgramCard(card.filename)));
+  const replacements = programs.filter((_, index) => retired[index]);
+  if (replacements.length) {
+    const render = await chromiumRenderer(binary);
+    const rendered = await Promise.all(replacements.map(async card => ({
+      filename: card.filename,
+      bytes: await renderWithRetry(render, card),
+    })));
+    await storage.publish(rendered, null);
+    console.log(JSON.stringify({ status: "program_wording_updated", uploaded: rendered.length }));
+  }
+
   const bootstrap = mode === "--bootstrap" || !await storage.hasSchedule()
     || (await storage.inventory(programCards())).size !== programCards().length;
   if (!bootstrap && !isDayAfterLive(now)) {
