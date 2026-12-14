@@ -224,6 +224,8 @@
         <button class="nav-btn" data-view="self-audit">Self-Audit</button>
         <button class="nav-btn" data-view="build-board">Build Board</button>
         <button class="nav-btn" data-view="engagement">Engagement Results</button>
+        <button class="nav-btn" data-view="autopilot">Autopilot</button>
+        <button class="nav-btn" data-view="worklists">Worklists</button>
         <button class="nav-btn" data-view="webinar">Webinar</button>
         <button class="nav-btn" data-view="partners">Partners</button><button class="nav-btn" data-view="scripts">Scripts</button>
       </nav>
@@ -311,11 +313,18 @@
             <div><h3>Credit repair plan requests</h3><small id="prepCreditPlanCount" role="status">Loading requests…</small></div>
             <button type="button" class="secondary" id="openCreditPlanRequests">View requests</button>
           </div></section>
-          <section class="panel" id="prephubAutopilot"></section>
           <section class="panel"><div class="panel-head"><div><h3>PrepHub</h3><small>Leads and preparation workflow.</small></div>
             <label for="prepLeadSource">Lead Source
               <select id="prepLeadSource"><option value="">All sources</option><option>Google</option><option>Instagram</option><option>Shared / Direct</option></select>
             </label></div><div class="credit-board" id="prepBoard"></div></section>
+        </section>
+
+        <section class="view" id="view-autopilot" aria-label="Autopilot">
+          <section class="panel" id="prephubAutopilot"></section>
+        </section>
+
+        <section class="view" id="view-worklists" aria-label="Worklists">
+          <section class="prep-dashboard" id="prepWorklists" aria-label="Call worklists"></section>
         </section>
 
         <section class="view digital-view" id="view-build-board" aria-label="Build Board">
@@ -1064,6 +1073,8 @@
       marketing:["Marketing","Ad performance, lead sources and nurture campaigns."],
       "self-audit":["Self-Audit","Business alerts, audit findings and approvals."],
       engagement:["Engagement Results","Lead engagement, outreach and application activity."],
+      autopilot:["Autopilot",""],
+      worklists:["Worklists",""],
       webinar:["Webinar Center",""],
       scripts:["Scripts","Inbound and outbound scripts, saved versions and call preparation."],
       partners:["Partner Network","Agent profiles, routing, territories and performance."],
@@ -1597,7 +1608,7 @@
       btn.classList.add("active"); document.getElementById(`view-${btn.dataset.view}`).classList.add("active");
       document.getElementById("topTitle").textContent=btn.dataset.heluxNav?heluxBoardConfigs[activeHeluxBoard].title:titles[btn.dataset.view][0]; document.getElementById("topSub").textContent=titles[btn.dataset.view][1];
       if(btn.dataset.view==="credit")renderCredit();if(btn.dataset.view==="tax")renderTax();if(btn.dataset.view==="review")renderReview();if(btn.dataset.view==="prephub")renderPrep();if(btn.dataset.view==="ai")renderHelux();updateBatchBar();
-      if(managerSession&&["prephub","credit"].includes(btn.dataset.view))loadManagerData().catch(error=>showToast(error.message));
+      if(managerSession&&["prephub","credit","worklists"].includes(btn.dataset.view))loadManagerData().catch(error=>showToast(error.message));
       window.scrollTo({top:0,behavior:"smooth"});
     }));
     document.querySelectorAll("[data-prep]").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll("[data-prep]").forEach(x=>x.classList.remove("active"));btn.classList.add("active");renderPrep(btn.dataset.prep)}));
@@ -2166,7 +2177,7 @@
 <script src="/manager/nurture-report.js?v=2" type="module"></script>
 <script src="/manager/autopilot.js?v=20261214-credit-video" type="module"></script>
 <script src="/manager/texts-inbox.js" type="module"></script>
-<script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=engagement-20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261214-ladder-live"></script><script src="/manager/doug-approvals.js?v=20261212-inbox-first"></script><script src="/manager/doug-booking.js?v=prephub-live-1"></script>
+<script src="/manager/script-library.js?v=20261020-objective-calls"></script><script src="/manager/caller-settings.js?v=20261022-owner-recording"></script><script src="/manager/preparation-queue.js?v=20261029-dashboard"></script><script src="/manager/workflow-model.js?v=engagement-20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261214-manager-nav"></script><script src="/manager/doug-approvals.js?v=20261212-inbox-first"></script><script src="/manager/doug-booking.js?v=prephub-live-1"></script>
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-1"></script>
