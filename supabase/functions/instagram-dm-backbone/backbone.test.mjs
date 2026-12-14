@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { classify, cleanEmail, links, nextLiveEvent } from "./flow.mjs";
+import { offScript } from "./overseer.mjs";
+import { askEmail, greeting, liveInvite, manual, miss, nudge, planReply, readiness, readinessReply, wrap } from "./copy.mjs";
+
+test("a hello or shared ad takes the greeting path and a first question returns to the state prompt", async () => {
+  assert.equal(classify({ stage: "hello", message: "Hello" }).route, "greet");
+  assert.equal(classify({ stage: "hello", message: "", sharedAd: true }).route, "greet");
+  assert.match(greeting("Doug Thompson").text, /^Hey Doug! Nice to meet you\.\n\nHow are you doing\? 😊$/);
+  const answer = await offScript({ stage: "hello", message: "How do I qualify?" });
+  assert.equal(answer.resume_stage, "hello");
+  assert.equal(greeting("Doug", answer.reply).replies.length, 3);
+});
+
+test("Florida and Georgia cities, out-of-area buttons and a decline produce distinct native routes", async () => {
+  assert.deepEqual(classify({ stage: "state", message: "I'm in Miami" }), { route: "state_selected", state: "FL" });
+  assert.deepEqual(classify({ stage: "state", message: "Atlanta" }), { route: "state_selected", state: "GA" });
+  assert.equal(classify({ stage: "state", message: "Somewhere else" }).route, "outside");
+  assert.equal(classify({ stage: "interest", message: "not really" }).route, "decline");
+  assert.deepEqual(await offScript({ stage: "interest", message: "yes" }), { action: "none" });
+});
+
+test("the work question resumes readiness and a difficult situation pauses instead", async () => {
+  const answer = await offScript({ stage: "readiness", message: "Do I have to complete it now? I'm at work" });
+  assert.match(answer.reply, /break/);
+  assert.equal(answer.resume_stage, "readiness");
+  assert.equal((await offScript({ stage: "readiness", message: "I'm going through something" })).action, "pause");
+});
+
+test("completion always prompts for an email and repairs the common typing errors", () => {
+  for (const message of ["done", "OK", "75%", "100"]) {
+    assert.equal(classify({ stage: "readiness", message }).route, "ask_email");
+  }
+  assert.match(askEmail.text, /send me the email/);
+  assert.equal(cleanEmail("Doug @ gmial.con"), "doug@gmail.com");
+  assert.equal(cleanEmail("Com", "doug @ gmial.co"), "doug@gmail.com");
+  assert.equal(cleanEmail("Com", "doug @ gmial."), "doug@gmail.com");
+  assert.match(miss.text, /double-check/);
+  assert.match(manual.text, /tell me your score/);
+});
+
+test("100% is the only reply that includes the application link", () => {
+  assert.equal(readinessReply({ name: "Doug Thompson", score: 100, areaKeys: [] }).link.url, links.application);
+  const response = readinessReply({ name: "Doug", score: 75, areaKeys: ["credit", "credit"] });
+  assert.deepEqual(response.replies, ["Credit"]);
+  assert.equal(response.link, undefined);
+  assert.doesNotMatch(response.text, /640|income amount|debt amount|document/);
+  assert.equal(links.readiness, "https://www.dpahelpcenter.com/ig");
+});
+
+test("Credit, timeline and wrap-up keep the lead on the right step", async () => {
+  assert.equal(classify({ stage: "area", message: "Credit" }).plan, "credit");
+  assert.equal(planReply("credit").link.url, links.prephub + "?view=credit");
+  assert.equal(classify({ stage: "timeline", message: "1 month" }).days, 30);
+  assert.deepEqual(wrap.replies, ["Talk to Doug", "No, thanks"]);
+  assert.equal(classify({ stage: "wrap", message: "No, thanks" }).route, "close");
+  assert.equal((await offScript({ stage: "wrap", message: "Talk to Doug" })).action, "handoff");
+  assert.equal(classify({ stage: "closed", message: "again" }).route, "stop");
+  assert.equal(classify({ stage: "readiness", message: "not right now" }).route, "later");
+  assert.equal(nudge.link.url, readiness.link.url);
+});
+
+test("both invites use the next Eastern event, including year and daylight rollover", () => {
+  const dec = nextLiveEvent(Date.parse("2026-12-29T23:59:59Z"));
+  assert.equal(dec.starts_at, "2026-12-30T00:00:00.000Z");
+  const jan = nextLiveEvent(Date.parse(dec.starts_at));
+  assert.equal(jan.starts_at, "2027-01-27T00:00:00.000Z");
+  assert.equal(nextLiveEvent(Date.parse("2027-03-20T12:00:00Z")).starts_at, "2027-03-30T23:00:00.000Z");
+  for (const first of [true, false]) {
+    const invite = liveInvite("GA", jan, null, first);
+    assert.match(invite.text, /Tuesday, January 26 at 7 PM ET/);
+    assert.match(invite.text, /\$12,500 in Georgia/);
+    assert.equal(invite.link.url, links.live);
+  }
+});
+
+test("the model cannot generate unscripted URLs or force a workflow step", async () => {
+  const invalid = await offScript({ stage: "timeline", message: "an unfamiliar phrase" }, async () => "https://wrong.example");
+  assert.deepEqual(invalid, { action: "handoff", reply: "I'll connect you with Doug.", resume_stage: null });
+});
+
+test("a verified live image is tappable and has the real event button, with a text fallback", async () => {
+  const { instagramCardBlock } = await import("./manychat.mjs");
+  const photo = "https://public.example/DPA_Live_FL_2026-12-29.png";
+  const event = nextLiveEvent(Date.parse("2026-12-28T12:00:00Z"));
+  const card = instagramCardBlock(liveInvite("FL", event, photo, true), true).content.messages[1].elements[0];
+  assert.equal(card.action_url, links.live);
+  assert.equal(card.image_url, photo);
+  assert.deepEqual(card.buttons, [{type: "url", caption: "Save my spot", url: links.live}]);
+  const fallback = instagramCardBlock(liveInvite("FL", event, null, true), true).content.messages;
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].buttons[0].url, links.live);
+});

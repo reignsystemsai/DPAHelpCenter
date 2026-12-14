@@ -1,0 +1,103 @@
+import { areas, firstName, links, states } from "./flow.mjs";
+
+const bubble = (...ideas) => ideas.join("\n\n");
+const link = (label, url) => ({ label, url });
+const saveSpot = link("Save my spot", links.live);
+const startHere = link("Start here", links.readiness);
+const greet = name => firstName(name) ? `Hey ${firstName(name)}!` : "Hey!";
+const stateQuestion = "Are you a first-time homebuyer in Florida or Georgia?";
+const emoji = /\p{Extended_Pictographic}(?:\uFE0F)?/gu;
+
+export const prompts = {
+  greeting_reply: { text: "How are you doing? 😊" },
+  state: { text: stateQuestion, replies: ["Florida", "Georgia", "Somewhere else"] },
+  interest: { text: "Is that something that would interest you?", replies: ["Yes", "Not really"] },
+  readiness: { text: "When you're done, come back and let me know, okay? 😁", link: startHere },
+  email: { text: "Go ahead and send me the email you used, so I can look you up and go over your readiness score with you." },
+  manual_score: { text: "Just tell me your score and the areas it showed you 😊" },
+  area: { text: "Which one would you like to start with?", replies: Object.values(areas).map(area => area.label) },
+  timeline: { text: "About how long will that take?", replies: ["2 weeks", "1 month", "3 months", "6+ months"] },
+  // The wrap-up question is sent once by ManyChat, then the stored choice stays available.
+  wrap: { replies: ["Talk to Doug", "No, thanks"] },
+};
+
+export function greeting(name, answer) {
+  return answer
+    ? { ...prompts.state, text: bubble(`${greet(name)} Nice to meet you 😊`, answer.replace(emoji, "").trim(), stateQuestion) }
+    : { text: bubble(`${greet(name)} Nice to meet you.`, prompts.greeting_reply.text) };
+}
+
+export function resumeBubble(answer) {
+  const prompt = prompts[answer.resume_stage];
+  if (answer.action !== "resume" || !prompt) return { text: answer.reply };
+  if (!prompt.text) return { ...prompt, text: answer.reply };
+  const question = answer.reply.match(emoji) ? prompt.text.replace(emoji, "").trim() : prompt.text;
+  return { ...prompt, text: bubble(answer.reply, question) };
+}
+
+export const statePrompt = {
+  ...prompts.state,
+  text: bubble("Glad to hear that!", `Real quick, ${stateQuestion[0].toLowerCase()}${stateQuestion.slice(1)}`),
+};
+export const outside = { text: bubble("Oh, I'm sorry to hear that.", "I only help people in Florida or Georgia right now.") };
+export const decline = { text: bubble("No problem!", "If anything changes, I'm right here 😊"), link: saveSpot };
+export const readiness = {
+  text: bubble("Okay, let me keep us on track!", "The first step to get started with the program is getting your readiness score.",
+    "Click this link. It'll ask you a few questions, then give you a score from 0 to 100%. It only takes about 2 minutes.",
+    prompts.readiness.text),
+  link: startHere,
+};
+export const askEmail = { text: bubble("Excellent 😁", prompts.email.text) };
+export const miss = { text: bubble("I couldn't find that one.", "Can you double-check the email?") };
+export const manual = { text: bubble("No worries!", prompts.manual_score.text) };
+export const later = [{ text: bubble("No problem!", "Tap Start here anytime."), link: startHere },
+  { text: "You're welcome to join me live if you have questions.", link: saveSpot }];
+export const nudge = { text: bubble("Just checking in 😊", "Tap Start here whenever you're ready."), link: startHere };
+export const timelineSaved = { text: bubble("Outstanding!", "I'll check back then.") };
+export const wrap = { text: "Anything else I can help with?", ...prompts.wrap };
+
+export function program(state, image) {
+  const info = states[state];
+  if (!info) return null;
+  return { ...prompts.interest, image, header: "Excellent 😊",
+    text: bubble(`${info.name} has programs where you could get up to ${info.amount}.`, prompts.interest.text) };
+}
+
+export function liveInvite(state, nextEvent, image, first) {
+  const info = states[state];
+  if (!info || !nextEvent?.date) return null;
+  const announcement = `I go live ${nextEvent.date} at 7 PM ET to talk about how to get up to ${info.amount} in ${info.name}.`;
+  return { text: first
+    ? bubble("Outstanding!", `Real quick, before I forget 😊 ${announcement}`, "You'll need this, save your spot for later 👇")
+    : bubble(announcement, "It's free, bring your questions!"),
+    image, link: saveSpot };
+}
+
+export function readinessReply({ name, score, areaKeys }) {
+  if (!Number.isInteger(score) || score < 0 || score > 100) return null;
+  const who = firstName(name);
+  const gotIt = emoji => who ? `Got it, ${who}! ${emoji}` : `Got it! ${emoji}`;
+  if (score === 100) return {
+    text: bubble(gotIt("🎉"), "PREPHUB shows you're at 100%. You're ready!", "Your next step is your application."),
+    link: link("Start my application", links.application),
+  };
+  const remaining = [...new Set(areaKeys)].filter(key => Object.hasOwn(areas, key));
+  if (!remaining.length) return null;
+  const names = remaining.map(key => areas[key].label);
+  const prose = names.map(name => name.toLowerCase());
+  const areaList = prose.length > 1 ? `${prose.slice(0, -1).join(", ")}, and ${prose.at(-1)}` : prose[0];
+  return { ...prompts.area, replies: names,
+    text: bubble(gotIt("😊"), `PREPHUB shows you're at ${score}%, with ${names.length} ${names.length === 1 ? "area" : "areas"} left to work on: ${areaList}.`,
+      `Inside PREPHUB you'll see a plan for each one. ${prompts.area.text}`) };
+}
+
+export function planReply(key) {
+  if (!Object.hasOwn(areas, key)) return null;
+  return { text: `Your ${areas[key].label.toLowerCase()} plan is ready in PREPHUB.`,
+    link: link("Open PREPHUB", `${links.prephub}?view=${areas[key].section}`) };
+}
+
+export function goodbye(name) {
+  const who = firstName(name);
+  return { text: bubble(who ? `Thank you ${who}!` : "Thank you!", "You're closer than you think 🏡") };
+}
