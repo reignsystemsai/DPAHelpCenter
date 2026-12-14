@@ -154,3 +154,21 @@ video { width: 100%; max-height: 60vh; background: var(--ink); border-radius: 8p
   .booking-card { min-height: 0; }
 }
 @media(prefers-reduced-motion:reduce) { #times, #details { animation: none !important; } }
+
+.booking-offer {
+  max-width: 28ch;
+  margin-top: 26px;
+  padding: 16px 16px 15px;
+  border-top: 3px solid var(--red);
+  border-radius: 0 0 9px 9px;
+  background: #fff;
+  color: var(--navy);
+}
+.offer-amounts { margin: 0; font-size: .875rem; line-height: 1.65; }
+.offer-amounts strong { font: 700 clamp(1.2rem,2.4vw,1.65rem)/1 Georgia,serif; white-space: nowrap; }
+.offer-up-to { color: #a82029; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.offer-separator { padding: 0 .12em; color: var(--red); }
+.offer-purpose { margin: 8px 0 0; font-size: .8rem; line-height: 1.4; }
+.offer-qualification { margin: 3px 0 0; color: #465a7e; font-size: .75rem; }
+.booking-primary:hover:not(:disabled) { background: #ac1721; border-color: #ac1721; }
+@media(max-width:710px) { .booking-offer { max-width: 100%; margin-top: 16px; } }

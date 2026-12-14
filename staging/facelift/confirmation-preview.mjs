@@ -1,4 +1,4 @@
-import { bookingConfirmation } from '/confirmation.mjs';
-const fixture = bookingConfirmation({method:'phone',time:'Tuesday, January 5, 2027 at 2:00 PM ET',link:location.origin + '/booking/#confirmed'});
-document.querySelector('iframe').srcdoc = fixture.html;
-document.querySelector('pre').textContent = fixture.text + '\nReply STOP to opt out.';
+const link = location.origin + '/booking/#confirmed';
+const body = 'DPA Help Center: Your video call with Doug is confirmed for Tuesday, January 5, 2027 at 2:00 PM ET. ' + link;
+document.querySelector('[data-email]').textContent = body;
+document.querySelector('[data-text]').textContent = body + ' Reply STOP to opt out.';

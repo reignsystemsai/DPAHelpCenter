@@ -16,9 +16,16 @@
 <body>
   <main class="booking-layout">
     <header class="booking-intro">
-      <p class="brand">DPA Help Center</p>
+      <p class="brand">DPA HELP CENTER</p>
       <h1>Meet with Doug</h1>
-      <p class="booking-intro-detail">A 30-minute appointment by phone or in the DPA Live Room.</p>
+      <p class="booking-intro-detail">A 30-minute appointment by phone or video.</p>
+      <section class="booking-offer" aria-label="Down payment assistance">
+        <p class="offer-amounts">Get <span class="offer-up-to">up to</span> <strong>$35,000</strong> in Florida
+          <span class="offer-separator">·</span>
+          <span class="offer-up-to">up to</span> <strong>$12,500</strong> in Georgia</p>
+        <p class="offer-purpose">Toward your down payment or closing costs.</p>
+        <p class="offer-qualification">For those who qualify.</p>
+      </section>
     </header>
     <section class="booking-card" aria-label="Appointment booking">
       <h2 id="booking-heading">Choose your appointment</h2>
@@ -43,7 +50,7 @@
           <fieldset>
             <legend id="details-heading">How would you like to meet?</legend>
             <div class="booking-methods">
-              <label><input type="radio" name="method" value="video" checked><span>DPA Live Room video</span></label>
+              <label><input type="radio" name="method" value="video" checked><span>Video call</span></label>
               <label><input type="radio" name="method" value="phone"><span>Phone call</span></label>
             </div>
           </fieldset>
@@ -51,7 +58,7 @@
         </section>
       </form>
       <button id="add-calendar" class="booking-primary" type="button" hidden>Add to calendar</button>
-      <section id="room" hidden aria-label="DPA Live Room">
+      <section id="room" hidden aria-label="Video call">
         <button id="join" type="button">Join video call</button>
         <button id="leave" type="button" hidden>Leave call</button>
         <div id="participants"></div>

@@ -169,7 +169,7 @@
     const start = new Date(slot);
     const end = new Date(start.getTime() + 30 * 60 * 1000);
     const calendarDate = date => date.toISOString().replace(/[-:]|\.\d{3}/g, '');
-    const location = method === 'video' ? 'DPA Live Room' : 'Phone';
+    const location = method === 'video' ? 'Video call' : 'Phone call';
     const calendar = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DPA Help Center//Booking//EN', 'BEGIN:VEVENT',
       'UID:' + calendarDate(start) + '@dpahelpcenter.com', 'DTSTAMP:' + calendarDate(new Date()),
@@ -216,7 +216,7 @@
       await liveRoom.connect(credentials.url, credentials.token, { autoSubscribe: true });
       await liveRoom.startAudio();
       await liveRoom.localParticipant.enableCameraAndMicrophone();
-      status.textContent = 'Connected to the DPA Live Room.';
+      status.textContent = 'Connected to your video call.';
       join.hidden = true;
       leave.hidden = false;
     } catch (error) {
