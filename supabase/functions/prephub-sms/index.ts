@@ -62,8 +62,6 @@ const contactCard=[
   "END:VCARD",""
 ].join("\r\n");
 const creditQaSender = "+18333028953";
-const creditQaSenderReady = () => Deno.env.get("PREPHUB_LIVE_TWILIO_FROM") === creditQaSender &&
-  Deno.env.get("PREPHUB_TWILIO_STOP_CONFIGURED") === "true";
 const envAccount = (Deno.env.get("TWILIO_ACCOUNT_SID") || "").trim();
 const token = (Deno.env.get("TWILIO_AUTH_TOKEN") || "").trim();
 const envService = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim();
@@ -408,7 +406,6 @@ Deno.serve(async req=>{
         /^SM[0-9a-f]{32}$/i.test(receipt.data.sid);
       return json({accepted,status:accepted?receipt.data.status:"unconfirmed"},accepted?200:502);
     }
-    if (action === "credit-qa-sender-check") return json({ sender_configured:creditQaSenderReady() });
     if(action==="provider-check"||action==="configure-inbound"){
       const address=providerHost+service;
       const current=await twilio(account,address);
@@ -456,17 +453,31 @@ Deno.serve(async req=>{
       if(!job)return json({error:"Test already attempted or Doug’s test lead is unavailable"},409);
       return json(await send(job,service,account));
     }
-    if(action!=="work")return json({error:"Unknown action"},404);
-    for (const job of creditQaSenderReady() ? await rpc("prephub_credit_qa_claim_texts") : []) {
-      if(job.phone!==TEST_PHONE||job.email?.toLowerCase()!=="drtglobal+prep1213@gmail.com"||!job.is_test||
-        !["n-day-0-3h-text","handoff-100-text"].includes(job.template_id))continue;
-      try{
-        const message=await creditTextCopy(db,job);
-        await send(job,service,account,message);
-      }catch{
-        await rpc("prephub_sms_complete",{p_id:job.id,p_status:"uncertain",p_sid:null,p_detail:"Credit QA text acceptance could not be confirmed"});
+    if (action === "credit-qa-sender-check" || action === "credit-qa-send") {
+      // The exact toll-free number must belong to the Twilio account. Network STOP applies to toll-free SMS.
+      const lookup = await twilio(account, `https://api.twilio.com/2010-04-01/Accounts/${account}/IncomingPhoneNumbers.json?` +
+        new URLSearchParams({PhoneNumber:creditQaSender}));
+      const sender = lookup.ok && lookup.data.incoming_phone_numbers?.some((n:any) =>
+        n.phone_number === creditQaSender && n.capabilities?.sms === true);
+      if (!sender) return json({sender_configured:false,provider_status:lookup.status},409);
+      if (action === "credit-qa-sender-check") return json({sender_configured:true});
+
+      const results = [];
+      for (const job of await rpc("prephub_credit_qa_claim_texts")) {
+        if (job.phone !== TEST_PHONE || job.email?.toLowerCase() !== "drtglobal+prep1213@gmail.com" ||
+          !job.is_test || !["n-day-0-3h-text","handoff-100-text"].includes(job.template_id)) continue;
+        try {
+          const message = await creditTextCopy(db,job);
+          const result = await send(job,service,account,message);
+          results.push({template:job.template_id,state:result.state});
+        } catch {
+          await rpc("prephub_sms_complete",{p_id:job.id,p_status:"uncertain",p_sid:null,p_detail:"Credit QA text acceptance could not be confirmed"});
+          results.push({template:job.template_id,state:"uncertain"});
+        }
       }
+      return json({results});
     }
+    if(action!=="work")return json({error:"Unknown action"},404);
     try{for(let index=0;index<5;index++){if(!await dispatchOwnerReminder(service,account))break;}}
     catch(error){console.error("Owner reminder processing failed",error instanceof Error?error.message:"unknown");}
     for(const job of await rpc("prephub_claim_requested_owner_welcome")){
