@@ -61,6 +61,9 @@ const contactCard=[
   " wpQzgkZPJ9axqUrc5RSlKAUpSgFKUoBSlKAUpSgFKUoD/9k=",
   "END:VCARD",""
 ].join("\r\n");
+const creditQaSender = "+18333028953";
+const creditQaSenderReady = () => Deno.env.get("PREPHUB_LIVE_TWILIO_FROM") === creditQaSender &&
+  Deno.env.get("PREPHUB_TWILIO_STOP_CONFIGURED") === "true";
 const envAccount = (Deno.env.get("TWILIO_ACCOUNT_SID") || "").trim();
 const token = (Deno.env.get("TWILIO_AUTH_TOKEN") || "").trim();
 const envService = Deno.env.get("TWILIO_MESSAGING_SERVICE_SID")?.trim();
@@ -192,8 +195,10 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
   }
   try {
     const endpoint=`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`;
+    const creditQa = context.credit_qa_text === true;
+    const from = creditQa ? creditQaSender : SMS_SENDER_PHONE;
     const form={
-      To:destination,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:outgoing,StatusCallback:hook+"?action=delivery",
+      To:destination,From:from,...(creditQa ? {} : {MessagingServiceSid:service}),Body:outgoing,StatusCallback:hook+"?action=delivery",
     };
     const attachCard=context.credit_qa_text!==true&&await rpc("prephub_claim_first_sms_contact_card",{p_job:job.id,p_to:destination}).catch(()=>{
       console.warn("PREPHUB contact card claim unavailable");
@@ -205,7 +210,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
       &&await rpc("prephub_sms_dispatch_destination",{p_job:job.id})===destination)
       receipt=await twilio(account,endpoint,form);
     const providerSid=receipt.ok&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid)?receipt.data.sid:null;
-    if(providerSid&&(receipt.data.to!==destination||receipt.data.from!==SMS_SENDER_PHONE)){
+    if(providerSid&&(receipt.data.to!==destination||receipt.data.from!==from)){
       state="uncertain";
       detail="Twilio returned an unexpected sender or recipient for "+providerSid;
     } else {
@@ -403,6 +408,7 @@ Deno.serve(async req=>{
         /^SM[0-9a-f]{32}$/i.test(receipt.data.sid);
       return json({accepted,status:accepted?receipt.data.status:"unconfirmed"},accepted?200:502);
     }
+    if (action === "credit-qa-sender-check") return json({ sender_configured:creditQaSenderReady() });
     if(action==="provider-check"||action==="configure-inbound"){
       const address=providerHost+service;
       const current=await twilio(account,address);
@@ -424,7 +430,7 @@ Deno.serve(async req=>{
         return json({error:"Twilio message lookup failed"},502);
       return json({sid,to:receipt.data.to,from:receipt.data.from,status:receipt.data.status,
         direction:receipt.data.direction,error_code:receipt.data.error_code??null,
-        owner_recipient:[TEST_PHONE,"+13055189384"].includes(receipt.data.to),sender_matched:receipt.data.from===SMS_SENDER_PHONE});
+        owner_recipient:[TEST_PHONE,"+13055189384"].includes(receipt.data.to),sender_matched:[SMS_SENDER_PHONE,creditQaSender].includes(receipt.data.from)});
     }
     if(action==="test-status"){
       const job=await rpc("prephub_sms_test_context");
@@ -451,7 +457,7 @@ Deno.serve(async req=>{
       return json(await send(job,service,account));
     }
     if(action!=="work")return json({error:"Unknown action"},404);
-    for(const job of await rpc("prephub_credit_qa_claim_texts")){
+    for (const job of creditQaSenderReady() ? await rpc("prephub_credit_qa_claim_texts") : []) {
       if(job.phone!==TEST_PHONE||job.email?.toLowerCase()!=="drtglobal+prep1213@gmail.com"||!job.is_test||
         !["n-day-0-3h-text","handoff-100-text"].includes(job.template_id))continue;
       try{

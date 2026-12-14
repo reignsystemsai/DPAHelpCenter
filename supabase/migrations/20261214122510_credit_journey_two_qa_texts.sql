@@ -3,10 +3,7 @@ returns integer language plpgsql security definer set search_path='' as $$
 declare
   target uuid;
   added integer;
-  eastern_now timestamp:=timezone('America/New_York',now());
-  service_day date;
-  opens timestamptz;
-  closes timestamptz;
+  deadline constant timestamptz := '2026-12-14 20:00 America/New_York';
 begin
   if exists(select 1 from private.credit_journey_release where enabled_at is not null) then
     raise exception 'Credit Journey real-lead delivery must be off';
@@ -17,13 +14,14 @@ begin
     and private.prephub_report_cohort(q.lead_id)
     and private.prephub_sms_can_send(q.lead_id,'+16892828783');
   if target is null then raise exception 'Consent-verified Reign test phone unavailable'; end if;
-  service_day:=eastern_now::date+case when eastern_now::time>=time '20:00' then 1 else 0 end;
-  opens:=(service_day+time '08:00') at time zone 'America/New_York';
-  closes:=(service_day+time '20:00') at time zone 'America/New_York';
+  -- Reign requested immediate delivery to his own explicitly consented QA phone on Dec 14.
+  if timezone('America/New_York',now())::date<>date '2026-12-14' or now()>=deadline then
+    raise exception 'The one-time owner test authorization has expired';
+  end if;
 
   insert into private.prephub_sms_queue(lead_id,phone,event_key,kind,status,due_at,expires_at,is_test,context)
   select target,'+16892828783','reign-credit-qa-dec14-'||piece.id,'manual','queued',
-    greatest(now(),opens),closes,true,
+    now(),least(now()+interval '15 minutes',deadline),true,
     jsonb_build_object('credit_qa_text',true,'owner_test',true,'template_id',piece.id)
   from (values ('n-day-0-3h-text'),('handoff-100-text')) piece(id)
   on conflict(event_key) do nothing;
@@ -42,8 +40,6 @@ returns jsonb language sql security definer set search_path='' as $$
       and j.kind='manual' and j.is_test and j.context->'credit_qa_text'='true'::jsonb
       and j.phone='+16892828783' and lower(trim(l.email))='drtglobal+prep1213@gmail.com'
       and private.prephub_report_cohort(j.lead_id) and fixture.expires_at>now()
-      and timezone('America/New_York',now())::time>=time '08:00'
-      and timezone('America/New_York',now())::time<time '20:00'
       and j.status='queued' and j.due_at<=now() and j.expires_at>now()
       and private.prephub_sms_can_send(j.lead_id,j.phone)
       and exists(select 1 from private.prephub_sms_release where activated_at<=now())
