@@ -5,7 +5,17 @@ import {executeCurrentCall} from './direct-dispatch.ts';
 const check=(r:any)=>{if(r.error)throw Error(r.error.message||'Could not load the selected lead');return r.data;};
 const uuid=(v:any)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 export const stageScriptTitles={preparation:'Engaged / Preparation — Progress Check',dpa:'DPA Ready — Handoff Follow-up'};
-export function leadCallStage(lead:any,op:any,task:any){const manual=op?.department_status?.prep_fields?.workflow_stage;if(['new','preparation','dpa'].includes(manual))return manual;return ['DPA Transfers','DPA Transfer Leads'].includes(op?.department_status?.prep_fields?.prep_group)?'dpa':lead.claimed_at||task?.preparation_plan?.steps?.some((s:any)=>s.id==='access'&&s.status==='recorded')?'preparation':'new';}
+export function leadCallStage(lead:any,op:any,task:any,engagement?:any){
+ const fields=op?.department_status?.prep_fields||{};
+ if(lead.nurture_track==='dpa'||lead.initial_readiness_score===100||lead.current_readiness_score===100||
+    fields.workflow_stage==='dpa'||['DPA Transfers','DPA Transfer Leads'].includes(fields.prep_group))return 'dpa';
+ return engagement?.engaged||lead.claimed_at||fields.workflow_stage==='preparation'||fields.prep_group==='Engaged Leads'||
+    task?.preparation_plan?.steps?.some((s:any)=>s.id==='access'&&s.status==='recorded')?'preparation':'new';
+}
+async function getLeadEngagement(client:any,id:string){
+ const evidence=check(await client.rpc('prephub_manager_engagement',{p_lead:id}));
+ return evidence?.[0];
+}
 export async function startLeadCall(client:any,member:any,body:any,deps={queue:preparationQueue,prepare:prepareAction,execute:executeCurrentCall,context:preparationContext,history:priorConversations}){
  if(member.role!=='owner')throw Error('Owner access required');
  if(!uuid(body.lead_id)||!uuid(body.request_id))throw Error('A saved lead and unique call request are required');
@@ -16,7 +26,7 @@ export async function startLeadCall(client:any,member:any,body:any,deps={queue:p
  if(!lead)throw Error('The selected lead is no longer available');
  const op=check(await client.from('lead_operations').select('*').eq('lead_id',lead.id).maybeSingle());
  if(op?.archived_at||op?.deleted_at)throw Error('This lead is archived or deleted');
- const stage=leadCallStage(lead,op,null);
+ const stage=leadCallStage(lead,op,null,await getLeadEngagement(client,lead.id));
  let scripts=client.from('daisy_call_scripts').select('*').eq('direction','outbound').is('deleted_at',null).is('archived_at',null);
  scripts=scripts.eq('script_number',stage==='new'?40:stage==='preparation'?60:61);
  const matches=check(await scripts);if(matches.length!==1)throw Error('Choose one active saved script for this workflow stage in Scripts.');
@@ -52,7 +62,7 @@ export async function startWorklistCall(client:any,member:any,body:any,deps={pre
  ].map(async q=>check(await q)));
  if(!settings||settings.workflow_paused||settings.workflow_mode!=='owner_approved')throw Error('The call worklist is paused or not enabled');
  if(!lead||op?.archived_at||op?.deleted_at)return {ok:true,skipped:true,reason:'Lead is archived or no longer available'};
- const stage=leadCallStage(lead,op,task);if(stage==='dpa'||body.worklist==='login'&&stage!=='new'||body.worklist!=='login'&&stage!=='preparation')return {ok:true,skipped:true,reason:'Lead moved out of this worklist'};
+ const stage=leadCallStage(lead,op,task,await getLeadEngagement(client,lead.id));if(stage==='dpa'||body.worklist==='login'&&stage!=='new'||body.worklist!=='login'&&stage!=='preparation')return {ok:true,skipped:true,reason:'Lead moved out of this worklist'};
  const held=pref?.call_paused?'Calls paused':task?.admin_paused||task?.status==='paused'?'Task paused':task&&task.task_owner!=='Daisy'?'Assigned to administrator':['working','submitted'].includes(task?.status)?'Call already in progress':callbacks.some((j:any)=>!['completed','canceled','skipped'].includes(j.status)&&Date.parse(j.due_at)>Date.now())?'Client has a future scheduled callback':task?.due_at&&Date.parse(task.due_at)>Date.now()?'Not due yet':null;
  if(held)return {ok:true,skipped:true,reason:held};
  if(!script)throw Error('The selected saved script is no longer available');

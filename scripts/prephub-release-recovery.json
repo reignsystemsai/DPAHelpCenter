@@ -1,8 +1,6 @@
 {
   "functions": [
-    "prephub-instagram-card-upload"
+    "manager-trash"
   ],
-  "migrations": [
-    "supabase/migrations/20261214031000_prephub_instagram_card_storage.sql"
-  ]
+  "migrations": []
 }

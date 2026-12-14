@@ -1,0 +1,94 @@
+.engagement-ladder {
+  display: grid;
+  gap: 4px;
+  min-width: 105px;
+  margin-top: 4px;
+  color: #344568;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: normal;
+}
+.engagement-ladder-track {
+  display: block;
+  height: 5px;
+  max-width: 145px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #dbe5f7;
+}
+.engagement-ladder-track > span {
+  display: block;
+  width: var(--ladder-progress);
+  height: 100%;
+  background: #081f5c;
+  border-radius: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .engagement-ladder-track > span { animation: engagement-ladder-fill 450ms ease-out; }
+}
+@keyframes engagement-ladder-fill {
+  from { width: 0; }
+  to { width: var(--ladder-progress); }
+}
+.engagement-ladder-detail {
+  color: #152348;
+  margin: 12px 0 18px;
+  padding: 16px;
+  border: 1px solid #dbe5f7;
+  border-radius: 12px;
+  background: #fff;
+}
+.engagement-ladder-detail h3,
+.engagement-ladder-counts h3 {
+  color: #081f5c;
+  font: 700 23px Georgia, serif;
+  margin: 0 0 10px;
+}
+.engagement-ladder-current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 10px 12px;
+  background: #eff5ff;
+  border-radius: 8px;
+}
+.engagement-ladder-current .engagement-ladder { margin: 0; }
+.engagement-ladder-steps {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+.engagement-ladder-steps li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-bottom: 1px solid #e3ebf8;
+}
+.engagement-ladder-steps li[aria-current="step"] {
+  color: #081f5c;
+  font-weight: 700;
+  background: #eff5ff;
+}
+.engagement-ladder-step {
+  background: #eff5ff;
+  border-radius: 100%;
+  line-height: 24px;
+  text-align: center;
+}
+.engagement-ladder-steps time { font-size: 12px; }
+.engagement-ladder-counts { padding: 18px; }
+.engagement-ladder-counts th { text-align: left; }
+.engagement-ladder-counts td:last-child { min-width: 105px; }
+.engagement-ladder-count-bar {
+  display: inline-block;
+  width: calc(var(--ladder-count) * .65);
+  height: 7px;
+  margin-left: 10px;
+  border-radius: 4px;
+  background: #081f5c;
+  vertical-align: middle;
+}
+.engagement-ladder-source { display: block; color: #40557b; }
