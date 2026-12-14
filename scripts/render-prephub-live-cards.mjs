@@ -212,10 +212,14 @@ function storageAdapter(project, { serviceKey, uploadKey }) {
 
   async function exists(filename) {
     const response = await request(
-      `${storage}/object/public/${bucket}/${filename}?format=portrait-v1&check=${crypto.randomUUID()}`,
+      `${storage}/object/public/${bucket}/${filename}?portraitCheck=${crypto.randomUUID()}`,
       { headers: { "cache-control": "no-cache" } },
     );
-    if ([400, 404].includes(response.status)) return false;
+    if (response.status === 404) return false;
+    if (response.status === 400) {
+      const details = await response.json().catch(() => null);
+      if (String(details?.statusCode) === "404") return false;
+    }
     if (!response.ok) throw new Error(`Card inventory returned HTTP ${response.status}`);
     const reader = response.body?.getReader();
     if (!reader) return false;
