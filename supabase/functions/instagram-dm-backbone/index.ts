@@ -23,14 +23,31 @@ function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-async function authorized(request: Request, nightly = false) {
+type PilotConfig = {
+  contact: string;
+  callbackDigest: string;
+  rendererOrigin: string;
+  rendererKey: string;
+  readinessFlow: string;
+  wrapFlow: string;
+  manychatKey?: string;
+};
+
+async function pilotConfig() {
+  const result = await db.rpc("instagram_dm_backbone_pilot_config");
+  return result.error ? null : result.data as PilotConfig | null;
+}
+
+async function authorized(request: Request, nightly: boolean, pilot: PilotConfig | null) {
   const secret = Deno.env.get(nightly ? "INSTAGRAM_DM_SWEEP_KEY" : "INSTAGRAM_DM_BACKBONE_KEY");
   const supplied = request.headers.get(nightly ? "X-Instagram-Sweep-Key" : "X-Instagram-Backbone-Key");
-  if (!secret || secret.length < 32 || !supplied) return false;
-  const [expected, actual] = await Promise.all([secret, supplied].map(async key =>
-    new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(key))),
-  ));
-  return expected.reduce((difference, byte, index) => difference | (byte ^ actual[index]), 0) === 0;
+  if (!supplied || supplied.length < 32 || supplied.length > 200) return false;
+  const digest = async (value: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
+  const actual = await digest(supplied);
+  const expected = !nightly && pilot && /^[a-f0-9]{64}$/.test(pilot.callbackDigest)
+    ? Uint8Array.from(pilot.callbackDigest.match(/../g)!, byte => parseInt(byte, 16))
+    : secret && secret.length >= 32 ? await digest(secret) : null;
+  return !!expected && expected.reduce((difference, byte, index) => difference | (byte ^ actual[index]), 0) === 0;
 }
 
 function redact(value: string) {
@@ -77,9 +94,9 @@ function check(result: { data: unknown; error: unknown }) {
   return result.data;
 }
 
-async function privateReadinessImage(record: { name: string; score: number; areaKeys: string[] }) {
-  const origin = Deno.env.get("PREPHUB_READINESS_RENDER_ORIGIN");
-  const secret = Deno.env.get("PREPHUB_READINESS_RENDER_KEY");
+async function privateReadinessImage(record: { name: string; score: number; areaKeys: string[] }, pilot: PilotConfig | null) {
+  const origin = pilot?.rendererOrigin ?? Deno.env.get("PREPHUB_READINESS_RENDER_ORIGIN");
+  const secret = pilot?.rendererKey ?? Deno.env.get("PREPHUB_READINESS_RENDER_KEY");
   if (!origin || !secret) return null;
   const endpoint = new URL("/readiness-card", origin);
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password) return null;
@@ -174,10 +191,11 @@ async function checkPromise(response: PromiseLike<{ data: unknown; error: unknow
 
 type InviteClaim = { token: string; contact_id: string; first_invite: boolean };
 
-function inviteDelivery() {
-  const apiKey = Deno.env.get("INSTAGRAM_DM_MANYCHAT_API_KEY");
-  const readiness = Deno.env.get("INSTAGRAM_DM_READINESS_FLOW_NS");
-  const wrap = Deno.env.get("INSTAGRAM_DM_WRAP_FLOW_NS");
+function inviteDelivery(pilot: PilotConfig | null) {
+  const apiKey = pilot?.manychatKey || Deno.env.get("INSTAGRAM_DM_MANYCHAT_API_KEY")
+    || (pilot && (Deno.env.get("MANYCHAT_API_KEY") || Deno.env.get("MANYCHAT_API_TOKEN")));
+  const readiness = pilot?.readinessFlow ?? Deno.env.get("INSTAGRAM_DM_READINESS_FLOW_NS");
+  const wrap = pilot?.wrapFlow ?? Deno.env.get("INSTAGRAM_DM_WRAP_FLOW_NS");
   const valid = (target: string | undefined) => /^content[0-9A-Za-z_]+$/.test(target ?? "");
   return apiKey && valid(readiness) && valid(wrap) ? { apiKey, readiness, wrap } : null;
 }
@@ -209,10 +227,11 @@ async function redirectInvite(request: Request, url: URL) {
     headers: { Location: links.live, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
   });
   const token = url.searchParams.get("tap") ?? "";
-  const mode = Deno.env.get("INSTAGRAM_DM_BACKBONE_MODE");
-  const pilotContact = Deno.env.get("INSTAGRAM_DM_PILOT_CONTACT");
+  const draft = await pilotConfig();
+  const mode = draft ? "pilot" : Deno.env.get("INSTAGRAM_DM_BACKBONE_MODE");
+  const pilotContact = draft?.contact ?? Deno.env.get("INSTAGRAM_DM_PILOT_CONTACT");
   const pilot = mode === "pilot";
-  const delivery = inviteDelivery();
+  const delivery = inviteDelivery(draft);
   const navigated = request.headers.get("sec-fetch-user") === "?1" || request.headers.get("sec-fetch-mode") === "navigate";
   const prefetch = /prefetch|preview/i.test([request.headers.get("purpose"), request.headers.get("sec-purpose")].join(" "));
   if (!delivery || (mode !== "pilot" && mode !== "live") || (pilot && !pilotContact) || !navigated || prefetch
@@ -233,8 +252,10 @@ Deno.serve(async (request) => {
   if (request.method === "GET" && url.pathname.endsWith("/live-tap")) return redirectInvite(request, url);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const nightly = url.pathname.endsWith("/nightly");
-  if (!await authorized(request, nightly)) return json({ error: "Unauthorized" }, 401);
-  const mode = Deno.env.get("INSTAGRAM_DM_BACKBONE_MODE");
+  const candidate = request.headers.get("X-Instagram-Backbone-Key");
+  const draft = !nightly && /^[a-f0-9]{64}$/.test(candidate ?? "") ? await pilotConfig() : null;
+  if (!await authorized(request, nightly, draft)) return json({ error: "Unauthorized" }, 401);
+  const mode = draft ? "pilot" : Deno.env.get("INSTAGRAM_DM_BACKBONE_MODE");
   if (mode !== "pilot" && mode !== "live") return json({ error: "Unavailable" }, 503);
 
   try {
@@ -247,7 +268,7 @@ Deno.serve(async (request) => {
 
     const contact = text(payload.contact_id, 32);
     const pilot = mode === "pilot";
-    if (!/^\d{1,30}$/.test(contact) || (pilot && contact !== Deno.env.get("INSTAGRAM_DM_PILOT_CONTACT"))) {
+    if (!/^\d{1,30}$/.test(contact) || (pilot && contact !== (draft?.contact ?? Deno.env.get("INSTAGRAM_DM_PILOT_CONTACT")))) {
       return json({ error: "Contact unavailable" }, 403);
     }
     const action = text(payload.action, 40);
@@ -272,7 +293,7 @@ Deno.serve(async (request) => {
       });
     }
     if (action === "first_invite_timeout") {
-      const delivery = inviteDelivery();
+      const delivery = inviteDelivery(draft);
       if (!delivery) return json({ status: "awaiting_wiring" }, 503);
       const claim = check(await db.rpc("instagram_dm_backbone_claim_invite", {
         p_token: null, p_contact: contact, p_pilot: pilot, p_reason: "timeout",
@@ -297,7 +318,7 @@ Deno.serve(async (request) => {
       });
       const event = isLive ? nextLiveEvent(now) : null;
       let tapUrl = links.live;
-      if (event && inviteDelivery()) {
+      if (event && inviteDelivery(draft)) {
         const token = check(await db.rpc("instagram_dm_backbone_issue_invite", {
           p_contact: contact, p_pilot: pilot, p_first: payload.first === true,
         }));
@@ -327,7 +348,7 @@ Deno.serve(async (request) => {
           : json({ route: payload.second_miss === true ? "manual_score" : "email_retry",
             bubble: presentBubble(fallback, priorEmoji) });
       }
-      const image = await privateReadinessImage(result);
+      const image = await privateReadinessImage(result, draft);
       if (!image) return json({ error: "Personal readiness card temporarily unavailable" }, 503);
       const bubble = { ...proposed, image };
       return payload.dynamic_block === true
