@@ -66,6 +66,9 @@
     .primary{background:var(--red);color:#fff;box-shadow:0 10px 22px rgba(210,38,48,.18)}
     .secondary{background:#fff;color:var(--navy);border:1px solid var(--line)}
     .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:17px}
+    .stats.marketing-primary-stats{grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 12px 0}
+    .marketing-google-leads .stat-value{font-size:34px}
+    @media(max-width:540px){.stats.marketing-primary-stats{grid-template-columns:1fr}}
     .stat{background:#fff;border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 8px 25px rgba(8,31,92,.045);position:relative;overflow:hidden}
     .stat:after{content:"";position:absolute;right:-22px;bottom:-32px;width:78px;height:78px;border-radius:50%;background:var(--tint,#edf3ff)}
     .stat-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.stat-label{color:var(--muted);font-size:9px;font-weight:900;letter-spacing:.8px;text-transform:uppercase}.stat-icon{width:32px;height:32px;border-radius:10px;background:var(--tint,#edf3ff);color:var(--accent,var(--blue));display:grid;place-items:center;font-weight:900}
@@ -406,15 +409,16 @@
         <section class="view" id="view-marketing">
           <section class="panel" id="marketingAttribution" aria-labelledby="marketingAttributionTitle" style="margin-bottom:16px">
             <div class="panel-head"><div><h3 id="marketingAttributionTitle">DPA Google Ads and PrepHub leads</h3><small data-report-period>Last 30 complete days</small></div></div>
-            <div class="stats" style="padding:12px">
-              <article class="stat"><div class="stat-top"><span class="stat-label">Google Ads spend</span></div><div class="stat-value" data-metric="spend">—</div></article>
+            <div class="stats marketing-primary-stats">
+              <article class="stat"><div class="stat-top"><span class="stat-label">Google Spend</span></div><div class="stat-value" data-metric="spend">—</div></article>
+              <article class="stat marketing-google-leads"><div class="stat-top"><span class="stat-label">Google Leads</span></div><div class="stat-value" data-metric="google">—</div></article>
+              <article class="stat"><div class="stat-top"><span class="stat-label">Cost per Google Lead</span></div><div class="stat-value" data-metric="cost_per_google_lead">—</div></article>
+            </div>
+            <div class="stats" style="padding:0 12px">
               <article class="stat"><div class="stat-top"><span class="stat-label">Clicks</span></div><div class="stat-value" data-metric="clicks">—</div></article>
               <article class="stat"><div class="stat-top"><span class="stat-label">Impressions</span></div><div class="stat-value" data-metric="impressions">—</div></article>
               <article class="stat"><div class="stat-top"><span class="stat-label">CTR</span></div><div class="stat-value" data-metric="ctr">—</div></article>
               <article class="stat"><div class="stat-top"><span class="stat-label">CPC</span></div><div class="stat-value" data-metric="cpc">—</div></article>
-              <article class="stat"><div class="stat-top"><span class="stat-label">Google Ads conversions</span></div><div class="stat-value" data-metric="conversions">—</div></article>
-              <article class="stat"><div class="stat-top"><span class="stat-label">Cost per Google lead</span></div><div class="stat-value" data-metric="cost_per_google_lead">—</div></article>
-              <article class="stat"><div class="stat-top"><span class="stat-label">Google leads</span></div><div class="stat-value" data-metric="google">—</div></article>
               <article class="stat"><div class="stat-top"><span class="stat-label">Instagram leads</span></div><div class="stat-value" data-metric="instagram">—</div></article>
               <article class="stat"><div class="stat-top"><span class="stat-label">Direct / Other leads</span></div><div class="stat-value" data-metric="direct">—</div></article>
             </div>
@@ -1821,7 +1825,7 @@
 <script src="/manager/daisy.js?v=20261202-practice"></script>
 <script src="/manager/daisy-practice.js?v=20261203-adaptive"></script>
 <script src="/manager/call-history.js?v=20261202-transfer-times"></script>
-<script src="/manager/marketing-attribution.js?v=1"></script>
+<script src="/manager/marketing-attribution.js?v=2"></script>
 <script src="/manager/application-review.js?v=1"></script>
 <script src="/manager/funnel-dashboard.js?v=4" type="module"></script>
 <script src="/manager/prephub-self-audit.js?v=13" type="module"></script>
