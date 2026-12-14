@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@renderinc/sdk": "1.15.0"
+    "@renderinc/sdk": "1.15.0",
+    "playwright-core": "1.58.2"
   }
 }
