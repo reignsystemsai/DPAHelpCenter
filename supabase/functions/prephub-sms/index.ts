@@ -105,11 +105,7 @@ async function queueHelixVoice(media:ReturnType<typeof helixVoiceMedia>, sid:str
     const mediaSecret=Deno.env.get("TWILIO_MEDIA_API_KEY_SECRET");
     const transcript=await transcribeHelixVoice(media,mediaSid&&mediaSecret?mediaSid:account,mediaSid&&mediaSecret?mediaSecret:token,openaiKey);
     if(!await rpc("doug_helix_voice_queue",{p_sid:sid,p_transcript:transcript}))return;
-    if(helixConversationEnabled){
-      acknowledgement="suppressed";
-      return;
-    }
-    if(await rpc("prephub_audit_owner_sms_allowed")){
+    if(!helixConversationEnabled&&await rpc("prephub_audit_owner_sms_allowed")){
       const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
         To:TEST_PHONE,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:helixConfirmation(transcript),
       });
