@@ -942,7 +942,7 @@
     function attributionSource(lead){
       const fields=lead.assessment||{},source=String(fields.utm_source||"").trim().toLowerCase();
       if(String(fields.gclid||"").trim()||source==="google")return "Google";
-      if(source==="instagram"||["Instagram (website)","Instagram (ManyChat)","Instagram · PREPHUB Live"].includes(fields.source))return "Instagram";
+      if(source==="instagram"||source==="ig"||["Instagram (website)","Instagram (ManyChat)","Instagram · PREPHUB Live"].includes(fields.source))return "Instagram";
       return "Shared / Direct";
     }
     const employmentLabel=value=>/1099|self/i.test(value||"")?"1099 / Self-employed":"W-2";
