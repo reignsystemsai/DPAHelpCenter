@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Engagement Ladder Preview | DPA Help Center</title>
+<link rel="stylesheet" href="engagement-ladder.css">
+<link rel="stylesheet" href="preview.css">
+<script defer src="engagement-ladder.js"></script>
+<script defer src="preview.js"></script>
+</head>
+<body>
+<aside class="sidebar"><div class="brand">DPA HELP CENTER<small>NETWORK MANAGER</small></div>
+<nav><a href="#rows">PrepHub</a><a href="#summary">Engagement Results</a></nav>
+<p>Staging · Sample leads</p></aside>
+<main>
+  <header><div><p class="overline">PREPHUB</p><h1>Lead engagement</h1></div>
+  <span class="pill">Sample data</span></header>
+  <nav class="tabs" aria-label="Preview views">
+    <a href="#rows">Lead rows</a><a href="#detail">Expanded lead</a><a href="#summary">Level counts</a>
+  </nav>
+  <section id="rows" class="panel"><h2>PrepHub leads</h2><table>
+    <thead><tr><th>Lead</th><th>Lead source</th><th>Readiness</th><th>Highest level</th></tr></thead>
+    <tbody></tbody></table></section>
+  <section id="detail" class="panel" hidden><h2 id="buyer-name">Lead details</h2>
+    <p id="buyer-profile" class="muted"></p><div id="buyer-level"></div><ol id="stages"></ol>
+  </section>
+  <section id="summary" class="panel" hidden><h2>Leads by highest level</h2>
+    <p id="sample-total" class="muted"></p>
+    <table><thead><tr><th>Level</th><th>Milestone</th><th>Sample leads</th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+</body>
+</html>
