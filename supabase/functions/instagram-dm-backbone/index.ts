@@ -4,7 +4,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { classify, cleanEmail, firstName, links, nextLiveEvent, states, areas, timelines } from "./flow.mjs";
 import { cardsForState } from "./cards.mjs";
-import { offScript } from "./overseer.mjs";
+import { clarify, offScript } from "./overseer.mjs";
 import { instagramCardBlock } from "./manychat.mjs";
 import { askEmail, greeting, prompts, liveInvite, manual, miss, planReply, program, readiness, readinessReply, resumeBubble, wrap } from "./copy.mjs";
 import { conversationState, nextFromSavedStep } from "./follow-up.mjs";
@@ -465,7 +465,8 @@ async function lateDynamicReply(contact: string, pilot: boolean, draft: PilotCon
   if (emailTurn) return await lookupReply(contact, pilot, draft, payload, turn, fields);
 
   const status = await lookupStatus(cleanEmail(text(fields?.lookup_email, 254) || saved.conversation?.email || ""));
-  const current = stage && stage !== "hello" ? stage : status ? status.score === 100 ? "awaiting_application" : "area" : "returning";
+  const finished = ["", "hello", "wrap", "closed", "paused"].includes(stage);
+  const current = finished ? "returning" : stage;
   const choice = classify({ ...turn, stage: current });
   const priorEmoji = lastMessageEmoji(history);
   if (choice.route === "ask_email") {
@@ -485,8 +486,12 @@ async function lateDynamicReply(contact: string, pilot: boolean, draft: PilotCon
   if (answer.action === "pause" || answer.action === "close") {
     await releaseStage(contact, pilot, { stage: answer.action === "pause" ? "paused" : "closed" });
   }
-  const reply = answer.bubble?.text || answer.reply || "I’m here if you have a question.";
-  return lateReply(instagramCardBlock({ text: reply }, priorEmoji));
+  if (finished && answer.action === "resume") {
+    const next = status?.score === 100 ? "" : status ? "You can see your next step in PREPHUB." : "";
+    return lateReply(instagramCardBlock({ text: [answer.reply, next].filter(Boolean).join("\n\n") }, priorEmoji));
+  }
+  const reply = resumeBubble(answer);
+  return lateReply(instagramCardBlock({ ...reply, text: reply.text || clarify }, priorEmoji));
 }
 
 

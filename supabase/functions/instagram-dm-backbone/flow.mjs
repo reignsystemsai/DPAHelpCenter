@@ -58,7 +58,7 @@ const otherStates = new Set([
 const yes = /^(?:yes(?: please)?|yeah|yep|absolutely|sure|i am|i'm interested|interested)[.!\s]*$/i;
 const no = /^(?:no|no thanks|no, thanks|not really|nope|not interested)[.!\s]*$/i;
 export const greetingPattern = /^(?:hi|hey|hello|hi there|good (?:morning|afternoon|evening)|yo)[!.\s👋😊]*$/i;
-const helpDoug = /\b(?:talk|speak|connect) (?:with|to) (?:doug|a human|a person)\b/i;
+const helpDoug = /\b(?:talk|speak|connect|chat) (?:with|to) (?:doug|douglas)\b|\b(?:can|could|would|have|ask) (?:doug|douglas) (?:please |to )?(?:call|text|message|reach out|contact)\b/i;
 export const timelines = { "2 weeks": 14, "1 month": 30, "3 months": 90, "6+ months": 180 };
 
 export function classify({ stage, message, previousEmail, sharedAd }) {

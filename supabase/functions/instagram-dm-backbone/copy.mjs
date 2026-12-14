@@ -48,10 +48,8 @@ export function resumeBubble(answer) {
   if (answer.bubble) return answer.bubble;
   const prompt = prompts[answer.resume_stage];
   if (answer.action !== "resume" || !prompt) return { text: answer.reply };
-  if (!prompt.text) return { ...prompt, text: answer.reply };
-  if (!answer.reply) return prompt;
   const question = answer.reply.match(emoji) ? prompt.text.replace(emoji, "").trim() : prompt.text;
-  return { ...prompt, text: answer.reply === "Hey! 😊" ? `${answer.reply} ${question}` : bubble(answer.reply, question) };
+  return { text: question ? bubble(answer.reply, question) : answer.reply };
 }
 
 export const statePrompt = {
