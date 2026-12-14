@@ -222,6 +222,16 @@ Deno.serve(async (req: Request) => {
       check(redemption.error);
       return reply({leadId:redemption.data});
     }
+    if (clean(body.leadReference,100).startsWith('qa-credit-1003-')) {
+      if (body.action !== 'load') throw new RequestError('QA applications are read-only.',403);
+      const {data: draft, error} = await db.rpc('prephub_credit_qa_application',{
+        p_reference:body.leadReference,p_user:uid,
+      });
+      check(error);
+      if (!draft) throw new RequestError('This QA application is unavailable.',404);
+      return reply({qa:true,draft,revision:0,step:1,consented:true,
+        noticeVersion,lender:'',disclosuresUrl:disclosuresUrl.href});
+    }
     const configuredKey = Deno.env.get('PREPHUB_APPLICATION_ENCRYPTION_KEY');
     const storedKey = configuredKey ? null : await db.rpc('prephub_application_encryption_key');
     check(storedKey?.error);

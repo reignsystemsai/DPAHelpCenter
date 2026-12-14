@@ -59,9 +59,15 @@ export async function renderCreditDelivery(db:any, job:any, track:any = null) {
     })());
     return choices.get(key)!;
   }
-  const booking=needsBooking?await creditRpc(db,"booking",{p_lead:job.lead_id,p_test:!!job.test_run}):"";
+  const qaLink=async(kind:string)=>{
+    const {data,error}=await db.rpc("prephub_credit_qa_link",{p_lead:job.lead_id,p_kind:kind});
+    if(error||!data)throw Error("The designated Credit Journey QA "+kind+" is unavailable");
+    return data;
+  };
+  const booking=needsBooking?(job.test_run?await qaLink("booking"):
+    await creditRpc(db,"booking",{p_lead:job.lead_id,p_test:false})):"";
   if(needsBooking&&!booking)throw Error("A submitted application and a real booking invitation are required");
-  const app=needsApp?await application(db,job.lead_id):"";
+  const app=needsApp?(job.test_run?await qaLink("application"):await application(db,job.lead_id)):"";
   const video = job.channel==="email" ? await videoFor(db,job,t.video_slot) : "";
   const values={
     first_name:job.first_name||"Homebuyer",readiness_score:job.test_run?(needsApp?100:75):job.readiness_score??75,
@@ -95,7 +101,7 @@ export async function sendCreditEmail(db:any, job:any) {
   const email=job.email.trim().toLowerCase();
   if(job.test_run&&email!=="drtglobal+prep1213@gmail.com")throw Error("Credit Journey test recipient changed");
   const publisher=await dpaEmailPublisher(db,email);
-  const tracking=await emailActivity(db,job.lead_id);
+  const tracking=job.test_run?null:await emailActivity(db,job.lead_id);
   const copy=await renderCreditDelivery(db,job,tracking);
   const message=renderCreditJourneyEmail(copy,publisher);
   const fresh=await latestCreditJob(db,job.id);
@@ -109,14 +115,14 @@ export async function sendCreditEmail(db:any, job:any) {
     method:"POST",signal:AbortSignal.timeout(10000),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"credit-journey/"+job.id},
     body:JSON.stringify({from:Deno.env.get("RESEND_FROM_EMAIL")||"DPA Help Center <ready@mail.dpahelpcenter.com>",
-      reply_to:"info@dpahelpcenter.com",to:[email],subject:message.subject,html:tracking.html(message.html),text:message.text,
+      reply_to:"info@dpahelpcenter.com",to:[email],subject:message.subject,html:tracking?tracking.html(message.html):message.html,text:message.text,
       headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl)}),
   });
   if(response.status===429)return {defer:true};
   const result=await response.json();
   if(!response.ok||!result.id)throw Error("Credit Journey email acceptance could not be confirmed ("+response.status+")");
   await creditRpc(db,"finish",{p_id:job.id,p_status:"accepted",p_receipt:result.id});
-  await tracking.bind(result.id);
+  await tracking?.bind(result.id);
   if(!job.test_run)await db.from("lead_communications").upsert({id:job.id,lead_id:job.lead_id,channel:"email",
     direction:"outbound",provider:"resend",status:"sent",template_key:"prephub_credit_"+job.template_id,
     subject:copy.subject,provider_message_id:result.id},{onConflict:"id",ignoreDuplicates:true});

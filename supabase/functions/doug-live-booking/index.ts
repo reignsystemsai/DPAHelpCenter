@@ -182,6 +182,8 @@ Deno.serve(async request => {
     if (body.action === "book" && (!Number.isFinite(Date.parse(body.slot)) || !["video", "phone"].includes(body.method))) {
       return reply({ error: "Choose a call time and method." }, 400);
     }
+    const qa = await rpc(admin, "prephub_credit_qa_booking", { p_token:body.token,p_action:body.action });
+    if (qa) return reply(qa,qa.error?403:200);
     const result = await rpc(admin, "doug_booking_guest", {
       p_token: body.token, p_action: body.action,
       p_slot: body.action === "book" ? new Date(body.slot).toISOString() : null,

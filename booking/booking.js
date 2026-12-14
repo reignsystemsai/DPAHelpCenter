@@ -53,6 +53,7 @@
   let selectedDay;
   let selectedSlot;
   let confirmedBooking;
+  let qaInvitation = false;
 
   function monthStart(day) {
     return new Date(day.slice(0, 7) + '-01T00:00:00Z');
@@ -127,6 +128,8 @@
   next.onclick = () => moveMonth(1);
 
   function render(data) {
+    qaInvitation=data.qa===true;
+    submit.hidden=qaInvitation;
     form.hidden = true;
     controls.hidden = true;
     addCalendar.hidden = true;
@@ -150,8 +153,9 @@
       if (!slotsByDay.has(key)) slotsByDay.set(key, []);
       slotsByDay.get(key).push(slot);
     }
-    heading.textContent = 'Choose your appointment';
+    heading.textContent = qaInvitation?'QA booking invitation':'Choose your appointment';
     status.textContent = slotsByDay.size ? 'All appointment times are Eastern.' : 'No times are available yet. Please check back soon.';
+    if(qaInvitation)status.textContent='QA calendar · review only. No appointment can be reserved.';
     if (!slotsByDay.size) return;
     const availableDays = [...slotsByDay.keys()];
     firstMonth = monthStart(dateKey.format(new Date()));
@@ -186,7 +190,7 @@
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!selectedSlot || submit.disabled) return;
+    if (qaInvitation || !selectedSlot || submit.disabled) return;
     submit.disabled = true;
     form.inert = true;
     try {

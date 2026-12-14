@@ -31,6 +31,7 @@
     ['bankruptcy','Have you declared bankruptcy in the past seven years?'],
   ];
   let token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, attested = false, busy = false;
+  let qa = false;
   const fields = el('fields');
   const editor = el('editor');
   const status = el('status');
@@ -264,6 +265,13 @@
     el('next').textContent = step===steps.length-1?'Submit application':'Save and continue';
     el('next').disabled = (!consent && step===0) || (!attested && step===steps.length-1);
     stepViews[step]();
+    if (qa) {
+      fields.querySelectorAll("input, select, textarea, button").forEach(control=>{control.disabled=true;});
+      el('save').hidden=true;
+      el('next').disabled=step===steps.length-1;
+      el('next').textContent='Continue';
+      status.textContent='QA 1003 · review only. This application cannot be saved or submitted.';
+    }
     el('step-title').focus();
   }
   function receipt() {
@@ -276,6 +284,7 @@
     el('opening').textContent = coBorrowerOnly ? 'Your co-borrower information has been submitted. No credit report was pulled.' : 'Your application has been submitted. Your information is ready for review. No credit report was pulled.';
   }
   async function persist(target, exit = false, submit = false, redraw = true) {
+    if (qa) { if(!exit&&!submit){step=target;render();} return; }
     if (busy || !consent) return;
     busy = true;
     status.textContent = 'Saving…';
@@ -417,13 +426,15 @@
     }
     token=session.access_token;
     const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
+    qa=result.qa===true;
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
     if (!lender) skippedSteps.add(10);
     consent=result.consented;
     jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
     step=consent && !skippedSteps.has(result.step)?result.step:0;
     if (result.submittedAt) {receipt();return;}
-    showApplicationOffer(result.leadState);
+    if(qa)el('application-offer').hidden=true;
+    else showApplicationOffer(result.leadState);
     startForm.hidden=true;resume.hidden=true;
     el('opening').hidden=true;loginStatus.hidden=true;
     el('intro').hidden=coBorrowerOnly;
