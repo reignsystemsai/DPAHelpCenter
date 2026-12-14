@@ -39,6 +39,9 @@ export function mountCreditJourney(root, client) {
       </form>
       <p class="cj-response" role="status" hidden></p>
     </div>
+    <details class="cj-assistant" data-video-library><summary>Video library</summary>
+      <p data-video-status role="status"></p><div data-video-slots></div>
+    </details>
     <details class="cj-assistant"><summary>Record a Credit Journey event</summary>
       <form class="cj-ask" data-event-form>
         <label>Lead email <input type="email" name="email" required></label>
@@ -379,6 +382,52 @@ export function mountCreditJourney(root, client) {
       submit.disabled = false;
     }
   };
+
+  const videoLibrary=find('[data-video-library]');
+  async function loadVideos() {
+    const status=find('[data-video-status]');
+    const slots=find('[data-video-slots]');
+    status.textContent='Loading video slots…';
+    try {
+      const {data,error}=await client.from('prephub_autopilot_videos').select('slot,title,object_path')
+        .like('slot','credit_journey_%').order('title');
+      if(error)throw error;
+      slots.replaceChildren();
+      for(const slot of data){
+        const form=node('form',null,'cj-ask');
+        const label=node('label',slot.title+' · '+(slot.object_path?'With-video version active':'No-video version active'));
+        const file=node('input');
+        file.type='file';
+        file.accept='video/mp4';
+        const submit=node('button','Upload MP4');
+        submit.type='submit';
+        label.append(file);
+        form.append(label,submit);
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          const video=file.files[0];
+          if(!video||video.type!=='video/mp4'){status.textContent='Choose an MP4 file.';return;}
+          submit.disabled=true;
+          const path=slot.slot+'/'+crypto.randomUUID()+'.mp4';
+          try{
+            const upload=await client.storage.from('prephub-nurture-videos').upload(path,video,{contentType:'video/mp4',upsert:false});
+            if(upload.error)throw upload.error;
+            const saved=await client.from('prephub_autopilot_videos')
+              .update({object_path:path,updated_at:new Date().toISOString()}).eq('slot',slot.slot).select('slot');
+            if(saved.error||!saved.data?.length)throw saved.error||new Error('Video library owner access required');
+            await loadVideos();
+            status.textContent='Uploaded. New messages will use the with-video version.';
+          }catch(error){
+            status.textContent=error.message||'The video could not be uploaded.';
+            submit.disabled=false;
+          }
+        };
+        slots.append(form);
+      }
+      status.textContent='';
+    }catch(error){status.textContent=error.message||'Video library unavailable.';}
+  }
+  videoLibrary.addEventListener('toggle',()=>{if(videoLibrary.open)void loadVideos();});
 
   find('[data-event-form]').onsubmit = async event => {
     event.preventDefault();
