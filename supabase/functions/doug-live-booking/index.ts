@@ -71,7 +71,8 @@ async function sendNotice(notice: Notice) {
     const enabled = await rpc(admin, "prephub_audit_owner_sms_allowed");
     return enabled ? await textNotice(ownerPhone, `DPA Help Center: Live call booked for ${time} by ${method}. ${website}/manager/#doug-booking`) : "suppressed";
   }
-  const body = `DPA Help Center: Your ${method} with Doug is confirmed for ${time}. ${link}`;
+  const leadMethod = notice.method === "video" ? "video call" : "phone call";
+  const body = `DPA Help Center: Your ${leadMethod} with Doug is confirmed for ${time}. ${link}`;
   if (await rpc(admin, "doug_booking_sms_allowed", { p_lead: notice.lead_id, p_phone: notice.phone })) {
     return await textNotice(notice.phone, body + " Reply STOP to opt out.");
   }
