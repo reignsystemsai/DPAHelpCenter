@@ -5,8 +5,8 @@ const navy='#07122B', red='#D22630', ink='#1D2640', muted='#4A5573', line='#E3E9
 const serif="'Playfair Display',Georgia,serif", sans="Inter,Arial,sans-serif";
 const table='role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"';
 const paid={
-  'paid-self':['Instant Prep Plan','$49.97','Roadmap + checklist','Start Instant Prep Plan'],
-  'paid-review':['Agent Review + Plan','$97','A person reviews it with you','Start Agent Review'],
+  'paid-self':['Instant Credit Prep Plan','$49.97','Roadmap + checklist','Start Instant Credit Prep Plan'],
+  'paid-review':['Credit Review + Plan','$97','A person reviews it with you','Start Credit Review + Plan'],
   'paid-full':['Credit Pathway','$249','Guided path to your first home','Start Credit Pathway'],
   'paid-sweep':['Credit Sweep + Tradeline','$699','Specialist review · disputes via our credit partner','Start Credit Sweep'],
 };

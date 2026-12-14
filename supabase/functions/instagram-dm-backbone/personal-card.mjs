@@ -11,22 +11,25 @@ const areaTargets = {
 
 export function personalReadinessCard({ name, score, areaKeys }, image) {
   const who = firstName(name);
-  if (!who || !Number.isInteger(score) || score < 0 || score > 100 || !Array.isArray(areaKeys)) return null;
+  const greeting = who ? `Got it, ${who}!` : "Got it!";
+  if (!Number.isInteger(score) || score < 0 || score > 100 || score % 25 !== 0 || !Array.isArray(areaKeys)) return null;
   const remaining = score === 100 ? [] : Object.keys(areas).filter(key => areaKeys.includes(key));
-  if (score !== 100 && remaining.length === 0) return null;
+  if (remaining.length !== (100 - score) / 25 || !who) image = null;
   if (score === 100) return {
     image,
-    title: `Got it, ${who}! 🎉 You're 100% ready`,
+    title: `${greeting} 🎉 You're 100% ready`,
     line: applicationLine,
     useApprovedEmoji: true,
     buttons: [{ type: "url", caption: "Start my application", url: links.application }],
   };
-  const buttons = remaining.map(key => ({ type: "node", caption: areas[key].label, target: areaTargets[key] }));
+  const buttons = remaining.length === (100 - score) / 25
+    ? remaining.map(key => ({ type: "node", caption: areas[key].label, target: areaTargets[key] }))
+    : [];
   buttons.push({ type: "url", caption: "Open PREPHUB", url: links.prephub });
   return {
     image,
-    title: `Got it, ${who}! 🎉 You're at ${score}%`,
-    line: "Which area would you like to start with?",
+    title: `${greeting} 🎉 You're at ${score}%`,
+    line: "You can see your next steps in PREPHUB.",
     buttons,
   };
 }
