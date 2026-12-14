@@ -93,6 +93,8 @@ async function twilio(account:string,address:string,form?:Record<string,string>)
   return {ok:res.ok,status:res.status,data:await res.json()};
 }
 
+const helixConversationEnabled = Deno.env.get("HELIX_OWNER_CONVERSATION_ENABLED") === "true";
+
 async function queueHelixVoice(media:ReturnType<typeof helixVoiceMedia>, sid:string, account:string, service:string) {
   if(!media)return;
   let acknowledgement="unconfirmed";
@@ -103,7 +105,7 @@ async function queueHelixVoice(media:ReturnType<typeof helixVoiceMedia>, sid:str
     const mediaSecret=Deno.env.get("TWILIO_MEDIA_API_KEY_SECRET");
     const transcript=await transcribeHelixVoice(media,mediaSid&&mediaSecret?mediaSid:account,mediaSid&&mediaSecret?mediaSecret:token,openaiKey);
     if(!await rpc("doug_helix_voice_queue",{p_sid:sid,p_transcript:transcript}))return;
-    if(await rpc("prephub_audit_owner_sms_allowed")){
+    if(!helixConversationEnabled&&await rpc("prephub_audit_owner_sms_allowed")){
       const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
         To:TEST_PHONE,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:helixConfirmation(transcript),
       });
@@ -338,7 +340,7 @@ Deno.serve(async req=>{
         if (!automatic && type==="MESSAGE" && /^SM/i.test(sid) && command && Array.from(command).length<=2000 &&
             !/^(?:YES|NO|STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT|HELP|INFO|START|UNSTOP)(?:\s|$)/i.test(command)) {
           const ticket=await rpc("doug_helix_enqueue",{p_source:"sms",p_event:sid,p_request:command});
-          const optedIn=ticket.created && await rpc("prephub_audit_owner_sms_allowed");
+          const optedIn=!helixConversationEnabled && ticket.created && await rpc("prephub_audit_owner_sms_allowed");
           return twiml(optedIn ? helixConfirmation(ticket.request) : "");
         }
       }
@@ -373,6 +375,32 @@ Deno.serve(async req=>{
         }catch{await rpc("doug_helix_voice_outcome",{p_sid:sid,p_ack:"unconfirmed"});}
       })().catch(()=>{}));
       return json({status:"recovering"},202);
+    }
+    if(action==="helix-turn-text"){
+      if(!helixConversationEnabled)return json({status:"off"});
+      const claimed=await rpc("doug_helix_claim_turn_text");
+      if(!claimed?.ticket_id||typeof claimed.answer!=="string")return json({status:"idle"});
+      let outcome="uncertain";
+      let providerSid=null;
+      try{
+        if(!await rpc("prephub_audit_owner_sms_allowed")){
+          outcome="suppressed";
+        }else{
+          const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
+            To:TEST_PHONE,From:SMS_SENDER_PHONE,MessagingServiceSid:service,Body:claimed.answer,
+          });
+          if(receipt.ok&&receipt.data.to===TEST_PHONE&&receipt.data.from===SMS_SENDER_PHONE&&
+            /^SM[0-9a-f]{32}$/i.test(receipt.data.sid)){
+            outcome="accepted";
+            providerSid=receipt.data.sid;
+          }else if(receipt.status>=400&&receipt.status<500){
+            outcome="failed";
+          }
+        }
+      }finally{
+        await rpc("doug_helix_finish_turn_text",{p_id:claimed.ticket_id,p_status:outcome,p_sid:providerSid});
+      }
+      return json({status:outcome});
     }
     if(action==="helix-outage-notice"){
       const outage=await rpc("doug_helix_claim_outage_notice");
