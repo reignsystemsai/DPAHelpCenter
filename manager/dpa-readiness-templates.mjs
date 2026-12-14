@@ -52,7 +52,7 @@ function stageCopy(stage, firstName, links, offer) {
     case "ready":
       return {
         subject: offer.amount
-          ? `${firstName}, you could get up to ${offer.amount} toward your down payment and closing costs`
+          ? `${firstName}, you could get up to ${offer.amount} toward your down payment / closing costs`
           : neutralDpaHeadline,
         body: "You’ve reached 100% PREPHUB readiness.",
         actions: [workshop, start]

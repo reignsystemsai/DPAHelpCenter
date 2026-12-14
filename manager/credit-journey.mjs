@@ -108,7 +108,7 @@ export function mountCreditJourney(root, client) {
 
   function phone(template) {
     if (template.channel === 'note') return node('p', template.label, 'cj-note');
-    const copy = text => mergeCreditCopy(text, sampleFields, template.state_variant || previewState);
+    const copy = text => mergeCreditCopy(text, sampleFields, template.state_variant || previewState, template.channel);
     const card = node('article', null, 'cj-phone');
     card.dataset.channel = template.channel;
     const top = node('div', null, 'cj-phone-top');
@@ -205,7 +205,7 @@ export function mountCreditJourney(root, client) {
       const heading = node('summary');
       const firstLine = template.subject || template.body.split('\n')[0];
       heading.append(node('small', `${template.day_label} · ${template.row_code}`),
-        node('span', mergeCreditCopy(firstLine, sampleFields, template.state_variant || previewState)));
+        node('span', mergeCreditCopy(firstLine, sampleFields, template.state_variant || previewState, template.channel)));
       entry.append(heading, phone(template));
       list.append(entry);
     }

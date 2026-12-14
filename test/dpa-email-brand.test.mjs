@@ -79,7 +79,7 @@ test('intake plan and welcome retain the deployed offer and qualification by sta
     }
     branded(welcome.html);
     const subject = state
-      ? "Alex, you could get "+headline.slice(4).toLowerCase()+" toward your down payment and closing costs"
+      ? "Alex, you could get "+headline.slice(4).toLowerCase()+" toward your down payment / closing costs"
       : "Down payment assistance starts here";
     assert.equal(welcome.subject,subject);
     assert.equal(welcome.text.split("\n\n")[0],subject);
