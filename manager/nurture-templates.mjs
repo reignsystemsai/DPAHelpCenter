@@ -32,7 +32,8 @@ export function nurtureLeadContext(lead) {
   return {
     first:lead.first_name?.trim(), state:resolveDpaOfferState(lead),
     score:lead.current_readiness_score,
-    section:SECTION_NAMES.get(lead.next_section)||"your next section"
+    section:SECTION_NAMES.get(lead.next_section)||"your PREPHUB checklist",
+    sectionKey:lead.next_section
   };
 }
 
@@ -70,6 +71,23 @@ export const templates = {
   application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you’re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
 
+const monthlyCopy = [
+  ["Your next PREPHUB step is {{section}}", "Your plan has a place to start this month.", "You’re {{score}}% ready. Open {{section}} and choose one item you can work on this week."],
+  ["Make a little time for {{section}}", "Use one short session to make progress.", "Your PREPHUB readiness is {{score}}%. Give yourself 15 minutes to open {{section}}, review what you’ve already entered, and finish one item."],
+  ["Has anything changed in your homebuying plan?", "Update your plan so your next step reflects where you are.", "Your plan shows {{score}}% readiness and {{section}} as your next section. If your situation has changed, update your answers and review the new result."],
+  ["Is something holding up {{section}}?", "Write down one question for the team.", "You’re at {{score}}% readiness. Open {{section}} and look for the item that’s holding you up. If you need help, use the support option in your plan and tell us which item it is."],
+  ["Pick one thing to finish in {{section}}", "Choose a step you can complete this week.", "Your PREPHUB plan shows {{score}}% readiness. Open {{section}}, choose an unfinished item, and set aside time to complete it this week."],
+  ["Check where you are in PREPHUB", "Review your readiness and your next open section.", "You’re at {{score}}%. Open {{section}} to check what’s finished and what’s waiting. Your plan will show the next open item when you return."],
+];
+const monthlyActions = {
+  credit:"Check which credit preparation task is still open.",
+  dti:"Review the income and monthly debt entries you’ve recorded.",
+  job:"Check which work-history details are still missing.",
+  taxes:"Check which tax record your plan is asking you to prepare.",
+  documents:"Review your checklist for the next missing document.",
+  savings:"Review the savings or upfront-cost item still open in your plan.",
+};
+
 export function templateKey(step) {
   const live = /^webinar-live-(7d|1d|1h)(?:-|$)/.exec(step);
   if (live) return "webinar-live-"+live[1];
@@ -88,7 +106,9 @@ export function httpsUrl(value) {
 }
 
 export function renderNurtureEmail(key, context, override = {}) {
-  const defaults = templates[key];
+  const cycle=Number(context.monthlyCycle);
+  const monthly=key==="monthly" && Number.isInteger(cycle) && cycle>=1;
+  const defaults = monthly ? monthlyCopy[(cycle-1)%monthlyCopy.length] : templates[key];
   if (!defaults) throw Error("Unknown nurture template");
   const fill = value => brandPrepHub(value.replace(/{{(first|score|section|webinarDate)}}/g,(_,token)=>String(context[token] ?? "")));
   const state = context.state === "FL" || context.state === "GA" ? context.state : "neutral";
@@ -96,7 +116,9 @@ export function renderNurtureEmail(key, context, override = {}) {
   const assistance = ["welcome","welcome-back","dpa-welcome","ready","manychat-welcome"].includes(key) ? dpaOfferSummary(offer) : "";
   const subject = fill(override.subject || defaults[0]);
   const preheader = fill(override.preheader || defaults[1]);
-  const body = fill(override.body || defaults[2]);
+  const detail=monthly && monthlyActions[context.sectionKey];
+  const baseBody=fill(override.body || defaults[2]);
+  const body=detail ? baseBody+" "+detail : baseBody;
   const action = (label,url) => httpsUrl(url) ? `<a href="${esc(httpsUrl(url))}">${esc(label)}</a>` : "";
   const stageLinks = [];
   if (["new","engaged"].includes(context.stage)) stageLinks.push(action("Watch the PREPHUB highlight", PREPHUB));
