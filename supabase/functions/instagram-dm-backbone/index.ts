@@ -737,6 +737,7 @@ Deno.serve(async (request) => {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) return json({ error: "Invalid request" }, 400);
 
     const action = text(payload.action, 40);
+    if (action !== "get_prephub_status") return json({ ok: true, dot_disabled: true });
     const rawContact = payload.contact_id;
     // ManyChat can render its Contact ID variable as either a JSON number or string.
     const contact = typeof rawContact === "number" && Number.isSafeInteger(rawContact)
