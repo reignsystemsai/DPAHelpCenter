@@ -157,7 +157,10 @@ export async function refreshLiveCards({ now, bootstrap = false, inventory, rend
   const pairs = [...counts.values()].filter(total => total === states.length).length;
   const liveRefresh = pairs < 3;
   const targets = (liveRefresh ? [...programs, ...cards] : programs).filter(card => !present.has(card.filename));
-  if (!targets.length) return { status: "inventory_sufficient", pairs };
+  if (!targets.length) {
+    if (bootstrap && pairs === 12) await publish([], scheduleCsv(cards));
+    return { status: "inventory_sufficient", pairs };
+  }
 
   const rendered = [];
   const failed = [];
@@ -243,6 +246,12 @@ function storageAdapter(project, { serviceKey, uploadKey }) {
   }
 
   return {
+    async hasSchedule() {
+      const response = await request(`${storage}/object/public/${bucket}/live_card_schedule.csv`, { method: "HEAD" });
+      if ([400, 404].includes(response.status)) return false;
+      if (!response.ok) throw new Error(`Schedule inventory returned HTTP ${response.status}`);
+      return true;
+    },
     async inventory(cards) {
       const results = await Promise.all(cards.map(async card => await exists(card.filename) ? card.filename : null));
       return new Set(results.filter(Boolean));
@@ -295,16 +304,18 @@ async function main() {
     throw new Error("Use --preview [output.png], --preview-programs [directory], --publish, or --bootstrap");
   }
 
-  if (mode === "--publish" && !isDayAfterLive(now)) {
+  const storage = storageAdapter(process.env.SUPABASE_URL, {
+    serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    uploadKey: process.env.CARD_UPLOAD_KEY,
+  });
+  const bootstrap = mode === "--bootstrap" || !await storage.hasSchedule();
+  if (!bootstrap && !isDayAfterLive(now)) {
     console.log(JSON.stringify({ status: "outside_refresh_day" }));
     return;
   }
   const result = await refreshLiveCards({
-    now, bootstrap: mode === "--bootstrap",
-    ...storageAdapter(process.env.SUPABASE_URL, {
-      serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-      uploadKey: process.env.CARD_UPLOAD_KEY,
-    }),
+    now, bootstrap,
+    ...storage,
     render: await chromiumRenderer(binary),
   });
   console.log(JSON.stringify(result));

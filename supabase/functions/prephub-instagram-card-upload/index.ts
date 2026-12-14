@@ -53,7 +53,7 @@ Deno.serve(async (request) => {
     let record;
     try { record = JSON.parse(new TextDecoder().decode(bytes)); } catch { return json({ error: "Invalid alert" }, 400); }
     const event = record?.event_key;
-    const first = /First failure: (DPA_Live_(?:FL|GA)_\d{4}-\d{2}-\d{2}\.png)\./.exec(record?.summary ?? "")?.[1];
+    const first = /First failure: (DPA_(?:Live_(?:FL|GA)_\d{4}-\d{2}-\d{2}|Card_(?:Florida|Georgia))\.png)\./.exec(record?.summary ?? "")?.[1];
     if (typeof event !== "string" || !/^prephub-live-card-render:\d{4}-\d{2}-\d{2}$/.test(event) || !first || !isCardName(first)) {
       return json({ error: "Invalid alert" }, 400);
     }
