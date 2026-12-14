@@ -28,6 +28,30 @@
     });
     waitForCredit.observe(document.body,{attributes:true,subtree:true,attributeFilter:['hidden','class']});
   }
+  const planKeys = ['self','review','full','sweep'];
+  const planStorageKey = 'dpa_prephub_plan_from_dm';
+  const incomingPlan = url.searchParams.get('credit_plan');
+  if (planKeys.includes(incomingPlan)) localStorage.setItem(planStorageKey,incomingPlan);
+  const plan = planKeys.includes(incomingPlan) ? incomingPlan : localStorage.getItem(planStorageKey);
+  if (planKeys.includes(plan)) {
+    const revealPlan = () => {
+      if (document.body.classList.contains('prep-locked')) return;
+      const chosen = document.querySelector('[data-plan="'+plan+'"]')?.closest('.cp-plan');
+      const options = document.querySelector('#cp-plan-options');
+      if (!chosen || !options) return;
+      if (document.querySelector('[data-panel=credit]')?.hidden) window.PrepHubView?.show('credit');
+      options.hidden = false;
+      if (!chosen.getClientRects().length) return;
+      observer.disconnect();
+      localStorage.removeItem(planStorageKey);
+      chosen.tabIndex = -1;
+      chosen.focus({preventScroll:true});
+      chosen.scrollIntoView({block:'center'});
+    };
+    const observer = new MutationObserver(revealPlan);
+    observer.observe(document.body,{attributes:true,subtree:true,attributeFilter:['hidden','class']});
+    revealPlan();
+  }
   if (!lead || !Object.hasOwn(titles, action)) return;
 
   function showAction() {

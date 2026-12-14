@@ -418,7 +418,7 @@ async function lookupReply(contact: string, pilot: boolean, draft: PilotConfig |
     const scoreReply = readinessReply(result);
     if (!scoreReply) return json({ error: "Readiness reply unavailable" }, 503);
     if (!dynamic) return verifiedQcReply(json({ route: "area", score: result.score, areas: result.areaKeys,
-      path_tags_applied: tagged, bubble: scoreReply }), result);
+      path_tags_applied: tagged, next_area: result.areaKeys.includes("credit") ? "credit" : result.areaKeys[0] ?? null, bubble: scoreReply }), result);
     const reply = instagramCardBlock(scoreReply, priorEmoji);
     console.info("instagram_email_lookup_areas");
     return verifiedQcReply(json(withDotRoute(reply, "found_area")), result);
@@ -733,7 +733,12 @@ Deno.serve(async (request) => {
         p_contact: contact, p_pilot: contact === testContact,
         p_name: name, p_handle: handle, p_plan: key,
       }));
-      if (status === "saved" || status === "already_requested") return json({ saved: true, status });
+      if (status === "saved" || status === "already_requested") {
+        const planUrl = new URL("/prephub/", "https://www.dpahelpcenter.com");
+        planUrl.searchParams.set("view", "credit");
+        planUrl.searchParams.set("credit_plan", key);
+        return json({ saved: true, status, plan_url: planUrl.href });
+      }
       return json({ saved: false, status }, 409);
     }
     if (action === "get_prephub_status") {
