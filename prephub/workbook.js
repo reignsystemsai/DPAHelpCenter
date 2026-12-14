@@ -221,7 +221,7 @@ function renderDisputeFindings(){
    const first=selected[0];state.dispute_bureau=first.bureau.split(', ')[0];state.dispute_item=first.title;state.dispute_reason=first.reason.trim();state.dispute_evidence='';state.dispute_confirm=false;state.dispute_draft='';
    ['dispute_bureau','dispute_item','dispute_reason','dispute_evidence','dispute_confirm','dispute_draft','dispute_requests'].forEach(k=>dirty.add(k));
    await save();for(const [id,key] of Object.entries(pathwayFields))q('#'+id).value=state[key]||'';q('#wb-dispute-confirm').checked=false;
-   const plan=q('[data-plan="self"]');q('#cp-plan-options').hidden=false;plan.closest('.cp-plan').scrollIntoView({behavior:'smooth',block:'center'});plan.focus();status.textContent='Your selected items and reasons are saved. Continue with the Instant Credit Prep Plan.';
+   const plan=q('[data-plan="self"]');q('#cp-plan-options').hidden=false;plan.closest('.cp-plan').scrollIntoView({behavior:'smooth',block:'center'});plan.focus();status.textContent='Your selected items and reasons are saved. Continue with the Instant Prep Plan.';
   });}catch(error){status.textContent=error.message||'Your selections could not be saved. Please try again.';}finally{prepare.disabled=false;}
  });host.append(prepare,status);
 }

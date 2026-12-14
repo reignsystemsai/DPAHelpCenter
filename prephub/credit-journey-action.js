@@ -3,8 +3,8 @@
   const action = url.searchParams.get('credit_action');
   const lead = url.searchParams.get('lead');
   const titles = {
-    'paid-self':'Request the Instant Credit Prep Plan',
-    'paid-review':'Request Credit Review + Plan',
+    'paid-self':'Request the Instant Prep Plan',
+    'paid-review':'Request Agent Review + Plan',
     'paid-full':'Request the Credit Pathway',
     'paid-sweep':'Request Credit Sweep + Tradeline Assessment',
     'outside-30':'Check back in 30 days',

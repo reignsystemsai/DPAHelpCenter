@@ -1,3 +1,4 @@
+import { shortDomain, shortSmsFits } from "../_shared/prephub-short-sms.mjs";
 import { creditRpc, creditTextCopy, latestCreditJob } from "../_shared/credit-journey-send.ts";
 import { instagramHandoff, instagramMessage } from "../_shared/prephub-instagram-handoff.ts";
 import { approvalRcsChip, approvalRcsConfig } from "../_shared/approval-rcs.mjs";
@@ -193,10 +194,15 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
   }
   try {
     const endpoint=`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`;
-    const creditQa = context.credit_qa_text === true && context.credit_qa_sender !== "a2p";
+    const shorten = context.credit_journey === true || context.credit_qa_sender === "a2p_short";
+    const creditQa = context.credit_qa_text === true && !["a2p","a2p_short"].includes(context.credit_qa_sender);
+    if (shorten && (Deno.env.get("PREPHUB_SMS_SHORT_DOMAIN") !== shortDomain || !shortSmsFits(outgoing))) {
+      await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Branded short SMS is not ready"});
+      return {sent:false,state:"canceled"};
+    }
     const from = creditQa ? creditQaSender : SMS_SENDER_PHONE;
     const form={
-      To:destination,From:from,...(creditQa ? {} : {MessagingServiceSid:service}),Body:outgoing,StatusCallback:hook+"?action=delivery",
+      To:destination,From:from,...(creditQa ? {} : {MessagingServiceSid:service}),Body:outgoing,...(shorten ? {ShortenUrls:"true"} : {}),StatusCallback:hook+"?action=delivery",
     };
     const attachCard=context.credit_qa_text!==true&&await rpc("prephub_claim_first_sms_contact_card",{p_job:job.id,p_to:destination}).catch(()=>{
       console.warn("PREPHUB contact card claim unavailable");
@@ -208,7 +214,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
       &&await rpc("prephub_sms_dispatch_destination",{p_job:job.id})===destination)
       receipt=await twilio(account,endpoint,form);
     const providerSid=receipt.ok&&/^SM[0-9a-f]{32}$/i.test(receipt.data.sid)?receipt.data.sid:null;
-    if(providerSid&&(receipt.data.to!==destination||receipt.data.from!==from)){
+    if(providerSid&&(receipt.data.to!==destination||receipt.data.from!==from||(shorten&&receipt.data.messaging_service_sid!==service))){
       state="uncertain";
       detail="Twilio returned an unexpected sender or recipient for "+providerSid;
     } else {
@@ -453,8 +459,11 @@ Deno.serve(async req=>{
       if(!job)return json({error:"Test already attempted or Doug’s test lead is unavailable"},409);
       return json(await send(job,service,account));
     }
-    if (action === "credit-qa-sender-check" || action === "credit-qa-send" || action === "credit-qa-send-a2p") {
-      const a2p = action === "credit-qa-send-a2p";
+    if (action === "credit-qa-sender-check" || action === "credit-qa-send" || action === "credit-qa-send-a2p" || action === "credit-qa-send-short") {
+      const short = action === "credit-qa-send-short";
+      if (short && Deno.env.get("PREPHUB_SMS_SHORT_DOMAIN") !== shortDomain)
+        return json({error:"Verified Twilio short domain not configured"},409);
+      const a2p = action === "credit-qa-send-a2p" || short;
       // The exact toll-free number must belong to the Twilio account. Network STOP applies to toll-free SMS.
       const lookup = a2p ? await twilio(account,providerHost+service+"/PhoneNumbers") : await twilio(account, `https://api.twilio.com/2010-04-01/Accounts/${account}/IncomingPhoneNumbers.json?` +
         new URLSearchParams({PhoneNumber:creditQaSender}));
@@ -465,9 +474,9 @@ Deno.serve(async req=>{
       if (action === "credit-qa-sender-check") return json({sender_configured:true});
 
       const results = [];
-      for (const job of await rpc(a2p ? "prephub_credit_qa_claim_a2p_texts" : "prephub_credit_qa_claim_texts")) {
+      for (const job of await rpc(short ? "prephub_credit_qa_claim_short_welcome" : a2p ? "prephub_credit_qa_claim_a2p_texts" : "prephub_credit_qa_claim_texts")) {
         if (job.phone !== TEST_PHONE || job.email?.toLowerCase() !== "drtglobal+prep1213@gmail.com" ||
-          !job.is_test || (job.context?.credit_qa_sender === "a2p") !== a2p || !["n-day-0-3h-text","handoff-100-text"].includes(job.template_id)) continue;
+          !job.is_test || (job.context?.credit_qa_sender || undefined) !== (short ? "a2p_short" : a2p ? "a2p" : undefined) || !["n-day-0-3h-text","handoff-100-text"].includes(job.template_id)) continue;
         try {
           const message = await creditTextCopy(db,job);
           const result = await send(job,service,account,message);
@@ -536,6 +545,10 @@ Deno.serve(async req=>{
         continue;
       }
       if(job.context?.credit_journey===true){
+        if (Deno.env.get("PREPHUB_SMS_SHORT_DOMAIN") !== shortDomain) {
+          await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(now+60*60000).toISOString(),p_reason:"Verified Twilio short domain not configured"});
+          continue;
+        }
         const finishCredit=(status:string,receipt?:string)=>
           creditRpc(db,"finish",{p_id:job.id,p_status:status,p_receipt:receipt||null});
         const credit=await latestCreditJob(db,job.id);
