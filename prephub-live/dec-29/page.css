@@ -78,19 +78,24 @@
 .december-hero .portrait {
   width: min(100%, 440px);
   margin-inline: auto;
+  border: 0;
   border-radius: 0;
+  box-shadow: none;
   overflow: visible;
   background: transparent;
   aspect-ratio: auto;
 }
 
 .december-hero .portrait img {
+  display: block;
+  width: 100%;
   height: auto;
-  aspect-ratio: 1 / 1;
-  object-position: 50% 24%;
-  mask-image: linear-gradient(to bottom, transparent, #000 13%, #000 79%, transparent),
-    linear-gradient(to right, transparent, #000 14%, #000 86%, transparent),
-    radial-gradient(ellipse closest-side, #000 76%, transparent 100%);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  mask-image: linear-gradient(to bottom, #000 73%, transparent 100%),
+    linear-gradient(to right, transparent, #000 3%, #000 97%, transparent);
   mask-composite: intersect;
 }
 

@@ -3,7 +3,7 @@ import '/prephub-live/event.mjs?v=1';
 const hero = document.querySelector('.hero');
 const styles = document.createElement('link');
 styles.rel = 'stylesheet';
-styles.href = '/prephub-live/dec-29/page.css?v=2';
+styles.href = '/prephub-live/dec-29/page.css?v=3';
 document.head.append(styles);
 
 hero.classList.add('december-hero');
@@ -38,7 +38,7 @@ for (const [icon, benefit] of [
 intro.before(benefits);
 
 const portrait = hero.querySelector('.portrait img');
-portrait.src = '/prephub-live/dec-29/doug.webp';
+portrait.src = '/prephub-live/dec-29/doug-cutout.webp';
 const caption = hero.querySelector('figcaption');
 caption.classList.remove('glass');
 caption.textContent = 'Host: Douglas R. Thompson';
