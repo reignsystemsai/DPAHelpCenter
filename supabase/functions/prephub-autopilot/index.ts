@@ -419,7 +419,7 @@ async function dispatch(job:any) {
     key === "dpa-welcome" ? applicationURL || await prephubEntry(db,recipient.id,"application") : login,
     {...details,unsubscribeUrl:details.unsubscribe}) : buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:nurtureLeadContext(recipient).state,
     register,address:details.address,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
-    ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,applicationURL,webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
+    ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,applicationURL,monthlyCycle:/^month-email-(\d+)$/.exec(job.step_key)?.[1],webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});
   if(check(await db.rpc("prephub_access_priority_pending",{p_lead:recipient.id}))){
     await deferCall(job,"Priority one-tap access email is pending");
