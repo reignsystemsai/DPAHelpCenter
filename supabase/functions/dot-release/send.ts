@@ -2,10 +2,10 @@ import {state,type Card,type Due,type Proposal,type Thread} from "./types.ts";
 import {alert,change,get,patchState} from "./store.ts";
 import {creditChoice,insideWindow} from "./safety.ts";
 const links: Record<Card,[string,string]> = {
-  assessment:["Start assessment","https://www.dpahelpcenter.com/"],
-  portal:["Log in to PREPHUB","https://www.dpahelpcenter.com/prephub/"],
-  application:["Start application","https://www.dpahelpcenter.com/application/"],
-  live:["Save my live spot","https://www.dpahelpcenter.com/webinar/prephub-live/?utm_source=instagram"],
+  assessment:["Start assessment","https://www.dpahelpcenter.com/?utm_source=instagram&utm_medium=dm"],
+  portal:["Log in to PREPHUB","https://www.dpahelpcenter.com/prephub/?utm_source=instagram&utm_medium=dm"],
+  application:["Start application","https://www.dpahelpcenter.com/application/?utm_source=instagram&utm_medium=dm"],
+  live:["Save my live spot","https://www.dpahelpcenter.com/webinar/prephub-live/?utm_source=instagram&utm_medium=dm"],
 };
 async function send(contact:string,p:Proposal) {
   const messages: {type:"text"; text:string; buttons?: {type:"url"; caption:string; url:string}[]}[]=
