@@ -1,0 +1,12 @@
+:root { color: #081f5c; font: 16px/1.5 system-ui, sans-serif; background: #eff5ff; }
+body { margin: 0; }
+main { max-width: 660px; margin: clamp(0px, 8vw, 80px) auto; padding: clamp(22px, 5vw, 48px); background: white; border: 1px solid #dae5f5; border-radius: 18px; }
+.brand { font-weight: 700; }
+h1 { font-family: Georgia, serif; font-size: clamp(2rem, 7vw, 3rem); margin: 0; }
+label { display: block; margin: 1rem 0; }
+select { display: block; width: 100%; }
+button, select { font: inherit; padding: .65em; border-radius: .4em; border: 1px solid #7a8eb5; }
+button { background: #081f5c; color: white; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .65; cursor: wait; }
+#participants { display: grid; gap: .75rem; margin-top: 1rem; }
+video { width: 100%; max-height: 60vh; background: #152348; }
