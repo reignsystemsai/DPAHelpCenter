@@ -6,12 +6,12 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>Meet with Doug | DPA Help Center</title>
-  <link rel="stylesheet" href="/booking/booking.css?v=20261214">
+  <link rel="stylesheet" href="/booking/booking.css?v=20261214-calendar">
   <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js"
     integrity="sha384-mgnUpkmaZcOb1YpuYfvc9oPtGiRL7gqnGGzj6BUPIv1Sd4MuYXyl0CJ0hYjGUg0z" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"
     integrity="sha384-l8ah+VgaWtk1mvOe9VC+OirC6qHFF4yH7l7mKRidV9MSti3E9F463bMp6ZVN4kuC" crossorigin="anonymous"></script>
-  <script defer src="/booking/booking.js?v=20261214"></script>
+  <script defer src="/booking/booking.js?v=20261214-calendar"></script>
 </head>
 <body>
   <main class="booking-layout">
@@ -24,15 +24,33 @@
       <h2 id="booking-heading">Choose your appointment</h2>
       <p id="status" role="status">Loading your booking…</p>
       <form id="schedule" hidden>
-        <label for="booking-slot">Date and time <span>Eastern</span></label>
-        <select id="booking-slot" name="slot" required></select>
-        <label for="booking-method">How would you like to meet?</label>
-        <select id="booking-method" name="method" required>
-          <option value="video">FaceTime-style video · DPA Live Room</option>
-          <option value="phone">Phone call</option>
-        </select>
-        <button type="submit">Confirm booking</button>
+        <section id="date-picker" aria-label="Appointment date">
+          <div class="month-header">
+            <button class="calendar-nav" id="previous-month" type="button" aria-label="Previous month">‹</button>
+            <h3 id="booking-month" aria-live="polite"></h3>
+            <button class="calendar-nav" id="next-month" type="button" aria-label="Next month">›</button>
+          </div>
+          <div class="calendar-grid calendar-weekdays" aria-hidden="true">
+            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          </div>
+          <div class="calendar-grid" id="booking-days" aria-label="Available dates"></div>
+        </section>
+        <section id="times" aria-labelledby="slot-heading" hidden>
+          <h3 id="slot-heading"></h3>
+          <div class="slot-buttons" id="booking-times"></div>
+        </section>
+        <section id="details" aria-labelledby="details-heading" hidden>
+          <fieldset>
+            <legend id="details-heading">How would you like to meet?</legend>
+            <div class="booking-methods">
+              <label><input type="radio" name="method" value="video" checked><span>DPA Live Room video</span></label>
+              <label><input type="radio" name="method" value="phone"><span>Phone call</span></label>
+            </div>
+          </fieldset>
+          <button class="booking-primary" type="submit">Confirm booking</button>
+        </section>
       </form>
+      <button id="add-calendar" class="booking-primary" type="button" hidden>Add to calendar</button>
       <section id="room" hidden aria-label="DPA Live Room">
         <button id="join" type="button">Join video call</button>
         <button id="leave" type="button" hidden>Leave call</button>

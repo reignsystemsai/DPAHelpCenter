@@ -1,4 +1,5 @@
-const previewSlots = ['2026-12-16T19:00:00Z','2026-12-16T19:30:00Z','2026-12-16T20:00:00Z','2026-12-16T20:30:00Z'];
+const previewSlots = ['2026-12-16','2026-12-17','2026-12-18','2026-12-21','2026-12-22','2027-01-04','2027-01-05']
+  .flatMap(day => ['19:00','19:30','20:00','20:30'].map(time => day + 'T' + time + ':00Z'));
 window.fetch = async (_request, init) => {
   const body = JSON.parse(init.body);
   if (body.action === 'book') {
