@@ -2,6 +2,7 @@ import { instagramHandoff, instagramMessage, instagramEmail } from "./prephub-in
 import { approvedSmsFormat } from "../../../manager/prephub-sms-plan.mjs";
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {DPA_READINESS_REEL_URL,renderDpaReadinessEmail,renderCompactDpaReadinessSms,dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
+import {creditContent,creditEmail,creditHandoff,creditTemplate} from "./prephub-credit-delivery.mjs";
 import {prephubEntry} from "./prephub-entry.ts";
 
 export const stages:Record<string,string>={
@@ -24,7 +25,7 @@ async function workshop(db:any,lead:string,webinar:string){
  return "https://www.dpahelpcenter.com/prephub/video.html#"+row.id;
 }
 
-async function application(db:any,lead:string){
+export async function application(db:any,lead:string){
  const url=new URL(await prephubEntry(db,lead,"application"));
  const ref=verified(await db.rpc("prephub_issue_application_ref",{p_lead:lead}));
  if(ref)url.searchParams.set("ref",String(ref));
@@ -48,6 +49,17 @@ async function compact(db:any,lead:string,links:{action:string,url:string}[]){
 }
 
 export async function makeJourneyEmail(db:any,job:any,settings:{business:string,address:string,unsubscribeUrl:string,state?:string},tracking:any){
+ if(job.step==="ready"){
+   const handoff=await creditHandoff(db,job.lead_id);
+   if(handoff){
+     if(!handoff.pending)throw Error("Credit application already started");
+     const template=await creditTemplate(db,handoff.ready_email,"email");
+     const url=await application(db,job.lead_id);
+     const destination=tracking?tracking.link(url):url;
+     return {...creditEmail(template,{...handoff,application_url:destination},settings,destination),
+       creditTemplateId:template.id};
+   }
+ }
  const links=await actions(db,job);
  const get=(key:string)=>links.find(link=>link.action===key)?.url;
  const app=get("application");
@@ -65,6 +77,19 @@ export async function makeJourneyEmail(db:any,job:any,settings:{business:string,
 
 export async function makeJourneySms(db:any,job:any){
  const stage=stages[job.step];
+ if(stage==="ready"){
+   const handoff=await creditHandoff(db,job.lead_id);
+   if(handoff){
+     if(!handoff.pending)throw Error("Credit application already started");
+     const template=await creditTemplate(db,"handoff-100-text","text");
+     const link=await compact(db,job.lead_id,[{action:"application",url:await application(db,job.lead_id)}]);
+     const copy=creditContent(template,{...handoff,application_url:link});
+     if(!copy.actions.some(action=>action.url===link))throw Error("Credit application text is missing its secure link");
+     const body=approvedSmsFormat(copy.body+" "+link);
+     if(dpaReadinessSmsSegments(body).segments>2)throw Error("Credit application SMS is over two segments");
+     return body;
+   }
+ }
  const links=await actions(db,job);
  const link=links.length?await compact(db,job.lead_id,links):"";
  let state:string|null=null;
