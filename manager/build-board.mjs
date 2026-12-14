@@ -1,3 +1,5 @@
+import { makeSection, tiles } from "./digital-dashboard.mjs";
+
 const repo = "reignsystemsai/DPAHelpCenter";
 const github = "https://github.com/" + repo;
 const api = "https://api.github.com/repos/" + repo + "/";
@@ -7,6 +9,7 @@ const clock = new Intl.DateTimeFormat("en-US", { timeZone: eastern, month: "shor
 const easternDate = new Intl.DateTimeFormat("en-CA", { timeZone: eastern, year: "numeric", month: "2-digit", day: "2-digit" });
 const easternOffset = new Intl.DateTimeFormat("en-US", { timeZone: eastern, timeZoneName: "longOffset" });
 const minute = 60_000;
+const week = 7 * 24 * 60 * minute;
 const statusOrder = ["Blocked", "Building", "Awaiting deploy", "To do", "Live", "Verified"];
 
 function isoDay(date) {
@@ -149,12 +152,22 @@ function start() {
   let loadedAt = 0;
   let loading = false;
 
+  let completedIssues;
+
   function show() {
     const now = Date.now();
-    lanes.replaceChildren();
+    const all = [...new Map(groups.flatMap(group => group.cards).map(card => [card.number, card])).values()];
+    tiles(view, {
+      building: all.filter(card => card.state === "Building").length,
+      stalled: all.filter(card => cardTiming(card, now).stalled).length,
+      awaiting: all.filter(card => card.state === "Awaiting deploy").length,
+      done: completedIssues ?? "—",
+    });
+
+    const stale = make("ul", "", "build-cards");
+    const sections = [];
     for (const group of groups.filter(group => !workerFilter.value || group.name === workerFilter.value)) {
-      const lane = make("section", "", "build-lane");
-      const heading = make("h3", group.name);
+      const { section, body } = makeSection("board-worker-" + group.name, group.name);
       const list = make("ul", "", "build-cards");
       const cards = group.cards.map(card => ({ card, timing: cardTiming(card, now) })).filter(({ card, timing }) => {
         const flags = {
@@ -186,12 +199,18 @@ function start() {
         }
         row.append(eta);
         if (timing.stalled) row.append(make("div", timing.idle + " min without issue or PR activity", "build-detail"));
-        list.append(row);
+        const isStale = (timing.overdue && now - card.eta >= week) || (timing.stalled && now - card.lastActivity >= week);
+        if (isStale) {
+          labels.append(make("span", group.name, "build-state"));
+          stale.append(row);
+        } else list.append(row);
       }
-      const empty = attentionFilter.value ? "No matching cards" : "No open cards";
-      lane.append(heading, cards.length ? list : make("p", empty, "build-detail"));
-      lanes.append(lane);
+      body.append(list.children.length ? list : make("p", "Nothing yet", "digital-empty"));
+      sections.push(section);
     }
+    const { section, body } = makeSection("board-stale", "Stale");
+    body.append(stale.children.length ? stale : make("p", "Nothing yet", "digital-empty"));
+    lanes.replaceChildren(...sections, section);
   }
 
   for (const name of workers) {
@@ -203,20 +222,28 @@ function start() {
   attentionFilter.addEventListener("change", show);
 
   async function refresh() {
-    if (loading) return;
+    if (loading || !managerSession) return;
     loading = true;
     refreshButton.disabled = true;
     status.textContent = "Loading Build Board…";
     const signal = AbortSignal.timeout(9000);
-    const since = new Date(Date.now() - 7 * 24 * 60 * minute).toISOString();
+    const since = new Date(Date.now() - week).toISOString();
+    const today = new Date(isoDay(new Date()) + "T00:00:00Z");
+    today.setUTCDate(today.getUTCDate() - (today.getUTCDay() + 6) % 7);
+    const monday = today.toISOString().slice(0, 10);
     try {
-      const [issues, pulls, comments, releases, report] = await Promise.allSettled([
+      const [issues, pulls, comments, releases, report, closed] = await Promise.allSettled([
         list("issues?state=open&per_page=100", signal),
         list("pulls?state=all&sort=updated&direction=desc&per_page=100", signal),
         list("issues/comments?since=" + encodeURIComponent(since) + "&per_page=100", signal),
         list("actions/workflows/supabase-production.yml/runs?branch=release%2Fnetwork-manager-live&event=push&status=success&per_page=100", signal, "workflow_runs"),
         supabaseClient.from("prephub_half_hour_reports").select("metrics->workers").order("slot_at",{ascending:false}).limit(1).maybeSingle(),
+        list("issues?state=closed&since=" + encodeURIComponent(new Date(today.getTime() - 24 * 60 * minute).toISOString()) + "&per_page=100", signal),
       ]);
+      if (closed.status === "fulfilled") completedIssues = closed.value.filter(issue =>
+        !issue.pull_request && issue.state_reason !== "not_planned" && issue.closed_at &&
+        isoDay(new Date(issue.closed_at)) >= monday && issue.labels?.some(label =>
+          workers.some(worker => label.name.toLowerCase() === "worker: " + worker.toLowerCase()))).length;
       const snapshot = report.value?.data?.workers;
       if (issues.status === "fulfilled") {
         groups = buildBoard(issues.value, pulls.value || [], comments.value || [], snapshot, releases.value || []);
@@ -225,6 +252,7 @@ function start() {
         else if (releases.status === "rejected") notes.push("Release evidence unavailable");
         if (comments.status === "rejected") notes.push("Recent comment ETAs unavailable");
         if (pulls.status === "rejected") notes.push("Current pull requests unavailable");
+        if (closed.status === "rejected") notes.push("Completed issues could not refresh");
         status.textContent = notes.join(" · ");
       } else if (snapshot?.rows) {
         groups = savedBoard(snapshot);
@@ -246,9 +274,16 @@ function start() {
   document.querySelector('[data-view="build-board"]').addEventListener("click", () => {
     if (Date.now() - loadedAt > minute) void refresh();
   });
-  if (view.classList.contains("active")) void refresh();
+  window.addEventListener("prephub-manager-authenticated", () => {
+    if (view.classList.contains("active")) void refresh();
+  });
+  if (managerSession && view.classList.contains("active")) void refresh();
   setInterval(() => {
-    if (groups.length && view.classList.contains("active") && !lanes.contains(document.activeElement)) show();
+    if (!managerSession || document.hidden || !view.classList.contains("active") || lanes.contains(document.activeElement)) return;
+    // GitHub's unauthenticated API has a shared hourly limit. The local timing
+    // labels still update every 30 seconds between remote board refreshes.
+    if (Date.now() - loadedAt >= 10 * minute) void refresh();
+    else if (groups.length) show();
   }, 30_000);
 }
 
