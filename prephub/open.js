@@ -6,6 +6,7 @@ const params=new URLSearchParams(location.search);
 const trackingRef=params.get("ref");
 const emailTouch=params.get("touch");
 const view=params.get("view");
+const creditAction=params.get("credit_action");
 const key="sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk";
 
 async function openEntry(){
@@ -22,6 +23,8 @@ async function openEntry(){
  if(destination==="application"&&trackingRef)next.searchParams.set("ref",trackingRef);
  if(destination!=="application"&&["overview","credit","income","employment","taxes","documents","savings"].includes(view))
   next.searchParams.set("view",view);
+ if(destination==="prephub" && view==="credit" && /^[a-z0-9-]{1,30}$/.test(creditAction||""))
+  next.searchParams.set("credit_action",creditAction);
  location.replace(next.href);
 }
 

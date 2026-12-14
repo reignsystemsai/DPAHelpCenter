@@ -1,3 +1,4 @@
+import { creditCallCopy, creditRpc, latestCreditJob } from "../_shared/credit-journey-send.ts";
 import { instagramEmail, instagramHandoff } from "../_shared/prephub-instagram-handoff.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {postWithContactCardFallback,withFirstContactCard} from "../_shared/prephub-sms-contact-card.ts";
@@ -274,7 +275,9 @@ async function dispatchCall(job:any,lead:any,state:any) {
   }
   const ready=await callReadiness();
   if(!ready.ready){await deferCall(job,ready.reason);return;}
-  const saved=check(await db.from("daisy_call_scripts").select("id,version,script_number,content").eq("script_number",job.script_number)
+  const creditJob=job.step_key.startsWith("credit-journey:")?await latestCreditJob(db,job.id):undefined;
+  if(creditJob===null){await finish(job,"canceled","Credit Journey stage or permission changed");return;}
+  const saved=creditJob?await creditCallCopy(db,creditJob):check(await db.from("daisy_call_scripts").select("id,version,script_number,content").eq("script_number",job.script_number)
     .eq("direction","outbound").is("archived_at",null).is("deleted_at",null).single());
   if(!saved?.content?.objective||!saved.content.opening||!Array.isArray(saved.content.key_points)||!saved.content.key_points.length){
     await finish(job,"needs_review","Approved call script is incomplete");return;
@@ -285,7 +288,7 @@ async function dispatchCall(job:any,lead:any,state:any) {
   const callerSettings=instagramWelcome
     ? {...ready.settings,settings:{...ready.settings.settings,script_delivery:"verbatim"}}
     : ready.settings;
-  const configPayload={script_id:saved.id,script_version:saved.version,call_mode:"prephub_followup",caller_settings:callerSettings};
+  const configPayload={...(creditJob?{credit_template_id:saved.id}:{script_id:saved.id}),script_version:saved.version,call_mode:"prephub_followup",caller_settings:callerSettings};
   // Recheck the holiday and local window immediately before reserving the provider action.
   if(callGuard(recipient,attempts.map(a=>a.executed_at),Date.now(),job.alternate)){await deferCall(job,"Calling window or cadence changed");return;}
   if(!check(await db.rpc("prephub_engagement_reserve_touch",{p_lead:lead.id,p_channel:"call",p_action:job.id}))){
@@ -302,7 +305,7 @@ async function dispatchCall(job:any,lead:any,state:any) {
 
   const final=await config();
   if(final.paused||!final.calls_released||final.pilot_lead_id&&final.pilot_lead_id!==lead.id||
-    !await permitted()) {
+    !await permitted()||creditJob&&!await latestCreditJob(db,job.id)) {
     check(await db.from("daisy_crm_actions").update({status:"cancelled",result:{call_status:"canceled",summary:"Paused or permission revoked before dialing"}}).eq("id",job.id).eq("status","executing"));
     await finish(job,"canceled","Paused or permission revoked before dialing");return;
   }
@@ -313,7 +316,7 @@ async function dispatchCall(job:any,lead:any,state:any) {
         owner_authorized:true,permission_verified:true,authorization_source:"approved_prephub_autopilot",requested_by:reservation.owner,
         call_mode:"prephub_followup",caller_settings:callerSettings,callback_url:CALL_RESULT,
         preparation_context:{intake:{state:recipient.state,zip:lead.zip},self_audit:{reason:job.call_note||null,section:recipient.section},timezone:zones.length===1?zones[0]:"America/New_York"},
-        script_sources:[{id:saved.id,version:saved.version,script_number:saved.script_number}],script
+        script_sources:creditJob?[]:[{id:saved.id,version:saved.version,script_number:saved.script_number}],script
       })
     });
     const result=await response.json();
@@ -321,10 +324,12 @@ async function dispatchCall(job:any,lead:any,state:any) {
     check(await db.from("daisy_crm_actions").update({status:"submitted",provider_id:result.call_sid,
       result:{call_status:result.status||"queued",summary:"Awaiting Daisy call result"},updated_at:iso()}).eq("id",job.id).eq("status","executing"));
     await finish(job,"submitted",null,result.call_sid);
+    if(creditJob)await creditRpc(db,"finish",{p_id:job.id,p_status:"accepted",p_receipt:result.call_sid});
   }catch{
     check(await db.from("daisy_crm_actions").update({status:"needs_review",
       result:{call_status:"unconfirmed",summary:"Check Daisy provider before any retry"},updated_at:iso()}).eq("id",job.id).eq("status","executing"));
     await finish(job,"needs_review","Provider acceptance unconfirmed; do not redial");
+    if(creditJob)await creditRpc(db,"finish",{p_id:job.id,p_status:"uncertain"});
   }
 }
 
