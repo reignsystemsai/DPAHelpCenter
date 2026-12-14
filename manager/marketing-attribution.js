@@ -6,7 +6,7 @@ const refresh = panel.querySelector("#refreshGoogleData");
 const status = panel.querySelector("[role='status']");
 const lastUpdated = panel.querySelector("[data-google-updated]");
 const split = panel.querySelector("[data-source-split]");
-const sources = { google: "Google", instagram: "Instagram", direct: "Direct/Other" };
+const sources = { google: "Google", instagram: "Instagram", direct: "Shared / Direct" };
 const count = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 });
 
