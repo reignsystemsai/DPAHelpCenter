@@ -417,11 +417,11 @@ async function lookupReply(contact: string, pilot: boolean, draft: PilotConfig |
   if (result.score < 100) {
     const scoreReply = readinessReply(result);
     if (!scoreReply) return json({ error: "Readiness reply unavailable" }, 503);
-    if (!dynamic) return json({ route: "area", score: result.score, areas: result.areaKeys,
-      path_tags_applied: tagged, bubble: scoreReply });
+    if (!dynamic) return verifiedQcReply(json({ route: "area", score: result.score, areas: result.areaKeys,
+      path_tags_applied: tagged, bubble: scoreReply }), result);
     const reply = instagramCardBlock(scoreReply, priorEmoji);
     console.info("instagram_email_lookup_areas");
-    return json(withDotRoute(reply, "found_area"));
+    return verifiedQcReply(json(withDotRoute(reply, "found_area")), result);
   }
 
   const image = dynamic
@@ -432,10 +432,10 @@ async function lookupReply(contact: string, pilot: boolean, draft: PilotConfig |
   if (dynamic) {
     console.info("instagram_email_lookup_application");
     if (!image) console.warn("instagram_readiness_portrait_unavailable");
-    return json(withDotRoute(instagramCardBlock(bubble, priorEmoji), "found_100"));
+    return verifiedQcReply(json(withDotRoute(instagramCardBlock(bubble, priorEmoji), "found_100")), result);
   }
-  return json({ route: "application", score: result.score,
-    areas: result.areaKeys, path_tags_applied: tagged, bubble: presentBubble(bubble, priorEmoji) });
+  return verifiedQcReply(json({ route: "application", score: result.score,
+    areas: result.areaKeys, path_tags_applied: tagged, bubble: presentBubble(bubble, priorEmoji) }), result);
 }
 
 async function lateDynamicReply(contact: string, pilot: boolean, draft: PilotConfig | null, payload: Record<string, unknown>, input: Input) {
@@ -489,6 +489,98 @@ async function lateDynamicReply(contact: string, pilot: boolean, draft: PilotCon
   return lateReply(instagramCardBlock({ text: reply }, priorEmoji));
 }
 
+
+const verifiedQcReplies = new WeakMap<Response, Pick<ReadinessStatus, "score" | "areaKeys">>();
+
+function qcMetadata(payload: Record<string, unknown>, pilot: boolean) {
+  const handle = text(payload.ig_handle, 31).replace(/^@/, "");
+  return {
+    first_name: firstName(text(payload.first_name, 100)),
+    ig_handle: /^[a-z0-9._]{1,30}$/i.test(handle) ? handle : null,
+    pilot,
+  };
+}
+
+async function qcEventId(prefix: string, contact: string, pilot: boolean, event: string, supplied: string) {
+  if (!supplied) return crypto.randomUUID();
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256",
+    encoder.encode(JSON.stringify([prefix, contact, pilot, event, supplied]))));
+  return prefix + ":" + Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function recordQcEvent(event: Record<string, unknown>, timeout: number) {
+  const result = await db.rpc("dot_qc_record_event", { p_event: event })
+    .abortSignal(AbortSignal.timeout(timeout));
+  if (result.error) throw new Error("QC event storage failed");
+  return result.data;
+}
+
+async function captureQcEvent(contact: string, pilot: boolean, payload: Record<string, unknown>) {
+  const event = text(payload.event, 24);
+  const message = text(payload.message, 2500);
+  const step = event === "step1_sent" ? "step1" : text(payload.step, 80);
+  if (!["inbound", "step1_sent", "step_sent"].includes(event) ||
+    (event === "step_sent" && !step)) {
+    return json({ error: "Invalid QC event" }, 400);
+  }
+  const supplied = text(payload.event_id, 150);
+  if (supplied && !eventId.test(supplied)) return json({ error: "Invalid QC event ID" }, 400);
+  const entry = await recordQcEvent({
+    event_id: await qcEventId("manychat", contact, pilot, event, supplied),
+    contact_id: contact,
+    event_kind: event === "inbound" ? "inbound" : "step",
+    occurred_at: new Date().toISOString(),
+    step: step || null,
+    body: privateText(message),
+    meta: { ...qcMetadata(payload, pilot), actor: event === "inbound" ? "lead" : "manychat", source_event: event },
+  }, 2500);
+  return entry === false ? json({ error: "QC event rejected" }, 400) : json({ ok: true });
+}
+
+async function observeDotReply(response: Response, contact: string, pilot: boolean, payload: Record<string, unknown>) {
+  if (!response.ok) return response;
+  try {
+    const data = await response.clone().json();
+    const messages = data.version === "v2" && Array.isArray(data.content?.messages)
+      ? data.content.messages
+      : data.bubble?.text || data.bubble?.title ? [{
+        type: "text", text: data.bubble.text || [data.bubble.title, data.bubble.line].filter(Boolean).join("\n\n"),
+        buttons: data.bubble.buttons ?? (data.bubble.link ? [data.bubble.link] : []),
+      }] : [];
+    const sentText = messages.filter((message: Record<string, unknown>) => message?.type === "text" && typeof message.text === "string")
+      .map((message: { text: string }) => message.text).join("\n\n");
+    if (!sentText) return response;
+    const route = data.content?.actions?.find((action: { field_name?: string }) => action.field_name === "Dot Route")?.value ?? data.route;
+    const verified = verifiedQcReplies.get(response);
+    const supplied = text(payload.event_id, 150);
+    await recordQcEvent({
+      event_id: await qcEventId("dot", contact, pilot, text(payload.action, 40), eventId.test(supplied) ? supplied : ""),
+      contact_id: contact,
+      event_kind: "outbound",
+      occurred_at: new Date().toISOString(),
+      step: text(payload.stage, 80) || null,
+      body: privateText(sentText),
+      meta: {
+        ...qcMetadata(payload, pilot), actor: "dot", source_event: text(payload.action, 40),
+        route, verified_score: verified?.score, verified_areas: verified?.areaKeys,
+        text_messages: messages.filter((message: { type?: string }) => message?.type === "text").length,
+        buttons: messages.reduce((count: number, message: { buttons?: unknown[] }) =>
+          count + (Array.isArray(message?.buttons) ? message.buttons.length : 0), 0),
+        quick_replies: Array.isArray(data.content?.quick_replies) ? data.content.quick_replies.length : 0,
+        card: messages.some((message: { type?: string }) => ["cards", "card"].includes(message?.type ?? "")),
+      },
+    }, 900);
+  } catch {
+    console.warn("instagram_dot_qc_reply_observation_failed");
+  }
+  return response;
+}
+
+function verifiedQcReply(response: Response, value: ReadinessStatus) {
+  verifiedQcReplies.set(response, { score: value.score, areaKeys: value.areaKeys });
+  return response;
+}
+
 Deno.serve(async (request) => {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname.endsWith("/live-tap")) return redirectInvite(request, url);
@@ -531,6 +623,7 @@ Deno.serve(async (request) => {
       return json({ error: "Contact unavailable" }, 403);
     }
     const action = text(payload.action, 40);
+    if (action === "qc_event") return await captureQcEvent(contact, pilot, payload);
     const state = text(payload.state, 4);
     const input: Input = {
       stage: text(payload.stage, 24), message: text(payload.message, 2500),
@@ -542,7 +635,8 @@ Deno.serve(async (request) => {
 
     const priorEmoji = lastMessageEmoji(input.history);
     if (action === "late_reply") {
-      return await lateDynamicReply(contact, pilot, draft, { ...payload, dynamic_block: true }, input);
+      const response = await lateDynamicReply(contact, pilot, draft, { ...payload, dynamic_block: true }, input);
+      return await observeDotReply(response, contact, pilot, payload);
     }
     if (action === "route_message" && draft) {
       const event = text(payload.event_id, 180) ||
@@ -634,7 +728,10 @@ Deno.serve(async (request) => {
       if (status === "saved" || status === "already_requested") return json({ saved: true, status });
       return json({ saved: false, status }, 409);
     }
-    if (action === "get_prephub_status") return await lookupReply(contact, pilot, draft, payload, input);
+    if (action === "get_prephub_status") {
+      const response = await lookupReply(contact, pilot, draft, payload, input);
+      return await observeDotReply(response, contact, pilot, payload);
+    }
 
     if (action === "record_message") {
       const providerId = text(payload.event_id, 181);
