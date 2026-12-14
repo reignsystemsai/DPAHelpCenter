@@ -1,6 +1,8 @@
 {
   "functions": [
-    "daisy-chat"
+    "prephub-instagram-card-upload"
   ],
-  "migrations": []
+  "migrations": [
+    "supabase/migrations/20261214031000_prephub_instagram_card_storage.sql"
+  ]
 }
