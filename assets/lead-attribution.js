@@ -40,3 +40,35 @@
     });
   }, {once: true});
 })();
+
+(() => {
+  if (/^\/manager(?:\/|$)/i.test(location.pathname)) return;
+
+  const visitorKey = "dpa_visitor_id";
+  let visitorId = crypto.randomUUID();
+  try {
+    visitorId = localStorage.getItem(visitorKey) || visitorId;
+    localStorage.setItem(visitorKey, visitorId);
+  } catch { /* Use a tab-local identifier when browser storage is unavailable. */ }
+
+  let sending = false;
+  async function heartbeat() {
+    if (sending) return;
+    sending = true;
+    try {
+      await fetch("https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/track-site-visit", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", apikey: "sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk"},
+        body: JSON.stringify({scope: "website", visitor_id: visitorId, path: location.pathname}),
+        signal: AbortSignal.timeout(8000),
+        keepalive: true
+      });
+    } catch { /* Presence must not block the page. */ }
+    finally { sending = false; }
+  }
+
+  heartbeat();
+  setInterval(heartbeat, 15000);
+  window.addEventListener("pageshow", event => { if (event.persisted) heartbeat(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(); });
+})();
