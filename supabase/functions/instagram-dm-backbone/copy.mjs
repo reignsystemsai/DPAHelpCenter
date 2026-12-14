@@ -15,7 +15,7 @@ const timelineLiveButtons = [
 const shortDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric",
 });
-const startHere = link("Start here → Get my assistance", links.readiness);
+const startHere = link("Get my assistance", links.readiness);
 const greet = name => firstName(name) ? `Hey ${firstName(name)}!` : "Hey!";
 const stateQuestion = "Are you a first-time homebuyer in Florida or Georgia?";
 const emoji = /\p{Extended_Pictographic}(?:\uFE0F)?/gu;
@@ -55,18 +55,17 @@ export const statePrompt = {
 export const outside = { text: bubble("Oh, I'm sorry to hear that.", "I only help people in Florida or Georgia right now.") };
 export const decline = { text: bubble("No problem!", "If anything changes, I'm right here 😊"), link: saveSpot };
 export const readiness = {
-  text: bubble("Okay, let me keep us on track!", "The first step to get started with the program is getting your readiness score.",
-    "Click this link. It'll ask you a few questions, then give you a score from 0 to 100%. It only takes about 2 minutes.",
-    prompts.readiness.text),
+  text: bubble("Outstanding! 😁 The first step is getting your readiness score, 0 to 100%. It takes about 2 minutes.",
+    "When you're done, come back and tell me what percentage it gave you, okay? 👍"),
   link: startHere,
 };
 export const askEmail = { text: bubble("Excellent 😁", prompts.email.text) };
 export const miss = { text: bubble("I couldn't find that one.", "Can you double-check the email?") };
 export const manual = { text: bubble("No worries!", prompts.manual_score.text) };
-export const later = { text: bubble("No problem!", "Tap Start here → Get my assistance anytime. You're welcome to join me live if you have questions."),
+export const later = { text: bubble("No problem!", "Tap Get my assistance anytime. You're welcome to join me live if you have questions."),
   buttons: [startHere, saveSpot].map(button => ({type: "url", caption: button.label, url: button.url})) };
-export const nudge = { text: bubble("Just checking in 😊", "Tap Start here → Get my assistance whenever you're ready."), link: startHere };
-export const wrap = { text: "Anything else I can help with?", ...prompts.wrap };
+export const nudge = { text: bubble("Just checking in 😊", "Tap Get my assistance whenever you're ready."), link: startHere };
+export const wrap = { text: "Is there anything else I can help you with?", ...prompts.wrap };
 
 export function program(state, image) {
   const info = states[state];

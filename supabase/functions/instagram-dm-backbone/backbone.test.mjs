@@ -105,6 +105,6 @@ test("presentation rotates repeated emoji, keeps one per card, and rejects visib
   assert.deepEqual(presentBubble({title:"Hi 😊", line:"Welcome 🎉"}, prior), {title:"Hi 😁", line:"Welcome"});
   assert.throws(() => presentBubble({text:"Visit dpahelpcenter.com/ig"}), /URLs/);
   assert.throws(() => presentBubble({text:"Welcome", link:{label:"https://example.com",url:links.live}}), /labels/);
-  assert.equal(readiness.link.label,"Start here → Get my assistance");
-  assert.equal(nudge.link.label,"Start here → Get my assistance");
+  assert.equal(readiness.link.label,"Get my assistance");
+  assert.equal(nudge.link.label,"Get my assistance");
 });

@@ -214,18 +214,25 @@ Deno.serve(async (request) => {
       });
     }
     if (action === "next_live_event" || action === "program_card") {
-      if (!Object.hasOwn(states, state)) return json({ error: "Invalid state" }, 400);
+      const isLive = action === "next_live_event";
+      const selectedState = isLive
+        ? check(await db.rpc("instagram_dm_backbone_invite_state", {
+          p_contact: contact, p_pilot: pilot, p_state: payload.first === true ? state : null,
+        }))
+        : state;
+      if (typeof selectedState !== "string" || !Object.hasOwn(states, selectedState)) {
+        return json({ error: "Invalid state" }, 400);
+      }
       const now = Date.now();
-      const images = await cardsForState(state, {
+      const images = await cardsForState(selectedState, {
         now,
         storageBaseUrl: Deno.env.get("INSTAGRAM_DM_CARD_STORAGE_BASE_URL") ??
           project + "/storage/v1/object/public/prephub-instagram-cards/",
       });
-      const isLive = action === "next_live_event";
       const event = isLive ? nextLiveEvent(now) : null;
       const bubble = event
-        ? liveInvite(state, event, images.live_image_url, payload.first === true)
-        : program(state, images.program_image_url);
+        ? liveInvite(selectedState, event, images.live_image_url, payload.first === true)
+        : program(selectedState, images.program_image_url);
       if (!bubble) return json({ error: "Card unavailable" }, 503);
       return payload.dynamic_block === true
         ? json(instagramCardBlock(bubble, priorEmoji))
@@ -233,29 +240,17 @@ Deno.serve(async (request) => {
     }
     if (action === "get_prephub_status") {
       const email = cleanEmail(input.message, input.previousEmail);
-      const phone = text(payload.phone, 24).replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
-      const handle = text(payload.ig_handle, 31).replace(/^@/, "").toLowerCase();
-      const bearer = /^Bearer ([^\s]+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-      // Only a PREPHUB server may relay its existing account session. ManyChat
-      // never needs or receives the customer's session token.
-      if (email && bearer && /^[a-z0-9._]{1,30}$/.test(handle)) {
-        const { data, error } = await db.auth.getUser(bearer);
-        if (!error && data.user?.email_confirmed_at && data.user.email?.toLowerCase() === email) {
-          check(await db.rpc("instagram_dm_backbone_bind_account", {
-            p_contact: contact, p_pilot: pilot, p_user: data.user.id, p_email: email, p_handle: handle,
-          }));
-        }
-      }
-      const result = check(await db.rpc("instagram_dm_backbone_status", {
-        p_contact: contact, p_pilot: pilot, p_email: email, p_phone: phone,
-        p_handle: /^[a-z0-9._]{1,30}$/.test(handle) ? handle : "",
-        p_name: text(payload.profile_name, 100),
-      })) as { name: string; score: number; areaKeys: string[] } | null;
+      const result = email ? check(await db.rpc("instagram_dm_backbone_status", {
+        p_email: email,
+      })) as { name: string; score: number; areaKeys: string[] } | null : null;
       const proposed = result && personalReadinessCard(result, null);
-      if (!result || !proposed) return json({
-        route: payload.second_miss === true ? "manual_score" : "email_retry",
-        bubble: presentBubble(payload.second_miss === true ? manual : miss, priorEmoji),
-      });
+      if (!result || !proposed) {
+        const fallback = payload.second_miss === true ? manual : miss;
+        return payload.dynamic_block === true
+          ? json(instagramCardBlock(fallback, priorEmoji))
+          : json({ route: payload.second_miss === true ? "manual_score" : "email_retry",
+            bubble: presentBubble(fallback, priorEmoji) });
+      }
       const image = await privateReadinessImage(result);
       if (!image) return json({ error: "Personal readiness card temporarily unavailable" }, 503);
       const bubble = { ...proposed, image };
