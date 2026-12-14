@@ -193,7 +193,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
   }
   try {
     const endpoint=`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`;
-    const creditQa = context.credit_qa_text === true;
+    const creditQa = context.credit_qa_text === true && context.credit_qa_sender !== "a2p";
     const from = creditQa ? creditQaSender : SMS_SENDER_PHONE;
     const form={
       To:destination,From:from,...(creditQa ? {} : {MessagingServiceSid:service}),Body:outgoing,StatusCallback:hook+"?action=delivery",
@@ -453,19 +453,21 @@ Deno.serve(async req=>{
       if(!job)return json({error:"Test already attempted or Doug’s test lead is unavailable"},409);
       return json(await send(job,service,account));
     }
-    if (action === "credit-qa-sender-check" || action === "credit-qa-send") {
+    if (action === "credit-qa-sender-check" || action === "credit-qa-send" || action === "credit-qa-send-a2p") {
+      const a2p = action === "credit-qa-send-a2p";
       // The exact toll-free number must belong to the Twilio account. Network STOP applies to toll-free SMS.
-      const lookup = await twilio(account, `https://api.twilio.com/2010-04-01/Accounts/${account}/IncomingPhoneNumbers.json?` +
+      const lookup = a2p ? await twilio(account,providerHost+service+"/PhoneNumbers") : await twilio(account, `https://api.twilio.com/2010-04-01/Accounts/${account}/IncomingPhoneNumbers.json?` +
         new URLSearchParams({PhoneNumber:creditQaSender}));
-      const sender = lookup.ok && lookup.data.incoming_phone_numbers?.some((n:any) =>
-        n.phone_number === creditQaSender && n.capabilities?.sms === true);
+      const sender = lookup.ok && (a2p
+        ? lookup.data.phone_numbers?.some((n:any) => n.phone_number === SMS_SENDER_PHONE)
+        : lookup.data.incoming_phone_numbers?.some((n:any) => n.phone_number === creditQaSender && n.capabilities?.sms === true));
       if (!sender) return json({sender_configured:false,provider_status:lookup.status},409);
       if (action === "credit-qa-sender-check") return json({sender_configured:true});
 
       const results = [];
-      for (const job of await rpc("prephub_credit_qa_claim_texts")) {
+      for (const job of await rpc(a2p ? "prephub_credit_qa_claim_a2p_texts" : "prephub_credit_qa_claim_texts")) {
         if (job.phone !== TEST_PHONE || job.email?.toLowerCase() !== "drtglobal+prep1213@gmail.com" ||
-          !job.is_test || !["n-day-0-3h-text","handoff-100-text"].includes(job.template_id)) continue;
+          !job.is_test || (job.context?.credit_qa_sender === "a2p") !== a2p || !["n-day-0-3h-text","handoff-100-text"].includes(job.template_id)) continue;
         try {
           const message = await creditTextCopy(db,job);
           const result = await send(job,service,account,message);
