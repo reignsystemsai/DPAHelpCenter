@@ -38,9 +38,10 @@ const approvedFunctions = new Set([
   'webinar-public',
   'prephub-instagram-card-upload',
   'instagram-dm-backbone',
+  'dot-qc-watch',
 ]);
 // The alerts endpoint authenticates every request with a scoped server-side key.
-const newFunctionJwt = new Map([['prephub-credit-journey', false], ['instagram-dm-backbone', false], ['prephub-live-sequence', false], ['prephub-live-spot-sms', false], ['dot-daisy-daily-audit', false], ['doug-live-booking', false], ['dpa-google-ads-report', false], ['doug-business-alerts', false], ['google-contacts-relay', false], ['doug-approval-worker', false], ['ingest-message', false], ['make-draft', false], ['daisy-chat', true], ['helix-commands', true], ['worker-launcher', true], ['prephub-instagram-card-upload', false]]);
+const newFunctionJwt = new Map([['dot-qc-watch', false], ['prephub-credit-journey', false], ['instagram-dm-backbone', false], ['prephub-live-sequence', false], ['prephub-live-spot-sms', false], ['dot-daisy-daily-audit', false], ['doug-live-booking', false], ['dpa-google-ads-report', false], ['doug-business-alerts', false], ['google-contacts-relay', false], ['doug-approval-worker', false], ['ingest-message', false], ['make-draft', false], ['daisy-chat', true], ['helix-commands', true], ['worker-launcher', true], ['prephub-instagram-card-upload', false]]);
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 const sha = (value) => /^[a-f0-9]{40}$/.test(value ?? '') && !/^0+$/.test(value);
