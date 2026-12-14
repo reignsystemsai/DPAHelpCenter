@@ -1,19 +1,26 @@
 import '/prephub-live/event.mjs?v=1';
 
 const hero = document.querySelector('.hero');
+const styles = document.createElement('link');
+styles.rel = 'stylesheet';
+styles.href = '/prephub-live/dec-29/page.css?v=1';
+document.head.append(styles);
+
+hero.classList.add('december-hero');
+hero.querySelector('.kicker').remove();
 const headline = hero.querySelector('h1');
-headline.textContent = 'Up to $35,000 in Florida or up to $12,500 in Georgia';
+headline.innerHTML = '<span class="offer-amount">Up to $35,000</span> <span class="offer-location">in Florida or up to</span> <span class="offer-location"><span class="offer-amount">$12,500</span> in Georgia</span>';
 
 const tagline = document.createElement('p');
 tagline.textContent = 'toward your down payment / closing costs';
-tagline.style.cssText = 'font-size:clamp(1rem,2.3vw,1.25rem);font-weight:400;margin:0 0 1rem';
+tagline.className = 'offer-tagline';
 headline.after(tagline);
 
 const intro = hero.querySelector('.intro');
 intro.textContent = "Join the DPA Help Center team live. We'll walk you through exactly what you need to work on next in PREPHUB and answer any questions you have on the spot.";
 
 const benefits = document.createElement('ul');
-benefits.style.cssText = 'margin:0 0 1.25rem;padding-inline-start:1.3rem';
+benefits.className = 'event-benefits';
 for (const benefit of [
   'Get your questions answered live',
   'Join a community of first-time homebuyers',
@@ -24,11 +31,25 @@ for (const benefit of [
   item.textContent = benefit;
   benefits.append(item);
 }
-intro.after(benefits);
+intro.before(benefits);
 
 const portrait = hero.querySelector('.portrait img');
 portrait.src = '/prephub-live/dec-29/doug.webp';
-portrait.style.objectPosition = '50% 24%';
+const caption = hero.querySelector('figcaption');
+caption.classList.remove('glass');
+caption.textContent = 'Host: Douglas R. Thompson';
+
+const footer = document.createElement('div');
+footer.className = 'hero-footer wrap';
+footer.append(document.getElementById('countdown'));
+const details = hero.nextElementSibling;
+details.id = 'event-details';
+const scrollLink = document.createElement('a');
+scrollLink.className = 'event-scroll';
+scrollLink.href = '#event-details';
+scrollLink.innerHTML = '<span class="sr-only">Explore the event details</span>';
+footer.append(scrollLink);
+hero.append(footer);
 
 const video = document.getElementById('event-video');
 const placeholder = document.getElementById('video-placeholder');
