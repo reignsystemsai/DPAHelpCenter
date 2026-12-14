@@ -1,4 +1,4 @@
-alter table private.prephub_live_sequence add column video_url text;
+alter table private.prephub_live_sequence add column video_url text, add column sms_released boolean not null default false;
 
 create function public.prephub_live_event_details(p_date date)
 returns jsonb language sql stable security definer set search_path='' as $$
@@ -249,7 +249,7 @@ begin
         and x.status not in ('failed','suppressed','canceled')
         and timezone('America/New_York',coalesce(x.sent_at,x.available_at,x.created_at))::date=today)
       and (t.channel='email' and private.prephub_live_event_email_ok(l.id,l.email,room.id,d.event_date,t.piece) or
-        t.channel='sms' and p_sms and private.prephub_sms_can_send(l.id,private.prephub_e164(l.phone))
+        t.channel='sms' and p_sms and cfg.sms_released and private.prephub_sms_can_send(l.id,private.prephub_e164(l.phone))
           and not exists(select from public.prephub_email_suppressions x where x.email=lower(l.email))
           and case when (l.assessment->>'timezone') in (select name from pg_timezone_names)
             then timezone(l.assessment->>'timezone',now())::time >= time '08:00' and timezone(l.assessment->>'timezone',now())::time < time '20:00'
@@ -282,3 +282,10 @@ begin
   return result;
 end
 $function$;
+
+
+create or replace function public.prephub_live_email_first_name(p_delivery uuid) returns text
+language sql stable security definer set search_path='' as $$
+  select coalesce(l.first_name,'') from private.prephub_live_deliveries d
+  join public.prephub_leads l on l.id=d.lead_id where d.id=p_delivery
+$$;

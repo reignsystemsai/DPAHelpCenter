@@ -84,6 +84,11 @@ function updateClock() {
     button.href=live?actionUrl('event-join',token||guestToken):past?actionUrl('event-replay'):'#seat';
   });
 }
+document.querySelectorAll('[data-cta]').forEach(button=>button.addEventListener('click',event=>{
+  if(button.getAttribute('href')!=='#seat')return;
+  event.preventDefault();
+  byId('seat').scrollIntoView({behavior:'smooth'});
+}));
 updateClock();
 setInterval(updateClock,1000);
 if(hash.get('seat')==='1')byId('seat').scrollIntoView();
