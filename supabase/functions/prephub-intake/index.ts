@@ -33,6 +33,18 @@ function clean(value: unknown, max = 250) {
   return String(value ?? "").trim().slice(0, max);
 }
 
+function intakeAttribution(payload: Record<string, unknown>) {
+  const fields = Object.fromEntries(["utm_source", "utm_campaign", "utm_medium", "utm_content", "utm_term",
+    "gclid", "gbraid", "wbraid", "fbclid", "landing_path"].map(key =>
+      [key, clean(payload[key], key === "fbclid" ? 512 : key.endsWith("clid") || key.endsWith("braid") ? 256 : 160)]));
+  let referrer = "";
+  try {
+    const url = new URL(clean(payload.referrer, 255));
+    if (["https:", "http:"].includes(url.protocol)) referrer = url.origin;
+  } catch { if (payload.referrer === "direct") referrer = "direct"; }
+  return { ...fields, referrer };
+}
+
 function bool(value: unknown): boolean | null {
   if (value === true || value === "Yes") return true;
   if (value === false || value === "No") return false;
@@ -385,12 +397,7 @@ Deno.serve(async (req: Request) => {
           state,
           city,
           zip,
-          utm_source: clean(payload.utm_source, 150),
-          utm_campaign: clean(payload.utm_campaign, 150),
-          utm_medium: clean(payload.utm_medium, 150),
-          utm_content: clean(payload.utm_content, 150),
-          utm_term: clean(payload.utm_term, 150),
-          landing_path: clean(payload.landing_path, 160),
+          ...intakeAttribution(payload),
           voice_consent: intakeConsent(payload.voice_consent, phone, new Date().toISOString()),
           sms_consent: normalizeSmsConsent(payload.sms_consent, phone),
           marketing_email_consent: payload.marketing_email_consent,
@@ -439,6 +446,7 @@ Deno.serve(async (req: Request) => {
     if (ownerTest) payload.owner_test=true;
     if(cohort){payload.is_test=true;payload.test_cohort=cohort;}
     delete payload.manychat;
+    Object.assign(payload, intakeAttribution(payload));
     const campaignSource = clean(payload.utm_source,150);
     payload.source = /^(ig|instagram|instagram\.com)$/i.test(campaignSource) ? "Instagram (website)" : "DPA Help Center Desktop Funnel";
     payload.website_readiness_submitted_at = new Date().toISOString();

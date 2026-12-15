@@ -307,7 +307,7 @@
         </section>
 
         <section class="view" id="view-prephub">
-          <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div><h2>PREP<span>HUB</span></h2><p>Follow customers from their first PrepHub login through preparation and DPA readiness.</p></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
+          <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div><h2>PREP<span>HUB</span></h2></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
           <div class="panel-head">
             <label for="prepDateRange">Lead and spend date range
               <select id="prepDateRange" disabled>
@@ -318,26 +318,43 @@
             <input type="date" id="prepSpecificDay" aria-label="Pick a day" hidden>
           </div>
           <div class="stats crm-stats">
-            <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-value" id="websiteLiveCount">—</div><div class="stat-top"><span class="stat-label">Website live</span></div><div class="stat-sub">Visitors online now</div></article>
-            <article class="stat" style="--accent:#0057b8;--tint:#edf4ff"><div class="stat-value" id="prephubLiveCount">—</div><div class="stat-top"><span class="stat-label">PrepHub live</span></div><div class="stat-sub">Customers online now</div></article>
-            <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-value" id="prepCustomerCount">—</div><div class="stat-top"><span class="stat-label">Total customers</span></div><div class="stat-sub">Active customer records</div></article>
-            <article class="stat" style="--accent:#0057b8;--tint:#edf4ff"><div class="stat-value" id="prepGoogleCount">—</div><div class="stat-top"><span class="stat-label">Google leads</span></div><div class="stat-sub">Spend <span id="prepGoogleSpend">—</span> · Cost per lead <span id="prepGoogleCpl">—</span></div></article>
-            <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-value" id="prepInstagramCount">—</div><div class="stat-top"><span class="stat-label">Instagram leads</span></div><div class="stat-sub">Spend <span id="prepInstagramSpend">—</span> · Cost per lead <span id="prepInstagramCpl">—</span></div>
-              <div class="stat-sub"><button type="button" class="secondary" id="openPrepSpend" disabled>Enter spend</button></div>
+            <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-value" id="websiteLiveCount">—</div><div class="stat-top"><span class="stat-label">Website live</span></div></article>
+            <article class="stat" style="--accent:#0057b8;--tint:#edf4ff"><div class="stat-value" id="prephubLiveCount">—</div><div class="stat-top"><span class="stat-label">PrepHub live</span></div></article>
+            <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-value" id="prepCustomerCount">—</div><div class="stat-top"><span class="stat-label">Total customers</span></div></article>
+            <article class="stat" style="--accent:#0057b8;--tint:#edf4ff"><div class="stat-value" id="prepGoogleCount">—</div><div class="stat-top"><span class="stat-label">Google leads</span></div><div class="stat-top"><span class="stat-label">Spend <span id="prepGoogleSpend">—</span> · Cost per lead <span id="prepGoogleCpl">—</span></span></div></article>
+            <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-value" id="prepInstagramCount">—</div><div class="stat-top"><span class="stat-label">Instagram leads</span></div><div class="stat-top"><span class="stat-label">Spend <span id="prepInstagramSpend">—</span> · Cost per lead <span id="prepInstagramCpl">—</span></span></div>
+              <div class="stat-top"><button type="button" class="secondary" id="openPrepSpend" disabled>Enter spend</button></div>
             </article>
-            <article class="stat"><div class="stat-value" id="prepSharedCount">—</div><div class="stat-top"><span class="stat-label">Shared links</span></div><div class="stat-sub">Spend <span id="prepSharedSpend">—</span> · Cost per lead <span id="prepSharedCpl">—</span></div></article>
-            <article class="stat" style="--accent:#d22630;--tint:#fff0f1"><div class="stat-value" id="prepActionCount">—</div><div class="stat-top"><span class="stat-label">Needs department</span></div><div class="stat-sub"><span id="prepActionSub">Credit 0 · Tax 0 · Review 0</span></div></article>
-            <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-value" id="prepCreditPlanCount">—</div><div class="stat-top"><span class="stat-label">Credit plan requests</span></div><div class="stat-sub"><button type="button" class="secondary" id="openCreditPlanRequests">View requests</button></div></article>
+            <article class="stat"><div class="stat-value" id="prepSharedCount">—</div><div class="stat-top"><span class="stat-label">Shared links</span></div><div class="stat-top"><span class="stat-label">Spend / cost per lead · N/A</span></div></article>
+            <article class="stat"><div class="stat-value" id="prepUnattributedCount">—</div><div class="stat-top"><span class="stat-label">Unattributed leads</span></div></article>
+            <article class="stat" style="--accent:#d22630;--tint:#fff0f1"><div class="stat-value" id="prepActionCount">—</div><div class="stat-top"><span class="stat-label">Needs department</span></div><div class="stat-top"><span class="stat-label" id="prepActionSub">Credit 0 · Tax 0 · Review 0</span></div></article>
+            <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-value" id="prepCreditPlanCount">—</div><div class="stat-top"><span class="stat-label">Credit plan requests</span></div><div class="stat-top"><button type="button" class="secondary" id="openCreditPlanRequests">View requests</button></div></article>
           </div>
+          <output id="prepAcquisitionStatus" role="status"></output>
+          <dialog class="webinar-video-preview" id="prepSpendDialog" aria-labelledby="prepSpendTitle">
+            <form id="prepSpendForm">
+              <div class="panel-head"><h3 id="prepSpendTitle">Instagram spend</h3></div>
+              <div class="panel-head">
+                <label>From <input type="date" id="prepSpendFrom" required></label>
+                <label>Through <input type="date" id="prepSpendThrough" required></label>
+                <label>Total spend (USD) <input type="number" id="prepSpendAmount" required min="0" max="9999999.99" step="0.01"></label>
+              </div>
+              <div class="panel-head">
+                <button type="button" class="secondary" id="cancelPrepSpend">Cancel</button>
+                <button type="submit" class="primary" id="savePrepSpend">Save spend</button>
+              </div>
+              <output id="prepSpendStatus" role="status"></output>
+            </form>
+          </dialog>
           <section class="panel" id="prepCrmPanel">
             <div class="panel-head"><div class="page-head"><h2>Homebuyer Workflow</h2></div>
               <select id="prepCrmFilter" aria-label="Filter Homebuyer Workflow"><option value="all">All customers</option><option value="login">Awaiting login</option><option value="credit">Credit</option><option value="income">DTI &amp; Income</option><option value="taxes">Taxes</option><option value="work">Work History</option></select>
             </div>
             <div class="crm-board" id="prepCrmBoard"></div>
           </section>
-          <section class="panel"><div class="panel-head"><div><h3>PrepHub</h3><small>Leads and preparation workflow.</small></div>
+          <section class="panel"><div class="panel-head"><div><h3>PrepHub</h3></div>
             <label for="prepLeadSource">Lead Source
-              <select id="prepLeadSource"><option value="">All sources</option><option>Google</option><option>Instagram</option><option>Shared / Direct</option></select>
+              <select id="prepLeadSource"><option value="">All sources</option><option>Google</option><option>Instagram</option><option>Shared link</option><option>Unattributed</option></select>
             </label></div><div class="credit-board" id="prepBoard"></div></section>
         </section>
 
@@ -966,7 +983,8 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
   <script src="/manager/webinar-upload.js?v=2"></script>
-  <script src="/manager/prephub-crm.js?v=20261214-checkpoints"></script>
+  <script src="/manager/prephub-crm.js?v=20261214-nurture"></script>
+  <script src="/manager/prephub-acquisition.js?v=1"></script>
 <script>
     let buyers=[];
     let prepCustomers=[];
@@ -974,6 +992,7 @@
     const SUPABASE_URL="https://fklchtsxahepzfzgcqdp.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY="sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk";
     const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    const prepAcquisition=window.PrepAcquisition.install({db:supabaseClient});
     let managerSession=null;
     let managerMembers=[];
     let liveCommunications=[];
@@ -1021,8 +1040,9 @@
     }
     async function loadManagerData(){
       const sync=document.getElementById("managerSync");sync.hidden=true;
-      const [prepCrmResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
+      const [prepCrmResult,nurtureResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
         supabaseClient.rpc("manager_prephub_crm_facts"),
+        supabaseClient.rpc("manager_prephub_nurture_milestones"),
         supabaseClient.from("prephub_leads").select("*").order("created_at",{ascending:false}),
         supabaseClient.from("lead_operations").select("*"),
         supabaseClient.from("manager_members").select("*"),
@@ -1047,6 +1067,7 @@
       renderMarketing(liveLeads,communicationsResult.data||[],operationsResult.data||[]);
       loadPublisherSettings();
       const crmFacts=new Map((prepCrmResult.data||[]).map(fact=>[fact.id,fact]));
+      const milestones=new Map((nurtureResult.data||[]).map(fact=>[fact.id,fact]));
       prepCustomers=liveLeads.map((lead,index)=>{
         const customer=mapPrepCustomer(lead,index,operationsByLead);
         const engagement=engagementByLead.get(lead.id);
@@ -1054,7 +1075,8 @@
         const isDpa=readyForDpa(lead)||["DPA Transfers","DPA Transfer Leads"].includes(fields?.prep_group)||fields?.workflow_stage==="dpa";
         const isEngaged=engagement?.engaged||customer.claimedAt||fields?.prep_group==="Engaged Leads"||fields?.workflow_stage==="preparation";
         const group=isDpa?"DPA Transfers":isEngaged?"Engaged Leads":engagementResult.error?"Engagement Unavailable":"New Leads";
-        return {...customer,engagement,group,dpaEnteredAt:lead.dpa_entered_at,crmFacts:crmFacts.get(lead.id),
+        const nurture=milestones.get(lead.id);
+        return {...customer,engagement,group,nurture,leadSource:nurture?.source||(customer.leadSource==="Shared / Direct"?"Unattributed":customer.leadSource),dpaEnteredAt:lead.dpa_entered_at,crmFacts:crmFacts.get(lead.id),
           crmMove:fields?.crm_move,assessment:lead.assessment||{},intakeFocus:(lead.focus_areas||[]).map(area=>String(area).toLowerCase()),
           purging:Boolean(operationsByLead.get(lead.id)?.purging_at)};
       });
@@ -1066,6 +1088,7 @@
       if(webinarsResult.data?.length){const registrationStats=new Map();(registrationsResult.data||[]).forEach(item=>{const stats=registrationStats.get(item.webinar_id)||{registrations:0,attendance:0};stats.registrations+=1;if(item.attended_at)stats.attendance+=1;registrationStats.set(item.webinar_id,stats)});webinars=webinarsResult.data.map(row=>Object.assign(mapDatabaseWebinar(row),registrationStats.get(row.id)||{registrations:0,attendance:0}));applyWebinarWatchTotals(watchTotalsResult);activeWebinarId=webinars.some(item=>item.id===activeWebinarId)?activeWebinarId:webinars[0].id}
       document.getElementById("dpaNavCount").textContent=buyers.filter(item=>!item.archived).length;const prepCount=document.querySelector('[data-view="prephub"] .nav-count');if(prepCount)prepCount.textContent=prepCustomers.filter(item=>!item.archived).length;
       refreshBuyerViews();renderHelux();syncWebinarForm();renderWebinarLibrary();
+      if(document.getElementById("view-prephub").classList.contains("active"))void prepAcquisition.refresh();
     }
     async function authorizeManager(session){
       if(!session){document.body.classList.add("auth-pending");document.getElementById("managerAuth").hidden=false;return false}
@@ -1566,8 +1589,6 @@
     function renderPrepCrm(){
       const active=prepCustomers.filter(customer=>!customer.archived&&!customer.purging);
       const M=window.PrepCrm;
-      document.getElementById("prepGoogleCount").textContent=active.filter(c=>c.leadSource==="Google").length;
-      document.getElementById("prepInstagramCount").textContent=active.filter(c=>c.leadSource==="Instagram").length;
       const filter=prepCrmFilter.value;
       const rows=filter==="all"?active:active.filter(customer=>{
         const stage=M.groupFor(customer);
@@ -1587,11 +1608,23 @@
           webinar:"Webinar follow-up",prephub_login:"PrepHub login reminder",application_start:"Application reminder",
           application_finish:"Finish application reminder",booking:"Booking follow-up"};
         const nancyStep=nancy?`${labels[nancy.step]||displayStatus(nancy.step)} · ${nancy.hold||dateLabel(nancy.due_at)}`:customer.crmFacts?"—":"Unavailable";
-        return {customer,buyer:buyersByLead.get(customer.dbId),readiness,checkpoint:M.checkpoint(customer,task),lastTouch:touch?dateTime(touch):"—",nancyStep};
+        const nurture=customer.nurture;
+        const status=[
+          customer.claimedAt||customer.crmFacts?.login?"Logged in":"Awaiting login",
+          customer.engagement?.engaged?"Engaged":customer.engagement?"No engagement recorded":"—",
+          ...["credit","taxes","income","employment"].map(key=>M.trackCheckpoint(customer,M.tracks.find(track=>track.key===key),task?.preparation_plan)),
+          readiness.score===100?"Ready":`${readiness.score}%`,
+          nurture?.application||(nurture&&readiness.score===100?"Not started":"—"),
+          nurture?.call_completed?`Completed · ${dateLabel(nurture.call_completed)}`:
+            nurture?.call_at?`Booked · ${dateLabel(nurture.call_at)}`:nurture?.application==="Submitted"?"Awaiting booking":"—",
+          nurture?.handoff?"Handed off":nurture?.call_completed?"Awaiting handoff":"—",
+          M.groups.find(group=>group.name===M.groupFor(customer))?.label
+        ];
+        return {customer,buyer:buyersByLead.get(customer.dbId),readiness,checkpoint:M.checkpoint(customer,task),lastTouch:touch?dateTime(touch):"—",nancyStep,status};
       });
-      const snapshot=JSON.stringify([filter,[...selectedPrepIds],[...prepNurtureStages],prepared.map(({customer,buyer,readiness,checkpoint,lastTouch,nancyStep})=>
+      const snapshot=JSON.stringify([filter,[...selectedPrepIds],[...prepNurtureStages],prepared.map(({customer,buyer,readiness,checkpoint,lastTouch,nancyStep,status})=>
         [customer.id,customer.name,M.groupFor(customer),customer.leadSource,M.leadTracks(customer).map(track=>track.key),M.automaticGroup(customer),
-          buyer?.id,buyer?.owner,readiness,checkpoint,lastTouch,nancyStep,customer.leadId,customer.createdAt,
+          buyer?.id,buyer?.owner,readiness,checkpoint,lastTouch,nancyStep,status,customer.leadId,customer.createdAt,
           customer.firstName,customer.lastName,customer.email,customer.phone,customer.zip,customer.city])]);
       if(snapshot===prepCrmSnapshot)return;
       prepCrmSnapshot=snapshot;
@@ -1606,20 +1639,18 @@
             const filled=known?readiness.sections[M.tracks[index].key]===25:(index+1)*25<=readiness.score;
             return `<i class="${filled?"complete":""}" title="${safeHtml(known?title:"25% of the recorded total")}"></i>`;
           }).join("");
-          return [safeHtml(customer.name),ownerButton(buyer||{id:0}),safeHtml(customer.leadSource==="Shared / Direct"?"Shared link":customer.leadSource),
+          return [safeHtml(customer.name),ownerButton(buyer||{id:0}),safeHtml(customer.leadSource),
             safeHtml(M.leadTracks(customer).map(track=>track.label).join(" · ")||"—"),
             `<span class="score-track" aria-hidden="true">${segments}</span>${readiness.score}%`,
             ...[checkpoint,lastTouch,nancyStep].map(value=>`<span title="${safeHtml(value)}">${safeHtml(value)}</span>`),
             ...[customer.leadId,customer.createdAt,customer.firstName,customer.lastName,customer.email,customer.phone,customer.zip,customer.city].map(value=>safeHtml(value||"—"))];
         },
         workflow:{label:"Nurture Workflow",opened:prepNurtureStages,
-          headers:["Name","Owner","PrepHub login","Credit","Taxes","Income","Job history","100% ready","Application","Call with Doug","Handoff","Nancy next step","Last touch"],
+          headers:["Name","Owner","PrepHub login","Engagement","Credit","Taxes","Income","Job history","100% ready","Application","Call with Doug","Handoff","Current group","Nancy next step","Last touch"],
           cells:customer=>{
-            const {buyer,readiness,nancyStep,lastTouch}=entries.get(customer.id);
+            const {buyer,status,nancyStep,lastTouch}=entries.get(customer.id);
             return [safeHtml(customer.name),ownerButton(buyer||{id:0}),
-              safeHtml(customer.claimedAt||customer.crmFacts?.login?"Logged in":"Awaiting login"),
-              ...["credit","taxes","income","employment"].map(key=>readiness.sections[key]===25?"Complete":"—"),
-              readiness.score===100?"Ready":"—","—","—","—",safeHtml(nancyStep),safeHtml(lastTouch)];
+              ...[...status,nancyStep,lastTouch].map(value=>`<span title="${safeHtml(value)}">${safeHtml(value)}</span>`)];
           }},
         onRender:renderPrepCrm,onSelect:renderPrep,onOpen:customer=>openPrepRecord(customer.id),
         onOwner:customer=>{

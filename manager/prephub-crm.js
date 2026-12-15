@@ -46,6 +46,14 @@
     const track = tracks.find(t => sections[t.key] === 0 ||
       sections[t.key] !== 25 && leadTracks(lead).includes(t));
     if (!track) return "Review remaining PrepHub sections";
+    return trackCheckpoint(lead, track, plan);
+  }
+
+  function trackCheckpoint(lead, track, plan) {
+    const {sections, score} = progress(lead);
+    if (sections[track.key] === 25 || score === 100) return "Complete";
+    if (sections[track.key] !== 0 && !leadTracks(lead).includes(track)) return "—";
+    if (automaticGroup(lead) === "new") return "Awaiting login";
     const facts = lead.crmFacts;
     if (track.key === "credit" && facts) {
       const credit = facts.credit || {};
@@ -87,5 +95,5 @@
       employment: "Job history · Enter two years of employment and explain gaps"}[track.key];
   }
 
-  return {groups, tracks, leadTracks, progress, automaticGroup, groupFor, checkpoint};
+  return {groups, tracks, leadTracks, progress, automaticGroup, groupFor, checkpoint, trackCheckpoint};
 });

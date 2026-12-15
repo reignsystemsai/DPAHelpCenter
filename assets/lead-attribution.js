@@ -2,7 +2,7 @@
   const key = "dpa-first-touch-v1";
   const lifetime = 90 * 24 * 60 * 60 * 1000;
   const limits = {utm_source: 150, utm_medium: 150, utm_campaign: 150, utm_term: 150,
-    utm_content: 150, gclid: 256, fbclid: 512, referrer: 255, landing_path: 160};
+    utm_content: 150, gclid: 256, gbraid: 256, wbraid: 256, fbclid: 512, referrer: 255, landing_path: 160};
 
   function savedTouch() {
     try {
@@ -17,22 +17,25 @@
       [field, (query.get(field) || "").trim().slice(0, limit)]));
     fields.landing_path = location.pathname.slice(0, limits.landing_path);
     // Strip referrer paths and query strings, which can carry private information.
-    fields.referrer = "";
-    if (!Object.keys(fields).some(field => !["landing_path", "referrer"].includes(field) && fields[field])) {
-      fields.referrer = "direct";
-      try {
-        const referrer = new URL(document.referrer);
-        if (/^https?:$/.test(referrer.protocol) && referrer.origin !== location.origin)
-          fields.referrer = referrer.origin.slice(0, limits.referrer);
-      } catch { /* A missing referrer is a direct visit. */ }
-    }
+    fields.referrer = "direct";
+    try {
+      const referrer = new URL(document.referrer);
+      if (/^https?:$/.test(referrer.protocol) && referrer.origin !== location.origin) {
+        fields.referrer = referrer.origin.slice(0, limits.referrer);
+      }
+    } catch { /* A missing referrer is a direct visit. */ }
+    const saved = savedTouch();
+    const campaign = touch => !!(touch?.utm_source || touch?.gclid || touch?.gbraid || touch?.wbraid);
+    const external = touch => touch?.referrer && touch.referrer !== "direct";
+    // A prior direct visit never takes priority over a later identifiable visit.
+    if (campaign(saved) || (!campaign(fields) && (external(saved) || !external(fields)) && saved)) return saved;
     try {
       localStorage.setItem(key, JSON.stringify({expiresAt: Date.now() + lifetime, fields}));
     } catch { /* A blocked storage setting must not prevent lead submission. */ }
     return fields;
   }
 
-  const fields = Object.freeze(savedTouch() || capture());
+  const fields = Object.freeze(capture());
   window.DpaLeadAttribution = fields;
   document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("[data-lead-attribution]").forEach(input => {
