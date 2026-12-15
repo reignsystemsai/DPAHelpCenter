@@ -188,7 +188,8 @@ Deno.serve(async (request) => {
     if (ready) {
       try {
         const approvalSummary = summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim().slice(0, 95) || "Approval requested";
-        const rcs = approvalLink ? approvalRcsConfig(await database("rpc/doug_approval_rcs_config", {
+        const linkOnly = !contactsKey && input.approval_transport === "sms_link";
+        const rcs = approvalLink && !linkOnly ? approvalRcsConfig(await database("rpc/doug_approval_rcs_config", {
           method: "POST", body: "{}",
         }).then((response) => response.ok ? response.json() : null).catch(() => null)) : null;
         const form = rcs ? {

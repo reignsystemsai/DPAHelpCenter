@@ -244,6 +244,10 @@ Deno.serve(async req=>{
     const account=configuration.account?.trim()||envAccount;
     const webhook=["inbound","delivery","owner-delivery","approval-rcs"].includes(action);
     const lifestyle=action==="lifestyle-owner";
+    const browserQuestion=action==="browser-question";
+    const renderKey=req.headers.get("x-worker-launcher-key")??"";
+    if(browserQuestion&&(!/^[A-Za-z0-9_-]{43}$/.test(renderKey)||
+      !await rpc("doug_render_key_valid",{p_key:renderKey})))return json({error:"Unauthorized"},401);
     if(lifestyle){
       const bridgeKey=req.headers.get("x-lifestyle-owner-key")||"";
       if(!/^[A-Za-z0-9_-]{43}$/.test(bridgeKey))return json({error:"Unauthorized"},401);
@@ -251,7 +255,7 @@ Deno.serve(async req=>{
       const digest=[...new Uint8Array(bytes)].map(byte=>byte.toString(16).padStart(2,"0")).join("");
       if(!await rpc("owner_sms_bridge_validate",{p_hash:digest}))return json({error:"Unauthorized"},401);
     }
-    if(!lifestyle&&!webhook&&(!configuration.worker||!equal(req.headers.get("x-prephub-sms-key")||"",configuration.worker)))return json({error:"Unauthorized"},401);
+    if(!lifestyle&&!webhook&&!browserQuestion&&(!configuration.worker||!equal(req.headers.get("x-prephub-sms-key")||"",configuration.worker)))return json({error:"Unauthorized"},401);
     const missing=[
       !/^AC[0-9a-f]{32}$/i.test(account)?"TWILIO_ACCOUNT_SID":null,
       !token?"TWILIO_AUTH_TOKEN":null,
@@ -280,6 +284,32 @@ Deno.serve(async req=>{
       const id=await rpc("owner_sms_lifestyle_add",{p_key:body.key,p_body:body.message,p_due:body.due,p_send_at:body.alerts});
       if(body.dispatch===true)await dispatchOwnerReminder(service,account,body.key);
       return json({queued:true,id},202);
+    }
+    if(browserQuestion){
+      const raw=await req.text();
+      if(raw.length>120)return json({error:"Invalid browser ticket"},400);
+      const {ticket_id}=JSON.parse(raw);
+      if(typeof ticket_id!=="string"||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(ticket_id))
+        return json({error:"Invalid browser ticket"},400);
+      const identity={p_key:renderKey,p_data:{ticket_id}};
+      const question=await rpc("doug_browser_runner",{...identity,p_action:"browse_question_claim"});
+      if(!question?.prompt)return json({claimed:false});
+      let status="failed";
+      if(await rpc("prephub_audit_owner_sms_allowed").catch(()=>false)){
+        status="uncertain";
+        try{
+          const receipt=await twilio(account,`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
+            To:TEST_PHONE,From:SMS_SENDER_PHONE,MessagingServiceSid:service,
+            Body:"Helix browser question: "+question.prompt+"\nReply here with your answer.",
+          });
+          if(receipt.ok&&receipt.data.to===TEST_PHONE&&receipt.data.from===SMS_SENDER_PHONE&&
+            /^SM[0-9a-f]{32}$/i.test(receipt.data.sid))status="sent";
+          else if(receipt.status>=400&&receipt.status<500)status="failed";
+        }catch{ /* A provider timeout may still have sent the text. */ }
+      }
+      await rpc("doug_browser_runner",{p_key:renderKey,p_action:"browse_question_sent",
+        p_data:{ticket_id,step_id:question.step_id,status}});
+      return json({claimed:true,status});
     }
     if(webhook){
       const limit=12000;
@@ -335,6 +365,10 @@ Deno.serve(async req=>{
         const reminderReply=await rpc("owner_sms_multi_reply",{p_sid:sid,p_body:input.get("Body")||"",p_kind:type});
         if(!automatic&&type==="MESSAGE"&&reminderReply?.handled)
           return twiml(reminderReply.ambiguous?"Several reminders are open. Reply YES followed by the number shown in the reminder text.":"");
+        const browserReply=(input.get("Body")??"").trim();
+        if(!automatic&&type==="MESSAGE"&&/^SM/i.test(sid)&&browserReply&&
+          !/^Helix\b/i.test(browserReply)&&
+          await rpc("doug_browser_text_reply",{p_sid:sid,p_body:browserReply}))return twiml();
         if(!automatic&&type==="MESSAGE"){
           const command=(input.get("Body")??"").trim();
           if(command){

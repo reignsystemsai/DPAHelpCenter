@@ -57,6 +57,7 @@ async function dispatchNotice(alertsKey:string) {
       source:"Doug Approvals",
       summary:notice.summary,
       next_step:initial?"Review this approval in Lifestyle 6.":"See the job in Business Alerts.",
+      approval_transport:initial&&notice.worker==="browser"?"sms_link":undefined,
       approval_link:initial?tapOrigin+"/a/#"+notice.tap_token:undefined,
     }),
     signal:AbortSignal.timeout(21000),
