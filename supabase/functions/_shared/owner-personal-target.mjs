@@ -65,8 +65,35 @@ export function helixEmailCallBrief(request) {
     command:"Call " + name + " at " + phone + " now. Say: " + message };
 }
 
+// TEXT is a first command word. Incidental uses of "text" do not select the dedicated worker.
+export function helixTextCallBrief(request) {
+  const input = String(request).trim().replace(/^(?:Helix\s*[,.:]?\s+)?/i, "");
+  if (!/^TEXT\b/i.test(input)) return null;
+  const text = input.replace(/\s+(?:and\s+)?Text the summary(?: to \+?[\d(). -]+)?\.?$/i, "");
+  const match = text.match(/^TEXT\s+call\s+([\p{L}][\p{L}\p{M}.'’ -]{0,80}?)\s+at\s+(\+?[\d(). -]+?)\s+(?:and\s+)?([\s\S]+)$/iu);
+  if (!match) throw new Error("TEXT calls need one phone number and an approved item or exact message.");
+  const [,name,supplied,instruction] = match;
+  let digits = supplied.replace(/\D/g, "");
+  if (digits.length === 10 && !supplied.startsWith("+")) digits = "1" + digits;
+  if (!/^[1-9]\d{7,14}$/.test(digits) || (digits.startsWith("1") && digits.length !== 11)) throw new Error("Invalid TEXT call number.");
+  if (!supplied.startsWith("+") && !/^1\d{10}$/.test(digits)) throw new Error("An international call requires its country code.");
+
+  let vaultText;
+  if (/^(?:send|text)\s+(?:(?:him|her|them|me)\s+)?(?:the\s+)?PREPHUB\s+(?:sign[- ]in\s+)?link\.?$/i.test(instruction)) {
+    vaultText = {item:"prephub-sign-in"};
+  } else {
+    const literal = instruction.match(/^(?:send|text)\s+(?:(?:him|her|them|me)\s+)?(?:(?:the\s+)?(?:following\s+)?message\s*)?:?\s*(?:“([\s\S]*)”|"([\s\S]*)")\.?$/i);
+    const message = literal?.[1] ?? literal?.[2];
+    if (!message?.trim() || message.length > 1600) throw new Error("Name the approved PREPHUB sign-in link or quote the exact text.");
+    vaultText = {message};
+  }
+  const phone = "+" + digits;
+  const message = vaultText.item ? "Doug asked me to send you the PREPHUB sign-in link." : "Doug asked me to send you a text message.";
+  return {name,phone,message,vaultText,voiceSection:"daisy-text",command:"Call " + name + " at " + phone + " now. Say: " + message};
+}
+
 export async function dispatchHelixPersonalContact(client, member, request, ticketId, { prepare, execute, clarify }) {
-  const target = helixEmailCallBrief(request) || helixCallBrief(request);
+  const target = helixTextCallBrief(request) || helixEmailCallBrief(request) || helixCallBrief(request);
   if (!target) {
     if (/^(?:Helix[,:]?\s+)?call my personal contact\s+[\p{L}\p{M}.'’ -]+[.!]?$/iu.test(String(request).trim())) {
       await clarify();
@@ -97,7 +124,8 @@ export async function dispatchHelixPersonalContact(client, member, request, tick
     reason: purpose,
     recipient_name: target.name,
     phone: target.phone,
-    personal_vault_email: target.voiceSection ? target.vaultEmail : undefined,
+    personal_vault_email: target.voiceSection === "daisy-email" ? target.vaultEmail : undefined,
+    ...(target.vaultText ? {personal_vault_text:target.vaultText} : {}),
     voice_section: target.voiceSection,
     content: {
       opening, objective: purpose, key_points: [purpose],
