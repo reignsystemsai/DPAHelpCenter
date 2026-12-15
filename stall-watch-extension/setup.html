@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stall Watch by ChatGPT</title>
+<style>
+body { margin: 20px; min-width: 285px; max-width: 420px; font: 14px system-ui; }
+h1 { font-size: 18px; }
+label, input { display: block; }
+input { box-sizing: border-box; margin: 6px 0 12px; padding: 8px; width: 100%; }
+button { padding: 6px 12px; }
+</style>
+<h1>Stall Watch by ChatGPT</h1>
+<form>
+  <label for="key">Stall Watch access key</label>
+  <input id="key" type="password" autocomplete="off" required>
+  <button type="submit">Save key</button>
+  <button id="forget" type="button">Forget key</button>
+</form>
+<p id="status" role="status"></p>
+<script src="setup.js"></script>
+</html>

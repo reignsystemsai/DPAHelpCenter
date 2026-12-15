@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Stall Watch by ChatGPT",
+  "version": "1.0.0",
+  "description": "Send stall status from ChatGPT and Claude to your Lifestyle 6 Business Alerts.",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["https://fklchtsxahepzfzgcqdp.supabase.co/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "setup.html" },
+  "options_page": "setup.html",
+  "content_scripts": [{
+    "matches": ["https://chatgpt.com/*", "https://claude.ai/*"],
+    "js": ["watch.js"],
+    "run_at": "document_idle"
+  }]
+}
