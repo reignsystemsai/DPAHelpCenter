@@ -104,7 +104,7 @@
 .ph-readiness { display: inline-block; width: 34px; height: 5px; background: var(--ph-line); border-radius: 5px; vertical-align: middle; }
 .ph-readiness i { display: block; height: 100%; border-radius: inherit; background: var(--ph-blue); }
 .ph-status { display: inline-block; border-radius: 5px; padding: 3px 6px; background: #edf3ff; white-space: nowrap; }
-#prepCrmBoard .ph-stalled { background: var(--ph-navy); color: white; }
+#prepCrmBoard .ph-status.ph-stalled, #prepCrmBoard .ph-tag.ph-stalled { background: var(--ph-navy); color: white; }
 .ph-gauges { padding: 12px 15px; }
 .ph-gauge { display: flex; gap: 9px; align-items: center; padding: 10px; border: 1px solid var(--ph-line); border-radius: 9px; font-size: 12px; }
 .ph-gauge small { display: block; }
@@ -120,6 +120,7 @@
 }
 .ph-ring span { width: 100%; height: 100%; background: white; border-radius: 50%; display: grid; place-items: center; }
 .ph-timeline table { min-width: 990px; }
+.ph-timeline td { background: white; }
 .ph-timeline th, .ph-timeline td { border-right: 1px solid var(--ph-line); vertical-align: top; }
 .ph-timeline th { min-width: 61px; }
 .ph-timeline th:first-child { min-width: 108px; }
