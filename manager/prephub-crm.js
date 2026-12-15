@@ -63,12 +63,25 @@
       if (!credit.disputes && !credit.tracking) return "Credit · Review dispute options if needed";
       return "Credit · Track progress and confirm middle FICO";
     }
+    if (track.key === "income" && facts) {
+      if (!facts.income_entered) return "Income · Enter household income";
+      if (!facts.debts_confirmed) return "Income · Add and confirm monthly debts";
+      if (!facts.housing_entered) return "Income · Enter estimated housing payment";
+      return "Income · Review estimated DTI and save numbers";
+    }
+    if (track.key === "employment" && facts) return facts.employment_entered
+      ? "Job history · Review gaps and save history"
+      : "Job history · Enter two years of employers and dates";
+    if (track.key === "taxes" && facts) {
+      if (facts.tax_filing_status === "pending") return "Taxes · Follow up on an unfiled return";
+      if (facts.tax_filing_status === "started") return "Taxes · Finish confirming filed years, upload returns and save";
+      return "Taxes · Confirm filing status for the last two years";
+    }
     const planTrack = {credit: "Credit", income: "Income / DTI", employment: "Work History", taxes: "Taxes"}[track.key];
     const steps = plan?.area === planTrack ? plan.steps : [];
     const next = steps?.find(step => step.id !== "access" &&
       !["recorded", "client_reported", "saved_complete"].includes(step.status));
     if (next && track.key !== "taxes") return next.title;
-    if (track.key === "taxes" && facts?.tax_docs) return "Taxes · Confirm both filed years and save tax progress";
     if (track.key === "taxes") return "Taxes · Confirm filed years and upload both returns";
     return {credit: "Credit · Review Credit Journey progress", income: "Income · Enter income, debts and housing payment",
       employment: "Job history · Enter two years of employment and explain gaps"}[track.key];
