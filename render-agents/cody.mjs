@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { runSpecialist, specialist } from "./specialists.mjs";
 import { reignAgentKey } from "./reign-routing.mjs";
+import { createRenderWatch } from "./render-watch.mjs";
 
 const watch = process.argv[2] === "watch";
 const stop = new AbortController();
 process.on("SIGTERM", () => stop.abort());
 process.on("SIGINT", () => stop.abort());
 
-async function poll(event, operation) {
+async function poll(event, operation, interval = 45_000) {
   do {
     const started = Date.now();
     try {
@@ -19,7 +20,7 @@ async function poll(event, operation) {
       if (!watch) process.exitCode = 1;
     }
     if (watch && !stop.signal.aborted) {
-      await sleep(Math.max(0, 45_000 - (Date.now() - started)), undefined, { signal: stop.signal }).catch(error => {
+      await sleep(Math.max(0, interval - (Date.now() - started)), undefined, { signal: stop.signal }).catch(error => {
         if (error.name !== "AbortError") throw error;
       });
     }
@@ -27,7 +28,9 @@ async function poll(event, operation) {
 }
 
 console.log(JSON.stringify({ agent_id: "reign", event: "worker_started" }));
+const watchRender = createRenderWatch({ agent: "reign", apiKey: process.env.RENDER_API_KEY, queue: specialist });
 await Promise.all([
+  ...(watch ? [poll("render_watch", watchRender, 120_000)] : []),
   poll("assigned_jobs", () => runSpecialist({ metadata: { taskRunId: "reign-" + randomUUID() } }, reignAgentKey)),
   poll("manychat_dot_sweep", () => specialist({ action: "cody_audit" })),
 ]);

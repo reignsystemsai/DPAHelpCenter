@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { Render } from "@renderinc/sdk";
 import { browserJobs } from "./browser-jobs.mjs";
+import { createRenderWatch } from "./render-watch.mjs";
 import { isResearchJob, prepareRoute, queueAgent, reignAgentKey, visibleAgent } from "./reign-routing.mjs";
 
 const taskNames = new Map([
@@ -300,12 +301,13 @@ async function startMillieAudit(now) {
 
 async function poll(work, interval = pollInterval) {
   while (!stop.signal.aborted) {
+    const started = Date.now();
     try {
       await work();
     } catch (error) {
       console.error(error.message);
     }
-    await sleep(interval, undefined, { signal: stop.signal }).catch(error => {
+    await sleep(Math.max(0, interval - (Date.now() - started)), undefined, { signal: stop.signal }).catch(error => {
       if (error.name !== "AbortError") throw error;
     });
   }
@@ -328,7 +330,9 @@ async function dispatch() {
 }
 
 console.log(credentials[0] ? "Helix is listening for assigned jobs." : "Helix is waiting for its scoped Render API key.");
+const watchRender = createRenderWatch({ agent: "helix", apiKey: process.env.RENDER_API_KEY, queue });
 await Promise.all([
+  poll(watchRender, 120_000),
   poll(pollBrowser),
   poll(routePending),
   poll(daisyJobs),
