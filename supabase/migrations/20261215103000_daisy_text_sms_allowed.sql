@@ -1,4 +1,4 @@
-create or replace function public.daisy_text_sms_allowed(p_action_id uuid, p_phone text)
+create or replace function public.daisy_text_sms_allowed(p_action_id uuid, p_phone text, p_brief jsonb)
 returns boolean
 language sql
 stable
@@ -9,9 +9,11 @@ as $$
     select 1 from public.daisy_crm_actions a
     where a.id = p_action_id
       and a.kind = 'call'
+      and a.created_at > now() - interval '30 minutes'
       and a.status in ('executing', 'submitted')
       and a.payload->>'voice_section' = 'daisy-text'
       and a.payload->>'call_mode' = 'direct_number'
+      and a.payload->'personal_vault_text' = p_brief
       and a.payload #>> '{recipient,phone}' = p_phone
       and (
         exists (
@@ -34,5 +36,5 @@ as $$
   );
 $$;
 
-revoke all on function public.daisy_text_sms_allowed(uuid, text) from public, anon, authenticated;
-grant execute on function public.daisy_text_sms_allowed(uuid, text) to service_role;
+revoke all on function public.daisy_text_sms_allowed(uuid, text, jsonb) from public, anon, authenticated;
+grant execute on function public.daisy_text_sms_allowed(uuid, text, jsonb) to service_role;
