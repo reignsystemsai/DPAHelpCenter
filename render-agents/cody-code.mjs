@@ -111,12 +111,21 @@ export async function runCodeJob(apiKey, claim, agentId = "reign") {
     const before = await testCount(dir);
 
     const task = String(claim.request).replace(/^\s*CODE\b[:\s-]*(?:QUICK\s+)?/i, "").replace(/\bREPO:\s*\S+/i, "").trim();
-    const instructions = CODEX_RULES.replace("{{agent}}", name) + agent.instructions;
+    const readOnly = /\bdry[ -]run\b/i.test(task) && /\b(?:open no pull request|do not open (?:a )?(?:pull request|PR))\b/i.test(task);
+    const instructions = CODEX_RULES.replace("{{agent}}", name) + agent.instructions +
+      (readOnly ? " Leave the repository unchanged. Report the test command and its result." : "");
     const base = await run("git", ["rev-parse", "HEAD"], { cwd: dir });
     if (base.code !== 0) throw new Error(name + " could not read the base commit.");
     const result = await runCodingInGitHub({
-      agentId, token, ticketId: claim.ticket_id, repo, base: base.out.trim(), task: instructions + "\n\nTASK:\n" + task,
+      agentId, token, ticketId: claim.ticket_id, repo, base: base.out.trim(), readOnly, task: instructions + "\n\nTASK:\n" + task,
     });
+    if (readOnly) {
+      return {
+        status: "completed",
+        summary: "Dry run finished with no file changes. See the Codex step for the test results: " + result.runUrl,
+        artifact: "GitHub Actions run: " + result.runUrl,
+      };
+    }
     const applied = await run("git", ["apply", "--index", "--whitespace=nowarn", "-"], { cwd: dir, input: result.patch });
     if (applied.code !== 0) throw new Error(name + " could not apply the runner's patch. " + result.runUrl);
     const codex = { code: 0, out: "GitHub Actions run: " + result.runUrl };

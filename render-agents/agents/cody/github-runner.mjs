@@ -67,14 +67,14 @@ async function downloadPatch(artifact, token) {
   }
 }
 
-export async function runCodingInGitHub({ agentId, token, ticketId, repo, base, task }) {
+export async function runCodingInGitHub({ agentId, token, ticketId, repo, base, task, readOnly = false }) {
   const metadata = await github(runnerRepo, token).then(response => response.json());
   if (metadata.private !== true || metadata.visibility !== "private") {
     throw new Error("Cody's GitHub runner repository must stay private.");
   }
   const dispatch = await github(runnerRepo + "/actions/workflows/cody-coding.yml/dispatches", token, {
     ref: "main",
-    inputs: { ticket: ticketId, target: repo, base, task },
+    inputs: { ticket: ticketId, target: repo, base, task, ...(readOnly ? { read_only: true } : {}) },
   }).then(response => response.json());
   if (!Number.isSafeInteger(dispatch.workflow_run_id)) throw new Error("GitHub did not return a Cody run ID.");
   const runId = dispatch.workflow_run_id;
@@ -103,6 +103,7 @@ export async function runCodingInGitHub({ agentId, token, ticketId, repo, base, 
     if (run.status === "completed") {
       console.log(JSON.stringify({ agent_id: agentId, ticket_id: ticketId, github_run: runUrl, conclusion: run.conclusion }));
       if (run.conclusion !== "success") throw new Error("GitHub Actions ended with " + run.conclusion + ". " + runUrl);
+      if (readOnly) return { runUrl };
       const result = await github(runPath + "/artifacts", token).then(response => response.json());
       const artifact = result.artifacts?.find(candidate => candidate.name === "cody-patch");
       if (!artifact) throw new Error("GitHub Actions produced no Cody patch. " + runUrl);
