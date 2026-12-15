@@ -67,7 +67,7 @@ async function downloadPatch(artifact, token) {
   }
 }
 
-export async function runCodyInGitHub({ token, ticketId, repo, base, task }) {
+export async function runCodingInGitHub({ agentId, token, ticketId, repo, base, task }) {
   const metadata = await github(runnerRepo, token).then(response => response.json());
   if (metadata.private !== true || metadata.visibility !== "private") {
     throw new Error("Cody's GitHub runner repository must stay private.");
@@ -79,7 +79,7 @@ export async function runCodyInGitHub({ token, ticketId, repo, base, task }) {
   if (!Number.isSafeInteger(dispatch.workflow_run_id)) throw new Error("GitHub did not return a Cody run ID.");
   const runId = dispatch.workflow_run_id;
   const runUrl = "https://github.com/reignsystemsai/lifestylesix/actions/runs/" + runId;
-  console.log(JSON.stringify({ agent_id: "cody", ticket_id: ticketId, github_run: runUrl, status: "dispatched" }));
+  console.log(JSON.stringify({ agent_id: agentId, ticket_id: ticketId, github_run: runUrl, status: "dispatched" }));
 
   const runPath = runnerRepo + "/actions/runs/" + runId;
   const deadline = Date.now() + waitLimitMs;
@@ -101,7 +101,7 @@ export async function runCodyInGitHub({ token, ticketId, repo, base, task }) {
       continue;
     }
     if (run.status === "completed") {
-      console.log(JSON.stringify({ agent_id: "cody", ticket_id: ticketId, github_run: runUrl, conclusion: run.conclusion }));
+      console.log(JSON.stringify({ agent_id: agentId, ticket_id: ticketId, github_run: runUrl, conclusion: run.conclusion }));
       if (run.conclusion !== "success") throw new Error("GitHub Actions ended with " + run.conclusion + ". " + runUrl);
       const result = await github(runPath + "/artifacts", token).then(response => response.json());
       const artifact = result.artifacts?.find(candidate => candidate.name === "cody-patch");
