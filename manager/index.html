@@ -308,17 +308,29 @@
 
         <section class="view" id="view-prephub">
           <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div><h2>PREP<span>HUB</span></h2><p>Follow customers from their first PrepHub login through preparation and DPA readiness.</p></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
+          <div class="panel-head">
+            <label for="prepDateRange">Lead and spend date range
+              <select id="prepDateRange" disabled>
+                <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7">7 days</option>
+                <option value="14">14 days</option><option value="30" selected>30 days</option><option value="12months">12 months</option><option value="day">Pick a day</option>
+              </select>
+            </label>
+            <input type="date" id="prepSpecificDay" aria-label="Pick a day" hidden>
+          </div>
           <div class="stats crm-stats">
             <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-value" id="websiteLiveCount">—</div><div class="stat-top"><span class="stat-label">Website live</span></div><div class="stat-sub">Visitors online now</div></article>
             <article class="stat" style="--accent:#0057b8;--tint:#edf4ff"><div class="stat-value" id="prephubLiveCount">—</div><div class="stat-top"><span class="stat-label">PrepHub live</span></div><div class="stat-sub">Customers online now</div></article>
             <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-value" id="prepCustomerCount">—</div><div class="stat-top"><span class="stat-label">Total customers</span></div><div class="stat-sub">Active customer records</div></article>
-            <article class="stat" style="--accent:#0057b8;--tint:#edf4ff"><div class="stat-value" id="prepGoogleCount">—</div><div class="stat-top"><span class="stat-label">Google leads</span></div><div class="stat-sub">Active leads from Google</div></article>
-            <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-value" id="prepInstagramCount">—</div><div class="stat-top"><span class="stat-label">Instagram leads</span></div><div class="stat-sub">Active leads from Instagram</div></article>
+            <article class="stat" style="--accent:#0057b8;--tint:#edf4ff"><div class="stat-value" id="prepGoogleCount">—</div><div class="stat-top"><span class="stat-label">Google leads</span></div><div class="stat-sub">Spend <span id="prepGoogleSpend">—</span> · Cost per lead <span id="prepGoogleCpl">—</span></div></article>
+            <article class="stat" style="--accent:#6c4bd3;--tint:#f1edff"><div class="stat-value" id="prepInstagramCount">—</div><div class="stat-top"><span class="stat-label">Instagram leads</span></div><div class="stat-sub">Spend <span id="prepInstagramSpend">—</span> · Cost per lead <span id="prepInstagramCpl">—</span></div>
+              <div class="stat-sub"><button type="button" class="secondary" id="openPrepSpend" disabled>Enter spend</button></div>
+            </article>
+            <article class="stat"><div class="stat-value" id="prepSharedCount">—</div><div class="stat-top"><span class="stat-label">Shared links</span></div><div class="stat-sub">Spend <span id="prepSharedSpend">—</span> · Cost per lead <span id="prepSharedCpl">—</span></div></article>
             <article class="stat" style="--accent:#d22630;--tint:#fff0f1"><div class="stat-value" id="prepActionCount">—</div><div class="stat-top"><span class="stat-label">Needs department</span></div><div class="stat-sub"><span id="prepActionSub">Credit 0 · Tax 0 · Review 0</span></div></article>
             <article class="stat" style="--accent:#138a5b;--tint:#eaf8f2"><div class="stat-value" id="prepCreditPlanCount">—</div><div class="stat-top"><span class="stat-label">Credit plan requests</span></div><div class="stat-sub"><button type="button" class="secondary" id="openCreditPlanRequests">View requests</button></div></article>
           </div>
           <section class="panel" id="prepCrmPanel">
-            <div class="panel-head"><div><h3>Homebuyer Workflow</h3><small>New / Not Engaged → Engaged / Preparation → DPA Ready. Drag a complete lead row between groups.</small></div>
+            <div class="panel-head"><div class="page-head"><h2>Homebuyer Workflow</h2></div>
               <select id="prepCrmFilter" aria-label="Filter Homebuyer Workflow"><option value="all">All customers</option><option value="login">Awaiting login</option><option value="credit">Credit</option><option value="income">DTI &amp; Income</option><option value="taxes">Taxes</option><option value="work">Work History</option></select>
             </div>
             <div class="crm-board" id="prepCrmBoard"></div>
@@ -1256,19 +1268,23 @@
         rowsByStage.set(name,rows);
         const folded=collapsed.has(name);
         const workflowOpen=workflow?.opened.has(name);
+        const row=(record,columns)=>`<div class="crm-grid crm-row ${selected.has(record.id)?"selected":""}" draggable="true" data-row-id="${record.id}" style="--group:${color}">
+            <div class="crm-select-cell"><input class="lead-check" type="checkbox" aria-label="Select ${safeHtml(record.name)}" ${selected.has(record.id)?"checked":""}></div>
+            ${columns(record).map((cell,index)=>index===0
+              ? `<div class="crm-name"><span class="stage-dot"></span><span class="grab-handle">⠿</span>${cell}</div>`
+              : `<div>${cell}</div>`).join("")}
+          </div>`;
+        const header=(columns,kind)=>`<div class="crm-grid ${kind}"><div class="crm-select-cell"><input class="stage-check" type="checkbox" aria-label="Select all ${label} leads"></div>${columns.map(column=>`<div>${column}</div>`).join("")}</div>`;
         return `<section class="crm-group ${folded?"collapsed":""} ${workflowOpen?"workflow-mode":""}" data-stage="${name}" style="--group:${color}">
           <div class="crm-group-title">
             <button class="crm-collapse" type="button" aria-expanded="${!folded&&!workflowOpen}"><span class="crm-arrow">${workflowOpen?"›":"⌄"}</span>${label}</button>
-            ${workflow?`<button class="workflow-toggle ${workflowOpen?"active":""}" type="button" aria-expanded="${workflowOpen}"><span aria-hidden="true">${workflowOpen?"⌄":"›"}</span> Transaction Workflow</button>`:""}
+            ${workflow?`<button class="workflow-toggle ${workflowOpen?"active":""}" type="button" aria-expanded="${workflowOpen}"><span aria-hidden="true">${workflowOpen?"⌄":"›"}</span> ${workflow.label||"Transaction Workflow"}</button>`:""}
           </div>
-          <div class="crm-grid crm-head"><div class="crm-select-cell"><input class="stage-check" type="checkbox" aria-label="Select all ${label} leads"></div>${headers.map(header=>`<div>${header}</div>`).join("")}</div>
-          <div class="group-body">${rows.map(record=>`<div class="crm-grid crm-row ${selected.has(record.id)?"selected":""}" draggable="true" data-row-id="${record.id}" style="--group:${color}">
-            <div class="crm-select-cell"><input class="lead-check" type="checkbox" aria-label="Select ${safeHtml(record.name)}" ${selected.has(record.id)?"checked":""}></div>
-            ${cells(record).map((cell,index)=>index===0
-              ? `<div class="crm-name"><span class="stage-dot"></span><span class="grab-handle">⠿</span>${cell}</div>`
-              : `<div>${cell}</div>`).join("")}
-          </div>`).join("")}</div>
-          ${workflow?`<div class="stage-workflow">${rows.length?rows.map(workflow.card).join(""):`<div class="workflow-empty">No buyers are in ${label} yet. Their workflows will move here with them.</div>`}</div>`:""}
+          ${header(headers,"crm-head")}
+          <div class="group-body">${rows.map(record=>row(record,cells)).join("")}</div>
+          ${workflowOpen?`<div class="stage-workflow">${rows.length
+            ? workflow.cells ? header(workflow.headers,"workflow-grid-head")+rows.map(record=>row(record,workflow.cells)).join("") : rows.map(workflow.card).join("")
+            : `<div class="workflow-empty">No leads are in ${label} yet.</div>`}</div>`:""}
         </section>`;
       }).join("");
       board.scrollLeft=scrollLeft;
@@ -1545,6 +1561,7 @@
     const prepGroupCollapsed=new Set();
     function showPrepWorkflow(){const group=prepCustomers.find(c=>!c.archived)?.group||"New Leads";prepWorkflowGroups.add(group);prepGroupCollapsed.delete(group);renderPrep();}
 
+    const prepNurtureStages=new Set();
     let prepCrmSnapshot="";
     function renderPrepCrm(){
       const active=prepCustomers.filter(customer=>!customer.archived&&!customer.purging);
@@ -1572,7 +1589,7 @@
         const nancyStep=nancy?`${labels[nancy.step]||displayStatus(nancy.step)} · ${nancy.hold||dateLabel(nancy.due_at)}`:customer.crmFacts?"—":"Unavailable";
         return {customer,buyer:buyersByLead.get(customer.dbId),readiness,checkpoint:M.checkpoint(customer,task),lastTouch:touch?dateTime(touch):"—",nancyStep};
       });
-      const snapshot=JSON.stringify([filter,[...selectedPrepIds],prepared.map(({customer,buyer,readiness,checkpoint,lastTouch,nancyStep})=>
+      const snapshot=JSON.stringify([filter,[...selectedPrepIds],[...prepNurtureStages],prepared.map(({customer,buyer,readiness,checkpoint,lastTouch,nancyStep})=>
         [customer.id,customer.name,M.groupFor(customer),customer.leadSource,M.leadTracks(customer).map(track=>track.key),M.automaticGroup(customer),
           buyer?.id,buyer?.owner,readiness,checkpoint,lastTouch,nancyStep,customer.leadId,customer.createdAt,
           customer.firstName,customer.lastName,customer.email,customer.phone,customer.zip,customer.city])]);
@@ -1595,6 +1612,15 @@
             ...[checkpoint,lastTouch,nancyStep].map(value=>`<span title="${safeHtml(value)}">${safeHtml(value)}</span>`),
             ...[customer.leadId,customer.createdAt,customer.firstName,customer.lastName,customer.email,customer.phone,customer.zip,customer.city].map(value=>safeHtml(value||"—"))];
         },
+        workflow:{label:"Nurture Workflow",opened:prepNurtureStages,
+          headers:["Name","Owner","PrepHub login","Credit","Taxes","Income","Job history","100% ready","Application","Call with Doug","Handoff","Nancy next step","Last touch"],
+          cells:customer=>{
+            const {buyer,readiness,nancyStep,lastTouch}=entries.get(customer.id);
+            return [safeHtml(customer.name),ownerButton(buyer||{id:0}),
+              safeHtml(customer.claimedAt||customer.crmFacts?.login?"Logged in":"Awaiting login"),
+              ...["credit","taxes","income","employment"].map(key=>readiness.sections[key]===25?"Complete":"—"),
+              readiness.score===100?"Ready":"—","—","—","—",safeHtml(nancyStep),safeHtml(lastTouch)];
+          }},
         onRender:renderPrepCrm,onSelect:renderPrep,onOpen:customer=>openPrepRecord(customer.id),
         onOwner:customer=>{
           const buyer=entries.get(customer.id)?.buyer;
