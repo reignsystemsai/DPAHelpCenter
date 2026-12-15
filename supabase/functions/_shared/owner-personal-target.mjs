@@ -1,0 +1,47 @@
+// The trusted Helix queue prepends the number from Doug's saved owner contacts.
+// Match both names so a number found elsewhere in the command cannot be dialed.
+export function ownerPersonalContactTarget(question) {
+  const match = String(question).trim().match(
+    /^Call ([\p{L}][\p{L}\p{M}.'’ -]{0,80}?) at (\+?[\d(). -]+) now\.\s+(?:Helix[,:]?\s+)?call my personal contact ([\p{L}][\p{L}\p{M}.'’ -]{0,80}?)\.?$/iu,
+  );
+  if (!match) return null;
+
+  const [, resolvedName, rawPhone, requestedName] = match;
+  const nameKey = (name) => name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  if (nameKey(resolvedName) !== nameKey(requestedName)) return null;
+
+  let phone = rawPhone.replace(/\D/g, "");
+  if (phone.length === 10 && !rawPhone.startsWith("+")) phone = "1" + phone;
+  if (!rawPhone.startsWith("+") && (phone.length !== 11 || !phone.startsWith("1"))) return null;
+  if (!/^[1-9]\d{7,14}$/.test(phone) || (phone.startsWith("1") && phone.length !== 11)) return null;
+  return { name: resolvedName.trim(), phone: "+" + phone };
+}
+
+export async function dispatchHelixPersonalContact(client, member, request, ticketId, { prepare, execute }) {
+  const target = ownerPersonalContactTarget(request);
+  if (!target) return null;
+  if (member.role !== "owner" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(ticketId || "")) {
+    throw new Error("An authenticated owner call with a unique request ID is required.");
+  }
+
+  const saved = await client.from("daisy_crm_actions").select("*")
+    .eq("id", ticketId).eq("created_by", member.user_id).maybeSingle();
+  if (saved.error) throw saved.error;
+  if (saved.data) return { ok: true, action: saved.data, answer: saved.data.provider_id
+    ? "That call request has already been placed."
+    : "That call request has already been recorded. Check its status before retrying." };
+
+  const opening = "Hi! This is Daisy, Doug's digital assistant.";
+  const purpose = "Doug asked me to reach you on his behalf.";
+  const result = await prepare(client, member, {
+    owner_request: request,
+    reason: purpose,
+    recipient_name: target.name,
+    phone: target.phone,
+    content: {
+      opening, objective: purpose, key_points: [purpose],
+      script_text: opening + "\n" + purpose,
+    },
+  }, request, ticketId);
+  return execute(client, member, result.action, request);
+}
