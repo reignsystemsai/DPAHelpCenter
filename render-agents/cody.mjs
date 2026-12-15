@@ -32,6 +32,6 @@ const watchRender = createRenderWatch({ agent: "reign", apiKey: process.env.REND
 await Promise.all([
   ...(watch ? [poll("render_watch", watchRender, 120_000)] : []),
   poll("assigned_jobs", () => runSpecialist({ metadata: { taskRunId: "reign-" + randomUUID() } }, reignAgentKey)),
-  poll("manychat_dot_sweep", () => specialist({ action: "cody_audit" })),
+  poll("manychat_dot_watch", () => specialist({ action: "cody_audit" })),
   ...(watch ? [poll("stall_watch", () => specialist({ action: "reign_stall_watch" }), 120_000)] : []),
 ]);
