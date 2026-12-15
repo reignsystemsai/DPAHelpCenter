@@ -63,7 +63,7 @@ async function github(path, token, init = {}) {
       authorization: "Bearer " + token,
       accept: "application/vnd.github+json",
       "content-type": "application/json",
-      "user-agent": "cody-coder",
+      "user-agent": "reign-coding-runner",
       ...(init.headers || {}),
     },
     signal: AbortSignal.timeout(20000),
@@ -74,15 +74,16 @@ async function github(path, token, init = {}) {
 }
 
 const CODEX_RULES = [
-  "You are Cody, Doug's coding agent. Make the change the task asks for, completely, in this repository.",
+  "You are {{agent}}, Doug's coding agent. Make the change the task asks for, completely, in this repository.",
   "Rules: keep each feature in its own module/folder (never mix Daisy's business-call code with PrepHub lead-call code);",
   "change only what the task needs; keep existing tests passing; add or update tests for what you change;",
   "run the test suite before you finish; do not touch secrets, .env files, CI config or deployment settings;",
+  "ChatGPT and every agent need Doug's explicit YES for the specific action before suspending, deleting, scaling down, or changing the plan of Reign's Render worker srv-dcf2jat6e07s73bbh7i0.",
   "do not commit, push or open pull requests yourself (the worker does that). End with a short plain-English summary of what you changed and why.",
 ].join(" ");
 
-export async function runCodeJob(apiKey, claim, agentId = "cody") {
-  const agent = agentId === millieCoding.id ? millieCoding : { id: "cody", name: "Cody", instructions: "" };
+export async function runCodeJob(apiKey, claim, agentId = "reign") {
+  const agent = agentId === millieCoding.id ? millieCoding : { id: "reign", name: "Reign", instructions: " Keep quick fixes local to the requested part of the app. If the task requires broader work, report it for Millie." };
   if (agent.id !== agentId) throw new Error("Unknown coding agent");
   const { name } = agent;
   const repo = parseRepo(String(claim.request ?? ""));
@@ -109,8 +110,8 @@ export async function runCodeJob(apiKey, claim, agentId = "cody") {
     await run("npm", ["ci", "--silent"], { cwd: dir, timeoutMs: 600000 });
     const before = await testCount(dir);
 
-    const task = String(claim.request).replace(/^\s*CODE\b[:\s-]*/i, "").replace(/\bREPO:\s*\S+/i, "").trim();
-    const instructions = CODEX_RULES.replace("Cody", name) + agent.instructions;
+    const task = String(claim.request).replace(/^\s*CODE\b[:\s-]*(?:QUICK\s+)?/i, "").replace(/\bREPO:\s*\S+/i, "").trim();
+    const instructions = CODEX_RULES.replace("{{agent}}", name) + agent.instructions;
     const base = await run("git", ["rev-parse", "HEAD"], { cwd: dir });
     if (base.code !== 0) throw new Error(name + " could not read the base commit.");
     const result = await runCodingInGitHub({
