@@ -954,7 +954,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
   <script src="/manager/webinar-upload.js?v=2"></script>
-  <script src="/manager/prephub-crm.js?v=20261214"></script>
+  <script src="/manager/prephub-crm.js?v=20261214-checkpoints"></script>
 <script>
     let buyers=[];
     let prepCustomers=[];
@@ -1009,7 +1009,8 @@
     }
     async function loadManagerData(){
       const sync=document.getElementById("managerSync");sync.hidden=true;
-      const [leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
+      const [prepCrmResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
+        supabaseClient.rpc("manager_prephub_crm_facts"),
         supabaseClient.from("prephub_leads").select("*").order("created_at",{ascending:false}),
         supabaseClient.from("lead_operations").select("*"),
         supabaseClient.from("manager_members").select("*"),
@@ -1033,6 +1034,7 @@
       const readyForDpa=lead=>lead.nurture_track==="dpa"||lead.initial_readiness_score===100||lead.current_readiness_score===100;
       renderMarketing(liveLeads,communicationsResult.data||[],operationsResult.data||[]);
       loadPublisherSettings();
+      const crmFacts=new Map((prepCrmResult.data||[]).map(fact=>[fact.id,fact]));
       prepCustomers=liveLeads.map((lead,index)=>{
         const customer=mapPrepCustomer(lead,index,operationsByLead);
         const engagement=engagementByLead.get(lead.id);
@@ -1040,7 +1042,7 @@
         const isDpa=readyForDpa(lead)||["DPA Transfers","DPA Transfer Leads"].includes(fields?.prep_group)||fields?.workflow_stage==="dpa";
         const isEngaged=engagement?.engaged||customer.claimedAt||fields?.prep_group==="Engaged Leads"||fields?.workflow_stage==="preparation";
         const group=isDpa?"DPA Transfers":isEngaged?"Engaged Leads":engagementResult.error?"Engagement Unavailable":"New Leads";
-        return {...customer,engagement,group,dpaEnteredAt:lead.dpa_entered_at,
+        return {...customer,engagement,group,dpaEnteredAt:lead.dpa_entered_at,crmFacts:crmFacts.get(lead.id),
           crmMove:fields?.crm_move,assessment:lead.assessment||{},intakeFocus:(lead.focus_areas||[]).map(area=>String(area).toLowerCase()),
           purging:Boolean(operationsByLead.get(lead.id)?.purging_at)};
       });
