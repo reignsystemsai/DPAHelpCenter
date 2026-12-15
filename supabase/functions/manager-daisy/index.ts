@@ -1,5 +1,6 @@
 import {asksWhoIsOnline,onlinePresenceReport} from './online-presence.mjs';
 import {dispatchOwnerCallRequest,cancelOwnerCallRequest} from '../_shared/owner-call-request.ts';
+import {dispatchHelixPersonalContact} from '../_shared/owner-personal-target.mjs';
 import {startLeadCall,startWorklistCall,worklistSession} from '../_shared/lead-call.ts';
 import {savedScriptNumber} from '../_shared/saved-script-dispatch.ts';
 import {commandHistory,recentOwnerCallContext,beginCommandAudit} from '../_shared/command-context.ts';
@@ -87,6 +88,12 @@ Deno.serve(async req=>{
    try{finishCommandAudit=await beginCommandAudit(client,member,body);}catch{console.error('Daisy command audit unavailable');}
    const question=clean(body.question);if(!question)return await reportJson({error:'Ask a CRM question first'},400);
    if(member.role==='owner'&&stopCallCommand(question)){const pendingCancelled=await cancelOwnerCallRequest(client,member,body.conversation_id);const stopped=await stopOwnerCalls(client,member,question);return await reportJson({ok:true,answer:pendingCancelled?'The pending call request is cancelled. '+stopped.answer:stopped.answer,action_drafts:stopped.actions,query_evidence:[],script_changes:[],caller_settings_changes:[]});}
+   if(member.role==='owner'&&body.request_id&&/^[A-Za-z0-9_-]{43}$/.test((req.headers.get('x-worker-launcher-key')||'').trim())){
+    const personal=await dispatchHelixPersonalContact(client,member,question,body.request_id,{prepare:prepareDirectNumberCall,execute:executeCurrentCall});
+    if(personal)return await reportJson({ok:personal.ok,answer:personal.answer,action_drafts:personal.action?[personal.action]:[],query_evidence:[],script_changes:[],caller_settings_changes:[],as_of:iso(Date.now()),mode:'direct_call',request_strategy:'owner_request'});
+    if(/^(?:Helix[,:]?\s+)?call my personal contact\b/i.test(question)||/\bnow\.\s+(?:Helix[,:]?\s+)?call my personal contact\b/i.test(question))
+      return await reportJson({ok:false,error:'No call was placed: Helix did not resolve one matching personal contact.'},400);
+   }
    if(member.role==='owner'&&body.request_id){const call=await dispatchOwnerCallRequest(client,member,{...body,question});if(call)return await reportJson({ok:true,answer:call.answer,action_drafts:call.action?[call.action]:[],query_evidence:[],script_changes:[],caller_settings_changes:[],as_of:iso(Date.now()),mode:call.action?.payload?.call_mode==='direct_number'?'direct_call':'saved_script_call',request_strategy:'owner_call_understanding_v2',call_request_id:call.request_id||null,pending_call:!!call.pending,client_context_count:0});}
    const visibleIds=Array.isArray(body.visible_action_ids)?body.visible_action_ids.filter((id:any)=>typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id)).slice(-20):[];
    const needsDraftContext=visibleIds.length>0||/\b(call|script|draft|place|send|approve|finalize|execute|go ahead|do it|yes)\b/i.test(question);
