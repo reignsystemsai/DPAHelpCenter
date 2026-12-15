@@ -33,7 +33,7 @@ export function helixCallBrief(request) {
     const target = ownerPersonalContactTarget(text);
     return target ? { ...target, message: "" } : null;
   }
-  const brief = rawBrief.replace(/(?:^|\s)Text the summary to \+?[\d(). -]+\.?$/i, "").trim();
+  const brief = rawBrief.replace(/(?:^|\s+(?:and\s+)?)Text the summary(?: to \+?[\d(). -]+)?\.?$/i, "").trim();
   if (brief && !/^(?:say|message|ask)\s*:/i.test(brief)) return null;
   const message = brief.replace(/^(?:say|message|ask)\s*:\s*/i, "")
     .replace(/\s+Ask\s*:\s*/gi, "\n").trim();
