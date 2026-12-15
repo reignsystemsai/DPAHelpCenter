@@ -88,6 +88,13 @@ async function rpc(name:string,args:Record<string,unknown>={}) {
   if(error)throw Error(name+":"+error.code);
   return data;
 }
+async function ownerHelixReply(body:string) {
+  const allowed=await rpc("prephub_audit_owner_sms_allowed").catch(error=>{
+    console.error("Helix owner text reply consent check failed",error instanceof Error ? error.message : "unknown error");
+    return false;
+  });
+  return twiml(allowed ? body : "");
+}
 async function twilio(account:string,address:string,form?:Record<string,string>) {
   const res=await fetch(address,{method:form?"POST":"GET",signal:AbortSignal.timeout(9000),headers:{Authorization:"Basic "+btoa(account+":"+token)},body:form?new URLSearchParams(form):undefined});
   return {ok:res.ok,status:res.status,data:await res.json()};
@@ -328,18 +335,32 @@ Deno.serve(async req=>{
         const reminderReply=await rpc("owner_sms_multi_reply",{p_sid:sid,p_body:input.get("Body")||"",p_kind:type});
         if(!automatic&&type==="MESSAGE"&&reminderReply?.handled)
           return twiml(reminderReply.ambiguous?"Several reminders are open. Reply YES followed by the number shown in the reminder text.":"");
-        const media=!automatic&&type==="MESSAGE" ? helixVoiceMedia(input,account,sid) : null;
-        if(media){
-          if(await rpc("doug_helix_voice_claim",{p_sid:sid}))
-            EdgeRuntime.waitUntil(queueHelixVoice(media,sid,account,service).catch(()=>{}));
-          return twiml();
-        }
-        const command=(input.get("Body")??"").trim();
-        if (!automatic && type==="MESSAGE" && /^SM/i.test(sid) && command && Array.from(command).length<=2000 &&
-            !/^(?:YES|NO|STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT|HELP|INFO|START|UNSTOP)(?:\s|$)/i.test(command)) {
-          const ticket=await rpc("doug_helix_enqueue",{p_source:"sms",p_event:sid,p_request:command});
-          const optedIn=ticket.created && await rpc("prephub_audit_owner_sms_allowed");
-          return twiml(optedIn ? helixConfirmation(ticket.request) : "");
+        if(!automatic&&type==="MESSAGE"){
+          const command=(input.get("Body")??"").trim();
+          if(command){
+            if(Array.from(command).length>2000)
+              return await ownerHelixReply("Helix did not queue this order because it exceeds 2,000 characters. Please shorten it and resend.");
+            if(/^(?:YES|NO|STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT|HELP|INFO|START|UNSTOP)(?:\s|$)/i.test(command))
+              return await ownerHelixReply("Helix did not queue this order because it starts with a reserved reply. Start your order with Helix and resend.");
+            let ticket;
+            try{
+              ticket=await rpc("doug_helix_enqueue",{p_source:"sms",p_event:sid,p_request:command});
+            }catch(error){
+              console.error("Helix owner text intake failed",error instanceof Error ? error.message : "unknown error");
+              return await ownerHelixReply("Helix could not confirm your order was queued. Check the job board before resending.");
+            }
+            if(!ticket?.id)
+              return await ownerHelixReply("Helix could not confirm your order was queued. Check the job board before resending.");
+            return ticket.created ? await ownerHelixReply("Helix queued your order. Ticket ID: "+ticket.id) : twiml();
+          }
+
+          const media=helixVoiceMedia(input,account,sid);
+          if(media){
+            if(await rpc("doug_helix_voice_claim",{p_sid:sid}))
+              EdgeRuntime.waitUntil(queueHelixVoice(media,sid,account,service).catch(()=>{}));
+            return twiml();
+          }
+          return await ownerHelixReply("Helix did not queue this message because it contained no order text or supported voice note. Please resend it as text.");
         }
       }
       const recorded=await rpc("prephub_sms_inbound",{p_phone:input.get("From"),p_sid:sid,p_kind:type,p_text:input.get("Body")||"",p_auto:automatic});
