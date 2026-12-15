@@ -25,3 +25,9 @@ test("Millie dispatches the shared workflow only on a private runner", async t =
     ticket: "test", target: job.repo, base: "abc", task: "test",
   });
 });
+
+test("Millie's coding profile is frozen and has the expected identity", () => {
+  assert.ok(Object.isFrozen(millieCoding));
+  assert.equal(millieCoding.id, "millie");
+  assert.equal(millieCoding.name, "Millie");
+});
