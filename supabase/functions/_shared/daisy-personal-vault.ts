@@ -24,7 +24,7 @@ export async function sendPersonalVaultEmail(req: Request, client: any, body: an
     .eq("id", actionId).eq("kind", "call").maybeSingle();
   if (error) return reply({error:"Could not verify the call"}, 503);
   const authorized = call?.payload?.personal_vault_email;
-  if (!call || call.lead_id || call.payload.call_mode !== "direct_number" ||
+  if (!call || call.lead_id || call.payload.call_mode !== "direct_number" || call.payload.voice_section !== "daisy-email" ||
       !["executing","submitted"].includes(call.status) ||
       !(Date.now() - Date.parse(call.created_at) < 30 * 60_000) ||
       authorized?.item !== item || authorized.address !== address) {
