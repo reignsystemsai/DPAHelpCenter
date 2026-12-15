@@ -1,0 +1,41 @@
+const host = "https://www.dpahelpcenter.com";
+export const smsLinks = {
+  prephub: host + "/prephub/",
+  application: host + "/application/",
+  registration: host + "/webinar/prephub-live/",
+};
+export const smsSteps = [
+  ["welcome","new","Right after signup", "Hi {first_name}, welcome to PREPHUB. Your plan is ready here: {prephub_link}"],
+  ["missed","new","10 minutes after Daisy gets no answer or voicemail", "Hi {first_name}, Daisy from Doug's team just tried you. Your PREPHUB plan is waiting: {prephub_link}. Call 1-833-302-8953 or text back anytime."],
+  ["login_2","new","Day 2 · only before first login", "Hi {first_name}, your PREPHUB preparation checklist has a step waiting. Log in to continue: {prephub_link}"],
+  ["login_4","new","Day 4 · only before first login", "Hi {first_name}, your next step is in PREPHUB. Log in to pick up your plan: {prephub_link}"],
+  ["login_7","new","Day 7 · only before first login", "Hi {first_name}, ready to work on your homebuyer checklist? Open your PREPHUB plan here: {prephub_link}"],
+  ["login_14","new","Day 14 · last login reminder", "Hi {first_name}, your PREPHUB checklist is here when you're ready. Log in to see your next step: {prephub_link}"],
+  ...[7,14,30].map(day=>["step_"+day,"engaged","Day "+day+" on the same step", "Hi {first_name}, you're {score}% ready. Your next step is {section}. Pick up where you left off: {prephub_link}"]),
+  ["ready","ready","When a PREPHUB lead reaches 100%", "Hi {first_name}, you're 100% ready! Doug's team will reach out to start your application."],
+  ["dpa_start","ready","Signup at 100% or entry to the DPA track", "Hi {first_name}, you're ready. Start your application here: {application_link}"],
+  ["dpa_resume","applied","Application saved and unfinished after 3 days", "Hi {first_name}, your application is saved. Finish it here: {application_link}"],
+  ["callback","callback","After a callback from the verified voice number is scheduled", "Hi {first_name}, you asked for a callback. Doug's team will call you {day_time} from 689-268-1400."],
+  ["transfer","callback","Transfer did not connect and a same-day Doug callback is assigned", "Hi {first_name}, sorry we missed each other. Doug will call you back today."],
+  ["live_registered","live","At registration", "You're registered for PREPHUB Live with Doug, Tue {date} at 7 PM ET. Link: {live_link}"],
+  ["live_day","live","Day before", "PREPHUB Live with Doug is tomorrow at 7 PM ET. Bring your questions: {live_link}"],
+  ["live_hour","live","1 hour before", "PREPHUB Live starts in 1 hour (7 PM ET): {live_link}"],
+  ["live_start","live","At start", "We're live now! Join here: {live_link}"],
+  ["live_replay","live","Next day if they didn’t attend and a replay is available", "Missed PREPHUB Live? Watch the replay: {replay_link}"],
+];
+const byKey=new Map(smsSteps.map(step=>[step[0],step[3]]));
+export const approvedSmsFormat = body => "DPA Help Center: "+String(body).trim()+" Reply STOP to opt out.";
+export function renderSmsStep(key,context={}) {
+  const copy=byKey.get(key);
+  if(!copy)throw Error("Unknown PREPHUB SMS step");
+  const values={prephub_link:smsLinks.prephub,application_link:smsLinks.application,...context};
+  return approvedSmsFormat(copy.replace(/\{([a-z_]+)\}/g,(match,token)=>{
+    const value=values[token];
+    if(value==null||value==="")return match;
+    if(token.endsWith("_link")){
+      const url=new URL(value);
+      if(url.origin!==host||url.username||url.password)throw Error("Invalid PREPHUB SMS link");
+    }
+    return String(value);
+  }));
+}
