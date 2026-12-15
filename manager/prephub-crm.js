@@ -1,0 +1,78 @@
+(function (root, factory) {
+  const model = factory();
+  if (typeof module === "object" && module.exports) module.exports = model;
+  else root.PrepCrm = model;
+})(globalThis, () => {
+  const groups = [
+    {name: "new", label: "New / Not Engaged", color: "#c8102e"},
+    {name: "preparation", label: "Engaged / Preparation", color: "#0057b8"},
+    {name: "dpa", label: "DPA Ready", color: "#22a06b"}
+  ];
+  const tracks = [
+    {key: "credit", label: "Credit", aliases: ["credit", "credit_review"], answer: "credit_640_plus"},
+    {key: "income", label: "Income", aliases: ["income", "dti", "income_review", "dti_review"], answer: "income_70k_plus"},
+    {key: "employment", label: "Job history", aliases: ["job", "employment", "work_history", "employment_review"], answer: "job_history_2yrs"},
+    {key: "taxes", label: "Taxes", aliases: ["tax", "taxes", "taxes_review"], answer: "tax_returns_2yrs"}
+  ];
+  const isNo = value => value === false || /^no$/i.test(String(value));
+  const leadTracks = lead => tracks.filter(track =>
+    track.aliases.some(alias => lead.intakeFocus.includes(alias)) || isNo(lead.assessment[track.answer]));
+
+  function progress(lead) {
+    const score = Number(lead.readinessScore ?? lead.intakeScore) || 0;
+    const sections = lead.crmFacts?.sections ?? {};
+    const known = tracks.filter(track => sections[track.key] === 0 || sections[track.key] === 25);
+    const ready = known.length === tracks.length ? known.filter(track => sections[track.key] === 25).length * 25 : score;
+    return {score: ready, sections};
+  }
+
+  function automaticGroup(lead) {
+    if (progress(lead).score === 100) return "dpa";
+    return lead.claimedAt || lead.crmFacts?.login ? "preparation" : "new";
+  }
+
+  function groupFor(lead) {
+    const stage = automaticGroup(lead);
+    return lead.crmMove?.atStage === stage && groups.some(group => group.name === lead.crmMove.group)
+      ? lead.crmMove.group : stage;
+  }
+
+  function checkpoint(lead, task) {
+    const stage = automaticGroup(lead);
+    if (stage === "new") return "Log in to PrepHub";
+    if (stage === "dpa") return "Preparation complete · DPA handoff";
+    const {sections} = progress(lead);
+    const plan = task?.preparation_plan;
+    const track = tracks.find(t => sections[t.key] === 0 ||
+      sections[t.key] !== 25 && leadTracks(lead).includes(t));
+    if (!track) return "Review remaining PrepHub sections";
+    const facts = lead.crmFacts;
+    if (track.key === "credit" && facts) {
+      const credit = facts.credit || {};
+      if (!credit.path) return "Credit · Choose paid, outside, or free plan";
+      if (credit.path === "paid") {
+        if (!credit.partner) return "Credit · Connect with the plan partner";
+        if (!credit.started) return "Credit · Start the paid plan";
+        return "Credit · Check plan progress and confirm middle FICO";
+      }
+      if (credit.path === "outside") return credit.check_back
+        ? "Credit · Follow up on outside plan (" + credit.check_back + ")"
+        : "Credit · Set an outside-plan check-in";
+      if (!credit.reports) return "Credit · Upload all three bureau reports";
+      if (!credit.reviewed) return "Credit · Analyze reports for discrepancies";
+      if (!credit.disputes && !credit.tracking) return "Credit · Review dispute options if needed";
+      return "Credit · Track progress and confirm middle FICO";
+    }
+    const planTrack = {credit: "Credit", income: "Income / DTI", employment: "Work History", taxes: "Taxes"}[track.key];
+    const steps = plan?.area === planTrack ? plan.steps : [];
+    const next = steps?.find(step => step.id !== "access" &&
+      !["recorded", "client_reported", "saved_complete"].includes(step.status));
+    if (next && track.key !== "taxes") return next.title;
+    if (track.key === "taxes" && facts?.tax_docs) return "Taxes · Confirm both filed years and save tax progress";
+    if (track.key === "taxes") return "Taxes · Confirm filed years and upload both returns";
+    return {credit: "Credit · Review Credit Journey progress", income: "Income · Enter income, debts and housing payment",
+      employment: "Job history · Enter two years of employment and explain gaps"}[track.key];
+  }
+
+  return {groups, tracks, leadTracks, progress, automaticGroup, groupFor, checkpoint};
+});
