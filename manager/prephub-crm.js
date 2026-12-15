@@ -10,7 +10,7 @@
   ];
   const tracks = [
     {key: "credit", label: "Credit", aliases: ["credit", "credit_review"], answer: "credit_640_plus"},
-    {key: "income", label: "Income", aliases: ["income", "dti", "income_review", "dti_review"], answer: "income_70k_plus"},
+    {key: "income", label: "Income & debts", aliases: ["income", "dti", "income_review", "dti_review"], answer: "income_70k_plus"},
     {key: "employment", label: "Job history", aliases: ["job", "employment", "work_history", "employment_review"], answer: "job_history_2yrs"},
     {key: "taxes", label: "Taxes", aliases: ["tax", "taxes", "taxes_review"], answer: "tax_returns_2yrs"}
   ];
