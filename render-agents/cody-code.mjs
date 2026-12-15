@@ -112,11 +112,6 @@ export async function runCodeJob(apiKey, claim, agentId = "cody") {
       });
       const applied = await run("git", ["apply", "--index", "--whitespace=nowarn", "-"], { cwd: dir, input: result.patch });
       if (applied.code !== 0) throw new Error("Cody could not apply the runner's patch. " + result.runUrl);
-      const changes = await run("git", ["diff", "--cached", "--name-only", "-z"], { cwd: dir });
-      if (changes.code !== 0 || changes.out.split("\u0000").some(path =>
-        path.startsWith(".github/workflows/") || /(^|\/)\.env($|\.)/.test(path))) {
-        throw new Error("The runner patch contains a protected path. " + result.runUrl);
-      }
       codex = { code: 0, out: "GitHub Actions run: " + result.runUrl };
     } else {
       codex = await run("npx", ["-y", "@openai/codex@latest", "exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "-C", dir, instructions + "\n\nTASK:\n" + task], {
@@ -140,8 +135,17 @@ export async function runCodeJob(apiKey, claim, agentId = "cody") {
         return { status: "blocked", summary: "Millie's coding run or tests failed, so no approval is ready.", artifact: "" };
       }
     }
-    const staged = await run("git", ["add", "-A"], { cwd: dir });
-    if (staged.code !== 0) throw new Error("Git could not stage the coding changes.");
+    if (agentId === "cody") {
+      const protectedChanges = await run("git", [
+        "diff", "--cached", "--quiet", "--", ".github/workflows", ":(glob)**/.env", ":(glob)**/.env.*",
+      ], { cwd: dir });
+      if (protectedChanges.code !== 0) {
+        throw new Error("Cody could not verify that the staged patch leaves protected paths untouched. " + codex.out);
+      }
+    } else {
+      const staged = await run("git", ["add", "-A"], { cwd: dir });
+      if (staged.code !== 0) throw new Error("Git could not stage the coding changes.");
+    }
     const commit = await run("git", ["commit", "-qm", name + ": " + task.slice(0, 72)], { cwd: dir });
     if (commit.code !== 0) throw new Error("Git could not commit the coding changes.");
     const push = await run("git", ["-c", "http.extraheader=" + auth, "push", "-u", "origin", branch], { cwd: dir, timeoutMs: 180000 });
