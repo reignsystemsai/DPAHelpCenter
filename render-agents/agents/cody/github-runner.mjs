@@ -24,7 +24,9 @@ async function github(path, token, body, redirect = "error") {
     signal: AbortSignal.timeout(20000),
   });
   if (!response.ok && !(redirect === "manual" && response.status === 302)) {
-    throw new Error("GitHub Actions returned HTTP " + response.status + " for " + path);
+    const error = new Error("GitHub Actions returned HTTP " + response.status + " for " + path);
+    error.status = response.status;
+    throw error;
   }
   return response;
 }
@@ -81,8 +83,23 @@ export async function runCodingInGitHub({ agentId, token, ticketId, repo, base, 
 
   const runPath = runnerRepo + "/actions/runs/" + runId;
   const deadline = Date.now() + waitLimitMs;
+  let runWasVisible = false;
+  let loggedVisibilityWait = false;
   while (Date.now() < deadline) {
-    const run = await github(runPath, token).then(response => response.json());
+    let run;
+    try {
+      run = await github(runPath, token).then(response => response.json());
+      runWasVisible = true;
+    } catch (error) {
+      // A successful dispatch can return its ID before the run is visible.
+      if (runWasVisible || error.status !== 404) throw error;
+      if (!loggedVisibilityWait) {
+        loggedVisibilityWait = true;
+        console.log(JSON.stringify({ ticket_id: ticketId, github_run: runUrl, status: "waiting_for_github_run" }));
+      }
+      await sleep(2000);
+      continue;
+    }
     if (run.status === "completed") {
       console.log(JSON.stringify({ agent_id: agentId, ticket_id: ticketId, github_run: runUrl, conclusion: run.conclusion }));
       if (run.conclusion !== "success") throw new Error("GitHub Actions ended with " + run.conclusion + ". " + runUrl);

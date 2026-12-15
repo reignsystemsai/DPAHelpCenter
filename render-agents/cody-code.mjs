@@ -46,9 +46,14 @@ async function testCount(dir) {
 }
 
 export function parseRepo(request) {
-  const m = /\bREPO:\s*([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)/i.exec(request);
-  const repo = m ? m[1] : DEFAULT_REPO;
-  return [...ALLOWED_REPOS].find((r) => r.toLowerCase() === repo.toLowerCase()) || null;
+  const header = /\bREPO:\s*(\S*)/i.exec(request);
+  if (!header) return DEFAULT_REPO;
+
+  const selector = header[1].replace(/[),;.!?]+$/, "").toLowerCase();
+  return [...ALLOWED_REPOS].find(repo => {
+    const canonical = repo.toLowerCase();
+    return selector === (selector.includes("/") ? canonical : canonical.split("/")[1]);
+  }) ?? null;
 }
 
 async function github(path, token, init = {}) {
@@ -80,10 +85,16 @@ export async function runCodeJob(apiKey, claim, agentId = "cody") {
   const agent = agentId === millieCoding.id ? millieCoding : { id: "cody", name: "Cody", instructions: "" };
   if (agent.id !== agentId) throw new Error("Unknown coding agent");
   const { name } = agent;
+  const repo = parseRepo(String(claim.request ?? ""));
+  if (!repo) {
+    return {
+      status: "blocked",
+      summary: "The REPO value is missing or outside my allowed list. Use DPAHelpCenter, helux-ai-workforce, or lifestylesix, with or without the reignsystemsai/ prefix.",
+      artifact: "",
+    };
+  }
   const token = process.env.GITHUB_TOKEN?.trim();
   if (!token) return { status: "blocked", summary: "I can't code yet: my GitHub access (GITHUB_TOKEN) isn't set on my worker.", artifact: "" };
-  const repo = parseRepo(claim.request);
-  if (!repo) return { status: "blocked", summary: "That repository isn't on my allowed list (helux-ai-workforce, DPAHelpCenter, lifestylesix).", artifact: "" };
 
   const dir = await mkdtemp(join(tmpdir(), agentId + "-"));
   const branch = agentId + "/" + String(claim.ticket_id).slice(0, 8) + "-" + Date.now().toString(36);
