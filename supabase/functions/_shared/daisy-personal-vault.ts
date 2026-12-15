@@ -24,11 +24,22 @@ export async function sendPersonalVaultEmail(req: Request, client: any, body: an
     .eq("id", actionId).eq("kind", "call").maybeSingle();
   if (error) return reply({error:"Could not verify the call"}, 503);
   const authorized = call?.payload?.personal_vault_email;
+  const confirmation = body.corrected_address_confirmation;
+  const corrected = address !== authorized?.address;
+  const now = Date.now();
+  const completeReadback = Number.isSafeInteger(confirmation?.played_at) &&
+    Number.isSafeInteger(confirmation?.confirmed_at) &&
+    confirmation.played_at <= confirmation.confirmed_at &&
+    now - confirmation.played_at < 120_000 &&
+    confirmation.confirmed_at <= now + 2000 &&
+    now - confirmation.confirmed_at < 30_000;
+  const ownerSmoke = String(call?.payload?.recipient?.phone || "").replace(/\D/g, "") === "13055189384";
   if (!call || call.lead_id || call.payload.call_mode !== "direct_number" || call.payload.voice_section !== "daisy-email" ||
       !["executing","submitted"].includes(call.status) ||
       !(Date.now() - Date.parse(call.created_at) < 30 * 60_000) ||
-      authorized?.item !== item || authorized.address !== address) {
-    return reply({error:"Address and item must match Doug's active approved call"}, 403);
+      authorized?.item !== item ||
+      (corrected && (ownerSmoke || !completeReadback))) {
+    return reply({error:"The item and recipient need a valid approval on an active call"}, 403);
   }
   const [{data: blocked,error: suppressionError},{data: publisher,error: publisherError}] = await Promise.all([
     client.from("prephub_email_suppressions").select("email").eq("email", address).limit(1).maybeSingle(),
