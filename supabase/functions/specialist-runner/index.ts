@@ -11,7 +11,8 @@ Deno.serve(async (request: Request) => {
     const raw = await request.text();
     if (raw.length > 17000) return reply({ error: "Invalid request" }, 400);
     const { action, ...data } = JSON.parse(raw);
-    if (!["claim", "finish", "audit_claim", "audit_finish", "dispatch", "run_report", "atlas_claim", "cody_audit", "millie_audit", "route_pending", "route_assign", "route_split", "daisy_pending", "daisy_done", "cody_reset_test"].includes(action)) {
+    const browser = ["browse_enqueue", "browse_claim", "browse_finish"].includes(action);
+    if (!browser && !["claim", "finish", "audit_claim", "audit_finish", "dispatch", "run_report", "atlas_claim", "cody_audit", "millie_audit", "route_pending", "route_assign", "route_split", "daisy_pending", "daisy_done", "cody_reset_test"].includes(action)) {
       return reply({ error: "Invalid request" }, 400);
     }
     const url = Deno.env.get("SUPABASE_URL");
@@ -23,7 +24,7 @@ Deno.serve(async (request: Request) => {
     const millie = action === "millie_audit";
     const route = ["route_pending", "route_assign", "daisy_pending", "daisy_done"].includes(action);
     const split = action === "route_split";
-    const rpc = reset ? "doug_cody_reset_test_thread" : atlas ? "doug_render_atlas_claim" : cody ? "doug_render_cody_hourly"
+    const rpc = browser ? "doug_browser_runner" : reset ? "doug_cody_reset_test_thread" : atlas ? "doug_render_atlas_claim" : cody ? "doug_render_cody_hourly"
       : millie ? "doug_millie_audit" : split ? "doug_helix_split" : route ? "doug_helix_router" : "doug_specialist_runner";
     const parameters = atlas
       ? { p_key: launcherKey, p_id: data.ticket_id ?? null }
