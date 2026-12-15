@@ -61,6 +61,7 @@ test("asks for a missing message and never prepares or places the call", async (
   for (const request of [
     "Call Test Person at +12025550123 now.",
     "Call Test Person at +12025550123 now. Say: Text the summary to +12025550125.",
+    "Call Test Person at +12025550123 now. Say: and Text the summary.",
     "Call Test Person at +12025550123 now. Helix, call my personal contact Test Person",
     "Helix, call my personal contact Test Person",
   ]) {
@@ -69,5 +70,17 @@ test("asks for a missing message and never prepares or places the call", async (
     });
     assert.equal(result.answer, "What's the message?");
   }
-  assert.equal(texts, 4);
+  assert.equal(texts, 5);
+});
+
+test("keeps the exact message after Helix strips the summary destination", async () => {
+  const routed = "Call Test Person at +12025550123 now. Say: Are you free? and Text the summary.";
+  const result = await dispatch(db(null), owner, routed, requestId, {
+    prepare: async (_client, _member, args) => {
+      assert.equal(args.content.script_text, "Hi! This is Daisy, Doug's digital assistant.\nAre you free?");
+      return { action: { id: requestId } };
+    },
+    execute: async (_client, _member, action) => ({ ok: true, action }),
+  });
+  assert.equal(result.action.id, requestId);
 });
