@@ -366,9 +366,13 @@ Deno.serve(async req=>{
         if(!automatic&&type==="MESSAGE"&&reminderReply?.handled)
           return twiml(reminderReply.ambiguous?"Several reminders are open. Reply YES followed by the number shown in the reminder text.":"");
         const browserReply=(input.get("Body")??"").trim();
-        if(!automatic&&type==="MESSAGE"&&/^SM/i.test(sid)&&browserReply&&
-          !/^Helix\b/i.test(browserReply)&&
-          await rpc("doug_browser_text_reply",{p_sid:sid,p_body:browserReply}))return twiml();
+        if(!automatic&&type==="MESSAGE"&&/^SM/i.test(sid)&&browserReply&&!/^Helix\b/i.test(browserReply)){
+          const matched=await rpc("doug_browser_text_reply_route",{p_sid:sid,p_body:browserReply});
+          if(matched?.ticket_id){
+            if(!matched.duplicate)console.log(JSON.stringify({event:"browser_owner_reply_received",ticket_id:matched.ticket_id}));
+            return twiml();
+          }
+        }
         if(!automatic&&type==="MESSAGE"){
           const command=(input.get("Body")??"").trim();
           if(command){

@@ -12,8 +12,10 @@ export function browserJobs({ url, agentKey, controlKey, queue, sms, request = f
       return;
     }
     if (job.status !== "ready") return;
-    const { ticket_id, lease_id, step_id, goal, answer, action, proof } = job;
-    const finish = (status, result) => queue({ action: "browse_finish", ticket_id, lease_id, status, result });
+    const { ticket_id, lease_id, step_id, goal, answer, action, proof, checkpoint } = job;
+    const finish = (status, result, nextCheckpoint) => queue({
+      action: "browse_finish", ticket_id, lease_id, status, result, checkpoint: nextCheckpoint,
+    });
     let response;
     try {
       response = await request(endpoint, {
@@ -25,8 +27,8 @@ export function browserJobs({ url, agentKey, controlKey, queue, sms, request = f
           authorization: "Bearer " + agentKey,
           "X-Browser-Control-Key": controlKey,
         },
-        body: JSON.stringify({ jobId: ticket_id, stepId: step_id, goal, answer, action, proof }),
-        signal: AbortSignal.timeout(82_000),
+        body: JSON.stringify({ jobId: ticket_id, stepId: step_id, lease: lease_id, goal, answer, action, proof, checkpoint }),
+        signal: AbortSignal.timeout(145_000),
       });
     } catch {
       // The same step ID is reused so an uncertain HTTP result cannot submit twice.
@@ -38,9 +40,12 @@ export function browserJobs({ url, agentKey, controlKey, queue, sms, request = f
       return;
     }
     if (!response.ok) {
-      const message = action === "approve"
-        ? "The browser could not confirm the submission. Check PrepHub before retrying."
-        : "The private browser could not continue this job.";
+      const error = await response.json().catch(() => ({}));
+      const message = response.status === 410 && typeof error.error === "string"
+        ? error.error
+        : action === "approve"
+          ? "The browser could not confirm the submission. Check PrepHub before retrying."
+          : "The private browser could not continue this job.";
       await finish("blocked", message);
       return;
     }
@@ -50,7 +55,10 @@ export function browserJobs({ url, agentKey, controlKey, queue, sms, request = f
       await finish("blocked", "The private browser returned an invalid job result.");
       return;
     }
-    await finish(outcome.status, outcome.result);
-    console.log(JSON.stringify({ event: "helix_browser_job_result", ticket_id, status: outcome.status }));
+    const recorded = await finish(outcome.status, outcome.result, outcome.checkpoint);
+    if (recorded.status === "recorded") {
+      console.log(JSON.stringify({ event: "helix_browser_job_result", ticket_id, status: outcome.status,
+        action, checkpointSaved: Boolean(outcome.checkpoint) }));
+    }
   };
 }
