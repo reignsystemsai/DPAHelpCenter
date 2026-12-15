@@ -17,9 +17,38 @@ export function ownerPersonalContactTarget(question) {
   return { name: resolvedName.trim(), phone: "+" + phone };
 }
 
-export async function dispatchHelixPersonalContact(client, member, request, ticketId, { prepare, execute }) {
-  const target = ownerPersonalContactTarget(request);
-  if (!target) return null;
+// One explicit number is allowed in the dial target. Summary routing stays in the
+// owner request for the existing summary worker and is never spoken to the recipient.
+export function helixCallBrief(request) {
+  const text = String(request).trim();
+  const direct = text.match(/^Call ([\p{L}][\p{L}\p{M}.'’ -]{0,80}?) at (\+?[0-9(). -]+) now\.(?:\s+([\s\S]+))?$/iu);
+  if (!direct) return null;
+  const [, name, rawPhone, rawBrief = ""] = direct;
+  const phone = rawPhone.replace(/\D/g, "");
+  const dial = phone.length === 10 && !rawPhone.startsWith("+") ? "1" + phone : phone;
+  if (!/^[1-9]\d{7,14}$/.test(dial) || (dial.startsWith("1") && dial.length !== 11)) return null;
+  if (!rawPhone.startsWith("+") && !/^1\d{10}$/.test(dial)) return null;
+
+  if (/^(?:Helix[,:]?\s+)?call my personal contact\b/i.test(rawBrief)) {
+    const target = ownerPersonalContactTarget(text);
+    return target ? { ...target, message: "" } : null;
+  }
+  const brief = rawBrief.replace(/(?:^|\s)Text the summary to \+?[\d(). -]+\.?$/i, "").trim();
+  if (brief && !/^(?:say|message|ask)\s*:/i.test(brief)) return null;
+  const message = brief.replace(/^(?:say|message|ask)\s*:\s*/i, "")
+    .replace(/\s+Ask\s*:\s*/gi, "\n").trim();
+  return { name, phone: "+" + dial, message };
+}
+
+export async function dispatchHelixPersonalContact(client, member, request, ticketId, { prepare, execute, clarify }) {
+  const target = helixCallBrief(request);
+  if (!target) {
+    if (/^(?:Helix[,:]?\s+)?call my personal contact\s+[\p{L}\p{M}.'’ -]+[.!]?$/iu.test(String(request).trim())) {
+      await clarify();
+      return { ok: true, answer: "What's the message?" };
+    }
+    return null;
+  }
   if (member.role !== "owner" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(ticketId || "")) {
     throw new Error("An authenticated owner call with a unique request ID is required.");
   }
@@ -31,8 +60,12 @@ export async function dispatchHelixPersonalContact(client, member, request, tick
     ? "That call request has already been placed."
     : "That call request has already been recorded. Check its status before retrying." };
 
+  if (!target.message) {
+    await clarify();
+    return { ok: true, answer: "What's the message?" };
+  }
   const opening = "Hi! This is Daisy, Doug's digital assistant.";
-  const purpose = "Doug asked me to reach you on his behalf.";
+  const purpose = target.message;
   const result = await prepare(client, member, {
     owner_request: request,
     reason: purpose,
