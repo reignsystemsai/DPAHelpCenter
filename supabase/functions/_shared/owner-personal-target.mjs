@@ -33,11 +33,18 @@ export function helixCallBrief(request) {
     const target = ownerPersonalContactTarget(text);
     return target ? { ...target, message: "" } : null;
   }
-  const brief = rawBrief.replace(/(?:^|\s+(?:and\s+)?)Text the summary(?: to \+?[\d(). -]+)?\.?$/i, "").trim();
+  let brief = rawBrief.replace(/(?:^|\s+(?:and\s+)?)Text the summary(?: to \+?[\d(). -]+)?\.?$/i, "").trim();
   if (brief && !/^(?:say|message|ask)\s*:/i.test(brief)) return null;
+  let vaultEmail;
+  const vault = brief.match(/\s+Vault:\s+DPA welcome email to ([a-z0-9.!#$%&'*+/=?^_{}|~-]+@[a-z0-9.-]+\.[a-z]{2,})\.?$/i);
+  if (/\s+Vault:/i.test(brief) && !vault) throw new Error("Name the approved DPA welcome email and one email address.");
+  if (vault) {
+    vaultEmail = { item: "dpa-welcome", address: vault[1].toLowerCase() };
+    brief = brief.slice(0, vault.index).trim();
+  }
   const message = brief.replace(/^(?:say|message|ask)\s*:\s*/i, "")
     .replace(/\s+Ask\s*:\s*/gi, "\n").trim();
-  return { name, phone: "+" + dial, message };
+  return { name, phone: "+" + dial, message, ...(vaultEmail ? { vaultEmail } : {}) };
 }
 
 export async function dispatchHelixPersonalContact(client, member, request, ticketId, { prepare, execute, clarify }) {
@@ -71,6 +78,7 @@ export async function dispatchHelixPersonalContact(client, member, request, tick
     reason: purpose,
     recipient_name: target.name,
     phone: target.phone,
+    personal_vault_email: target.vaultEmail,
     content: {
       opening, objective: purpose, key_points: [purpose],
       script_text: opening + "\n" + purpose,

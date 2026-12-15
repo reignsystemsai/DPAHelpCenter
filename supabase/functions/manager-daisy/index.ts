@@ -1,3 +1,4 @@
+import {sendPersonalVaultEmail} from '../_shared/daisy-personal-vault.ts';
 import {asksWhoIsOnline,onlinePresenceReport} from './online-presence.mjs';
 import {dispatchOwnerCallRequest,cancelOwnerCallRequest} from '../_shared/owner-call-request.ts';
 import {dispatchHelixPersonalContact} from '../_shared/owner-personal-target.mjs';
@@ -30,7 +31,9 @@ Deno.serve(async req=>{
  let finishCommandAudit:any=null;const commandToolErrors:any[]=[];
  async function reportJson(data:any,status=200){if(finishCommandAudit)try{data.command_audit_saved=await finishCommandAudit(data,commandToolErrors);}catch{data.command_audit_saved=false;}return json(data,status);}
  try{
-  const requestStartedAt=Date.now(),client=db(),member=await helixOrManager(client,req),body=await req.json(),action=body.action||'report';
+  const requestStartedAt=Date.now(),client=db(),body=await req.json(),action=body.action||'report';
+  if(action==='personal_vault_email')return await sendPersonalVaultEmail(req,client,body);
+  const member=await helixOrManager(client,req);
   if(action==='test_room'){const r=await testRoomAction(client,member,body);if(r.audio_response){const bytes=new Uint8Array(await r.audio_response.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return json({ok:true,audio_base64:btoa(binary)});}return json(r);}
   if(action==='preparation_queue')return json(await preparationQueue(client,member));
   if(action==='worklist_session')return json(await worklistSession(client,member,body));
