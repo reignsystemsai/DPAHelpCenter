@@ -67,8 +67,8 @@ export function helixEmailCallBrief(request) {
 
 // TEXT is a first command word. Incidental uses of "text" do not select the dedicated worker.
 export function helixTextCallBrief(request) {
-  const input = String(request).trim().replace(/^(?:Helix\s*[,.:]?\s+)?/i, "");
-  if (!/^TEXT\b/i.test(input)) return null;
+  const input = String(request).trim().replace(/^(?:Helix(?:\s*[,.:]\s*|\s+))?/i, "");
+  if (!/^TEXT\s+call\b/i.test(input)) return null;
   const text = input.replace(/\s+(?:and\s+)?Text the summary(?: to \+?[\d(). -]+)?\.?$/i, "");
   const match = text.match(/^TEXT\s+call\s+([\p{L}][\p{L}\p{M}.'’ -]{0,80}?)\s+at\s+(\+?[\d(). -]+?)\s+(?:and\s+)?([\s\S]+)$/iu);
   if (!match) throw new Error("TEXT calls need one phone number and an approved item or exact message.");
