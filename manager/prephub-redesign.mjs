@@ -2,10 +2,17 @@ import { days, dayColumn } from './credit-journey-model.mjs';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
 
 const sections = [
-  { key: 'new', title: 'New / Not Engaged' },
-  { key: 'preparation', title: 'Engaged / Preparation' },
-  { key: 'dpa', title: 'DPA Ready - Handoff' }
+  { key: 'new', title: 'New / Not Engaged', color: '#d22630', note: 'Came in, never logged in. Each lead drops straight into its nurture track.' },
+  { key: 'preparation', title: 'Engaged / Preparation', color: '#2f6fdb', note: 'Logged in. Same track, now getting the engaged messages.' },
+  { key: 'dpa', title: 'DPA Ready · Handoff', color: '#138a5b', note: 'Hit 100%. Here only to confirm the handoff to the DPA Department.' }
 ];
+const segments = score => `<span class="ph-seg" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i class="${score >= i * 25 ? 'on' : ''}"></i>`).join('')}</span>`;
+const ring = (value, label) => {
+  const r = 30, c = 2 * Math.PI * r;
+  return `<svg class="ph-ringsvg" viewBox="0 0 76 76" width="76" height="76" aria-hidden="true"><circle cx="38" cy="38" r="${r}" fill="none" stroke="#e9edf5" stroke-width="3"/>
+    <circle class="ph-arc" cx="38" cy="38" r="${r}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c * value} ${c}" transform="rotate(-90 38 38)"/>
+    <text x="38" y="44" text-anchor="middle">${label}</text></svg>`;
+};
 const headings = ['Name', 'Owner', 'Track', 'Source', 'State', 'Readiness', 'Status', 'Also needs', 'Last touch'];
 const shortDay = label => ({ 'Day 0 +3h': '+3 hrs', 'Later/Monthly': 'Monthly', '100%': 'To 100%' })[label] || label;
 const status = entry => entry.section === 'dpa' ? entry.handoff : entry.stalledDays ? `Stalled ${entry.stalledDays}d` :
@@ -24,7 +31,7 @@ export function mountPrepRedesign(root, options) {
   let scrollTimer;
 
   root.innerHTML = `<div class="ph-counters" aria-label="PrepHub totals"></div>
-    <section class="ph-priority"><header><h2>Needs Doug Now</h2><button type="button" data-pause></button></header>
+    <section class="ph-priority"><header><div><h2>Priority <em class="ph-pcount">0</em></h2><span>Who needs you right now · worst first</span></div><button type="button" data-pause></button></header>
       <div class="ph-running" tabindex="0" aria-label="Priority leads"></div></section>
     <div class="ph-sections"></div>
     <dialog class="ph-dialog" aria-labelledby="ph-dialog-title"></dialog>`;
@@ -36,7 +43,7 @@ export function mountPrepRedesign(root, options) {
   const pause = root.querySelector('[data-pause]');
   const setPaused = value => {
     paused = value;
-    pause.textContent = paused ? 'Resume' : 'Pause';
+    pause.textContent = paused ? '▶ Resume' : '❚❚ Pause';
     pause.setAttribute('aria-pressed', String(paused));
   };
   setPaused(paused);
@@ -50,14 +57,14 @@ export function mountPrepRedesign(root, options) {
 
   const leadButton = (entry, tag = false) => `<button type="button" data-ph-open="${esc(entry.lead.id)}"
     class="${tag ? 'ph-tag' : 'ph-name'} ${tag && entry.stalledDays ? 'ph-stalled' : ''}" title="${esc(entry.lead.name)}">${esc(tag ? shortName(entry) : entry.lead.name)}${tag && entry.stalledDays ? ` · ${entry.stalledDays}d` : ''}</button>`;
-  const badge = entry => `<span class="ph-status ${entry.stalledDays ? 'ph-stalled' : ''}">${esc(status(entry))}</span>`;
+  const badge = entry => `<span class="ph-status ${entry.stalledDays ? 'ph-stalled' : entry.moving || entry.section === 'dpa' ? '' : 'ph-none'}">${esc(status(entry))}</span>`;
   const lastTouch = entry => entry.lastTouch ? date(entry.lastTouch) : 'No touch yet';
 
   function table(list) {
     const rows = list.map(entry => `<tr data-ph-row="${esc(entry.lead.id)}">
       <th scope="row">${leadButton(entry)}</th><td>${entry.buyer ? `<button type="button" class="ph-owner" data-ph-owner="${entry.buyer.id}">${esc(entry.buyer.owner === 'Unassigned' ? 'Assign' : entry.buyer.owner || 'Assign')}</button>` : '—'}</td>
-      <td>${esc(entry.track?.label || '—')}</td><td>${esc(entry.lead.leadSource || '—')}</td><td>${esc(state(entry))}</td>
-      <td><span class="ph-readiness" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, entry.score))}%"></i></span> ${entry.score}%</td><td>${badge(entry)}</td>
+      <td><span class="ph-track">${esc(entry.track?.label || '—')}</span></td><td>${esc(entry.lead.leadSource || '—')}</td><td>${esc(state(entry))}</td>
+      <td><span class="ph-rd">${segments(entry.score)}<b>${entry.score}%</b></span></td><td>${badge(entry)}</td>
       <td>${esc(entry.alsoNeeds.map(track => track.label).join(' · ') || '—')}</td><td>${esc(lastTouch(entry))}</td></tr>`).join('');
     return `<div class="ph-table-scroll"><table><thead><tr>${headings.map(title => `<th scope="col">${title}</th>`).join('')}</tr></thead>
       <tbody>${rows || '<tr><td colspan="9">No leads in this view.</td></tr>'}</tbody></table></div>`;
@@ -70,23 +77,29 @@ export function mountPrepRedesign(root, options) {
       const moving = entries.filter(entry => entry.moving).length;
       const stalled = entries.filter(entry => entry.stalledDays).length;
       const tracked = moving + stalled;
-      const percent = tracked ? Math.round(moving * 100 / tracked) : null;
-      return `<article class="ph-gauge"><div class="ph-ring" style="--ph-progress:${percent ?? 0}%"><span>${percent === null ? '—' : percent + '%'}</span></div>
-        <div><h4>${label}</h4><strong>${entries.length}</strong> ${entries.length === 1 ? 'lead' : 'leads'}<small>${moving} moving · ${stalled} stalled</small></div></article>`;
+      return `<article class="ph-gauge">${ring(tracked ? moving / tracked : 0, entries.length)}
+        <div><h4>${label}</h4><span><b class="ph-mv">${moving}</b> moving · <b>${stalled}</b> stalled</span>
+        <small>${tracked ? Math.round(moving * 100 / tracked) : 0}% in motion</small></div></article>`;
     }).join('');
-    const lanes = tracks.map(track => `<tr><th scope="row">${track.label}</th>${track.key !== 'credit'
-      ? `<td colspan="${days.length}" class="ph-empty">No Marketing journey published.</td>`
-      : days.map(day => {
+    const x = index => ((index + .5) / days.length * 100).toFixed(2);
+    const head = `<div class="ph-lane ph-days"><div></div><div class="ph-rail">${days.map((day, i) =>
+      `<span style="left:${x(i)}%">${shortDay(day)}</span>`).join('')}</div></div>`;
+    const lanes = tracks.map(track => {
+      const credit = track.key === 'credit';
+      const nodes = days.map((day, i) => `<i class="ph-node${credit && messageDays.has(day) ? ' on' : ''}" style="left:${x(i)}%"${credit && messageDays.has(day) ? ' title="Marketing message goes out"' : ''}></i>`).join('');
+      const pods = credit ? days.map((day, i) => {
         const entries = track.entries.filter(entry => entry.dayLabel === day).sort(worstFirst);
-        const collapse = entries.length >= 3;
-        return `<td>${(collapse ? entries.slice(0, 1) : entries).map(entry => leadButton(entry, true)).join('')}
-          ${collapse ? `<details class="ph-more"><summary aria-label="${entries.length - 1} more leads on ${day}">+${entries.length - 1}</summary><div>${entries.slice(1).map(entry => leadButton(entry, true)).join('')}</div></details>` : ''}</td>`;
-      }).join('')}</tr>`).join('');
-    return `<div class="ph-gauges">${gauges}</div>
-      ${changed ? '<p class="ph-unavailable" role="status">Live journey progress is unavailable.</p>' : ''}
-      <div class="ph-table-scroll ph-timeline"><table><thead><tr><th scope="col">Track</th>${days.map(day =>
-        `<th scope="col">${shortDay(day)}${messageDays.has(day) ? '<span class="ph-dot" title="Marketing message" aria-label="Marketing message"></span>' : ''}</th>`).join('')}</tr></thead>
-      <tbody>${lanes}</tbody></table></div>`;
+        if (!entries.length) return '';
+        const more = entries.length >= 3 ? `<details class="ph-more" style="left:${x(i)}%"><summary aria-label="${entries.length - 1} more leads on ${day}">+${entries.length - 1}</summary><div>${entries.slice(1).map(entry => leadButton(entry, true)).join('')}</div></details>` : '';
+        const shown = entries.length >= 3 ? entries.slice(0, 1) : entries;
+        return shown.map((entry, j) => `<span class="ph-pod${j ? ' lo' : ''}" style="left:${x(i)}%">${leadButton(entry, true)}</span>`).join('') + more;
+      }).join('') : '';
+      return `<div class="ph-lane"><div class="ph-lb"><b>${track.label}</b><span>${credit ? 'Credit Journey (Marketing tab)' : 'Journey not built yet'}</span></div>
+        <div class="ph-rail"><i class="ph-line"></i><i class="ph-scan"></i>${nodes}${pods}</div></div>`;
+    }).join('');
+    return `<div class="ph-hud">${changed ? '<p class="ph-unavailable" role="status">Live journey progress is unavailable.</p>' : ''}
+      <div class="ph-gauges">${gauges}</div><div class="ph-scroll"><div class="ph-lanes">${head}${lanes}</div></div>
+      <div class="ph-legend"><span><i class="mv"></i>Moving</span><span><i class="st"></i>Stalled</span><span><i class="msg"></i>Message goes out here</span><span>Click any lead for details</span></div></div>`;
   }
 
   function render({ customers, buyers, templates, journey, contact, sources, unavailable, now = Date.now() }, force = false) {
@@ -101,28 +114,32 @@ export function mountPrepRedesign(root, options) {
     if (!force && snapshot === previous) return;
     previous = snapshot;
     const inSection = key => entries.filter(entry => entry.section === key);
-    counters.innerHTML = sections.map(({ key, title }) =>
-      `<article class="stat"><span class="stat-label">${key === 'dpa' ? 'DPA Ready' : title}</span><strong class="stat-value">${inSection(key).length}</strong></article>`).join('') +
-      `<article class="stat"><span class="stat-label">Google + Instagram leads</span><strong class="stat-value">${esc(sources.total)}</strong>
-      <small>Google ${esc(sources.google)} · Instagram ${esc(sources.instagram)}</small></article>`;
+    const all = Math.max(1, entries.length);
+    counters.innerHTML = sections.map(({ key, title, color }) =>
+      `<article class="stat"><strong class="stat-value">${inSection(key).length}</strong><span class="stat-label">${key === 'dpa' ? 'DPA Ready' : title}</span>
+      <i class="ph-bar"><b style="width:${Math.round(inSection(key).length * 100 / all)}%;background:${color}"></b></i></article>`).join('') +
+      `<article class="stat"><strong class="stat-value">${esc(sources.google)} · ${esc(sources.instagram)}</strong><span class="stat-label">Google · Instagram leads</span>
+      <i class="ph-bar"><b style="width:100%;background:#0e1b4d"></b></i></article>`;
 
     const scroll = running.scrollTop;
     const priority = entries.filter(entry => entry.section !== 'dpa' && (entry.stalledDays || !entry.lastTouch) &&
       entry.priorityKey !== entry.lead.crmPriorityDone).sort(worstFirst);
-    running.innerHTML = priority.map((entry, index) => `<article class="ph-priority-row">
-      <span class="ph-rank">${index + 1}</span><div>${leadButton(entry)}<small>${esc([
+    running.innerHTML = priority.map((entry, index) => `<article class="ph-priority-row" style="--gc:${sections.find(section => section.key === entry.section).color}">
+      <span class="ph-rank">${index + 1}</span><i class="ph-pdot"></i><div>${leadButton(entry)}<small>${esc([
         entry.stalledDays ? status(entry) : 'No touch yet', entry.track?.label, entry.dayLabel,
         sections.find(section => section.key === entry.section).title
       ].filter(Boolean).join(' - '))}</small></div>
       <span class="ph-message">${esc(entry.nextMessage || 'No message scheduled')}</span>
       <div class="ph-actions"><button type="button" data-ph-open="${esc(entry.lead.id)}">Open</button>
-      <button type="button" data-ph-move="${esc(entry.lead.id)}">Move</button><button type="button" data-ph-done="${esc(entry.lead.id)}">Done</button></div>
+      <button type="button" data-ph-move="${esc(entry.lead.id)}">Move</button><button type="button" class="ph-done" data-ph-done="${esc(entry.lead.id)}">Done</button></div>
       </article>`).join('') || '<p class="ph-empty">No leads need attention.</p>';
     running.scrollTop = scroll;
+    root.querySelector('.ph-pcount').textContent = priority.length;
 
     panel.innerHTML = sections.map(({ key, title }) => {
       const list = inSection(key);
-      if (key === 'dpa') return `<section class="panel ph-section" data-ph-section="dpa"><header><h2>${title}</h2></header>
+      const meta = sections.find(item => item.key === key);
+      if (key === 'dpa') return `<section class="panel ph-section" data-ph-section="dpa" style="--gc:${meta.color}"><header class="ph-tabs"><button type="button" class="on" tabindex="-1">⌄ ${title} <em>${list.length}</em></button><small>${meta.note}</small></header>
         <div class="ph-handoff">${['Hit 100%', 'Handoff in progress', 'Handoff done'].map(step => {
           const leads = list.filter(entry => entry.handoff === step);
           return `<section><h3>${step} <span>${leads.length}</span></h3>${leads.map(entry =>
@@ -132,10 +149,9 @@ export function mountPrepRedesign(root, options) {
       const active = filters.get(key) || 'all';
       const workflowOpen = work.has(key);
       const filtered = active === 'all' ? list : list.filter(entry => entry.track?.key === active);
-      return `<section class="panel ph-section" data-ph-section="${key}"><header>
-        <h2>${title} <span>${list.length}</span></h2><div class="ph-tabs" role="group" aria-label="${title} view">
-          <button type="button" data-ph-view="lead" aria-pressed="${!workflowOpen}">Lead view</button>
-          <button type="button" data-ph-view="workflow" aria-pressed="${workflowOpen}">Nurture Workflow</button></div></header>
+      return `<section class="panel ph-section" data-ph-section="${key}" style="--gc:${meta.color}"><header class="ph-tabs" role="group" aria-label="${title} view">
+          <button type="button" data-ph-view="lead" aria-pressed="${!workflowOpen}">${workflowOpen ? '›' : '⌄'} ${title} <em>${list.length}</em></button>
+          <button type="button" data-ph-view="workflow" aria-pressed="${workflowOpen}">${workflowOpen ? '⌄' : '›'} Nurture Workflow</button><small>${meta.note}</small></header>
         ${workflowOpen ? workflow(list, templates, unavailable) : `<div class="ph-filters" role="group" aria-label="Filter by track">
           ${[{ key: 'all', label: 'All' }, ...crm.tracks].map(track => `<button type="button" data-ph-filter="${track.key}" aria-pressed="${active === track.key}">${track.label} <span>
             ${track.key === 'all' ? list.length : list.filter(entry => entry.track?.key === track.key).length}</span></button>`).join('')}</div>${table(filtered)}`}</section>`;
