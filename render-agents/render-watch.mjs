@@ -89,7 +89,8 @@ export function createRenderWatch({ agent, apiKey, queue, fetcher = fetch }) {
         const events = await pageAll("/v1/services/" + service.id + "/events", "event", { startTime: begin });
         return events.flatMap(event => {
           if (typeof event.id !== "string" || typeof event.type !== "string") return [];
-          return [{ id: event.id, type: event.type, resource_id: service.id }];
+          const type = event.details?.trigger?.envUpdated === true ? "environment_variables_changed" : event.type;
+          return [{ id: event.id, type, resource_id: service.id }];
         });
       }));
       const events = batch.flatMap(result => result.status === "fulfilled" ? result.value : []);
@@ -99,6 +100,24 @@ export function createRenderWatch({ agent, apiKey, queue, fetcher = fetch }) {
       }
     }
     if (!failed) eventWindow = now;
+  }
+
+  async function watchWorkflowVersions(workflows) {
+    for (let offset = 0; offset < workflows.length; offset += 6) {
+      const batch = await Promise.allSettled(workflows.slice(offset, offset + 6).map(async workflow => {
+        const params = new URLSearchParams({ ownerId: workspaceId, workflowID: workflow.id, limit: "1" });
+        const versions = await request("/v1/workflowversions?" + params);
+        if (!Array.isArray(versions)) throw new Error("Invalid Render workflow versions response");
+        const version = versions[0]?.workflowVersion;
+        if (!version || version.workflowId !== workflow.id || !version.id || !version.status) return [];
+        return [{ id: version.id + "-" + version.status, type: "workflow_version_" + version.status, resource_id: workflow.id }];
+      }));
+      const events = batch.flatMap(result => result.status === "fulfilled" ? result.value : []);
+      if (events.length) await queue({ action: "render_watch_events", events });
+      for (const result of batch) {
+        if (result.status === "rejected") console.error(JSON.stringify({ agent_id: agent, event: "render_watch_error", error: result.reason.message }));
+      }
+    }
   }
 
   return async function watch() {
@@ -115,10 +134,12 @@ export function createRenderWatch({ agent, apiKey, queue, fetcher = fetch }) {
     }));
     const recovery = await Promise.allSettled([resumeApproved(),
       ...(inventory[0].status === "fulfilled" ? [watchEvents(inventory[0].value.filter(isProtected), now)] : []),
+      ...(inventory[1].status === "fulfilled" ? [watchWorkflowVersions(inventory[1].value.filter(isProtected))] : []),
     ]);
     for (const result of [...observed, ...recovery]) {
       if (result.status === "rejected") console.error(JSON.stringify({ agent_id: agent, event: "render_watch_error", error: result.reason.message }));
     }
-    return { status: observed.every(result => result.status === "fulfilled") ? "checked" : "partial" };
+    return { status: observed.every(result => result.status === "fulfilled") ? "checked" : "partial",
+      resources: observed.flatMap(result => result.status === "fulfilled" ? [result.value.count ?? 0] : []).reduce((sum, count) => sum + count, 0) };
   };
 }

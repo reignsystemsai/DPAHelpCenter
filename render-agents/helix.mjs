@@ -332,7 +332,10 @@ async function dispatch() {
 console.log(credentials[0] ? "Helix is listening for assigned jobs." : "Helix is waiting for its scoped Render API key.");
 const watchRender = createRenderWatch({ agent: "helix", apiKey: process.env.RENDER_API_KEY, queue });
 await Promise.all([
-  poll(watchRender, 120_000),
+  poll(async () => {
+    const result = await watchRender();
+    console.log(JSON.stringify({ agent_id: "helix", event: "render_watch", ...result }));
+  }, 120_000),
   poll(pollBrowser),
   poll(routePending),
   poll(daisyJobs),

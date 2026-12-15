@@ -22,8 +22,12 @@ test("Reign can resume Helix only for a claimed incident with the matching plan"
         return new Response(null, { status: 202 });
       }
       if (url.pathname === "/v1/workflows") return Response.json([{ workflow: millie }]);
+      if (url.pathname === "/v1/workflowversions") return Response.json([{ workflowVersion: { workflowId: millie.id, id: "wfv-fixture", status: "ready" } }]);
       if (url.pathname === "/v1/services") return Response.json([{ service: helix }]);
-      if (url.pathname.endsWith("/events")) return Response.json([{ event: { id: "event", type: "deploy_ended" } }]);
+      if (url.pathname.endsWith("/events")) return Response.json([
+        { event: { id: "event", type: "deploy_ended" } },
+        { event: { id: "updated", type: "build_started", details: { trigger: { envUpdated: true } } } },
+      ]);
       return Response.json(helix);
     },
   });
@@ -31,6 +35,8 @@ test("Reign can resume Helix only for a claimed incident with the matching plan"
   assert.deepEqual(posts, [`/v1/services/${helix.id}/resume`]);
   assert.ok(actions.some(x => x.outcome === "resume_requested"));
   assert.ok(actions.some(x => x.events?.[0]?.type === "deploy_ended"));
+  assert.ok(actions.some(x => x.events?.[1]?.type === "environment_variables_changed"));
+  assert.ok(actions.some(x => x.events?.[0]?.type === "workflow_version_ready"));
   assert.ok(actions.some(x => x.kind === "workflow" && x.resources[0].id === millie.id));
   plan = "different";
   await watch();
