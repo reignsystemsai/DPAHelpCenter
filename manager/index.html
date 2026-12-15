@@ -127,12 +127,7 @@
     .crm-collapse{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:var(--group);font:inherit;font-weight:900}.crm-arrow{display:inline-block;font-size:16px;transition:transform .18s}.crm-group.collapsed .crm-arrow{transform:rotate(-90deg)}.crm-group.collapsed .crm-head,.crm-group.collapsed .group-body,.crm-group.collapsed .crm-summary,.crm-group.collapsed .stage-workflow{display:none}
     .crm-grid{display:grid;grid-template-columns:46px 210px 105px 135px 130px 115px 115px 128px 190px 95px 110px 80px 110px 112px 100px 130px 120px 110px 120px 125px 140px 285px;min-width:max-content}
     #leadEntryLayer [hidden]{display:none!important}
-    #prepCrmBoard .crm-group{width:max-content;min-width:100%}
-    #prepCrmBoard .crm-group-title{grid-template-columns:max-content max-content}
-    #prepCrmBoard .crm-grid{grid-template-columns:46px 210px 105px 115px 190px 150px 250px 150px 245px 135px 130px 115px 115px 190px 128px 80px 110px}
-    #prepCrmBoard .score-track{display:inline-grid;grid-template-columns:repeat(4,1fr);gap:2px;width:76px;margin:0 6px 0 0;vertical-align:middle;background:none}
-    #prepCrmBoard .score-track i{border-radius:inherit;background:var(--line)}
-    #prepCrmBoard .score-track .complete{background:var(--blue)}
+
     .crm-head>div,.crm-row>div{padding:11px 10px;border-top:1px solid var(--line);border-right:1px solid var(--line);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .crm-head{background:#f2f5fb;color:#68758f;font-weight:900}.crm-row{background:#fff;color:#44516c;cursor:grab;transition:transform .14s,background .14s,box-shadow .14s}.crm-row:active{cursor:grabbing;transform:scale(.998)}.crm-row:hover{position:relative;z-index:2;background:#f8fbff;box-shadow:0 5px 16px rgba(8,31,92,.08)}
     .crm-name{font-weight:850;color:var(--navy)}.stage-dot{display:inline-block;width:10px;height:10px;margin-right:9px;border-radius:50%;background:var(--group);box-shadow:0 0 0 4px rgba(8,31,92,.05);vertical-align:1px}.grab-handle{display:inline-block;margin-right:9px;color:#9aa7bd;font-size:16px;vertical-align:-1px}
@@ -193,6 +188,7 @@
   <script src="/manager/engagement-ladder.js?v=20261214-live"></script>
   <link rel="stylesheet" href="/manager/premium-panels.css?v=20261214">
   <link rel="stylesheet" href="/manager/credit-journey.css">
+  <link rel="stylesheet" href="/manager/prephub-redesign.css?v=2">
 </head>
 <body class="auth-pending">
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
@@ -308,6 +304,8 @@
 
         <section class="view" id="view-prephub">
           <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div><h2>PREP<span>HUB</span></h2></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
+          <div id="prepCrmBoard"></div>
+          <details class="panel ph-existing"><summary>Acquisition, live activity and credit plan requests</summary>
           <div class="panel-head">
             <label for="prepDateRange">Lead and spend date range
               <select id="prepDateRange" disabled>
@@ -346,16 +344,11 @@
               <output id="prepSpendStatus" role="status"></output>
             </form>
           </dialog>
-          <section class="panel" id="prepCrmPanel">
-            <div class="panel-head"><div class="page-head"><h2>Homebuyer Workflow</h2></div>
-              <select id="prepCrmFilter" aria-label="Filter Homebuyer Workflow"><option value="all">All customers</option><option value="login">Awaiting login</option><option value="credit">Credit</option><option value="income">DTI &amp; Income</option><option value="taxes">Taxes</option><option value="work">Work History</option></select>
-            </div>
-            <div class="crm-board" id="prepCrmBoard"></div>
-          </section>
-          <section class="panel"><div class="panel-head"><div><h3>PrepHub</h3></div>
+          </details>
+          <details class="panel ph-existing"><summary>Advanced PrepHub records</summary><div class="panel-head"><div><h3>PrepHub</h3></div>
             <label for="prepLeadSource">Lead Source
               <select id="prepLeadSource"><option value="">All sources</option><option>Google</option><option>Instagram</option><option>Shared link</option><option>Unattributed</option></select>
-            </label></div><div class="credit-board" id="prepBoard"></div></section>
+            </label></div><div class="credit-board" id="prepBoard"></div></details>
         </section>
 
         <section class="view" id="view-autopilot" aria-label="Autopilot">
@@ -983,11 +976,12 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
   <script src="/manager/webinar-upload.js?v=2"></script>
-  <script src="/manager/prephub-crm.js?v=20261214-nurture"></script>
+  <script src="/manager/prephub-crm.js?v=20261215-redesign"></script>
   <script src="/manager/prephub-acquisition.js?v=1"></script>
 <script>
     let buyers=[];
     let prepCustomers=[];
+    let prepJourney=new Map(), prepJourneyTemplates=[], prepJourneyUnavailable=false;
     let departmentLeads=[];
     const SUPABASE_URL="https://fklchtsxahepzfzgcqdp.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY="sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk";
@@ -1040,7 +1034,9 @@
     }
     async function loadManagerData(){
       const sync=document.getElementById("managerSync");sync.hidden=true;
-      const [prepCrmResult,nurtureResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
+      const [journeyResult,journeyTemplatesResult,prepCrmResult,nurtureResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
+        supabaseClient.rpc("manager_prephub_journey_progress"),
+        supabaseClient.from("prephub_credit_journey_templates").select("id,day_label,row_code,channel,label,subject,revision"),
         supabaseClient.rpc("manager_prephub_crm_facts"),
         supabaseClient.rpc("manager_prephub_nurture_milestones"),
         supabaseClient.from("prephub_leads").select("*").order("created_at",{ascending:false}),
@@ -1066,6 +1062,9 @@
       const readyForDpa=lead=>lead.nurture_track==="dpa"||lead.initial_readiness_score===100||lead.current_readiness_score===100;
       renderMarketing(liveLeads,communicationsResult.data||[],operationsResult.data||[]);
       loadPublisherSettings();
+      prepJourney=new Map((journeyResult.data||[]).map(item=>[item.id,item]));
+      prepJourneyTemplates=journeyTemplatesResult.data||[];
+      prepJourneyUnavailable=Boolean(journeyResult.error||journeyTemplatesResult.error);
       const crmFacts=new Map((prepCrmResult.data||[]).map(fact=>[fact.id,fact]));
       const milestones=new Map((nurtureResult.data||[]).map(fact=>[fact.id,fact]));
       prepCustomers=liveLeads.map((lead,index)=>{
@@ -1077,7 +1076,7 @@
         const group=isDpa?"DPA Transfers":isEngaged?"Engaged Leads":engagementResult.error?"Engagement Unavailable":"New Leads";
         const nurture=milestones.get(lead.id);
         return {...customer,engagement,group,nurture,leadSource:nurture?.source||(customer.leadSource==="Shared / Direct"?"Unattributed":customer.leadSource),dpaEnteredAt:lead.dpa_entered_at,crmFacts:crmFacts.get(lead.id),
-          crmMove:fields?.crm_move,assessment:lead.assessment||{},intakeFocus:(lead.focus_areas||[]).map(area=>String(area).toLowerCase()),
+          crmMove:fields?.crm_move,crmTrack:fields?.crm_track,crmPriorityDone:fields?.crm_priority_done,assessment:lead.assessment||{},intakeFocus:(lead.focus_areas||[]).map(area=>String(area).toLowerCase()),
           purging:Boolean(operationsByLead.get(lead.id)?.purging_at)};
       });
       departmentLeads=liveLeads.map((lead,index)=>({...mapLiveLead(lead,index,operationsByLead,membersById,notesByLead,communicationsByLead,callsByLead),dpaReady:readyForDpa(lead)}));
@@ -1180,8 +1179,6 @@
     let activeHeluxBoard="outbound-q";
     const prepBoard=document.getElementById("prepBoard");
     const prepCrmBoard=document.getElementById("prepCrmBoard");
-    const prepCrmFilter=document.getElementById("prepCrmFilter");
-    const collapsedPrepStages=new Set();
     const heluxBoard=document.getElementById("heluxBoard");
     const creditBoard=document.getElementById("creditBoard");
     const taxBoard=document.getElementById("taxBoard");
@@ -1584,82 +1581,34 @@
     const prepGroupCollapsed=new Set();
     function showPrepWorkflow(){const group=prepCustomers.find(c=>!c.archived)?.group||"New Leads";prepWorkflowGroups.add(group);prepGroupCollapsed.delete(group);renderPrep();}
 
-    const prepNurtureStages=new Set();
-    let prepCrmSnapshot="";
+    let paintPrepRedesign;
     function renderPrepCrm(){
-      const active=prepCustomers.filter(customer=>!customer.archived&&!customer.purging);
-      const M=window.PrepCrm;
-      const filter=prepCrmFilter.value;
-      const rows=filter==="all"?active:active.filter(customer=>{
-        const stage=M.groupFor(customer);
-        if(filter==="login")return stage==="new";
-        const key=filter==="work"?"employment":filter;
-        return stage==="preparation"&&M.leadTracks(customer).some(track=>track.key===key)&&M.progress(customer).sections[key]!==25;
-      });
-      const buyersByLead=new Map(departmentLeads.map(buyer=>[buyer.dbId,buyer]));
-      const dateLabel=value=>value&&Number.isFinite(Date.parse(value))?dateTime(value):"—";
-      const prepared=rows.map(customer=>{
-        const task=window.PrepWorkflowDashboard?.taskFor(customer.dbId)||window.DaisyPreparationQueue?.byLead(customer.dbId);
-        const readiness=M.progress(customer);
-        const contact=prepWorkflowData(customer);
-        const touch=Math.max(contact.lastContact,Date.parse(contact.reply?.occurred_at||contact.reply?.created_at||"")||0);
-        const nancy=customer.crmFacts?.nancy;
-        const labels={welcome_email:"Welcome email",welcome_call:"Welcome call",welcome_text:"Welcome text",
-          webinar:"Webinar follow-up",prephub_login:"PrepHub login reminder",application_start:"Application reminder",
-          application_finish:"Finish application reminder",booking:"Booking follow-up"};
-        const nancyStep=nancy?`${labels[nancy.step]||displayStatus(nancy.step)} · ${nancy.hold||dateLabel(nancy.due_at)}`:customer.crmFacts?"—":"Unavailable";
-        const nurture=customer.nurture;
-        const status=[
-          customer.claimedAt||customer.crmFacts?.login?"Logged in":"Awaiting login",
-          customer.engagement?.engaged?"Engaged":customer.engagement?"No engagement recorded":"—",
-          ...["credit","taxes","income","employment"].map(key=>M.trackCheckpoint(customer,M.tracks.find(track=>track.key===key),task?.preparation_plan)),
-          readiness.score===100?"Ready":`${readiness.score}%`,
-          nurture?.application||(nurture&&readiness.score===100?"Not started":"—"),
-          nurture?.call_completed?`Completed · ${dateLabel(nurture.call_completed)}`:
-            nurture?.call_at?`Booked · ${dateLabel(nurture.call_at)}`:nurture?.application==="Submitted"?"Awaiting booking":"—",
-          nurture?.handoff?"Handed off":nurture?.call_completed?"Awaiting handoff":"—",
-          M.groups.find(group=>group.name===M.groupFor(customer))?.label
-        ];
-        return {customer,buyer:buyersByLead.get(customer.dbId),readiness,checkpoint:M.checkpoint(customer,task),lastTouch:touch?dateTime(touch):"—",nancyStep,status};
-      });
-      const snapshot=JSON.stringify([filter,[...selectedPrepIds],[...prepNurtureStages],prepared.map(({customer,buyer,readiness,checkpoint,lastTouch,nancyStep,status})=>
-        [customer.id,customer.name,M.groupFor(customer),customer.leadSource,M.leadTracks(customer).map(track=>track.key),M.automaticGroup(customer),
-          buyer?.id,buyer?.owner,readiness,checkpoint,lastTouch,nancyStep,status,customer.leadId,customer.createdAt,
-          customer.firstName,customer.lastName,customer.email,customer.phone,customer.zip,customer.city])]);
-      if(snapshot===prepCrmSnapshot)return;
-      prepCrmSnapshot=snapshot;
-      const entries=new Map(prepared.map(entry=>[entry.customer.id,entry]));
-      const headers=["Name","Owner","Came in","Tracks","Readiness","Current checkpoint","Last touch","Nancy next step","Lead ID","Created at","First name","Last name","Email","Phone","ZIP","City"];
-      renderCrmBoard(prepCrmBoard,{groups:M.groups,records:rows,stageOf:M.groupFor,selected:selectedPrepIds,collapsed:collapsedPrepStages,headers,
-        cells:customer=>{
-          const {buyer,readiness,checkpoint,lastTouch,nancyStep}=entries.get(customer.id);
-          const segmentTitles=M.tracks.map(track=>readiness.sections[track.key]===undefined?track.label:`${track.label}: ${readiness.sections[track.key]}%`);
-          const known=M.tracks.every(track=>readiness.sections[track.key]===0||readiness.sections[track.key]===25);
-          const segments=segmentTitles.map((title,index)=>{
-            const filled=known?readiness.sections[M.tracks[index].key]===25:(index+1)*25<=readiness.score;
-            return `<i class="${filled?"complete":""}" title="${safeHtml(known?title:"25% of the recorded total")}"></i>`;
-          }).join("");
-          return [safeHtml(customer.name),ownerButton(buyer||{id:0}),safeHtml(customer.leadSource),
-            safeHtml(M.leadTracks(customer).map(track=>track.label).join(" · ")||"—"),
-            `<span class="score-track" aria-hidden="true">${segments}</span>${readiness.score}%`,
-            ...[checkpoint,lastTouch,nancyStep].map(value=>`<span title="${safeHtml(value)}">${safeHtml(value)}</span>`),
-            ...[customer.leadId,customer.createdAt,customer.firstName,customer.lastName,customer.email,customer.phone,customer.zip,customer.city].map(value=>safeHtml(value||"—"))];
-        },
-        workflow:{label:"Nurture Workflow",opened:prepNurtureStages,
-          headers:["Name","Owner","PrepHub login","Engagement","Credit","Taxes","Income","Job history","100% ready","Application","Call with Doug","Handoff","Current group","Nancy next step","Last touch"],
-          cells:customer=>{
-            const {buyer,status,nancyStep,lastTouch}=entries.get(customer.id);
-            return [safeHtml(customer.name),ownerButton(buyer||{id:0}),
-              ...[...status,nancyStep,lastTouch].map(value=>`<span title="${safeHtml(value)}">${safeHtml(value)}</span>`)];
-          }},
-        onRender:renderPrepCrm,onSelect:renderPrep,onOpen:customer=>openPrepRecord(customer.id),
-        onOwner:customer=>{
-          const buyer=entries.get(customer.id)?.buyer;
-          if(buyer)openOwner(buyer.id);
-        },
-        onMove:(customer,stage)=>movePrepCrmRecords(prepCustomers.filter(record=>record.id===customer.id),stage)
-      });
+      if(!paintPrepRedesign)return;
+      const google=document.getElementById("prepGoogleCount").textContent;
+      const instagram=document.getElementById("prepInstagramCount").textContent;
+      const total=google==="—"||instagram==="—"?"—":Number(google)+Number(instagram);
+      paintPrepRedesign({customers:prepCustomers,buyers:departmentLeads,templates:prepJourneyTemplates,
+        journey:prepJourney,contact:prepWorkflowData,sources:{total,google,instagram},unavailable:prepJourneyUnavailable});
     }
+    import("/manager/prephub-redesign.mjs?v=2").then(({mountPrepRedesign})=>{
+      paintPrepRedesign=mountPrepRedesign(prepCrmBoard,{
+        crm:window.PrepCrm,escape:safeHtml,date:dateTime,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
+        openDpa:id=>{document.querySelector('[data-view="crm"]')?.click();openBuyer(id)},
+        persist:async(entry,type,value)=>{
+          const patch=type==="track"?{crm_track:value}:type==="done"?{crm_priority_done:entry.priorityKey}:
+            {crm_move:{group:value,atStage:entry.automaticStage,board:2}};
+          await savePrepCrmFields(entry.lead,patch);
+          await loadManagerData();
+          showToast(type==="done"?"Cleared from the priority list.":"PrepHub move saved.");
+        }
+      });
+      const observer=new MutationObserver(renderPrepCrm);
+      for(const id of ["prepGoogleCount","prepInstagramCount"])observer.observe(document.getElementById(id),{childList:true});
+      renderPrepCrm();
+    }).catch(error=>{
+      prepCrmBoard.textContent="The PrepHub dashboard could not load.";
+      console.error(error);
+    });
 
     function openPrepRecord(id){
       const customer=prepCustomers.find(record=>record.id===id);
@@ -1675,31 +1624,32 @@
       row?.scrollIntoView({block:"center",inline:"nearest"});
     }
 
+    async function savePrepCrmFields(record,patch){
+      const {data:current,error}=await supabaseClient.from("lead_operations")
+        .select("department_status,updated_at,archived_at,deleted_at,purging_at").eq("lead_id",record.dbId).maybeSingle();
+      if(error)throw error;
+      if(current?.archived_at||current?.deleted_at||current?.purging_at)throw Error("This customer is no longer active.");
+      const department_status={...current?.department_status,
+        prep_fields:{...current?.department_status?.prep_fields,...patch}};
+      const changed=current
+        ? await supabaseClient.from("lead_operations").update({department_status}).eq("lead_id",record.dbId).eq("updated_at",current.updated_at).select("lead_id")
+        : await supabaseClient.from("lead_operations").insert({lead_id:record.dbId,department_status}).select("lead_id");
+      if(changed.error)throw changed.error;
+      if(changed.data?.length!==1)throw Error("The customer changed. Refresh and retry.");
+    }
+
     async function movePrepCrmRecords(records,target){
       const M=window.PrepCrm,group=M.groups.find(entry=>entry.name===target);
       if(!group||!records.length)return;
+      if(records.some(record=>(M.automaticGroup(record)==="dpa")!==(target==="dpa")))
+        throw Error("DPA Ready requires 100% PrepHub readiness.");
       for(const record of records){
-        const {data:current,error}=await supabaseClient.from("lead_operations")
-          .select("department_status,updated_at,archived_at,deleted_at,purging_at").eq("lead_id",record.dbId).maybeSingle();
-        if(error)throw error;
-        if(current?.archived_at||current?.deleted_at||current?.purging_at)throw Error("This customer is no longer active.");
-        const department_status={...current?.department_status,prep_fields:{...current?.department_status?.prep_fields,
-          crm_move:{group:target,atStage:M.automaticGroup(record)}}};
-        const changed=current
-          ? await supabaseClient.from("lead_operations").update({department_status}).eq("lead_id",record.dbId).eq("updated_at",current.updated_at).select("lead_id")
-          : await supabaseClient.from("lead_operations").insert({lead_id:record.dbId,department_status}).select("lead_id");
-        if(changed.error)throw changed.error;
-        if(changed.data?.length!==1)throw Error("The customer changed. Refresh and retry.");
+        await savePrepCrmFields(record,{crm_move:{group:target,atStage:M.automaticGroup(record),board:2}});
       }
       selectedPrepIds.clear();
       await loadManagerData();
       showToast(`${records.length===1?records[0].name:records.length+" customers"} moved to ${group.label}.`);
     }
-
-    prepCrmFilter.addEventListener("change",()=>{
-      selectedPrepIds.clear();
-      renderPrep();
-    });
 
     function renderPrep(){
       renderPrepCrm();
@@ -2366,7 +2316,7 @@
       window.open(url,"_blank","noopener");
     });
     const initialView=new URLSearchParams(location.search).get("view");
-    if(initialView==="marketing"||initialView==="webinar"||initialView==="self-audit"||initialView==="engagement"||initialView==="build-board")document.querySelector('[data-view="'+initialView+'"]').click();
+    if(initialView==="prephub"||initialView==="marketing"||initialView==="webinar"||initialView==="self-audit"||initialView==="engagement"||initialView==="build-board")document.querySelector('[data-view="'+initialView+'"]').click();
     document.getElementById("webinarAnalyticsSelect").addEventListener("change",async event=>{await selectWebinar(event.target.value);refreshWebinarAnalytics()});
     document.getElementById("publishWebinar").addEventListener("click",activateWebinar);
     document.getElementById("webinarVideoFile").addEventListener("change",async event=>{
