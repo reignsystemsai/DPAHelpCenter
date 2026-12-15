@@ -89,7 +89,13 @@ Deno.serve(async req=>{
    const question=clean(body.question);if(!question)return await reportJson({error:'Ask a CRM question first'},400);
    if(member.role==='owner'&&stopCallCommand(question)){const pendingCancelled=await cancelOwnerCallRequest(client,member,body.conversation_id);const stopped=await stopOwnerCalls(client,member,question);return await reportJson({ok:true,answer:pendingCancelled?'The pending call request is cancelled. '+stopped.answer:stopped.answer,action_drafts:stopped.actions,query_evidence:[],script_changes:[],caller_settings_changes:[]});}
    if(member.role==='owner'&&body.request_id&&/^[A-Za-z0-9_-]{43}$/.test((req.headers.get('x-worker-launcher-key')||'').trim())){
-    const personal=await dispatchHelixPersonalContact(client,member,question,body.request_id,{prepare:prepareDirectNumberCall,execute:executeCurrentCall});
+    const personal=await dispatchHelixPersonalContact(client,member,question,body.request_id,{prepare:prepareDirectNumberCall,execute:executeCurrentCall,clarify:async()=>{
+      const sms=await fetch('https://helux-ai-workforce.onrender.com/api/v1/manager/owner-sms',{
+       method:'POST',headers:{'Content-Type':'application/json','x-helux-key':Deno.env.get('HELUX_API_KEY')||''},
+       body:JSON.stringify({body:"What's the message?"}),signal:AbortSignal.timeout(15000),
+      });
+      if(!sms.ok)throw Error('Helix could not text Doug for the missing message');
+     }});
     if(personal)return await reportJson({ok:personal.ok,answer:personal.answer,action_drafts:personal.action?[personal.action]:[],query_evidence:[],script_changes:[],caller_settings_changes:[],as_of:iso(Date.now()),mode:'direct_call',request_strategy:'owner_request'});
     if(/^(?:Helix[,:]?\s+)?call my personal contact\b/i.test(question)||/\bnow\.\s+(?:Helix[,:]?\s+)?call my personal contact\b/i.test(question))
       return await reportJson({ok:false,error:'No call was placed: Helix did not resolve one matching personal contact.'},400);
