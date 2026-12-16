@@ -184,6 +184,7 @@
 .phs-card .phs-cal-major em{opacity:.9;font-weight:800}
 .phs-card .phs-cal-major b{opacity:1}
 .phs-card .phs-today-label,.phs-card .phs-live-label{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;z-index:2}
+.phs-card .phs-today-label,.phs-card .phs-live-label{opacity:1!important}
 .phs-card .phs-today-label{background:#021124;color:#fff;box-shadow:0 6px 16px rgba(2,17,36,.25)}
 .phs-card .phs-live-label{background:#D22630;color:#fff;box-shadow:0 6px 16px rgba(210,38,48,.3)}
 .phs-card .phs-live-label.phs-live-low{top:auto;bottom:-6px;z-index:3}
