@@ -140,3 +140,6 @@
 .tp-stat>span{min-height:3.1em!important;margin-bottom:10px!important;display:flex!important;align-items:flex-start!important;justify-content:center!important;text-align:center!important}
 .tp-stat>i{margin-top:auto!important;width:70%!important;align-self:center!important}
 @media(min-width:900px){.tp-counters{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important}}
+
+/* Calendar button removed from the top bar */
+#dougBooking{display:none!important}
