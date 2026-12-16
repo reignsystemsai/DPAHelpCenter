@@ -338,3 +338,26 @@
 .phs-card .phs-st i{width:10px!important;height:10px!important;border:1.5px solid #021124!important;background:#021124!important;box-shadow:none!important}
 .phs-card .phs-st-coming i{opacity:.35}
 .phs-card .phs-st-missed i{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #D22630!important}
+
+/* Simplified track dots: no sent / coming-up styling; missed is an X. Green = engagement and PrepHub Live. */
+.phs-card .phs-pt.phs-coming{opacity:1!important}
+.phs-card .phs-pt.phs-missed{background:transparent!important;border:0!important;box-shadow:none!important;width:12px!important;height:12px!important}
+.phs-card .phs-pt.phs-missed::before,.phs-card .phs-pt.phs-missed::after{content:"";position:absolute;left:50%;top:50%;width:13px;height:2.5px;border-radius:2px;background:var(--chb);transform:translate(-50%,-50%) rotate(45deg)}
+.phs-card .phs-pt.phs-missed::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.phs-card .phs-st-x{display:inline-flex;align-items:center;gap:5px}
+.phs-card .phs-st-x i{font-style:normal;font-weight:900;font-size:15px;line-height:1;color:#021124}
+.phs-card .phs-st,.phs-card .phs-lg{display:none!important}
+/* Engagement = green */
+.phs-card .phs-spark{background:#14A06B!important;box-shadow:0 0 10px 4px rgba(20,160,107,.45)!important;animation:phs-spark-g 2.4s ease-in-out infinite!important}
+@keyframes phs-spark-g{0%,100%{box-shadow:0 0 8px 3px rgba(20,160,107,.35)}50%{box-shadow:0 0 16px 7px rgba(20,160,107,.55)}}
+.phs-card .phs-lg-spark i{background:#14A06B!important;box-shadow:0 0 8px 3px rgba(20,160,107,.4)!important}
+.phs-eng-meter i{background:linear-gradient(90deg,#0E8A5B,#14A06B)!important}
+.phs-eng-stage-active h5 em{background:#14A06B!important}
+/* PrepHub Live = green; vibrates while the lead is in the live event */
+.phs-card .phs-live-label{background:#14A06B!important;box-shadow:0 6px 16px rgba(20,160,107,.3)!important}
+.phs-card .phs-live-line{background:#14A06B!important;box-shadow:0 0 0 4px rgba(20,160,107,.12)!important}
+.phs-card .phs-legend-live i{background:#14A06B!important;border-color:#14A06B!important}
+.phs-card .phs-live-on{animation:phs-vibrate .35s linear infinite}
+.phs-card .phs-live-line.phs-live-on{box-shadow:0 0 0 4px rgba(20,160,107,.25),0 0 14px 6px rgba(20,160,107,.45)!important}
+@keyframes phs-vibrate{0%,100%{translate:0 0}25%{translate:-1.5px 0}75%{translate:1.5px 0}}
+@media (prefers-reduced-motion:reduce){.phs-card .phs-live-on,.phs-card .phs-spark{animation:none!important}}
