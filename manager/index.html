@@ -188,7 +188,8 @@
   <script src="/manager/engagement-ladder.js?v=20261214-live"></script>
   <link rel="stylesheet" href="/manager/premium-panels.css?v=20261214">
   <link rel="stylesheet" href="/manager/credit-journey.css">
-  <link rel="stylesheet" href="/manager/prephub-redesign.css?v=1">
+  <link rel="stylesheet" href="/manager/prephub-redesign.css?v=3">
+  <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=1">
 </head>
 <body class="auth-pending">
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
@@ -303,7 +304,7 @@
         </section>
 
         <section class="view" id="view-prephub">
-          <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div><h2>PREP<span>HUB</span></h2></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
+          <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
           <div id="prepCrmBoard"></div>
           <details class="panel ph-existing"><summary>Acquisition, live activity and credit plan requests</summary>
           <div class="panel-head">
@@ -1032,6 +1033,15 @@
         liveCountersLoading=false;
       }
     }
+    async function readAllPrepRows(makeQuery){
+      const size=500, rows=[];
+      for(let start=0;;start+=size){
+        const {data,error}=await makeQuery().range(start,start+size-1);
+        if(error)return {error};
+        rows.push(...data);
+        if(data.length<size)return {data:rows};
+      }
+    }
     async function loadManagerData(){
       const sync=document.getElementById("managerSync");sync.hidden=true;
       const [journeyResult,journeyTemplatesResult,prepCrmResult,nurtureResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
@@ -1039,8 +1049,8 @@
         supabaseClient.from("prephub_credit_journey_templates").select("id,day_label,row_code,channel,label,subject,revision"),
         supabaseClient.rpc("manager_prephub_crm_facts"),
         supabaseClient.rpc("manager_prephub_nurture_milestones"),
-        supabaseClient.from("prephub_leads").select("*").order("created_at",{ascending:false}),
-        supabaseClient.from("lead_operations").select("*"),
+        readAllPrepRows(()=>supabaseClient.from("prephub_leads").select("*").order("created_at",{ascending:false}).order("id")),
+        readAllPrepRows(()=>supabaseClient.from("lead_operations").select("*").order("lead_id")),
         supabaseClient.from("manager_members").select("*"),
         supabaseClient.from("lead_notes").select("*").order("created_at",{ascending:false}),
         supabaseClient.from("lead_communications").select("*").order("occurred_at",{ascending:false}),
@@ -1065,6 +1075,7 @@
       prepJourney=new Map((journeyResult.data||[]).map(item=>[item.id,item]));
       prepJourneyTemplates=journeyTemplatesResult.data||[];
       prepJourneyUnavailable=Boolean(journeyResult.error||journeyTemplatesResult.error);
+      prepCountersReady=true;
       const crmFacts=new Map((prepCrmResult.data||[]).map(fact=>[fact.id,fact]));
       const milestones=new Map((nurtureResult.data||[]).map(fact=>[fact.id,fact]));
       prepCustomers=liveLeads.map((lead,index)=>{
@@ -1581,18 +1592,20 @@
     const prepGroupCollapsed=new Set();
     function showPrepWorkflow(){const group=prepCustomers.find(c=>!c.archived)?.group||"New Leads";prepWorkflowGroups.add(group);prepGroupCollapsed.delete(group);renderPrep();}
 
-    let paintPrepRedesign;
+    let paintPrepRedesign, prepCountersReady=false;
     function renderPrepCrm(){
       if(!paintPrepRedesign)return;
-      const google=document.getElementById("prepGoogleCount").textContent;
-      const instagram=document.getElementById("prepInstagramCount").textContent;
-      const total=google==="—"||instagram==="—"?"—":Number(google)+Number(instagram);
       paintPrepRedesign({customers:prepCustomers,buyers:departmentLeads,templates:prepJourneyTemplates,
-        journey:prepJourney,contact:prepWorkflowData,sources:{total,google,instagram},unavailable:prepJourneyUnavailable});
+        journey:prepJourney,contact:prepWorkflowData,ready:prepCountersReady,unavailable:prepJourneyUnavailable});
     }
-    import("/manager/prephub-redesign.mjs?v=1").then(({mountPrepRedesign})=>{
+    import("/manager/prephub-redesign.mjs?v=3").then(({mountPrepRedesign})=>{
       paintPrepRedesign=mountPrepRedesign(prepCrmBoard,{
-        crm:window.PrepCrm,escape:safeHtml,date:dateTime,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
+        crm:window.PrepCrm,escape:safeHtml,date:dateTime,selected:selectedPrepIds,selectionChanged:renderPrep,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
+        fetchSources:async({from,through})=>{
+          const {data,error}=await supabaseClient.rpc("manager_prephub_acquisition",{p_from:from,p_through:through});
+          if(error||!data)throw error||Error("Lead attribution is unavailable.");
+          return {google:data.google?.leads,instagram:data.instagram?.leads};
+        },
         openDpa:id=>{document.querySelector('[data-view="crm"]')?.click();openBuyer(id)},
         persist:async(entry,type,value)=>{
           const patch=type==="track"?{crm_track:value}:type==="done"?{crm_priority_done:entry.priorityKey}:
@@ -1602,8 +1615,6 @@
           showToast(type==="done"?"Cleared from the priority list.":"PrepHub move saved.");
         }
       });
-      const observer=new MutationObserver(renderPrepCrm);
-      for(const id of ["prepGoogleCount","prepInstagramCount"])observer.observe(document.getElementById(id),{childList:true});
       renderPrepCrm();
     }).catch(error=>{
       prepCrmBoard.textContent="The PrepHub dashboard could not load.";

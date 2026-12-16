@@ -1,0 +1,213 @@
+const presets = new Map([
+  ['today','Today'], ['week','This week'], ['30','Last 30 days'], ['12months','Last 12 months'], ['custom','Custom range']
+]);
+const et = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+const iso = date => date.toISOString().slice(0,10);
+const utc = date => new Date(date+'T00:00:00Z');
+const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && Number.isFinite(+utc(value)) && iso(utc(value))===value;
+const oneDay = 86400000;
+
+export function prepDateRange(key, custom, now = new Date()) {
+  if (key === 'custom') return isDate(custom.from) && isDate(custom.through) && custom.from<=custom.through ? {...custom} : null;
+  const through = et.format(now);
+  const from = utc(through);
+  if (key === 'week') from.setUTCDate(from.getUTCDate() - (from.getUTCDay()+6)%7);
+  if (key === '30') from.setUTCDate(from.getUTCDate()-29);
+  if (key === '12months') {
+    const wanted = from.getUTCDate();
+    from.setUTCDate(1);
+    from.setUTCFullYear(from.getUTCFullYear()-1);
+    const last = new Date(Date.UTC(from.getUTCFullYear(),from.getUTCMonth()+1,0)).getUTCDate();
+    from.setUTCDate(Math.min(wanted,last)+1);
+  }
+  return {from:iso(from),through};
+}
+
+export function splitPrepDateRange({from,through}) {
+  const ranges = [];
+  const end = +utc(through);
+  for (let start=+utc(from);start<=end;start+=367*oneDay) {
+    ranges.push({from:iso(new Date(start)),through:iso(new Date(Math.min(end,start+366*oneDay)))});
+  }
+  return ranges;
+}
+
+const icons = {
+  calendar:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4m8-4v4"/>',
+  chevron:'<path d="m6 9 6 6 6-6"/>',
+  open:'<path d="M7 17 17 7M8 7h9v9"/>',
+  move:'<path d="M7 4v16M3 8l4-4 4 4m6 12V4m4 12-4 4-4-4"/>',
+  done:'<path d="m5 12.5 4.5 4.5L19 7.5"/>'
+};
+const icon = (key,size=16) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[key]}</svg>`;
+
+export function mountTopPriorities(root,{ escape:esc, fetchSources, sectionInfo, shortDay, nextText }) {
+  root.innerHTML = `<div class="tp-field">
+    <header class="tp-header">
+      <div><h2 class="tp-wordmark">PREP<span>HUB</span></h2><span data-caption></span></div>
+      <div class="tp-range">
+        <button class="tp-btn tp-range-button" type="button" data-range-toggle aria-expanded="false" aria-controls="prep-counter-range">
+          ${icon('calendar',15)}<span data-range-label></span>${icon('chevron',12)}</button>
+        <div class="tp-dropdown" id="prep-counter-range" aria-label="Counter date range" hidden>
+          ${[...presets].map(([key,label])=>`<button type="button" data-period="${key}">${label}<span aria-hidden="true">●</span></button>`).join('')}
+          <div class="tp-dates" hidden>
+            <label>From<input type="date" data-from></label><label>To<input type="date" data-through></label>
+            <p data-range-error role="status"></p>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="tp-counters" aria-label="PrepHub counters" aria-live="polite"></div>
+    <section class="tp-panel" aria-labelledby="prep-top-priorities-title">
+      <header class="tp-panel-header">
+        <div><div class="tp-kicker"><i class="tp-pulse" aria-hidden="true"></i>LIVE QUEUE · WORST FIRST</div>
+        <div class="tp-title"><h2 id="prep-top-priorities-title">Top Priorities</h2><span data-count>0</span></div></div>
+        <button class="tp-btn tp-toggle" type="button" data-pause></button>
+      </header>
+      <div class="tp-scroll" tabindex="0" aria-label="Top Priorities leads"><div data-list></div></div>
+    </section>
+  </div>`;
+  const el = selector=>root.querySelector(selector);
+  const rangeButton=el('[data-range-toggle]'), menu=el('.tp-dropdown'), dates=el('.tp-dates');
+  const from=el('[data-from]'), through=el('[data-through]');
+  const counters=el('.tp-counters'), queue=el('.tp-scroll'), list=el('[data-list]'), pause=el('[data-pause]');
+  let key='today', menuOpen=false, entries=[], clock, dataReady=false;
+  let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let rangeKey='', sourceKey='', sources, sourceChecked=0, sourceRequest=0, loading=false, queueContent, counterContent;
+
+  const updatePause=()=>{
+    pause.textContent=paused ? '▶ Resume' : '❚❚ Pause';
+    pause.setAttribute('aria-pressed',String(paused));
+  };
+  updatePause();
+  pause.onclick=()=>{paused=!paused;updatePause();};
+  const timer=setInterval(()=>{
+    if (!root.isConnected) {clearInterval(timer);return;}
+    if (paused || !queue.clientHeight || queue.matches(':hover,:focus-within') || root.closest('.view')?.querySelector('dialog[open]')) return;
+    const last=queue.scrollHeight-queue.clientHeight;
+    if(last>0) queue.scrollTop=queue.scrollTop>=last?0:queue.scrollTop+1;
+  },42);
+
+  function setMenu(open, restore=false) {
+    menuOpen=open;
+    menu.hidden=!open;
+    rangeButton.setAttribute('aria-expanded',String(open));
+    if (restore) rangeButton.focus();
+  }
+  rangeButton.onclick=()=>setMenu(!menuOpen);
+  root.addEventListener('focusout',event=>{
+    if (menuOpen && !event.target.closest('.tp-panel') && event.relatedTarget && !event.relatedTarget.closest('.tp-range')) setMenu(false);
+  });
+  root.ownerDocument.addEventListener('pointerdown',event=>{
+    if (menuOpen && !event.target.closest('.tp-range')) setMenu(false);
+  });
+  root.addEventListener('keydown',event=>{
+    if (menuOpen && event.key==='Escape') {event.stopPropagation();setMenu(false,true);}
+  });
+
+  function renderCounters() {
+    const range=prepDateRange(key,{from:from.value,through:through.value},clock);
+    const label=presets.get(key);
+    el('[data-caption]').textContent='SHOWING · '+label.toUpperCase();
+    el('[data-range-label]').textContent=label;
+    for(const choice of menu.querySelectorAll('[data-period]')) choice.setAttribute('aria-pressed',String(choice.dataset.period===key));
+    dates.hidden=key!=='custom';
+    el('[data-range-error]').textContent=range?'':from.value && through.value?'Choose a To date on or after From.':'Choose both dates.';
+    const id=range ? range.from+'|'+range.through : '';
+    if (rangeKey!==id) {
+      rangeKey=id;
+      sources=undefined;
+      loading=false;
+      sourceChecked=0;
+      ++sourceRequest;
+    }
+    const cohort=range && dataReady ? entries.filter(entry=>{
+      const stamp=new Date(entry.lead.intakeCreatedAt);
+      if(!Number.isFinite(+stamp)) return false;
+      const date=et.format(stamp);
+      return date>=range.from && date<=range.through;
+    }) : null;
+    const existing=cohort?.map(entry=>et.format(new Date(entry.lead.intakeCreatedAt))).sort();
+    // The live intake list bounds the query so an entirely future range returns zero.
+    const reportRange=range && existing?.length ? {from:existing[0],through:existing.at(-1)} : null;
+    const reportKey=reportRange && reportRange.from+'|'+reportRange.through;
+    if (sourceKey!==reportKey) {
+      sourceKey=reportKey;
+      loading=false;
+      sources=undefined;
+      sourceChecked=0;
+      ++sourceRequest;
+    }
+
+    const card=(value,title,width,color)=>`<article class="tp-stat"><div>${esc(value)}</div><span>${title}</span>
+      <i aria-hidden="true"><b style="--width:${width}%;--color:${color}"></b></i></article>`;
+    const values=sectionInfo.map(({key,title,color})=>{
+      const count=cohort?.filter(entry=>entry.section===key).length;
+      return card(count??'—',key==='dpa'?'DPA Ready':title,cohort?.length?count/cohort.length*100:0,color);
+    });
+    const sourceValue=cohort && !cohort.length?'0 · 0':sources?`${sources.google} · ${sources.instagram}`:'— · —';
+    values.push(card(sourceValue,'Google · Instagram leads',100,'var(--navy)'));
+    const html=values.join('');
+    if (counterContent!==html) {counterContent=html;counters.innerHTML=html;}
+    if (!reportRange || loading || Date.now()-sourceChecked<60000) return;
+    const request=++sourceRequest;
+    loading=true;
+    sourceChecked=Date.now();
+    Promise.all(splitPrepDateRange(reportRange).map(fetchSources)).then(results=>{
+      if(results.some(part=>!Number.isFinite(part.google)||!Number.isFinite(part.instagram))) throw Error('Lead attribution is unavailable.');
+      const result=results.reduce((total,part)=>({google:total.google+part.google,instagram:total.instagram+part.instagram}),{google:0,instagram:0});
+      if (request!==sourceRequest) return;
+      sources=result;
+    }).catch(()=>{
+      if(request===sourceRequest) sources=undefined;
+    }).finally(()=>{
+      if(request===sourceRequest) {loading=false;renderCounters();}
+    });
+  }
+
+  menu.addEventListener('click',event=>{
+    const button=event.target.closest('[data-period]');
+    if (!button) return;
+    key=button.dataset.period;
+    if (key==='custom') {
+      const today=prepDateRange('today',{},clock);
+      from.value ||= today.from;
+      through.value ||= today.through;
+    } else setMenu(false,true);
+    renderCounters();
+    if (key==='custom') from.focus();
+  });
+  dates.addEventListener('change',renderCounters);
+
+  function renderQueue(priority) {
+    const html=priority.map((entry,index)=>{
+      const section=sectionInfo.find(item=>item.key===entry.section);
+      const meta=[entry.track?.label,shortDay(entry.dayLabel),section.title].filter(Boolean).join(' · ');
+      const next=[nextText(entry),entry.nextMessage && entry.nextNote].filter(Boolean).join(' · ');
+      const button=(action,label)=>`<button type="button" class="tp-btn tp-action${action==='done'?' tp-done':''}"
+        data-${action}="${esc(entry.lead.id)}" aria-label="${label} ${esc(entry.lead.name)}" title="${label}">${icon(action)}</button>`;
+      return `<div class="tp-row">
+        <span class="tp-rank">${String(index+1).padStart(2,'0')}</span>
+        <div class="tp-person"><button class="tp-name" type="button" data-open="${esc(entry.lead.id)}">${esc(entry.lead.name)}</button>
+          <span class="tp-meta" title="${esc(meta)}"><i style="--color:${section.color}" aria-hidden="true"></i><span>${esc(meta)}</span></span></div>
+        <div class="tp-detail"><b>${entry.stalledDays?`${entry.stalledDays}d`:'—'}</b><small>${entry.stalledDays?'Stalled':'No touch yet'}</small></div>
+        <div class="tp-detail tp-message"><small>Next</small><span title="${esc(next)}">${esc(next)}</span></div>
+        <div class="tp-actions">${button('open','Open')}${button('move','Move')}${button('done','Done')}</div>
+      </div>`;
+    }).join('') || '<p class="tp-empty">No leads need attention.</p>';
+    if (html===queueContent) return;
+    queueContent=html;
+    const scroll=queue.scrollTop;
+    el('[data-count]').textContent=priority.length;
+    list.innerHTML=html;
+    queue.scrollTop=scroll;
+  }
+
+  return ({ all, priority, now, ready })=>{
+    entries=all;
+    clock=new Date(now);
+    dataReady=ready;
+    renderCounters();
+    renderQueue(priority);
+  };
+}
