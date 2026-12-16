@@ -1,4 +1,4 @@
-import { actions, createdLabel, creditMarkers, meter, percent } from './prephub-sections-model.mjs?v=3';
+import { actions, createdLabel, creditMarkers, meter, percent } from './prephub-sections-model.mjs?v=4';
 import { contactNumber } from './prephub-agent-ui.mjs?v=2';
 
 const letters = {credit:'C',income:'I',employment:'J',taxes:'T'};
@@ -31,7 +31,7 @@ export function sectionViews(esc, crm) {
     }).join('');
     return `<div class="phs-meter"><div><strong>Engagement meter</strong><small>Engagement actions recorded in this range</small></div>
       ${bar(value,'Section engagement')}<div class="phs-meter-total"><b>${percent(value)}</b><small>${completed} of ${possible} actions</small></div></div>
-      <div class="phs-rings">${cards}</div>`;
+      ${key==='dpa'?'':`<div class="phs-rings">${cards}</div>`}`;
   }
 
   function row(entry, phone, owner, selected, sections, readonly) {
