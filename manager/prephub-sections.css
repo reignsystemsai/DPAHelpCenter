@@ -214,3 +214,17 @@
 .phs-eng-close:hover{background:#021124;color:#fff}
 .ph-dialog.phs-eng-active>.tc{visibility:hidden}
 @media (max-width:760px){.phs-card .phs-lower{grid-template-columns:1fr}.phs-card .phs-cal em{display:none}}
+
+/* Lower panel as one grid so the right column lines up row-for-row with the detail boxes */
+.phs-card .phs-lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr);grid-auto-rows:auto;gap:10px 12px;align-items:stretch}
+.phs-card .phs-left,.phs-card .phs-fields,.phs-card .phs-right{display:contents}
+.phs-card .phs-fields>.phs-field:nth-child(1){grid-area:1/1}
+.phs-card .phs-fields>.phs-field:nth-child(2){grid-area:1/2}
+.phs-card .phs-fields>.phs-field:nth-child(3){grid-area:2/1}
+.phs-card .phs-fields>.phs-field:nth-child(4){grid-area:2/2}
+.phs-card .phs-eng-open{grid-area:1/3;height:100%;box-sizing:border-box;margin:0}
+.phs-card .phs-next{grid-area:2/3;margin:0;display:flex;flex-direction:column;justify-content:center}
+.phs-card .phs-contact{grid-area:3/1/4/3;margin-top:2px}
+.phs-card .phs-history{grid-area:3/3}
+.phs-card .phs-field,.phs-card .phs-eng-open{min-height:62px}
+@media (max-width:760px){.phs-card .phs-lower{grid-template-columns:1fr 1fr}.phs-card .phs-eng-open{grid-area:3/1/4/3}.phs-card .phs-next{grid-area:4/1/5/3}.phs-card .phs-contact{grid-area:5/1/6/3}.phs-card .phs-history{grid-area:6/1/7/3}}
