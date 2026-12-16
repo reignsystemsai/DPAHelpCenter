@@ -161,3 +161,164 @@
   overflow-wrap:anywhere;
   text-align:left;
 }
+
+/* Timeline day markers and PrepHub Live (last Tuesday of the month) */
+.phs-axis span{font-weight:700;color:#021124;opacity:.55}
+.phs-tick{position:absolute;top:-6px;width:1px;height:13px;background:rgba(2,17,36,.22);transform:translateX(-50%)}
+.phs-live-line{position:absolute;top:-22px;bottom:-22px;width:2px;background:#D22630;transform:translateX(-50%);box-shadow:0 0 0 4px rgba(210,38,48,.12);border-radius:2px;z-index:1}
+.phs-axis>div{height:44px}
+.phs-axis span{top:24px}
+.phs-live-label{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;background:#D22630;color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;box-shadow:0 6px 16px rgba(210,38,48,.3);z-index:2}
+
+/* ===== Lead card (pop-out): timeline on top with real calendar dates, clean lower panel ===== */
+.phs-card{color:#021124}
+.phs-card>h3{margin:0 0 16px;font-size:22px;font-weight:800;color:#021124}
+.phs-card>h3 span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;opacity:.55;margin-left:6px}
+.phs-card .phs-timeline{padding:16px 26px 12px 14px;margin:0 0 16px;border-radius:18px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.95)}
+.phs-card .phs-timeline h4{margin:0 0 8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#021124;opacity:.7}
+.phs-card .phs-axis>div{position:relative;height:84px}
+.phs-card .phs-axis .phs-cal{position:absolute;top:30px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1;opacity:1}
+.phs-card .phs-cal em{font-style:normal;font-size:9px;font-weight:600;color:#021124;opacity:.45}
+.phs-card .phs-cal b{font-size:10px;font-weight:700;color:#021124;opacity:.75}
+.phs-card .phs-cal u{text-decoration:none;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#D22630;margin-top:3px}
+.phs-card .phs-cal-major em{opacity:.9;font-weight:800}
+.phs-card .phs-cal-major b{opacity:1}
+.phs-card .phs-today-label,.phs-card .phs-live-label{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;z-index:2}
+.phs-card .phs-today-label,.phs-card .phs-live-label{opacity:1!important}
+.phs-card .phs-today-label{background:#021124;color:#fff;box-shadow:0 6px 16px rgba(2,17,36,.25)}
+.phs-card .phs-live-label{background:#D22630;color:#fff;box-shadow:0 6px 16px rgba(210,38,48,.3)}
+.phs-card .phs-live-label.phs-live-low{top:auto;bottom:-6px;z-index:3}
+.phs-card .phs-tick{position:absolute;top:-4px;width:1px;height:8px;background:rgba(2,17,36,.18);transform:translateX(-50%)}
+.phs-card .phs-tick-major{top:-7px;height:14px;background:rgba(2,17,36,.4)}
+.phs-card .phs-today-line{position:absolute;top:-26px;bottom:-26px;width:2px;background:#021124;transform:translateX(-50%);border-radius:2px;z-index:1}
+.phs-card .phs-live-line{position:absolute;top:-26px;bottom:-26px;width:2px;background:#D22630;transform:translateX(-50%);border-radius:2px;z-index:1;box-shadow:0 0 0 4px rgba(210,38,48,.12)}
+.phs-card .phs-lane{min-height:70px}
+.phs-card .phs-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:6px;font-size:11px}
+.phs-card .phs-legend-today i{background:#021124!important;border-color:#021124!important;border-radius:2px!important;width:10px;height:10px}
+.phs-card .phs-legend-live i{background:#D22630!important;border-color:#D22630!important;border-radius:2px!important;width:10px;height:10px}
+.phs-card .phs-lower{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.phs-card .phs-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.phs-card .phs-field{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.95)}
+.phs-card .phs-contact{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.phs-card .phs-right{display:grid;gap:10px}
+.phs-eng-open{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 18px;border-radius:14px;border:1px solid rgba(255,255,255,.95);background:rgba(255,255,255,.7);color:#021124;font:inherit;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(2,17,36,.08);text-align:left}
+.phs-eng-open small{font-weight:600;opacity:.6;margin-left:8px}
+.phs-eng-open:hover{background:#fff}
+.phs-card .phs-dashboard-grid{display:none}
+
+/* Engagement pop: alone, mid-screen, background blurred; card steps aside while it is open */
+.phs-eng-pop{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(2,17,36,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.phs-eng-pop .phs-actions{position:relative;width:min(460px,calc(100vw - 40px));max-height:80vh;overflow:auto;scrollbar-width:none;padding:26px 26px 20px;border-radius:24px;background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(255,255,255,.86));border:1px solid #fff;box-shadow:0 30px 80px rgba(2,17,36,.3);color:#021124}
+.phs-eng-pop .phs-actions::-webkit-scrollbar{display:none}
+.phs-eng-close{position:absolute;right:14px;top:14px;width:34px;height:34px;border-radius:50%;border:1px solid #fff;background:rgba(2,17,36,.05);color:#021124;font-size:18px;cursor:pointer}
+.phs-eng-close:hover{background:#021124;color:#fff}
+.ph-dialog.phs-eng-active>.tc{visibility:hidden}
+@media (max-width:760px){.phs-card .phs-lower{grid-template-columns:1fr}.phs-card .phs-cal em{display:none}}
+
+/* Lower panel as one grid so the right column lines up row-for-row with the detail boxes */
+.phs-card .phs-lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr);grid-auto-rows:auto;gap:10px 12px;align-items:stretch}
+.phs-card .phs-left,.phs-card .phs-fields,.phs-card .phs-right{display:contents}
+.phs-card .phs-fields>.phs-field:nth-child(1){grid-area:1/1}
+.phs-card .phs-fields>.phs-field:nth-child(2){grid-area:1/2}
+.phs-card .phs-fields>.phs-field:nth-child(3){grid-area:2/1}
+.phs-card .phs-fields>.phs-field:nth-child(4){grid-area:2/2}
+.phs-card .phs-eng-open{grid-area:1/3;height:100%;box-sizing:border-box;margin:0}
+.phs-card .phs-next{grid-area:2/3;margin:0;display:flex;flex-direction:column;justify-content:center}
+.phs-card .phs-contact{grid-area:3/1/4/3;margin-top:2px}
+.phs-card .phs-history{grid-area:3/3}
+.phs-card .phs-field,.phs-card .phs-eng-open{min-height:62px}
+@media (max-width:760px){.phs-card .phs-lower{grid-template-columns:1fr 1fr}.phs-card .phs-eng-open{grid-area:3/1/4/3}.phs-card .phs-next{grid-area:4/1/5/3}.phs-card .phs-contact{grid-area:5/1/6/3}.phs-card .phs-history{grid-area:6/1/7/3}}
+.phs-card .phs-lower>*>.phs-field,.phs-card .phs-fields>.phs-field,.phs-card .phs-next,.phs-card .phs-eng-open{margin:0!important;height:auto!important;align-self:stretch!important;box-sizing:border-box}
+
+/* Today: glowing point on every track line, moves with the calendar day */
+.phs-card .phs-today-dot{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #021124;transform:translate(-50%,-50%);z-index:4;box-shadow:0 0 0 4px rgba(255,255,255,.9),0 0 14px 6px rgba(2,17,36,.28);animation:phs-glow 2.2s ease-in-out infinite}
+@keyframes phs-glow{0%,100%{box-shadow:0 0 0 4px rgba(255,255,255,.9),0 0 10px 4px rgba(2,17,36,.22)}50%{box-shadow:0 0 0 6px rgba(255,255,255,.95),0 0 20px 10px rgba(2,17,36,.32)}}
+@media (prefers-reduced-motion:reduce){.phs-card .phs-today-dot{animation:none}}
+
+/* Engagement: compact box with a live meter; the full list stays in the pop-out */
+.phs-card .phs-eng-open{display:grid;grid-template-columns:auto minmax(60px,1fr) auto auto;align-items:center;gap:12px;padding:12px 16px}
+.phs-eng-name{font-weight:800}
+.phs-eng-meter{position:relative;height:8px;border-radius:999px;background:rgba(2,17,36,.08);overflow:hidden}
+.phs-eng-meter i{position:absolute;inset:0 auto 0 0;min-width:4px;border-radius:999px;background:linear-gradient(90deg,#021124,#D22630);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.phs-eng-pct{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+
+/* ===== 30-day track line: planned touches, real send status, engagement lights ===== */
+.phs-card .phs-track-lane{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;min-height:120px}
+.phs-card .phs-track-bubbles{display:flex;flex-direction:column;gap:4px}
+.phs-card .phs-pt{position:absolute;top:50%;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;transform:translate(-50%,-50%);z-index:3;cursor:default;box-sizing:border-box}
+.phs-card .phs-pt svg{width:12px;height:12px}
+.phs-card .phs-pt.phs-sent{background:#021124;color:#fff;border:2px solid #021124}
+.phs-card .phs-pt.phs-coming{background:#fff;color:#021124;border:2px solid #021124}
+.phs-card .phs-pt.phs-missed{background:#fff;color:#D22630;border:2px solid #D22630;box-shadow:0 0 0 3px rgba(210,38,48,.15)}
+.phs-card .phs-pt.phs-pt-live.phs-coming{border-color:#D22630;color:#D22630}
+.phs-card .phs-pt.phs-pt-1-up{top:calc(50% - 28px)}
+.phs-card .phs-pt.phs-pt-1-down{top:calc(50% + 28px)}
+.phs-card .phs-pt.phs-pt-2-up{top:calc(50% - 56px)}
+.phs-card .phs-pt.phs-pt-2-down{top:calc(50% + 56px)}
+.phs-card .phs-pt .phs-tooltip,.phs-card .phs-spark .phs-tooltip{display:none;position:absolute;bottom:32px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#021124;color:#fff;font-size:11px;font-weight:700;padding:6px 10px;border-radius:8px;z-index:10}
+.phs-card .phs-pt:hover .phs-tooltip,.phs-card .phs-pt:focus .phs-tooltip,.phs-card .phs-spark:hover .phs-tooltip,.phs-card .phs-spark:focus .phs-tooltip{display:block}
+.phs-card .phs-spark{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:#D22630;transform:translate(-50%,-50%);z-index:2;box-shadow:0 0 10px 4px rgba(210,38,48,.45);animation:phs-spark 2.4s ease-in-out infinite}
+@keyframes phs-spark{0%,100%{box-shadow:0 0 8px 3px rgba(210,38,48,.35)}50%{box-shadow:0 0 16px 7px rgba(210,38,48,.55)}}
+@media (prefers-reduced-motion:reduce){.phs-card .phs-spark{animation:none}}
+/* Today: a circle around the day on the calendar row */
+.phs-card .phs-cal.phs-cal-today{padding:3px 4px 4px;border-radius:999px;border:2px solid #021124;background:#fff;top:26px;box-shadow:0 4px 12px rgba(2,17,36,.15)}
+.phs-card .phs-cal.phs-cal-today em,.phs-card .phs-cal.phs-cal-today b{opacity:1;font-weight:800}
+.phs-card .phs-today-label,.phs-card .phs-today-line,.phs-card .phs-today-dot{display:none}
+/* Legend */
+.phs-card .phs-legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px;font-size:11px;color:#021124}
+.phs-card .phs-lg{display:inline-flex;align-items:center;gap:6px}
+.phs-card .phs-lg svg{width:16px;height:16px;padding:3px;border-radius:50%;box-sizing:border-box}
+.phs-card .phs-lg.phs-sent svg{background:#021124;color:#fff}
+.phs-card .phs-lg.phs-coming svg{border:2px solid #021124;color:#021124}
+.phs-card .phs-lg.phs-missed svg{border:2px solid #D22630;color:#D22630}
+.phs-card .phs-lg-spark i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#D22630;box-shadow:0 0 8px 3px rgba(210,38,48,.4);margin-right:6px;vertical-align:middle}
+.phs-card .phs-lg-today i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #021124;margin-right:6px;vertical-align:middle;box-sizing:border-box}
+
+/* Track points: plain colored dots by channel; status by fill / ring / red */
+.phs-card .phs-pt{width:14px;height:14px;border-width:2px!important}
+.phs-card .phs-pt.phs-pt-1-up{top:calc(50% - 20px)}.phs-card .phs-pt.phs-pt-1-down{top:calc(50% + 20px)}
+.phs-card .phs-pt.phs-pt-2-up{top:calc(50% - 40px)}.phs-card .phs-pt.phs-pt-2-down{top:calc(50% + 40px)}
+.phs-card .phs-ch-call{--ch:#021124}.phs-card .phs-ch-text{--ch:#4F6385}.phs-card .phs-ch-email{--ch:#9AA6BA}
+.phs-card .phs-pt.phs-sent{background:var(--ch);border:2px solid var(--ch)!important;color:var(--ch)}
+.phs-card .phs-pt.phs-coming{background:#fff;border:2px solid var(--ch)!important}
+.phs-card .phs-pt.phs-missed{background:var(--ch);border:2px solid #fff!important;box-shadow:0 0 0 2px #D22630,0 0 0 5px rgba(210,38,48,.18)}
+.phs-card .phs-pt.phs-pt-live.phs-coming{border-color:#D22630!important}
+.phs-card .phs-legend{gap:12px}
+.phs-card .phs-key{display:inline-flex;align-items:center;gap:5px;font-weight:700}
+.phs-card .phs-key i{width:10px;height:10px;border-radius:50%;background:var(--ch)}
+.phs-card .phs-key svg{width:13px;height:13px;color:var(--ch)}
+.phs-card .phs-key-sep{width:1px;height:14px;background:rgba(2,17,36,.15)}
+.phs-card .phs-st{display:inline-flex;align-items:center;gap:5px}
+.phs-card .phs-st i{width:10px;height:10px;border-radius:50%;box-sizing:border-box}
+.phs-card .phs-st-sent i{background:#021124}
+.phs-card .phs-st-coming i{border:2px solid #021124;background:#fff}
+.phs-card .phs-st-missed i{background:#4F6385;box-shadow:0 0 0 2px #D22630}
+.phs-card .phs-lg{display:none}
+
+/* Engagement pop: ordered stages, next step marked */
+.phs-eng-pop .phs-actions{width:min(520px,calc(100vw - 40px))}
+.phs-eng-next{display:flex;flex-direction:column;gap:3px;margin:12px 0 16px;padding:12px 14px;border-radius:14px;background:#021124;color:#fff}
+.phs-eng-next span{font-size:9px;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+.phs-eng-next b{font-size:14px}
+.phs-eng-stage{padding:10px 0;border-top:1px solid rgba(2,17,36,.08)}
+.phs-eng-stage h5{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;font-weight:800;color:#021124}
+.phs-eng-stage h5 em{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:10px;background:rgba(2,17,36,.08)}
+.phs-eng-stage h5 small{font-weight:600;opacity:.55}
+.phs-eng-stage h5 span{margin-left:auto;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:#D22630;padding:3px 8px;border-radius:999px}
+.phs-eng-stage-next h5 em{background:#D22630;color:#fff}
+.phs-eng-stage-active h5 em{background:#021124;color:#fff}
+.phs-eng-stage ol{margin:0;padding-left:28px}
+
+/* Red, white and blue: Call navy · Text red · Email white. Sent = solid, Coming up = dashed ring, Missed = red alert ring */
+.phs-card .phs-ch-call{--ch:#021124;--chb:#021124}
+.phs-card .phs-ch-text{--ch:#D22630;--chb:#D22630}
+.phs-card .phs-ch-email{--ch:#FFFFFF;--chb:#021124}
+.phs-card .phs-pt.phs-sent{background:var(--ch);border:2px solid var(--chb)!important;box-shadow:0 2px 6px rgba(2,17,36,.2)}
+.phs-card .phs-pt.phs-coming{background:rgba(255,255,255,.9);border:2px dashed var(--chb)!important;box-shadow:none}
+.phs-card .phs-pt.phs-missed{background:var(--ch);border:2px solid var(--chb)!important;box-shadow:0 0 0 3px #fff,0 0 0 5px #D22630,0 0 10px 6px rgba(210,38,48,.3)}
+.phs-card .phs-pt.phs-pt-live.phs-coming{border-color:var(--chb)!important}
+.phs-card .phs-key i{background:var(--ch);border:2px solid var(--chb);box-sizing:border-box;width:12px;height:12px}
+.phs-card .phs-key svg{color:var(--chb)}
+.phs-card .phs-st-sent i{background:#021124;border:2px solid #021124}
+.phs-card .phs-st-coming i{border:2px dashed #021124;background:#fff}
+.phs-card .phs-st-missed i{background:#021124;box-shadow:0 0 0 2px #fff,0 0 0 4px #D22630}

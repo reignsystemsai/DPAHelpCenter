@@ -4,7 +4,7 @@
 .credit-journey-nav:has([hidden]),
 #view-marketing:has(> #creditJourney:not([hidden])) > #prephub-live-marketing { display: none; }
 #creditJourney {
-  --cj-navy: #07122b;
+  --cj-navy: #021124;
   --cj-red: #d22630;
   --cj-line: #dbe3ef;
   color: var(--cj-navy);
@@ -78,7 +78,7 @@
 .cj-note { background: #edf3ff; padding: 10px; border-radius: 8px; margin: 0 0 8px; }
 .cj-phone {
   padding: 9px; border: 1px solid #ccd7e8; border-radius: 17px;
-  background: #fff; margin: 0 0 8px; box-shadow: 0 2px 6px #07122b10; overflow: hidden;
+  background: #fff; margin: 0 0 8px; box-shadow: 0 2px 6px #02112410; overflow: hidden;
 }
 .cj-phone:last-child { margin-bottom: 0; }
 .cj-phone h4 { margin: 7px 0 4px; font-size: 14px; }
@@ -112,7 +112,7 @@
 .cj-list small { color: #53637e; padding-right: 12px; }
 .cj-list .cj-phone { max-width: 340px; margin-top: 12px; }
 .cj-editor { width: min(650px, calc(100% - 24px)); border: 1px solid var(--cj-line); border-radius: 13px; color: var(--cj-navy); }
-.cj-editor::backdrop { background: #07122b80; }
+.cj-editor::backdrop { background: #02112480; }
 .cj-editor form { display: grid; gap: 9px; }
 .cj-editor header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .cj-editor label { display: grid; gap: 3px; font-weight: 700; }

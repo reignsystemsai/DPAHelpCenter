@@ -1,7 +1,7 @@
 import { archiveMonths, archiveWhen, createdLabel, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=4';
-import { sectionViews } from './prephub-sections.mjs?v=4';
+import { sectionViews } from './prephub-sections.mjs?v=10';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
-import { mountTopPriorities } from './prephub-top-priorities.mjs?v=4';
+import { mountTopPriorities } from './prephub-top-priorities.mjs?v=5';
 import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=2';
 
 const sections = [
@@ -106,7 +106,7 @@ export function mountPrepRedesign(root, options) {
   }
 
   const dashboardBody = (entry,headingId=`ph-dashboard-${entry.lead.id}`) => views.dashboard(entry,input.templates,input.now ?? Date.now(),
-    {headingId:esc(headingId),complete:input.complete,assignmentHistory:options.assignmentHistory,canRecord:!options.readonly && input.complete});
+    {headingId:esc(headingId),complete:input.complete,assignmentHistory:options.assignmentHistory,communications:options.communications?.(entry.lead.dbId),canRecord:!options.readonly && input.complete});
 
   function refreshDashboard() {
     for (const row of panels.querySelectorAll('[data-dashboard-for]')) {
@@ -118,8 +118,8 @@ export function mountPrepRedesign(root, options) {
     }
   }
 
-  const show = (color, body) => {
-    dialog.innerHTML = `<div class="tc" style="--c:${color}"><button type="button" class="x" data-close aria-label="Close">✕</button>${body}</div>`;
+  const show = (color, body, extra = '') => {
+    dialog.innerHTML = `<div class="tc ${extra}" style="--c:${color}"><button type="button" class="x" data-close aria-label="Close">✕</button>${body}</div>`;
     if (!dialog.open) dialog.showModal();
   };
 
@@ -128,10 +128,29 @@ export function mountPrepRedesign(root, options) {
   function showLead(entry) {
     if (!entry) return;
     dialogLeadId = entry.lead.id;
-    show('var(--navy)',dashboardBody(entry,'ph-dialog-title'));
+    show('var(--navy)',dashboardBody(entry,'ph-dialog-title'),'tc-lead');
   }
 
-  dialog.addEventListener('close',()=>{dialogLeadId=undefined;});
+  // Engagement always starts collapsed; it opens alone, mid-screen, over a blurred background.
+  function openEngagement(button) {
+    const list = button.closest('.phs-card')?.querySelector('template[data-engagement-list]');
+    if (!list) return;
+    closeEngagement();
+    const pop = document.createElement('div');
+    pop.className = 'phs-eng-pop';
+    pop.innerHTML = `<div class="phs-actions" role="dialog" aria-modal="true" aria-label="Engagement"><button type="button" class="phs-eng-close" data-engagement-close aria-label="Close engagement">✕</button>${list.innerHTML}</div>`;
+    pop.addEventListener('click', event => { if (event.target === pop) closeEngagement(); });
+    dialog.append(pop);
+    dialog.classList.add('phs-eng-active');
+  }
+  function closeEngagement() {
+    dialog.querySelector('.phs-eng-pop')?.remove();
+    dialog.classList.remove('phs-eng-active');
+  }
+  dialog.addEventListener('cancel', event => {
+    if (dialog.querySelector('.phs-eng-pop')) { event.preventDefault(); closeEngagement(); }
+  });
+  dialog.addEventListener('close',()=>{dialogLeadId=undefined;closeEngagement();});
   panels.addEventListener('toggle',event=>{
     const key = event.target.dataset.leadList;
     if (key) {
@@ -186,10 +205,9 @@ export function mountPrepRedesign(root, options) {
     }
     const { open, dashboard, record, owner, dpa, done, assign, move, moveDestination, lead, agentAction } = button.dataset;
     if (open) showLead(records.get(open));
-    if (dashboard) {
-      dashboardId = dashboardId===dashboard ? undefined : dashboard;
-      refreshDashboard();
-    }
+    if (dashboard) showLead(records.get(dashboard));
+    if (button.hasAttribute('data-engagement')) openEngagement(button);
+    if (button.hasAttribute('data-engagement-close')) closeEngagement();
     if (assign) {
       dialogLeadId=undefined;
       agentUi.owner(records.get(assign));

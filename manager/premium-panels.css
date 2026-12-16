@@ -37,11 +37,11 @@
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 18px;
-  box-shadow: 0 24px 80px #06163655;
+  box-shadow: 0 24px 80px #02112455;
   font: 15px/1.55 system-ui, sans-serif;
 }
 .premium-panel[open] { animation: premium-panel-enter .24s ease-out; }
-.premium-panel::backdrop { background: #07163599; backdrop-filter: blur(4px); }
+.premium-panel::backdrop { background: #02112499; backdrop-filter: blur(4px); }
 @keyframes premium-panel-enter { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
 .premium-panel .premium-panel-header {
   display: flex;
