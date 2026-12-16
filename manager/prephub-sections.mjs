@@ -1,5 +1,5 @@
 import { actions, createdLabel, handoffDone, handoffSteps, meter, percent } from './prephub-sections-model.mjs?v=4';
-import { contactNumber } from './prephub-agent-ui.mjs?v=2';
+import { contactNumber, phoneActions } from './prephub-agent-ui.mjs?v=3';
 
 const letters = {credit:'C',income:'I',employment:'J',taxes:'T'};
 const bar = (value,label) => `<div class="phs-bar" role="progressbar" aria-label="${label}" aria-valuenow="${Math.round(value)}"><i style="width:${value}%"></i></div>`;
@@ -203,7 +203,7 @@ export function sectionViews(esc, crm) {
       <div class="phs-rail">${ticks}${sparks}${points}</div></div>`;
     const logs = [...(lead.crmMoveHistory || []),...(config.assignmentHistory?.(lead.dbId)||[])];
     const contacts = phone
-      ? `<a class="phs-call" href="tel:+${phone}">Call</a><a class="phs-text" href="sms:+${phone}">Text</a>`
+      ? phoneActions(lead.phone,esc)
       : '<span class="phs-no-phone">Phone unavailable</span>';
     const stages = engagementStages.map(stage => ({...stage, done:stage.actions.filter(id=>entry.checks.has(id)).length}));
     const nextStage = stages.find(stage => stage.done === 0);
