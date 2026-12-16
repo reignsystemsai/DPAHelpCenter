@@ -228,3 +228,4 @@
 .phs-card .phs-history{grid-area:3/3}
 .phs-card .phs-field,.phs-card .phs-eng-open{min-height:62px}
 @media (max-width:760px){.phs-card .phs-lower{grid-template-columns:1fr 1fr}.phs-card .phs-eng-open{grid-area:3/1/4/3}.phs-card .phs-next{grid-area:4/1/5/3}.phs-card .phs-contact{grid-area:5/1/6/3}.phs-card .phs-history{grid-area:6/1/7/3}}
+.phs-card .phs-lower>*>.phs-field,.phs-card .phs-fields>.phs-field,.phs-card .phs-next,.phs-card .phs-eng-open{margin:0!important;height:auto!important;align-self:stretch!important;box-sizing:border-box}
