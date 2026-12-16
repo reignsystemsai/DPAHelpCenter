@@ -362,3 +362,6 @@
 @keyframes phs-vibrate{0%,100%{translate:0 0}25%{translate:-1.5px 0}75%{translate:1.5px 0}}
 @media (prefers-reduced-motion:reduce){.phs-card .phs-live-on,.phs-card .phs-spark{animation:none!important}}
 .phs-card .phs-legend .phs-st-x i{width:auto!important;height:auto!important;border:0!important;background:none!important;border-radius:0!important;box-shadow:none!important;display:inline!important;margin:0!important}
+/* PrepHub Live key: a live green bubble, next to Lead engaged */
+.phs-card .phs-legend .phs-legend-live i{display:inline-block;width:9px!important;height:9px!important;border-radius:50%!important;background:#14A06B!important;border:0!important;margin-right:6px;vertical-align:middle;animation:phs-spark-g 2.4s ease-in-out infinite}
+.phs-card .phs-legend .phs-lg-spark i{animation:phs-spark-g 2.4s ease-in-out infinite}
