@@ -1,4 +1,4 @@
-import { actions, createdLabel, creditMarkers, meter, percent } from './prephub-sections-model.mjs?v=2';
+import { actions, createdLabel, creditMarkers, meter, percent } from './prephub-sections-model.mjs?v=3';
 import { contactNumber } from './prephub-agent-ui.mjs?v=2';
 
 const letters = {credit:'C',income:'I',employment:'J',taxes:'T'};
@@ -12,8 +12,9 @@ export function sectionViews(esc, crm) {
   const field = (name,value) => `<div class="phs-field"><span>${name}</span><strong>${esc(value)}</strong></div>`;
 
   function overview(list, key) {
-    const engaged = list.filter(entry => entry.checks.size).length;
-    const value = meter(engaged,list.length);
+    const completed = list.reduce((total,entry) => total+entry.checks.size,0);
+    const possible = list.length * actions.length;
+    const value = meter(completed,possible);
     const subgroups = [
       ['Logged in',entry => entry.logged],
       ['Working in PrepHub',(entry,track) => entry.evidence.tracks?.[track]?.working],
@@ -28,8 +29,8 @@ export function sectionViews(esc, crm) {
       return `<div class="phs-ring-card"><div class="phs-ring" style="--fraction:${fraction}%"><strong>${tracked.length}</strong></div>
         <div><strong>${esc(track.label)}</strong><small>${moving} moving · ${tracked.length-moving} stalled</small></div>${counts}</div>`;
     }).join('');
-    return `<div class="phs-meter"><div><strong>Engagement meter</strong><small>Leads with at least one engagement action</small></div>
-      ${bar(value,'Section engagement')}<div class="phs-meter-total"><b>${percent(value)}</b><small>${engaged} of ${list.length} leads</small></div></div>
+    return `<div class="phs-meter"><div><strong>Engagement meter</strong><small>Engagement actions recorded in this range</small></div>
+      ${bar(value,'Section engagement')}<div class="phs-meter-total"><b>${percent(value)}</b><small>${completed} of ${possible} actions</small></div></div>
       <div class="phs-rings">${cards}</div>`;
   }
 
@@ -85,7 +86,7 @@ export function sectionViews(esc, crm) {
       <div class="phs-actions"><strong>Engagement <small>${engagement(entry)}</small></strong>
         <ol>${actions.map((action,index)=>{
           const has = entry.checks.has(index+1);
-          const record = config.canRecord && index >= 16 && !has;
+          const record = config.canRecord && index >= 16 && !entry.evidence.actions[index+1];
           return `<li class="${has?'phs-completed':''}"><span aria-hidden="true">${has?'✓':''}</span><span class="phs-sr">${has?'Recorded:':'Pending:'}</span>${action}
             ${record?`<button type="button" data-agent-action="${index+1}" data-lead="${esc(lead.id)}" aria-label="Record ${action}">Record</button>`:''}</li>`;
         }).join('')}</ol></div>

@@ -151,3 +151,13 @@
   .phs-ring-card small {font-size:11px}
   .phs-axis span:nth-child(2n) {display:none}
 }
+
+#prepCrmBoard .tp-name,
+#prepCrmBoard .tp-meta span,
+#prepCrmBoard .tp-message span {
+  white-space:normal;
+  overflow:visible;
+  text-overflow:clip;
+  overflow-wrap:anywhere;
+  text-align:left;
+}

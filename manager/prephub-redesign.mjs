@@ -1,7 +1,7 @@
-import { archiveMonths, archiveWhen, sectionEntry } from './prephub-sections-model.mjs?v=2';
-import { sectionViews } from './prephub-sections.mjs?v=2';
+import { archiveMonths, archiveWhen, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=3';
+import { sectionViews } from './prephub-sections.mjs?v=3';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
-import { mountTopPriorities } from './prephub-top-priorities.mjs?v=2';
+import { mountTopPriorities } from './prephub-top-priorities.mjs?v=3';
 import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=2';
 
 const sections = [
@@ -22,13 +22,13 @@ export function mountPrepRedesign(root, options) {
   let dashboardId, dialogLeadId;
   let records = new Map(), input, prior, busy = false;
   root.innerHTML = `<div data-top-priorities></div>
-    <div class="phs-root"><header class="phs-heading"><strong>PREP<span>HUB</span></strong><span>Active window · Last 30 days</span></header>
+    <div class="phs-root"><header class="phs-heading"><strong>PREP<span>HUB</span></strong></header>
     <div data-sections></div></div><dialog class="ph-dialog" aria-labelledby="ph-dialog-title"></dialog>`;
 
   const find = selector => root.querySelector(selector);
   const panels = find('[data-sections]'), dialog = find('dialog');
   const top = mountTopPriorities(find('[data-top-priorities]'),{
-    escape:esc,fetchSources:options.fetchSources,sectionInfo:sections,shortDay,nextText,phoneActions
+    escape:esc,onRangeChange:render,sectionInfo:sections,shortDay,nextText,phoneActions
   });
 
   function table(entries, key, agents) {
@@ -41,32 +41,45 @@ export function mountPrepRedesign(root, options) {
   }
 
   function render() {
+    if (!input) return;
     const {customers,buyers,templates,journey,contact,agents=[],ready=true,
       evidence,complete,now=Date.now()} = input;
+    const range = top.selectedRange(now);
+    if (!range || !complete) {
+      records = new Map();
+      prior = undefined;
+      top.paint(null, []);
+      options.setCount?.(null);
+      panels.innerHTML = ready && !complete
+        ? '<p class="phs-data-status" role="status">Live PrepHub data is unavailable.</p>' : '';
+      return;
+    }
     const buyerMap = new Map(buyers.map(buyer => [buyer.dbId,buyer]));
-    const templateMap = new Map(templates.map(template=>[template.id,template]));
-    const entries = customers.filter(lead=>lead.dbId && !lead.archived && !lead.purging &&
-      (complete ? evidence.has(lead.dbId) : lead.assessment?.manychat?.is_test !== true &&
-        lead.assessment?.owner_test !== true && lead.assessment?.test_cohort?.is_test !== true)).map(lead=>{
-      const facts = evidence.get(lead.dbId) || {actions:{},deliveries:[]};
+    const templateMap = new Map(templates.map(template => [template.id,template]));
+    const leads = new Map(customers.map(lead => [lead.dbId,lead]));
+    const entries = [...evidence.values()].filter(facts =>
+      facts.intake_day >= range.from && facts.intake_day <= range.through && leads.has(facts.id)).map(facts=>{
+      const lead = leads.get(facts.id);
       const touch = contact(lead);
       const delivery = journey.get(lead.dbId);
       const base = prepEntry(lead,buyerMap.get(lead.dbId),crm,templateMap,delivery,touch,now);
-      const entry = sectionEntry(base,crm,touch,delivery,facts,now);
-      entry.archive = archiveWhen(lead.intakeCreatedAt,now,facts,complete);
+      const entry = sectionEntry(base,crm,touch,delivery,facts,now,range);
+      entry.archive = archiveWhen(lead.intakeCreatedAt,now,facts,entry.section);
       return entry;
     });
+    const summary = summarizeCohort(entries);
     const active = entries.filter(entry=>!entry.archive);
     records = new Map(active.map(entry=>[entry.lead.id,entry]));
-    const priority = active.filter(entry=>entry.section!=='dpa' && (entry.stalledDays || !entry.lastTouch) &&
-      entry.priorityKey!==entry.lead.crmPriorityDone).sort(worstFirst);
-    top({all:active,priority,now,ready});
+    const priority = active.filter(entry=>entry.section!=='dpa' && (entry.stalledDays || !entry.lastAction) &&
+      !entry.priorityDone).sort(worstFirst);
+    top.paint(summary, priority);
+    options.setCount?.(summary.total);
     agentUi.setAgents(agents);
-    const snapshot = JSON.stringify([complete,agents,[...selected],entries,templates.map(t=>[t.id,t.revision])]);
+    const snapshot = JSON.stringify([agents,[...selected],entries.map(entry=>[entry,[...entry.checks]]),templates.map(t=>[t.id,t.revision])]);
     if (snapshot === prior) return;
     prior = snapshot;
-    panels.innerHTML = `${!complete && ready?'<p class="phs-data-status" role="status">Some engagement and delivery evidence is unavailable. Archive counts are pending.</p>':''}${sections.map(({key,title,color,note})=>{
-      const list = active.filter(entry=>entry.section===key);
+    panels.innerHTML = `${sections.map(({key,title,color,note})=>{
+      const list = summary.groups[key];
       return `<section class="pn phs-section" data-ph-section="${key}" style="--gc:${color}">
         <header class="phs-section-header"><h2><i></i>${title} <span>${list.length}</span></h2><small>${note}</small></header>
         ${views.overview(list,key)}
@@ -74,11 +87,15 @@ export function mountPrepRedesign(root, options) {
           <summary>All leads <span>${list.length}</span></summary>${table(list,key,agents)}</details>
       </section>`;
     }).join('')}
-      <section class="phs-archive" aria-label="Archive"><h2>Archive</h2><div class="phs-months">${archiveMonths(now,entries).map(month=>
-        `<div><span>${month.label}</span><b>${complete?month.count:'—'}</b></div>`).join('')}</div></section>`;
+      <section class="phs-archive" aria-label="Archive"><h2>Archive <span>${summary.groups.archive.length}</span></h2>
+      <div class="phs-months">${archiveMonths(summary.groups.archive).map(month=>
+        `<div><span>${month.label}</span><b>${month.count}</b></div>`).join('')}</div></section>`;
     syncChecks();
     refreshDashboard();
-    if (dialog.open && dialogLeadId && records.has(dialogLeadId)) showLead(records.get(dialogLeadId));
+    if (dialog.open && dialogLeadId) {
+      if (records.has(dialogLeadId)) showLead(records.get(dialogLeadId));
+      else dialog.close();
+    }
   }
 
   const dashboardBody = (entry,headingId=`ph-dashboard-${entry.lead.id}`) => views.dashboard(entry,input.templates,input.now ?? Date.now(),
@@ -122,7 +139,7 @@ export function mountPrepRedesign(root, options) {
     if (control) control.disabled = true;
     try {
       await persist(entry,type,value);
-
+      if (control?.closest("dialog") && type === "group") dialog.close();
     }
     catch (error) { toast(error.message || 'Could not save the change.'); }
     finally { if (control) { control.disabled=false; if (control.matches('select')) control.value=''; } busy=false; }
@@ -160,7 +177,7 @@ export function mountPrepRedesign(root, options) {
       if (event.target===dialog) dialog.close();
       return;
     }
-    const { open, dashboard, record, owner, dpa, done, assign, moveDestination, lead, agentAction } = button.dataset;
+    const { open, dashboard, record, owner, dpa, done, assign, move, moveDestination, lead, agentAction } = button.dataset;
     if (open) showLead(records.get(open));
     if (dashboard) {
       dashboardId = dashboardId===dashboard ? undefined : dashboard;
@@ -170,7 +187,15 @@ export function mountPrepRedesign(root, options) {
       dialogLeadId=undefined;
       agentUi.owner(records.get(assign));
     }
+    if (move && records.has(move)) {
+      const entry = records.get(move);
+      dialogLeadId = undefined;
+      show('var(--navy)', `<small>${esc(entry.lead.name)}</small><h3 id="ph-dialog-title">Move lead</h3>
+        <div class="ph-agent-choices">${sections.filter(section=>section.key!==entry.section).map(section=>
+          `<button type="button" data-move-destination="${section.key}" data-lead="${esc(move)}" ${options.readonly?'disabled':''}>Move to ${esc(section.title)}</button>`).join('')}</div>`);
+    }
     if (moveDestination) void save(records.get(lead),'group',moveDestination,button);
+
     if (agentAction) void save(records.get(lead),'agent-contact',Number(agentAction),button);
     if (done) void save(records.get(done),'done',null,button);
     if (button.hasAttribute('data-close')) dialog.close();
