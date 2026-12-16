@@ -11,7 +11,7 @@ export const creditVideos = {
   'c2-day-7-email': 'credit_journey_analysis',
 };
 
-export function planCreditJourney(lead, now) {
+export function planCreditJourney(lead, now, { forecast = false } = {}) {
   const out = [];
   const created = at(lead.created_at);
   const login = at(lead.login_at);
@@ -25,12 +25,13 @@ export function planCreditJourney(lead, now) {
   const disputes = at(lead.disputes_at);
   const relevant = (time, anchor) => time !== null && (anchor === null || time >= anchor);
   const add = (id, due, key = 'once', ttl = 7 * day) => {
-    if (due !== null && due <= now && due + ttl > now) out.push({ id, due, key:String(key), expires:due+ttl });
+    if (due !== null && (forecast || due <= now) && due + ttl > now) out.push({ id, due, key:String(key), expires:due+ttl });
   };
   const interval = (id, start, days) => {
-    if (start === null || now < start) return;
-    const cycle = Math.floor((now-start)/(days*day));
+    if (start === null || (!forecast && now < start)) return;
+    const cycle = Math.max(0, Math.floor((now-start)/(days*day)));
     add(id, tick(start, cycle*days), 'cycle-'+cycle, days*day);
+    if (forecast && now >= start) add(id, tick(start, (cycle+1)*days), 'cycle-'+(cycle+1), days*day);
   };
   const steps = (base, schedule) => {
     for (const [id, offset] of schedule) add(id, tick(base, offset), 'once', offset <= 2 ? 2*day : 5*day);
