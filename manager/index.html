@@ -196,6 +196,33 @@
   <link rel="apple-touch-icon" href="/manager/prephub-icon-192.png">
   <meta name="theme-color" content="#0E1B4D">
   <script type="module" src="/manager/prephub-install.mjs"></script>
+  <style>
+    .sidebar .nav-label{display:block;color:#fff;font-size:25px;line-height:1.15;letter-spacing:.3px;margin:0 9px 12px}
+    .sidebar .nav{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 2px 3px;scrollbar-width:thin}
+    .sidebar .nav-group{min-width:0;border-top:1px solid rgba(255,255,255,.16)}
+    .sidebar .nav-group-toggle{display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:7px 9px;text-align:left;text-transform:uppercase;letter-spacing:1.35px;font-size:11px;font-weight:900;color:#fff;background:transparent;border:0;border-radius:8px}
+    .sidebar .nav-group-toggle:hover{background:rgba(255,255,255,.08)}
+    .sidebar .nav-group-chevron{width:7px;height:7px;margin-left:auto;margin-right:3px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+    .sidebar .nav-group-toggle[aria-expanded="true"] .nav-group-chevron{transform:rotate(225deg) translate(-1px,-1px)}
+    .sidebar .nav-group-links{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:0 0 4px}
+    .sidebar .nav-group-links[hidden],.sidebar .nav-count[hidden]{display:none}
+    .sidebar .nav-btn{width:100%;min-width:0;min-height:32px;padding:5px 9px 5px 13px;gap:6px;font-size:12px;border-radius:8px}
+    .sidebar .nav-count{display:grid;min-width:23px;width:max-content;height:20px;padding:0 3px;flex:none}
+    .sidebar .nav-group-count+.nav-group-chevron{margin-left:0}
+    .sidebar .nav-group-count[hidden]+.nav-group-chevron{margin-left:auto}
+    .sidebar .nav button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+    .sidebar .nav-divider{grid-column:1/-1;margin:4px 9px}
+    @media (min-width:761px){
+      .sidebar .nav{max-height:max(160px,calc(100dvh - 248px))}
+    }
+    @media (max-width:760px){
+      .sidebar .brand small{display:block}
+      .sidebar .nav-label{margin:0 4px 8px;font-size:23px}
+      .sidebar .nav{max-height:40dvh}
+      .sidebar .nav-group-toggle,.sidebar .nav-btn{min-height:44px}
+      .sidebar .nav-group-links{grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr))}
+    }
+  </style>
 </head>
 <body class="auth-pending">
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
@@ -216,35 +243,127 @@
   <div class="app">
     <aside class="sidebar">
       <div class="brand"><strong>DPA HELP <span>CENTER</span></strong><small>Network Manager</small></div>
-      <div class="nav-label">Workspace</div>
-      <nav class="nav" aria-label="Manager navigation">
-        <button class="nav-btn" data-view="ai" data-helux-nav="outbound-q">Helux Outbound (Q)</button>
-        <button class="nav-btn" data-view="ai" data-helux-nav="outbound-uq">Helux Outbound (UQ)</button>
-        <button class="nav-btn" data-view="ai" data-helux-nav="inbound-q">Helux Inbound (Q)</button>
-        <button class="nav-btn" data-view="ai" data-helux-nav="inbound-uq">Helux Inbound (UQ)</button>
-        <div class="nav-divider" aria-hidden="true"></div>
-        <button class="nav-btn" data-view="prephub">PrepHub<span class="nav-count">2</span></button>
-        <button class="nav-btn active" data-view="crm">DPA Department<span class="nav-count" id="dpaNavCount">0</span></button>
-        <button class="nav-btn" data-view="credit">Credit Department</button>
-        <button class="nav-btn" data-view="tax">Tax Department</button>
-        <button class="nav-btn" data-view="review">Review Department</button>
-        <button class="nav-btn nav-placeholder" type="button" disabled aria-disabled="true">Solar Department<span class="nav-placeholder-tag">Later</span></button>
-        <div class="nav-divider" aria-hidden="true"></div>
-        <button class="nav-btn" data-view="marketing">Marketing</button>
-        <button class="nav-btn" data-view="self-audit">Self-Audit</button>
-        <button class="nav-btn" data-view="build-board">Build Board</button>
-        <button class="nav-btn" data-view="engagement">Engagement Results</button>
-        <button class="nav-btn" data-view="autopilot">Autopilot</button>
-        <button class="nav-btn" data-view="worklists">Worklists</button>
-        <button class="nav-btn" data-view="lead-desk">Lead Desk</button>
-        <button class="nav-btn" data-view="webinar">Webinar</button>
-        <button class="nav-btn" data-view="partners">Partners</button><button class="nav-btn" data-view="scripts">Scripts</button>
+      <h2 class="nav-label" id="managerWorkspace">Workspace</h2>
+      <nav class="nav" aria-labelledby="managerWorkspace">
+        <div class="nav-group" data-nav-group="helix">
+          <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="nav-group-helix">
+            Helix<span class="nav-count nav-group-count" hidden></span><span class="nav-group-chevron" aria-hidden="true"></span>
+          </button>
+          <div class="nav-group-links" id="nav-group-helix" hidden>
+            <button class="nav-btn" data-view="ai" data-helux-nav="outbound-q">Helix Outbound (Q)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="outbound-uq">Helix Outbound (UQ)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="inbound-q">Helix Inbound (Q)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="inbound-uq">Helix Inbound (UQ)</button>
+          </div>
+        </div>
+        <div class="nav-group" data-nav-group="dashboards">
+          <button class="nav-group-toggle" type="button" aria-expanded="true" aria-controls="nav-group-dashboards">
+            Dashboards<span class="nav-count nav-group-count" hidden></span><span class="nav-group-chevron" aria-hidden="true"></span>
+          </button>
+          <div class="nav-group-links" id="nav-group-dashboards">
+            <button class="nav-btn" data-view="prephub">PrepHub<span class="nav-count">2</span></button>
+            <button class="nav-btn active" data-view="crm">DPA Department<span class="nav-count" id="dpaNavCount" hidden>0</span></button>
+            <button class="nav-btn" data-view="credit">Credit Department</button>
+            <button class="nav-btn" data-view="tax">Tax Department</button>
+            <button class="nav-btn" data-view="review">Review Department</button>
+            <button class="nav-btn nav-placeholder" type="button" disabled aria-disabled="true">Solar Department<span class="nav-placeholder-tag">Later</span></button>
+          </div>
+        </div>
+        <div class="nav-group" data-nav-group="tools">
+          <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="nav-group-tools">
+            Tools<span class="nav-count nav-group-count" hidden></span><span class="nav-group-chevron" aria-hidden="true"></span>
+          </button>
+          <div class="nav-group-links" id="nav-group-tools" hidden>
+            <button class="nav-btn" data-view="marketing">Marketing</button>
+            <button class="nav-btn" data-view="self-audit">Self-Audit</button>
+            <button class="nav-btn" data-view="build-board">Build Board</button>
+            <button class="nav-btn" data-view="engagement">Engagement Results</button>
+            <div class="nav-divider" aria-hidden="true"></div>
+            <button class="nav-btn" data-view="autopilot">Autopilot</button>
+            <button class="nav-btn" data-view="worklists">Worklists</button>
+            <button class="nav-btn" data-view="lead-desk">Lead Desk</button>
+            <button class="nav-btn" data-view="webinar">Webinar</button>
+            <button class="nav-btn" data-view="partners">Partners</button>
+            <button class="nav-btn" data-view="scripts">Scripts</button>
+          </div>
+        </div>
       </nav>
       <div class="side-card">
         <div class="owner"><div class="avatar">DT</div><div><strong>Douglas Thompson</strong><small>Owner access</small></div></div>
         <div class="private">● Private workspace · Admin only</div>
       </div>
     </aside>
+  <script>
+    (() => {
+      const nav = document.querySelector('nav[aria-labelledby="managerWorkspace"]');
+      const preferenceKey = 'manager.sidebar.groups.v1';
+      let preferences = {};
+      try {
+        const saved = JSON.parse(localStorage.getItem(preferenceKey));
+        if (saved && typeof saved === 'object' && !Array.isArray(saved)) preferences = saved;
+      } catch {}
+
+      const groups = [...nav.querySelectorAll('[data-nav-group]')].map(element => ({
+        element,
+        key: element.dataset.navGroup,
+        toggle: element.querySelector('.nav-group-toggle'),
+        links: element.querySelector('.nav-group-links'),
+        badge: element.querySelector('.nav-group-count')
+      }));
+
+      function updateBadge(group) {
+        let total = 0;
+        for (const badge of group.links.querySelectorAll('.nav-count')) {
+          const count = Number(badge.textContent);
+          badge.hidden = !(count > 0);
+          if (count > 0) total += count;
+        }
+        const label = String(total);
+        if (group.badge.textContent !== label) group.badge.textContent = label;
+        group.badge.hidden = !group.links.hidden || total === 0;
+      }
+
+      function setGroupOpen(group, open) {
+        group.links.hidden = !open;
+        group.toggle.setAttribute('aria-expanded', String(open));
+        updateBadge(group);
+      }
+
+      for (const group of groups) {
+        setGroupOpen(group, preferences[group.key] === true);
+        group.toggle.addEventListener('click', () => {
+          const open = group.links.hidden;
+          setGroupOpen(group, open);
+          preferences[group.key] = open;
+          try {
+            localStorage.setItem(preferenceKey, JSON.stringify(preferences));
+          } catch {}
+        });
+      }
+
+      let currentLink;
+      function updateCurrentLink() {
+        const activeLink = nav.querySelector('.nav-btn.active');
+        if (activeLink === currentLink) return;
+        currentLink?.removeAttribute('aria-current');
+        currentLink = activeLink;
+        if (!currentLink) return;
+        currentLink.setAttribute('aria-current', 'page');
+        const group = groups.find(({element}) => element.contains(currentLink));
+        if (group) setGroupOpen(group, true);
+      }
+
+      updateCurrentLink();
+      new MutationObserver(records => {
+        if (records.some(record => record.type === 'attributes')) updateCurrentLink();
+        for (const group of groups) {
+          if (records.some(record => group.links.contains(record.target))) updateBadge(group);
+        }
+      }).observe(nav, {
+        subtree:true, attributes:true, attributeFilter:['class'], childList:true, characterData:true
+      });
+    })();
+  </script>
 
     <main class="main">
       <header class="topbar">
