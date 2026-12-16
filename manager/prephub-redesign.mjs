@@ -1,14 +1,16 @@
 import { days, dayColumn } from './credit-journey-model.mjs';
+import { archiveMonths, archiveWhen, sectionEntry } from './prephub-sections-model.mjs';
+import { sectionViews } from './prephub-sections.mjs';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
 import { mountTopPriorities } from './prephub-top-priorities.mjs?v=2';
 import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs';
 
 const sections = [
-  { key:'new', title:'New / Not Engaged', color:'var(--red)', note:'Came in, never logged in. Each lead drops straight into its nurture track.' },
-  { key:'preparation', title:'Engaged / Preparation', color:'var(--blue)', note:'Logged in. Still on the same track, now getting the engaged messages.' },
-  { key:'dpa', title:'DPA Ready · Handoff', color:'var(--green)', note:'Hit 100%. Here only to confirm the handoff to the DPA Department.' }
+  { key:'new', title:'New / Not Engaged', color:'var(--red)', note:'Awaiting first PrepHub login.' },
+  { key:'preparation', title:'Engaged / Preparation', color:'var(--blue)', note:'Preparing in PrepHub.' },
+  { key:'dpa', title:'DPA Ready - Handoff', color:'var(--green)', note:'Review handoffs to the DPA Department.' }
 ];
-const headings = ['Name','Phone','Owner','Track','Source','State','Readiness','Status','Also needs','Last touch'];
+
 const shortDay = value => ({ 'Day 0 +3h':'+3 hrs', 'Later/Monthly':'Monthly', '100%':'→ 100%' })[value] || value;
 const laneX = index => ((index + .5) / days.length * 100).toFixed(2);
 const status = entry => entry.section === 'dpa' ? entry.handoff :
@@ -19,12 +21,15 @@ const nextText = entry => entry.nextMessage || (entry.track?.key !== 'credit' ? 
 export function mountPrepRedesign(root, options) {
   const { crm, escape:esc, date, openRecord, openDpa, assignOwner, persist, toast,
     selected = new Set(), selectionChanged = () => {} } = options;
-  const filters = new Map();
+  const views = sectionViews(esc,crm);
+  const openLists = new Set();
+  let dashboardId, dialogLeadId;
   const workflow = new Set();
   const dayKey = (section, track, day) => [section, track, day].join('|');
-  let records = new Map(), buckets = new Map(), input, prior, busy = false, dragged;
+  let records = new Map(), buckets = new Map(), input, prior, busy = false;
   root.innerHTML = `<div data-top-priorities></div>
-    <div data-sections></div><dialog class="ph-dialog" aria-labelledby="ph-dialog-title"></dialog>`;
+    <div class="phs-root"><header class="phs-heading"><strong>PREP<span>HUB</span></strong><span>Active window · Last 30 days</span></header>
+    <div data-sections></div></div><dialog class="ph-dialog" aria-labelledby="ph-dialog-title"></dialog>`;
 
   const find = selector => root.querySelector(selector);
   const panels = find('[data-sections]'), dialog = find('dialog');
@@ -32,24 +37,15 @@ export function mountPrepRedesign(root, options) {
     escape:esc,fetchSources:options.fetchSources,sectionInfo:sections,shortDay,nextText,phoneActions
   });
 
-  const name = (entry, cls = 'op', label = entry.lead.name, style = '') =>
-    `<button type="button" class="${cls}" ${style} data-open="${esc(entry.lead.id)}">${esc(label)}</button>`;
-  const touch = entry => entry.lastTouch ? date(entry.lastTouch) : '—';
-  const badge = entry => `<span class="${entry.stalledDays ? 'stl' : entry.moving ? 'mvg' : 'lt'}">${esc(status(entry))}</span>`;
+
 
   function table(entries, key, agents) {
-    const selectAll = entries.length && entries.every(entry => selected.has(entry.lead.id));
-    return `<div class="tk"><table><thead><tr><th scope="col" style="width:28px"><input type="checkbox" data-all="${key}" aria-label="Select visible leads" ${selectAll?'checked':''}></th>
-      ${headings.map(title => `<th scope="col">${title}</th>`).join('')}</tr></thead><tbody>${entries.map(entry => {
-      const { lead, track, score } = entry;
-      const seg = [1,2,3,4].map(i => `<u class="${score >= i*25?'f':''}"></u>`).join('');
-      return `<tr data-ph-row="${esc(lead.id)}"><td><input type="checkbox" data-select="${esc(lead.id)}" aria-label="Select ${esc(lead.name)}" ${selected.has(lead.id)?'checked':''}></td>
-        <td><div class="nm"><i style="background:var(--gc)"></i><s draggable="true" data-drag="${esc(lead.id)}" aria-hidden="true">⠿</s>${name(entry)}</div></td>
-        <td data-column="Phone">${phoneActions(lead.phone,esc)}</td><td data-column="Owner">${ownerButton(entry,agents,esc)}</td>
-        <td data-column="Track">${track ? `<span class="tp">${esc(track.label)}</span>${entry.dayLabel?`<small class="ph-mobile-only">${esc(shortDay(entry.dayLabel))}</small>`:''}` : '—'}</td><td data-column="Source">${esc(lead.leadSource || '—')}</td><td data-column="State">${esc(lead.nurtureState || '—')}</td>
-        <td data-column="Readiness"><div class="rd"><div class="seg" style="--c:var(--gc)" aria-hidden="true">${seg}</div>${score}%</div></td>
-        <td data-column="Status">${badge(entry)}</td><td data-column="Also needs">${esc(entry.alsoNeeds.map(item => item.label).join(', ') || '—')}</td><td class="lt" data-column="Last touch">${esc(touch(entry))}</td><td class="ph-mobile-only" data-column="Next">${esc(nextText(entry))}</td></tr>`;
-    }).join('') || '<tr><td colspan="11" class="lt">No leads in this view.</td></tr>'}</tbody></table></div>`;
+    const all = entries.length > 0 && entries.every(entry => selected.has(entry.lead.id));
+    const headings = ['Name','Phone','Engagement','Tracks','Days in system','Status','Move','Owner'];
+    return `<div class="tk phs-table"><table><thead><tr><th scope="col"><input type="checkbox" data-all="${key}" aria-label="Select leads" ${all?'checked':''}></th>
+      ${headings.map(title=>`<th scope="col">${title}</th>`).join('')}</tr></thead><tbody>${entries.map(entry=>
+        views.row(entry,phoneActions(entry.lead.phone,esc),ownerButton(entry,agents,esc),selected.has(entry.lead.id),sections,options.readonly)
+      ).join('') || '<tr><td colspan="9">No leads in this section.</td></tr>'}</tbody></table></div>`;
   }
 
   function renderWorkflow(entries, key, messages, unavailable) {
@@ -100,47 +96,67 @@ export function mountPrepRedesign(root, options) {
   }
 
   function render(force = false) {
-    const { customers, buyers, templates, journey, contact, agents = [], ready = true, unavailable, now = Date.now() } = input;
-    const buyerMap = new Map(buyers.map(buyer => [buyer.dbId, buyer]));
-    const templateMap = new Map(templates.map(template => [template.id, template]));
-    const entries = customers.filter(lead => !lead.archived && !lead.purging).map(lead =>
-      prepEntry(lead, buyerMap.get(lead.dbId), crm, templateMap, journey.get(lead.dbId), contact(lead), now));
-    records = new Map(entries.map(entry => [entry.lead.id, entry]));
-    const priority = entries.filter(entry => entry.section !== 'dpa' && (entry.stalledDays || !entry.lastTouch)
-      && entry.priorityKey !== entry.lead.crmPriorityDone).sort(worstFirst);
-    top({all:entries,priority,now,ready});
+    const {customers,buyers,templates,journey,contact,agents=[],ready=true,unavailable,
+      evidence,complete,now=Date.now()} = input;
+    const buyerMap = new Map(buyers.map(buyer => [buyer.dbId,buyer]));
+    const templateMap = new Map(templates.map(template=>[template.id,template]));
+    const entries = customers.filter(lead=>lead.dbId && !lead.archived && !lead.purging &&
+      (complete ? evidence.has(lead.dbId) : lead.assessment?.manychat?.is_test !== true)).map(lead=>{
+      const facts = evidence.get(lead.dbId) || {actions:{},deliveries:[]};
+      const touch = contact(lead);
+      const delivery = journey.get(lead.dbId);
+      const base = prepEntry(lead,buyerMap.get(lead.dbId),crm,templateMap,delivery,touch,now);
+      const entry = sectionEntry(base,crm,touch,delivery,facts,now);
+      entry.archive = archiveWhen(lead.intakeCreatedAt,now,facts,complete);
+      return entry;
+    });
+    const active = entries.filter(entry=>!entry.archive);
+    records = new Map(active.map(entry=>[entry.lead.id,entry]));
+    const priority = active.filter(entry=>entry.section!=='dpa' && (entry.stalledDays || !entry.lastTouch) &&
+      entry.priorityKey!==entry.lead.crmPriorityDone).sort(worstFirst);
+    top({all:active,priority,now,ready});
     agentUi.setAgents(agents);
-    const snapshot = JSON.stringify([unavailable, agents, [...selected], entries.map(({lead,buyer,...entry}) =>
-      [lead.id,lead.name,lead.leadSource,lead.nurtureState,lead.crmPriorityDone,lead.phone,lead.prephubAgentId,buyer?.owner,entry]),templates.map(t=>[t.id,t.revision])]);
+    const snapshot = JSON.stringify([unavailable,complete,agents,[...selected],entries,templates.map(t=>[t.id,t.revision])]);
     if (!force && snapshot === prior) return;
     prior = snapshot;
     buckets = new Map();
-    const inSection = key => entries.filter(entry => entry.section === key);
 
+    // Preserve the existing Marketing workflow view.
     const messages = new Map();
     for (const template of templates) {
       const column = dayColumn(template.day_label);
       if (!column || template.channel === 'note') continue;
-      if (!messages.has(column)) messages.set(column, []);
+      if (!messages.has(column)) messages.set(column,[]);
       messages.get(column).push(template.label || template.subject);
     }
-    panels.innerHTML = sections.map(({key,title,color,note}) => {
-      const list = inSection(key);
-      if (key === 'dpa') return `<section class="pn" data-ph-section="dpa" style="--gc:${color}"><div class="tabs">
-        <div class="tb on">⌄ ${title} <em>${list.length}</em></div><small>${note}</small></div>
-        <div class="ho">${['Hit 100%','Handoff in progress','Handoff done'].map(step => `<div><b>${step}${step==='Handoff done'?' · in DPA Department':''}</b>
-          ${list.filter(entry=>entry.handoff===step).map(entry=>name(entry,'chip2')).join('') || '<span class="lt">—</span>'}</div>`).join('')}</div></section>`;
-      const open = workflow.has(key);
-      const active = filters.get(key) || 'all';
-      return `<section class="pn" data-ph-section="${key}" style="--gc:${color}"><div class="tabs" role="group" aria-label="${title} view">
-        <button type="button" class="tb${open?'':' on'}" data-view-mode="leads" aria-pressed="${!open}">⌄ ${title} <em>${list.length}</em></button>
-        <button type="button" class="tb${open?' on':''}" data-view-mode="wf" data-v="wf" aria-pressed="${open}">› Nurture Workflow</button><small>${note}</small></div>
-        ${open ? renderWorkflow(list,key,messages,unavailable) : `<div class="sg" role="group" aria-label="Filter by track">
-          ${[{key:'all',label:'All'},...crm.tracks].map(track=>`<button type="button" data-track="${track.key}" aria-pressed="${track.key===active}"
-            class="${track.key===active?'on':''}">${track.label} <em>${track.key==='all'?list.length:list.filter(entry=>entry.track?.key===track.key).length}</em></button>`).join('')}</div>
-          ${table(active==='all'?list:list.filter(entry=>entry.track?.key===active),key,agents)}`}</section>`;
-    }).join('');
+    panels.innerHTML = `${!complete && ready?'<p class="phs-data-status" role="status">Some engagement and delivery evidence is unavailable. Archive counts are pending.</p>':''}${sections.map(({key,title,color,note})=>{
+      const list = active.filter(entry=>entry.section===key);
+      return `<section class="pn phs-section" data-ph-section="${key}" style="--gc:${color}">
+        <header class="phs-section-header"><h2><i></i>${title} <span>${list.length}</span></h2><small>${note}</small></header>
+        ${views.overview(list,key)}
+        <details class="phs-all-leads" data-lead-list="${key}" ${openLists.has(key)?'open':''}>
+          <summary>All leads <span>${list.length}</span></summary>${table(list,key,agents)}</details>
+        ${key==='dpa'?'':`<button type="button" class="phs-workflow" data-view-mode="wf" aria-expanded="${workflow.has(key)}">Nurture Workflow</button>
+          ${workflow.has(key)?renderWorkflow(list,key,messages,unavailable):''}`}</section>`;
+    }).join('')}
+      <section class="phs-archive" aria-label="Archive"><h2>Archive</h2><div class="phs-months">${archiveMonths(now,entries).map(month=>
+        `<div><span>${month.label}</span><b>${complete?month.count:'—'}</b></div>`).join('')}</div></section>`;
     syncChecks();
+    refreshDashboard();
+    if (dialog.open && dialogLeadId && records.has(dialogLeadId)) showLead(records.get(dialogLeadId));
+  }
+
+  const dashboardBody = (entry,headingId=`ph-dashboard-${entry.lead.id}`) => views.dashboard(entry,input.templates,input.now ?? Date.now(),
+    {headingId:esc(headingId),complete:input.complete,assignmentHistory:options.assignmentHistory,canRecord:!options.readonly && input.complete});
+
+  function refreshDashboard() {
+    for (const row of panels.querySelectorAll('[data-dashboard-for]')) {
+      const isOpen = row.dataset.dashboardFor === dashboardId && records.has(dashboardId);
+      if (!isOpen && row.hidden) continue;
+      row.hidden = !isOpen;
+      row.previousElementSibling.querySelector('[data-dashboard]').setAttribute('aria-expanded',String(isOpen));
+      row.cells[0].innerHTML = isOpen ? dashboardBody(records.get(dashboardId)) : '';
+    }
   }
 
   const show = (color, body) => {
@@ -152,44 +168,26 @@ export function mountPrepRedesign(root, options) {
 
   function showLead(entry) {
     if (!entry) return;
-    const section = sections.find(item=>item.key===entry.section);
-    const {lead,track} = entry;
-    const phone = String(lead.phone || '').replace(/[^+\d]/g,'');
-    const field = ([label,value]) => `<div><span>${label}</span><b>${esc(value||'—')}</b></div>`;
-    const fact = (label,value) => `<p><span>${label}</span>${esc(value||'—')}</p>`;
-    const next = [nextText(entry),entry.nextMessage && entry.nextNote,entry.nextDue && date(entry.nextDue)].filter(Boolean).join(' · ');
-    show(section.color,`<small>${section.title}${track ? ' · '+esc(track.label)+' track' : ''}</small><h3 id="ph-dialog-title">${esc(lead.name)}</h3>
-      <div class="tg">${[['Where',shortDay(entry.dayLabel)],['Status',status(entry)],['Readiness',entry.score+'%'],['State',lead.nurtureState]].map(field).join('')}</div>
-      ${fact('Scenario',entry.scenario)}${fact('Last touch',touch(entry))}${fact('Next message',next)}
-      ${(options.assignmentHistory?.(lead.dbId)||[]).length ? `<details class="ph-assignment-log"><summary>Assignment &amp; text log</summary>
-        ${options.assignmentHistory(lead.dbId).map(item=>`<p><span>${esc(item.subject)} · ${esc(item.status)} · ${esc(date(item.occurred_at))}</span>${esc(item.summary)}</p>`).join('')}</details>` : ''}
-      <div class="tb2">${/^\+?\d{7,15}$/.test(phone) ? `<a href="tel:${phone}">Call</a><a href="sms:${phone}">Text</a>` :
-        '<button type="button" disabled>Call</button><button type="button" disabled>Text</button>'}
-      <button type="button" data-record="${esc(lead.id)}">Open in PrepHub</button>
-      ${entry.handoff==='Handoff done' && entry.buyer ? `<button type="button" data-dpa="${entry.buyer.id}">DPA Department</button>` : ''}</div>`);
+    dialogLeadId = entry.lead.id;
+    show('var(--navy)',dashboardBody(entry,'ph-dialog-title'));
   }
 
-  function showMove(entry) {
-    if (!entry) return;
-    const {lead,track,section} = entry;
-    const sectionsAvailable = sections.filter(item=>item.key!=='dpa' && item.key!==section);
-    const tracksAvailable = crm.tracks.filter(item=>item.key!==track?.key && crm.progress(lead).sections[item.key]!==25);
-    const choice = (type,item,label) => `<option value="${type}:${item.key}">${label}</option>`;
-    show('var(--navy)',`<small>${esc(lead.name)}</small><h3 id="ph-dialog-title">Move lead</h3>
-      <label>Move to <select data-move="${esc(lead.id)}" aria-label="Move to">
-        <option value="">Choose a destination</option>
-        <optgroup label="Tracks">${tracksAvailable.map(item=>choice('track',item,item.label+' track')).join('')}</optgroup>
-        <optgroup label="Sections">${sectionsAvailable.map(item=>choice('group',item,item.title)).join('')}</optgroup>
-      </select></label>`);
-  }
+  dialog.addEventListener('close',()=>{dialogLeadId=undefined;});
+  panels.addEventListener('toggle',event=>{
+    const key = event.target.dataset.leadList;
+    if (key) {
+      if (event.target.open) openLists.add(key);
+      else openLists.delete(key);
+    }
+  },true);
 
   async function save(entry,type,value,control) {
-    if (!entry || busy) return;
+    if (!entry || busy || options.readonly) return;
     busy = true;
     if (control) control.disabled = true;
     try {
       await persist(entry,type,value);
-      if (control?.matches('[data-move]')) dialog.close();
+
     }
     catch (error) { toast(error.message || 'Could not save the change.'); }
     finally { if (control) { control.disabled=false; if (control.matches('select')) control.value=''; } busy=false; }
@@ -224,23 +222,27 @@ export function mountPrepRedesign(root, options) {
   root.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button) {
-      const row = event.target.closest('[data-ph-row]');
-      if (row && !event.target.closest('input,[data-drag],a')) showLead(records.get(row.dataset.phRow));
       if (event.target===dialog) dialog.close();
       return;
     }
-    const { open, viewMode, track, record, owner, dpa, more, done, move, assign } = button.dataset;
+    const { open, dashboard, viewMode, record, owner, dpa, more, done, assign, moveDestination, lead, agentAction } = button.dataset;
     const key = button.closest('[data-ph-section]')?.dataset.phSection;
-    if (viewMode === 'wf') workflow.add(key);
-    if (viewMode === 'leads') workflow.delete(key);
-    if (track) filters.set(key,track);
-    if (viewMode || track) {
+    if (viewMode) {
+      if (workflow.has(key)) workflow.delete(key); else workflow.add(key);
       render(true);
-      find(`[data-ph-section="${key}"] [data-${viewMode?'view-mode':'track'}="${viewMode||track}"]`)?.focus();
+      find(`[data-ph-section="${key}"] [data-view-mode]`)?.focus();
     }
     if (open) showLead(records.get(open));
-    if (assign) agentUi.owner(records.get(assign));
-    if (move) showMove(records.get(move));
+    if (dashboard) {
+      dashboardId = dashboardId===dashboard ? undefined : dashboard;
+      refreshDashboard();
+    }
+    if (assign) {
+      dialogLeadId=undefined;
+      agentUi.owner(records.get(assign));
+    }
+    if (moveDestination) void save(records.get(lead),'group',moveDestination,button);
+    if (agentAction) void save(records.get(lead),'agent-contact',Number(agentAction),button);
     if (done) void save(records.get(done),'done',null,button);
     if (more) {
       const bucket = buckets.get(more);
@@ -253,27 +255,5 @@ export function mountPrepRedesign(root, options) {
     if (owner) assignOwner(owner);
     if (dpa) { dialog.close(); openDpa(dpa); }
   });
-  const dropPanel = event => event.target.closest('[data-ph-section]:not([data-ph-section="dpa"])');
-  root.addEventListener('dragstart', event => {
-    dragged = event.target.dataset.drag;
-    if (dragged) event.dataTransfer.setData('text/plain',dragged);
-  });
-  root.addEventListener('dragover', event => {
-    const panel = dropPanel(event);
-    if (dragged && panel) { event.preventDefault(); panel.setAttribute('data-drag-over',''); }
-  });
-  root.addEventListener('dragleave', event => {
-    const panel = dropPanel(event);
-    if (panel && !panel.contains(event.relatedTarget)) panel.removeAttribute('data-drag-over');
-  });
-  root.addEventListener('drop', event => {
-    const panel = dropPanel(event);
-    const entry = records.get(dragged);
-    if (!entry || !panel) return;
-    event.preventDefault();
-    panel.removeAttribute('data-drag-over');
-    if (panel.dataset.phSection!==entry.section) void save(entry,'group',panel.dataset.phSection);
-  });
-  root.addEventListener('dragend', () => { dragged=undefined; find('[data-drag-over]')?.removeAttribute('data-drag-over'); });
   return data => { input=data; render(); };
 }
