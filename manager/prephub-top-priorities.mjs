@@ -36,7 +36,7 @@ export function mountTopPriorities(root,{ escape:esc, onRangeChange, sectionInfo
   root.innerHTML = `<div class="tp-field">
     <header class="tp-header">
       <div><h2 class="tp-wordmark">PREP<span>HUB</span></h2><span data-caption></span></div>
-      <div class="ph-top-tools"><button class="tp-btn tp-range-button" type="button" data-agents>Agents</button><button class="tp-btn tp-range-button" type="button" data-install-help>Install</button><div class="tp-range">
+      <div class="ph-top-tools"><button class="tp-btn tp-range-button" type="button" data-agents>Agents</button><div class="tp-range">
         <button class="tp-btn tp-range-button" type="button" data-range-toggle aria-expanded="false" aria-controls="prep-counter-range">
           ${icon('calendar',15)}<span data-range-label></span>${icon('chevron',12)}</button>
         <div class="tp-dropdown" id="prep-counter-range" aria-label="PrepHub date range" hidden>
