@@ -1,7 +1,12 @@
-export function phoneActions(phone, escape) {
+export function contactNumber(phone) {
   const digits = String(phone || '').replace(/[^\d]/g,'');
   const normalized = digits.length === 10 ? '1'+digits : digits;
-  if (normalized.length < 8 || normalized.length > 15) return '<span class="ph-no-phone">Phone unavailable</span>';
+  return normalized.length >= 8 && normalized.length <= 15 ? normalized : '';
+}
+
+export function phoneActions(phone, escape) {
+  const normalized = contactNumber(phone);
+  if (!normalized) return '<span class="ph-no-phone">Phone unavailable</span>';
   const shown = normalized.length===11 && normalized.startsWith('1') ?
     `(${normalized.slice(1,4)}) ${normalized.slice(4,7)}-${normalized.slice(7)}` : '+'+normalized;
   return `<div class="ph-phone"><span>${escape(shown)}</span><div class="ph-contact-buttons">
