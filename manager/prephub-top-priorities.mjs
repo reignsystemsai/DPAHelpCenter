@@ -23,15 +23,6 @@ export function prepDateRange(key, custom, now = new Date()) {
   return {from:iso(from),through};
 }
 
-export function splitPrepDateRange({from,through}) {
-  const ranges = [];
-  const end = +utc(through);
-  for (let start=+utc(from);start<=end;start+=367*oneDay) {
-    ranges.push({from:iso(new Date(start)),through:iso(new Date(Math.min(end,start+366*oneDay)))});
-  }
-  return ranges;
-}
-
 const icons = {
   calendar:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4m8-4v4"/>',
   chevron:'<path d="m6 9 6 6 6-6"/>',
@@ -41,14 +32,14 @@ const icons = {
 };
 const icon = (key,size=16) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[key]}</svg>`;
 
-export function mountTopPriorities(root,{ escape:esc, fetchSources, sectionInfo, shortDay, nextText, phoneActions }) {
+export function mountTopPriorities(root,{ escape:esc, onRangeChange, sectionInfo, shortDay, nextText, phoneActions }) {
   root.innerHTML = `<div class="tp-field">
     <header class="tp-header">
       <div><h2 class="tp-wordmark">PREP<span>HUB</span></h2><span data-caption></span></div>
       <div class="ph-top-tools"><button class="tp-btn tp-range-button" type="button" data-agents>Agents</button><button class="tp-btn tp-range-button" type="button" data-install-help>Install</button><div class="tp-range">
         <button class="tp-btn tp-range-button" type="button" data-range-toggle aria-expanded="false" aria-controls="prep-counter-range">
           ${icon('calendar',15)}<span data-range-label></span>${icon('chevron',12)}</button>
-        <div class="tp-dropdown" id="prep-counter-range" aria-label="Counter date range" hidden>
+        <div class="tp-dropdown" id="prep-counter-range" aria-label="PrepHub date range" hidden>
           ${[...presets].map(([key,label])=>`<button type="button" data-period="${key}">${label}<span aria-hidden="true">●</span></button>`).join('')}
           <div class="tp-dates" hidden>
             <label>From<input type="date" data-from></label><label>To<input type="date" data-through></label>
@@ -71,9 +62,9 @@ export function mountTopPriorities(root,{ escape:esc, fetchSources, sectionInfo,
   const rangeButton=el('[data-range-toggle]'), menu=el('.tp-dropdown'), dates=el('.tp-dates');
   const from=el('[data-from]'), through=el('[data-through]');
   const counters=el('.tp-counters'), queue=el('.tp-scroll'), list=el('[data-list]'), pause=el('[data-pause]');
-  let key='today', menuOpen=false, entries=[], clock, dataReady=false;
+  let key='today', menuOpen=false, clock;
   let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let rangeKey='', sourceKey='', sources, sourceChecked=0, sourceRequest=0, loading=false, queueContent, counterContent;
+  let queueContent, counterContent;
 
   const updatePause=()=>{
     pause.textContent=paused ? '▶ Resume' : '❚❚ Pause';
@@ -105,64 +96,35 @@ export function mountTopPriorities(root,{ escape:esc, fetchSources, sectionInfo,
     if (menuOpen && event.key==='Escape') {event.stopPropagation();setMenu(false,true);}
   });
 
-  function renderCounters() {
-    const range=prepDateRange(key,{from:from.value,through:through.value},clock);
-    const label=presets.get(key);
-    el('[data-caption]').textContent='SHOWING · '+label.toUpperCase();
-    el('[data-range-label]').textContent=label;
-    for(const choice of menu.querySelectorAll('[data-period]')) choice.setAttribute('aria-pressed',String(choice.dataset.period===key));
-    dates.hidden=key!=='custom';
-    el('[data-range-error]').textContent=range?'':from.value && through.value?'Choose a To date on or after From.':'Choose both dates.';
-    const id=range ? range.from+'|'+range.through : '';
-    if (rangeKey!==id) {
-      rangeKey=id;
-      sources=undefined;
-      loading=false;
-      sourceChecked=0;
-      ++sourceRequest;
+  function selectedRange(now) {
+    clock = new Date(now);
+    const range = prepDateRange(key, {from:from.value, through:through.value}, clock);
+    const label = presets.get(key);
+    el('[data-caption]').textContent = 'SHOWING · ' + label.toUpperCase();
+    el('[data-range-label]').textContent = label;
+    for (const choice of menu.querySelectorAll('[data-period]')) {
+      choice.setAttribute('aria-pressed', String(choice.dataset.period === key));
     }
-    const cohort=range && dataReady ? entries.filter(entry=>{
-      const stamp=new Date(entry.lead.intakeCreatedAt);
-      if(!Number.isFinite(+stamp)) return false;
-      const date=et.format(stamp);
-      return date>=range.from && date<=range.through;
-    }) : null;
-    const existing=cohort?.map(entry=>et.format(new Date(entry.lead.intakeCreatedAt))).sort();
-    // The live intake list bounds the query so an entirely future range returns zero.
-    const reportRange=range && existing?.length ? {from:existing[0],through:existing.at(-1)} : null;
-    const reportKey=reportRange && reportRange.from+'|'+reportRange.through;
-    if (sourceKey!==reportKey) {
-      sourceKey=reportKey;
-      loading=false;
-      sources=undefined;
-      sourceChecked=0;
-      ++sourceRequest;
-    }
+    dates.hidden = key !== 'custom';
+    el('[data-range-error]').textContent = range ? '' : from.value && through.value
+      ? 'Choose a To date on or after From.' : 'Choose both dates.';
+    return range;
+  }
 
-    const card=(value,title,width,color)=>`<article class="tp-stat"><div>${esc(value)}</div><span>${title}</span>
+  function renderCounters(summary) {
+    const card = (value, title, width, color) => `<article class="tp-stat"><div>${esc(value)}</div><span>${title}</span>
       <i aria-hidden="true"><b style="--width:${width}%;--color:${color}"></b></i></article>`;
-    const values=sectionInfo.map(({key,title,color})=>{
-      const count=cohort?.filter(entry=>entry.section===key).length;
-      return card(count??'—',key==='dpa'?'DPA Ready':title,cohort?.length?count/cohort.length*100:0,color);
+    const share = count => summary?.total ? 100 * count / summary.total : 0;
+    const values = [...sectionInfo, {key:'archive',title:'Archive',color:'var(--navy)'}].map(({key,title,color}) => {
+      const count = summary?.groups[key].length;
+      return card(count ?? '—', key === 'dpa' ? 'DPA Ready' : title, share(count), color);
     });
-    const sourceValue=cohort && !cohort.length?'0 · 0':sources?`${sources.google} · ${sources.instagram}`:'— · —';
-    values.push(card(sourceValue,'Google · Instagram leads',100,'var(--navy)'));
-    const html=values.join('');
-    if (counterContent!==html) {counterContent=html;counters.innerHTML=html;}
-    if (!reportRange || loading || Date.now()-sourceChecked<60000) return;
-    const request=++sourceRequest;
-    loading=true;
-    sourceChecked=Date.now();
-    Promise.all(splitPrepDateRange(reportRange).map(fetchSources)).then(results=>{
-      if(results.some(part=>!Number.isFinite(part.google)||!Number.isFinite(part.instagram))) throw Error('Lead attribution is unavailable.');
-      const result=results.reduce((total,part)=>({google:total.google+part.google,instagram:total.instagram+part.instagram}),{google:0,instagram:0});
-      if (request!==sourceRequest) return;
-      sources=result;
-    }).catch(()=>{
-      if(request===sourceRequest) sources=undefined;
-    }).finally(()=>{
-      if(request===sourceRequest) {loading=false;renderCounters();}
-    });
+    const sources = summary?.sources;
+    const sourceValue = sources ? `${sources.google} · ${sources.instagram} · ${sources.other}` : '— · — · —';
+    values.push(card(sourceValue, 'Google · Instagram · Other / unknown', 100, 'var(--navy)'));
+    values.push(card(summary?.total ?? '—', 'Total leads', 100, 'var(--navy)'));
+    const html = values.join('');
+    if (counterContent !== html) { counterContent = html; counters.innerHTML = html; }
   }
 
   menu.addEventListener('click',event=>{
@@ -174,10 +136,10 @@ export function mountTopPriorities(root,{ escape:esc, fetchSources, sectionInfo,
       from.value ||= today.from;
       through.value ||= today.through;
     } else setMenu(false,true);
-    renderCounters();
+    onRangeChange();
     if (key==='custom') from.focus();
   });
-  dates.addEventListener('change',renderCounters);
+  dates.addEventListener('change',onRangeChange);
 
   function renderQueue(priority) {
     const html=priority.map((entry,index)=>{
@@ -203,11 +165,11 @@ export function mountTopPriorities(root,{ escape:esc, fetchSources, sectionInfo,
     queue.scrollTop=scroll;
   }
 
-  return ({ all, priority, now, ready })=>{
-    entries=all;
-    clock=new Date(now);
-    dataReady=ready;
-    renderCounters();
-    renderQueue(priority);
+  return {
+    selectedRange,
+    paint(summary, priority) {
+      renderCounters(summary);
+      renderQueue(priority);
+    }
   };
 }
