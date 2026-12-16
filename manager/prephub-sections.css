@@ -365,3 +365,6 @@
 /* PrepHub Live key: a live green bubble, next to Lead engaged */
 .phs-card .phs-legend .phs-legend-live i{display:inline-block;width:9px!important;height:9px!important;border-radius:50%!important;background:#14A06B!important;border:0!important;margin-right:6px;vertical-align:middle;animation:phs-spark-g 2.4s ease-in-out infinite}
 .phs-card .phs-legend .phs-lg-spark i{animation:phs-spark-g 2.4s ease-in-out infinite}
+/* PrepHub Live line: thin, soft green, no halo around the dots */
+.phs-card .phs-live-line{width:1.5px!important;background:rgba(20,160,107,.45)!important;box-shadow:none!important;top:-18px!important;bottom:-18px!important}
+.phs-card .phs-live-line.phs-live-on{box-shadow:0 0 8px 2px rgba(20,160,107,.35)!important}
