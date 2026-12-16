@@ -1,5 +1,6 @@
 import { days, dayColumn } from './credit-journey-model.mjs';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
+import { mountTopPriorities } from './prephub-top-priorities.mjs';
 
 const sections = [
   { key:'new', title:'New / Not Engaged', color:'var(--red)', note:'Came in, never logged in. Each lead drops straight into its nurture track.' },
@@ -21,34 +22,19 @@ export function mountPrepRedesign(root, options) {
   const workflow = new Set();
   const dayKey = (section, track, day) => [section, track, day].join('|');
   let records = new Map(), buckets = new Map(), input, prior, busy = false, dragged;
-  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  root.innerHTML = `<div class="stats" aria-label="PrepHub totals"></div>
-    <section class="ph-priority preserving-scroll"><div class="pqh"><div><b>Priority</b><em data-count>0</em>
-      <span>Who needs you right now · worst first</span></div><button type="button" data-pause></button></div>
-      <div class="pqw" tabindex="0" aria-label="Priority leads"><div data-list></div></div></section>
+  root.innerHTML = `<div data-top-priorities></div>
     <div data-sections></div><dialog class="ph-dialog" aria-labelledby="ph-dialog-title"></dialog>`;
 
   const find = selector => root.querySelector(selector);
-  const counters = find('.stats'), running = find('.pqw'), listNode = find('[data-list]');
-  const panels = find('[data-sections]'), dialog = find('dialog'), pause = find('[data-pause]');
-  const renderPause = () => {
-    pause.textContent = paused ? '▶ Resume' : '❚❚ Pause';
-    pause.setAttribute('aria-pressed', String(paused));
-  };
-  renderPause();
-  pause.onclick = () => { paused = !paused; renderPause(); };
-  const timer = setInterval(() => {
-    if (!root.isConnected) { clearInterval(timer); return; }
-    if (paused || dialog.open || !running.clientHeight || running.matches(':hover, :focus-within')) return;
-    const max = running.scrollHeight - running.clientHeight;
-    if (max > 0) running.scrollTop = running.scrollTop >= max ? 0 : running.scrollTop + 1;
-  }, 42);
+  const panels = find('[data-sections]'), dialog = find('dialog');
+  const top = mountTopPriorities(find('[data-top-priorities]'),{
+    escape:esc,fetchSources:options.fetchSources,sectionInfo:sections,shortDay,nextText
+  });
 
   const name = (entry, cls = 'op', label = entry.lead.name, style = '') =>
     `<button type="button" class="${cls}" ${style} data-open="${esc(entry.lead.id)}">${esc(label)}</button>`;
   const touch = entry => entry.lastTouch ? date(entry.lastTouch) : '—';
   const badge = entry => `<span class="${entry.stalledDays ? 'stl' : entry.moving ? 'mvg' : 'lt'}">${esc(status(entry))}</span>`;
-  const card = (number, title, percent, color) => `<div class="st"><b>${esc(number)}</b><span>${title}</span><i style="--w:${percent}%;--c:${color}"></i></div>`;
 
   function table(entries, key) {
     const selectAll = entries.length && entries.every(entry => selected.has(entry.lead.id));
@@ -114,41 +100,21 @@ export function mountPrepRedesign(root, options) {
   }
 
   function render(force = false) {
-    const { customers, buyers, templates, journey, contact, sources, unavailable, now = Date.now() } = input;
+    const { customers, buyers, templates, journey, contact, ready = true, unavailable, now = Date.now() } = input;
     const buyerMap = new Map(buyers.map(buyer => [buyer.dbId, buyer]));
     const templateMap = new Map(templates.map(template => [template.id, template]));
     const entries = customers.filter(lead => !lead.archived && !lead.purging).map(lead =>
       prepEntry(lead, buyerMap.get(lead.dbId), crm, templateMap, journey.get(lead.dbId), contact(lead), now));
     records = new Map(entries.map(entry => [entry.lead.id, entry]));
-    const snapshot = JSON.stringify([sources, unavailable, [...selected], entries.map(({lead,buyer,...entry}) =>
+    const priority = entries.filter(entry => entry.section !== 'dpa' && (entry.stalledDays || !entry.lastTouch)
+      && entry.priorityKey !== entry.lead.crmPriorityDone).sort(worstFirst);
+    top({all:entries,priority,now,ready});
+    const snapshot = JSON.stringify([unavailable, [...selected], entries.map(({lead,buyer,...entry}) =>
       [lead.id,lead.name,lead.leadSource,lead.nurtureState,lead.crmPriorityDone,buyer?.owner,entry]),templates.map(t=>[t.id,t.revision])]);
     if (!force && snapshot === prior) return;
     prior = snapshot;
     buckets = new Map();
     const inSection = key => entries.filter(entry => entry.section === key);
-    counters.innerHTML = sections.map(({key,title,color}) => {
-      const count = inSection(key).length;
-      return card(count, key === 'dpa' ? 'DPA Ready' : title, entries.length ? Math.round(count/entries.length*100) : 0, color);
-    }).join('') + card(`${sources.google} · ${sources.instagram}`, 'Google · Instagram leads', 100, 'var(--navy)');
-
-    const scroll = running.scrollTop;
-    const priority = entries.filter(entry => entry.section !== 'dpa' && (entry.stalledDays || !entry.lastTouch)
-      && entry.priorityKey !== entry.lead.crmPriorityDone).sort(worstFirst);
-    find('[data-count]').textContent = priority.length;
-    listNode.innerHTML = priority.map((entry,index) => {
-      const section = sections.find(item=>item.key === entry.section);
-      const why = [entry.stalledDays ? status(entry) : 'No touch yet', entry.track?.label, shortDay(entry.dayLabel)?.toUpperCase(),
-        entry.section === 'new' ? 'Not engaged' : 'Engaged'].filter(Boolean).join(' · ');
-      const next = [nextText(entry),entry.nextMessage && entry.nextNote].filter(Boolean).join(' · ');
-      return `<div class="pr"><b class="rk">${index+1}</b><i style="background:${section.color}"></i>
-        ${name(entry,'op nm2',entry.lead.name,`title="${esc(entry.lead.name)}"`)}<span class="why" title="${esc(why)}">${esc(why)}</span>
-        <span class="nx2" title="${esc(next)}">Next: ${esc(next)}</span><span class="act">${name(entry,'','Open')}
-        <select data-move="${esc(entry.lead.id)}" aria-label="Move ${esc(entry.lead.name)}"><option value="">Move…</option>
-        ${crm.tracks.filter(track=>track.key!==entry.track?.key && crm.progress(entry.lead).sections[track.key]!==25).map(track=>`<option value="track:${track.key}">${track.label} track</option>`).join('')}
-        ${sections.filter(item=>item.key!=='dpa' && item.key!==section.key).map(item=>`<option value="group:${item.key}">${item.title}</option>`).join('')}</select>
-        <button class="dn" type="button" data-done="${esc(entry.lead.id)}">Done</button></span></div>`;
-    }).join('') || '<p class="lt pad">No leads need attention.</p>';
-    running.scrollTop = scroll;
 
     const messages = new Map();
     for (const template of templates) {
@@ -198,11 +164,28 @@ export function mountPrepRedesign(root, options) {
       ${entry.handoff==='Handoff done' && entry.buyer ? `<button type="button" data-dpa="${entry.buyer.id}">DPA Department</button>` : ''}</div>`);
   }
 
+  function showMove(entry) {
+    if (!entry) return;
+    const {lead,track,section} = entry;
+    const sectionsAvailable = sections.filter(item=>item.key!=='dpa' && item.key!==section);
+    const tracksAvailable = crm.tracks.filter(item=>item.key!==track?.key && crm.progress(lead).sections[item.key]!==25);
+    const choice = (type,item,label) => `<option value="${type}:${item.key}">${label}</option>`;
+    show('var(--navy)',`<small>${esc(lead.name)}</small><h3 id="ph-dialog-title">Move lead</h3>
+      <label>Move to <select data-move="${esc(lead.id)}" aria-label="Move to">
+        <option value="">Choose a destination</option>
+        <optgroup label="Tracks">${tracksAvailable.map(item=>choice('track',item,item.label+' track')).join('')}</optgroup>
+        <optgroup label="Sections">${sectionsAvailable.map(item=>choice('group',item,item.title)).join('')}</optgroup>
+      </select></label>`);
+  }
+
   async function save(entry,type,value,control) {
     if (!entry || busy) return;
     busy = true;
     if (control) control.disabled = true;
-    try { await persist(entry,type,value); }
+    try {
+      await persist(entry,type,value);
+      if (control?.matches('[data-move]')) dialog.close();
+    }
     catch (error) { toast(error.message || 'Could not save the change.'); }
     finally { if (control) { control.disabled=false; if (control.matches('select')) control.value=''; } busy=false; }
   }
@@ -241,7 +224,7 @@ export function mountPrepRedesign(root, options) {
       if (event.target===dialog) dialog.close();
       return;
     }
-    const { open, viewMode, track, record, owner, dpa, more, done } = button.dataset;
+    const { open, viewMode, track, record, owner, dpa, more, done, move } = button.dataset;
     const key = button.closest('[data-ph-section]')?.dataset.phSection;
     if (viewMode === 'wf') workflow.add(key);
     if (viewMode === 'leads') workflow.delete(key);
@@ -251,6 +234,7 @@ export function mountPrepRedesign(root, options) {
       find(`[data-ph-section="${key}"] [data-${viewMode?'view-mode':'track'}="${viewMode||track}"]`)?.focus();
     }
     if (open) showLead(records.get(open));
+    if (move) showMove(records.get(move));
     if (done) void save(records.get(done),'done',null,button);
     if (more) {
       const bucket = buckets.get(more);
