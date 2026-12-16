@@ -1,13 +1,14 @@
 import { days, dayColumn } from './credit-journey-model.mjs';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
-import { mountTopPriorities } from './prephub-top-priorities.mjs';
+import { mountTopPriorities } from './prephub-top-priorities.mjs?v=2';
+import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs';
 
 const sections = [
   { key:'new', title:'New / Not Engaged', color:'var(--red)', note:'Came in, never logged in. Each lead drops straight into its nurture track.' },
   { key:'preparation', title:'Engaged / Preparation', color:'var(--blue)', note:'Logged in. Still on the same track, now getting the engaged messages.' },
   { key:'dpa', title:'DPA Ready · Handoff', color:'var(--green)', note:'Hit 100%. Here only to confirm the handoff to the DPA Department.' }
 ];
-const headings = ['Name','Owner','Track','Source','State','Readiness','Status','Also needs','Last touch'];
+const headings = ['Name','Phone','Owner','Track','Source','State','Readiness','Status','Also needs','Last touch'];
 const shortDay = value => ({ 'Day 0 +3h':'+3 hrs', 'Later/Monthly':'Monthly', '100%':'→ 100%' })[value] || value;
 const laneX = index => ((index + .5) / days.length * 100).toFixed(2);
 const status = entry => entry.section === 'dpa' ? entry.handoff :
@@ -28,7 +29,7 @@ export function mountPrepRedesign(root, options) {
   const find = selector => root.querySelector(selector);
   const panels = find('[data-sections]'), dialog = find('dialog');
   const top = mountTopPriorities(find('[data-top-priorities]'),{
-    escape:esc,fetchSources:options.fetchSources,sectionInfo:sections,shortDay,nextText
+    escape:esc,fetchSources:options.fetchSources,sectionInfo:sections,shortDay,nextText,phoneActions
   });
 
   const name = (entry, cls = 'op', label = entry.lead.name, style = '') =>
@@ -36,20 +37,19 @@ export function mountPrepRedesign(root, options) {
   const touch = entry => entry.lastTouch ? date(entry.lastTouch) : '—';
   const badge = entry => `<span class="${entry.stalledDays ? 'stl' : entry.moving ? 'mvg' : 'lt'}">${esc(status(entry))}</span>`;
 
-  function table(entries, key) {
+  function table(entries, key, agents) {
     const selectAll = entries.length && entries.every(entry => selected.has(entry.lead.id));
     return `<div class="tk"><table><thead><tr><th scope="col" style="width:28px"><input type="checkbox" data-all="${key}" aria-label="Select visible leads" ${selectAll?'checked':''}></th>
       ${headings.map(title => `<th scope="col">${title}</th>`).join('')}</tr></thead><tbody>${entries.map(entry => {
-      const { lead, buyer, track, score } = entry;
-      const owner = buyer?.owner && buyer.owner !== 'Unassigned' ? buyer.owner : 'Assign';
+      const { lead, track, score } = entry;
       const seg = [1,2,3,4].map(i => `<u class="${score >= i*25?'f':''}"></u>`).join('');
       return `<tr data-ph-row="${esc(lead.id)}"><td><input type="checkbox" data-select="${esc(lead.id)}" aria-label="Select ${esc(lead.name)}" ${selected.has(lead.id)?'checked':''}></td>
         <td><div class="nm"><i style="background:var(--gc)"></i><s draggable="true" data-drag="${esc(lead.id)}" aria-hidden="true">⠿</s>${name(entry)}</div></td>
-        <td>${buyer ? `<button class="as" type="button" data-owner="${buyer.id}">${esc(owner)}</button>` : '—'}</td>
-        <td>${track ? `<span class="tp">${esc(track.label)}</span>` : '—'}</td><td>${esc(lead.leadSource || '—')}</td><td>${esc(lead.nurtureState || '—')}</td>
-        <td><div class="rd"><div class="seg" style="--c:var(--gc)" aria-hidden="true">${seg}</div>${score}%</div></td>
-        <td>${badge(entry)}</td><td>${esc(entry.alsoNeeds.map(item => item.label).join(', ') || '—')}</td><td class="lt">${esc(touch(entry))}</td></tr>`;
-    }).join('') || '<tr><td colspan="10" class="lt">No leads in this view.</td></tr>'}</tbody></table></div>`;
+        <td data-column="Phone">${phoneActions(lead.phone,esc)}</td><td data-column="Owner">${ownerButton(entry,agents,esc)}</td>
+        <td data-column="Track">${track ? `<span class="tp">${esc(track.label)}</span>${entry.dayLabel?`<small class="ph-mobile-only">${esc(shortDay(entry.dayLabel))}</small>`:''}` : '—'}</td><td data-column="Source">${esc(lead.leadSource || '—')}</td><td data-column="State">${esc(lead.nurtureState || '—')}</td>
+        <td data-column="Readiness"><div class="rd"><div class="seg" style="--c:var(--gc)" aria-hidden="true">${seg}</div>${score}%</div></td>
+        <td data-column="Status">${badge(entry)}</td><td data-column="Also needs">${esc(entry.alsoNeeds.map(item => item.label).join(', ') || '—')}</td><td class="lt" data-column="Last touch">${esc(touch(entry))}</td><td class="ph-mobile-only" data-column="Next">${esc(nextText(entry))}</td></tr>`;
+    }).join('') || '<tr><td colspan="11" class="lt">No leads in this view.</td></tr>'}</tbody></table></div>`;
   }
 
   function renderWorkflow(entries, key, messages, unavailable) {
@@ -100,7 +100,7 @@ export function mountPrepRedesign(root, options) {
   }
 
   function render(force = false) {
-    const { customers, buyers, templates, journey, contact, ready = true, unavailable, now = Date.now() } = input;
+    const { customers, buyers, templates, journey, contact, agents = [], ready = true, unavailable, now = Date.now() } = input;
     const buyerMap = new Map(buyers.map(buyer => [buyer.dbId, buyer]));
     const templateMap = new Map(templates.map(template => [template.id, template]));
     const entries = customers.filter(lead => !lead.archived && !lead.purging).map(lead =>
@@ -109,8 +109,9 @@ export function mountPrepRedesign(root, options) {
     const priority = entries.filter(entry => entry.section !== 'dpa' && (entry.stalledDays || !entry.lastTouch)
       && entry.priorityKey !== entry.lead.crmPriorityDone).sort(worstFirst);
     top({all:entries,priority,now,ready});
-    const snapshot = JSON.stringify([unavailable, [...selected], entries.map(({lead,buyer,...entry}) =>
-      [lead.id,lead.name,lead.leadSource,lead.nurtureState,lead.crmPriorityDone,buyer?.owner,entry]),templates.map(t=>[t.id,t.revision])]);
+    agentUi.setAgents(agents);
+    const snapshot = JSON.stringify([unavailable, agents, [...selected], entries.map(({lead,buyer,...entry}) =>
+      [lead.id,lead.name,lead.leadSource,lead.nurtureState,lead.crmPriorityDone,lead.phone,lead.prephubAgentId,buyer?.owner,entry]),templates.map(t=>[t.id,t.revision])]);
     if (!force && snapshot === prior) return;
     prior = snapshot;
     buckets = new Map();
@@ -137,7 +138,7 @@ export function mountPrepRedesign(root, options) {
         ${open ? renderWorkflow(list,key,messages,unavailable) : `<div class="sg" role="group" aria-label="Filter by track">
           ${[{key:'all',label:'All'},...crm.tracks].map(track=>`<button type="button" data-track="${track.key}" aria-pressed="${track.key===active}"
             class="${track.key===active?'on':''}">${track.label} <em>${track.key==='all'?list.length:list.filter(entry=>entry.track?.key===track.key).length}</em></button>`).join('')}</div>
-          ${table(active==='all'?list:list.filter(entry=>entry.track?.key===active),key)}`}</section>`;
+          ${table(active==='all'?list:list.filter(entry=>entry.track?.key===active),key,agents)}`}</section>`;
     }).join('');
     syncChecks();
   }
@@ -146,6 +147,8 @@ export function mountPrepRedesign(root, options) {
     dialog.innerHTML = `<div class="tc" style="--c:${color}"><button type="button" class="x" data-close aria-label="Close">✕</button>${body}</div>`;
     if (!dialog.open) dialog.showModal();
   };
+
+  const agentUi = mountAgentDialogs(root,{escape:esc,show,dialog,saveAgent:options.saveAgent,assignAgent:options.assignAgent,install:options.install});
 
   function showLead(entry) {
     if (!entry) return;
@@ -158,6 +161,8 @@ export function mountPrepRedesign(root, options) {
     show(section.color,`<small>${section.title}${track ? ' · '+esc(track.label)+' track' : ''}</small><h3 id="ph-dialog-title">${esc(lead.name)}</h3>
       <div class="tg">${[['Where',shortDay(entry.dayLabel)],['Status',status(entry)],['Readiness',entry.score+'%'],['State',lead.nurtureState]].map(field).join('')}</div>
       ${fact('Scenario',entry.scenario)}${fact('Last touch',touch(entry))}${fact('Next message',next)}
+      ${(options.assignmentHistory?.(lead.dbId)||[]).length ? `<details class="ph-assignment-log"><summary>Assignment &amp; text log</summary>
+        ${options.assignmentHistory(lead.dbId).map(item=>`<p><span>${esc(item.subject)} · ${esc(item.status)} · ${esc(date(item.occurred_at))}</span>${esc(item.summary)}</p>`).join('')}</details>` : ''}
       <div class="tb2">${/^\+?\d{7,15}$/.test(phone) ? `<a href="tel:${phone}">Call</a><a href="sms:${phone}">Text</a>` :
         '<button type="button" disabled>Call</button><button type="button" disabled>Text</button>'}
       <button type="button" data-record="${esc(lead.id)}">Open in PrepHub</button>
@@ -220,11 +225,11 @@ export function mountPrepRedesign(root, options) {
     const button = event.target.closest('button');
     if (!button) {
       const row = event.target.closest('[data-ph-row]');
-      if (row && !event.target.closest('input,[data-drag]')) showLead(records.get(row.dataset.phRow));
+      if (row && !event.target.closest('input,[data-drag],a')) showLead(records.get(row.dataset.phRow));
       if (event.target===dialog) dialog.close();
       return;
     }
-    const { open, viewMode, track, record, owner, dpa, more, done, move } = button.dataset;
+    const { open, viewMode, track, record, owner, dpa, more, done, move, assign } = button.dataset;
     const key = button.closest('[data-ph-section]')?.dataset.phSection;
     if (viewMode === 'wf') workflow.add(key);
     if (viewMode === 'leads') workflow.delete(key);
@@ -234,6 +239,7 @@ export function mountPrepRedesign(root, options) {
       find(`[data-ph-section="${key}"] [data-${viewMode?'view-mode':'track'}="${viewMode||track}"]`)?.focus();
     }
     if (open) showLead(records.get(open));
+    if (assign) agentUi.owner(records.get(assign));
     if (move) showMove(records.get(move));
     if (done) void save(records.get(done),'done',null,button);
     if (more) {
