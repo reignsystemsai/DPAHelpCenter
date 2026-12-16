@@ -24,6 +24,20 @@ export function liveDay(created) {
   return null;
 }
 
+// The 31 calendar days of a lead's 30-day window, starting the Eastern day they came in.
+const calMonth = new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short'});
+const calLabel = new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
+export function calendarDays(created) {
+  const at = new Date(created);
+  if (!created || !Number.isFinite(+at)) return [];
+  const [y,m,d] = easternDate.format(at).split('-').map(Number);
+  return Array.from({length:31},(_,day)=>{
+    const date = new Date(Date.UTC(y,m-1,d+day));
+    return {day,date:date.getUTCDate(),label:calLabel.format(date),
+      month: day===0 || date.getUTCDate()===1 ? calMonth.format(date) : ''};
+  });
+}
+
 export function sectionViews(esc, crm) {
   const bubble = (track, on) => `<span tabindex="0" class="phs-bubble${on?'':' phs-off'}" aria-label="${esc(track.label)}${on?'':' (inactive)'}"><span aria-hidden="true">${letters[track.key]}</span><span class="phs-tooltip" aria-hidden="true">${esc(track.label)}</span></span>`;
   const field = (name,value) => `<div class="phs-field"><span>${name}</span><strong>${esc(value)}</strong></div>`;
@@ -89,58 +103,61 @@ export function sectionViews(esc, crm) {
   function dashboard(entry, templates, now, config) {
     const {lead,days,tracks,trackCount} = entry;
     const phone = contactNumber(lead.phone);
-    const today = days === null ? null : Math.min(days,30);
+    const today = days === null ? null : days;
     const markers = tracks.some(track=>track.key==='credit') ? creditMarkers(entry,templates,now) : [];
     const title = esc(lead.name);
     const fields = [
       ['Came in',createdLabel(lead.intakeCreatedAt)],['Days in system',days===null?'Unknown':`${days} of 30 days`],
       ['Readiness',`${percent(entry.score)} · ${trackCount} ${trackCount===1?'track':'tracks'}`],['Status',status(entry)]
     ];
-    const marks = [0,2,5,10,14,21,30];
+    const pos = day => `${day/30*100}%`;
+    const calendar = calendarDays(lead.intakeCreatedAt);
     const live = liveDay(lead.intakeCreatedAt);
-    const axis = marks.map(day=>`<span style="left:${day/30*100}%">${day}</span>`).join('') +
-      (live ? `<b class="phs-live-label" style="left:${live.day/30*100}%">PrepHub Live · ${esc(live.label)}</b>` : '');
-    const ticks = marks.map(day=>`<i class="phs-tick" style="left:${day/30*100}%"></i>`).join('') +
-      (live ? `<i class="phs-live-line" style="left:${live.day/30*100}%"></i>` : '');
+    const axis = calendar.map(({day,date,month})=>`<span class="phs-cal${day%7===0||day===30?' phs-cal-major':''}" style="left:${pos(day)}">
+        <em>${day}</em><b>${date}</b>${month?`<u>${esc(month)}</u>`:''}</span>`).join('') +
+      (live ? `<span class="phs-live-label${today!==null && Math.abs(today-live.day)<6?' phs-live-low':''}" style="left:${pos(live.day)}">PrepHub Live · ${esc(live.label)}</span>` : '') +
+      (today!==null && today<=30 && calendar[today] ? `<span class="phs-today-label" style="left:${pos(today)}">Today · ${esc(calendar[today].label)}</span>` : '');
+    const ticks = calendar.map(({day})=>`<i class="phs-tick${day%7===0||day===30?' phs-tick-major':''}" style="left:${pos(day)}"></i>`).join('') +
+      (live ? `<i class="phs-live-line" style="left:${pos(live.day)}"></i>` : '') +
+      (today!==null && today<=30 ? `<i class="phs-today-line" style="left:${pos(today)}"></i>` : '');
     const lanes = tracks.map(track=>{
       const credit = track.key==='credit';
       const message = credit ? (templates.length?'':'Credit · Marketing journey unavailable') : track.label+' · journey not built yet';
       const dots = credit ? markers.map(point=>{
         const state = point.sent ? 'Sent' : 'Coming up';
         const label = `${state} · Day ${point.day} · ${[...point.labels].join(' · ')}`;
-        const nearTag = today !== null && Math.abs(point.day-today) <= 3;
         const sharesDay = point.sent === false && markers.some(other=>other.day===point.day && other.sent);
-        const offset = nearTag ? (sharesDay ? ' phs-dot-low' : ' phs-dot-high') : sharesDay ? ' phs-dot-high' : '';
-        return `<span tabindex="0" class="phs-dot${point.sent?' phs-sent':''}${offset}" style="left:${point.day/30*100}%"
+        return `<span tabindex="0" class="phs-dot${point.sent?' phs-sent':''}${sharesDay?' phs-dot-high':''}" style="left:${pos(point.day)}"
           aria-label="${esc(label)}"><span class="phs-tooltip" aria-hidden="true">${esc(label)}</span></span>`;
       }).join('') : '';
       return `<div class="phs-lane">${bubble(track,true)}<div class="phs-rail">${ticks}
-        ${message?`<small class="phs-missing">${esc(message)}</small>`:''}${dots}
-        ${today===null?'':`<span class="phs-day-tag" style="left:${today/30*100}%">Day ${days}</span>`}</div></div>`;
+        ${message?`<small class="phs-missing">${esc(message)}</small>`:''}${dots}</div></div>`;
     }).join('');
     const logs = [...(lead.crmMoveHistory || []),...(config.assignmentHistory?.(lead.dbId)||[])];
     const contacts = phone
       ? `<a class="phs-call" href="tel:+${phone}">Call</a><a class="phs-text" href="sms:+${phone}">Text</a>`
       : '<span class="phs-no-phone">Phone unavailable</span>';
-    return `<article class="phs-dashboard" aria-label="${title} lead dashboard"><h3 id="${config.headingId}">${title} <span>Lead dashboard</span></h3>
-      <div class="phs-dashboard-grid"><div><div class="phs-fields">${fields.map(([name,value])=>field(name,value)).join('')}</div>
-      <div class="phs-actions"><strong>Engagement <small>${engagement(entry)}</small></strong>
+    const engagementList = `<strong>Engagement <small>${engagement(entry)}</small></strong>
         <ol>${actions.map((action,index)=>{
           const has = entry.checks.has(index+1);
           const record = config.canRecord && index >= 16 && !entry.evidence.actions[index+1];
           return `<li class="${has?'phs-completed':''}"><span aria-hidden="true">${has?'✓':''}</span><span class="phs-sr">${has?'Recorded:':'Pending:'}</span>${action}
             ${record?`<button type="button" data-agent-action="${index+1}" data-lead="${esc(lead.id)}" aria-label="Record ${action}">Record</button>`:''}</li>`;
-        }).join('')}</ol></div>
-      <div class="phs-field"><span>Next step</span><strong>${esc(entry.next || 'Review lead')}</strong></div>
-      <div class="phs-contact">${contacts}<button type="button" data-record="${esc(lead.id)}">Open in PrepHub</button>
-      ${entry.handoff==='Handoff done' && entry.buyer?`<button type="button" data-dpa="${esc(entry.buyer.id)}">DPA Department</button>`:''}</div>
-      ${logs.length?`<details class="phs-history"><summary>Lead activity log</summary><ul>${logs.map(item=>
-        `<li>${esc(item.subject || item.summary)} · ${esc(createdLabel(item.occurred_at))}</li>`).join('')}</ul></details>`:''}
-      </div><div class="phs-timeline"><h4>Day 0–30 timeline</h4>
+        }).join('')}</ol>`;
+    return `<article class="phs-dashboard phs-card" aria-label="${title} lead dashboard"><h3 id="${config.headingId}">${title} <span>Lead dashboard</span></h3>
+      <div class="phs-timeline"><h4>Day 0–30 · ${esc(calendar[0]?.label||'')} – ${esc(calendar[30]?.label||'')}</h4>
         ${tracks.length?`<div class="phs-axis"><div>${axis}</div></div>${lanes}
-          <div class="phs-legend"><span><i></i>Message sent</span><span><i></i>Coming up</span></div>`:(trackCount?'<p>Track assignments are unavailable for this lead.</p>':'<p>No preparation tracks remaining.</p>')}
+          <div class="phs-legend"><span><i></i>Message sent</span><span><i></i>Coming up</span><span class="phs-legend-today"><i></i>Today</span><span class="phs-legend-live"><i></i>PrepHub Live</span></div>`:(trackCount?'<p>Track assignments are unavailable for this lead.</p>':'<p>No preparation tracks remaining.</p>')}
         ${tracks.length>0 && tracks.length<trackCount?`<p>${trackCount-tracks.length} track assignments are unavailable.</p>`:''}
-        ${!config.complete?'<p role="status">Some engagement and delivery evidence is unavailable.</p>':''}</div></div></article>`;
+        ${!config.complete?'<p role="status">Some engagement and delivery evidence is unavailable.</p>':''}</div>
+      <div class="phs-lower"><div class="phs-left"><div class="phs-fields">${fields.map(([name,value])=>field(name,value)).join('')}</div>
+        <div class="phs-contact">${contacts}<button type="button" data-record="${esc(lead.id)}">Open in PrepHub</button>
+        ${entry.handoff==='Handoff done' && entry.buyer?`<button type="button" data-dpa="${esc(entry.buyer.id)}">DPA Department</button>`:''}</div></div>
+      <div class="phs-right"><button type="button" class="phs-eng-open" data-engagement aria-haspopup="dialog"><span>Engagement <small>${engagement(entry)}</small></span><span aria-hidden="true">›</span></button>
+        <div class="phs-field phs-next"><span>Next step</span><strong>${esc(entry.next || 'Review lead')}</strong></div>
+        ${logs.length?`<details class="phs-history"><summary>Lead activity log</summary><ul>${logs.map(item=>
+          `<li>${esc(item.subject || item.summary)} · ${esc(createdLabel(item.occurred_at))}</li>`).join('')}</ul></details>`:''}</div></div>
+      <template data-engagement-list>${engagementList}</template></article>`;
   }
 
   return {overview,row,dashboard};

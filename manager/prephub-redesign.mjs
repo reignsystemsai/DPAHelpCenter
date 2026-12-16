@@ -1,5 +1,5 @@
 import { archiveMonths, archiveWhen, createdLabel, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=4';
-import { sectionViews } from './prephub-sections.mjs?v=6';
+import { sectionViews } from './prephub-sections.mjs?v=7';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
 import { mountTopPriorities } from './prephub-top-priorities.mjs?v=5';
 import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=2';
@@ -131,7 +131,26 @@ export function mountPrepRedesign(root, options) {
     show('var(--navy)',dashboardBody(entry,'ph-dialog-title'),'tc-lead');
   }
 
-  dialog.addEventListener('close',()=>{dialogLeadId=undefined;});
+  // Engagement always starts collapsed; it opens alone, mid-screen, over a blurred background.
+  function openEngagement(button) {
+    const list = button.closest('.phs-card')?.querySelector('template[data-engagement-list]');
+    if (!list) return;
+    closeEngagement();
+    const pop = document.createElement('div');
+    pop.className = 'phs-eng-pop';
+    pop.innerHTML = `<div class="phs-actions" role="dialog" aria-modal="true" aria-label="Engagement"><button type="button" class="phs-eng-close" data-engagement-close aria-label="Close engagement">✕</button>${list.innerHTML}</div>`;
+    pop.addEventListener('click', event => { if (event.target === pop) closeEngagement(); });
+    dialog.append(pop);
+    dialog.classList.add('phs-eng-active');
+  }
+  function closeEngagement() {
+    dialog.querySelector('.phs-eng-pop')?.remove();
+    dialog.classList.remove('phs-eng-active');
+  }
+  dialog.addEventListener('cancel', event => {
+    if (dialog.querySelector('.phs-eng-pop')) { event.preventDefault(); closeEngagement(); }
+  });
+  dialog.addEventListener('close',()=>{dialogLeadId=undefined;closeEngagement();});
   panels.addEventListener('toggle',event=>{
     const key = event.target.dataset.leadList;
     if (key) {
@@ -187,6 +206,8 @@ export function mountPrepRedesign(root, options) {
     const { open, dashboard, record, owner, dpa, done, assign, move, moveDestination, lead, agentAction } = button.dataset;
     if (open) showLead(records.get(open));
     if (dashboard) showLead(records.get(dashboard));
+    if (button.hasAttribute('data-engagement')) openEngagement(button);
+    if (button.hasAttribute('data-engagement-close')) closeEngagement();
     if (assign) {
       dialogLeadId=undefined;
       agentUi.owner(records.get(assign));

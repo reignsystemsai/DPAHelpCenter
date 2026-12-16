@@ -169,3 +169,47 @@
 .phs-axis>div{height:44px}
 .phs-axis span{top:24px}
 .phs-live-label{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;background:#D22630;color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;box-shadow:0 6px 16px rgba(210,38,48,.3);z-index:2}
+
+/* ===== Lead card (pop-out): timeline on top with real calendar dates, clean lower panel ===== */
+.phs-card{color:#021124}
+.phs-card>h3{margin:0 0 16px;font-size:22px;font-weight:800;color:#021124}
+.phs-card>h3 span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;opacity:.55;margin-left:6px}
+.phs-card .phs-timeline{padding:16px 26px 12px 14px;margin:0 0 16px;border-radius:18px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.95)}
+.phs-card .phs-timeline h4{margin:0 0 8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#021124;opacity:.7}
+.phs-card .phs-axis>div{position:relative;height:84px}
+.phs-card .phs-axis .phs-cal{position:absolute;top:30px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1;opacity:1}
+.phs-card .phs-cal em{font-style:normal;font-size:9px;font-weight:600;color:#021124;opacity:.45}
+.phs-card .phs-cal b{font-size:10px;font-weight:700;color:#021124;opacity:.75}
+.phs-card .phs-cal u{text-decoration:none;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#D22630;margin-top:3px}
+.phs-card .phs-cal-major em{opacity:.9;font-weight:800}
+.phs-card .phs-cal-major b{opacity:1}
+.phs-card .phs-today-label,.phs-card .phs-live-label{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;z-index:2}
+.phs-card .phs-today-label{background:#021124;color:#fff;box-shadow:0 6px 16px rgba(2,17,36,.25)}
+.phs-card .phs-live-label{background:#D22630;color:#fff;box-shadow:0 6px 16px rgba(210,38,48,.3)}
+.phs-card .phs-live-label.phs-live-low{top:auto;bottom:-6px;z-index:3}
+.phs-card .phs-tick{position:absolute;top:-4px;width:1px;height:8px;background:rgba(2,17,36,.18);transform:translateX(-50%)}
+.phs-card .phs-tick-major{top:-7px;height:14px;background:rgba(2,17,36,.4)}
+.phs-card .phs-today-line{position:absolute;top:-26px;bottom:-26px;width:2px;background:#021124;transform:translateX(-50%);border-radius:2px;z-index:1}
+.phs-card .phs-live-line{position:absolute;top:-26px;bottom:-26px;width:2px;background:#D22630;transform:translateX(-50%);border-radius:2px;z-index:1;box-shadow:0 0 0 4px rgba(210,38,48,.12)}
+.phs-card .phs-lane{min-height:70px}
+.phs-card .phs-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:6px;font-size:11px}
+.phs-card .phs-legend-today i{background:#021124!important;border-color:#021124!important;border-radius:2px!important;width:10px;height:10px}
+.phs-card .phs-legend-live i{background:#D22630!important;border-color:#D22630!important;border-radius:2px!important;width:10px;height:10px}
+.phs-card .phs-lower{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.phs-card .phs-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.phs-card .phs-field{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.95)}
+.phs-card .phs-contact{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.phs-card .phs-right{display:grid;gap:10px}
+.phs-eng-open{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 18px;border-radius:14px;border:1px solid rgba(255,255,255,.95);background:rgba(255,255,255,.7);color:#021124;font:inherit;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(2,17,36,.08);text-align:left}
+.phs-eng-open small{font-weight:600;opacity:.6;margin-left:8px}
+.phs-eng-open:hover{background:#fff}
+.phs-card .phs-dashboard-grid{display:none}
+
+/* Engagement pop: alone, mid-screen, background blurred; card steps aside while it is open */
+.phs-eng-pop{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(2,17,36,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.phs-eng-pop .phs-actions{position:relative;width:min(460px,calc(100vw - 40px));max-height:80vh;overflow:auto;scrollbar-width:none;padding:26px 26px 20px;border-radius:24px;background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(255,255,255,.86));border:1px solid #fff;box-shadow:0 30px 80px rgba(2,17,36,.3);color:#021124}
+.phs-eng-pop .phs-actions::-webkit-scrollbar{display:none}
+.phs-eng-close{position:absolute;right:14px;top:14px;width:34px;height:34px;border-radius:50%;border:1px solid #fff;background:rgba(2,17,36,.05);color:#021124;font-size:18px;cursor:pointer}
+.phs-eng-close:hover{background:#021124;color:#fff}
+.ph-dialog.phs-eng-active>.tc{visibility:hidden}
+@media (max-width:760px){.phs-card .phs-lower{grid-template-columns:1fr}.phs-card .phs-cal em{display:none}}
