@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -51,7 +52,12 @@ async function downloadArtifact(artifact, token, files) {
   const directory = await mkdtemp(join(tmpdir(), "cody-artifact-"));
   try {
     const archive = join(directory, "cody.zip");
-    await writeFile(archive, Buffer.concat(chunks));
+    const zip = Buffer.concat(chunks);
+    if (artifact.digest?.startsWith("sha256:") &&
+        "sha256:" + createHash("sha256").update(zip).digest("hex") !== artifact.digest) {
+      throw new Error("GitHub Actions artifact checksum mismatch for " + artifact.name + ".");
+    }
+    await writeFile(archive, zip);
     const options = {
       env: { PATH: process.env.PATH },
       maxBuffer: maxPatchBytes,
@@ -62,11 +68,19 @@ async function downloadArtifact(artifact, token, files) {
     if (entries.length !== files.length || [...files].sort().some((file, i) => file !== entries[i])) {
       throw new Error("GitHub Actions returned unexpected artifact files.");
     }
+    const extracted = join(directory, "extracted");
+    await runFile("unzip", ["-qq", "-n", archive, "-d", extracted], options);
     return Promise.all(files.map(async file => {
-      const { stdout } = await runFile("unzip", ["-p", archive, file], options);
-      if (!stdout) throw new Error("GitHub Actions returned an empty artifact file.");
-      return stdout;
+      const path = join(extracted, file);
+      const entry = await lstat(path);
+      if (!entry.isFile() || entry.size === 0 || entry.size > maxPatchBytes) {
+        throw new Error("Invalid artifact file: " + file);
+      }
+      return readFile(path, "utf8");
     }));
+  } catch (error) {
+    const detail = error.stderr?.trim() || (error.code ? "extractor exit " + error.code : error.message);
+    throw new Error("Could not read GitHub Actions artifact " + artifact.name + ": " + detail.replaceAll(directory, "[temp]").slice(0, 250));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -82,14 +96,14 @@ function parseTestReport(report) {
   return result;
 }
 
-export async function runCodingInGitHub({ agentId, token, ticketId, repo, base, task, readOnly = false }) {
+export async function runCodingInGitHub({ agentId, token, ticketId, repo, base, task, readOnly = false, sourceUrl }) {
   const metadata = await github(runnerRepo, token).then(response => response.json());
   if (metadata.private !== true || metadata.visibility !== "private") {
     throw new Error("Cody's GitHub runner repository must stay private.");
   }
   const dispatch = await github(runnerRepo + "/actions/workflows/cody-coding.yml/dispatches", token, {
     ref: "main",
-    inputs: { ticket: ticketId, target: repo, base, task, ...(readOnly ? { read_only: true } : {}) },
+    inputs: { ticket: ticketId, target: repo, base, task, ...(readOnly ? { read_only: true } : {}), ...(sourceUrl ? { source_url: sourceUrl } : {}) },
   }).then(response => response.json());
   if (!Number.isSafeInteger(dispatch.workflow_run_id)) throw new Error("GitHub did not return a Cody run ID.");
   const runId = dispatch.workflow_run_id;
