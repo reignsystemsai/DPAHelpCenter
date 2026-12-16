@@ -322,3 +322,19 @@
 .phs-card .phs-st-sent i{background:#021124;border:2px solid #021124}
 .phs-card .phs-st-coming i{border:2px dashed #021124;background:#fff}
 .phs-card .phs-st-missed i{background:#021124;box-shadow:0 0 0 2px #fff,0 0 0 4px #D22630}
+
+/* Track dots: one uniform style. Small solid bubbles in red, white and blue.
+   Call navy · Text red · Email white. Sent = full color, Coming up = faded, Missed = thin red ring. */
+.phs-card .phs-ch-call{--ch:#021124;--chb:#021124}
+.phs-card .phs-ch-text{--ch:#D22630;--chb:#D22630}
+.phs-card .phs-ch-email{--ch:#FFFFFF;--chb:#021124}
+.phs-card .phs-pt,.phs-card .phs-pt.phs-sent,.phs-card .phs-pt.phs-coming,.phs-card .phs-pt.phs-missed,.phs-card .phs-pt.phs-pt-live.phs-coming{width:10px!important;height:10px!important;background:var(--ch)!important;border:1.5px solid var(--chb)!important;box-shadow:none!important;opacity:1}
+.phs-card .phs-pt.phs-coming{opacity:.35}
+.phs-card .phs-pt.phs-missed{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #D22630!important}
+.phs-card .phs-pt.phs-pt-1-up{top:calc(50% - 15px)}.phs-card .phs-pt.phs-pt-1-down{top:calc(50% + 15px)}
+.phs-card .phs-pt.phs-pt-2-up{top:calc(50% - 30px)}.phs-card .phs-pt.phs-pt-2-down{top:calc(50% + 30px)}
+.phs-card .phs-key svg,.phs-card .phs-lg svg{display:none!important}
+.phs-card .phs-key i{width:10px!important;height:10px!important;border:1.5px solid var(--chb)!important;background:var(--ch)!important}
+.phs-card .phs-st i{width:10px!important;height:10px!important;border:1.5px solid #021124!important;background:#021124!important;box-shadow:none!important}
+.phs-card .phs-st-coming i{opacity:.35}
+.phs-card .phs-st-missed i{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #D22630!important}
