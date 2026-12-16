@@ -31,20 +31,20 @@ async function github(path, token, body, redirect = "error") {
   return response;
 }
 
-async function downloadPatch(artifact, token) {
+async function downloadArtifact(artifact, token, files) {
   if (artifact.expired || artifact.size_in_bytes > maxPatchBytes) {
-    throw new Error("The GitHub Actions patch artifact is expired or too large.");
+    throw new Error("The GitHub Actions coding artifact is expired or too large.");
   }
   const redirect = await github(runnerRepo + "/actions/artifacts/" + artifact.id + "/zip", token, undefined, "manual");
   const url = new URL(redirect.headers.get("location") ?? "");
   if (url.protocol !== "https:") throw new Error("GitHub returned an invalid artifact download URL.");
   const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(20000) });
-  if (!response.ok || !response.body) throw new Error("GitHub Actions patch download failed.");
+  if (!response.ok || !response.body) throw new Error("GitHub Actions coding artifact download failed.");
   const chunks = [];
   let bytes = 0;
   for await (const chunk of response.body) {
     bytes += chunk.length;
-    if (bytes > maxPatchBytes) throw new Error("The GitHub Actions patch archive is too large.");
+    if (bytes > maxPatchBytes) throw new Error("The GitHub Actions coding archive is too large.");
     chunks.push(chunk);
   }
 
@@ -58,13 +58,28 @@ async function downloadPatch(artifact, token) {
       timeout: 10000,
     };
     const listing = await runFile("unzip", ["-Z1", archive], options);
-    if (listing.stdout.trim() !== "cody.patch") throw new Error("GitHub Actions returned an unexpected artifact.");
-    const patch = await runFile("unzip", ["-p", archive, "cody.patch"], options);
-    if (!patch.stdout) throw new Error("GitHub Actions returned an empty patch.");
-    return patch.stdout;
+    const entries = listing.stdout.trim().split("\n").sort();
+    if (entries.length !== files.length || [...files].sort().some((file, i) => file !== entries[i])) {
+      throw new Error("GitHub Actions returned unexpected artifact files.");
+    }
+    return Promise.all(files.map(async file => {
+      const { stdout } = await runFile("unzip", ["-p", archive, file], options);
+      if (!stdout) throw new Error("GitHub Actions returned an empty artifact file.");
+      return stdout;
+    }));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+function parseTestReport(report) {
+  const result = JSON.parse(report);
+  if (typeof result?.command !== "string" || !result.command.trim() ||
+      !Number.isInteger(result.exitCode) || result.exitCode < 0 || result.exitCode > 255 ||
+      typeof result.output !== "string" || !/^[0-9a-f]{40}$/.test(result.tree ?? "")) {
+    throw new Error("GitHub Actions returned invalid test evidence.");
+  }
+  return result;
 }
 
 export async function runCodingInGitHub({ agentId, token, ticketId, repo, base, task, readOnly = false }) {
@@ -106,8 +121,13 @@ export async function runCodingInGitHub({ agentId, token, ticketId, repo, base, 
       if (readOnly) return { runUrl };
       const result = await github(runPath + "/artifacts", token).then(response => response.json());
       const artifact = result.artifacts?.find(candidate => candidate.name === "cody-patch");
-      if (!artifact) throw new Error("GitHub Actions produced no Cody patch. " + runUrl);
-      return { patch: await downloadPatch(artifact, token), runUrl };
+      const evidence = result.artifacts?.find(candidate => candidate.name === "cody-tests");
+      if (!artifact || !evidence) throw new Error("GitHub Actions did not return both patch and test evidence. " + runUrl);
+      const [[patch], [before, after]] = await Promise.all([
+        downloadArtifact(artifact, token, ["cody.patch"]),
+        downloadArtifact(evidence, token, ["cody-before.json", "cody-after.json"]),
+      ]);
+      return { patch, before: parseTestReport(before), after: parseTestReport(after), runUrl };
     }
     await sleep(8000);
   }
