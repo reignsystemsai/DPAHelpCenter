@@ -308,3 +308,17 @@
 .phs-eng-stage-next h5 em{background:#D22630;color:#fff}
 .phs-eng-stage-active h5 em{background:#021124;color:#fff}
 .phs-eng-stage ol{margin:0;padding-left:28px}
+
+/* Red, white and blue: Call navy · Text red · Email white. Sent = solid, Coming up = dashed ring, Missed = red alert ring */
+.phs-card .phs-ch-call{--ch:#021124;--chb:#021124}
+.phs-card .phs-ch-text{--ch:#D22630;--chb:#D22630}
+.phs-card .phs-ch-email{--ch:#FFFFFF;--chb:#021124}
+.phs-card .phs-pt.phs-sent{background:var(--ch);border:2px solid var(--chb)!important;box-shadow:0 2px 6px rgba(2,17,36,.2)}
+.phs-card .phs-pt.phs-coming{background:rgba(255,255,255,.9);border:2px dashed var(--chb)!important;box-shadow:none}
+.phs-card .phs-pt.phs-missed{background:var(--ch);border:2px solid var(--chb)!important;box-shadow:0 0 0 3px #fff,0 0 0 5px #D22630,0 0 10px 6px rgba(210,38,48,.3)}
+.phs-card .phs-pt.phs-pt-live.phs-coming{border-color:var(--chb)!important}
+.phs-card .phs-key i{background:var(--ch);border:2px solid var(--chb);box-sizing:border-box;width:12px;height:12px}
+.phs-card .phs-key svg{color:var(--chb)}
+.phs-card .phs-st-sent i{background:#021124;border:2px solid #021124}
+.phs-card .phs-st-coming i{border:2px dashed #021124;background:#fff}
+.phs-card .phs-st-missed i{background:#021124;box-shadow:0 0 0 2px #fff,0 0 0 4px #D22630}
