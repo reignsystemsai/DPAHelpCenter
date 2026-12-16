@@ -126,3 +126,25 @@
   #prepCrmBoard .tp-actions{grid-column:2/4;justify-content:flex-start}
 }
 @media(prefers-reduced-motion:reduce) {#prepCrmBoard .tp-pulse{animation:none}}
+
+#prepCrmBoard .tp-counters {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));
+}
+#prepCrmBoard .tp-stat {min-width:0;padding-inline:10px}
+#prepCrmBoard .tp-stat div {white-space:nowrap;font-size:clamp(29px,3vw,40px)}
+#prepCrmBoard .tp-stat span {overflow-wrap:normal;word-break:normal;letter-spacing:1px;line-height:1.4}
+#prepCrmBoard .tp-stat small {display:block;margin-top:7px;font-size:11px;color:var(--tp-text)}
+@media (max-width:600px) {
+  #prepCrmBoard .tp-counters {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #prepCrmBoard .tp-stat {padding:14px 8px}
+  #prepCrmBoard .tp-stat div {font-size:clamp(20px,7vw,31px);letter-spacing:-1px}
+  #prepCrmBoard .tp-panel {padding:16px 12px}
+  #prepCrmBoard .tp-row {grid-template-columns:22px minmax(0,1fr);gap:6px 9px}
+  #prepCrmBoard .tp-detail,#prepCrmBoard .tp-actions {grid-column:2}
+  #prepCrmBoard .tp-person {grid-column:2;min-width:0}
+  #prepCrmBoard .tp-name,#prepCrmBoard .tp-meta span,#prepCrmBoard .tp-message span {
+    font-size:14px;white-space:normal;overflow-wrap:anywhere
+  }
+  #prepCrmBoard .tp-btn,#prepCrmBoard [data-period] {min-height:44px}
+  #prepCrmBoard .tp-action {min-width:44px}
+}
