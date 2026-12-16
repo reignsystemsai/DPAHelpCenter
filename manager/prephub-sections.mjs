@@ -46,7 +46,7 @@ const touchIcon = {
 };
 const legend = `<span class="phs-lg phs-sent">${touchIcon.call}Sent</span><span class="phs-lg phs-coming">${touchIcon.text}Coming up</span>
   <span class="phs-lg phs-missed">${touchIcon.email}Missed — tap for why</span><span class="phs-lg-spark"><i></i>Lead engaged</span>
-  <span class="phs-lg-today"><i></i>Today</span><span class="phs-legend-live"><i></i>PrepHub Live</span></div>`;
+  <span class="phs-lg-today"><i></i>Today</span><span class="phs-legend-live"><i></i>PrepHub Live</span>`;
 // The standard first-30-days track: every lead hops on it the day they come in.
 export const trackPlan = [
   [0,'call','Daisy call (within 5 min)'],[0,'text','Welcome text'],[1,'email','Welcome email + PrepHub login'],
