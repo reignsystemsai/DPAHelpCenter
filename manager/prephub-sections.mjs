@@ -119,7 +119,7 @@ export function sectionViews(esc, crm) {
       (today!==null && today<=30 && calendar[today] ? `<span class="phs-today-label" style="left:${pos(today)}">Today · ${esc(calendar[today].label)}</span>` : '');
     const ticks = calendar.map(({day})=>`<i class="phs-tick${day%7===0||day===30?' phs-tick-major':''}" style="left:${pos(day)}"></i>`).join('') +
       (live ? `<i class="phs-live-line" style="left:${pos(live.day)}"></i>` : '') +
-      (today!==null && today<=30 ? `<i class="phs-today-line" style="left:${pos(today)}"></i>` : '');
+      (today!==null && today<=30 ? `<i class="phs-today-line" style="left:${pos(today)}"></i><i class="phs-today-dot" style="left:${pos(today)}" title="Today · Day ${today}"></i>` : '');
     const lanes = tracks.map(track=>{
       const credit = track.key==='credit';
       const message = credit ? (templates.length?'':'Credit · Marketing journey unavailable') : track.label+' · journey not built yet';
@@ -153,7 +153,7 @@ export function sectionViews(esc, crm) {
       <div class="phs-lower"><div class="phs-left"><div class="phs-fields">${fields.map(([name,value])=>field(name,value)).join('')}</div>
         <div class="phs-contact">${contacts}<button type="button" data-record="${esc(lead.id)}">Open in PrepHub</button>
         ${entry.handoff==='Handoff done' && entry.buyer?`<button type="button" data-dpa="${esc(entry.buyer.id)}">DPA Department</button>`:''}</div></div>
-      <div class="phs-right"><button type="button" class="phs-eng-open" data-engagement aria-haspopup="dialog"><span>Engagement <small>${engagement(entry)}</small></span><span aria-hidden="true">›</span></button>
+      <div class="phs-right"><button type="button" class="phs-eng-open" data-engagement aria-haspopup="dialog" aria-label="Engagement ${percent(meter(entry.checks.size,actions.length))}, open details"><span class="phs-eng-name">Engagement</span><span class="phs-eng-meter" role="progressbar" aria-valuenow="${Math.round(meter(entry.checks.size,actions.length))}" aria-valuemin="0" aria-valuemax="100"><i style="width:${meter(entry.checks.size,actions.length)}%"></i></span><b class="phs-eng-pct">${percent(meter(entry.checks.size,actions.length))}</b><span aria-hidden="true">›</span></button>
         <div class="phs-field phs-next"><span>Next step</span><strong>${esc(entry.next || 'Review lead')}</strong></div>
         ${logs.length?`<details class="phs-history"><summary>Lead activity log</summary><ul>${logs.map(item=>
           `<li>${esc(item.subject || item.summary)} · ${esc(createdLabel(item.occurred_at))}</li>`).join('')}</ul></details>`:''}</div></div>
