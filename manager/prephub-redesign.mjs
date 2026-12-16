@@ -1,5 +1,5 @@
 import { archiveMonths, archiveWhen, createdLabel, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=4';
-import { sectionViews } from './prephub-sections.mjs?v=8';
+import { sectionViews } from './prephub-sections.mjs?v=9';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
 import { mountTopPriorities } from './prephub-top-priorities.mjs?v=5';
 import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=2';
@@ -106,7 +106,7 @@ export function mountPrepRedesign(root, options) {
   }
 
   const dashboardBody = (entry,headingId=`ph-dashboard-${entry.lead.id}`) => views.dashboard(entry,input.templates,input.now ?? Date.now(),
-    {headingId:esc(headingId),complete:input.complete,assignmentHistory:options.assignmentHistory,canRecord:!options.readonly && input.complete});
+    {headingId:esc(headingId),complete:input.complete,assignmentHistory:options.assignmentHistory,communications:options.communications?.(entry.lead.dbId),canRecord:!options.readonly && input.complete});
 
   function refreshDashboard() {
     for (const row of panels.querySelectorAll('[data-dashboard-for]')) {

@@ -241,3 +241,35 @@
 .phs-eng-meter{position:relative;height:8px;border-radius:999px;background:rgba(2,17,36,.08);overflow:hidden}
 .phs-eng-meter i{position:absolute;inset:0 auto 0 0;min-width:4px;border-radius:999px;background:linear-gradient(90deg,#021124,#D22630);transition:width .8s cubic-bezier(.2,.8,.2,1)}
 .phs-eng-pct{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+
+/* ===== 30-day track line: planned touches, real send status, engagement lights ===== */
+.phs-card .phs-track-lane{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;min-height:120px}
+.phs-card .phs-track-bubbles{display:flex;flex-direction:column;gap:4px}
+.phs-card .phs-pt{position:absolute;top:50%;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;transform:translate(-50%,-50%);z-index:3;cursor:default;box-sizing:border-box}
+.phs-card .phs-pt svg{width:12px;height:12px}
+.phs-card .phs-pt.phs-sent{background:#021124;color:#fff;border:2px solid #021124}
+.phs-card .phs-pt.phs-coming{background:#fff;color:#021124;border:2px solid #021124}
+.phs-card .phs-pt.phs-missed{background:#fff;color:#D22630;border:2px solid #D22630;box-shadow:0 0 0 3px rgba(210,38,48,.15)}
+.phs-card .phs-pt.phs-pt-live.phs-coming{border-color:#D22630;color:#D22630}
+.phs-card .phs-pt.phs-pt-1-up{top:calc(50% - 28px)}
+.phs-card .phs-pt.phs-pt-1-down{top:calc(50% + 28px)}
+.phs-card .phs-pt.phs-pt-2-up{top:calc(50% - 56px)}
+.phs-card .phs-pt.phs-pt-2-down{top:calc(50% + 56px)}
+.phs-card .phs-pt .phs-tooltip,.phs-card .phs-spark .phs-tooltip{display:none;position:absolute;bottom:32px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#021124;color:#fff;font-size:11px;font-weight:700;padding:6px 10px;border-radius:8px;z-index:10}
+.phs-card .phs-pt:hover .phs-tooltip,.phs-card .phs-pt:focus .phs-tooltip,.phs-card .phs-spark:hover .phs-tooltip,.phs-card .phs-spark:focus .phs-tooltip{display:block}
+.phs-card .phs-spark{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:#D22630;transform:translate(-50%,-50%);z-index:2;box-shadow:0 0 10px 4px rgba(210,38,48,.45);animation:phs-spark 2.4s ease-in-out infinite}
+@keyframes phs-spark{0%,100%{box-shadow:0 0 8px 3px rgba(210,38,48,.35)}50%{box-shadow:0 0 16px 7px rgba(210,38,48,.55)}}
+@media (prefers-reduced-motion:reduce){.phs-card .phs-spark{animation:none}}
+/* Today: a circle around the day on the calendar row */
+.phs-card .phs-cal.phs-cal-today{padding:3px 4px 4px;border-radius:999px;border:2px solid #021124;background:#fff;top:26px;box-shadow:0 4px 12px rgba(2,17,36,.15)}
+.phs-card .phs-cal.phs-cal-today em,.phs-card .phs-cal.phs-cal-today b{opacity:1;font-weight:800}
+.phs-card .phs-today-label,.phs-card .phs-today-line,.phs-card .phs-today-dot{display:none}
+/* Legend */
+.phs-card .phs-legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px;font-size:11px;color:#021124}
+.phs-card .phs-lg{display:inline-flex;align-items:center;gap:6px}
+.phs-card .phs-lg svg{width:16px;height:16px;padding:3px;border-radius:50%;box-sizing:border-box}
+.phs-card .phs-lg.phs-sent svg{background:#021124;color:#fff}
+.phs-card .phs-lg.phs-coming svg{border:2px solid #021124;color:#021124}
+.phs-card .phs-lg.phs-missed svg{border:2px solid #D22630;color:#D22630}
+.phs-card .phs-lg-spark i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#D22630;box-shadow:0 0 8px 3px rgba(210,38,48,.4);margin-right:6px;vertical-align:middle}
+.phs-card .phs-lg-today i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #021124;margin-right:6px;vertical-align:middle;box-sizing:border-box}

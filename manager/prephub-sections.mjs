@@ -1,4 +1,4 @@
-import { actions, createdLabel, creditMarkers, handoffDone, handoffSteps, meter, percent } from './prephub-sections-model.mjs?v=4';
+import { actions, createdLabel, handoffDone, handoffSteps, meter, percent } from './prephub-sections-model.mjs?v=4';
 import { contactNumber } from './prephub-agent-ui.mjs?v=2';
 
 const letters = {credit:'C',income:'I',employment:'J',taxes:'T'};
@@ -33,9 +33,70 @@ export function calendarDays(created) {
   const [y,m,d] = easternDate.format(at).split('-').map(Number);
   return Array.from({length:31},(_,day)=>{
     const date = new Date(Date.UTC(y,m-1,d+day));
-    return {day,date:date.getUTCDate(),label:calLabel.format(date),
+    return {day,date:date.getUTCDate(),label:calLabel.format(date),iso:date.toISOString().slice(0,10),
       month: day===0 || date.getUTCDate()===1 ? calMonth.format(date) : ''};
   });
+}
+
+
+const touchIcon = {
+  call:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+  text:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
+  email:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>'
+};
+const legend = `<span class="phs-lg phs-sent">${touchIcon.call}Sent</span><span class="phs-lg phs-coming">${touchIcon.text}Coming up</span>
+  <span class="phs-lg phs-missed">${touchIcon.email}Missed — tap for why</span><span class="phs-lg-spark"><i></i>Lead engaged</span>
+  <span class="phs-lg-today"><i></i>Today</span><span class="phs-legend-live"><i></i>PrepHub Live</span></div>`;
+// The standard first-30-days track: every lead hops on it the day they come in.
+export const trackPlan = [
+  [0,'call','Daisy call (within 5 min)'],[0,'text','Welcome text'],[1,'email','Welcome email + PrepHub login'],
+  [3,'text','Follow-up text'],[5,'call','Daisy call'],[8,'email','Track lesson email'],[11,'text','Check-in text'],
+  [18,'call','Daisy call'],[22,'email','Progress email'],[26,'text','Nudge text'],[30,'email','30-day review email']
+];
+const channelOf = row => row.channel === 'sms' ? 'text' : row.channel;
+const failedStatus = new Set(['failed','canceled','undelivered','bounced']);
+// Each planned touch is matched to a real send (same channel, within a day); past touches without one are missed.
+export function trackTouches(calendar, live, today, communications) {
+  if (!calendar.length) return [];
+  const start = Date.parse(`${calendar[0].iso}T00:00:00Z`);
+  const sends = communications.filter(row => row.direction === 'outbound' && ['call','sms','email'].includes(row.channel))
+    .map(row => ({row, channel:channelOf(row), day:Math.round((Date.parse(`${easternDate.format(new Date(row.occurred_at||row.created_at))}T00:00:00Z`)-start)/86400000)}))
+    .filter(send => send.day >= 0 && send.day <= 31);
+  const used = new Set();
+  const planned = trackPlan.map(([day,channel,label]) => ({day,channel,label}));
+  if (live) planned.push({day:live.day,channel:'email',label:'PrepHub Live link email',live:true},
+    {day:live.day,channel:'text',label:'PrepHub Live morning text',live:true},{day:live.day,channel:'text',label:'PrepHub Live 1-hour text',live:true});
+  planned.sort((a,b) => a.day - b.day);
+  const name = {call:'Call',text:'Text',email:'Email'};
+  return planned.map(point => {
+    const match = sends.find(send => !used.has(send) && send.channel === point.channel && Math.abs(send.day - point.day) <= 1);
+    const date = calendar[point.day]?.label || '';
+    let state, why = '';
+    if (match) {
+      used.add(match);
+      const failed = failedStatus.has(match.row.status);
+      state = failed ? 'missed' : 'sent';
+      why = failed ? `${name[point.channel]} ${match.row.status}${match.row.metadata?.error ? ` · ${match.row.metadata.error}` : ''}` : `${match.row.status}`;
+    } else state = today === null || point.day > today ? 'coming' : point.day === today ? 'coming' : 'missed';
+    if (state === 'missed' && !why) why = 'No send record — needs review';
+    const tip = `Day ${point.day} · ${date} · ${name[point.channel]} · ${point.label} · ${state==='sent'?`Sent (${why})`:state==='missed'?`Missed: ${why}`:'Coming up'}`;
+    return {...point,state,tip};
+  });
+}
+// Days the lead did something (opened, replied, logged in...), so the line lights up where they engaged.
+export function engagementDays(entry, calendar) {
+  if (!calendar.length) return [];
+  const index = new Map(calendar.map(item => [item.iso, item.day]));
+  const byDay = new Map();
+  for (const [id, item] of Object.entries(entry.evidence?.actions || {})) {
+    for (const date of item.days || []) {
+      const day = index.get(date);
+      if (day === undefined) continue;
+      if (!byDay.has(day)) byDay.set(day, []);
+      byDay.get(day).push(actions[Number(id)-1]);
+    }
+  }
+  return [...byDay].map(([day,labels]) => ({day,labels:labels.filter(Boolean)}));
 }
 
 export function sectionViews(esc, crm) {
@@ -104,7 +165,6 @@ export function sectionViews(esc, crm) {
     const {lead,days,tracks,trackCount} = entry;
     const phone = contactNumber(lead.phone);
     const today = days === null ? null : days;
-    const markers = tracks.some(track=>track.key==='credit') ? creditMarkers(entry,templates,now) : [];
     const title = esc(lead.name);
     const fields = [
       ['Came in',createdLabel(lead.intakeCreatedAt)],['Days in system',days===null?'Unknown':`${days} of 30 days`],
@@ -113,26 +173,22 @@ export function sectionViews(esc, crm) {
     const pos = day => `${day/30*100}%`;
     const calendar = calendarDays(lead.intakeCreatedAt);
     const live = liveDay(lead.intakeCreatedAt);
-    const axis = calendar.map(({day,date,month})=>`<span class="phs-cal${day%7===0||day===30?' phs-cal-major':''}" style="left:${pos(day)}">
+    const axis = calendar.map(({day,date,month})=>`<span class="phs-cal${day%7===0||day===30?' phs-cal-major':''}${day===today?' phs-cal-today':''}" style="left:${pos(day)}"${day===today?' title="Today"':''}>
         <em>${day}</em><b>${date}</b>${month?`<u>${esc(month)}</u>`:''}</span>`).join('') +
-      (live ? `<span class="phs-live-label${today!==null && Math.abs(today-live.day)<6?' phs-live-low':''}" style="left:${pos(live.day)}">PrepHub Live · ${esc(live.label)}</span>` : '') +
-      (today!==null && today<=30 && calendar[today] ? `<span class="phs-today-label" style="left:${pos(today)}">Today · ${esc(calendar[today].label)}</span>` : '');
+      (live ? `<span class="phs-live-label" style="left:${pos(live.day)}">PrepHub Live · ${esc(live.label)}</span>` : '');
     const ticks = calendar.map(({day})=>`<i class="phs-tick${day%7===0||day===30?' phs-tick-major':''}" style="left:${pos(day)}"></i>`).join('') +
-      (live ? `<i class="phs-live-line" style="left:${pos(live.day)}"></i>` : '') +
-      (today!==null && today<=30 ? `<i class="phs-today-line" style="left:${pos(today)}"></i><i class="phs-today-dot" style="left:${pos(today)}" title="Today · Day ${today}"></i>` : '');
-    const lanes = tracks.map(track=>{
-      const credit = track.key==='credit';
-      const message = credit ? (templates.length?'':'Credit · Marketing journey unavailable') : track.label+' · journey not built yet';
-      const dots = credit ? markers.map(point=>{
-        const state = point.sent ? 'Sent' : 'Coming up';
-        const label = `${state} · Day ${point.day} · ${[...point.labels].join(' · ')}`;
-        const sharesDay = point.sent === false && markers.some(other=>other.day===point.day && other.sent);
-        return `<span tabindex="0" class="phs-dot${point.sent?' phs-sent':''}${sharesDay?' phs-dot-high':''}" style="left:${pos(point.day)}"
-          aria-label="${esc(label)}"><span class="phs-tooltip" aria-hidden="true">${esc(label)}</span></span>`;
-      }).join('') : '';
-      return `<div class="phs-lane">${bubble(track,true)}<div class="phs-rail">${ticks}
-        ${message?`<small class="phs-missing">${esc(message)}</small>`:''}${dots}</div></div>`;
+      (live ? `<i class="phs-live-line" style="left:${pos(live.day)}"></i>` : '');
+    const plan = trackTouches(calendar, live, today, config.communications || []);
+    const stack = {};
+    const points = plan.map(point => {
+      const n = stack[point.day] = (stack[point.day] || 0) + 1;
+      const level = n === 1 ? '' : n % 2 ? ` phs-pt-${Math.floor(n/2)}-up` : ` phs-pt-${n/2}-down`;
+      return `<span tabindex="0" class="phs-pt phs-${point.state}${point.live?' phs-pt-live':''}${level}" style="left:${pos(point.day)}" aria-label="${esc(point.tip)}">${touchIcon[point.channel]}<span class="phs-tooltip" aria-hidden="true">${esc(point.tip)}</span></span>`;
     }).join('');
+    const sparks = engagementDays(entry, calendar).map(({day,labels}) =>
+      `<span tabindex="0" class="phs-spark" style="left:${pos(day)}" aria-label="${esc(`Engaged · Day ${day} · ${labels.join(' · ')}`)}"><span class="phs-tooltip" aria-hidden="true">${esc(`Engaged · Day ${day} · ${labels.join(' · ')}`)}</span></span>`).join('');
+    const lanes = `<div class="phs-lane phs-track-lane"><div class="phs-track-bubbles">${tracks.map(track=>bubble(track,true)).join('')}</div>
+      <div class="phs-rail">${ticks}${sparks}${points}</div></div>`;
     const logs = [...(lead.crmMoveHistory || []),...(config.assignmentHistory?.(lead.dbId)||[])];
     const contacts = phone
       ? `<a class="phs-call" href="tel:+${phone}">Call</a><a class="phs-text" href="sms:+${phone}">Text</a>`
@@ -146,9 +202,8 @@ export function sectionViews(esc, crm) {
         }).join('')}</ol>`;
     return `<article class="phs-dashboard phs-card" aria-label="${title} lead dashboard"><h3 id="${config.headingId}">${title} <span>Lead dashboard</span></h3>
       <div class="phs-timeline"><h4>Day 0–30 · ${esc(calendar[0]?.label||'')} – ${esc(calendar[30]?.label||'')}</h4>
-        ${tracks.length?`<div class="phs-axis"><div>${axis}</div></div>${lanes}
-          <div class="phs-legend"><span><i></i>Message sent</span><span><i></i>Coming up</span><span class="phs-legend-today"><i></i>Today</span><span class="phs-legend-live"><i></i>PrepHub Live</span></div>`:(trackCount?'<p>Track assignments are unavailable for this lead.</p>':'<p>No preparation tracks remaining.</p>')}
-        ${tracks.length>0 && tracks.length<trackCount?`<p>${trackCount-tracks.length} track assignments are unavailable.</p>`:''}
+        ${calendar.length?`<div class="phs-axis"><div>${axis}</div></div>${lanes}
+          <div class="phs-legend">${legend}</div>`:'<p>Came-in date is unavailable for this lead.</p>'}
         ${!config.complete?'<p role="status">Some engagement and delivery evidence is unavailable.</p>':''}</div>
       <div class="phs-lower"><div class="phs-left"><div class="phs-fields">${fields.map(([name,value])=>field(name,value)).join('')}</div>
         <div class="phs-contact">${contacts}<button type="button" data-record="${esc(lead.id)}">Open in PrepHub</button>
