@@ -38,42 +38,58 @@ export function tracksFor(lead, crm) {
   return crm.tracks.filter(track => ranked.slice(0, remaining).includes(track));
 }
 
-export function archiveWhen(created, now, evidence, ready) {
-  if (!ready || !evidence || !easternDay(created)) return '';
-  const start = midnight(easternDay(created));
-  const today = midnight(easternDay(now));
-  const date = new Date(start);
-  const nextMonth = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
-  const rollover = (nextMonth - start) / dayMs > 7 ? nextMonth : Infinity;
-  const cutoff = Math.min(start + 30 * dayMs, rollover);
-  const before = Object.values(evidence.actions || {}).some(action => midnight(easternDay(action.first)) < cutoff);
-  const returned = [2,9].some(id => midnight(easternDay(evidence.actions?.[id]?.last)) >= cutoff);
-  return today >= cutoff && !before && !returned ? new Date(cutoff).toISOString().slice(0,10) : '';
+export function archiveWhen(created, now, evidence, section) {
+  if (section !== 'new' || !easternDay(created) || Object.keys(evidence.actions).length || daysSince(created, now) < 30) return '';
+  return new Date(midnight(easternDay(created)) + 30 * dayMs).toISOString().slice(0,10);
 }
 
-export function archiveMonths(now, entries) {
-  const current = new Date(midnight(easternDay(now)));
-  const year = current.getUTCFullYear();
-  return Array.from({length:12}, (_, i) => {
-    const date = new Date(Date.UTC(year,i,1));
-    const key = date.toISOString().slice(0,7);
-    return {key, label:date.toLocaleDateString('en-US',{month:'short',timeZone:'UTC'}),
-      count:entries.filter(entry => entry.archive?.startsWith(key)).length};
-  });
+export function checksInRange(evidence, range) {
+  return new Set(Object.entries(evidence.actions).filter(([, action]) =>
+    action.days.some(day => day >= range.from && day <= range.through)).map(([id]) => Number(id)));
 }
 
-export function sectionEntry(entry, crm, contact, journey, evidence, now) {
+export function summarizeCohort(entries) {
+  const groups = {new:[], preparation:[], dpa:[], archive:[]};
+  const sources = {google:0, instagram:0, other:0};
+  for (const entry of entries) {
+    groups[entry.archive ? 'archive' : entry.section].push(entry);
+    const source = entry.evidence.source;
+    sources[source === 'Google' ? 'google' : source === 'Instagram' ? 'instagram' : 'other']++;
+  }
+  return {groups, sources, total:entries.length};
+}
+
+export function archiveMonths(entries) {
+  const months = new Map();
+  for (const {archive} of entries) {
+    const month = archive.slice(0,7);
+    months.set(month, (months.get(month) || 0) + 1);
+  }
+  const label = new Intl.DateTimeFormat('en-US', {month:'short', year:'numeric', timeZone:'UTC'});
+  return [...months].sort(([a],[b]) => a.localeCompare(b)).map(([key,count]) =>
+    ({key, count, label:label.format(new Date(key + '-01T00:00:00Z'))}));
+}
+
+export function sectionEntry(entry, crm, contact, journey, evidence, now, range) {
   const {lead} = entry;
-  const logged = evidence.actions?.[9]?.first || lead.claimedAt;
-  const automaticStage = entry.score === 100 ? 'dpa' : logged ? 'preparation' : 'new';
+  const logged = evidence.actions[9]?.first;
+  const application = evidence.actions[16]?.first;
+  const automaticStage = application || entry.score === 100 ? 'dpa' : logged ? 'preparation' : 'new';
   const move = lead.crmMove;
   const section = move?.atStage === automaticStage && move.board === 2 &&
+    Boolean(move.atApplication) === Boolean(application) &&
     ['new','preparation','dpa'].includes(move.group) ? move.group : automaticStage;
-  const checks = new Set(Object.keys(evidence.actions || {}).map(Number));
-  const recent = Math.max(dateMs(lead.intakeCreatedAt) || 0, ...Object.values(evidence.actions || {}).map(action => dateMs(action.last) || 0));
+  const checks = checksInRange(evidence, range);
+  const lastAction = Math.max(0, ...Object.values(evidence.actions).map(action => dateMs(action.last) || 0));
+  const recent = Math.max(dateMs(lead.intakeCreatedAt) || 0, lastAction);
   const stalled = daysSince(recent, now);
-  return {...entry,automaticStage,section,checks,logged,days:daysSince(lead.intakeCreatedAt,now),
-    tracks:tracksFor(lead,crm),trackCount:trackCount(entry.score),stalled:stalled >= 2 ? stalled : 0,
+  const stalledDays = stalled >= 2 ? stalled : 0;
+  const priorityKey = JSON.stringify([entry.track?.key || '', section, lastAction, entry.nextTemplate || '']);
+  const saved = lead.crmPriorityDone;
+  const priorityDone = saved === priorityKey || (saved === entry.priorityKey &&
+    !application && section === entry.section && lastAction <= entry.lastTouch);
+  return {...entry,automaticStage,section,application,checks,lastAction,logged,days:daysSince(lead.intakeCreatedAt,now),
+    tracks:tracksFor(lead,crm),trackCount:trackCount(entry.score),stalled:stalledDays,stalledDays,priorityKey,priorityDone,
     next:contact.next || crm.checkpoint(lead,contact.task),journey,evidence};
 }
 
