@@ -191,7 +191,7 @@
   <link rel="stylesheet" href="/manager/prephub-redesign.css?v=3">
   <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=1">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
-  <link rel="stylesheet" href="/manager/prephub-sections.css">
+  <link rel="stylesheet" href="/manager/prephub-sections.css?v=2">
   <link rel="manifest" href="/manager/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/manager/prephub-icon-192.png">
   <meta name="theme-color" content="#0E1B4D">
@@ -1050,7 +1050,7 @@
     }
     let prepSectionEvidence=new Map(),prepSectionEvidenceReady=false;
     function previewSectionEvidence(lead,communications,registrations){
-      const actions={},journey=prepJourney.get(lead.id);
+      const actions={},deliveries=[],journey=prepJourney.get(lead.id);
       const add=(id,at)=>{
         if(!at||!Number.isFinite(Date.parse(at)))return;
         const prior=actions[id];
@@ -1062,6 +1062,10 @@
         const at=row.occurred_at||row.created_at;
         const meta=row.metadata||{};
         if(row.channel==="email"&&row.direction==="outbound"){
+          if(row.provider==="resend"&&row.template_key?.startsWith("prephub_credit_")&&
+            ["sent","delivered","opened","clicked"].includes(row.status)){
+            deliveries.push({template:row.template_key.slice("prephub_credit_".length),at,sent:true});
+          }
           if(row.status==="opened"||meta.resend_open_seen||meta.prephub_open_seen)add(1,meta.prephub_open_at||at);
           if(row.status==="clicked")add(2,meta.prephub_click_at||at);
         }
@@ -1075,7 +1079,6 @@
         if(["bridged","answered"].includes(meta.doug_transfer_status||meta.transfer_result))add(14,at);
       }
       for(const row of registrations||[])if(row.watched_percent>0&&row.attended_at)add(8,row.attended_at);
-      const deliveries=[];
       if(journey?.last_template&&journey.last_sent_at)deliveries.push({template:journey.last_template,at:journey.last_sent_at,sent:true});
       if(journey?.next_template&&journey.next_due_at)deliveries.push({template:journey.next_template,at:journey.next_due_at,sent:false});
       return {actions,deliveries};
@@ -1650,7 +1653,7 @@
         journey:prepJourney,contact:prepWorkflowData,agents:prepAssignmentAgents,ready:prepCountersReady,unavailable:prepJourneyUnavailable,
         evidence:prepSectionEvidence,complete:prepSectionEvidenceReady});
     }
-    Promise.all([import("/manager/prephub-redesign.mjs?v=5"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
+    Promise.all([import("/manager/prephub-redesign.mjs?v=6"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
       paintPrepRedesign=mountPrepRedesign(prepCrmBoard,{
         crm:window.PrepCrm,escape:safeHtml,date:dateTime,selected:selectedPrepIds,selectionChanged:renderPrep,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
         install:installPrepHub,

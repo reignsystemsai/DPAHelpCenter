@@ -23,7 +23,7 @@ export const daysSince = (value, now) => {
   return Number.isFinite(start) ? Math.max(0, (midnight(easternDay(now)) - start) / dayMs) : null;
 };
 export const meter = (count, total) => total ? 100 * count / total : 0;
-export const percent = value => new Intl.NumberFormat('en-US', {maximumFractionDigits:2}).format(value) + '%';
+export const percent = value => new Intl.NumberFormat('en-US', {maximumFractionDigits:0}).format(value) + '%';
 
 const trackCount = score => Math.max(0, Math.min(4, Math.ceil((100 - score) / 25)));
 
@@ -86,20 +86,18 @@ export function creditMarkers(entry, templates, now) {
   const facts = entry.journey?.facts;
   const seen = new Set((facts?.receipts || []).map(item => JSON.stringify([item.template,item.key])));
   const queued = new Set();
-  function add(id, at, sent) {
+  function add(id, at, sent, queued = false) {
     const template = templateMap.get(id);
     const time = dateMs(at);
     const day = (midnight(easternDay(at)) - start) / dayMs;
-    if (!template || template.channel === 'note' || !Number.isFinite(day) || day < 0 || day > 30 || (sent ? time > now : time < now)) return;
-    const offset = (time - dateMs(created)) / dayMs;
-    points.push({day, position: Math.min(30, Math.max(0, day + (day === 0 ? Math.max(0, Math.min(.9,offset)) : 0))),
-      label:template.label || template.subject,sent,at});
+    if (!template || template.channel === 'note' || !Number.isFinite(day) || day < 0 || day > 30 || (sent ? time > now : !queued && time < now)) return;
+    points.push({day,label:template.label || template.subject || id,sent,at});
   }
   for (const item of receipts) {
     if (item.sent) add(item.template,item.at,true);
     else {
       queued.add(JSON.stringify([item.template,item.key]));
-      add(item.template,item.at,false);
+      add(item.template,item.at,false,true);
     }
   }
   if (facts?.released && facts.can_plan && (facts.credit_only || facts.login_at)) {
@@ -111,5 +109,11 @@ export function creditMarkers(entry, templates, now) {
       add(step.id,new Date(step.due).toISOString(),false);
     }
   }
-  return points;
+  const grouped = new Map();
+  for (const point of points) {
+    const key = JSON.stringify([point.day,point.sent]);
+    if (!grouped.has(key)) grouped.set(key,{day:point.day,sent:point.sent,labels:new Set()});
+    grouped.get(key).labels.add(point.label);
+  }
+  return [...grouped.values()].sort((a,b)=>a.day-b.day || Number(b.sent)-Number(a.sent));
 }

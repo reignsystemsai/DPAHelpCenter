@@ -1,7 +1,8 @@
-import { actions, createdLabel, creditMarkers, meter, percent } from './prephub-sections-model.mjs';
+import { actions, createdLabel, creditMarkers, meter, percent } from './prephub-sections-model.mjs?v=2';
+import { contactNumber } from './prephub-agent-ui.mjs?v=2';
 
 const letters = {credit:'C',income:'I',employment:'J',taxes:'T'};
-const bar = (value,label) => `<div class="phs-bar" role="progressbar" aria-label="${label}" aria-valuenow="${value}"><i style="width:${value}%"></i></div>`;
+const bar = (value,label) => `<div class="phs-bar" role="progressbar" aria-label="${label}" aria-valuenow="${Math.round(value)}"><i style="width:${value}%"></i></div>`;
 const status = entry => entry.stalled ? `Stalled ${entry.stalled}d` : 'Moving';
 const badge = entry => `<span class="phs-badge${entry.stalled?' phs-stalled':''}">${status(entry)}</span>`;
 const engagement = entry => `${percent(meter(entry.checks.size,actions.length))} · ${entry.checks.size} of ${actions.length} actions`;
@@ -50,27 +51,35 @@ export function sectionViews(esc, crm) {
 
   function dashboard(entry, templates, now, config) {
     const {lead,days,tracks,trackCount} = entry;
-    const phone = String(lead.phone || '').replace(/[^+\d]/g,'');
+    const phone = contactNumber(lead.phone);
+    const today = days === null ? null : Math.min(days,30);
     const markers = tracks.some(track=>track.key==='credit') ? creditMarkers(entry,templates,now) : [];
     const title = esc(lead.name);
     const fields = [
       ['Came in',createdLabel(lead.intakeCreatedAt)],['Days in system',days===null?'Unknown':`${days} of 30 days`],
-      ['Readiness',`${entry.score}% · ${trackCount} ${trackCount===1?'track':'tracks'}`],['Status',status(entry)]
+      ['Readiness',`${percent(entry.score)} · ${trackCount} ${trackCount===1?'track':'tracks'}`],['Status',status(entry)]
     ];
     const axis = [0,2,5,10,14,21,30].map(day=>`<span style="left:${day/30*100}%">Day ${day}</span>`).join('');
     const lanes = tracks.map(track=>{
       const credit = track.key==='credit';
       const message = credit ? (templates.length?'':'Credit · Marketing journey unavailable') : track.label+' · journey not built yet';
-      const dots = credit ? markers.map(point=>`<span tabindex="0" class="phs-dot${point.sent?' phs-sent':''}" style="left:${point.position/30*100}%"
-        aria-label="${esc(point.label)} · ${point.sent?'sent':'coming up'}"><span class="phs-tooltip">${esc(point.label)} · ${point.sent?'sent':'coming up'}</span></span>`).join('') : '';
+      const dots = credit ? markers.map(point=>{
+        const state = point.sent ? 'Sent' : 'Coming up';
+        const label = `${state} · Day ${point.day} · ${[...point.labels].join(' · ')}`;
+        const nearTag = today !== null && Math.abs(point.day-today) <= 3;
+        const sharesDay = point.sent === false && markers.some(other=>other.day===point.day && other.sent);
+        const offset = nearTag ? (sharesDay ? ' phs-dot-low' : ' phs-dot-high') : sharesDay ? ' phs-dot-high' : '';
+        return `<span tabindex="0" class="phs-dot${point.sent?' phs-sent':''}${offset}" style="left:${point.day/30*100}%"
+          aria-label="${esc(label)}"><span class="phs-tooltip" aria-hidden="true">${esc(label)}</span></span>`;
+      }).join('') : '';
       return `<div class="phs-lane">${bubble(track,true)}<div class="phs-rail">
         ${message?`<small class="phs-missing">${esc(message)}</small>`:''}${dots}
-        ${days===null?'':`<span class="phs-day-tag" style="left:${Math.min(days,30)/30*100}%">Day ${days}</span>`}</div></div>`;
+        ${today===null?'':`<span class="phs-day-tag" style="left:${today/30*100}%">Day ${days}</span>`}</div></div>`;
     }).join('');
     const logs = [...(lead.crmMoveHistory || []),...(config.assignmentHistory?.(lead.dbId)||[])];
-    const contacts = /^\+?\d{7,15}$/.test(phone)
-      ? `<a href="tel:${phone}">Call</a><a href="sms:${phone}">Text</a>`
-      : '<button type="button" disabled>Call</button><button type="button" disabled>Text</button>';
+    const contacts = phone
+      ? `<a class="phs-call" href="tel:+${phone}">Call</a><a class="phs-text" href="sms:+${phone}">Text</a>`
+      : '<span class="phs-no-phone">Phone unavailable</span>';
     return `<article class="phs-dashboard" aria-label="${title} lead dashboard"><h3 id="${config.headingId}">${title} <span>Lead dashboard</span></h3>
       <div class="phs-dashboard-grid"><div><div class="phs-fields">${fields.map(([name,value])=>field(name,value)).join('')}</div>
       <div class="phs-actions"><strong>Engagement <small>${engagement(entry)}</small></strong>
@@ -87,7 +96,7 @@ export function sectionViews(esc, crm) {
         `<li>${esc(item.subject || item.summary)} · ${esc(createdLabel(item.occurred_at))}</li>`).join('')}</ul></details>`:''}
       </div><div class="phs-timeline"><h4>Day 0–30 timeline</h4>
         ${tracks.length?`<div class="phs-axis"><div>${axis}</div></div>${lanes}
-          <div class="phs-legend"><span>● Message sent</span><span>○ Coming up</span></div>`:(trackCount?'<p>Track assignments are unavailable for this lead.</p>':'<p>No preparation tracks remaining.</p>')}
+          <div class="phs-legend"><span><i></i>Message sent</span><span><i></i>Coming up</span></div>`:(trackCount?'<p>Track assignments are unavailable for this lead.</p>':'<p>No preparation tracks remaining.</p>')}
         ${tracks.length>0 && tracks.length<trackCount?`<p>${trackCount-tracks.length} track assignments are unavailable.</p>`:''}
         ${!config.complete?'<p role="status">Some engagement and delivery evidence is unavailable.</p>':''}</div></div></article>`;
   }
