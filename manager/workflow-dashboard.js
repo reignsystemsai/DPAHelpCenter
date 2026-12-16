@@ -1,6 +1,6 @@
 /* PrepHub workflow presentation and owner-started sequential call worklists. */
 (()=>{'use strict';
-const monitorScript=document.createElement('script');monitorScript.src='/manager/call-monitor.js?v=20261214-manager-nav';document.head.append(monitorScript);
+const monitorScript=document.createElement('script');monitorScript.src='/manager/call-monitor.js?v=20261216-brand';document.head.append(monitorScript);
 const M=window.PrepWorkflowModel,board=document.getElementById('prepBoard'),worklists=document.getElementById('prepWorklists');if(!M||!board||!worklists)return;
 const legacy=board.closest('.panel'),records=document.createElement('details');records.className='pd-records';records.innerHTML='<summary>All customer records & advanced daily controls</summary>';legacy.before(records);records.append(legacy);
 const root=document.createElement('section');root.className='prep-dashboard';root.setAttribute('aria-label','Client checkpoint details');legacy.before(root);

@@ -5,9 +5,17 @@ export const actions = [
   'Replied to a text', 'Replied on Instagram', 'Answered Daisy', 'Called back',
   'Watched the webinar', 'Logged in to PrepHub', 'Opened a track', 'Finished a track step',
   'Uploaded a document', 'Booked a call with Doug', 'Spoke with Doug',
-  'Attended the live PrepHub event', 'Started the application', 'Spoke with agent',
-  'Met agent in person'
+  'Attended the live PrepHub event', 'Started the application', 'Live call with agent',
+  'Meetup with agent', 'Lender pre-approval'
 ];
+// DPA Ready handoff steps replace the preparation tracks once a lead reaches DPA Ready.
+export const handoffSteps = [
+  {action:16, letter:'A', label:'Application'},
+  {action:17, letter:'L', label:'Live call'},
+  {action:18, letter:'M', label:'Meetup'},
+  {action:19, letter:'P', label:'Lender pre-approval'}
+];
+export const handoffDone = (entry, step) => Boolean(entry.evidence?.actions?.[step.action]);
 const eastern = new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit'});
 const dateLabel = new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', year:'numeric'});
 const dayMs = 86400000;

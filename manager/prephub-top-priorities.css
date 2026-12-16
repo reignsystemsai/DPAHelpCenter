@@ -6,9 +6,9 @@
   font-family:Inter,system-ui,sans-serif;
   color:var(--navy);
   background:
-    radial-gradient(260px 260px at 10% 6%,rgba(210,38,48,.20),transparent 68%),
-    radial-gradient(320px 320px at 95% 92%,rgba(47,111,219,.22),transparent 68%),
-    radial-gradient(180px 180px at 55% 50%,rgba(14,27,77,.10),transparent 70%),
+    radial-gradient(260px 260px at 10% 6%,rgba(2,17,36,.08),transparent 68%),
+    radial-gradient(320px 320px at 95% 92%,rgba(2,17,36,.10),transparent 68%),
+    radial-gradient(180px 180px at 55% 50%,rgba(2,17,36,.10),transparent 70%),
     #f4f6fb;
   margin:12px 0 22px;
   border-radius:28px;
@@ -26,32 +26,32 @@
 #prepCrmBoard .tp-btn {
   color:var(--navy);cursor:pointer;transition:background .18s,border-color .18s,transform .18s;
 }
-#prepCrmBoard .tp-btn:hover {background:rgba(255,255,255,.95);border-color:rgba(14,27,77,.25);transform:translateY(-1px)}
+#prepCrmBoard .tp-btn:hover {background:rgba(255,255,255,.95);border-color:rgba(2,17,36,.25);transform:translateY(-1px)}
 #prepCrmBoard .tp-range {position:relative;flex:none}
 #prepCrmBoard .tp-range-button {
   display:flex;align-items:center;gap:10px;height:44px;padding:0 18px 0 20px;border-radius:999px;
-  border:1px solid rgba(14,27,77,.14);background:rgba(255,255,255,.55);backdrop-filter:blur(16px);font:600 13px Inter,sans-serif;
+  border:1px solid rgba(2,17,36,.14);background:rgba(255,255,255,.55);backdrop-filter:blur(16px);font:600 13px Inter,sans-serif;
 }
 #prepCrmBoard .tp-dropdown {
   position:absolute;right:0;top:52px;width:min(280px,calc(100vw - 70px));padding:8px;border-radius:20px;
   background:rgba(255,255,255,.72);backdrop-filter:blur(28px) saturate(170%);border:1px solid rgba(255,255,255,.85);
-  box-shadow:0 24px 50px -20px rgba(14,27,77,.35);
+  box-shadow:0 24px 50px -20px rgba(2,17,36,.35);
 }
 #prepCrmBoard .tp-dropdown[hidden],#prepCrmBoard .tp-dates[hidden]{display:none}
 #prepCrmBoard [data-period] {
   display:flex;width:100%;align-items:center;justify-content:space-between;height:44px;padding:0 14px;border:0;
   border-radius:12px;background:transparent;font:500 13.5px Inter,sans-serif;color:var(--navy);cursor:pointer;text-align:left;
 }
-#prepCrmBoard [data-period]:hover,#prepCrmBoard [data-period][aria-pressed="true"]{background:rgba(14,27,77,.06);font-weight:700}
+#prepCrmBoard [data-period]:hover,#prepCrmBoard [data-period][aria-pressed="true"]{background:rgba(2,17,36,.06);font-weight:700}
 #prepCrmBoard [data-period] span {visibility:hidden;font-size:13px;color:var(--red)}
 #prepCrmBoard [data-period][aria-pressed="true"] span {visibility:visible}
 #prepCrmBoard .tp-dates {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 6px 6px;
-  border-top:1px solid rgba(14,27,77,.08);margin-top:6px;
+  border-top:1px solid rgba(2,17,36,.08);margin-top:6px;
 }
 #prepCrmBoard .tp-dates label {display:flex;flex-direction:column;gap:5px;font-size:10px;font-weight:600;letter-spacing:1.6px;color:var(--tp-text);text-transform:uppercase}
 #prepCrmBoard .tp-dates input {
-  min-width:0;width:100%;height:40px;padding:0 10px;border-radius:10px;border:1px solid rgba(14,27,77,.14);
+  min-width:0;width:100%;height:40px;padding:0 10px;border-radius:10px;border:1px solid rgba(2,17,36,.14);
   background:#fff;font:500 13px Inter,sans-serif;color:var(--navy)
 }
 #prepCrmBoard [data-range-error]{grid-column:1/-1;font-size:12px;color:var(--red)}
@@ -59,18 +59,18 @@
 #prepCrmBoard .tp-counters {position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px}
 #prepCrmBoard .tp-stat {
   padding:22px 24px 20px;border-radius:22px;background:rgba(255,255,255,.22);backdrop-filter:blur(24px) saturate(170%);
-  border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 20px 40px -28px rgba(14,27,77,.3);text-align:center
+  border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 20px 40px -28px rgba(2,17,36,.3);text-align:center
 }
 #prepCrmBoard .tp-stat div {font-size:40px;font-weight:300;letter-spacing:-1.5px;color:var(--navy);font-variant-numeric:tabular-nums}
 #prepCrmBoard .tp-stat span {display:block;margin-top:4px;font-size:10.5px;font-weight:600;letter-spacing:1.8px;color:var(--tp-text);text-transform:uppercase}
-#prepCrmBoard .tp-stat i {display:block;margin:14px auto 0;height:3px;width:100%;border-radius:3px;background:rgba(14,27,77,.07);overflow:hidden}
+#prepCrmBoard .tp-stat i {display:block;margin:14px auto 0;height:3px;width:100%;border-radius:3px;background:rgba(2,17,36,.07);overflow:hidden}
 #prepCrmBoard .tp-stat i b {display:block;height:100%;width:var(--width);background:var(--color);border-radius:3px}
 #prepCrmBoard .tp-panel {
   position:relative;z-index:1;border-radius:28px;padding:28px 32px 18px;background:rgba(255,255,255,.18);
   backdrop-filter:blur(28px) saturate(170%);border:1px solid rgba(255,255,255,.75);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),0 30px 60px -30px rgba(14,27,77,.28)
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),0 30px 60px -30px rgba(2,17,36,.28)
 }
-#prepCrmBoard .tp-panel-header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding-bottom:20px;border-bottom:1px solid rgba(14,27,77,.08)}
+#prepCrmBoard .tp-panel-header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding-bottom:20px;border-bottom:1px solid rgba(2,17,36,.08)}
 #prepCrmBoard .tp-panel-header>div{display:flex;flex-direction:column;gap:8px}
 #prepCrmBoard .tp-kicker{display:flex;align-items:center;gap:10px}
 #prepCrmBoard .tp-pulse{width:7px;height:7px;border-radius:50%;background:var(--red);animation:prephubPriorityPulse 2s ease-out infinite}
@@ -80,7 +80,7 @@
 #prepCrmBoard .tp-title span{font-size:30px;font-weight:300;letter-spacing:-.5px;color:var(--tp-light);font-variant-numeric:tabular-nums}
 #prepCrmBoard .tp-toggle{
   flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:999px;
-  border:1px solid rgba(14,27,77,.12);background:rgba(255,255,255,.45);font:600 12.5px Inter,sans-serif;letter-spacing:.3px
+  border:1px solid rgba(2,17,36,.12);background:rgba(255,255,255,.45);font:600 12.5px Inter,sans-serif;letter-spacing:.3px
 }
 #prepCrmBoard .tp-scroll {
   height:380px;margin-top:6px;overflow:auto;scrollbar-width:none;
@@ -90,7 +90,7 @@
 #prepCrmBoard .tp-scroll:focus-within{mask-image:none}
 #prepCrmBoard .tp-row{
   display:grid;grid-template-columns:56px minmax(0,1.3fr) 110px minmax(0,1.5fr) 156px;align-items:center;gap:20px;
-  padding:16px 12px;border-bottom:1px solid rgba(14,27,77,.06);border-radius:14px
+  padding:16px 12px;border-bottom:1px solid rgba(2,17,36,.06);border-radius:14px
 }
 #prepCrmBoard .tp-row:hover{background:rgba(255,255,255,.35)}
 #prepCrmBoard .tp-rank{font-size:15px;font-weight:300;color:var(--tp-light);font-variant-numeric:tabular-nums;letter-spacing:.5px}
@@ -108,7 +108,7 @@
 #prepCrmBoard .tp-message span{font-size:13px;font-weight:500;color:#33405f}
 #prepCrmBoard .tp-actions{display:flex;justify-content:flex-end;gap:12px}
 #prepCrmBoard .tp-action{
-  flex:0 0 44px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(14,27,77,.12);
+  flex:0 0 44px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(2,17,36,.12);
   background:rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;padding:0
 }
 #prepCrmBoard .tp-done{border-color:var(--navy)}
