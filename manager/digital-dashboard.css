@@ -43,7 +43,7 @@
   border: 1px solid var(--digital-line);
   border-radius: 16px;
   margin: 0 0 10px;
-  box-shadow: 0 6px 22px #081f5c08;
+  box-shadow: 0 6px 22px #02112408;
 }
 .digital-section > summary {
   display: flex;

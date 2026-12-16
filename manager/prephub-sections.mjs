@@ -1,4 +1,4 @@
-import { actions, createdLabel, creditMarkers, meter, percent } from './prephub-sections-model.mjs?v=3';
+import { actions, createdLabel, creditMarkers, handoffDone, handoffSteps, meter, percent } from './prephub-sections-model.mjs?v=4';
 import { contactNumber } from './prephub-agent-ui.mjs?v=2';
 
 const letters = {credit:'C',income:'I',employment:'J',taxes:'T'};
@@ -11,7 +11,24 @@ export function sectionViews(esc, crm) {
   const bubble = (track, on) => `<span tabindex="0" class="phs-bubble${on?'':' phs-off'}" aria-label="${esc(track.label)}${on?'':' (inactive)'}"><span aria-hidden="true">${letters[track.key]}</span><span class="phs-tooltip" aria-hidden="true">${esc(track.label)}</span></span>`;
   const field = (name,value) => `<div class="phs-field"><span>${name}</span><strong>${esc(value)}</strong></div>`;
 
+  const stepBubble = (step, on) => `<span tabindex="0" class="phs-bubble${on?'':' phs-off'}" aria-label="${esc(step.label)}${on?' (done)':' (to do)'}"><span aria-hidden="true">${step.letter}</span><span class="phs-tooltip" aria-hidden="true">${esc(step.label)}</span></span>`;
+
+  function handoffOverview(list) {
+    const done = list.reduce((total,entry) => total+handoffSteps.filter(step=>handoffDone(entry,step)).length,0);
+    const possible = list.length * handoffSteps.length;
+    const value = meter(done,possible);
+    const cards = handoffSteps.map(step => {
+      const count = list.filter(entry => handoffDone(entry,step)).length;
+      return `<div class="phs-ring-card"><div class="phs-ring" style="--fraction:${meter(count,list.length)}%"><strong>${count}</strong></div>
+        <div><strong>${esc(step.label)}</strong><small>${count} done · ${list.length-count} to go</small></div></div>`;
+    }).join('');
+    return `<div class="phs-meter"><div><strong>Handoff meter</strong><small>Handoff steps recorded for these leads</small></div>
+      ${bar(value,'Handoff progress')}<div class="phs-meter-total"><b>${percent(value)}</b><small>${done} of ${possible} steps</small></div></div>
+      <div class="phs-rings">${cards}</div>`;
+  }
+
   function overview(list, key) {
+    if (key === 'dpa') return handoffOverview(list);
     const completed = list.reduce((total,entry) => total+entry.checks.size,0);
     const possible = list.length * actions.length;
     const value = meter(completed,possible);
@@ -40,7 +57,9 @@ export function sectionViews(esc, crm) {
     return `<tr class="phs-lead-row" data-ph-row="${id}"><td><input type="checkbox" data-select="${id}" aria-label="Select ${esc(lead.name)}" ${selected?'checked':''}></td>
       <td data-column="Name"><button type="button" class="op phs-name" data-dashboard="${id}" aria-expanded="false"><span aria-hidden="true">›</span> ${esc(lead.name)}</button></td>
       <td data-column="Phone">${phone}</td><td data-column="Engagement">${bar(meter(entry.checks.size,actions.length),'Personal engagement')}<small>${engagement(entry)}</small></td>
-      <td data-column="Tracks"><div class="phs-track-list">${crm.tracks.map(track=>bubble(track,tracks.includes(track))).join('')}</div>${tracks.length<trackCount?`<small>${trackCount-tracks.length} unidentified</small>`:''}</td>
+      ${entry.section==='dpa'
+        ? `<td data-column="Handoff"><div class="phs-track-list">${handoffSteps.map(step=>stepBubble(step,handoffDone(entry,step))).join('')}</div></td>`
+        : `<td data-column="Tracks"><div class="phs-track-list">${crm.tracks.map(track=>bubble(track,tracks.includes(track))).join('')}</div>${tracks.length<trackCount?`<small>${trackCount-tracks.length} unidentified</small>`:''}</td>`}
       <td data-column="Days in system">${days===null?'Unknown':`<b>Day ${days}</b> <small>· came in ${esc(createdLabel(lead.intakeCreatedAt))}</small>`}
         ${days===null?'':bar(meter(Math.min(days,30),30),'Days in system')}</td>
       <td data-column="Status">${badge(entry)}</td><td data-column="Move"><details class="phs-move"><summary>↓ Move</summary>

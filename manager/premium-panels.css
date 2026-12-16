@@ -19,12 +19,12 @@
   color: #152348;
   font: 650 12px/1.25 system-ui, sans-serif;
   text-align: center;
-  box-shadow: 0 3px 12px #081f5c0b;
+  box-shadow: 0 3px 12px #0211240b;
   transition: border-color .18s, background .18s, box-shadow .18s;
 }
-.manager-panel-actions .manager-panel-trigger:hover { border-color: #8ea4cd; background: #eff5ff; box-shadow: 0 5px 16px #081f5c14; }
+.manager-panel-actions .manager-panel-trigger:hover { border-color: #8ea4cd; background: #eff5ff; box-shadow: 0 5px 16px #02112414; }
 .premium-panel {
-  --navy: #081f5c;
+  --navy: #021124;
   --ink: #152348;
   --red: #d22630;
   --paper: #eff5ff;
@@ -119,7 +119,7 @@
 .premium-panel .premium-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .premium-panel .premium-tiles { display: grid; grid-template-columns: repeat(auto-fit,minmax(132px,1fr)); gap: 9px; margin: 12px 0 19px; }
 .premium-panel .premium-tile { display: grid; gap: 4px; padding: 10px 14px; background: #eff5ff; border: 1px solid #dce6f6; border-radius: 10px; }
-.premium-panel .premium-tile strong { color: #081f5c; font: 700 26px/1.1 Georgia, serif; }
+.premium-panel .premium-tile strong { color: #021124; font: 700 26px/1.1 Georgia, serif; }
 .premium-panel .premium-tile span { color: #40557a; font-size: 12px; }
 .premium-panel .premium-report-table { overflow-x: auto; }
 .premium-panel .premium-report-table table { width: 100%; border-collapse: collapse; min-width: 400px; }

@@ -1,7 +1,7 @@
-import { archiveMonths, archiveWhen, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=3';
-import { sectionViews } from './prephub-sections.mjs?v=3';
+import { archiveMonths, archiveWhen, createdLabel, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=4';
+import { sectionViews } from './prephub-sections.mjs?v=4';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
-import { mountTopPriorities } from './prephub-top-priorities.mjs?v=3';
+import { mountTopPriorities } from './prephub-top-priorities.mjs?v=4';
 import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=2';
 
 const sections = [
@@ -33,7 +33,7 @@ export function mountPrepRedesign(root, options) {
 
   function table(entries, key, agents) {
     const all = entries.length > 0 && entries.every(entry => selected.has(entry.lead.id));
-    const headings = ['Name','Phone','Engagement','Tracks','Days in system','Status','Move','Owner'];
+    const headings = ['Name','Phone','Engagement',key==='dpa'?'Handoff':'Tracks','Days in system','Status','Move','Owner'];
     return `<div class="tk phs-table"><table><thead><tr><th scope="col"><input type="checkbox" data-all="${key}" aria-label="Select leads" ${all?'checked':''}></th>
       ${headings.map(title=>`<th scope="col">${title}</th>`).join('')}</tr></thead><tbody>${entries.map(entry=>
         views.row(entry,phoneActions(entry.lead.phone,esc),ownerButton(entry,agents,esc),selected.has(entry.lead.id),sections,options.readonly)
@@ -86,10 +86,17 @@ export function mountPrepRedesign(root, options) {
         <details class="phs-all-leads" data-lead-list="${key}" ${openLists.has(key)?'open':''}>
           <summary>All leads <span>${list.length}</span></summary>${table(list,key,agents)}</details>
       </section>`;
-    }).join('')}
-      <section class="phs-archive" aria-label="Archive"><h2>Archive <span>${summary.groups.archive.length}</span></h2>
-      <div class="phs-months">${archiveMonths(summary.groups.archive).map(month=>
-        `<div><span>${month.label}</span><b>${month.count}</b></div>`).join('')}</div></section>`;
+    }).join('')}`;
+    if (options.archiveRoot) {
+      const archived = summary.groups.archive;
+      options.archiveRoot.innerHTML = `<section class="pn phs-archive" aria-label="Archive"><h2>Archive <span>${archived.length}</span></h2>
+        <small>New leads with no engagement 30 days after they came in. Uses the PrepHub date range.</small>
+        <div class="phs-months">${archiveMonths(archived).map(month=>
+          `<div><span>${month.label}</span><b>${month.count}</b></div>`).join('')}</div>
+        <div class="tk phs-table"><table><thead><tr><th scope="col">Name</th><th scope="col">Phone</th><th scope="col">Came in</th><th scope="col">Archived</th></tr></thead><tbody>${archived.map(entry=>
+          `<tr><td>${esc(entry.lead.name)}</td><td>${phoneActions(entry.lead.phone,esc)}</td><td>${esc(createdLabel(entry.lead.intakeCreatedAt))}</td><td>${esc(entry.archive)}</td></tr>`).join('')
+          || '<tr><td colspan="4">No archived leads in this date range.</td></tr>'}</tbody></table></div></section>`;
+    }
     syncChecks();
     refreshDashboard();
     if (dialog.open && dialogLeadId) {

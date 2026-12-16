@@ -4,8 +4,8 @@
   else root.PrepCrm = model;
 })(globalThis, () => {
   const groups = [
-    {name: "new", label: "New / Not Engaged", color: "#c8102e"},
-    {name: "preparation", label: "Engaged / Preparation", color: "#0057b8"},
+    {name: "new", label: "New / Not Engaged", color: "#D22630"},
+    {name: "preparation", label: "Engaged / Preparation", color: "#0B2145"},
     {name: "dpa", label: "DPA Ready", color: "#22a06b"}
   ];
   const tracks = [

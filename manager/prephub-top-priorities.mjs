@@ -115,7 +115,7 @@ export function mountTopPriorities(root,{ escape:esc, onRangeChange, sectionInfo
     const card = (value, title, width, color) => `<article class="tp-stat"><div>${esc(value)}</div><span>${title}</span>
       <i aria-hidden="true"><b style="--width:${width}%;--color:${color}"></b></i></article>`;
     const share = count => summary?.total ? 100 * count / summary.total : 0;
-    const values = [...sectionInfo, {key:'archive',title:'Archive',color:'var(--navy)'}].map(({key,title,color}) => {
+    const values = sectionInfo.map(({key,title,color}) => {
       const count = summary?.groups[key].length;
       return card(count ?? '—', key === 'dpa' ? 'DPA Ready' : title, share(count), color);
     });
