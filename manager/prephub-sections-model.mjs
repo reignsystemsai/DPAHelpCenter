@@ -51,23 +51,43 @@ export function checksInRange(evidence, range) {
 export function summarizeCohort(entries) {
   const groups = {new:[], preparation:[], dpa:[], archive:[]};
   const sources = {google:0, instagram:0, other:0};
+  const states = {ga:0, fl:0, other:0};
   for (const entry of entries) {
     groups[entry.archive ? 'archive' : entry.section].push(entry);
     const source = entry.evidence.source;
     sources[source === 'Google' ? 'google' : source === 'Instagram' ? 'instagram' : 'other']++;
+    const state = entry.lead.nurtureState;
+    states[state === 'GA' ? 'ga' : state === 'FL' ? 'fl' : 'other']++;
   }
-  return {groups, sources, total:entries.length};
+  return {groups, sources, states, total:entries.length};
 }
 
-export function archiveMonths(entries) {
-  const months = new Map();
-  for (const {archive} of entries) {
-    const month = archive.slice(0,7);
-    months.set(month, (months.get(month) || 0) + 1);
-  }
+export function archiveMonths(entries, now) {
+  const today = new Date(midnight(easternDay(now)));
   const label = new Intl.DateTimeFormat('en-US', {month:'short', year:'numeric', timeZone:'UTC'});
-  return [...months].sort(([a],[b]) => a.localeCompare(b)).map(([key,count]) =>
-    ({key, count, label:label.format(new Date(key + '-01T00:00:00Z'))}));
+  return Array.from({length:12}, (_, offset) => {
+    const month = new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()-11+offset,1));
+    const key = month.toISOString().slice(0,7);
+    return {label:label.format(month), count:entries.filter(entry=>entry.archive.startsWith(key)).length};
+  });
+}
+
+export const handoffStages = [
+  {key:'application',label:'Application'}, {key:'live-call',label:'Live call'},
+  {key:'meet-up',label:'Meet up'}, {key:'lender-approval',label:'Lender approval'}
+];
+
+export function handoffFor(lead, evidence) {
+  const submitted = lead.nurture?.application === 'Submitted';
+  const call = lead.nurture?.call_completed || evidence.actions[14]?.last || null;
+  const meeting = evidence.actions[18]?.last || null;
+  const approval = lead.lenderApproved === true;
+  const automatic = approval ? 'lender-approval' : meeting ? 'meet-up' : call ? 'live-call' : 'application';
+  const basis = JSON.stringify([submitted,call,meeting,approval]);
+  const override = lead.crmHandoffMove;
+  const stage = override?.basis === basis && handoffStages.some(item=>item.key===override.stage)
+    ? override.stage : automatic;
+  return {stage,basis,submitted};
 }
 
 export function sectionEntry(entry, crm, contact, journey, evidence, now, range) {
@@ -90,7 +110,8 @@ export function sectionEntry(entry, crm, contact, journey, evidence, now, range)
     !application && section === entry.section && lastAction <= entry.lastTouch);
   return {...entry,automaticStage,section,application,checks,lastAction,logged,days:daysSince(lead.intakeCreatedAt,now),
     tracks:tracksFor(lead,crm),trackCount:trackCount(entry.score),stalled:stalledDays,stalledDays,priorityKey,priorityDone,
-    next:contact.next || crm.checkpoint(lead,contact.task),journey,evidence};
+    next:contact.next || crm.checkpoint(lead,contact.task),
+    handoffStage:section==='dpa' ? handoffFor(lead,evidence) : null,journey,evidence};
 }
 
 export function creditMarkers(entry, templates, now) {
