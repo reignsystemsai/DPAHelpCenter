@@ -112,17 +112,21 @@ export function mountTopPriorities(root,{ escape:esc, onRangeChange, sectionInfo
   }
 
   function renderCounters(summary) {
-    const card = (value, title, width, color) => `<article class="tp-stat"><div>${esc(value)}</div><span>${title}</span>
-      <i aria-hidden="true"><b style="--width:${width}%;--color:${color}"></b></i></article>`;
+    const card = (value, title, width, color, detail = '') => `<article class="tp-stat"><div>${esc(value)}</div><span>${title}</span>
+      <i aria-hidden="true"><b style="--width:${width}%;--color:${color}"></b></i>${detail ? `<small>${esc(detail)}</small>` : ''}</article>`;
     const share = count => summary?.total ? 100 * count / summary.total : 0;
-    const values = [...sectionInfo, {key:'archive',title:'Archive',color:'var(--navy)'}].map(({key,title,color}) => {
+    const values = sectionInfo.map(({key,title,color}) => {
       const count = summary?.groups[key].length;
       return card(count ?? '—', key === 'dpa' ? 'DPA Ready' : title, share(count), color);
     });
     const sources = summary?.sources;
     const sourceValue = sources ? `${sources.google} · ${sources.instagram} · ${sources.other}` : '— · — · —';
-    values.push(card(sourceValue, 'Google · Instagram · Other / unknown', 100, 'var(--navy)'));
-    values.push(card(summary?.total ?? '—', 'Total leads', 100, 'var(--navy)'));
+    values.push(card(sourceValue, 'Google · Instagram · Other / unknown', 100, 'var(--navy)',
+      summary ? `${summary.total} total leads` : ''));
+    const states = summary?.states;
+    values.push(card(states ? `${states.ga} · ${states.fl}` : '— · —', 'Georgia · Florida leads',
+      share((states?.ga || 0) + (states?.fl || 0)), 'var(--blue)',
+      states ? `Other / unknown ${states.other}` : ''));
     const html = values.join('');
     if (counterContent !== html) { counterContent = html; counters.innerHTML = html; }
   }
