@@ -186,8 +186,7 @@ export function sectionViews(esc, crm) {
     // In the live event right now: today is the Live day and the lead has joined it today.
     const liveNow = Boolean(live && today === live.day && calendar[today] &&
       (entry.evidence?.actions?.[15]?.days || []).includes(calendar[today].iso));
-    const axis = calendar.map(({day,date,month})=>`<span class="phs-cal${day%7===0||day===30?' phs-cal-major':''}${day===today?' phs-cal-today':''}" style="left:${pos(day)}"${day===today?' title="Today"':''}>
-        <em>${day}</em><b>${date}</b>${month?`<u>${esc(month)}</u>`:''}</span>`).join('') +
+    const axis = calendar.map(({day,date,month})=>`<span class="phs-cal${day%7===0||day===30?' phs-cal-major':''}${day===today?' phs-cal-today':''}" style="left:${pos(day)}" title="Day ${day}${day===today?' · Today':''}"${month?` data-m="${esc(month)}"`:''}><b>${date}</b></span>`).join('') +
       (live ? `<span class="phs-live-label${liveNow?' phs-live-on':''}" style="left:${pos(live.day)}">PrepHub Live · ${esc(live.label)}</span>` : '');
     const ticks = calendar.map(({day})=>`<i class="phs-tick${day%7===0||day===30?' phs-tick-major':''}" style="left:${pos(day)}"></i>`).join('') +
       (live ? `<i class="phs-live-line${liveNow?' phs-live-on':''}" style="left:${pos(live.day)}"></i>` : '');

@@ -368,3 +368,8 @@
 /* PrepHub Live line: thin, soft green, no halo around the dots */
 .phs-card .phs-live-line{width:1.5px!important;background:rgba(20,160,107,.45)!important;box-shadow:none!important;top:-18px!important;bottom:-18px!important}
 .phs-card .phs-live-line.phs-live-on{box-shadow:0 0 8px 2px rgba(20,160,107,.35)!important}
+/* Calendar row: dates only, month name above the first day of each month; Live marked by its pill only */
+.phs-card .phs-live-line:not(.phs-live-on){display:none!important}
+.phs-card .phs-cal{top:34px!important}
+.phs-card .phs-cal.phs-cal-today{top:30px!important}
+.phs-card .phs-cal[data-m]::before{content:attr(data-m);position:absolute;bottom:100%;margin-bottom:4px;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#021124;white-space:nowrap}
