@@ -119,7 +119,7 @@ export async function dispatchHelixPersonalContact(client, member, request, tick
   const opening = "Hi! This is Daisy, Doug's digital assistant.";
   const purpose = target.message;
   const callRequest = target.command || request;
-  const personalMode = globalThis.Deno?.env?.get('DAISY_PERSONAL_V2_FORWARD');
+  const personalMode = globalThis.Deno?.env?.get('DAISY_PERSONAL_V2_FORWARD') || 'owner-smoke';
   const ownerSmoke = target.phone === '+13055189384' && purpose === 'Doug says thanks for your help today.';
   const voiceSection = target.voiceSection || (personalMode === 'live' || (personalMode === 'owner-smoke' && ownerSmoke) ? 'daisy-personal-v2' : undefined);
   const result = await prepare(client, member, {
