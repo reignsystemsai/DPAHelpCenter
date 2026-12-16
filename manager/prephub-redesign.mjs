@@ -1,8 +1,8 @@
 import { archiveMonths, archiveWhen, createdLabel, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=4';
-import { sectionViews } from './prephub-sections.mjs?v=13';
+import { sectionViews } from './prephub-sections.mjs?v=14';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
-import { mountTopPriorities } from './prephub-top-priorities.mjs?v=5';
-import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=2';
+import { mountTopPriorities } from './prephub-top-priorities.mjs?v=6';
+import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=3';
 
 const sections = [
   { key:'new', title:'New / Not Engaged', color:'var(--red)', note:'Awaiting first PrepHub login.' },

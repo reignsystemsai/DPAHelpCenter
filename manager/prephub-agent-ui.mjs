@@ -9,9 +9,8 @@ export function phoneActions(phone, escape) {
   if (!normalized) return '<span class="ph-no-phone">Phone unavailable</span>';
   const shown = normalized.length===11 && normalized.startsWith('1') ?
     `(${normalized.slice(1,4)}) ${normalized.slice(4,7)}-${normalized.slice(7)}` : '+'+normalized;
-  return `<div class="ph-phone"><span>${escape(shown)}</span><div class="ph-contact-buttons">
-    <a href="tel:+${normalized}" aria-label="Call ${escape(shown)}">Call</a>
-    <a href="sms:+${normalized}" aria-label="Text ${escape(shown)}">Text</a></div></div>`;
+  // The number itself is the call button: tapping it on a phone opens a call.
+  return `<a class="ph-phone-link" href="tel:+${normalized}" aria-label="Call ${escape(shown)}">${escape(shown)}</a>`;
 }
 
 const initials = name => String(name || '').trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase();
