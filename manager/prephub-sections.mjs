@@ -60,7 +60,7 @@ export function sectionViews(esc, crm) {
       ${entry.section==='dpa'
         ? `<td data-column="Handoff"><div class="phs-track-list">${handoffSteps.map(step=>stepBubble(step,handoffDone(entry,step))).join('')}</div></td>`
         : `<td data-column="Tracks"><div class="phs-track-list">${crm.tracks.map(track=>bubble(track,tracks.includes(track))).join('')}</div>${tracks.length<trackCount?`<small>${trackCount-tracks.length} unidentified</small>`:''}</td>`}
-      <td data-column="Days in system">${days===null?'Unknown':`<b>Day ${days}</b> <small>· came in ${esc(createdLabel(lead.intakeCreatedAt))}</small>`}
+      <td data-column="Days in system">${days===null?'Unknown':`<b>Day ${days}</b>`}
         ${days===null?'':bar(meter(Math.min(days,30),30),'Days in system')}</td>
       <td data-column="Status">${badge(entry)}</td><td data-column="Move"><details class="phs-move"><summary>↓ Move</summary>
         <div>${sections.filter(section=>section.key!==entry.section).map(section=>
