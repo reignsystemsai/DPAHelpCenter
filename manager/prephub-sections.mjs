@@ -7,6 +7,23 @@ const status = entry => entry.stalled ? `Stalled ${entry.stalled}d` : 'Moving';
 const badge = entry => `<span class="phs-badge${entry.stalled?' phs-stalled':''}">${status(entry)}</span>`;
 const engagement = entry => `${percent(meter(entry.checks.size,actions.length))} · ${entry.checks.size} of ${actions.length} actions`;
 
+const easternDate = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+const liveLabelFormat = new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'});
+// PrepHub Live is always the last Tuesday of the month: the special day on every lead's timeline.
+export function liveDay(created) {
+  const at = new Date(created);
+  if (!created || !Number.isFinite(+at)) return null;
+  const [y,m,d] = easternDate.format(at).split('-').map(Number);
+  const start = Date.UTC(y,m-1,d);
+  for (let month = m-1; month <= m+1; month++) {
+    const last = new Date(Date.UTC(y,month+1,0));
+    last.setUTCDate(last.getUTCDate()-(last.getUTCDay()+5)%7);
+    const day = Math.round((last - start)/86400000);
+    if (day >= 0) return day <= 30 ? {day, label:liveLabelFormat.format(last)} : null;
+  }
+  return null;
+}
+
 export function sectionViews(esc, crm) {
   const bubble = (track, on) => `<span tabindex="0" class="phs-bubble${on?'':' phs-off'}" aria-label="${esc(track.label)}${on?'':' (inactive)'}"><span aria-hidden="true">${letters[track.key]}</span><span class="phs-tooltip" aria-hidden="true">${esc(track.label)}</span></span>`;
   const field = (name,value) => `<div class="phs-field"><span>${name}</span><strong>${esc(value)}</strong></div>`;
@@ -79,7 +96,12 @@ export function sectionViews(esc, crm) {
       ['Came in',createdLabel(lead.intakeCreatedAt)],['Days in system',days===null?'Unknown':`${days} of 30 days`],
       ['Readiness',`${percent(entry.score)} · ${trackCount} ${trackCount===1?'track':'tracks'}`],['Status',status(entry)]
     ];
-    const axis = [0,2,5,10,14,21,30].map(day=>`<span style="left:${day/30*100}%">Day ${day}</span>`).join('');
+    const marks = [0,2,5,10,14,21,30];
+    const live = liveDay(lead.intakeCreatedAt);
+    const axis = marks.map(day=>`<span style="left:${day/30*100}%">${day}</span>`).join('') +
+      (live ? `<b class="phs-live-label" style="left:${live.day/30*100}%">PrepHub Live · ${esc(live.label)}</b>` : '');
+    const ticks = marks.map(day=>`<i class="phs-tick" style="left:${day/30*100}%"></i>`).join('') +
+      (live ? `<i class="phs-live-line" style="left:${live.day/30*100}%"></i>` : '');
     const lanes = tracks.map(track=>{
       const credit = track.key==='credit';
       const message = credit ? (templates.length?'':'Credit · Marketing journey unavailable') : track.label+' · journey not built yet';
@@ -92,7 +114,7 @@ export function sectionViews(esc, crm) {
         return `<span tabindex="0" class="phs-dot${point.sent?' phs-sent':''}${offset}" style="left:${point.day/30*100}%"
           aria-label="${esc(label)}"><span class="phs-tooltip" aria-hidden="true">${esc(label)}</span></span>`;
       }).join('') : '';
-      return `<div class="phs-lane">${bubble(track,true)}<div class="phs-rail">
+      return `<div class="phs-lane">${bubble(track,true)}<div class="phs-rail">${ticks}
         ${message?`<small class="phs-missing">${esc(message)}</small>`:''}${dots}
         ${today===null?'':`<span class="phs-day-tag" style="left:${today/30*100}%">Day ${days}</span>`}</div></div>`;
     }).join('');

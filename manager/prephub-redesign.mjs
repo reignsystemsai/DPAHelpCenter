@@ -1,5 +1,5 @@
 import { archiveMonths, archiveWhen, createdLabel, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=4';
-import { sectionViews } from './prephub-sections.mjs?v=5';
+import { sectionViews } from './prephub-sections.mjs?v=6';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
 import { mountTopPriorities } from './prephub-top-priorities.mjs?v=5';
 import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=2';
@@ -118,8 +118,8 @@ export function mountPrepRedesign(root, options) {
     }
   }
 
-  const show = (color, body) => {
-    dialog.innerHTML = `<div class="tc" style="--c:${color}"><button type="button" class="x" data-close aria-label="Close">✕</button>${body}</div>`;
+  const show = (color, body, extra = '') => {
+    dialog.innerHTML = `<div class="tc ${extra}" style="--c:${color}"><button type="button" class="x" data-close aria-label="Close">✕</button>${body}</div>`;
     if (!dialog.open) dialog.showModal();
   };
 
@@ -128,7 +128,7 @@ export function mountPrepRedesign(root, options) {
   function showLead(entry) {
     if (!entry) return;
     dialogLeadId = entry.lead.id;
-    show('var(--navy)',dashboardBody(entry,'ph-dialog-title'));
+    show('var(--navy)',dashboardBody(entry,'ph-dialog-title'),'tc-lead');
   }
 
   dialog.addEventListener('close',()=>{dialogLeadId=undefined;});
@@ -186,10 +186,7 @@ export function mountPrepRedesign(root, options) {
     }
     const { open, dashboard, record, owner, dpa, done, assign, move, moveDestination, lead, agentAction } = button.dataset;
     if (open) showLead(records.get(open));
-    if (dashboard) {
-      dashboardId = dashboardId===dashboard ? undefined : dashboard;
-      refreshDashboard();
-    }
+    if (dashboard) showLead(records.get(dashboard));
     if (assign) {
       dialogLeadId=undefined;
       agentUi.owner(records.get(assign));

@@ -161,3 +161,11 @@
   overflow-wrap:anywhere;
   text-align:left;
 }
+
+/* Timeline day markers and PrepHub Live (last Tuesday of the month) */
+.phs-axis span{font-weight:700;color:#021124;opacity:.55}
+.phs-tick{position:absolute;top:-6px;width:1px;height:13px;background:rgba(2,17,36,.22);transform:translateX(-50%)}
+.phs-live-line{position:absolute;top:-22px;bottom:-22px;width:2px;background:#D22630;transform:translateX(-50%);box-shadow:0 0 0 4px rgba(210,38,48,.12);border-radius:2px;z-index:1}
+.phs-axis>div{height:44px}
+.phs-axis span{top:24px}
+.phs-live-label{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;background:#D22630;color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;box-shadow:0 6px 16px rgba(210,38,48,.3);z-index:2}

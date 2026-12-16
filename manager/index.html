@@ -188,10 +188,10 @@
   <script src="/manager/engagement-ladder.js?v=20261214-live"></script>
   <link rel="stylesheet" href="/manager/premium-panels.css?v=20261216-brand">
   <link rel="stylesheet" href="/manager/credit-journey.css">
-  <link rel="stylesheet" href="/manager/prephub-redesign.css?v=20261216-brand">
+  <link rel="stylesheet" href="/manager/prephub-redesign.css?v=20261216-brand5">
   <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=20261216-brand4">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
-  <link rel="stylesheet" href="/manager/prephub-sections.css?v=20261216-brand">
+  <link rel="stylesheet" href="/manager/prephub-sections.css?v=20261216-brand5">
   <link rel="manifest" href="/manager/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/manager/prephub-icon-192.png">
   <meta name="theme-color" content="#021124">
@@ -1743,7 +1743,7 @@
         journey:prepJourney,contact:prepWorkflowData,agents:prepAssignmentAgents,ready:prepCountersReady,unavailable:prepJourneyUnavailable,
         evidence:prepSectionEvidence,complete:prepSectionEvidenceReady});
     }
-    Promise.all([import("/manager/prephub-redesign.mjs?v=10"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
+    Promise.all([import("/manager/prephub-redesign.mjs?v=11"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
       paintPrepRedesign=mountPrepRedesign(prepCrmBoard,{archiveRoot:document.getElementById("prepArchiveRoot"),
         crm:window.PrepCrm,escape:safeHtml,date:dateTime,selected:selectedPrepIds,selectionChanged:renderPrep,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
         install:installPrepHub,
