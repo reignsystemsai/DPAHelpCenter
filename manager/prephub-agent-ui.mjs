@@ -34,7 +34,7 @@ export function mountAgentDialogs(root,{escape:esc,show,dialog,saveAgent,assignA
         <span class="ph-initials">${esc(initials(agent.name))}</span>${esc(agent.name)}${agent.id===ownerId?' ✓':''}</button>`).join(''):'<p>No agents added.</p>'}
         <button type="button" data-agents>Manage agents</button>
         ${ownerId || (entry.buyer?.owner && entry.buyer.owner!=='Unassigned' && entry.buyer.owner!=='—')?'<button type="button" data-unassign>Remove owner</button>':''}</div>
-      <p class="ph-error" data-agent-status role="status"></p>`);
+      <p class="ph-error" data-agent-status role="status"></p>`,true);
     dialog.querySelector('.ph-agent-choices').addEventListener('click',async event=>{
       const button=event.target.closest('[data-agent-choice],[data-unassign]');
       if (!button || button.closest('.ph-agent-choices').getAttribute('aria-busy')==='true') return;

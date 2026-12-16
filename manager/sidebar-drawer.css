@@ -1,0 +1,50 @@
+.manager-menu-button,.manager-menu-backdrop {display:none}
+@media (max-width:760px) {
+  .app .sidebar {
+    position:fixed;
+    inset:0 auto 0 0;
+    width:min(320px,88vw);
+    min-height:0;
+    height:100dvh;
+    padding:16px 14px max(16px,env(safe-area-inset-bottom));
+    overflow:auto;
+    overscroll-behavior:contain;
+    z-index:71;
+    transform:translateX(-100%);
+    visibility:hidden;
+    transition:transform .2s ease,visibility .2s;
+  }
+  .app .sidebar.manager-sidebar-open {transform:translateX(0);visibility:visible}
+  .app .sidebar .nav {max-height:none;overflow:visible}
+  .app .sidebar .nav-group-links {grid-template-columns:minmax(0,1fr)}
+  .manager-menu-visible {overflow:hidden}
+  .manager-menu-backdrop:not([hidden]) {
+    display:block;
+    position:fixed;
+    inset:0;
+    z-index:70;
+    background:rgba(5,16,46,.48);
+  }
+  .manager-menu-button {
+    display:grid;
+    place-items:center;
+    flex:0 0 44px;
+    width:44px;
+    height:44px;
+    padding:0;
+    border:1px solid #cbd5e4;
+    border-radius:10px;
+    background:#fff;
+    color:#152348;
+    font-size:23px;
+    cursor:pointer;
+  }
+  .manager-menu-close {position:absolute;top:12px;right:12px}
+  .app .topbar {gap:8px;padding-inline:10px}
+  .app .topbar .top-title {min-width:0}
+  .app .topbar .top-title h1 {font-size:16px;white-space:normal}
+  .app .topbar .manager-panel-trigger,.app .topbar .ask-daisy {min-height:44px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .app .sidebar {transition:none}
+}

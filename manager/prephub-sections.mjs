@@ -1,5 +1,5 @@
-import { actions, createdLabel, creditMarkers, meter, percent } from './prephub-sections-model.mjs?v=3';
-import { contactNumber } from './prephub-agent-ui.mjs?v=2';
+import { actions, createdLabel, creditMarkers, handoffStages, meter, percent } from './prephub-sections-model.mjs?v=4';
+import { contactNumber } from './prephub-agent-ui.mjs?v=3';
 
 const letters = {credit:'C',income:'I',employment:'J',taxes:'T'};
 const bar = (value,label) => `<div class="phs-bar" role="progressbar" aria-label="${label}" aria-valuenow="${Math.round(value)}"><i style="width:${value}%"></i></div>`;
@@ -34,7 +34,7 @@ export function sectionViews(esc, crm) {
       <div class="phs-rings">${cards}</div>`;
   }
 
-  function row(entry, phone, owner, selected, sections, readonly) {
+  function row(entry, phone, owner, selected) {
     const {lead,days,tracks,trackCount} = entry;
     const id = esc(lead.id);
     return `<tr class="phs-lead-row" data-ph-row="${id}"><td><input type="checkbox" data-select="${id}" aria-label="Select ${esc(lead.name)}" ${selected?'checked':''}></td>
@@ -43,10 +43,7 @@ export function sectionViews(esc, crm) {
       <td data-column="Tracks"><div class="phs-track-list">${crm.tracks.map(track=>bubble(track,tracks.includes(track))).join('')}</div>${tracks.length<trackCount?`<small>${trackCount-tracks.length} unidentified</small>`:''}</td>
       <td data-column="Days in system">${days===null?'Unknown':`<b>Day ${days}</b> <small>· came in ${esc(createdLabel(lead.intakeCreatedAt))}</small>`}
         ${days===null?'':bar(meter(Math.min(days,30),30),'Days in system')}</td>
-      <td data-column="Status">${badge(entry)}</td><td data-column="Move"><details class="phs-move"><summary>↓ Move</summary>
-        <div>${sections.filter(section=>section.key!==entry.section).map(section=>
-          `<button type="button" data-move-destination="${section.key}" data-lead="${id}" ${readonly?'disabled':''}>Move to ${esc(section.title)}</button>`).join('')}
-          ${readonly?'<small>Read-only preview</small>':''}</div></details></td><td data-column="Owner">${owner}</td></tr>
+      <td data-column="Status">${badge(entry)}</td><td data-column="Move"><button type="button" class="phs-move-button" data-move="${id}" aria-label="Move ${esc(lead.name)}">↓ Move</button></td><td data-column="Owner">${owner}</td></tr>
       <tr class="phs-dashboard-row" data-dashboard-for="${id}" hidden><td colspan="9"></td></tr>`;
   }
 
@@ -77,7 +74,17 @@ export function sectionViews(esc, crm) {
         ${message?`<small class="phs-missing">${esc(message)}</small>`:''}${dots}
         ${today===null?'':`<span class="phs-day-tag" style="left:${today/30*100}%">Day ${days}</span>`}</div></div>`;
     }).join('');
-    const logs = [...(lead.crmMoveHistory || []),...(config.assignmentHistory?.(lead.dbId)||[])];
+    const logs = [...(lead.crmMoveHistory || []),...(config.assignmentHistory?.(lead.dbId)||[])]
+      .sort((a,b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
+    const handoff = entry.section === 'dpa' ? `<div class="phs-field phs-handoff-events"><span>Handoff milestones</span>
+      <ol>${handoffStages.map(({title},index) => {
+        const at = entry.handoffProgress.events[index];
+        const record = config.canRecord && !at;
+        const actions = ['', 'manager_live_call_held', '', 'manager_lender_approval_recorded'];
+        const button = index === 2 ? 'data-agent-action="18"' : `data-handoff-event="${actions[index]}"`;
+        return `<li><strong>${title}</strong><span>${at ? esc(createdLabel(at)) : 'Pending'}</span>
+          ${record && index ? `<button type="button" ${button} data-lead="${esc(lead.id)}" aria-label="Record ${title}">Record</button>` : ''}</li>`;
+      }).join('')}</ol></div>` : '';
     const contacts = phone
       ? `<a class="phs-call" href="tel:+${phone}">Call</a><a class="phs-text" href="sms:+${phone}">Text</a>`
       : '<span class="phs-no-phone">Phone unavailable</span>';
@@ -90,14 +97,16 @@ export function sectionViews(esc, crm) {
           return `<li class="${has?'phs-completed':''}"><span aria-hidden="true">${has?'✓':''}</span><span class="phs-sr">${has?'Recorded:':'Pending:'}</span>${action}
             ${record?`<button type="button" data-agent-action="${index+1}" data-lead="${esc(lead.id)}" aria-label="Record ${action}">Record</button>`:''}</li>`;
         }).join('')}</ol></div>
+      ${handoff}
       <div class="phs-field"><span>Next step</span><strong>${esc(entry.next || 'Review lead')}</strong></div>
       <div class="phs-contact">${contacts}<button type="button" data-record="${esc(lead.id)}">Open in PrepHub</button>
       ${entry.handoff==='Handoff done' && entry.buyer?`<button type="button" data-dpa="${esc(entry.buyer.id)}">DPA Department</button>`:''}</div>
       ${logs.length?`<details class="phs-history"><summary>Lead activity log</summary><ul>${logs.map(item=>
         `<li>${esc(item.subject || item.summary)} · ${esc(createdLabel(item.occurred_at))}</li>`).join('')}</ul></details>`:''}
       </div><div class="phs-timeline"><h4>Day 0–30 timeline</h4>
-        ${tracks.length?`<div class="phs-axis"><div>${axis}</div></div>${lanes}
-          <div class="phs-legend"><span><i></i>Message sent</span><span><i></i>Coming up</span></div>`:(trackCount?'<p>Track assignments are unavailable for this lead.</p>':'<p>No preparation tracks remaining.</p>')}
+        ${tracks.length?`<div class="phs-timeline-scroll" tabindex="0" aria-label="Journey timeline"><div class="phs-timeline-track">
+          <div class="phs-axis"><div>${axis}</div></div>${lanes}
+          <div class="phs-legend"><span><i></i>Message sent</span><span><i></i>Coming up</span></div></div></div>`:(trackCount?'<p>Track assignments are unavailable for this lead.</p>':'<p>No preparation tracks remaining.</p>')}
         ${tracks.length>0 && tracks.length<trackCount?`<p>${trackCount-tracks.length} track assignments are unavailable.</p>`:''}
         ${!config.complete?'<p role="status">Some engagement and delivery evidence is unavailable.</p>':''}</div></div></article>`;
   }
