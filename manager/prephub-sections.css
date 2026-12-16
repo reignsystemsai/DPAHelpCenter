@@ -322,3 +322,54 @@
 .phs-card .phs-st-sent i{background:#021124;border:2px solid #021124}
 .phs-card .phs-st-coming i{border:2px dashed #021124;background:#fff}
 .phs-card .phs-st-missed i{background:#021124;box-shadow:0 0 0 2px #fff,0 0 0 4px #D22630}
+
+/* Track dots: one uniform style. Small solid bubbles in red, white and blue.
+   Call navy · Text red · Email white. Sent = full color, Coming up = faded, Missed = thin red ring. */
+.phs-card .phs-ch-call{--ch:#021124;--chb:#021124}
+.phs-card .phs-ch-text{--ch:#D22630;--chb:#D22630}
+.phs-card .phs-ch-email{--ch:#FFFFFF;--chb:#021124}
+.phs-card .phs-pt,.phs-card .phs-pt.phs-sent,.phs-card .phs-pt.phs-coming,.phs-card .phs-pt.phs-missed,.phs-card .phs-pt.phs-pt-live.phs-coming{width:10px!important;height:10px!important;background:var(--ch)!important;border:1.5px solid var(--chb)!important;box-shadow:none!important;opacity:1}
+.phs-card .phs-pt.phs-coming{opacity:.35}
+.phs-card .phs-pt.phs-missed{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #D22630!important}
+.phs-card .phs-pt.phs-pt-1-up{top:calc(50% - 15px)}.phs-card .phs-pt.phs-pt-1-down{top:calc(50% + 15px)}
+.phs-card .phs-pt.phs-pt-2-up{top:calc(50% - 30px)}.phs-card .phs-pt.phs-pt-2-down{top:calc(50% + 30px)}
+.phs-card .phs-key svg,.phs-card .phs-lg svg{display:none!important}
+.phs-card .phs-key i{width:10px!important;height:10px!important;border:1.5px solid var(--chb)!important;background:var(--ch)!important}
+.phs-card .phs-st i{width:10px!important;height:10px!important;border:1.5px solid #021124!important;background:#021124!important;box-shadow:none!important}
+.phs-card .phs-st-coming i{opacity:.35}
+.phs-card .phs-st-missed i{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #D22630!important}
+
+/* Simplified track dots: no sent / coming-up styling; missed is an X. Green = engagement and PrepHub Live. */
+.phs-card .phs-pt.phs-coming{opacity:1!important}
+.phs-card .phs-pt.phs-missed{background:transparent!important;border:0!important;box-shadow:none!important;width:12px!important;height:12px!important}
+.phs-card .phs-pt.phs-missed::before,.phs-card .phs-pt.phs-missed::after{content:"";position:absolute;left:50%;top:50%;width:13px;height:2.5px;border-radius:2px;background:var(--chb);transform:translate(-50%,-50%) rotate(45deg)}
+.phs-card .phs-pt.phs-missed::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.phs-card .phs-st-x{display:inline-flex;align-items:center;gap:5px}
+.phs-card .phs-st-x i{font-style:normal;font-weight:900;font-size:15px;line-height:1;color:#021124}
+.phs-card .phs-st,.phs-card .phs-lg{display:none!important}
+/* Engagement = green */
+.phs-card .phs-spark{background:#14A06B!important;box-shadow:0 0 10px 4px rgba(20,160,107,.45)!important;animation:phs-spark-g 2.4s ease-in-out infinite!important}
+@keyframes phs-spark-g{0%,100%{box-shadow:0 0 8px 3px rgba(20,160,107,.35)}50%{box-shadow:0 0 16px 7px rgba(20,160,107,.55)}}
+.phs-card .phs-lg-spark i{background:#14A06B!important;box-shadow:0 0 8px 3px rgba(20,160,107,.4)!important}
+.phs-eng-meter i{background:linear-gradient(90deg,#0E8A5B,#14A06B)!important}
+.phs-eng-stage-active h5 em{background:#14A06B!important}
+/* PrepHub Live = green; vibrates while the lead is in the live event */
+.phs-card .phs-live-label{background:#14A06B!important;box-shadow:0 6px 16px rgba(20,160,107,.3)!important}
+.phs-card .phs-live-line{background:#14A06B!important;box-shadow:0 0 0 4px rgba(20,160,107,.12)!important}
+.phs-card .phs-legend-live i{background:#14A06B!important;border-color:#14A06B!important}
+.phs-card .phs-live-on{animation:phs-vibrate .35s linear infinite}
+.phs-card .phs-live-line.phs-live-on{box-shadow:0 0 0 4px rgba(20,160,107,.25),0 0 14px 6px rgba(20,160,107,.45)!important}
+@keyframes phs-vibrate{0%,100%{translate:0 0}25%{translate:-1.5px 0}75%{translate:1.5px 0}}
+@media (prefers-reduced-motion:reduce){.phs-card .phs-live-on,.phs-card .phs-spark{animation:none!important}}
+.phs-card .phs-legend .phs-st-x i{width:auto!important;height:auto!important;border:0!important;background:none!important;border-radius:0!important;box-shadow:none!important;display:inline!important;margin:0!important}
+/* PrepHub Live key: a live green bubble, next to Lead engaged */
+.phs-card .phs-legend .phs-legend-live i{display:inline-block;width:9px!important;height:9px!important;border-radius:50%!important;background:#14A06B!important;border:0!important;margin-right:6px;vertical-align:middle;animation:phs-spark-g 2.4s ease-in-out infinite}
+.phs-card .phs-legend .phs-lg-spark i{animation:phs-spark-g 2.4s ease-in-out infinite}
+/* PrepHub Live line: thin, soft green, no halo around the dots */
+.phs-card .phs-live-line{width:1.5px!important;background:rgba(20,160,107,.45)!important;box-shadow:none!important;top:-18px!important;bottom:-18px!important}
+.phs-card .phs-live-line.phs-live-on{box-shadow:0 0 8px 2px rgba(20,160,107,.35)!important}
+/* Calendar row: dates only, month name above the first day of each month; Live marked by its pill only */
+.phs-card .phs-live-line:not(.phs-live-on){display:none!important}
+.phs-card .phs-cal{top:34px!important}
+.phs-card .phs-cal.phs-cal-today{top:30px!important}
+.phs-card .phs-cal[data-m]::before{content:attr(data-m);position:absolute;bottom:100%;margin-bottom:4px;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#021124;white-space:nowrap}

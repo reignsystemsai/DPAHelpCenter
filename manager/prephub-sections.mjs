@@ -44,10 +44,10 @@ const touchIcon = {
   text:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
   email:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>'
 };
-const legend = `<span class="phs-key phs-ch-call"><i></i>${touchIcon.call}Call</span><span class="phs-key phs-ch-text"><i></i>${touchIcon.text}Text</span>
-  <span class="phs-key phs-ch-email"><i></i>${touchIcon.email}Email</span><span class="phs-key-sep"></span>
-  <span class="phs-st phs-st-sent"><i></i>Sent</span><span class="phs-st phs-st-coming"><i></i>Coming up</span><span class="phs-st phs-st-missed"><i></i>Missed — tap for why</span>
-  <span class="phs-lg-spark"><i></i>Lead engaged</span><span class="phs-lg-today"><i></i>Today</span><span class="phs-legend-live"><i></i>PrepHub Live</span>`;
+const legend = `<span class="phs-key phs-ch-call"><i></i>Call</span><span class="phs-key phs-ch-text"><i></i>Text</span>
+  <span class="phs-key phs-ch-email"><i></i>Email</span><span class="phs-key-sep"></span>
+  <span class="phs-st-x"><i>×</i>Missed — tap for why</span><span class="phs-lg-today"><i></i>Today</span>
+  <span class="phs-lg-spark"><i></i>Lead engaged</span><span class="phs-legend-live"><i></i>PrepHub Live</span>`;
 // The standard first-30-days track: every lead hops on it the day they come in.
 export const trackPlan = [
   [0,'call','Daisy call (within 5 min)'],[0,'text','Welcome text'],[1,'email','Welcome email + PrepHub login'],
@@ -183,11 +183,13 @@ export function sectionViews(esc, crm) {
     const pos = day => `${day/30*100}%`;
     const calendar = calendarDays(lead.intakeCreatedAt);
     const live = liveDay(lead.intakeCreatedAt);
-    const axis = calendar.map(({day,date,month})=>`<span class="phs-cal${day%7===0||day===30?' phs-cal-major':''}${day===today?' phs-cal-today':''}" style="left:${pos(day)}"${day===today?' title="Today"':''}>
-        <em>${day}</em><b>${date}</b>${month?`<u>${esc(month)}</u>`:''}</span>`).join('') +
-      (live ? `<span class="phs-live-label" style="left:${pos(live.day)}">PrepHub Live · ${esc(live.label)}</span>` : '');
+    // In the live event right now: today is the Live day and the lead has joined it today.
+    const liveNow = Boolean(live && today === live.day && calendar[today] &&
+      (entry.evidence?.actions?.[15]?.days || []).includes(calendar[today].iso));
+    const axis = calendar.map(({day,date,month})=>`<span class="phs-cal${day%7===0||day===30?' phs-cal-major':''}${day===today?' phs-cal-today':''}" style="left:${pos(day)}" title="Day ${day}${day===today?' · Today':''}"${month?` data-m="${esc(month)}"`:''}><b>${date}</b></span>`).join('') +
+      (live ? `<span class="phs-live-label${liveNow?' phs-live-on':''}" style="left:${pos(live.day)}">PrepHub Live · ${esc(live.label)}</span>` : '');
     const ticks = calendar.map(({day})=>`<i class="phs-tick${day%7===0||day===30?' phs-tick-major':''}" style="left:${pos(day)}"></i>`).join('') +
-      (live ? `<i class="phs-live-line" style="left:${pos(live.day)}"></i>` : '');
+      (live ? `<i class="phs-live-line${liveNow?' phs-live-on':''}" style="left:${pos(live.day)}"></i>` : '');
     const plan = trackTouches(calendar, live, today, config.communications || []);
     const stack = {};
     const points = plan.map(point => {
