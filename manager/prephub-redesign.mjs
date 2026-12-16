@@ -137,7 +137,7 @@ export function mountPrepRedesign(root, options) {
     find('[data-count]').textContent = priority.length;
     listNode.innerHTML = priority.map((entry,index) => {
       const section = sections.find(item=>item.key === entry.section);
-      const why = [entry.stalledDays ? status(entry) : 'No touch yet', entry.track?.label, shortDay(entry.dayLabel),
+      const why = [entry.stalledDays ? status(entry) : 'No touch yet', entry.track?.label, shortDay(entry.dayLabel)?.toUpperCase(),
         entry.section === 'new' ? 'Not engaged' : 'Engaged'].filter(Boolean).join(' · ');
       const next = [nextText(entry),entry.nextMessage && entry.nextNote].filter(Boolean).join(' · ');
       return `<div class="pr"><b class="rk">${index+1}</b><i style="background:${section.color}"></i>

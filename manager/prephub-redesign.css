@@ -7,7 +7,7 @@
 #prepCrmBoard .stats {display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0 26px}
 #prepCrmBoard .stats .st {background:#fff;border-radius:18px;padding:20px;text-align:center;box-shadow:0 4px 16px rgba(8,31,92,.05)}
 #prepCrmBoard .stats .st b {display:block;font-size:34px;font-weight:900;color:var(--ink)}
-#prepCrmBoard .stats .st span {font-size:10.5px;font-weight:800;letter-spacing:1.6px;color:var(--mute)}
+#prepCrmBoard .stats .st span {font-size:10.5px;font-weight:800;letter-spacing:1.6px;color:var(--mute);text-transform:uppercase}
 #prepCrmBoard .stats .st i {display:block;height:5px;border-radius:5px;background:#EEF1F7;margin-top:10px;overflow:hidden}
 #prepCrmBoard .stats .st i:after {content:"";display:block;height:100%;width:var(--w);background:var(--c);animation:ph-grow 1.2s ease-out}
 @keyframes ph-grow{from{width:0}}
@@ -105,6 +105,7 @@
 #prepCrmBoard .ph-dialog::backdrop { background:rgba(14,27,77,.18); backdrop-filter:blur(3px); }
 #prepCrmBoard .tc {position:relative;width:420px;background:rgba(255,255,255,.92);backdrop-filter:blur(18px);border-radius:22px;padding:24px;box-shadow:0 30px 60px -20px rgba(14,27,77,.4);border-top:3px solid var(--c,var(--navy))}
 #prepCrmBoard .tc small {font-size:11px;color:var(--mute);font-weight:600}
+#prepCrmBoard .tg div:first-child b { text-transform:uppercase; }
 #prepCrmBoard .tc h3 {font-size:24px;font-weight:800;color:var(--navy);margin:4px 0 14px}
 #prepCrmBoard .tg {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 #prepCrmBoard .tg div {background:#F7F9FC;border-radius:12px;padding:10px 12px}
@@ -126,9 +127,10 @@
 #prepCrmBoard .pr { grid-template-columns:26px 10px minmax(66px,190px) minmax(115px,1fr) minmax(90px,1fr) auto; }
 #prepCrmBoard .nm2, #prepCrmBoard .why, #prepCrmBoard .nx2 { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #prepCrmBoard .op, #prepCrmBoard .as { background:none; border:0; padding:0; color:inherit; text-align:left; cursor:pointer; }
+#prepCrmBoard .nm .op { font:inherit; }
 #prepCrmBoard .op:hover { text-decoration:underline; }
 #prepCrmBoard .act button { background:#fff; border:1px solid var(--line); padding:6px 12px; }
-#prepCrmBoard .act select { max-width:105px; }
+#prepCrmBoard .act select { max-width:172px; }
 #prepCrmBoard .act .dn { background:var(--navy); color:white; }
 #prepCrmBoard .nm { gap:clamp(3px,.5vw,9px); }
 #prepCrmBoard .nm s { cursor:grab; }
@@ -144,6 +146,7 @@
 #prepCrmBoard .tb2 a { flex:1; display:block; border:1px solid var(--line); background:#fff; border-radius:12px; padding:11px; font:700 13px Inter; color:var(--navy); text-align:center; text-decoration:none; }
 #prepCrmBoard .tb2 a:first-child { background:var(--navy); color:white; }
 #prepCrmBoard .tc { max-width:calc(100vw - 24px); max-height:85vh; overflow:auto; }
+#prepCrmBoard .tg div:first-child b { text-transform:uppercase; }
 #prepCrmBoard .tc h3 { margin:4px 0 14px; }
 #prepCrmBoard .tc p { margin:8px 0; }
 #prepCrmBoard .row2 { border:0; width:100%; text-align:left; cursor:pointer; }
@@ -151,7 +154,7 @@
 #prepCrmBoard .ho > div { min-width:0; }
 #prepCrmBoard .ho .chip2 { color:var(--ink); cursor:pointer; }
 #prepCrmBoard .ho .chip2:hover { text-decoration:underline; }
-#prepCrmBoard .lane-scroll { overflow-x:auto; padding:0 1px 8px; }
+#prepCrmBoard .lane-scroll { overflow-x:auto; padding:0 1px; }
 #prepCrmBoard .lanes { min-width:760px; }
 #prepCrmBoard .lt.pad { padding:12px; }
 @media (max-width:1050px) {
