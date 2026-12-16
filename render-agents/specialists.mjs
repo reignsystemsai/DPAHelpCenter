@@ -152,12 +152,21 @@ export async function runSpecialist(context, agentId, ticketId) {
   const isReign = agentId === reignAgentKey;
   const wantsReset = isReign && /\b(reset|clear|wipe|start fresh)\b/i.test(claim.request) && /\b(cajamoda|test (account|thread|conversation))\b/i.test(claim.request);
   let result;
-  if (isAuditor) result = await audit(apiKey, claim);
-  else if (isReign && isResearchJob(claim.request)) result = await runReignResearch(claim.request);
-  else if ((isReign || agentId === "millie") && isCodeJob(claim.request)) result = await runCodeJob(apiKey, claim, visibleAgent(agentId));
-  else if (wantsReset) {
-    result = { status: "blocked", summary: "I need Doug’s YES before removing the Cajamoda test conversation. I left the thread in place.", artifact: "" };
-  } else result = await produce(apiKey, claim);
+  try {
+    if (isAuditor) result = await audit(apiKey, claim);
+    else if (isReign && isResearchJob(claim.request)) result = await runReignResearch(claim.request);
+    else if ((isReign || agentId === "millie") && isCodeJob(claim.request)) result = await runCodeJob(apiKey, claim, visibleAgent(agentId));
+    else if (wantsReset) {
+      result = { status: "blocked", summary: "I need Doug’s YES before removing the Cajamoda test conversation. I left the thread in place.", artifact: "" };
+    } else result = await produce(apiKey, claim);
+  } catch (error) {
+    if (isAuditor) throw error;
+    result = { status: "blocked", summary: String(error.message ?? error).slice(0, 375), artifact: "" };
+  }
+  const identity = { agent_id: visibleAgent(agentId), ticket_id: claim.ticket_id, render_run_id: renderRunId };
+  if (result.status === "blocked") {
+    console.error(JSON.stringify({ ...identity, status: "blocked", reason: result.summary }));
+  }
   const receipt = await specialist({
     action: isAuditor ? "audit_finish" : "finish",
     ticket_id: claim.ticket_id,
@@ -170,5 +179,27 @@ export async function runSpecialist(context, agentId, ticketId) {
   if (receipt.status !== expectedStatus || receipt.ticket_id !== claim.ticket_id) {
     throw new Error("Specialist completion could not be verified.");
   }
-  return { status: receipt.status, ticket_id: receipt.ticket_id };
+  if (result.status === "blocked") {
+    try {
+      const response = await fetch("https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/helix-blocked-sms", {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + process.env.WORKER_LAUNCHER_GATEWAY_JWT,
+          "x-worker-launcher-key": process.env.WORKER_LAUNCHER_RENDER_KEY,
+        },
+        body: JSON.stringify({ ...identity, reason: result.summary }),
+      });
+      const delivery = await response.json();
+      console.log(JSON.stringify({ ...identity, event: "blocked_sms", status: delivery.status ?? "failed",
+        ...(response.ok ? {} : { code: response.status }) }));
+    } catch (error) {
+      console.error(JSON.stringify({ ...identity, event: "blocked_sms", status: "unconfirmed", reason: error.name }));
+    }
+  }
+  if (result.repository) {
+    console.log(JSON.stringify({ ...identity, status: "completed", repository: result.repository, pull_request: result.pull_request }));
+    return { status: receipt.status, ticket_id: receipt.ticket_id, repository: result.repository, pull_request: result.pull_request };
+  }
+  return { status: receipt.status, ticket_id: receipt.ticket_id, ...(result.status === "blocked" ? { reason: result.summary } : {}) };
 }

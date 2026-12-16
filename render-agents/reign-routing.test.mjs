@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { prepareRoute, queueAgent, visibleAgent } from "./reign-routing.mjs";
+import { namedCodingAgent, prepareRoute, privateRepoOrder, queueAgent, visibleAgent } from "./reign-routing.mjs";
 import { runReignResearch } from "./reign-research.mjs";
 
 test("Reign keeps the existing queue identity and coding defaults to Millie", () => {
@@ -36,4 +36,18 @@ test("Reign records an owner-review pause without executing the action", async (
   assert.equal(result.status, "blocked");
   assert.match(result.summary, /asks for a sign-in/);
   assert.equal(result.artifact, "");
+});
+
+test("Helix honors explicitly named coding agents", () => {
+  const work = { agent_id: "millie", task: "REPO: reignsystemsai/DPAHelpCenter Update Helix", kind: "code" };
+  const order = "Helix, Cody CODE job, REPO: reignsystemsai/DPAHelpCenter. Update Helix.";
+  assert.equal(prepareRoute(work, namedCodingAgent(order)).agent_id, "reign");
+  assert.equal(prepareRoute(work, namedCodingAgent("Millie: fix the tests")).agent_id, "millie");
+  assert.equal(namedCodingAgent("Fix the tests for Millie's module"), null);
+  assert.equal(namedCodingAgent("Cody: fix A;\nMillie: fix B"), null);
+  assert.equal(privateRepoOrder("Helix, Cody CODE job: Create the private repo reignsystemsai/privy with a README."), "privy");
+  assert.equal(privateRepoOrder("Helix, Millie CODE job: Create the private repo reignsystemsai/privy with a README."), null);
+  assert.equal(privateRepoOrder("Reign, create the private repo other-org/privy with a README"), null);
+  assert.equal(privateRepoOrder("Reign, create the public repo reignsystemsai/privy with a README"), null);
+  assert.equal(prepareRoute({ ...work, task: "CODE: PROVISION PRIVATE REPO: privy" }, "reign"), null);
 });

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Render } from "@renderinc/sdk";
 import { browserJobs } from "./browser-jobs.mjs";
 import { createRenderWatch } from "./render-watch.mjs";
-import { isResearchJob, prepareRoute, queueAgent, reignAgentKey, visibleAgent } from "./reign-routing.mjs";
+import { isResearchJob, namedCodingAgent, prepareRoute, privateRepoOrder, queueAgent, reignAgentKey, visibleAgent } from "./reign-routing.mjs";
 
 const taskNames = new Map([
   ["atlas", "atlas"],
@@ -175,6 +175,18 @@ async function routePending() {
       await queue({ action: "browse_enqueue", ticket_id: ticket.ticket_id });
       continue;
     }
+    const requestedAgent = namedCodingAgent(ticket.request);
+    const newRepository = privateRepoOrder(ticket.request);
+    if (newRepository && ids.includes("reign")) {
+      const result = await queue({
+        action: "route_split",
+        ticket_id: ticket.ticket_id,
+        parts: [{ agent_id: reignAgentKey, task: "CODE: PROVISION PRIVATE REPO: " + newRepository,
+          reason: "Doug explicitly asked Reign to create this private repository with a README." }],
+      });
+      console.log(JSON.stringify({ split: ticket.ticket_id, status: result.status, jobs: ["reign"] }));
+      continue;
+    }
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(30000),
       headers: { "Content-Type": "application/json", authorization: "Bearer " + apiKey },
@@ -189,7 +201,7 @@ async function routePending() {
           "For daisy call jobs, write ONE complete command and nothing else: 'Call <name> at <+1 number> now. Say: <Doug's message>. Ask: <Doug's question, if any>.' Include only the number to dial; never include Doug's own numbers (689-282-8783, 305-518-9384 unless that is the number to dial). If Doug did not give a number, write 'Call <name> now.' and do not invent one (Helix fills in saved contacts). One call is ONE job: Daisy texts Doug her call notes automatically when the call ends, so never make a separate job for texting, summarizing or reporting the call back to Doug. If Doug names a number to text the summary to (his or anyone's, e.g. a TikTok viewer), keep it in the same call job by ending the command with exactly: 'Text the summary to <+1 number>.' Never use that number as the number to dial.",
           "Use browser for a website workflow that opens or operates a page on Doug’s behalf. Send public read-only research to Reign. Keep an interactive browser workflow together. Website development and security testing are separate from website operation.",
           "Routing rules: calling, texting, emailing or contacting a person goes to daisy. ManyChat work, Instagram DM engagement and conversation grading go to millie. Dot owns live lead replies. Public website research and source gathering goes to reign with kind research. Treat Cody as an old name for Reign.",
-          "For any job requiring changes to code, use kind code and assign Millie. Use kind quick_code only for a tightly scoped fix in one part of one app with no migration, integration, deployment or multi-file feature. Quick fixes can go to Reign, except when Doug explicitly asks for Millie. A feature, integration, broad refactor, uncertain scope or any multi-system build always goes to Millie even if Reign is named.",
+          "Honor an explicitly named coding agent for its job, including Reign (also called Cody) and Millie. For unnamed coding jobs default to Millie. Use quick_code for a small change in one part of an app.",
           "For either coding kind start the task with 'REPO: reignsystemsai/<repo> ' and the full change, using helux-ai-workforce for Daisy's calls and the browser, DPAHelpCenter for Helix and Supabase, and lifestylesix for Lifestyle 6. Use kind other for written-only role-plays, reports and reviews. Design-only mockups go to aria. Use forge only when Doug asks for a new agent.",
         ].join(" "),
         input: JSON.stringify({ request: ticket.request, agents }),
@@ -207,7 +219,7 @@ async function routePending() {
     const output = await response.json();
     const text = output.output?.flatMap((part) => part.content ?? []).find((part) => part.type === "output_text")?.text;
     const jobs = (JSON.parse(text ?? "{}").jobs ?? []).filter(job => ids.includes(job.agent_id))
-      .slice(0, 5).map(prepareRoute).filter(job => ids.includes(job.agent_id));
+      .slice(0, 5).map(job => prepareRoute(job, requestedAgent)).filter(job => job && ids.includes(job.agent_id));
     if (!jobs.length) continue;
     if (jobs.some(job => job.agent_id === "browser")) {
       await queue({ action: "browse_enqueue", ticket_id: ticket.ticket_id });
