@@ -190,6 +190,11 @@
   <link rel="stylesheet" href="/manager/credit-journey.css">
   <link rel="stylesheet" href="/manager/prephub-redesign.css?v=3">
   <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=1">
+  <link rel="stylesheet" href="/manager/prephub-phase-one.css">
+  <link rel="manifest" href="/manager/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/manager/prephub-icon-192.png">
+  <meta name="theme-color" content="#0E1B4D">
+  <script type="module" src="/manager/prephub-install.mjs"></script>
 </head>
 <body class="auth-pending">
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
@@ -1044,11 +1049,12 @@
     }
     async function loadManagerData(){
       const sync=document.getElementById("managerSync");sync.hidden=true;
-      const [journeyResult,journeyTemplatesResult,prepCrmResult,nurtureResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
+      const [journeyResult,journeyTemplatesResult,prepCrmResult,nurtureResult,agentResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult]=await Promise.all([
         supabaseClient.rpc("manager_prephub_journey_progress"),
         supabaseClient.from("prephub_credit_journey_templates").select("id,day_label,row_code,channel,label,subject,revision"),
         supabaseClient.rpc("manager_prephub_crm_facts"),
         supabaseClient.rpc("manager_prephub_nurture_milestones"),
+        supabaseClient.from("prephub_assignment_agents").select("id,name,phone,email,active").order("name"),
         readAllPrepRows(()=>supabaseClient.from("prephub_leads").select("*").order("created_at",{ascending:false}).order("id")),
         readAllPrepRows(()=>supabaseClient.from("lead_operations").select("*").order("lead_id")),
         supabaseClient.from("manager_members").select("*"),
@@ -1076,6 +1082,7 @@
       prepJourneyTemplates=journeyTemplatesResult.data||[];
       prepJourneyUnavailable=Boolean(journeyResult.error||journeyTemplatesResult.error);
       prepCountersReady=true;
+      prepAssignmentAgents=agentResult.data||[];
       const crmFacts=new Map((prepCrmResult.data||[]).map(fact=>[fact.id,fact]));
       const milestones=new Map((nurtureResult.data||[]).map(fact=>[fact.id,fact]));
       prepCustomers=liveLeads.map((lead,index)=>{
@@ -1087,7 +1094,7 @@
         const group=isDpa?"DPA Transfers":isEngaged?"Engaged Leads":engagementResult.error?"Engagement Unavailable":"New Leads";
         const nurture=milestones.get(lead.id);
         return {...customer,engagement,group,nurture,leadSource:nurture?.source||(customer.leadSource==="Shared / Direct"?"Unattributed":customer.leadSource),dpaEnteredAt:lead.dpa_entered_at,crmFacts:crmFacts.get(lead.id),
-          crmMove:fields?.crm_move,crmTrack:fields?.crm_track,crmPriorityDone:fields?.crm_priority_done,assessment:lead.assessment||{},intakeFocus:(lead.focus_areas||[]).map(area=>String(area).toLowerCase()),
+          prephubAgentId:operationsByLead.get(lead.id)?.prephub_agent_id,crmMove:fields?.crm_move,crmTrack:fields?.crm_track,crmPriorityDone:fields?.crm_priority_done,assessment:lead.assessment||{},intakeFocus:(lead.focus_areas||[]).map(area=>String(area).toLowerCase()),
           purging:Boolean(operationsByLead.get(lead.id)?.purging_at)};
       });
       departmentLeads=liveLeads.map((lead,index)=>({...mapLiveLead(lead,index,operationsByLead,membersById,notesByLead,communicationsByLead,callsByLead),dpaReady:readyForDpa(lead)}));
@@ -1503,7 +1510,7 @@
 
     function prepWorkflowData(customer,now=Date.now()){
       const stamp=value=>Number.isFinite(Date.parse(value||""))?Date.parse(value):0;
-      const communications=liveCommunications.filter(item=>item.lead_id===customer.dbId).sort((a,b)=>stamp(b.occurred_at||b.created_at)-stamp(a.occurred_at||a.created_at));
+      const communications=liveCommunications.filter(item=>item.lead_id===customer.dbId&&!["prephub_agent_owner","prephub_agent_assignment"].includes(item.template_key)).sort((a,b)=>stamp(b.occurred_at||b.created_at)-stamp(a.occurred_at||a.created_at));
       const calls=heluxCases.filter(item=>item.lead_id===customer.dbId&&!item.metadata?.deleted_at&&!item.metadata?.archived_at).sort((a,b)=>stamp(b.updated_at)-stamp(a.updated_at));
       const call=calls.find(item=>item.direction==="outbound"),email=communications.find(item=>item.channel==="email"),text=communications.find(item=>["sms","text"].includes(item.channel)),reply=communications.find(item=>item.direction==="inbound");
       const normalized=value=>String(value||"").toLowerCase().replace(/[\s_-]/g,"");
@@ -1592,15 +1599,35 @@
     const prepGroupCollapsed=new Set();
     function showPrepWorkflow(){const group=prepCustomers.find(c=>!c.archived)?.group||"New Leads";prepWorkflowGroups.add(group);prepGroupCollapsed.delete(group);renderPrep();}
 
-    let paintPrepRedesign, prepCountersReady=false;
+    let paintPrepRedesign, prepCountersReady=false, prepAssignmentAgents=[];
     function renderPrepCrm(){
       if(!paintPrepRedesign)return;
       paintPrepRedesign({customers:prepCustomers,buyers:departmentLeads,templates:prepJourneyTemplates,
-        journey:prepJourney,contact:prepWorkflowData,ready:prepCountersReady,unavailable:prepJourneyUnavailable});
+        journey:prepJourney,contact:prepWorkflowData,agents:prepAssignmentAgents,ready:prepCountersReady,unavailable:prepJourneyUnavailable});
     }
-    import("/manager/prephub-redesign.mjs?v=3").then(({mountPrepRedesign})=>{
+    Promise.all([import("/manager/prephub-redesign.mjs?v=4"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
       paintPrepRedesign=mountPrepRedesign(prepCrmBoard,{
         crm:window.PrepCrm,escape:safeHtml,date:dateTime,selected:selectedPrepIds,selectionChanged:renderPrep,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
+        install:installPrepHub,
+        assignmentHistory:id=>liveCommunications.filter(row=>row.lead_id===id&&["prephub_agent_owner","prephub_agent_assignment"].includes(row.template_key)).slice(0,20),
+        saveAgent:async(id,values)=>{
+          if(!["www.dpahelpcenter.com","dpahelpcenter.com"].includes(location.hostname))throw Error("Agent changes are disabled on preview.");
+          const table=supabaseClient.from("prephub_assignment_agents");
+          const result=id?await table.update(values).eq("id",id).select("id").single():await table.insert(values).select("id").single();
+          if(result.error)throw Error(result.error.message);
+          await loadManagerData();
+          return prepAssignmentAgents;
+        },
+        assignAgent:async(entry,agent)=>{
+          if(!["www.dpahelpcenter.com","dpahelpcenter.com"].includes(location.hostname))throw Error("Assignment and texting are disabled on preview.");
+          const {data,error}=await supabaseClient.functions.invoke("prephub-assignment",{body:{
+            lead:entry.lead.dbId,agent,track:entry.track?.label||"Unassigned",request:crypto.randomUUID()}});
+          if(error)throw Error((await error.context?.json?.().catch(()=>null))?.error||"Could not verify assignment.");
+          await loadManagerData();
+          const label={sent:"Assignment saved. Text accepted by Twilio.",failed:"Assignment saved. Text failed.",
+            uncertain:"Assignment saved. Check the text status in the lead log.",queued:"Assignment saved. Text is queued."};
+          return label[data.status]||"Assignment saved.";
+        },
         fetchSources:async({from,through})=>{
           const {data,error}=await supabaseClient.rpc("manager_prephub_acquisition",{p_from:from,p_through:through});
           if(error||!data)throw error||Error("Lead attribution is unavailable.");

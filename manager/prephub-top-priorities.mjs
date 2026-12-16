@@ -41,11 +41,11 @@ const icons = {
 };
 const icon = (key,size=16) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[key]}</svg>`;
 
-export function mountTopPriorities(root,{ escape:esc, fetchSources, sectionInfo, shortDay, nextText }) {
+export function mountTopPriorities(root,{ escape:esc, fetchSources, sectionInfo, shortDay, nextText, phoneActions }) {
   root.innerHTML = `<div class="tp-field">
     <header class="tp-header">
       <div><h2 class="tp-wordmark">PREP<span>HUB</span></h2><span data-caption></span></div>
-      <div class="tp-range">
+      <div class="ph-top-tools"><button class="tp-btn tp-range-button" type="button" data-agents>Agents</button><button class="tp-btn tp-range-button" type="button" data-install-help>Install</button><div class="tp-range">
         <button class="tp-btn tp-range-button" type="button" data-range-toggle aria-expanded="false" aria-controls="prep-counter-range">
           ${icon('calendar',15)}<span data-range-label></span>${icon('chevron',12)}</button>
         <div class="tp-dropdown" id="prep-counter-range" aria-label="Counter date range" hidden>
@@ -55,7 +55,7 @@ export function mountTopPriorities(root,{ escape:esc, fetchSources, sectionInfo,
             <p data-range-error role="status"></p>
           </div>
         </div>
-      </div>
+      </div></div>
     </header>
     <div class="tp-counters" aria-label="PrepHub counters" aria-live="polite"></div>
     <section class="tp-panel" aria-labelledby="prep-top-priorities-title">
@@ -189,7 +189,7 @@ export function mountTopPriorities(root,{ escape:esc, fetchSources, sectionInfo,
       return `<div class="tp-row">
         <span class="tp-rank">${String(index+1).padStart(2,'0')}</span>
         <div class="tp-person"><button class="tp-name" type="button" data-open="${esc(entry.lead.id)}">${esc(entry.lead.name)}</button>
-          <span class="tp-meta" title="${esc(meta)}"><i style="--color:${section.color}" aria-hidden="true"></i><span>${esc(meta)}</span></span></div>
+          ${phoneActions(entry.lead.phone,esc)}<span class="tp-meta" title="${esc(meta)}"><i style="--color:${section.color}" aria-hidden="true"></i><span>${esc(meta)}</span></span></div>
         <div class="tp-detail"><b>${entry.stalledDays?`${entry.stalledDays}d`:'—'}</b><small>${entry.stalledDays?'Stalled':'No touch yet'}</small></div>
         <div class="tp-detail tp-message"><small>Next</small><span title="${esc(next)}">${esc(next)}</span></div>
         <div class="tp-actions">${button('open','Open')}${button('move','Move')}${button('done','Done')}</div>
