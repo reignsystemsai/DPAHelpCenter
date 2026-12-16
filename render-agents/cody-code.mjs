@@ -35,14 +35,11 @@ function run(cmd, args, { cwd, env = {}, timeoutMs = 600000, input } = {}) {
   });
 }
 
-function failCount(out) {
-  const m = /# fail (\d+)/.exec(out) || /(\d+) failing/.exec(out) || /Tests:.*?(\d+) failed/.exec(out);
-  return m ? Number(m[1]) : null;
-}
-
-async function testCount(dir) {
-  const result = await run("npm", ["test", "--if-present", "--silent"], { cwd: dir, timeoutMs: 600000 });
-  return { code: result.code, fails: failCount(result.out), tail: result.out.slice(-1500) };
+function formatTests(heading, result) {
+  const outcome = result.exitCode === 0 ? "PASSED" : "FAILED";
+  const output = (result.output || "(No command output.)").replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
+  const log = ["$ " + result.command, output].join("\n").split("\n").map(line => "    " + line).join("\n");
+  return "### " + heading + " — " + outcome + " (exit " + result.exitCode + ")\n\n" + log;
 }
 
 export function parseRepo(request) {
@@ -107,8 +104,6 @@ export async function runCodeJob(apiKey, claim, agentId = "reign") {
     if (checkout.code !== 0) throw new Error("Could not create the review branch.");
     await run("git", ["config", "user.name", name + " (AI coder)"], { cwd: dir });
     await run("git", ["config", "user.email", agentId + "@dpahelpcenter.ai"], { cwd: dir });
-    await run("npm", ["ci", "--silent"], { cwd: dir, timeoutMs: 600000 });
-    const before = await testCount(dir);
 
     const task = String(claim.request).replace(/^\s*CODE\b[:\s-]*(?:QUICK\s+)?/i, "").replace(/\bREPO:\s*\S+/i, "").trim();
     const readOnly = /\bdry[ -]run\b/i.test(task) && /\b(?:open no pull request|do not open (?:a )?(?:pull request|PR))\b/i.test(task);
@@ -128,41 +123,51 @@ export async function runCodeJob(apiKey, claim, agentId = "reign") {
     }
     const applied = await run("git", ["apply", "--index", "--whitespace=nowarn", "-"], { cwd: dir, input: result.patch });
     if (applied.code !== 0) throw new Error(name + " could not apply the runner's patch. " + result.runUrl);
-    const codex = { code: 0, out: "GitHub Actions run: " + result.runUrl };
+    const runLine = "GitHub Actions run: " + result.runUrl;
+    const beforeTree = await run("git", ["rev-parse", "HEAD^{tree}"], { cwd: dir });
+    const afterTree = await run("git", ["write-tree"], { cwd: dir });
+    if (beforeTree.code !== 0 || beforeTree.out.trim() !== result.before.tree ||
+        afterTree.code !== 0 || afterTree.out.trim() !== result.after.tree ||
+        result.before.command !== result.after.command) {
+      throw new Error("Test evidence does not match the review patch. " + runLine);
+    }
     const status = await run("git", ["status", "--porcelain"], { cwd: dir });
     if (!status.out.trim()) {
-      return { status: "blocked", summary: "Codex finished without changing any files, so I opened no pull request.", artifact: "Codex output (end):\n" + codex.out.slice(-6000) };
+      return { status: "blocked", summary: "Codex finished without changing any files, so I opened no pull request.", artifact: runLine };
     }
-    const after = await testCount(dir);
     const protectedChanges = await run("git", [
       "diff", "--cached", "--quiet", "--", ".github/workflows", ":(glob)**/.env", ":(glob)**/.env.*",
     ], { cwd: dir });
     if (protectedChanges.code !== 0) {
-      throw new Error(name + " could not verify that the staged patch leaves protected paths untouched. " + codex.out);
+      throw new Error(name + " could not verify that the staged patch leaves protected paths untouched. " + runLine);
     }
     const commit = await run("git", ["commit", "-qm", name + ": " + task.slice(0, 72)], { cwd: dir });
     if (commit.code !== 0) throw new Error("Git could not commit the coding changes.");
     const push = await run("git", ["-c", "http.extraheader=" + auth, "push", "-u", "origin", branch], { cwd: dir, timeoutMs: 180000 });
     if (push.code !== 0) return { status: "blocked", summary: "I made the change but couldn't push the branch to GitHub.", artifact: push.out.slice(-2000) };
     const diff = await run("git", ["show", "--stat", "--oneline", "HEAD"], { cwd: dir });
-    const testLine = "Tests before: " + (before.fails ?? "unknown") + " failing · after: " + (after.fails ?? "unknown") + " failing";
-    const regressed = before.fails !== null && after.fails !== null && after.fails > before.fails;
+    const failing = result.after.exitCode !== 0;
+    const testLine = "Tests before: " + (result.before.exitCode === 0 ? "PASSED" : "FAILED") +
+      " · after: " + (failing ? "FAILED" : "PASSED");
+    const testEvidence = formatTests("Before the change", result.before) + "\n\n" + formatTests("After the change", result.after);
     const pr = await github("/repos/" + repo + "/pulls", token, {
       method: "POST",
       body: JSON.stringify({
-        title: name + ": " + task.slice(0, 80),
+        title: (failing ? "FAILING — " : "") + name + ": " + task.slice(0, 80),
+        draft: failing,
         head: branch,
         base: "main",
         body: "Opened by " + name + " (AI coder) for Helix job " + claim.ticket_id + ".\n\n**Task**\n" + task.slice(0, 3000) +
-          "\n\n**" + testLine + (regressed ? " — NEW FAILURES, do not merge" : "") + "**\n\n**Files**\n```\n" + diff.out.slice(-3000) +
-          "\n```\n\n**Codex summary**\n" + codex.out.slice(-4000) + "\n\nNot merged. Doug approves before anything goes live.",
+          "\n\n**" + testLine + (failing ? " — FAILING draft, do not merge" : "") + "**\n\n" +
+          testEvidence + "\n\n" + runLine + "\n\n**Files**\n```\n" + diff.out.slice(-3000) +
+          "\n```\n\nDoug approves before anything goes live.",
       }),
     });
-    const summary = (regressed ? "I opened PR #" + pr.number + " but it adds test failures, so it should not be merged yet: " : "I opened PR #" + pr.number + " with the change, ready for Doug's approval: ") + pr.html_url;
+    const summary = (failing ? "Tests still failed after the repair attempt. I opened FAILING draft PR #" + pr.number + ": " : "Tests passed. I opened PR #" + pr.number + " for Doug's approval: ") + pr.html_url;
     return {
       status: "completed",
       summary: summary.slice(0, 370),
-      artifact: ("Pull request: " + pr.html_url + "\nBranch: " + branch + "\n" + testLine + "\n\nFiles changed:\n" + diff.out.slice(-3000) + "\n\nCodex summary:\n" + codex.out.slice(-6000)).slice(0, 13500),
+      artifact: ("Pull request: " + pr.html_url + "\nBranch: " + branch + "\n" + testLine + "\n\nFiles changed:\n" + diff.out.slice(-3000) + "\n\n" + runLine).slice(0, 13500),
     };
   } catch (error) {
     return { status: "blocked", summary: "My coding run failed: " + String(error.message).slice(0, 250), artifact: "" };
