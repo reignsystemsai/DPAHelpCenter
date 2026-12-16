@@ -191,7 +191,7 @@
   <link rel="stylesheet" href="/manager/prephub-redesign.css?v=3">
   <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=1">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
-  <link rel="stylesheet" href="/manager/prephub-sections.css?v=2">
+  <link rel="stylesheet" href="/manager/prephub-sections.css?v=3">
   <link rel="manifest" href="/manager/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/manager/prephub-icon-192.png">
   <meta name="theme-color" content="#0E1B4D">
@@ -261,7 +261,7 @@
             Dashboards<span class="nav-count nav-group-count" hidden></span><span class="nav-group-chevron" aria-hidden="true"></span>
           </button>
           <div class="nav-group-links" id="nav-group-dashboards">
-            <button class="nav-btn" data-view="prephub">PrepHub<span class="nav-count">2</span></button>
+            <button class="nav-btn" data-view="prephub">PrepHub<span class="nav-count"></span></button>
             <button class="nav-btn active" data-view="crm">DPA Department<span class="nav-count" id="dpaNavCount" hidden>0</span></button>
             <button class="nav-btn" data-view="credit">Credit Department</button>
             <button class="nav-btn" data-view="tax">Tax Department</button>
@@ -1168,41 +1168,19 @@
       }
     }
     let prepSectionEvidence=new Map(),prepSectionEvidenceReady=false;
-    function previewSectionEvidence(lead,communications,registrations){
-      const actions={},deliveries=[],journey=prepJourney.get(lead.id);
-      const add=(id,at)=>{
-        if(!at||!Number.isFinite(Date.parse(at)))return;
-        const prior=actions[id];
-        actions[id]={first:!prior||Date.parse(at)<Date.parse(prior.first)?at:prior.first,
-          last:!prior||Date.parse(at)>Date.parse(prior.last)?at:prior.last};
-      };
-      add(9,lead.claimed_at);
-      for(const row of communications||[]){
-        const at=row.occurred_at||row.created_at;
-        const meta=row.metadata||{};
-        if(row.channel==="email"&&row.direction==="outbound"){
-          if(row.provider==="resend"&&row.template_key?.startsWith("prephub_credit_")&&
-            ["sent","delivered","opened","clicked"].includes(row.status)){
-            deliveries.push({template:row.template_key.slice("prephub_credit_".length),at,sent:true});
-          }
-          if(row.status==="opened"||meta.resend_open_seen||meta.prephub_open_seen)add(1,meta.prephub_open_at||at);
-          if(row.status==="clicked")add(2,meta.prephub_click_at||at);
-        }
-        if(row.direction==="inbound"&&!["failed","queued","canceled"].includes(row.status)){
-          if(row.channel==="email"&&row.provider!=="prephub")add(3,at);
-          if(row.channel==="sms")add(4,at);
-          if(row.channel==="call"&&["answered","completed"].includes(row.status))add(7,at);
-        }
-        if(row.channel==="call"&&row.direction==="outbound"&&row.provider==="helux"&&
-          (row.status==="answered"||meta.client_response_recorded))add(6,at);
-        if(["bridged","answered"].includes(meta.doug_transfer_status||meta.transfer_result))add(14,at);
+    let managerDataRequest, managerDataPending;
+    function loadManagerData(){
+      if(managerDataRequest){
+        managerDataPending ??= managerDataRequest.catch(()=>{}).then(()=>{
+          managerDataPending=undefined;
+          return loadManagerData();
+        });
+        return managerDataPending;
       }
-      for(const row of registrations||[])if(row.watched_percent>0&&row.attended_at)add(8,row.attended_at);
-      if(journey?.last_template&&journey.last_sent_at)deliveries.push({template:journey.last_template,at:journey.last_sent_at,sent:true});
-      if(journey?.next_template&&journey.next_due_at)deliveries.push({template:journey.next_template,at:journey.next_due_at,sent:false});
-      return {actions,deliveries};
+      managerDataRequest=fetchManagerData().finally(()=>{managerDataRequest=undefined;});
+      return managerDataRequest;
     }
-    async function loadManagerData(){
+    async function fetchManagerData(){
       const sync=document.getElementById("managerSync");sync.hidden=true;
       const [journeyResult,journeyTemplatesResult,prepCrmResult,nurtureResult,agentResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult,sectionEvidenceResult]=await Promise.all([
         supabaseClient.rpc("manager_prephub_journey_progress"),
@@ -1220,7 +1198,7 @@
         supabaseClient.from("helux_cases").select("*").order("updated_at",{ascending:false}),
         supabaseClient.functions.invoke("manager-prephub-engagement",{body:{}}),
         supabaseClient.rpc("webinar_watch_totals"),
-        supabaseClient.rpc("manager_prephub_section_evidence")
+        supabaseClient.rpc("manager_prephub_numbers")
       ]);
       const failed=[leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult].find(result=>result.error);if(failed)throw failed.error;
       managerMembers=membersResult.data||[];liveCommunications=communicationsResult.data||[];heluxCases=heluxResult.data||[];partners.splice(0,partners.length,...managerMembers.map(member=>({id:member.user_id,name:member.display_name||member.email,initials:(member.display_name||member.email).split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase(),role:member.role,territory:"All territories",active:member.active,roundRobin:member.round_robin_enabled,avatar:"",email:member.email})));
@@ -1240,15 +1218,7 @@
       prepCountersReady=true;
       prepAssignmentAgents=agentResult.data||[];
       prepSectionEvidenceReady=!sectionEvidenceResult.error&&Array.isArray(sectionEvidenceResult.data);
-      const registrationsByLead=new Map();
-      for(const row of registrationsResult.data||[]){
-        if(!row.lead_id)continue;
-        if(!registrationsByLead.has(row.lead_id))registrationsByLead.set(row.lead_id,[]);
-        registrationsByLead.get(row.lead_id).push(row);
-      }
-      prepSectionEvidence=prepSectionEvidenceReady
-        ? new Map(sectionEvidenceResult.data.map(row=>[row.id,row]))
-        : new Map(liveLeads.map(lead=>[lead.id,previewSectionEvidence(lead,communicationsByLead.get(lead.id),registrationsByLead.get(lead.id))]));
+      prepSectionEvidence=new Map((prepSectionEvidenceReady?sectionEvidenceResult.data:[]).map(row=>[row.id,row]));
       const crmFacts=new Map((prepCrmResult.data||[]).map(fact=>[fact.id,fact]));
       const milestones=new Map((nurtureResult.data||[]).map(fact=>[fact.id,fact]));
       prepCustomers=liveLeads.map((lead,index)=>{
@@ -1269,7 +1239,7 @@
       Object.keys(heluxRecords).forEach(key=>heluxRecords[key].splice(0));heluxCases.forEach(item=>{const lead=liveLeads.find(candidate=>candidate.id===item.lead_id),key=`${item.direction}-${item.qualification==="qualified"?"q":"uq"}`;if(!lead||!heluxRecords[key])return;const group=item.do_not_call||item.sequence_status==="Do Not Call"?"Do Not Call":item.sequence_status==="Completed"?"Completed":item.callback_at||item.sequence_status==="Callback Scheduled"?"Callbacks":item.sequence_status==="Human Action"?"Agent Needed":"New Leads";heluxRecords[key].push({id:item.id,group,archived:Boolean(item.metadata?.archived_at||item.metadata?.deleted_at),lead:`${lead.first_name} ${lead.last_name}`.trim(),"Lead":`${lead.first_name} ${lead.last_name}`.trim(),"Case ID":item.metadata?.case_id||item.metadata?.call_id||item.id,"Callback At":dateTime(item.callback_at),"Max Attempts":item.max_attempts,"Next Action":item.metadata?.next_action||item.sequence_status,"Last Call":dateTime(item.last_call_at),"Owner":membersById.get(operationsByLead.get(lead.id)?.owner_user_id)?.display_name||"—","Priority":item.priority,"Lead ID":lead.lead_id,"Call Summary":item.call_summary||"—","Has_Realtor":item.metadata?.has_realtor||"—","Applied_With_Lender":item.metadata?.applied_with_lender||"—","App_Started_Confirm":operationsByLead.get(lead.id)?.app_started?"Done":"Working on it","Time_frame":item.metadata?.time_frame||"—","Attempts Used":item.attempts_used,"Business Outcome":item.business_outcome||"—","Sequence Status":item.sequence_status,"Next Call":dateTime(item.next_call_at),"Phone":lead.phone,"Last Call Result":item.last_call_result||"—","Consent":item.consent,"AI Agent":item.ai_agent,"Do Not Call":item.do_not_call?"Yes":"No","Time Zone":item.metadata?.time_zone||"America/New_York"})});
       trashedItems=[...(operationsResult.data||[]).filter(item=>item.deleted_at).map(item=>{const lead=liveLeads.find(candidate=>candidate.id===item.lead_id);return {kind:"lead",id:item.lead_id,name:lead?`${lead.first_name||""} ${lead.last_name||""}`.trim():"Deleted buyer",board:"PrepHub / Departments",deletedAt:item.deleted_at}}),...heluxCases.filter(item=>item.metadata?.deleted_at).map(item=>{const lead=liveLeads.find(candidate=>candidate.id===item.lead_id),key=`${item.direction}-${item.qualification==="qualified"?"q":"uq"}`;return {kind:"helux",id:item.id,name:lead?`${lead.first_name||""} ${lead.last_name||""}`.trim():"Deleted call record",board:heluxBoardConfigs[key]?.title||"Helux Workforce",deletedAt:item.metadata.deleted_at}})].sort((a,b)=>new Date(b.deletedAt)-new Date(a.deletedAt));renderTrash();
       if(webinarsResult.data?.length){const registrationStats=new Map();(registrationsResult.data||[]).forEach(item=>{const stats=registrationStats.get(item.webinar_id)||{registrations:0,attendance:0};stats.registrations+=1;if(item.attended_at)stats.attendance+=1;registrationStats.set(item.webinar_id,stats)});webinars=webinarsResult.data.map(row=>Object.assign(mapDatabaseWebinar(row),registrationStats.get(row.id)||{registrations:0,attendance:0}));applyWebinarWatchTotals(watchTotalsResult);activeWebinarId=webinars.some(item=>item.id===activeWebinarId)?activeWebinarId:webinars[0].id}
-      document.getElementById("dpaNavCount").textContent=buyers.filter(item=>!item.archived).length;const prepCount=document.querySelector('[data-view="prephub"] .nav-count');if(prepCount)prepCount.textContent=prepCustomers.filter(item=>!item.archived).length;
+      document.getElementById("dpaNavCount").textContent=buyers.filter(item=>!item.archived).length;
       refreshBuyerViews();renderHelux();syncWebinarForm();renderWebinarLibrary();
       if(document.getElementById("view-prephub").classList.contains("active"))void prepAcquisition.refresh();
     }
@@ -1772,7 +1742,7 @@
         journey:prepJourney,contact:prepWorkflowData,agents:prepAssignmentAgents,ready:prepCountersReady,unavailable:prepJourneyUnavailable,
         evidence:prepSectionEvidence,complete:prepSectionEvidenceReady});
     }
-    Promise.all([import("/manager/prephub-redesign.mjs?v=6"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
+    Promise.all([import("/manager/prephub-redesign.mjs?v=7"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
       paintPrepRedesign=mountPrepRedesign(prepCrmBoard,{
         crm:window.PrepCrm,escape:safeHtml,date:dateTime,selected:selectedPrepIds,selectionChanged:renderPrep,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
         install:installPrepHub,
@@ -1796,11 +1766,7 @@
             uncertain:"Assignment saved. Check the text status in the lead log.",queued:"Assignment saved. Text is queued."};
           return label[data.status]||"Assignment saved.";
         },
-        fetchSources:async({from,through})=>{
-          const {data,error}=await supabaseClient.rpc("manager_prephub_acquisition",{p_from:from,p_through:through});
-          if(error||!data)throw error||Error("Lead attribution is unavailable.");
-          return {google:data.google?.leads,instagram:data.instagram?.leads};
-        },
+        setCount:count=>{document.querySelector('[data-view="prephub"] .nav-count').textContent=count??"";},
         openDpa:id=>{document.querySelector('[data-view="crm"]')?.click();openBuyer(id)},
         persist:async(entry,type,value)=>{
           if(!["www.dpahelpcenter.com","dpahelpcenter.com"].includes(location.hostname))throw Error("Lead changes are disabled on preview.");
@@ -1813,7 +1779,7 @@
               fields=>{
                 if(!Object.hasOwn(names,value))throw Error("Unknown PrepHub section.");
                 const now=new Date().toISOString();
-                return {crm_move:{group:value,atStage:entry.automaticStage,board:2},
+                return {crm_move:{group:value,atStage:entry.automaticStage,atApplication:Boolean(entry.application),board:2},
                   crm_move_history:[{subject:`${names[entry.section]} → ${names[value]}`,occurred_at:now,actor_id:managerSession.user.id},
                     ...(Array.isArray(fields.crm_move_history)?fields.crm_move_history:[])]};
               };
@@ -1877,7 +1843,7 @@
       const active=prepCustomers.filter(customer=>!customer.archived);
       const visible=active.filter(customer=>!prepLeadSource.value||customer.leadSource===prepLeadSource.value);
       const creditCount=active.filter(customer=>customer.creditStatus==="Department").length,taxCount=active.filter(customer=>customer.taxStatus==="Department").length,reviewCount=active.filter(customer=>customer.incomeStatus==="Department"||customer.dtiStatus==="Department"||customer.employmentStatus==="Department").length,actionCount=active.filter(customer=>customer.creditStatus==="Department"||customer.taxStatus==="Department"||customer.incomeStatus==="Department"||customer.dtiStatus==="Department"||customer.employmentStatus==="Department").length;
-      document.getElementById("prepCustomerCount").textContent=active.length;document.getElementById("prepActionCount").textContent=actionCount;document.getElementById("prepActionSub").textContent=`Credit ${creditCount} · Tax ${taxCount} · Review ${reviewCount}`;document.querySelector('[data-view="prephub"] .nav-count').textContent=active.length;
+      document.getElementById("prepCustomerCount").textContent=active.length;document.getElementById("prepActionCount").textContent=actionCount;document.getElementById("prepActionSub").textContent=`Credit ${creditCount} · Tax ${taxCount} · Review ${reviewCount}`;
 
       const renderRows=(group,workflowOpen,columns,grid)=>group.map(customer=>{const data=workflowOpen?prepWorkflowData(customer):null;return `<div class="credit-grid ${grid} credit-grid-row ${selectedPrepIds.has(customer.id)?"selected":""}" data-prep-customer="${customer.id}"><div class="crm-select-cell"><input class="prep-lead-check lead-check" type="checkbox" data-prep-id="${customer.id}" aria-label="Select ${safeHtml(customer.name)}" ${selectedPrepIds.has(customer.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${workflowOpen?prepWorkflowValue(customer,data,column)+(index===0?renderLeadLadder(customer.dbId):""):index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${safeHtml(customer.name)}<small style="display:block">${customer.claimedAt?Number(customer.readinessScore||0)+"% current readiness":Number(customer.intakeScore||0)+"% at intake, not started"}</small>${renderLeadLadder(customer.dbId)}</span>`:prepValue(customer,column)}</div>`).join("")}</div>${workflowOpen&&prepWorkflowExpanded.has(customer.id)?renderLeadLadder(customer.dbId,true)+prepWorkflowHistory(customer,data):""}`}).join("");
       const groups=["New Leads","Engaged Leads","DPA Transfers","Engagement Unavailable"].filter(name=>name!=="Engagement Unavailable"||active.some(c=>c.group===name));
@@ -2624,12 +2590,13 @@
     document.getElementById("managerResendCode").addEventListener("click",sendManagerCode);
     managerCode.addEventListener("input",event=>{event.target.value=event.target.value.replace(/\D/g,"").slice(0,6)});
     document.getElementById("managerLoginForm").addEventListener("submit",async event=>{event.preventDefault();const code=managerCode.value.trim();managerAuthMessage.classList.remove("success");if(!/^\d{6}$/.test(code)){managerAuthMessage.textContent="Enter the six-digit code from your email.";managerCode.focus();return}managerAuthMessage.textContent="Checking your code…";const {data,error}=await supabaseClient.functions.invoke("manager-login",{body:{action:"verify_code",email:managerEmail.value.trim(),code}});if(error||data?.error||!data?.token_hash){managerAuthMessage.textContent=await managerCodeError(data,error,"That code could not be verified.");managerCode.select();return}const verified=await supabaseClient.auth.verifyOtp({token_hash:data.token_hash,type:"email"});if(verified.error||!verified.data.session){managerAuthMessage.textContent=verified.error?.message||"That code could not be verified.";return}try{await authorizeManager(verified.data.session)}catch(authError){managerAuthMessage.textContent=authError.message||"Network Manager access could not be opened."}});
-    supabaseClient.channel("network-manager-live").on("postgres_changes",{event:"*",schema:"public",table:"prephub_leads"},()=>managerSession&&loadManagerData()).on("postgres_changes",{event:"*",schema:"public",table:"lead_operations"},()=>managerSession&&loadManagerData()).on("postgres_changes",{event:"*",schema:"public",table:"lead_communications"},()=>managerSession&&loadManagerData()).on("postgres_changes",{event:"*",schema:"public",table:"helux_cases"},()=>managerSession&&loadManagerData()).on("postgres_changes",{event:"*",schema:"public",table:"webinars"},()=>managerSession&&loadManagerData()).subscribe();
+    function refreshManagerLive(){if(managerSession)void loadManagerData().catch(console.error);}
+    supabaseClient.channel("network-manager-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"manager_prephub_activity"},refreshManagerLive).on("postgres_changes",{event:"*",schema:"public",table:"prephub_leads"},refreshManagerLive).on("postgres_changes",{event:"*",schema:"public",table:"lead_operations"},refreshManagerLive).on("postgres_changes",{event:"*",schema:"public",table:"lead_communications"},refreshManagerLive).on("postgres_changes",{event:"*",schema:"public",table:"helux_cases"},refreshManagerLive).on("postgres_changes",{event:"*",schema:"public",table:"webinars"},refreshManagerLive).subscribe();
     renderKanban();updateMetrics();renderMonths();renderPrep();renderCredit();renderTax();renderReview();renderHelux();syncWebinarForm();renderWebinarLibrary();bindToasts();bootstrapManager();
     window.addEventListener("prephub-manager-authenticated",refreshLiveCounters);
     document.addEventListener("visibilitychange",refreshLiveCounters);
     window.setInterval(refreshLiveCounters,3000);
-    window.setInterval(()=>managerSession&&loadManagerData(),10000);
+    window.setInterval(refreshManagerLive,10000);
   </script>
 <script src="/manager/live-call.js?v=20261022-fast-live"></script>
 <script src="/manager/daisy.js?v=20261214-credit-journey"></script>
