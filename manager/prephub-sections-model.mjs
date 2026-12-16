@@ -25,12 +25,15 @@ export const daysSince = (value, now) => {
 export const meter = (count, total) => total ? 100 * count / total : 0;
 export const percent = value => new Intl.NumberFormat('en-US', {maximumFractionDigits:2}).format(value) + '%';
 
+const trackCount = score => Math.max(0, Math.min(4, Math.ceil((100 - score) / 25)));
+
 export function tracksFor(lead, crm) {
   const {score, sections} = crm.progress(lead);
   const requested = new Set(crm.leadTracks(lead).map(track => track.key));
-  const remaining = Math.max(0, Math.min(4, Math.ceil((100 - score) / 25)));
+  const remaining = trackCount(score);
   const scoreTrack = track => sections[track.key] === 0 ? 2 : requested.has(track.key) ? 1 : 0;
-  const ranked = crm.tracks.filter(track => sections[track.key] !== 25)
+  const candidates = crm.tracks.filter(track => sections[track.key] !== 25);
+  const ranked = (candidates.length === remaining ? candidates : candidates.filter(track=>scoreTrack(track)>0))
     .sort((a,b) => scoreTrack(b) - scoreTrack(a));
   return crm.tracks.filter(track => ranked.slice(0, remaining).includes(track));
 }
@@ -70,7 +73,7 @@ export function sectionEntry(entry, crm, contact, journey, evidence, now) {
   const recent = Math.max(dateMs(lead.intakeCreatedAt) || 0, ...Object.values(evidence.actions || {}).map(action => dateMs(action.last) || 0));
   const stalled = daysSince(recent, now);
   return {...entry,automaticStage,section,checks,logged,days:daysSince(lead.intakeCreatedAt,now),
-    tracks:tracksFor(lead,crm),stalled:stalled >= 2 ? stalled : 0,
+    tracks:tracksFor(lead,crm),trackCount:trackCount(entry.score),stalled:stalled >= 2 ? stalled : 0,
     next:contact.next || crm.checkpoint(lead,contact.task),journey,evidence};
 }
 

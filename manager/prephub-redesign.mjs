@@ -101,7 +101,8 @@ export function mountPrepRedesign(root, options) {
     const buyerMap = new Map(buyers.map(buyer => [buyer.dbId,buyer]));
     const templateMap = new Map(templates.map(template=>[template.id,template]));
     const entries = customers.filter(lead=>lead.dbId && !lead.archived && !lead.purging &&
-      (complete ? evidence.has(lead.dbId) : lead.assessment?.manychat?.is_test !== true)).map(lead=>{
+      (complete ? evidence.has(lead.dbId) : lead.assessment?.manychat?.is_test !== true &&
+        lead.assessment?.owner_test !== true && lead.assessment?.test_cohort?.is_test !== true)).map(lead=>{
       const facts = evidence.get(lead.dbId) || {actions:{},deliveries:[]};
       const touch = contact(lead);
       const delivery = journey.get(lead.dbId);

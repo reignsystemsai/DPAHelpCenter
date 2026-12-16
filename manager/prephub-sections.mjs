@@ -33,12 +33,12 @@ export function sectionViews(esc, crm) {
   }
 
   function row(entry, phone, owner, selected, sections, readonly) {
-    const {lead,days,tracks} = entry;
+    const {lead,days,tracks,trackCount} = entry;
     const id = esc(lead.id);
     return `<tr class="phs-lead-row" data-ph-row="${id}"><td><input type="checkbox" data-select="${id}" aria-label="Select ${esc(lead.name)}" ${selected?'checked':''}></td>
       <td data-column="Name"><button type="button" class="op phs-name" data-dashboard="${id}" aria-expanded="false"><span aria-hidden="true">›</span> ${esc(lead.name)}</button></td>
       <td data-column="Phone">${phone}</td><td data-column="Engagement">${bar(meter(entry.checks.size,actions.length),'Personal engagement')}<small>${engagement(entry)}</small></td>
-      <td data-column="Tracks"><div class="phs-track-list">${crm.tracks.map(track=>bubble(track,tracks.includes(track))).join('')}</div></td>
+      <td data-column="Tracks"><div class="phs-track-list">${crm.tracks.map(track=>bubble(track,tracks.includes(track))).join('')}</div>${tracks.length<trackCount?`<small>${trackCount-tracks.length} unidentified</small>`:''}</td>
       <td data-column="Days in system">${days===null?'Unknown':`<b>Day ${days}</b> <small>· came in ${esc(createdLabel(lead.intakeCreatedAt))}</small>`}
         ${days===null?'':bar(meter(Math.min(days,30),30),'Days in system')}</td>
       <td data-column="Status">${badge(entry)}</td><td data-column="Move"><details class="phs-move"><summary>↓ Move</summary>
@@ -49,13 +49,13 @@ export function sectionViews(esc, crm) {
   }
 
   function dashboard(entry, templates, now, config) {
-    const {lead,days,tracks} = entry;
+    const {lead,days,tracks,trackCount} = entry;
     const phone = String(lead.phone || '').replace(/[^+\d]/g,'');
     const markers = tracks.some(track=>track.key==='credit') ? creditMarkers(entry,templates,now) : [];
     const title = esc(lead.name);
     const fields = [
       ['Came in',createdLabel(lead.intakeCreatedAt)],['Days in system',days===null?'Unknown':`${days} of 30 days`],
-      ['Readiness',`${entry.score}% · ${tracks.length} ${tracks.length===1?'track':'tracks'}`],['Status',status(entry)]
+      ['Readiness',`${entry.score}% · ${trackCount} ${trackCount===1?'track':'tracks'}`],['Status',status(entry)]
     ];
     const axis = [0,2,5,10,14,21,30].map(day=>`<span style="left:${day/30*100}%">Day ${day}</span>`).join('');
     const lanes = tracks.map(track=>{
@@ -87,7 +87,8 @@ export function sectionViews(esc, crm) {
         `<li>${esc(item.subject || item.summary)} · ${esc(createdLabel(item.occurred_at))}</li>`).join('')}</ul></details>`:''}
       </div><div class="phs-timeline"><h4>Day 0–30 timeline</h4>
         ${tracks.length?`<div class="phs-axis"><div>${axis}</div></div>${lanes}
-          <div class="phs-legend"><span>● Message sent</span><span>○ Coming up</span></div>`:'<p>No preparation tracks remaining.</p>'}
+          <div class="phs-legend"><span>● Message sent</span><span>○ Coming up</span></div>`:(trackCount?'<p>Track assignments are unavailable for this lead.</p>':'<p>No preparation tracks remaining.</p>')}
+        ${tracks.length>0 && tracks.length<trackCount?`<p>${trackCount-tracks.length} track assignments are unavailable.</p>`:''}
         ${!config.complete?'<p role="status">Some engagement and delivery evidence is unavailable.</p>':''}</div></div></article>`;
   }
 
