@@ -273,3 +273,38 @@
 .phs-card .phs-lg.phs-missed svg{border:2px solid #D22630;color:#D22630}
 .phs-card .phs-lg-spark i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#D22630;box-shadow:0 0 8px 3px rgba(210,38,48,.4);margin-right:6px;vertical-align:middle}
 .phs-card .phs-lg-today i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #021124;margin-right:6px;vertical-align:middle;box-sizing:border-box}
+
+/* Track points: plain colored dots by channel; status by fill / ring / red */
+.phs-card .phs-pt{width:14px;height:14px;border-width:2px!important}
+.phs-card .phs-pt.phs-pt-1-up{top:calc(50% - 20px)}.phs-card .phs-pt.phs-pt-1-down{top:calc(50% + 20px)}
+.phs-card .phs-pt.phs-pt-2-up{top:calc(50% - 40px)}.phs-card .phs-pt.phs-pt-2-down{top:calc(50% + 40px)}
+.phs-card .phs-ch-call{--ch:#021124}.phs-card .phs-ch-text{--ch:#4F6385}.phs-card .phs-ch-email{--ch:#9AA6BA}
+.phs-card .phs-pt.phs-sent{background:var(--ch);border:2px solid var(--ch)!important;color:var(--ch)}
+.phs-card .phs-pt.phs-coming{background:#fff;border:2px solid var(--ch)!important}
+.phs-card .phs-pt.phs-missed{background:var(--ch);border:2px solid #fff!important;box-shadow:0 0 0 2px #D22630,0 0 0 5px rgba(210,38,48,.18)}
+.phs-card .phs-pt.phs-pt-live.phs-coming{border-color:#D22630!important}
+.phs-card .phs-legend{gap:12px}
+.phs-card .phs-key{display:inline-flex;align-items:center;gap:5px;font-weight:700}
+.phs-card .phs-key i{width:10px;height:10px;border-radius:50%;background:var(--ch)}
+.phs-card .phs-key svg{width:13px;height:13px;color:var(--ch)}
+.phs-card .phs-key-sep{width:1px;height:14px;background:rgba(2,17,36,.15)}
+.phs-card .phs-st{display:inline-flex;align-items:center;gap:5px}
+.phs-card .phs-st i{width:10px;height:10px;border-radius:50%;box-sizing:border-box}
+.phs-card .phs-st-sent i{background:#021124}
+.phs-card .phs-st-coming i{border:2px solid #021124;background:#fff}
+.phs-card .phs-st-missed i{background:#4F6385;box-shadow:0 0 0 2px #D22630}
+.phs-card .phs-lg{display:none}
+
+/* Engagement pop: ordered stages, next step marked */
+.phs-eng-pop .phs-actions{width:min(520px,calc(100vw - 40px))}
+.phs-eng-next{display:flex;flex-direction:column;gap:3px;margin:12px 0 16px;padding:12px 14px;border-radius:14px;background:#021124;color:#fff}
+.phs-eng-next span{font-size:9px;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+.phs-eng-next b{font-size:14px}
+.phs-eng-stage{padding:10px 0;border-top:1px solid rgba(2,17,36,.08)}
+.phs-eng-stage h5{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;font-weight:800;color:#021124}
+.phs-eng-stage h5 em{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:10px;background:rgba(2,17,36,.08)}
+.phs-eng-stage h5 small{font-weight:600;opacity:.55}
+.phs-eng-stage h5 span{margin-left:auto;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:#D22630;padding:3px 8px;border-radius:999px}
+.phs-eng-stage-next h5 em{background:#D22630;color:#fff}
+.phs-eng-stage-active h5 em{background:#021124;color:#fff}
+.phs-eng-stage ol{margin:0;padding-left:28px}

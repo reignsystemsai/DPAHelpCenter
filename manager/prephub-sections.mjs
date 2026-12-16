@@ -44,9 +44,10 @@ const touchIcon = {
   text:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
   email:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>'
 };
-const legend = `<span class="phs-lg phs-sent">${touchIcon.call}Sent</span><span class="phs-lg phs-coming">${touchIcon.text}Coming up</span>
-  <span class="phs-lg phs-missed">${touchIcon.email}Missed — tap for why</span><span class="phs-lg-spark"><i></i>Lead engaged</span>
-  <span class="phs-lg-today"><i></i>Today</span><span class="phs-legend-live"><i></i>PrepHub Live</span>`;
+const legend = `<span class="phs-key phs-ch-call"><i></i>${touchIcon.call}Call</span><span class="phs-key phs-ch-text"><i></i>${touchIcon.text}Text</span>
+  <span class="phs-key phs-ch-email"><i></i>${touchIcon.email}Email</span><span class="phs-key-sep"></span>
+  <span class="phs-st phs-st-sent"><i></i>Sent</span><span class="phs-st phs-st-coming"><i></i>Coming up</span><span class="phs-st phs-st-missed"><i></i>Missed — tap for why</span>
+  <span class="phs-lg-spark"><i></i>Lead engaged</span><span class="phs-lg-today"><i></i>Today</span><span class="phs-legend-live"><i></i>PrepHub Live</span>`;
 // The standard first-30-days track: every lead hops on it the day they come in.
 export const trackPlan = [
   [0,'call','Daisy call (within 5 min)'],[0,'text','Welcome text'],[1,'email','Welcome email + PrepHub login'],
@@ -98,6 +99,15 @@ export function engagementDays(entry, calendar) {
   }
   return [...byDay].map(([day,labels]) => ({day,labels:labels.filter(Boolean)}));
 }
+
+// Engagement in the order it should happen: contact → PrepHub → learn → Doug → handoff.
+export const engagementStages = [
+  {title:'Make contact', actions:[1,2,3,4,5,6,7]},
+  {title:'Get into PrepHub', actions:[9,10,11,12]},
+  {title:'Learn', actions:[8,15]},
+  {title:'Talk with Doug', actions:[13,14]},
+  {title:'Handoff', actions:[16,17,18,19]}
+];
 
 export function sectionViews(esc, crm) {
   const bubble = (track, on) => `<span tabindex="0" class="phs-bubble${on?'':' phs-off'}" aria-label="${esc(track.label)}${on?'':' (inactive)'}"><span aria-hidden="true">${letters[track.key]}</span><span class="phs-tooltip" aria-hidden="true">${esc(track.label)}</span></span>`;
@@ -183,7 +193,7 @@ export function sectionViews(esc, crm) {
     const points = plan.map(point => {
       const n = stack[point.day] = (stack[point.day] || 0) + 1;
       const level = n === 1 ? '' : n % 2 ? ` phs-pt-${Math.floor(n/2)}-up` : ` phs-pt-${n/2}-down`;
-      return `<span tabindex="0" class="phs-pt phs-${point.state}${point.live?' phs-pt-live':''}${level}" style="left:${pos(point.day)}" aria-label="${esc(point.tip)}">${touchIcon[point.channel]}<span class="phs-tooltip" aria-hidden="true">${esc(point.tip)}</span></span>`;
+      return `<span tabindex="0" class="phs-pt phs-ch-${point.channel} phs-${point.state}${point.live?' phs-pt-live':''}${level}" style="left:${pos(point.day)}" aria-label="${esc(point.tip)}"><span class="phs-tooltip" aria-hidden="true">${esc(point.tip)}</span></span>`;
     }).join('');
     const sparks = engagementDays(entry, calendar).map(({day,labels}) =>
       `<span tabindex="0" class="phs-spark" style="left:${pos(day)}" aria-label="${esc(`Engaged · Day ${day} · ${labels.join(' · ')}`)}"><span class="phs-tooltip" aria-hidden="true">${esc(`Engaged · Day ${day} · ${labels.join(' · ')}`)}</span></span>`).join('');
@@ -193,13 +203,19 @@ export function sectionViews(esc, crm) {
     const contacts = phone
       ? `<a class="phs-call" href="tel:+${phone}">Call</a><a class="phs-text" href="sms:+${phone}">Text</a>`
       : '<span class="phs-no-phone">Phone unavailable</span>';
-    const engagementList = `<strong>Engagement <small>${engagement(entry)}</small></strong>
-        <ol>${actions.map((action,index)=>{
-          const has = entry.checks.has(index+1);
-          const record = config.canRecord && index >= 16 && !entry.evidence.actions[index+1];
-          return `<li class="${has?'phs-completed':''}"><span aria-hidden="true">${has?'✓':''}</span><span class="phs-sr">${has?'Recorded:':'Pending:'}</span>${action}
-            ${record?`<button type="button" data-agent-action="${index+1}" data-lead="${esc(lead.id)}" aria-label="Record ${action}">Record</button>`:''}</li>`;
-        }).join('')}</ol>`;
+    const stages = engagementStages.map(stage => ({...stage, done:stage.actions.filter(id=>entry.checks.has(id)).length}));
+    const nextStage = stages.find(stage => stage.done === 0);
+    const engagementList = `<strong>Engagement <small>${percent(meter(entry.checks.size,actions.length))}</small></strong>
+        <div class="phs-eng-next"><span>Next step</span><b>${esc(entry.next || 'Review lead')}</b></div>
+        ${stages.map((stage,n)=>`<section class="phs-eng-stage${stage===nextStage?' phs-eng-stage-next':''}${stage.done?' phs-eng-stage-active':''}">
+          <h5><em>${n+1}</em>${esc(stage.title)}<small>${stage.done} of ${stage.actions.length}</small>${stage===nextStage?'<span>Next</span>':''}</h5>
+          <ol>${stage.actions.map(id=>{
+            const index = id-1, action = actions[index];
+            const has = entry.checks.has(id);
+            const record = config.canRecord && index >= 16 && !entry.evidence.actions[id];
+            return `<li class="${has?'phs-completed':''}"><span aria-hidden="true">${has?'✓':''}</span><span class="phs-sr">${has?'Recorded:':'Pending:'}</span>${action}
+              ${record?`<button type="button" data-agent-action="${id}" data-lead="${esc(lead.id)}" aria-label="Record ${action}">Record</button>`:''}</li>`;
+          }).join('')}</ol></section>`).join('')}`;
     return `<article class="phs-dashboard phs-card" aria-label="${title} lead dashboard"><h3 id="${config.headingId}">${title} <span>Lead dashboard</span></h3>
       <div class="phs-timeline"><h4>Day 0–30 · ${esc(calendar[0]?.label||'')} – ${esc(calendar[30]?.label||'')}</h4>
         ${calendar.length?`<div class="phs-axis"><div>${axis}</div></div>${lanes}
