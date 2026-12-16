@@ -38,32 +38,71 @@ export function tracksFor(lead, crm) {
   return crm.tracks.filter(track => ranked.slice(0, remaining).includes(track));
 }
 
+export function archiveCandidate(evidence, now) {
+  return !Object.keys(evidence.actions).length && daysSince(evidence.intake_day + 'T12:00:00Z',now) >= 30;
+}
+
 export function archiveWhen(created, now, evidence, section) {
   if (section !== 'new' || !easternDay(created) || Object.keys(evidence.actions).length || daysSince(created, now) < 30) return '';
   return new Date(midnight(easternDay(created)) + 30 * dayMs).toISOString().slice(0,10);
 }
 
+export const handoffStages = [
+  {key:'application', title:'Application'},
+  {key:'live-call', title:'Live call'},
+  {key:'meet-up', title:'Meet up'},
+  {key:'lender-approval', title:'Lender approval'}
+];
+
+function handoffEvidence(evidence, move, range) {
+  const events = [
+    evidence.application_submitted_at,
+    [evidence.actions[19]?.last,evidence.actions[14]?.last].filter(Boolean).sort().at(-1),
+    evidence.actions[18]?.last,
+    evidence.actions[20]?.last
+  ];
+  const latestEvent = Math.max(0, ...events.map(at => dateMs(at) || 0));
+  const automatic = handoffStages[events.findLastIndex(Boolean)]?.key || 'application';
+  const stage = move?.atEvidence === latestEvent && handoffStages.some(item => item.key === move.stage)
+    ? move.stage : automatic;
+  const inRange = day => Boolean(range && day && day >= range.from && day <= range.through);
+  const recordedInRange = ids => ids.some(id => evidence.actions[id]?.days.some(inRange));
+  const completedInRange = [
+    inRange(easternDay(events[0])),
+    recordedInRange([14,19]),
+    recordedInRange([18]),
+    recordedInRange([20])
+  ].filter(Boolean).length;
+  return {stage, events, latestEvent, completedInRange};
+}
+
 export function checksInRange(evidence, range) {
-  return new Set(Object.entries(evidence.actions).filter(([, action]) =>
-    action.days.some(day => day >= range.from && day <= range.through)).map(([id]) => Number(id)));
+  return new Set(Object.entries(evidence.actions).filter(([id, action]) =>
+    Number(id) <= actions.length && action.days.some(day => day >= range.from && day <= range.through)).map(([id]) => Number(id)));
 }
 
 export function summarizeCohort(entries) {
   const groups = {new:[], preparation:[], dpa:[], archive:[]};
   const sources = {google:0, instagram:0, other:0};
+  const states = {GA:0, FL:0, other:0};
   for (const entry of entries) {
     groups[entry.archive ? 'archive' : entry.section].push(entry);
+    const state = String(entry.lead.nurtureState || '').trim().toUpperCase();
+    states[state === 'GA' || state === 'FL' ? state : 'other']++;
     const source = entry.evidence.source;
     sources[source === 'Google' ? 'google' : source === 'Instagram' ? 'instagram' : 'other']++;
   }
-  return {groups, sources, total:entries.length};
+  return {groups, sources, states, total:entries.length};
 }
 
-export function archiveMonths(entries) {
-  const months = new Map();
+export function archiveMonths(entries, now) {
+  const [year, month] = easternDay(now).slice(0,7).split('-').map(Number);
+  const months = new Map(Array.from({length:12}, (_, index) => [
+    new Date(Date.UTC(year, month - 12 + index, 1)).toISOString().slice(0,7), 0
+  ]));
   for (const {archive} of entries) {
     const month = archive.slice(0,7);
-    months.set(month, (months.get(month) || 0) + 1);
+    if (months.has(month)) months.set(month, months.get(month) + 1);
   }
   const label = new Intl.DateTimeFormat('en-US', {month:'short', year:'numeric', timeZone:'UTC'});
   return [...months].sort(([a],[b]) => a.localeCompare(b)).map(([key,count]) =>
@@ -73,22 +112,25 @@ export function archiveMonths(entries) {
 export function sectionEntry(entry, crm, contact, journey, evidence, now, range) {
   const {lead} = entry;
   const logged = evidence.actions[9]?.first;
-  const application = evidence.actions[16]?.first;
-  const automaticStage = application || entry.score === 100 ? 'dpa' : logged ? 'preparation' : 'new';
+  const application = evidence.actions[16]?.first || evidence.application_submitted_at;
+  const handoffProgress = handoffEvidence(evidence,lead.crmHandoffMove,range);
+  const automaticStage = application || handoffProgress.events.some(Boolean) || entry.score === 100 ? 'dpa' : logged ? 'preparation' : 'new';
   const move = lead.crmMove;
   const section = move?.atStage === automaticStage && move.board === 2 &&
     Boolean(move.atApplication) === Boolean(application) &&
     ['new','preparation','dpa'].includes(move.group) ? move.group : automaticStage;
-  const checks = checksInRange(evidence, range);
+  const checks = range ? checksInRange(evidence, range) : new Set();
   const lastAction = Math.max(0, ...Object.values(evidence.actions).map(action => dateMs(action.last) || 0));
   const recent = Math.max(dateMs(lead.intakeCreatedAt) || 0, lastAction);
-  const stalled = daysSince(recent, now);
-  const stalledDays = stalled >= 2 ? stalled : 0;
+  const handoffTouch = Math.max(handoffProgress.latestEvent, dateMs(lead.dpaEnteredAt) || 0,
+    dateMs(application) || 0, dateMs(lead.intakeCreatedAt) || 0);
+  const stalled = daysSince(section === 'dpa' ? handoffTouch : recent, now);
+  const stalledDays = stalled >= 2 && (section !== 'dpa' || !handoffProgress.events[3]) ? stalled : 0;
   const priorityKey = JSON.stringify([entry.track?.key || '', section, lastAction, entry.nextTemplate || '']);
   const saved = lead.crmPriorityDone;
   const priorityDone = saved === priorityKey || (saved === entry.priorityKey &&
     !application && section === entry.section && lastAction <= entry.lastTouch);
-  return {...entry,automaticStage,section,application,checks,lastAction,logged,days:daysSince(lead.intakeCreatedAt,now),
+  return {...entry,automaticStage,section,application,handoffProgress,checks,lastAction,logged,days:daysSince(lead.intakeCreatedAt,now),
     tracks:tracksFor(lead,crm),trackCount:trackCount(entry.score),stalled:stalledDays,stalledDays,priorityKey,priorityDone,
     next:contact.next || crm.checkpoint(lead,contact.task),journey,evidence};
 }

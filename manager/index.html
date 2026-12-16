@@ -189,9 +189,11 @@
   <link rel="stylesheet" href="/manager/premium-panels.css?v=20261214">
   <link rel="stylesheet" href="/manager/credit-journey.css">
   <link rel="stylesheet" href="/manager/prephub-redesign.css?v=3">
-  <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=1">
+  <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=2">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
-  <link rel="stylesheet" href="/manager/prephub-sections.css?v=3">
+  <link rel="stylesheet" href="/manager/prephub-sections.css?v=5">
+  <link rel="stylesheet" href="/manager/sidebar-drawer.css?v=1">
+  <script src="/manager/sidebar-drawer.js?v=1" defer></script>
   <link rel="manifest" href="/manager/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/manager/prephub-icon-192.png">
   <meta name="theme-color" content="#0E1B4D">
@@ -241,7 +243,8 @@
   </section>
   <div class="manager-sync loading" id="managerSync" hidden>Connecting live data…</div>
   <div class="app">
-    <aside class="sidebar">
+    <aside class="sidebar" id="managerSidebar">
+      <button class="manager-menu-button manager-menu-close" type="button" aria-label="Close workspace menu">×</button>
       <div class="brand"><strong>DPA HELP <span>CENTER</span></strong><small>Network Manager</small></div>
       <h2 class="nav-label" id="managerWorkspace">Workspace</h2>
       <nav class="nav" aria-labelledby="managerWorkspace">
@@ -282,6 +285,7 @@
             <button class="nav-btn" data-view="autopilot">Autopilot</button>
             <button class="nav-btn" data-view="worklists">Worklists</button>
             <button class="nav-btn" data-view="lead-desk">Lead Desk</button>
+            <button class="nav-btn" data-view="archive">Archive<span class="nav-count" hidden></span></button>
             <button class="nav-btn" data-view="webinar">Webinar</button>
             <button class="nav-btn" data-view="partners">Partners</button>
             <button class="nav-btn" data-view="scripts">Scripts</button>
@@ -365,8 +369,10 @@
     })();
   </script>
 
+    <div class="manager-menu-backdrop" hidden></div>
     <main class="main">
       <header class="topbar">
+        <button class="manager-menu-button manager-menu-open" type="button" aria-label="Open workspace menu" aria-controls="managerSidebar" aria-expanded="false">☰</button>
         <div class="top-title"><h1 id="topTitle">DPA Department</h1><p id="topSub">Qualified buyers moving from readiness to closing.</p></div>
         <div class="manager-panel-actions" aria-label="Calendar">
           <button class="manager-panel-trigger" id="dougBooking" type="button">Calendar</button>
@@ -428,6 +434,9 @@
           </section>
         </section>
 
+        <section class="view" id="view-archive" aria-label="Archive">
+          <div class="phs-root" id="prepArchiveBoard"></div>
+        </section>
         <section class="view" id="view-prephub">
           <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
           <div id="prepCrmBoard"></div>
@@ -1167,7 +1176,15 @@
         if(data.length<size)return {data:rows};
       }
     }
-    let prepSectionEvidence=new Map(),prepSectionEvidenceReady=false;
+    const prepDashboardReadonly=!["www.dpahelpcenter.com","dpahelpcenter.com"].includes(location.hostname);
+    async function readPrepDashboard(){
+      const result=await supabaseClient.rpc("manager_prephub_dashboard");
+      if(!prepDashboardReadonly||result.error?.code!=="PGRST202")return result;
+      const current=await supabaseClient.rpc("manager_prephub_numbers");
+      return current.error?current:{data:{cohort:current.data,archived:[]},previewSchemaPending:true};
+    }
+
+    let prepSectionEvidence=new Map(),prepArchivedLeads=[],prepSectionEvidenceReady=false,prepPreviewSchemaPending=false;
     let managerDataRequest, managerDataPending;
     function loadManagerData(){
       if(managerDataRequest){
@@ -1198,7 +1215,7 @@
         supabaseClient.from("helux_cases").select("*").order("updated_at",{ascending:false}),
         supabaseClient.functions.invoke("manager-prephub-engagement",{body:{}}),
         supabaseClient.rpc("webinar_watch_totals"),
-        supabaseClient.rpc("manager_prephub_numbers")
+        readPrepDashboard()
       ]);
       const failed=[leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult].find(result=>result.error);if(failed)throw failed.error;
       managerMembers=membersResult.data||[];liveCommunications=communicationsResult.data||[];heluxCases=heluxResult.data||[];partners.splice(0,partners.length,...managerMembers.map(member=>({id:member.user_id,name:member.display_name||member.email,initials:(member.display_name||member.email).split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase(),role:member.role,territory:"All territories",active:member.active,roundRobin:member.round_robin_enabled,avatar:"",email:member.email})));
@@ -1217,8 +1234,10 @@
       prepJourneyUnavailable=Boolean(journeyResult.error||journeyTemplatesResult.error);
       prepCountersReady=true;
       prepAssignmentAgents=agentResult.data||[];
-      prepSectionEvidenceReady=!sectionEvidenceResult.error&&Array.isArray(sectionEvidenceResult.data);
-      prepSectionEvidence=new Map((prepSectionEvidenceReady?sectionEvidenceResult.data:[]).map(row=>[row.id,row]));
+      prepSectionEvidenceReady=!sectionEvidenceResult.error&&Array.isArray(sectionEvidenceResult.data?.cohort);
+      prepSectionEvidence=new Map((prepSectionEvidenceReady?sectionEvidenceResult.data.cohort:[]).map(row=>[row.id,row]));
+      prepArchivedLeads=sectionEvidenceResult.data?.archived||[];
+      prepPreviewSchemaPending=Boolean(sectionEvidenceResult.previewSchemaPending);
       const crmFacts=new Map((prepCrmResult.data||[]).map(fact=>[fact.id,fact]));
       const milestones=new Map((nurtureResult.data||[]).map(fact=>[fact.id,fact]));
       prepCustomers=liveLeads.map((lead,index)=>{
@@ -1230,7 +1249,7 @@
         const group=isDpa?"DPA Transfers":isEngaged?"Engaged Leads":engagementResult.error?"Engagement Unavailable":"New Leads";
         const nurture=milestones.get(lead.id);
         return {...customer,engagement,group,nurture,leadSource:nurture?.source||(customer.leadSource==="Shared / Direct"?"Unattributed":customer.leadSource),dpaEnteredAt:lead.dpa_entered_at,crmFacts:crmFacts.get(lead.id),
-          prephubAgentId:operationsByLead.get(lead.id)?.prephub_agent_id,crmMove:fields?.crm_move,crmMoveHistory:fields?.crm_move_history,crmTrack:fields?.crm_track,crmPriorityDone:fields?.crm_priority_done,assessment:lead.assessment||{},intakeFocus:(lead.focus_areas||[]).map(area=>String(area).toLowerCase()),
+          prephubAgentId:operationsByLead.get(lead.id)?.prephub_agent_id,crmMove:fields?.crm_move,crmHandoffMove:fields?.crm_handoff_move,crmMoveHistory:fields?.crm_move_history,crmTrack:fields?.crm_track,crmPriorityDone:fields?.crm_priority_done,assessment:lead.assessment||{},intakeFocus:(lead.focus_areas||[]).map(area=>String(area).toLowerCase()),
           purging:Boolean(operationsByLead.get(lead.id)?.purging_at)};
       });
       departmentLeads=liveLeads.map((lead,index)=>({...mapLiveLead(lead,index,operationsByLead,membersById,notesByLead,communicationsByLead,callsByLead),dpaReady:readyForDpa(lead)}));
@@ -1285,6 +1304,7 @@
       tax:["Tax Department","Tax-filing readiness, active work and PrepHub return routing."],
       review:["Review Department","Employment, income, DTI, co-signer, tax and credit readiness review."],
       prephub:["PrepHub",""],
+      archive:["Archive",""],
       marketing:["Marketing","Ad performance, lead sources and nurture campaigns."],
       "self-audit":["Self-Audit","Business alerts, audit findings and approvals."],
       engagement:["Engagement Results","Lead engagement, outreach and application activity."],
@@ -1740,13 +1760,15 @@
       if(!paintPrepRedesign)return;
       paintPrepRedesign({customers:prepCustomers,buyers:departmentLeads,templates:prepJourneyTemplates,
         journey:prepJourney,contact:prepWorkflowData,agents:prepAssignmentAgents,ready:prepCountersReady,unavailable:prepJourneyUnavailable,
-        evidence:prepSectionEvidence,complete:prepSectionEvidenceReady});
+        evidence:prepSectionEvidence,archived:prepArchivedLeads,complete:prepSectionEvidenceReady,previewSchemaPending:prepPreviewSchemaPending});
     }
-    Promise.all([import("/manager/prephub-redesign.mjs?v=7"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
+    Promise.all([import("/manager/prephub-redesign.mjs?v=9"),import("/manager/prephub-install.mjs")]).then(async ([{mountPrepRedesign},{installPrepHub}])=>{
+      const {handoffStages}=await import("/manager/prephub-sections-model.mjs?v=5");
       paintPrepRedesign=mountPrepRedesign(prepCrmBoard,{
         crm:window.PrepCrm,escape:safeHtml,date:dateTime,selected:selectedPrepIds,selectionChanged:renderPrep,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
         install:installPrepHub,
-        readonly:!["www.dpahelpcenter.com","dpahelpcenter.com"].includes(location.hostname),
+        archiveRoot:document.getElementById("prepArchiveBoard"),
+        readonly:prepDashboardReadonly,
         assignmentHistory:id=>liveCommunications.filter(row=>row.lead_id===id&&["prephub_agent_owner","prephub_agent_assignment"].includes(row.template_key)).slice(0,20),
         saveAgent:async(id,values)=>{
           if(!["www.dpahelpcenter.com","dpahelpcenter.com"].includes(location.hostname))throw Error("Agent changes are disabled on preview.");
@@ -1766,6 +1788,7 @@
             uncertain:"Assignment saved. Check the text status in the lead log.",queued:"Assignment saved. Text is queued."};
           return label[data.status]||"Assignment saved.";
         },
+        setArchiveCount:count=>{document.querySelector('[data-view="archive"] .nav-count').textContent=count??"";},
         setCount:count=>{document.querySelector('[data-view="prephub"] .nav-count').textContent=count??"";},
         openDpa:id=>{document.querySelector('[data-view="crm"]')?.click();openBuyer(id)},
         persist:async(entry,type,value)=>{
@@ -1773,6 +1796,18 @@
           if(type==="agent-contact"){
             const {error}=await supabaseClient.rpc("manager_record_prephub_agent_contact",{p_lead:entry.lead.dbId,p_action:value});
             if(error)throw error;
+          } else if(type==="handoff-event"){
+            const {error}=await supabaseClient.rpc("manager_record_prephub_handoff",{p_lead:entry.lead.dbId,p_event:value});
+            if(error)throw error;
+          } else if(type==="handoff-move"){
+            const from=handoffStages.find(stage=>stage.key===entry.handoffProgress.stage);
+            const to=handoffStages.find(stage=>stage.key===value);
+            if(!from||!to||entry.section!=="dpa")throw Error("Unknown handoff stage.");
+            await savePrepCrmFields(entry.lead,fields=>({
+              crm_handoff_move:{stage:value,atEvidence:entry.handoffProgress.latestEvent},
+              crm_move_history:[{subject:`Handoff: ${from.title} → ${to.title}`,occurred_at:new Date().toISOString(),
+                actor_id:managerSession.user.id},...(Array.isArray(fields.crm_move_history)?fields.crm_move_history:[])]
+            }));
           } else {
             const names={new:"New / Not Engaged",preparation:"Engaged / Preparation",dpa:"DPA Ready - Handoff"};
             const patch=type==="track"?{crm_track:value}:type==="done"?{crm_priority_done:entry.priorityKey}:
@@ -1786,7 +1821,7 @@
             await savePrepCrmFields(entry.lead,patch);
           }
           await loadManagerData();
-          showToast(type==="done"?"Cleared from the priority list.":type==="agent-contact"?"Contact recorded.":"PrepHub move saved.");
+          showToast(type==="done"?"Cleared from the priority list.":type==="agent-contact"?"Contact recorded.":type==="handoff-event"?"Handoff milestone recorded.":"PrepHub move saved.");
         }
       });
       renderPrepCrm();
@@ -2043,7 +2078,7 @@
       btn.classList.add("active"); document.getElementById(`view-${btn.dataset.view}`).classList.add("active");
       document.getElementById("topTitle").textContent=btn.dataset.heluxNav?heluxBoardConfigs[activeHeluxBoard].title:titles[btn.dataset.view][0]; document.getElementById("topSub").textContent=titles[btn.dataset.view][1];
       if(btn.dataset.view==="credit")renderCredit();if(btn.dataset.view==="tax")renderTax();if(btn.dataset.view==="review")renderReview();if(btn.dataset.view==="prephub")renderPrep();if(btn.dataset.view==="ai")renderHelux();updateBatchBar();
-      if(managerSession&&["prephub","credit","worklists"].includes(btn.dataset.view))loadManagerData().catch(error=>showToast(error.message));
+      if(managerSession&&["prephub","archive","credit","worklists"].includes(btn.dataset.view))loadManagerData().catch(error=>showToast(error.message));
       window.scrollTo({top:0,behavior:"smooth"});
     }));
     document.querySelectorAll("[data-prep]").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll("[data-prep]").forEach(x=>x.classList.remove("active"));btn.classList.add("active");renderPrep(btn.dataset.prep)}));
