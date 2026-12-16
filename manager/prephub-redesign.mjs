@@ -1,5 +1,5 @@
-import { archiveCandidate, archiveMonths, archiveWhen, createdLabel, handoffStages, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=4';
-import { sectionViews } from './prephub-sections.mjs?v=4';
+import { archiveCandidate, archiveMonths, archiveWhen, createdLabel, handoffStages, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=5';
+import { sectionViews } from './prephub-sections.mjs?v=5';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
 import { mountTopPriorities } from './prephub-top-priorities.mjs?v=4';
 import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=3';
@@ -33,7 +33,7 @@ export function mountPrepRedesign(root, options) {
 
   function table(entries, key, agents) {
     const all = entries.length > 0 && entries.every(entry => selected.has(entry.lead.id));
-    const headings = ['Name','Phone','Engagement','Tracks','Days in system','Status','Move','Owner'];
+    const headings = ['Name','Phone','Engagement',entries[0].section === 'dpa' ? 'Handoff stage' : 'Tracks','Days in system','Status','Move','Owner'];
     return `<div class="tk phs-table"><table><thead><tr><th scope="col"><input type="checkbox" data-all="${key}" aria-label="Select leads" ${all?'checked':''}></th>
       ${headings.map(title=>`<th scope="col">${title}</th>`).join('')}</tr></thead><tbody>${entries.map(entry=>
         views.row(entry,phoneActions(entry.lead.phone,esc),ownerButton(entry,agents,esc),selected.has(entry.lead.id))
@@ -92,11 +92,14 @@ export function mountPrepRedesign(root, options) {
     prior = snapshot;
     panels.innerHTML = !range ? '' : sections.map(({key,title,color,note})=>{
       const list = summary.groups[key];
+      const stageGroups = key === 'dpa' ? handoffStages.map(stage => ({
+        ...stage,entries:list.filter(entry => entry.handoffProgress.stage === stage.key)
+      })) : [];
       return `<section class="pn phs-section" data-ph-section="${key}" style="--gc:${color}">
         <header class="phs-section-header"><h2><i></i>${title} <span>${list.length}</span></h2><small>${note}</small></header>
-        ${views.overview(list,key)}
+        ${views.overview(list,key,stageGroups)}
         ${key === 'dpa' && previewSchemaPending ? '<p class="phs-data-status">Preview uses the current live database. New milestone records require the handoff migration.</p>' : ''}
-        ${key === 'dpa' ? handoffLists(list,agents) : leadList(list,key,agents)}
+        ${key === 'dpa' ? handoffLists(stageGroups,list.length,agents) : leadList(list,key,agents)}
       </section>`;
     }).join('');
     syncChecks();
@@ -112,9 +115,10 @@ export function mountPrepRedesign(root, options) {
       <summary>${title} <span>${list.length}</span></summary>${list.length ? table(list,key,agents) : '<p class="phs-empty-list">No leads in this section.</p>'}</details>`;
   }
 
-  function handoffLists(list, agents) {
-    return `<div class="phs-handoff">${handoffStages.map(({key,title}) =>
-      leadList(list.filter(entry => entry.handoffProgress.stage === key),key,agents,title)).join('')}</div>`;
+  function handoffLists(groups, total, agents) {
+    return `<details class="phs-all-leads" data-lead-list="dpa" ${openLists.has('dpa')?'open':''}>
+      <summary>All leads <span>${total}</span></summary>
+      <div class="phs-handoff">${groups.map(({key,title,entries}) => leadList(entries,key,agents,title)).join('')}</div></details>`;
   }
 
   function paintArchive(entries, now, previewSchemaPending) {

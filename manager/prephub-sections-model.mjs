@@ -54,7 +54,7 @@ export const handoffStages = [
   {key:'lender-approval', title:'Lender approval'}
 ];
 
-function handoffEvidence(evidence, move) {
+function handoffEvidence(evidence, move, range) {
   const events = [
     evidence.application_submitted_at,
     [evidence.actions[19]?.last,evidence.actions[14]?.last].filter(Boolean).sort().at(-1),
@@ -65,7 +65,15 @@ function handoffEvidence(evidence, move) {
   const automatic = handoffStages[events.findLastIndex(Boolean)]?.key || 'application';
   const stage = move?.atEvidence === latestEvent && handoffStages.some(item => item.key === move.stage)
     ? move.stage : automatic;
-  return {stage, events, latestEvent};
+  const inRange = day => Boolean(range && day && day >= range.from && day <= range.through);
+  const recordedInRange = ids => ids.some(id => evidence.actions[id]?.days.some(inRange));
+  const completedInRange = [
+    inRange(easternDay(events[0])),
+    recordedInRange([14,19]),
+    recordedInRange([18]),
+    recordedInRange([20])
+  ].filter(Boolean).length;
+  return {stage, events, latestEvent, completedInRange};
 }
 
 export function checksInRange(evidence, range) {
@@ -105,7 +113,7 @@ export function sectionEntry(entry, crm, contact, journey, evidence, now, range)
   const {lead} = entry;
   const logged = evidence.actions[9]?.first;
   const application = evidence.actions[16]?.first || evidence.application_submitted_at;
-  const handoffProgress = handoffEvidence(evidence,lead.crmHandoffMove);
+  const handoffProgress = handoffEvidence(evidence,lead.crmHandoffMove,range);
   const automaticStage = application || handoffProgress.events.some(Boolean) || entry.score === 100 ? 'dpa' : logged ? 'preparation' : 'new';
   const move = lead.crmMove;
   const section = move?.atStage === automaticStage && move.board === 2 &&
@@ -114,8 +122,10 @@ export function sectionEntry(entry, crm, contact, journey, evidence, now, range)
   const checks = range ? checksInRange(evidence, range) : new Set();
   const lastAction = Math.max(0, ...Object.values(evidence.actions).map(action => dateMs(action.last) || 0));
   const recent = Math.max(dateMs(lead.intakeCreatedAt) || 0, lastAction);
-  const stalled = daysSince(recent, now);
-  const stalledDays = stalled >= 2 ? stalled : 0;
+  const handoffTouch = Math.max(handoffProgress.latestEvent, dateMs(lead.dpaEnteredAt) || 0,
+    dateMs(application) || 0, dateMs(lead.intakeCreatedAt) || 0);
+  const stalled = daysSince(section === 'dpa' ? handoffTouch : recent, now);
+  const stalledDays = stalled >= 2 && (section !== 'dpa' || !handoffProgress.events[3]) ? stalled : 0;
   const priorityKey = JSON.stringify([entry.track?.key || '', section, lastAction, entry.nextTemplate || '']);
   const saved = lead.crmPriorityDone;
   const priorityDone = saved === priorityKey || (saved === entry.priorityKey &&

@@ -67,7 +67,8 @@
   font:inherit;color:#152348;background:white;border:1px solid #dae1ef;border-radius:8px;padding:6px 8px;cursor:pointer;
 }
 .phs-move-button {white-space:nowrap}
-.phs-handoff {display:grid;gap:9px}
+.phs-handoff {display:grid;gap:9px;padding:0 10px 10px}
+[data-handoff-card] > div > strong {text-transform:uppercase}
 .phs-handoff .phs-all-leads > summary {display:flex;align-items:center;justify-content:space-between}
 .phs-handoff .phs-all-leads > summary::before {content:"▸";margin-right:8px}
 .phs-handoff .phs-all-leads[open] > summary::before {content:"▾"}

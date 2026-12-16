@@ -1,46 +1,65 @@
-import { actions, createdLabel, creditMarkers, handoffStages, meter, percent } from './prephub-sections-model.mjs?v=4';
+import { actions, createdLabel, creditMarkers, handoffStages, meter, percent } from './prephub-sections-model.mjs?v=5';
 import { contactNumber } from './prephub-agent-ui.mjs?v=3';
 
 const letters = {credit:'C',income:'I',employment:'J',taxes:'T'};
 const bar = (value,label) => `<div class="phs-bar" role="progressbar" aria-label="${label}" aria-valuenow="${Math.round(value)}"><i style="width:${value}%"></i></div>`;
 const status = entry => entry.stalled ? `Stalled ${entry.stalled}d` : 'Moving';
 const badge = entry => `<span class="phs-badge${entry.stalled?' phs-stalled':''}">${status(entry)}</span>`;
-const engagement = entry => `${percent(meter(entry.checks.size,actions.length))} · ${entry.checks.size} of ${actions.length} actions`;
+const engagementCounts = entry => entry.section === 'dpa'
+  ? {done:entry.handoffProgress.completedInRange, possible:handoffStages.length, unit:'milestones'}
+  : {done:entry.checks.size, possible:actions.length, unit:'actions'};
+const engagement = ({done,possible,unit}) => `${percent(meter(done,possible))} · ${done} of ${possible} ${unit}`;
+const stageTitle = key => handoffStages.find(stage => stage.key === key)?.title;
 
 export function sectionViews(esc, crm) {
   const bubble = (track, on) => `<span tabindex="0" class="phs-bubble${on?'':' phs-off'}" aria-label="${esc(track.label)}${on?'':' (inactive)'}"><span aria-hidden="true">${letters[track.key]}</span><span class="phs-tooltip" aria-hidden="true">${esc(track.label)}</span></span>`;
   const field = (name,value) => `<div class="phs-field"><span>${name}</span><strong>${esc(value)}</strong></div>`;
 
-  function overview(list, key) {
-    const completed = list.reduce((total,entry) => total+entry.checks.size,0);
-    const possible = list.length * actions.length;
+  function ringCard(title, entries, counts = '', stage = '') {
+    const moving = entries.filter(entry => !entry.stalled).length;
+    const fraction = meter(moving,entries.length);
+    return `<div class="phs-ring-card"${stage ? ` data-handoff-card="${stage}"` : ''}>
+      <div class="phs-ring" style="--fraction:${fraction}%"><strong>${entries.length}</strong></div>
+      <div><strong>${esc(title)}</strong><small>${moving} moving · ${entries.length-moving} stalled</small></div>${counts}</div>`;
+  }
+
+  function overview(list, key, stageGroups = []) {
+    const handoff = key === 'dpa';
+    const completed = list.reduce((total,entry) => total+engagementCounts(entry).done,0);
+    const possible = list.length * (handoff ? handoffStages.length : actions.length);
     const value = meter(completed,possible);
     const subgroups = [
       ['Logged in',entry => entry.logged],
       ['Working in PrepHub',(entry,track) => entry.evidence.tracks?.[track]?.working],
       ['Responded to track',(entry,track) => entry.evidence.tracks?.[track]?.responded]
     ];
-    const cards = crm.tracks.map(track => {
-      const tracked = list.filter(entry => entry.tracks.includes(track));
-      const moving = tracked.filter(entry => !entry.stalled).length;
-      const fraction = meter(moving,tracked.length);
-      const counts = key !== 'preparation' ? '' : `<ul>${subgroups.map(([name,test]) =>
-        `<li><span>${name}</span><b>${tracked.filter(entry=>test(entry,track.key)).length}</b></li>`).join('')}</ul>`;
-      return `<div class="phs-ring-card"><div class="phs-ring" style="--fraction:${fraction}%"><strong>${tracked.length}</strong></div>
-        <div><strong>${esc(track.label)}</strong><small>${moving} moving · ${tracked.length-moving} stalled</small></div>${counts}</div>`;
-    }).join('');
-    return `<div class="phs-meter"><div><strong>Engagement meter</strong><small>Engagement actions recorded in this range</small></div>
-      ${bar(value,'Section engagement')}<div class="phs-meter-total"><b>${percent(value)}</b><small>${completed} of ${possible} actions</small></div></div>
+    const cards = handoff
+      ? stageGroups.map(({key,title,entries}) => ringCard(title,entries,'',key)).join('')
+      : crm.tracks.map(track => {
+        const tracked = list.filter(entry => entry.tracks.includes(track));
+        const counts = key !== 'preparation' ? '' : `<ul>${subgroups.map(([name,test]) =>
+          `<li><span>${name}</span><b>${tracked.filter(entry=>test(entry,track.key)).length}</b></li>`).join('')}</ul>`;
+        return ringCard(track.label,tracked,counts);
+      }).join('');
+    const unit = handoff ? 'milestones' : 'actions';
+    const description = handoff ? 'Handoff milestones recorded in this range' : 'Engagement actions recorded in this range';
+    return `<div class="phs-meter"><div><strong>Engagement meter</strong><small>${description}</small></div>
+      ${bar(value,'Section engagement')}<div class="phs-meter-total"><b>${percent(value)}</b><small>${completed} of ${possible} ${unit}</small></div></div>
       <div class="phs-rings">${cards}</div>`;
   }
 
   function row(entry, phone, owner, selected) {
     const {lead,days,tracks,trackCount} = entry;
     const id = esc(lead.id);
+    const counts = engagementCounts(entry);
+    const stage = entry.section === 'dpa' ? stageTitle(entry.handoffProgress.stage) : '';
+    const placement = stage
+      ? `<td data-column="Handoff stage"><b>${esc(stage)}</b></td>`
+      : `<td data-column="Tracks"><div class="phs-track-list">${crm.tracks.map(track=>bubble(track,tracks.includes(track))).join('')}</div>${tracks.length<trackCount?`<small>${trackCount-tracks.length} unidentified</small>`:''}</td>`;
     return `<tr class="phs-lead-row" data-ph-row="${id}"><td><input type="checkbox" data-select="${id}" aria-label="Select ${esc(lead.name)}" ${selected?'checked':''}></td>
       <td data-column="Name"><button type="button" class="op phs-name" data-dashboard="${id}" aria-expanded="false"><span aria-hidden="true">›</span> ${esc(lead.name)}</button></td>
-      <td data-column="Phone">${phone}</td><td data-column="Engagement">${bar(meter(entry.checks.size,actions.length),'Personal engagement')}<small>${engagement(entry)}</small></td>
-      <td data-column="Tracks"><div class="phs-track-list">${crm.tracks.map(track=>bubble(track,tracks.includes(track))).join('')}</div>${tracks.length<trackCount?`<small>${trackCount-tracks.length} unidentified</small>`:''}</td>
+      <td data-column="Phone">${phone}</td><td data-column="Engagement">${bar(meter(counts.done,counts.possible),'Personal engagement')}<small>${engagement(counts)}</small></td>
+      ${placement}
       <td data-column="Days in system">${days===null?'Unknown':`<b>Day ${days}</b> <small>· came in ${esc(createdLabel(lead.intakeCreatedAt))}</small>`}
         ${days===null?'':bar(meter(Math.min(days,30),30),'Days in system')}</td>
       <td data-column="Status">${badge(entry)}</td><td data-column="Move"><button type="button" class="phs-move-button" data-move="${id}" aria-label="Move ${esc(lead.name)}">↓ Move</button></td><td data-column="Owner">${owner}</td></tr>
@@ -76,7 +95,8 @@ export function sectionViews(esc, crm) {
     }).join('');
     const logs = [...(lead.crmMoveHistory || []),...(config.assignmentHistory?.(lead.dbId)||[])]
       .sort((a,b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
-    const handoff = entry.section === 'dpa' ? `<div class="phs-field phs-handoff-events"><span>Handoff milestones</span>
+    const handoff = entry.section === 'dpa' ? `<div class="phs-field phs-handoff-events">
+      <span>Handoff milestones · ${esc(stageTitle(entry.handoffProgress.stage))}</span><small>${engagement(engagementCounts(entry))}</small>
       <ol>${handoffStages.map(({title},index) => {
         const at = entry.handoffProgress.events[index];
         const record = config.canRecord && !at;
@@ -90,14 +110,13 @@ export function sectionViews(esc, crm) {
       : '<span class="phs-no-phone">Phone unavailable</span>';
     return `<article class="phs-dashboard" aria-label="${title} lead dashboard"><h3 id="${config.headingId}">${title} <span>Lead dashboard</span></h3>
       <div class="phs-dashboard-grid"><div><div class="phs-fields">${fields.map(([name,value])=>field(name,value)).join('')}</div>
-      <div class="phs-actions"><strong>Engagement <small>${engagement(entry)}</small></strong>
+      ${handoff || `<div class="phs-actions"><strong>Engagement <small>${engagement(engagementCounts(entry))}</small></strong>
         <ol>${actions.map((action,index)=>{
           const has = entry.checks.has(index+1);
           const record = config.canRecord && index >= 16 && !entry.evidence.actions[index+1];
           return `<li class="${has?'phs-completed':''}"><span aria-hidden="true">${has?'✓':''}</span><span class="phs-sr">${has?'Recorded:':'Pending:'}</span>${action}
             ${record?`<button type="button" data-agent-action="${index+1}" data-lead="${esc(lead.id)}" aria-label="Record ${action}">Record</button>`:''}</li>`;
-        }).join('')}</ol></div>
-      ${handoff}
+        }).join('')}</ol></div>`}
       <div class="phs-field"><span>Next step</span><strong>${esc(entry.next || 'Review lead')}</strong></div>
       <div class="phs-contact">${contacts}<button type="button" data-record="${esc(lead.id)}">Open in PrepHub</button>
       ${entry.handoff==='Handoff done' && entry.buyer?`<button type="button" data-dpa="${esc(entry.buyer.id)}">DPA Department</button>`:''}</div>

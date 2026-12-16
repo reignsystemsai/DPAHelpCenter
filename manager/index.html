@@ -191,7 +191,7 @@
   <link rel="stylesheet" href="/manager/prephub-redesign.css?v=3">
   <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=2">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
-  <link rel="stylesheet" href="/manager/prephub-sections.css?v=4">
+  <link rel="stylesheet" href="/manager/prephub-sections.css?v=5">
   <link rel="stylesheet" href="/manager/sidebar-drawer.css?v=1">
   <script src="/manager/sidebar-drawer.js?v=1" defer></script>
   <link rel="manifest" href="/manager/manifest.webmanifest">
@@ -1762,8 +1762,8 @@
         journey:prepJourney,contact:prepWorkflowData,agents:prepAssignmentAgents,ready:prepCountersReady,unavailable:prepJourneyUnavailable,
         evidence:prepSectionEvidence,archived:prepArchivedLeads,complete:prepSectionEvidenceReady,previewSchemaPending:prepPreviewSchemaPending});
     }
-    Promise.all([import("/manager/prephub-redesign.mjs?v=8"),import("/manager/prephub-install.mjs")]).then(async ([{mountPrepRedesign},{installPrepHub}])=>{
-      const {handoffStages}=await import("/manager/prephub-sections-model.mjs?v=4");
+    Promise.all([import("/manager/prephub-redesign.mjs?v=9"),import("/manager/prephub-install.mjs")]).then(async ([{mountPrepRedesign},{installPrepHub}])=>{
+      const {handoffStages}=await import("/manager/prephub-sections-model.mjs?v=5");
       paintPrepRedesign=mountPrepRedesign(prepCrmBoard,{
         crm:window.PrepCrm,escape:safeHtml,date:dateTime,selected:selectedPrepIds,selectionChanged:renderPrep,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
         install:installPrepHub,
