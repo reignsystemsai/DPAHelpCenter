@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  --navy: #081f5c;
+  --navy: #021124;
   --ink: #152348;
   --red: #d22630;
   --line: #d8e3f6;
@@ -34,7 +34,7 @@ body {
   justify-content: center;
   padding: clamp(30px,5vw,65px);
   color: #fff;
-  background: linear-gradient(145deg,#081f5c,#152348);
+  background: linear-gradient(145deg,#021124,#152348);
   border-top: 4px solid var(--red);
 }
 .brand {
@@ -78,7 +78,7 @@ button {
   transition: background .18s,box-shadow .18s;
 }
 #schedule button { margin-top: 12px; justify-self: start; }
-button:hover { background: var(--ink); box-shadow: 0 6px 20px #081f5c33; }
+button:hover { background: var(--ink); box-shadow: 0 6px 20px #02112433; }
 button:disabled { opacity: .7; cursor: wait; }
 button:focus-visible,select:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 #participants { display: grid; gap: 10px; margin-top: 14px; }

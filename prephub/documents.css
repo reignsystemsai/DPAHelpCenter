@@ -1,4 +1,4 @@
-#documents-workstation{--dw-navy:#081f5c;--dw-blue:#0057b8;--dw-line:#d6dde8;--dw-muted:#637086}
+#documents-workstation{--dw-navy:#021124;--dw-blue:#0057b8;--dw-line:#d6dde8;--dw-muted:#637086}
 #documents-workstation .intro{max-width:850px}
 #documents-workstation button,#documents-workstation input,#documents-workstation textarea{font:inherit}
 #documents-workstation input,#documents-workstation textarea{width:100%;border:1px solid var(--dw-line);border-radius:3px;padding:12px;color:var(--dw-navy);background:#fff}
@@ -49,7 +49,7 @@
 #documents-workstation .dw-note-footer .action{margin:0;border-radius:3px;font-size:13px;padding:11px 16px}
 #documents-workstation .dw-summary .eyebrow{color:#b7c7e2}
 #documents-workstation .dw-summary h2{color:#fff}
-html body #homebuyer-credit-staging #documents-workstation .dw-summary{background:#081f5c;color:#fff;border-color:#081f5c}
+html body #homebuyer-credit-staging #documents-workstation .dw-summary{background:#021124;color:#fff;border-color:#021124}
 #documents-workstation .dw-name-row input{font-weight:400}
 #documents-workstation .dw-summary-stat{margin:22px 0 14px}
 #documents-workstation .dw-summary-stat strong{display:block;font-size:34px;font-weight:500;color:#fff}
@@ -60,8 +60,8 @@ html body #homebuyer-credit-staging #documents-workstation .dw-summary{backgroun
 #documents-workstation .dw-packet-person{font-size:12px;color:#d2dbed;margin:8px 0;display:flex;justify-content:space-between;gap:10px}
 #documents-workstation .dw-send .action{width:100%;margin:16px 0 10px;border-radius:3px}
 #documents-workstation .dw-preview-note{font-size:11px!important;line-height:1.5;color:var(--dw-muted);border-top:1px solid var(--dw-line);padding-top:12px;margin:15px 0 0!important}
-#documents-workstation .dw-review-dialog{max-width:640px;width:calc(100% - 32px);max-height:85vh;overflow:auto;border:1px solid #d8e1ed;border-radius:6px;padding:26px;background:rgba(250,252,255,.96);backdrop-filter:blur(18px);color:var(--dw-navy);box-shadow:0 24px 80px #081f5c30}
-#documents-workstation .dw-review-dialog::backdrop{background:rgba(8,31,92,.22);backdrop-filter:blur(5px)}
+#documents-workstation .dw-review-dialog{max-width:640px;width:calc(100% - 32px);max-height:85vh;overflow:auto;border:1px solid #d8e1ed;border-radius:6px;padding:26px;background:rgba(250,252,255,.96);backdrop-filter:blur(18px);color:var(--dw-navy);box-shadow:0 24px 80px #02112430}
+#documents-workstation .dw-review-dialog::backdrop{background:rgba(2,17,36,.22);backdrop-filter:blur(5px)}
 #documents-workstation .dw-dialog-heading{display:flex;justify-content:space-between;align-items:start;gap:18px;margin-bottom:18px}
 #documents-workstation .dw-close{border:0;background:transparent;color:var(--dw-navy);font-size:26px;line-height:1;padding:0 5px}
 #documents-workstation .dw-review-dialog p{font-size:13px;margin:10px 0}
