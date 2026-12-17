@@ -1,5 +1,5 @@
 /* Shared customer-facing visual system. Existing workflows own behavior. */
-:root{--dpa-navy:#081f5c;--dpa-red:#d22630;--dpa-rule:#d9dee7;--dpa-text:#566078;--dpa-font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+:root{--dpa-navy:#021124;--dpa-red:#d22630;--dpa-rule:#d9dee7;--dpa-text:#566078;--dpa-font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
 #dpa-desktop-funnel #gaPage{max-width:1440px;font-family:var(--dpa-font);padding-bottom:0}
 #dpa-desktop-funnel #gaPage .ga-header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px 48px;background:#fff}
 #dpa-desktop-funnel #gaPage .ga-brand-group{flex-shrink:0}
@@ -22,7 +22,7 @@
 #dpa-desktop-funnel #gaPage .ga-glass-label{font-size:15px;line-height:1.3;font-weight:500;letter-spacing:0;max-width:70px}
 #dpa-desktop-funnel #gaPage .ga-glass-amount{font-size:62px;line-height:1;letter-spacing:-3px;font-weight:800}
 #dpa-desktop-funnel #gaPage .ga-glass-explore{border-radius:3px;min-height:46px;padding:12px 22px;font-size:15px;font-weight:500;line-height:1.4;margin:0}
-#dpa-desktop-funnel #gaPage .ga-glass-action{border-left:1px solid rgba(8,31,92,.25);padding-left:24px}
+#dpa-desktop-funnel #gaPage .ga-glass-action{border-left:1px solid rgba(2,17,36,.25);padding-left:24px}
 #dpa-desktop-funnel #gaPage .ga-programs{display:grid;grid-template-columns:260px minmax(0,1fr);column-gap:32px;padding:36px 48px 10px}
 #dpa-desktop-funnel #gaPage .ga-programs h2{font-size:36px;line-height:1.05;letter-spacing:-1.2px;font-weight:500;margin:0;border-right:1px solid var(--dpa-rule);padding-right:24px}
 #dpa-desktop-funnel #gaPage .ga-program-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;align-items:start}
@@ -59,7 +59,7 @@ html body #homebuyer-credit-staging .checkrow{border-radius:3px;font-weight:400}
 html body #homebuyer-credit-staging .cp-plan h3{font-weight:500;letter-spacing:-.6px}
 html body #homebuyer-credit-staging .cp-plan p,html body #homebuyer-credit-staging .cp-plan ul{font-size:14px;line-height:1.6}
 html body #homebuyer-credit-staging .wb-check-item{border-bottom-color:var(--dpa-rule)}
-html body .wb-dialog{font-family:var(--dpa-font);border-radius:6px;box-shadow:0 12px 48px rgba(8,31,92,.14)}
+html body .wb-dialog{font-family:var(--dpa-font);border-radius:6px;box-shadow:0 12px 48px rgba(2,17,36,.14)}
 html body :is(#dpa-dti-page,#dpa-job-desktop-page,#dpa-taxes-page){font-family:var(--dpa-font)}
 html body :is(#dpa-dti-page,#dpa-job-desktop-page,#dpa-taxes-page) :is(h1,h2,h3){font-weight:500;letter-spacing:-.5px}
 html body :is(#dpa-dti-page,#dpa-job-desktop-page,#dpa-taxes-page) :is(button,input,select){font-family:var(--dpa-font);border-radius:4px}
@@ -136,7 +136,7 @@ html body #homebuyer-credit-staging .account{font-size:12px}
 #dpa-desktop-funnel #gaPage .ga-glass-amount{font-size:40px}
 }
 
-#dpa-desktop-funnel #gaPage .ga-glass{background:rgba(255,255,255,.78);box-shadow:0 8px 28px rgba(8,31,92,.06)}
+#dpa-desktop-funnel #gaPage .ga-glass{background:rgba(255,255,255,.78);box-shadow:0 8px 28px rgba(2,17,36,.06)}
 #dpa-desktop-funnel #gaPage :is(.ga-primary,.ga-glass-explore,.ga-detail-cta){transition:background-color .18s ease,box-shadow .18s ease}
 #dpa-desktop-funnel #gaPage :is(.ga-primary,.ga-glass-explore,.ga-detail-cta,.ga-program-toggle):focus-visible{outline:2px solid var(--dpa-navy);outline-offset:4px}
 @media(max-width:899px){
