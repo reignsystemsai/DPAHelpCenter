@@ -144,7 +144,6 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
         <div class="parts">${PARTS.map((p) => `<button class="part${p[0] === S.part ? ' on' : ''}" data-p="${p[0]}" ${open.includes(p) ? '' : 'disabled'}>${p[0]}</button>`).join('')}</div>
         <div class="times">${days[S.day].filter((d) => inPart(d, part)).map((d) => `<button class="time${S.slot === d.toISOString() ? ' on' : ''}" data-s="${d.toISOString()}">${fmtTime(d)}</button>`).join('')}</div>
         <button class="btn" id="go" style="margin-top:18px;height:60px;font-size:18px" ${S.slot ? '' : 'disabled'}>${S.slot ? 'Book my call · ' + fmtDay(new Date(S.slot)) + ' ' + fmtTime(new Date(S.slot)) : 'Pick a time above'}</button>
-        <p class="muted" style="font-size:12px;margin:10px 0 0;text-align:center">By tapping Book, you ask the DPA Help Center affiliate professional assigned to your call to call you at ${esc(fmtPhone(S.who.phone))}. <a href="/privacy/" target="_blank" style="color:inherit">Privacy Policy</a></p>
         <div class="msg" id="gm">${note ? `<span class="err">${esc(note)}</span>` : ''}</div>`;
       pk.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { S.day = b.dataset.k; S.slot = null; draw(); }));
       pk.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { S.part = b.dataset.p; S.slot = null; draw(); }));
