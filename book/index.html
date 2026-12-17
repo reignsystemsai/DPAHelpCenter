@@ -31,7 +31,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
 .done{display:flex;gap:12px;align-items:center;padding:14px 16px;background:#fff;border-radius:16px;margin-top:10px}.done i{font-style:normal;color:#fff;background:var(--navy);border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
 @media(max-width:480px){.times{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr 1fr}}
 </style></head><body><div class="wrap">
-<a class="brand" href="/" style="text-decoration:none;color:var(--navy)"><span>DPA</span> HELP CENTER</a><div class="muted" style="font-size:12px;margin-top:2px">Where Homebuyers Prepare for Homeownership</div>
+<a class="brand" href="/" style="text-decoration:none;color:var(--navy)"><span>DPA</span> HELP CENTER</a>
 <div id="app"></div>
 <p class="muted" style="font-size:12px;margin-top:26px;text-align:center">Questions? Call 1-833-302-8953 · <a href="/privacy/" style="color:inherit">Privacy Policy</a></p>
 </div>
@@ -94,7 +94,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
     S.queue = S.track === 'credit' ? ['credit repair'] : S.track === 'prep' ? ['mortgage'] : ['real estate', 'mortgage'];
     const credit = S.track === 'credit' || S.track === 'prep';
     app.innerHTML = credit
-      ? `<div class="eyebrow" style="margin-top:18px">You're not denied. You're just a little unprepared.</div><h1 style="margin-top:8px">Let's talk. You're closer than you think.</h1>${offer()}
+      ? `<div class="eyebrow" style="margin-top:18px;text-transform:none;letter-spacing:0;font-size:15px;line-height:1.45">${S.st === 'GA' ? 'Georgia homebuyers' : S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment, and you could be one of them.</div><h1 style="margin-top:8px">Let's talk. You're closer than you think.</h1>${offer()}
         <div class="card urgent"><b>This call could be the difference between renting another year and owning your first home.</b><br>Get the details on the money you may qualify for and exactly what to do next. It's free, and it only takes 15 minutes.</div>
         <div class="card"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p>${form()}</div>`
       : `<h1>You're ready for the next step.</h1>${offer()}<p class="muted" style="margin-top:16px">Book two short calls to get the details: one with a real estate agent and one with a loan officer.</p>

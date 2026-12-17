@@ -237,7 +237,9 @@ async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string
   const actions=[{label:"Book my free call now",url:book}];
   if(accessUrl)actions.push({label:"Open my PREPHUB",url:accessUrl});
   return {subject:c.subject,text:[c.title,c.intro,[c.amount,c.amountNote].filter(Boolean).join(" "),c.urgency,c.action,"Book my free call now: "+book,c.ps].filter(Boolean).join("\n\n"),
-    html:renderDpaEmail({...publisher,title:c.title,eyebrow:c.eyebrow,preheader:c.urgency,bodyHtml,actions,closing:"Let's get you home,"})};
+    // The eyebrow here is a full sentence, so give it normal letter spacing.
+    html:renderDpaEmail({...publisher,title:c.title,eyebrow:c.eyebrow,preheader:c.urgency,bodyHtml,actions,closing:"Let's get you home,"})
+      .replace("font-size:12px;letter-spacing:0.28em;color:#C9D6F2;font-weight:600","font-size:16px;line-height:1.45;letter-spacing:0;color:#FFFFFF;font-weight:700")};
 }
 
 async function intakeReceiptKey(payload: Record<string, unknown>) {
