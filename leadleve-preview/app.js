@@ -137,7 +137,8 @@ function crmView() {
   const total = engagedSteps().length;
   const counter = (v, label, color) => `<div class="counter"><div class="n">${v}</div><div class="label" style="letter-spacing:.16em">${label}</div><div style="width:76px;height:3px;margin:8px auto 0;background:${color}"></div></div>`;
   const row = (l, cells) => `<tr><td><a href="#" data-lead="${l.id}" style="font-weight:700">${name(l)}</a><div class="msg">${esc(l.phone)}</div></td>${cells}</tr>`;
-  return `
+  const nx = upcoming()[0];
+  return `${nx ? `<a href="#" class="call nextcall" id="nextCall" style="text-decoration:none;color:inherit;margin-bottom:18px"><span class="live"></span><div style="flex:1"><div class="label" style="color:var(--red)">Next booked call</div><b style="font-size:18px">${esc(nx.name || 'Client')} · ${fmtCallDay(new Date(nx.starts_at))} at ${fmtCallTime(new Date(nx.starts_at))}</b></div><span class="msg">${upcoming().length} upcoming ›</span></a>` : ''}
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div class="label">Client preparation pipeline</div>
     <button class="btn" id="addLead" style="height:42px;font-size:12px;letter-spacing:.08em">+ ADD LEAD</button>
@@ -480,14 +481,31 @@ function renderCalendarSetup(note = '') {
     catch (err) { btn.disabled = false; btn.textContent = 'Save my calendar'; const m = f.querySelector('.msg:last-child'); m.textContent = err.message; m.style.color = 'var(--red)'; }
   };
 }
+const upcoming = () => ((S.book && S.book.bookings) || []).filter((x) => x.status !== 'canceled' && new Date(x.starts_at) > new Date(Date.now() - 15 * 60000)).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+const fmtCallDay = (d) => { const k = (x) => x.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); const t = new Date();
+  return k(d) === k(t) ? 'Today' : k(d) === k(new Date(Date.now() + 864e5)) ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/New_York' }); };
+const fmtCallTime = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
+const telFmt = (p) => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : (p || ''); };
+function callsCard() {
+  const up = upcoming(), days = {};
+  up.forEach((x) => { const k = fmtCallDay(new Date(x.starts_at)); (days[k] = days[k] || []).push(x); });
+  return `<section style="display:grid;gap:14px;max-width:760px">
+    <h1 class="bigt" style="font-size:clamp(30px,5vw,40px)">Your booked calls</h1>
+    ${up.length ? Object.keys(days).map((k) => `<div class="label" style="color:var(--red);margin-top:6px">${esc(k)}</div>${days[k].map((x) => `<div class="call">
+      <div class="call-t">${fmtCallTime(new Date(x.starts_at))}<small>15 min · phone</small></div>
+      <div style="flex:1;min-width:0"><b style="font-size:17px">${esc(x.name || 'Client')}</b><div class="msg">${esc(telFmt(x.phone))}</div></div>
+      ${x.phone ? `<a class="btn" href="tel:${esc(String(x.phone).replace(/[^0-9+]/g, ''))}" style="text-decoration:none;height:44px;padding:0 20px">Call</a>` : ''}</div>`).join('')}`).join('')
+    : `<div class="call" style="justify-content:center"><span class="msg">No calls booked yet. ${S.book && S.book.enabled ? 'New bookings show up here the moment a client books.' : 'Turn on booked calls under Get clients to start getting booked.'}</span></div>`}
+  </section>`;
+}
 function calendarView() {
   const c = S.cal || {}, r = c.rules || [];
   const by = {}; r.forEach((x) => (by[x.weekday] = by[x.weekday] || []).push(h12(x.start_time.slice(0, 5)) + ' – ' + h12(x.end_time.slice(0, 5))));
-  return `<section class="float" style="padding:32px;border-radius:26px;max-width:620px">
-    <div class="label">Your calendar · Eastern</div>
+  return `<div style="display:grid;gap:22px">${callsCard()}<section class="float" style="padding:32px;border-radius:26px;max-width:620px">
+    <div class="label">Your hours · Eastern</div>
     <div style="margin-top:12px">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid rgba(2,17,36,.06)"><b>${DAYS[d]}</b><span class="msg" style="text-align:right">${by[d] ? by[d].join('<br>') : 'Not available'}</span></div>`).join('')}</div>
     <div class="msg" style="margin-top:14px">Bookings go to ${esc(c.notify_email || '')} · Reminders to ${esc(c.notify_phone || '')}</div>
-    <button class="btn ghost" id="editCal" style="margin-top:20px">Edit hours</button></section>`;
+    <button class="btn ghost" id="editCal" style="margin-top:20px">Edit hours</button></section></div>`;
 }
 
 async function render() {
@@ -508,6 +526,7 @@ async function render() {
   bind();
 }
 function bind() {
+  const nc = document.getElementById('nextCall'); if (nc) nc.onclick = (e) => { e.preventDefault(); go('calendar'); };
   const ec = document.getElementById('editCal'); if (ec) ec.onclick = () => { S.tab = 'calendar-edit'; render(); };
   app.querySelectorAll('[data-lead]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); go('lead', a.dataset.lead); }));
   const back = document.getElementById('back'); if (back) back.onclick = (e) => { e.preventDefault(); go('crm'); };
