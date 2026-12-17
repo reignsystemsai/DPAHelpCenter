@@ -66,11 +66,10 @@ export function letsTalkEmailParts({ firstName, state }) {
   const code = stateCode(state), offer = offers[code];
   const where = code === "FL" ? "Florida" : code === "GA" ? "Georgia" : "";
   return {
-    subject: (name ? name + ", let" : "Let") + "'s talk. You're closer than you think.",
+    subject: (name ? name + ", let" : "Let") + "'s talk homeownership" + (offer ? " – get up to " + offer.amount : ""),
     title: (name ? "Let's talk, " + name + "." : "Let's talk.") + " You're closer than you think.",
-    eyebrow: "YOU'RE NOT DENIED. YOU'RE JUST A LITTLE UNPREPARED.",
-    intro: where ? where + " homebuyers may qualify for help with their down payment, and you could be one of them."
-      : "You may qualify for help with your down payment, and you could be one of them.",
+    eyebrow: (where ? where + " homebuyers" : "Homebuyers") + " are getting help with their down payment, and you could be one of them.",
+    intro: "Let's talk about what you may qualify for and exactly what it takes to get you into your first home.",
     amount: offer ? "Get up to " + offer.amount : "",
     amountNote: offer ? "in " + where + " down payment assistance toward your down payment and closing costs through " + offer.program + ". " + qualifier : "",
     urgency: "One 15-minute call could be the difference between renting another year and getting the keys to your own home.",
