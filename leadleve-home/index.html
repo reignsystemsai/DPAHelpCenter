@@ -116,11 +116,17 @@ details>div{padding:0 26px 24px;color:var(--muted);line-height:1.65;font-size:15
 .stat{padding:18px 20px;flex:1 0 auto;min-width:140px;white-space:nowrap;border-radius:22px;background:linear-gradient(135deg,rgba(255,255,255,.74),rgba(234,241,255,.46));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.9);box-shadow:0 12px 30px rgba(2,17,36,.06)}
 .stat .label{font-size:11px}
 .per{border:none;background:none;color:var(--muted);cursor:pointer;padding:4px 0;font:inherit}.per.on{color:var(--navy);border-bottom:2px solid var(--red)}
-.stat b{display:block;font-size:clamp(26px,2.6vw,36px);font-weight:900;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat b{display:block;font-size:clamp(28px,2.6vw,38px);font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums;margin-top:14px;color:var(--navy)}
+.stat{display:flex;flex-direction:column;justify-content:space-between}
+.stat .sl{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.stat .sl i{flex:0 0 6px;width:6px;height:6px;border-radius:50%}
+.stat.all{background:linear-gradient(135deg,#021124,#0B2145);border-color:rgba(2,17,36,.9);box-shadow:0 14px 34px rgba(2,17,36,.22)}
+.stat.all .sl{color:rgba(255,255,255,.62)}.stat.all b{color:#fff}
 @media(max-width:600px){
 .statwin{margin:0 -4px}
 .statrow{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:6px 4px 14px;margin:0;-webkit-overflow-scrolling:touch}
-.statrow>.stat{flex:0 0 calc(50% - 6px);min-width:0;white-space:normal;scroll-snap-align:start}
+.statrow>.stat{flex:0 0 calc(50% - 6px);min-width:0;white-space:normal;scroll-snap-align:start;padding:16px 16px 18px;border-radius:20px}
+.stat .sl{font-size:9.5px;letter-spacing:.1em}
 .statdots{display:flex;justify-content:center;gap:8px;margin:0 0 18px}.statdots i{width:8px;height:8px;border-radius:50%;background:rgba(2,17,36,.18);transition:.3s}.statdots i.on{background:var(--red);width:22px;border-radius:999px}
 #finalcta{padding-bottom:6px!important}#finalcta .glass{padding:40px 22px 34px!important}footer{padding:14px 0 28px!important}
 }
@@ -147,10 +153,10 @@ details>div{padding:0 26px 24px;color:var(--muted);line-height:1.65;font-size:15
         </div>
       </div>
       <div class="statwin"><div class="statrow">
-        <div class="stat"><span class="label"><span class="tag c" style="height:20px;min-width:22px">C</span> Credit repair</span><b data-stat="credit">0</b></div>
-        <div class="stat"><span class="label"><span class="tag m" style="height:20px;min-width:22px">M</span> Mortgage</span><b data-stat="homebuyers">0</b></div>
-        <div class="stat"><span class="label"><span class="tag r" style="height:20px;min-width:22px">R</span> Real estate</span><b data-stat="homebuyers">0</b></div>
-        <div class="stat"><span class="label">All customers</span><b data-stat="total">0</b></div>
+        <div class="stat"><span class="sl"><i style="background:#D22630"></i>Credit repair</span><b data-stat="credit">0</b></div>
+        <div class="stat"><span class="sl"><i style="background:#021124"></i>Mortgage</span><b data-stat="homebuyers">0</b></div>
+        <div class="stat"><span class="sl"><i style="background:#8FA3C8"></i>Real estate</span><b data-stat="homebuyers">0</b></div>
+        <div class="stat all"><span class="sl">All customers</span><b data-stat="total">0</b></div>
       </div></div>
       <div class="statdots"><i class="on"></i><i></i></div>
       <script>(function(){var r=document.querySelector('.statrow'),d=document.querySelectorAll('.statdots i'),hold=0;
