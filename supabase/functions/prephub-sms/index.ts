@@ -3,7 +3,8 @@ import { instagramHandoff, instagramMessage } from "../_shared/prephub-instagram
 import { approvalRcsChip, approvalRcsConfig } from "../_shared/approval-rcs.mjs";
 import {helixVoiceMedia, transcribeHelixVoice} from "./helix-voice.mjs";
 import {ownerForwardLeadId,suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
-import {prephubPlanSms,resolveDpaOfferState,letsTalkSms,letsTalkBookingUrl} from "../../../manager/dpa-state-offer.mjs";
+import {prephubPlanSms,resolveDpaOfferState,letsTalkSms} from "../../../manager/dpa-state-offer.mjs";
+import {bookingLink} from "../_shared/booking-link.ts";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import {dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {makeJourneySms} from "../_shared/dpa-journey.ts";
@@ -147,7 +148,7 @@ async function dispatchOwnerReminder(service:string,account:string,key?:string) 
 }
 async function planIntakeBody(details:any){
   const url=await prephubEntry(db,details.lead_id);
-  const lead=await db.from("prephub_leads").select("assessment,credit_score").eq("id",details.lead_id).single();
+  const lead=await db.from("prephub_leads").select("assessment").eq("id",details.lead_id).single();
   if(lead.error)throw lead.error;
   if(instagramHandoff(lead.data?.assessment)) {
     return approvedSmsFormat(instagramMessage(details.first_name) + " " + url);
@@ -155,9 +156,8 @@ async function planIntakeBody(details:any){
   // Not 100% ready: the first text invites them to book a free 15-minute call (state-specific offer).
   // 640+ credit books a prep call with a loan officer; under 640 books with a down payment specialist.
   const state=resolveDpaOfferState(details);
-  const credit=Number(lead.data?.credit_score ?? lead.data?.assessment?.credit_score);
   const body=Number(details.score)<100
-    ? letsTalkSms({firstName:details.first_name,state,url:letsTalkBookingUrl({state,prep:Number.isFinite(credit)&&credit>=640})})
+    ? letsTalkSms({firstName:details.first_name,state,url:await bookingLink(details.lead_id)})
     : prephubPlanSms({firstName:details.first_name,score:details.score,section:details.section,state,url});
   if(dpaReadinessSmsSegments(body).segments>2)throw Error("PREPHUB plan text exceeds two segments");
   return body;

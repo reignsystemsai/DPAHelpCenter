@@ -1,5 +1,6 @@
 import { instagramEmail, instagramHandoff } from "../_shared/prephub-instagram-handoff.ts";
-import {resolveDpaOfferState,letsTalkBookingUrl,letsTalkEmailParts} from "../../../manager/dpa-state-offer.mjs";
+import {resolveDpaOfferState,letsTalkEmailParts} from "../../../manager/dpa-state-offer.mjs";
+import {bookingLink} from "../_shared/booking-link.ts";
 import {preparationEmailHtml,preparationEmailText} from "../../../manager/prephub-plan-email.mjs";
 import {renderDpaAccessEmail,renderDpaEmail,escapeDpaEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
@@ -226,10 +227,10 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
 }
 
 // First email for leads who are not 100% ready: "Let's talk" + book a free 15-minute call, with their state's offer.
-async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,accessUrl:string,credit:number) {
+async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,accessUrl:string) {
   const state=resolveDpaOfferState(lead);
   const c=letsTalkEmailParts({firstName,state});
-  const book=letsTalkBookingUrl({state,prep:Number.isFinite(credit)&&credit>=640});
+  const book=await bookingLink(lead.id);
   const publisher=await dpaEmailPublisher(db,email);
   const amount=c.amount?`<div style="background:#021124;color:#FFFFFF;border-radius:10px;padding:18px 20px;margin:18px 0"><div style="font-size:30px;font-weight:900">${escapeDpaEmail(c.amount)}</div><div style="font-size:14px;color:#C9D6F2">${escapeDpaEmail(c.amountNote)}</div></div>`:"";
   const bodyHtml=`<p>${escapeDpaEmail(c.intro)}</p>${amount}<p style="border-left:4px solid #D22630;padding-left:14px;font-weight:700">${escapeDpaEmail(c.urgency)}</p><p>${escapeDpaEmail(c.action)}</p><p style="color:#5B6A8E;font-size:14px">${escapeDpaEmail(c.ps)}</p>`;
@@ -552,7 +553,7 @@ Deno.serve(async (req: Request) => {
     let letsTalk:any;
     if(letsTalkFirst)try{
       const access=dpa?await prephubEntry(supabase,lead.id,"application").catch(()=>""):loginUrl;
-      letsTalk=await renderLetsTalkEmail(supabase,lead,email,firstName,access?(tracking?.link(access)||access):"",Number(payload.credit_score ?? lead.assessment?.credit_score));
+      letsTalk=await renderLetsTalkEmail(supabase,lead,email,firstName,access?(tracking?.link(access)||access):"");
     }catch(error){console.error("Lets-talk email unavailable",error instanceof Error?error.message:"Unknown");}
     const override=handoff||letsTalk||dpaWelcome||(dpa&&letsTalkFirst?await renderDpaIntakeWelcome(supabase,lead,email,tracking):undefined);
     const result=dpa||loginUrl||letsTalk ? await sendPrepHubEmail(supabase, email,firstName,score,focusAreas,loginUrl,
