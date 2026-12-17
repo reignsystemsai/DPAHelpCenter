@@ -817,9 +817,45 @@ async function render() {
   else if (S.tab === 'agreement') shell(agreementView());
   else if (S.tab === 'calendar') shell(calendarView());
   else if (S.tab === 'clients') { shell(clientsView()); bindClients(); if (!S.feed) loadFeed(); return; }
+  else if (PROMO) shell(webinarDemo());
   else shell(soon('Webinar', 'Webinar upload and watch tracking are being built next.'));
   bind();
 }
+/* ---------- promo replay tour (?promo=1): plays the whole site by itself for screen recording ---------- */
+const PROMO = /[?&]promo=1/.test(location.search);
+function webinarDemo() {
+  return `<section class="wd" data-tour="webinar">
+    <div class="wd-top"><div><div class="label" style="color:var(--red)">Your webinar room</div><h1 class="bigt" style="font-size:clamp(30px,5vw,42px)">Webinar</h1></div><button class="btn ghost" type="button">Upload a new video</button></div>
+    <div class="wd-player" data-tour="player">
+      <div class="wd-scene"><div class="wd-glow"></div><div class="wd-host"><i></i><b></b></div>
+        <div class="wd-slide"><span>FIRST-TIME HOMEBUYER</span><strong>Get ready to buy<br>in 4 steps</strong><em>Credit · Income · Work history · Taxes</em></div></div>
+      <div class="wd-badge"><span class="live"></span>Replay · plays 24/7</div>
+      <div class="wd-cta">Book my free call</div>
+      <div class="wd-bar"><span class="wd-play">❚❚</span><div class="wd-track"><i></i></div><span class="wd-time">04:12 / 18:30</span></div>
+    </div>
+    <div class="wd-stats" data-tour="wstats">
+      <div><strong>128</strong><span>Watched this month</span></div><div><strong>74%</strong><span>Average watched</span></div><div><strong>31</strong><span>Clicked Book my call</span></div><div><strong>19</strong><span>Calls booked</span></div>
+    </div>
+    <p class="msg">Every client who watches is tracked on their card, so you know who's warm before you call.</p>
+  </section>`;
+}
+const PROMO_TOUR = () => { const k = S.leads.find((x) => x.id === 's4') ? 's4' : (S.leads[0] || {}).id;
+  return [
+  { sel: '[data-tour="title"]', tab: 'crm', t: 'Welcome to LeadLeve', d: 'Pre-qualified first-time homebuyers, delivered to your own CRM. Here is everything you get.' },
+  { sel: '[data-tour="counters"]', t: 'Every client, every stage', d: 'New, Engaged / Preparation, Engaged / Processing and Closed. Clients move across as they work with you.' },
+  { sel: '[data-tour="prio"]', t: 'Top Priorities', d: 'Your call list for today, worst first. Call, open or check off each client in one tap.' },
+  { sel: `tr[data-open="${k}"]`, t: 'Open any client', d: 'Tap a client to open their dashboard.', act: () => { S.open = null; S.stOpen = S.stOpen || {}; S.stOpen[(S.leads.find((x) => x.id === k) || {}).section || 'new'] = true; render(); } },
+  { sel: '.cd', t: 'The client dashboard', d: 'Score, engagement, status and next step, all in one place.', act: () => { S.open = k; render(); } },
+  { sel: `[data-tour="pay-${k}"]`, t: 'Call in one tap', d: 'Tap their number. Your phone rings, then LeadLeve connects the client. Every call is recorded.' },
+  { sel: `[data-calls="${k}"]`, t: 'AI writes the call notes', d: 'After every call, AI writes the summary and the next step. No notes to type.' },
+  { sel: '#nextCall', t: 'Booked calls on your calendar', d: 'Clients book a time with you. Your next call is always right here.', act: () => { S.open = null; render(); window.scrollTo(0, 0); } },
+  { sel: '.mcal', tab: 'calendar', act: () => { const f = upcoming()[0]; if (f) { S.calDay = new Date(f.starts_at).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); S.calMonth = S.calDay.slice(0, 7); render(); } }, t: 'Your booking calendar', d: 'You set your days and hours. Clients book straight into them.' },
+  { sel: '[data-tour="player"]', tab: 'webinar', t: 'Your webinar room', d: 'Upload your video once. It plays 24/7 and sends viewers to book a call with you.' },
+  { sel: '[data-tour="wstats"]', t: 'See who is watching', d: 'Views, watch time and booked calls, tracked on every client.' },
+  { sel: '#feed', tab: 'clients', t: 'Live clients in your city', d: 'Homebuyers preparing right now, ready to be delivered to you.' },
+  { sel: '[data-tour="buy"]', t: 'Get clients on demand', d: 'Buy clients or booked calls whenever you want more. They land in your CRM instantly.' },
+  { sel: '[data-tour="title"]', tab: 'crm', t: 'That is LeadLeve', d: 'Clients, calls, calendar, webinar and AI notes. One place. Claim your seat at leadleve.com.' }];
+};
 /* ---------- guided tour ---------- */
 const TOUR = () => { const cr = S.ws.industry === 'credit repair', k = S.leads.find((x) => x.id === 's4') ? 's4' : (S.leads[0] || {}).id;
   return [
@@ -840,7 +876,7 @@ const TOUR = () => { const cr = S.ws.industry === 'credit repair', k = S.leads.f
   { sel: '[data-tab="setup"]', t: 'Engagement setup', d: 'Set the engagement points your clients go through. That is it, you are ready.' }];
 };
 function tour(start = 0, first = false) {
-  const steps = TOUR(); let i = start;
+  const steps = PROMO ? PROMO_TOUR() : TOUR(); let i = start;
   document.querySelectorAll('.tour').forEach((x) => x.remove());
   const wrap = document.createElement('div'); wrap.className = 'tour';
   wrap.innerHTML = '<div class="tour-hole"></div><div class="tour-dot"></div><div class="tour-card"></div>'; document.body.appendChild(wrap);
@@ -860,6 +896,8 @@ function tour(start = 0, first = false) {
     el = document.querySelector(st.sel); if (!el) { if (i < steps.length - 1) { i++; return show(); } return end(); }
     el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await new Promise((r) => setTimeout(r, 380));
     const last = i === steps.length - 1, dur = 4200 + st.d.length * 28;
+    if (PROMO) { card.innerHTML = `<div class="label" style="color:var(--red)">LeadLeve · ${i + 1} of ${steps.length}</div><h3>${st.t}</h3><p>${st.d}</p>${last ? '' : `<div class="tour-bar"><i style="animation-duration:${dur}ms"></i></div>`}`;
+      if (!last) timer = setTimeout(() => { i++; show(); }, dur); place(); dot.classList.remove('tap'); void dot.offsetWidth; dot.classList.add('tap'); return; }
     card.innerHTML = `<div class="label" style="color:var(--red)">Tour · ${i + 1} of ${steps.length}</div><h3>${st.t}</h3><p>${st.d}</p>${last ? '' : `<div class="tour-bar"><i style="animation-duration:${dur}ms"></i></div>`}
       <div class="tour-btns">${i === steps.length - 1 ? '<button class="tour-skip tour-replay">↺ Replay tour</button>' : first ? '<span></span>' : '<button class="tour-skip">Close tour</button>'}<span style="flex:1"></span>${i ? '<button class="btn ghost tour-back">Back</button>' : ''}<button class="btn tour-next">${i === steps.length - 1 ? 'Get my first clients' : 'Next'}</button></div>`;
     const rp = card.querySelector('.tour-replay'), sk = card.querySelector('.tour-skip'); if (sk) sk.onclick = rp ? () => { i = 0; show(); } : end;
@@ -880,7 +918,7 @@ function bind() {
   app.querySelectorAll('[data-stop]').forEach((a) => (a.onclick = (e) => e.stopPropagation()));
   app.querySelectorAll('[data-prio-done]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); let d = {}; try { d = JSON.parse(localStorage.getItem('ll_prio_' + S.ws.id) || '{}'); } catch (x) {}
     d[b.dataset.prioDone] = new Date().toDateString(); try { localStorage.setItem('ll_prio_' + S.ws.id, JSON.stringify(d)); } catch (x) {} render(); }));
-  if (S.tab === 'crm' && !S.tourAuto) { S.tourAuto = true; let done = false; try { done = !!localStorage.getItem('ll_tour_done_' + S.ws.id); } catch (e) {} if (!done) setTimeout(() => tour(0, true), 500); }
+  if (S.tab === 'crm' && !S.tourAuto) { S.tourAuto = true; let done = false; try { done = !!localStorage.getItem('ll_tour_done_' + S.ws.id); } catch (e) {} if (!done || PROMO) setTimeout(() => tour(0, true), PROMO ? 2500 : 500); }
   bindCalls(); document.querySelectorAll('[data-goclients]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); go('clients'); }));
   const nc = document.getElementById('nextCall'); if (nc) nc.onclick = (e) => { e.preventDefault(); go('calendar'); };
   const ec = document.getElementById('editCal'); if (ec) ec.onclick = () => { S.tab = 'calendar-edit'; render(); };
