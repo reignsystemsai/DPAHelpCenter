@@ -160,11 +160,13 @@ function shell(inner) {
       <a class="mark" href="/" style="padding:0 10px;text-decoration:none;color:inherit;display:block"><span>LEAD</span>LEVE</a>
       <div class="label" style="padding:0 10px 18px">${esc(S.ws.department)}</div>
       ${tabs.map(([k, v]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${v}</button>`).join('')}
+      ${S.sample ? '<button id="navTour" class="navtour">▶ Take the tour</button>' : ''}
       <div class="who"><strong style="color:var(--navy);font-size:13px">${esc(S.ws.name)}</strong><br>LeadLeve member<br>${esc(S.user.email)}<br><button id="out" style="padding:6px 0;border:none;background:none;color:var(--red);font-weight:600">Log out</button></div>
     </nav>
     <main>${inner}</main>
   </div>`;
   app.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+  const nt = document.getElementById('navTour'); if (nt) nt.onclick = () => tour(0);
   document.getElementById('out').onclick = async () => { try { await api('logout'); } catch (e) {} setToken(null); location.reload(); };
 }
 function go(tab, leadId = null) { S.tab = tab; S.leadId = leadId; render(); }
@@ -690,8 +692,8 @@ function tour(start = 0) {
     el = document.querySelector(st.sel); if (!el) { if (i < steps.length - 1) { i++; return show(); } return end(); }
     el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await new Promise((r) => setTimeout(r, 380));
     card.innerHTML = `<div class="label" style="color:var(--red)">Tour · ${i + 1} of ${steps.length}</div><h3>${st.t}</h3><p>${st.d}</p>
-      <div class="tour-btns"><button class="tour-skip">${i === steps.length - 1 ? '' : 'Skip tour'}</button><span style="flex:1"></span>${i ? '<button class="btn ghost tour-back">Back</button>' : ''}<button class="btn tour-next">${i === steps.length - 1 ? 'Get my first clients' : 'Next'}</button></div>`;
-    card.querySelector('.tour-skip').onclick = end;
+      <div class="tour-btns">${i === steps.length - 1 ? '<button class="tour-skip tour-replay">↺ Replay tour</button>' : '<button class="tour-skip">Skip tour</button>'}<span style="flex:1"></span>${i ? '<button class="btn ghost tour-back">Back</button>' : ''}<button class="btn tour-next">${i === steps.length - 1 ? 'Get my first clients' : 'Next'}</button></div>`;
+    const rp = card.querySelector('.tour-replay'); card.querySelector('.tour-skip').onclick = rp ? () => { i = 0; show(); } : end;
     const bk = card.querySelector('.tour-back'); if (bk) bk.onclick = () => { i--; show(); };
     card.querySelector('.tour-next').onclick = () => { if (i < steps.length - 1) { i++; show(); } else { end(); go('clients'); } };
     place(); dot.classList.remove('tap'); void dot.offsetWidth; dot.classList.add('tap');

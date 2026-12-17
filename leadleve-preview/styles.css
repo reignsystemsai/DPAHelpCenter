@@ -115,3 +115,5 @@ ul.ticks{padding:0;list-style:none;display:grid;gap:10px}ul.ticks li{display:fle
 .tour-card h3{margin:6px 0 4px;font-size:20px;font-weight:900;letter-spacing:-.02em;color:var(--navy)}.tour-card p{margin:0;color:#2A3550;font-size:15px;line-height:1.5}
 .tour-btns{display:flex;align-items:center;gap:8px;margin-top:14px}.tour-btns .btn{height:42px;padding:0 18px}.tour-skip{border:none;background:none;color:var(--muted);font:600 13px Inter;cursor:pointer;padding:0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:var(--navy);color:#fff;font-weight:600;font-size:14px;border-radius:999px;padding:12px 20px;transition:.3s;z-index:120;pointer-events:none;max-width:90vw;text-align:center}.toast.on{opacity:1;transform:translate(-50%,0)}
+.navtour{color:var(--red)!important;font-weight:800!important}
+.tour-replay{color:var(--navy)!important;font-weight:800!important;font-size:14px!important}
