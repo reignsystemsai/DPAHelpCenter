@@ -46,7 +46,7 @@ function rangeOf(key, day) {
 function sample() {
   const now = Date.now(), m = n => new Date(now - n * 60000).toISOString();
   return [
-    { id: 's1', state: 'assigned', industry: 'credit repair', first_name: 'Tasha', last_name: 'Green', phone: '3055550142', email: 'tasha@example.com', city: 'Miami', came_in: m(2900), booked_at: m(95), assigned_at: m(95), picked_up_at: m(80), first_called_at: m(40), call_at: m(40), agent: 'Pilot test (Doug)' },
+    { id: 's1', state: 'assigned', industry: 'credit repair', first_name: 'Tasha', last_name: 'Green', phone: '3055550142', email: 'tasha@example.com', city: 'Miami', came_in: m(2900), booked_at: m(95), assigned_at: m(95), picked_up_at: m(80), first_called_at: m(40), call_at: m(40), agent: 'Pilot test (Doug)', calls: [{ started_at: m(40), status: 'completed', duration_sec: 412, summary: 'Client wants to raise her score above 640 before applying in the spring. Two collections and one late payment she believes is an error. Sending her credit report today.' }] },
     { id: 's2', state: 'assigned', industry: 'mortgage', first_name: 'Marcus', last_name: 'Hill', phone: '4045550188', email: 'marcus@example.com', city: 'Atlanta', came_in: m(1500), booked_at: m(70), assigned_at: m(70), picked_up_at: m(22), first_called_at: null, call_at: new Date(now + 90 * 60000).toISOString(), agent: 'Lender member' },
     { id: 's3', state: 'assigned', industry: 'real estate', first_name: 'Alicia', last_name: 'Ramos', phone: '4075550111', email: 'alicia@example.com', city: 'Orlando', came_in: m(600), booked_at: m(30), assigned_at: m(30), picked_up_at: null, first_called_at: null, call_at: new Date(now + 26 * 60 * 60000).toISOString(), agent: 'Realtor member' },
     { id: 's4', state: 'unassigned', industry: 'credit repair', first_name: 'Dre', last_name: 'Johnson', phone: '8135550190', email: 'dre@example.com', city: 'Tampa', came_in: m(300), booked_at: m(12), call_at: new Date(now + 5 * 60 * 60000).toISOString() }
@@ -94,7 +94,9 @@ export function mountCallTracker(root, { client, preview = false }) {
           ${stepCell(r.agent ? 'Assigned to ' + r.agent : 'Assigned', r.assigned_at, r.booked_at, true)}
           ${stepCell('Agent picked up', r.picked_up_at, r.assigned_at, true)}
           ${stepCell('Client called', r.first_called_at, r.booked_at, true)}
+          ${stepCell('Connected', r.first_connected_at || (r.calls || []).find(c => c.status === 'completed')?.started_at, r.first_called_at, true)}
         </div>
+        ${(r.calls || []).length ? `<div class="ct-calls"><small>Call summaries (AI)</small>${r.calls.map(c => `<div class="ct-call"><b>${esc(t(c.started_at))}</b><span>${esc({ completed: 'Connected', connected: 'Connected', no_answer: 'No answer', busy: 'Busy', agent_missed: 'Agent missed it' }[c.status] || c.status)}${c.duration_sec ? ' · ' + Math.round(c.duration_sec / 60) + ' min' : ''}</span>${c.summary ? `<p>${esc(c.summary)}</p>` : ''}</div>`).join('')}</div>` : ''}
         <div class="ct-meta"><span><small>Scheduled call</small>${esc(t(r.call_at))}</span><span><small>Email</small>${esc(r.email || '')}</span>${r.state === 'unassigned' ? '<span class="ct-warn">No member was open at that time. Sent to info@leadleve.com to place.</span>' : ''}</div>
       </div>` : ''}
     </article>`;
