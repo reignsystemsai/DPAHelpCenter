@@ -112,6 +112,13 @@ async function loadPipeline() {
   S.user = { email: d.email }; S.ws = d.workspace; S.cal = d.calendar || {}; S.leadsThisMonth = d.leadsThisMonth || 0; S.shop = d.shop || { available: 0, unit_cents: 0, credit_cents: 0, purchases: [] }; try { S.book = await bapi('prefs_get'); } catch (e) { S.book = null; } try { S.seat = await bapi('seat'); } catch (e) { S.seat = null; } S.leads = d.leads; S.steps = d.steps; S.progress = d.progress; S.pilot = /^all cities$/i.test(S.ws.city || ''); applySample();
 }
 /* ---------- sample mode: new members see a labeled sample CRM + a guided tour until their first clients arrive ---------- */
+function sampleCalls() {
+  // Sample calls land inside this member's own hours, like real bookings do.
+  const rules = (S.cal && S.cal.rules) || [], calls = [], who = [['Kevin P.', '4705550133'], ['Maria L.', '4045550101'], ['Vanessa R.', '6785550120']];
+  for (let i = 1; i <= 14 && calls.length < 3; i++) { const x = new Date(Date.now() + i * 864e5); const r = rules.find((q) => q.weekday === x.getDay()); if (!r) continue;
+    const [h, m] = String(r.start_time).split(':').map(Number); x.setHours(h + 1, m, 0, 0); calls.push({ starts_at: x.toISOString(), status: 'booked', charged_cents: 0, name: who[calls.length][0], phone: who[calls.length][1], sample: true }); }
+  return calls;
+}
 function applySample() {
   S.sample = !S.leads.length;
   if (!S.sample) { S.sampleState = null; return; }
@@ -127,13 +134,12 @@ function applySample() {
     const give = (lid, n) => eng.slice(0, n).forEach((sid) => prog.push({ lead_id: lid, step_id: sid }));
     give('s3', 1); give('s4', Math.max(1, eng.length - 1)); give('s5', eng.length); give('s6', eng.length);
     // Sample calls land inside this member's own hours, like real bookings do.
-    const rules = (S.cal && S.cal.rules) || [], calls = [], who = [['Kevin P.', '4705550133'], ['Maria L.', '4045550101'], ['Vanessa R.', '6785550120']];
-    for (let i = 1; i <= 14 && calls.length < 3; i++) { const x = new Date(Date.now() + i * 864e5); const r = rules.find((q) => q.weekday === x.getDay()); if (!r) continue;
-      const [h, m] = String(r.start_time).split(':').map(Number); x.setHours(h + 1, m, 0, 0); calls.push({ starts_at: x.toISOString(), status: 'booked', charged_cents: 0, name: who[calls.length][0], phone: who[calls.length][1], sample: true }); }
+    const calls = sampleCalls();
     const cities = S.pilot ? ['Atlanta', 'Orlando', 'Miami', 'Atlanta', 'Tampa', 'Orlando'] : null;
     leads.forEach((l, i) => (l.city = cities ? cities[i] : S.ws.city));
     S.sampleState = { leads, prog, calls };
   }
+  if (!S.sampleState.calls.length && S.cal && (S.cal.rules || []).length) S.sampleState.calls = sampleCalls();
   S.leads = S.sampleState.leads; S.progress = S.sampleState.prog;
 }
 const allBookings = () => { const real = (S.book && S.book.bookings) || []; return real.length || !S.sample ? real : S.sampleState.calls; };
@@ -162,13 +168,18 @@ function shell(inner) {
       <a class="mark" href="/" style="padding:0 10px;text-decoration:none;color:inherit;display:block"><span>LEAD</span>LEVE</a>
       <div class="label" style="padding:0 10px 18px">${esc(S.ws.department)}</div>
       ${tabs.map(([k, v]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${v}</button>`).join('')}
-      ${S.sample ? '<button id="navTour" class="navtour">↺ Replay tour</button>' : ''}
-      <div class="who"><strong style="color:var(--navy);font-size:13px">${esc(S.ws.name)}</strong><br>LeadLeve member<br>${esc(S.user.email)}<br><button id="out" style="padding:6px 0;border:none;background:none;color:var(--red);font-weight:600">Log out</button></div>
+      <button id="navTour" class="navtour">↺ Replay tour</button>
+      <div class="who"><strong style="color:var(--navy);font-size:13px">${esc(S.ws.name)}</strong><br>LeadLeve member<br>${esc(S.user.email)}<br><button id="cancelMem" class="linkbtn" style="padding:4px 0;border:none;background:none;color:var(--muted);font-size:12px;cursor:pointer;text-decoration:underline">Cancel membership</button><br><button id="out" style="padding:6px 0;border:none;background:none;color:var(--red);font-weight:600">Log out</button></div>
     </nav>
     <main>${inner}</main>
   </div>`;
   app.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => go(b.dataset.tab)));
   const nt = document.getElementById('navTour'); if (nt) nt.onclick = () => tour(0);
+  const cm = document.getElementById('cancelMem'); if (cm) cm.onclick = async () => {
+    const trial = S.ws.billing_status === 'trialing', ends = S.ws.trial_ends_at ? new Date(S.ws.trial_ends_at).toLocaleDateString() : null;
+    const msg = trial ? `Cancel your membership?\n\nYou're in your free trial${ends ? ' (ends ' + ends + ')' : ''}, so you won't be charged anything.` : 'Cancel your membership?\n\nYour free trial is over, so this month is already paid and non-refundable. Your membership stays on until the end of this month, then stops. No more charges after that.';
+    if (!confirm(msg)) return;
+    try { const r = await bapi('cancel_membership'); toast(r.trial ? 'Canceled. You were not charged.' : 'Canceled. No more charges after this period.'); await loadPipeline(); render(); } catch (e) { alert(e.message); } };
   document.getElementById('out').onclick = async () => { try { await api('logout'); } catch (e) {} setToken(null); location.reload(); };
 }
 function go(tab, leadId = null) { S.tab = tab; S.leadId = leadId; render(); }
@@ -177,57 +188,86 @@ function go(tab, leadId = null) { S.tab = tab; S.leadId = leadId; render(); }
 const STAGES = [['new', 'New / Not Engaged', '#D22630', 'Just came in. Reach out and get them engaged.'],
   ['engaged', 'Engaged / Preparation', '#021124', 'Working through your engagement points.'],
   ['ready', 'Engaged / Processing', '#1F8A5B', 'Every engagement point done. They are in your process now.'],
-  ['client', 'Closed', '#D22630', 'Customers. They signed up with you.']];
-function clientRow(l) {
+  ['client', 'Engaged / Closed', '#D22630', 'Customers. They signed up with you.']];
+const stageName = (k) => (STAGES.find((x) => x[0] === k) || [0, 'New / Not Engaged'])[1];
+const sinceDays = (t) => Math.max(0, Math.floor((Date.now() - Date.parse(t || Date.now())) / 864e5));
+function statusBadge(l) {
+  const cr = S.ws.industry === 'credit repair';
+  if (l.section === 'client') return `<span class="bd ok">${l.recurring ? 'Recurring' : 'Customer'}</span>`;
+  if (cr && l.completed_at) return '<span class="bd ok">640+ Prepared</span>';
+  const idle = sinceDays(l.last_activity_at || l.created_at);
+  return idle >= 2 ? `<span class="bd stall">Stalled ${idle}d</span>` : '<span class="bd move">Moving</span>';
+}
+function nextStep(l) {
+  const cr = S.ws.industry === 'credit repair', sc = Number(l.credit_score) || 0;
+  if (l.section === 'new') return 'Call them and get them engaged';
+  if (l.section === 'engaged') { const done = new Set(S.progress.filter((p) => p.lead_id === l.id).map((p) => p.step_id)); const n = engagedSteps().find((x) => !done.has(x.id)); return n ? 'Next point: ' + n.label : 'Finish their engagement points'; }
+  if (l.section === 'ready') return cr ? (l.completed_at ? 'Close them as a customer' : sc >= 640 ? 'Tap 640+ Prepared' : 'Get their score to 640+') : 'Close them as a customer';
+  return l.recurring ? 'On recurring payment' : 'Set up their recurring payment';
+}
+function clientTable(list) {
+  const cr = S.ws.industry === 'credit repair', city = S.pilot || cityCount() > 1, total = engagedSteps().length;
+  if (!list.length) return '<div class="msg phs-none">None right now.</div>';
+  return `<div class="phs-wrap"><table class="phs-t"><thead><tr><th>Name</th><th>Phone</th>${city ? '<th>City</th>' : ''}${cr ? '<th>Credit</th>' : ''}<th>Engagement</th><th>Days in<br>system</th><th>Status</th></tr></thead><tbody>
+    ${list.map((l) => { const d = doneCount(l.id), sc = Number(l.credit_score) || 0, day = daysIn(l.created_at);
+      return `<tr data-open="${l.id}" tabindex="0"><td><b class="phs-name">› ${name(l)}</b></td><td class="mono">${esc(telFmt(l.phone)) || '—'}</td>
+        ${city ? `<td>${esc(l.city || 'Other')}</td>` : ''}${cr ? `<td><b${sc >= 640 ? ' style="color:#1F8A5B"' : ''}>${sc || '—'}</b></td>` : ''}
+        <td><div class="mini"><i style="width:${total ? d / total * 100 : 0}%"></i></div><span class="sm">${d} of ${total}</span></td>
+        <td><span class="sm b">Day ${day}</span><div class="mini red"><i style="width:${Math.min(100, day / 30 * 100)}%"></i></div></td><td>${statusBadge(l)}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+function clientDash(l) {
   const cr = S.ws.industry === 'credit repair', sc = Number(l.credit_score) || 0, total = engagedSteps().length, d = doneCount(l.id);
-  const pct = Math.max(0, Math.min(100, sc ? (sc - 500) / 140 * 100 : 0));
-  const tags = [l.city && cityCount() > 1 ? `<span class="tg city">${esc(l.city)}</span>` : '', cr && sc ? `<span class="tg">Credit ${sc}</span>` : '', l.completed_at && cr ? '<span class="tg ok">✓ 640+ Prepared</span>' : '', l.recurring ? '<span class="tg rec">Recurring</span>' : ''].join('');
-  return `<details class="cl"${S.open === l.id ? ' open' : ''} data-row="${l.id}"><summary>
-      <div class="cl-n"><b>${name(l)}</b><span>${esc(telFmt(l.phone))} · Day ${daysIn(l.created_at)}</span></div>
-      <div class="cl-tags">${tags}</div><span class="chev"></span></summary>
-    <div class="cl-body">
-      ${cr ? `<div class="tile" data-tour="score-${l.id}"><div class="label">Credit score</div>
-        <div style="display:flex;align-items:baseline;gap:10px;margin-top:4px"><span class="big">${sc || '—'}</span><span class="msg">Goal 640+</span></div>
-        <div class="bar" style="margin-top:10px"><i style="width:${pct}%;${sc >= 640 ? 'background:#1F8A5B' : ''}"></i></div>
-        ${l.completed_at ? `<div class="msg" style="margin-top:12px;color:#1F8A5B;font-weight:700">✓ Prepared · sent ${new Date(l.completed_at).toLocaleDateString()}</div>`
-          : `<form class="scoreform" data-scoreform="${l.id}"><input class="input" name="score" inputmode="numeric" placeholder="New score" value=""><button class="btn ghost" type="submit">Save</button></form>
-             ${sc >= 640 ? `<button class="btn" data-prep="${l.id}" style="width:100%;margin-top:10px">640+ Prepared · Complete</button>` : `<div class="msg" style="margin-top:8px;font-size:12px">The Prepared button appears at 640+.</div>`}`}
-      </div>` : ''}
-      <div class="tile" data-tour="eng-${l.id}"><div class="label">Engagement</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><span class="big">${d}</span><span class="msg">of ${total} points done</span></div>
-        <div class="bar" style="margin-top:10px"><i style="width:${total ? d / total * 100 : 0}%"></i></div>
-        <a href="#" data-lead="${l.id}" class="btn ghost" style="margin-top:12px;width:100%;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Open engagement steps</a></div>
-      <div class="tile" data-tour="pay-${l.id}"><div class="label">Payments</div>
-        <label class="sw"><input type="checkbox" data-rec="${l.id}" ${l.recurring ? 'checked' : ''}><span></span><b>On recurring payment</b></label>
-        ${l.section === 'client' ? `<div class="msg" style="margin-top:12px">Customer since ${l.closed_at ? new Date(l.closed_at).toLocaleDateString() : '—'}</div>` : `<button class="btn" data-close="${l.id}" style="width:100%;margin-top:14px">Mark closed · Customer</button>`}</div>
-      <div class="tile"><div class="label">Contact</div><div style="margin-top:6px;font-weight:700">${esc(telFmt(l.phone))}</div><div class="msg" style="word-break:break-all">${esc(l.email || '')}</div>
-        ${l.phone ? `<a class="btn callbtn" style="margin-top:12px;width:100%" href="tel:${esc(String(l.phone).replace(/[^0-9+]/g, ''))}">Call</a>` : ''}</div>
-    </div></details>`;
+  const cell = (label, val, extra = '', cls = '') => `<div class="cd-cell ${cls}"><div class="cd-l">${label}</div><div class="cd-v">${val}</div>${extra}</div>`;
+  return `<div class="cd-bg" id="cdBg"><div class="cd" role="dialog" aria-label="${name(l)}">
+    <div class="cd-h"><div><h2>${name(l)}</h2><span class="cd-eyebrow">Client dashboard</span></div><button class="cd-x" id="cdX" aria-label="Close">×</button></div>
+    <div class="cd-grid">
+      ${cell('Came in', new Date(l.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}
+      ${cell('Days in system', 'Day ' + daysIn(l.created_at))}
+      ${cell('City', esc(l.city || S.ws.city || '—'))}
+      ${cr ? cell('Credit score', `${sc || '—'} <span class="cd-sub">goal 640+</span>`, l.completed_at ? `<div class="cd-sub ok">✓ Prepared · sent ${new Date(l.completed_at).toLocaleDateString()}</div>`
+        : `<form class="cd-score" data-scoreform="${l.id}"><input class="input" name="score" inputmode="numeric" placeholder="New score"><button class="cd-btn" type="submit">Save</button></form>`, 'wide" data-tour="score-' + l.id) : ''}
+      ${cell('Engagement', `<span class="cd-bar"><i style="width:${total ? d / total * 100 : 0}%"></i></span><span class="cd-sub">${d} of ${total}</span>`, `<a href="#" data-lead="${l.id}" class="cd-link">Open engagement points ›</a>`, (cr ? '' : 'wide') + '" data-tour="eng-' + l.id)}
+      ${cell('Status', stageName(l.section) + ' ' + statusBadge(l))}
+      ${cell('Next step', esc(nextStep(l)), '', 'wide')}
+    </div>
+    <div class="cd-acts" data-tour="pay-${l.id}">
+      ${l.phone ? `<a class="cd-pill" href="tel:${esc(String(l.phone).replace(/[^0-9+]/g, ''))}">${esc(telFmt(l.phone))}</a>` : ''}
+      ${l.email ? `<a class="cd-pill light" href="mailto:${esc(l.email)}">Email</a>` : ''}
+      <label class="sw cd-sw"><input type="checkbox" data-rec="${l.id}" ${l.recurring ? 'checked' : ''}><span></span><b>Recurring payment</b></label>
+      <span style="flex:1"></span>
+      ${cr && !l.completed_at && sc >= 640 ? `<button class="cd-btn green" data-prep="${l.id}">640+ Prepared</button>` : ''}
+      ${l.section === 'client' ? `<span class="cd-sub">Customer since ${l.closed_at ? new Date(l.closed_at).toLocaleDateString() : '—'}</span>` : `<button class="cd-btn red" data-close="${l.id}">Mark closed</button>`}
+    </div></div></div>`;
 }
 const cityCount = () => new Set(S.leads.map((l) => l.city || 'Other')).size;
-function cityChips() {
+function cityMenu() {
   const cs = {}; S.leads.forEach((l) => { const c = l.city || 'Other'; cs[c] = (cs[c] || 0) + 1; });
   const keys = Object.keys(cs).sort((a, b) => cs[b] - cs[a]);
   if (keys.length < 2 && !S.pilot) return '';
   if (S.cityF && !cs[S.cityF]) S.cityF = null;
-  return `<div class="citychips" data-tour="cities"><button class="cchip${!S.cityF ? ' on' : ''}" data-city="">All cities <b>${S.leads.length}</b></button>${keys.map((k) => `<button class="cchip${S.cityF === k ? ' on' : ''}" data-city="${esc(k)}">${esc(k)} <b>${cs[k]}</b></button>`).join('')}</div>`;
+  return `<details class="dd" data-tour="cities"><summary><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>${esc(S.cityF || 'All cities')}<span class="dd-c">▾</span></summary>
+    <div class="dd-m"><button data-city=""${!S.cityF ? ' class="on"' : ''}>All cities<b>${S.leads.length}</b></button>${keys.map((k) => `<button data-city="${esc(k)}"${S.cityF === k ? ' class="on"' : ''}>${esc(k)}<b>${cs[k]}</b></button>`).join('')}</div></details>`;
 }
 function crmView() {
-  const by = (s) => S.leads.filter((l) => l.section === s && (!S.cityF || (l.city || 'Other') === S.cityF));
-  const counter = (v, label, color) => `<div class="counter"><div class="n">${v}</div><div class="label" style="letter-spacing:.16em">${label}</div><div style="width:76px;height:3px;margin:8px auto 0;background:${color}"></div></div>`;
-  const nx = upcoming()[0];
+  S.stOpen = S.stOpen || {};
+  const inCity = (l) => !S.cityF || (l.city || 'Other') === S.cityF;
+  const by = (s) => S.leads.filter((l) => l.section === s && inCity(l));
+  const counter = (v, label, color) => `<div class="counter"><div class="n">${v}</div><div class="label">${label.replace(' / ', ' /<br>')}</div><div style="width:76px;height:3px;margin:8px auto 0;border-radius:3px;background:${color}"></div></div>`;
+  const nx = upcoming()[0], dep = String(S.ws.department || 'LeadLeve').split(' ');
+  const word = dep.length > 1 ? `${esc(dep.slice(0, -1).join(' '))}<span>${esc(dep[dep.length - 1])}</span>` : esc(dep[0]);
+  const open = S.leads.find((l) => l.id === S.open);
   return `${seatBanner()}${nx ? `<a href="#" class="call nextcall" id="nextCall" style="text-decoration:none;color:inherit;margin-bottom:18px"><span class="live"></span><div style="flex:1"><div class="label" style="color:var(--red)">Next booked call</div><b style="font-size:18px">${esc(nx.name || 'Client')} · ${fmtCallDay(new Date(nx.starts_at))} at ${fmtCallTime(new Date(nx.starts_at))}</b></div><span class="msg">${upcoming().length} upcoming ›</span></a>` : ''}
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-    <h1 class="bigt" style="font-size:clamp(30px,5vw,40px)" data-tour="title">${esc(S.ws.department)}${S.sample ? ' <span class="samplepill">Sample</span>' : ''}</h1>
-    <button class="btn" id="addLead" style="height:42px;font-size:12px;letter-spacing:.08em">+ ADD LEAD</button>
-  </div>
-  ${S.pilot ? `<section class="samplebar pilotbar"><div style="flex:1"><b>Pilot · All cities command center</b><div class="msg">You get every ${esc(S.ws.industry)} client from every city. Each client is tagged with their city, so you can see where they came from and fill seats in those cities.</div></div></section>` : ''}
+  <div class="crm-top"><div class="crm-eyebrow">Client pipeline${S.sample ? ' · Sample' : ''}</div><button class="btn" id="addLead" style="height:42px;font-size:12px;letter-spacing:.08em">+ ADD CLIENT</button></div>
   ${S.sample ? `<section class="samplebar"><div style="flex:1"><b>This is a sample of your ${esc(S.ws.department)} CRM.</b><div class="msg">These are made-up clients so you can see how everything works. Once you get clients, your real clients replace the sample right here.</div></div><button class="btn ghost" id="tourBtn">↺ Replay tour</button></section>` : ''}
-  ${cityChips()}
-  <div class="counters" style="margin-top:4px" data-tour="counters">${STAGES.map(([k, t, c]) => counter(by(k).length, t, c)).join('')}${counter(S.leads.filter((l) => !S.cityF || (l.city || 'Other') === S.cityF).length, 'All clients', '#021124')}</div>
-  ${STAGES.map(([k, t, c, hint]) => { const list = by(k); return `<section class="stage">
-    <h2><span class="dot" style="background:${c}"></span>${t} <span style="font-weight:300;color:var(--muted)">${list.length}</span></h2>
-    <div class="msg" style="margin:2px 0 12px">${hint}</div>
-    ${list.length ? list.map(clientRow).join('') : '<div class="msg cl-empty">None right now.</div>'}</section>`; }).join('')}`;
+  <section class="crm-hero">
+    <div class="crm-hrow"><h1 class="wm" data-tour="title">${word}</h1><span class="crm-show">${S.pilot ? 'Pilot · ' : ''}Showing · ${esc(S.cityF || (S.pilot || cityCount() > 1 ? 'All cities' : S.ws.city || ''))}</span><span style="flex:1"></span>${cityMenu()}</div>
+    <div class="counters" data-tour="counters">${STAGES.map(([k, t, c]) => counter(by(k).length, t, c)).join('')}${counter(S.leads.filter(inCity).length, 'All clients', '#021124')}</div>
+  </section>
+  ${STAGES.map(([k, t, c, hint]) => { const list = by(k); return `<section class="phs">
+    <div class="phs-h"><h2><span class="dot" style="background:${c}"></span>${t} <span class="phs-n">${list.length}</span></h2><span class="msg">${hint}</span></div>
+    <details class="phs-all" data-stage="${k}"${S.stOpen[k] ? ' open' : ''}><summary><span class="phs-car">▸</span>All clients <span class="phs-n2">${list.length}</span></summary>${clientTable(list)}</details></section>`; }).join('')}
+  ${open ? clientDash(open) : ''}`;
 }
 
 /* ---------- lead profile ---------- */
@@ -369,7 +409,8 @@ function clientsView(note = '') {
     <h1 class="bigt" style="font-size:clamp(34px,6vw,46px);margin:0">${esc(S.book?.hub || S.ws.department || '')}</h1>
     ${seatBanner()}
     ${feedCard()}
-    <section class="float" style="padding:32px" data-tour="buy">
+    ${S.pilot ? `<section class="float" style="padding:28px" data-tour="buy"><h2 class="bigt">Every client comes to you</h2><p class="msg" style="font-size:15px;margin-top:10px">As the pilot, every ${esc(ind)} client from every city lands in your CRM automatically, within minutes of joining. Nothing to buy. Open your CRM to work them and fill seats city by city.</p><button class="btn" data-goclients-crm style="margin-top:14px">Open my CRM</button></section>` : ''}
+    <section class="float" style="padding:32px;${S.pilot ? 'display:none' : ''}" data-tour="${S.pilot ? 'x' : 'buy'}">
       <h2 class="bigt">Outbound calls available ${S.pilot ? 'in all cities' : 'in ' + esc(S.ws.city || '')}</h2>
       <div style="display:flex;align-items:baseline;gap:12px;margin-top:6px"><span style="font-size:64px;font-weight:900;letter-spacing:-.04em;line-height:1">${avail}</span><span class="msg">${esc(ind)} client${avail === 1 ? '' : 's'} ready for your call</span></div>
       <div class="msg" style="margin-top:8px">${usd(sh.unit_cents)} per outbound call${re ? ' + 25% referral fee at closing' : ''}. You call them. Each one goes straight into your CRM.</div>
@@ -453,13 +494,14 @@ function bookedCard() {
         <input id="capIn" inputmode="numeric" value="${cap}" style="width:56px;text-align:center;font-size:22px;font-weight:900;border:none;background:none;color:var(--navy)">
         <button class="btn ghost" id="cPlus" style="width:40px;height:40px;padding:0;font-size:20px">+</button></div></div>
     <div style="margin-top:12px;font-size:15px">Most you could pay: <b style="font-size:20px">${usd(cap * unit)}</b> a month <span class="msg">(${cap} × ${usd(unit)})</span></div>
-    <label class="msg" style="display:flex;gap:10px;align-items:flex-start;line-height:1.5;margin-top:14px"><input type="checkbox" id="capAgree" style="margin-top:3px">I authorize LeadLeve to charge my card on file ${usd(unit)} for each booked call, up to ${cap} a month (${usd(cap * unit)}). Payments are non-refundable. All prices are subject to change.</label>
+    <label class="msg" style="display:flex;gap:10px;align-items:flex-start;line-height:1.5;margin-top:14px"><input type="checkbox" id="capAgree" style="margin-top:3px;flex:none"><span>I authorize LeadLeve to charge my card on file ${usd(unit)} for each booked call, up to ${cap} a month (${usd(cap * unit)}). Payments are non-refundable. All prices are subject to change.</span></label>
     <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="capSave">${b.enabled ? 'Update my cap' : 'Turn on booked calls'}</button>${b.enabled ? `<button class="btn ghost" id="capOff">Turn off</button>` : ''}</div>
     <div id="capMsg" class="msg" style="margin-top:10px"></div>
     ${up.length ? `<div class="label" style="margin-top:22px">Upcoming calls</div>${up.map((x) => `<div class="msg" style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid rgba(2,17,36,.06)"><span><b style="color:var(--navy)">${esc(x.name || 'Client')}</b> · ${esc(telFmt(x.phone))}</span><span>${new Date(x.starts_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}` : ''}
   </section>`;
 }
 function bindClients() {
+  document.querySelectorAll('[data-goclients-crm]').forEach((b) => (b.onclick = () => go('crm')));
   const q = document.getElementById('qty'), max = S.shop.available;
   const set = (n) => { S.qty = Math.max(1, Math.min(max, n || 1)); shell(clientsView()); bindClients(); };
   if (q) { q.onchange = () => set(parseInt(q.value, 10));
@@ -491,17 +533,18 @@ function bindClients() {
 
 /* ---------- membership payment (card on file, 3-day trial) ---------- */
 async function renderPayment(note = '') {
+  const td = Number(S.ws.trial_days ?? 3), tl = td + ' days';
   app.innerHTML = `<div class="auth"><div class="auth-top"><a class="mark" href="/" style="text-decoration:none;color:inherit"><span>LEAD</span>LEVE</a><button class="linkbtn" id="out3">Log out</button></div>
     <div class="auth-panel" style="max-width:560px">
       <div class="steps-row"><span>Account</span><span class="on">Payment</span><span>Calendar</span></div>
-      <h1>Start your 3 days free</h1>
+      <h1>Start your ${tl} free</h1>
       <div style="display:flex;align-items:baseline;gap:8px;margin-top:14px"><span style="font-size:44px;font-weight:900;letter-spacing:-.03em">$39</span><span class="msg">/ month</span></div>
-      <div style="color:var(--red);font-weight:800;margin-top:2px">3 days free. Nothing is charged today.</div>
+      <div style="color:var(--red);font-weight:800;margin-top:2px">${tl} free. Nothing is charged today. Cancel any time before day ${td + 1} and you're never charged.</div>
       <div class="msg" style="margin-top:8px">Includes your LeadLeve CRM, webinar room and booking calendar. You must be a member to access leads.</div>
       <form id="payForm" style="margin-top:22px">
         <div id="payEl" style="min-height:120px"><div class="msg">Loading secure card form…</div></div>
-        <label class="msg" style="display:flex;gap:10px;align-items:flex-start;line-height:1.5;margin-top:6px"><input type="checkbox" name="terms" required style="margin-top:3px">I authorize LeadLeve to charge this card $39 a month starting after my 3 days free, and to charge it for leads I buy. I can cancel before day 4 to avoid any charge. Payments are non-refundable. All prices are subject to change. I agree to the <a href="/terms/" target="_blank" style="color:var(--red)">Terms of Service</a>.</label>
-        <button class="btn" type="submit" disabled>Start my 3 days free</button>
+        <label class="msg" style="display:flex;gap:10px;align-items:flex-start;line-height:1.5;margin-top:6px"><input type="checkbox" name="terms" required style="margin-top:3px;flex:none"><span>I agree to the <a href="/terms/" target="_blank" style="color:var(--red);font-weight:700">Terms of Service</a>. After my ${tl} free, LeadLeve charges this card $39 a month, plus any clients I buy. I can cancel any time before day ${td + 1} and pay nothing. Payments are non-refundable. Prices are subject to change.</span></label>
+        <button class="btn" type="submit" disabled>Start my ${tl} free</button>
         <div class="msg" id="payMsg" style="text-align:center;color:${note ? 'var(--red)' : 'var(--muted)'}">${esc(note) || 'Secured by Stripe. Your card details never touch our servers.'}</div>
       </form>
     </div></div>`;
@@ -532,7 +575,7 @@ const HOURS = Array.from({ length: 29 }, (_, i) => { const m = 360 + i * 30; ret
 const h12 = (t) => { const [h, m] = t.split(':').map(Number); return ((h + 11) % 12 + 1) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
 function renderCalendarSetup(note = '') {
   const c = S.cal || {}, r = c.rules || [];
-  if (!S.hrs) { S.hrs = {}; (r.length ? r : [1, 2, 3, 4, 5].map((d) => ({ weekday: d, start_time: '09:00', end_time: '17:00' })))
+  if (!S.hrs) { S.hrs = {}; (r.length ? r : [1, 2, 3, 4, 5, 6, 0].map((d) => ({ weekday: d, start_time: '09:00', end_time: '17:00' })))
     .forEach((x) => { (S.hrs[x.weekday] = S.hrs[x.weekday] || []).push([x.start_time.slice(0, 5), x.end_time.slice(0, 5)]); }); }
   const sel = (d, k, i, v) => `<select class="input hsel" data-d="${d}" data-k="${k}" data-i="${i}">${HOURS.map((h) => `<option value="${h}"${h === v ? ' selected' : ''}>${h12(h)}</option>`).join('')}</select>`;
   const rows = [1, 2, 3, 4, 5, 6, 0].map((d) => { const on = !!(S.hrs[d] && S.hrs[d].length);
@@ -565,7 +608,7 @@ function renderCalendarSetup(note = '') {
     e.preventDefault(); keep();
     const hours = []; Object.entries(S.hrs).forEach(([d, l]) => l.forEach(([a, b]) => hours.push({ weekday: +d, start: a, end: b })));
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Saving…';
-    try { await bapi('hours_save', { email: f.email.value, phone: f.phone.value, hours }); S.hrs = null; await loadPipeline(); S.tab = 'calendar'; render(); }
+    try { await bapi('hours_save', { email: f.email.value, phone: f.phone.value, hours }); const first = !(S.cal && S.cal.setup_done_at); S.hrs = null; await loadPipeline(); S.tab = first ? 'crm' : 'calendar'; render(); }
     catch (err) { btn.disabled = false; btn.textContent = 'Save my calendar'; const m = f.querySelector('.msg:last-child'); m.textContent = err.message; m.style.color = 'var(--red)'; }
   };
 }
@@ -616,7 +659,7 @@ function bindCalls() {
 }
 /* ---------- 7-day activity seat ---------- */
 function seatBanner() {
-  const z = S.seat; if (!z || z.status !== 'active' || z.upcoming > 0) return '';
+  const z = S.seat; if (S.pilot || !z || z.status !== 'active' || z.upcoming > 0) return '';
   const d = new Date(z.deadline).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'America/New_York' });
   if (z.days_left > 3) return `<div class="seatline">Your ${esc(z.city || '')} seat is active through <b>${esc(d)}</b>. Buy a client to keep it going.</div>`;
   return `<a href="#" class="seatwarn" data-goclients><span class="live"></span><div style="flex:1"><b>${z.days_left <= 1 ? 'Last day' : z.days_left + ' days left'} to keep your ${esc(z.city || '')} seat</b><div class="msg">Seats are activity based. Buy at least 1 client by ${esc(d)} or your seat goes to the next member.</div></div><span class="btn" style="height:44px;padding:0 18px;display:inline-flex;align-items:center">Get clients</span></a>`;
@@ -669,15 +712,16 @@ async function render() {
 /* ---------- guided tour ---------- */
 const TOUR = () => { const cr = S.ws.industry === 'credit repair', k = S.leads.find((x) => x.id === 's4') ? 's4' : (S.leads[0] || {}).id;
   return [
-  { sel: '[data-tour="title"]', tab: 'crm', t: 'This is your CRM', d: 'Right now it shows a sample so you can see how it works. Your real clients land here once you get clients.' },
-  ...(S.pilot ? [{ sel: '[data-tour="cities"]', t: 'Every city in one place', d: 'Tap a city to see only its clients. All cities shows everyone.' }] : []),
+  { sel: '[data-tour="title"]', tab: 'crm', t: 'This is your CRM', d: S.sample ? 'Right now it shows a sample so you can see how it works. Your real clients land here once you get clients.' : 'Every client you get lands here. Here is how it all works.' },
+  ...(S.pilot ? [{ sel: '[data-tour="cities"]', t: 'Every city in one place', d: 'Pick a city to see only its clients. All cities shows everyone.' }] : []),
   { sel: '[data-tour="counters"]', t: 'Your four stages', d: 'New / Not Engaged → Engaged / Preparation → Engaged / Processing → Closed. Clients move across as they engage with you.' },
-  { sel: `details.cl[data-row="${k}"] summary`, t: 'Tap the arrow to open a client', d: 'Every client is one clean row. Tap it to see everything about them.', act: () => { S.open = k; render(); } },
+  { sel: `details[data-stage="${(S.leads.find((x) => x.id === k) || {}).section || 'new'}"] summary`, t: 'Open a stage', d: 'Each stage has an All clients dropdown. Tap it to see every client in that stage.', act: () => { S.open = null; S.stOpen = S.stOpen || {}; S.stOpen[(S.leads.find((x) => x.id === k) || {}).section || 'new'] = true; render(); } },
+  { sel: `tr[data-open="${k}"]`, t: 'Open a client', d: 'Tap any client to open their dashboard: score, engagement, status and next step, all in one place.', act: () => { S.open = k; render(); } },
   ...(cr ? [{ sel: `[data-tour="score-${k}"]`, t: 'Credit score', d: 'Type in their newest score and tap Save. The goal is 640+.' },
     { sel: `[data-prep="${k}"]`, t: '640+ Prepared', d: 'Once a client reaches 640, this button shows up. Tap it when they are prepared.' }] : []),
   { sel: `[data-tour="eng-${k}"]`, t: 'Engagement', d: 'Check off your engagement points as the client does them. They move stages on their own.' },
-  { sel: `[data-tour="pay-${k}"]`, t: 'Payments', d: 'Turn on Recurring payment if they pay you monthly. Tap Mark closed when they become a customer.' },
-  { sel: '#nextCall', t: 'Your next booked call', d: 'When clients book your calendar, the next call shows here. Tap it to see your calendar.', act: () => { S.open = null; render(); } },
+  { sel: `[data-tour="pay-${k}"]`, t: 'Payments', d: 'Call them from here, turn on Recurring payment if they pay you monthly, and tap Mark closed when they become a customer.' },
+  { sel: '#nextCall', t: 'Your next booked call', d: 'When clients book your calendar, the next call shows here. Tap it to see your calendar.', act: () => { S.open = null; render(); window.scrollTo(0, 0); } },
   { sel: '.mcal', tab: 'calendar', act: () => { const f = upcoming()[0]; if (f) { S.calDay = new Date(f.starts_at).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); S.calMonth = S.calDay.slice(0, 7); render(); } }, t: 'Your calendar', d: 'Every booked call shows on the day it happens. Tap any day to see its calls.' },
   { sel: '[data-tour="daycalls"]', t: 'Calls for that day', d: 'Each call shows the time, the client, and a Call button.' },
   { sel: '#feed', tab: 'clients', t: 'Live client activity', d: 'Real clients preparing in your city right now. Hover to pause it, or scroll it yourself.' },
@@ -690,25 +734,28 @@ function tour(start = 0, first = false) {
   const wrap = document.createElement('div'); wrap.className = 'tour';
   wrap.innerHTML = '<div class="tour-hole"></div><div class="tour-dot"></div><div class="tour-card"></div>'; document.body.appendChild(wrap);
   const hole = wrap.querySelector('.tour-hole'), dot = wrap.querySelector('.tour-dot'), card = wrap.querySelector('.tour-card');
-  const end = () => { wrap.remove(); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); try { localStorage.setItem('ll_tour_done_' + S.ws.id, '1'); } catch (e) {} };
-  let el = null;
+  const end = () => { clearTimeout(timer); wrap.remove(); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); try { localStorage.setItem('ll_tour_done_' + S.ws.id, '1'); } catch (e) {} };
+  let el = null, timer = null;
   function place() { if (!el) return; const r = el.getBoundingClientRect(), p = 8;
     Object.assign(hole.style, { left: r.left - p + 'px', top: r.top - p + 'px', width: r.width + p * 2 + 'px', height: r.height + p * 2 + 'px' });
     Object.assign(dot.style, { left: Math.min(r.right - 18, r.left + Math.min(r.width / 2, 60)) + 'px', top: r.top + Math.min(r.height / 2, 30) + 'px' });
     const cw = Math.min(360, window.innerWidth - 24), below = r.bottom + 16 + 190 < window.innerHeight;
     Object.assign(card.style, { width: cw + 'px', left: Math.max(12, Math.min(r.left, window.innerWidth - cw - 12)) + 'px', top: (below ? r.bottom + 18 : Math.max(12, r.top - 18 - card.offsetHeight)) + 'px' }); }
   async function show() {
-    const st = steps[i];
+    clearTimeout(timer); const st = steps[i];
     if (st.tab && S.tab !== st.tab) { S.tab = st.tab; S.leadId = null; await render(); }
     if (st.act) st.act();
     await new Promise((r) => setTimeout(r, 260));
     el = document.querySelector(st.sel); if (!el) { if (i < steps.length - 1) { i++; return show(); } return end(); }
     el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await new Promise((r) => setTimeout(r, 380));
-    card.innerHTML = `<div class="label" style="color:var(--red)">Tour · ${i + 1} of ${steps.length}</div><h3>${st.t}</h3><p>${st.d}</p>
+    const last = i === steps.length - 1, dur = 4200 + st.d.length * 28;
+    card.innerHTML = `<div class="label" style="color:var(--red)">Tour · ${i + 1} of ${steps.length}</div><h3>${st.t}</h3><p>${st.d}</p>${last ? '' : `<div class="tour-bar"><i style="animation-duration:${dur}ms"></i></div>`}
       <div class="tour-btns">${i === steps.length - 1 ? '<button class="tour-skip tour-replay">↺ Replay tour</button>' : first ? '<span></span>' : '<button class="tour-skip">Close tour</button>'}<span style="flex:1"></span>${i ? '<button class="btn ghost tour-back">Back</button>' : ''}<button class="btn tour-next">${i === steps.length - 1 ? 'Get my first clients' : 'Next'}</button></div>`;
     const rp = card.querySelector('.tour-replay'), sk = card.querySelector('.tour-skip'); if (sk) sk.onclick = rp ? () => { i = 0; show(); } : end;
     const bk = card.querySelector('.tour-back'); if (bk) bk.onclick = () => { i--; show(); };
     card.querySelector('.tour-next').onclick = () => { if (i < steps.length - 1) { i++; show(); } else { end(); go('clients'); } };
+    // Plays by itself like a video: each step moves on after a few seconds. Next/Back still work for anyone who wants to go faster.
+    if (!last) timer = setTimeout(() => { i++; show(); }, dur);
     place(); dot.classList.remove('tap'); void dot.offsetWidth; dot.classList.add('tap');
   }
   window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
@@ -717,7 +764,7 @@ function tour(start = 0, first = false) {
 function bind() {
   const tb = document.getElementById('tourBtn'); if (tb) tb.onclick = () => tour(0);
   app.querySelectorAll('[data-city]').forEach((b) => (b.onclick = () => { S.cityF = b.dataset.city || null; render(); }));
-  if (S.sample && S.tab === 'crm' && !S.tourAuto) { S.tourAuto = true; let done = false; try { done = !!localStorage.getItem('ll_tour_done_' + S.ws.id); } catch (e) {} if (!done) setTimeout(() => tour(0, true), 500); }
+  if (S.tab === 'crm' && !S.tourAuto) { S.tourAuto = true; let done = false; try { done = !!localStorage.getItem('ll_tour_done_' + S.ws.id); } catch (e) {} if (!done) setTimeout(() => tour(0, true), 500); }
   bindCalls(); document.querySelectorAll('[data-goclients]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); go('clients'); }));
   const nc = document.getElementById('nextCall'); if (nc) nc.onclick = (e) => { e.preventDefault(); go('calendar'); };
   const ec = document.getElementById('editCal'); if (ec) ec.onclick = () => { S.tab = 'calendar-edit'; render(); };
@@ -740,7 +787,11 @@ function bind() {
   app.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
     await api('delete_step', { stepId: b.dataset.del }); await loadPipeline(); render();
   }));
-  app.querySelectorAll('details.cl').forEach((d) => (d.ontoggle = () => { if (d.open) S.open = d.dataset.row; else if (S.open === d.dataset.row) S.open = null; }));
+  app.querySelectorAll('details[data-stage]').forEach((d) => (d.ontoggle = () => { S.stOpen = S.stOpen || {}; S.stOpen[d.dataset.stage] = d.open; }));
+  app.querySelectorAll('[data-open]').forEach((r) => (r.onclick = r.onkeydown = (e) => { if (e.type === 'keydown' && e.key !== 'Enter') return; S.open = r.dataset.open; render(); }));
+  const cdx = () => { S.open = null; render(); }, cx = document.getElementById('cdX'), cb = document.getElementById('cdBg');
+  if (cx) cx.onclick = cdx; if (cb) cb.onclick = (e) => { if (e.target === cb) cdx(); };
+  if (cb && !S.escBound) { S.escBound = true; document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.open && !document.querySelector('.tour')) { S.open = null; render(); } }); }
   app.querySelectorAll('[data-scoreform]').forEach((f) => (f.onsubmit = async (e) => { e.preventDefault(); const id = f.dataset.scoreform; S.open = id;
     try { await bapi('set_score', { leadId: id, score: Number(f.score.value) }); await loadPipeline(); render(); } catch (err) { alert(err.message); } }));
   app.querySelectorAll('[data-rec]').forEach((c) => (c.onchange = async () => { S.open = c.dataset.rec;
