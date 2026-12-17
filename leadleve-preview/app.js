@@ -352,7 +352,7 @@ function feedCard() {
       <div style="display:flex;align-items:center;gap:10px"><span class="live"></span><h2 class="bigt" style="margin:0">Live client activity</h2></div>
       ${!f ? `<div class="msg" style="margin-top:12px">Loading live activity…</div>` : `<div class="ftiles">${tile(f.mine.active, 'Preparing in ' + esc(f.city || 'your city'))}${tile(f.mine.today, 'New today in ' + esc(f.city || 'your city'))}${tile(f.all.active, 'Preparing in all markets')}</div>`}
     </section>
-    ${f ? `<div class="feed${loop ? ' loop' : ''}"><div class="feedTrack" style="${loop ? `animation-duration:${ev.length * 3.2}s` : ''}">${ev.length ? ev.map(row).join('') + (loop ? ev.map(row).join('') : '') : `<div class="msg">No activity yet. New clients show here the moment they start preparing.</div>`}</div></div>
+    ${f ? `<div class="feed${loop ? ' loop' : ''}"><div class="feedTrack">${ev.length ? ev.map(row).join('') + (loop ? ev.map(row).join('') : '') : `<div class="msg">No activity yet. New clients show here the moment they start preparing.</div>`}</div></div>
     <div class="msg" style="font-size:12px;margin-top:-8px">Real clients moving through preparation right now. Full details unlock when a client is delivered to you.</div>` : ''}
   </div>`;
 }
@@ -362,6 +362,25 @@ async function loadFeed() {
   const el = document.getElementById('feed'); if (el) el.outerHTML = feedCard();
 }
 setInterval(() => { if (S.tab === 'clients' && !document.hidden) loadFeed(); }, 20000);
+// Feed auto-scroll: smooth and nonstop, pauses on hover, and the member can scroll it up or down any time (hidden scrollbar).
+(function feedLoop() {
+  let last = performance.now(), pos = null, el = null, hold = 0;
+  const step = (t) => {
+    const dt = Math.min(64, t - last); last = t;
+    const f = document.querySelector('.feed.loop');
+    if (f !== el) { el = f; pos = null; if (f) {
+      const pause = () => { hold = performance.now() + 2500; pos = null; };
+      f.addEventListener('wheel', pause, { passive: true }); f.addEventListener('touchstart', pause, { passive: true });
+      f.addEventListener('mouseenter', () => (f.dataset.hover = '1')); f.addEventListener('mouseleave', () => { delete f.dataset.hover; pos = null; }); } }
+    if (f && !document.hidden) {
+      const half = f.querySelector('.feedTrack').scrollHeight / 2;
+      if (f.scrollTop >= half) f.scrollTop -= half; else if (f.scrollTop <= 0 && half) f.scrollTop += half - 1;
+      if (!f.dataset.hover && t > hold) { if (pos == null) pos = f.scrollTop; pos += dt * 0.022; if (pos >= half) pos -= half; f.scrollTop = pos; }
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+})();
 
 function bookedCard() {
   const b = S.book; if (!b) return '';
