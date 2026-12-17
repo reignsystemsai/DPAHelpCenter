@@ -17,7 +17,7 @@ function feedFor(ind,myCity){var list=ROWS.map(function(r){var track=r[3]>=100?'
  {id:'l3',first_name:'Vanessa',last_name:'Reid',phone:'6785550120',email:'vanessa@example.com',credit_score:618,section:'engaged',created_at:d(5)},
  {id:'l4',first_name:'Kevin',last_name:'Price',phone:'4705550133',email:'kevin@example.com',credit_score:645,section:'engaged',created_at:d(8)},
  {id:'l5',first_name:'Tasha',last_name:'Green',phone:'4045550188',email:'tasha@example.com',credit_score:652,section:'ready',completed_at:new Date(Date.now()-864e5).toISOString(),created_at:d(12)},
- {id:'l6',first_name:'Andre',last_name:'Mills',phone:'6785550177',email:'andre@example.com',credit_score:661,section:'client',closed_at:d(3),created_at:d(20)}]})(),
+ {id:'l6',first_name:'Andre',last_name:'Mills',phone:'6785550177',email:'andre@example.com',credit_score:661,section:'client',recurring:true,closed_at:d(3),created_at:d(20)}]})(),
     steps:[{id:'s1',stage:'engaged',position:1,label:'Intro call done'},{id:'s2',stage:'engaged',position:2,label:'Credit report reviewed'},{id:'s3',stage:'engaged',position:3,label:'Plan sent'},{id:'s4',stage:'purchase',position:1,label:'Agreement signed'}],
     progress:[{lead_id:'l3',step_id:'s1'},{lead_id:'l4',step_id:'s1'},{lead_id:'l4',step_id:'s2'},{lead_id:'l5',step_id:'s1'},{lead_id:'l5',step_id:'s2'},{lead_id:'l5',step_id:'s3'}],leadsThisMonth:0,shop:{available:{credit:8,mortgage:3,realestate:2}[hub],unit_cents:H[2],credit_cents:0,purchases:[]},agreement:hub==='realestate'?null:undefined};
   var prefs={enabled:true,cap:5,used:0,unit_cents:H[2]*2,hub:H[1],bookings:(function(){if((new URLSearchParams(location.search).get('seat')||'ok')!=='ok')return[];
@@ -33,6 +33,7 @@ function feedFor(ind,myCity){var list=ROWS.map(function(r){var track=r[3]>=100?'
     var L=function(){return pipe.leads.filter(function(x){return x.id===b.leadId})[0]};
     if(a==='set_score'){var sc=Math.round(+b.score);if(!(sc>=300&&sc<=850))return Promise.resolve(new Response(JSON.stringify({error:'Enter a score from 300 to 850.'}),{status:400}));L().credit_score=sc;r={ok:true};}
     if(a==='prepared'){if(!(L().credit_score>=640))return Promise.resolve(new Response(JSON.stringify({error:'Update the client\'s credit score to 640 or higher first.'}),{status:400}));L().completed_at=new Date().toISOString();r={ok:true};}
+    if(a==='set_recurring'){L().recurring=b.on===true;r={ok:true};}
     if(a==='mark_closed'){L().section='client';L().closed_at=new Date().toISOString();r={ok:true};}
     if(a==='buy_leads'||a==='request_leads'||a==='prefs_save'||a==='hours_save')r=Object.assign({},r,{preview:'Preview only: nothing was charged or saved.'});
     return Promise.resolve(new Response(JSON.stringify(r),{status:200,headers:{'Content-Type':'application/json'}}));};

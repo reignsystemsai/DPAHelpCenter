@@ -131,56 +131,49 @@ function shell(inner) {
 function go(tab, leadId = null) { S.tab = tab; S.leadId = leadId; render(); }
 
 /* ---------- CRM ---------- */
-function prepCell(l) {
-  const sc = Number(l.credit_score) || 0;
-  if (l.completed_at) return `<span class="prepdone">✓ 640+ Prepared</span>`;
-  return `<div class="prepbox"><button class="scorechip" data-score="${l.id}" title="Update credit score">${sc ? `<b>${sc}</b>` : '<b>—</b>'}<span>${sc ? 'Update' : 'Add score'}</span></button>
-    ${sc >= 640 ? `<button class="btn prepbtn" data-prep="${l.id}">640+ Prepared · Complete</button>` : `<span class="msg" style="font-size:12px">${sc ? (640 - sc) + ' to go' : 'Goal 640+'}</span>`}</div>`;
+const STAGES = [['new', 'New / Not Engaged', '#D22630', 'Just came in. Reach out and get them engaged.'],
+  ['engaged', 'Engaged / Preparation', '#021124', 'Working through your engagement points.'],
+  ['ready', 'Engaged / Processing', '#1F8A5B', 'Every engagement point done. They are in your process now.'],
+  ['client', 'Closed', '#D22630', 'Customers. They signed up with you.']];
+function clientRow(l) {
+  const cr = S.ws.industry === 'credit repair', sc = Number(l.credit_score) || 0, total = engagedSteps().length, d = doneCount(l.id);
+  const pct = Math.max(0, Math.min(100, sc ? (sc - 500) / 140 * 100 : 0));
+  const tags = [cr && sc ? `<span class="tg">Credit ${sc}</span>` : '', l.completed_at && cr ? '<span class="tg ok">✓ 640+ Prepared</span>' : '', l.recurring ? '<span class="tg rec">Recurring</span>' : ''].join('');
+  return `<details class="cl"${S.open === l.id ? ' open' : ''} data-row="${l.id}"><summary>
+      <div class="cl-n"><b>${name(l)}</b><span>${esc(telFmt(l.phone))} · Day ${daysIn(l.created_at)}</span></div>
+      <div class="cl-tags">${tags}</div><span class="chev"></span></summary>
+    <div class="cl-body">
+      ${cr ? `<div class="tile"><div class="label">Credit score</div>
+        <div style="display:flex;align-items:baseline;gap:10px;margin-top:4px"><span class="big">${sc || '—'}</span><span class="msg">Goal 640+</span></div>
+        <div class="bar" style="margin-top:10px"><i style="width:${pct}%;${sc >= 640 ? 'background:#1F8A5B' : ''}"></i></div>
+        ${l.completed_at ? `<div class="msg" style="margin-top:12px;color:#1F8A5B;font-weight:700">✓ Prepared · sent ${new Date(l.completed_at).toLocaleDateString()}</div>`
+          : `<form class="scoreform" data-scoreform="${l.id}"><input class="input" name="score" inputmode="numeric" placeholder="New score" value=""><button class="btn ghost" type="submit">Save</button></form>
+             ${sc >= 640 ? `<button class="btn" data-prep="${l.id}" style="width:100%;margin-top:10px">640+ Prepared · Complete</button>` : `<div class="msg" style="margin-top:8px;font-size:12px">The Prepared button appears at 640+.</div>`}`}
+      </div>` : ''}
+      <div class="tile"><div class="label">Engagement</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><span class="big">${d}</span><span class="msg">of ${total} points done</span></div>
+        <div class="bar" style="margin-top:10px"><i style="width:${total ? d / total * 100 : 0}%"></i></div>
+        <a href="#" data-lead="${l.id}" class="btn ghost" style="margin-top:12px;width:100%;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Open engagement steps</a></div>
+      <div class="tile"><div class="label">Payments</div>
+        <label class="sw"><input type="checkbox" data-rec="${l.id}" ${l.recurring ? 'checked' : ''}><span></span><b>On recurring payment</b></label>
+        ${l.section === 'client' ? `<div class="msg" style="margin-top:12px">Customer since ${l.closed_at ? new Date(l.closed_at).toLocaleDateString() : '—'}</div>` : `<button class="btn" data-close="${l.id}" style="width:100%;margin-top:14px">Mark closed · Customer</button>`}</div>
+      <div class="tile"><div class="label">Contact</div><div style="margin-top:6px;font-weight:700">${esc(telFmt(l.phone))}</div><div class="msg" style="word-break:break-all">${esc(l.email || '')}</div>
+        ${l.phone ? `<a class="btn callbtn" style="margin-top:12px;width:100%" href="tel:${esc(String(l.phone).replace(/[^0-9+]/g, ''))}">Call</a>` : ''}</div>
+    </div></details>`;
 }
 function crmView() {
   const by = (s) => S.leads.filter((l) => l.section === s);
-  const n = by('new'), e = by('engaged'), r = by('ready'), cl = by('client');
-  const total = engagedSteps().length;
   const counter = (v, label, color) => `<div class="counter"><div class="n">${v}</div><div class="label" style="letter-spacing:.16em">${label}</div><div style="width:76px;height:3px;margin:8px auto 0;background:${color}"></div></div>`;
-  const cr = S.ws.industry === 'credit repair';
-  const prep = (l) => !cr ? '' : `<td class="prepcell">${prepCell(l)}</td>`;
-  const prepTh = cr ? '<th style="width:30%">Credit · goal 640+</th>' : '';
-  const row = (l, cells) => `<tr><td><a href="#" data-lead="${l.id}" style="font-weight:700">${name(l)}</a><div class="msg">${esc(telFmt(l.phone))}</div></td>${cells}${prep(l)}</tr>`;
   const nx = upcoming()[0];
   return `${seatBanner()}${nx ? `<a href="#" class="call nextcall" id="nextCall" style="text-decoration:none;color:inherit;margin-bottom:18px"><span class="live"></span><div style="flex:1"><div class="label" style="color:var(--red)">Next booked call</div><b style="font-size:18px">${esc(nx.name || 'Client')} · ${fmtCallDay(new Date(nx.starts_at))} at ${fmtCallTime(new Date(nx.starts_at))}</b></div><span class="msg">${upcoming().length} upcoming ›</span></a>` : ''}
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-    <div class="label">Client preparation pipeline</div>
+    <h1 class="bigt" style="font-size:clamp(30px,5vw,40px)">${esc(S.ws.department)}</h1>
     <button class="btn" id="addLead" style="height:42px;font-size:12px;letter-spacing:.08em">+ ADD LEAD</button>
   </div>
-  <section class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;padding:18px 24px">
-    <div><div class="label">Your plan</div><div style="font-weight:800;font-size:18px;margin-top:4px">${S.ws.plan_status === 'trial' ? 'Trial' : 'Member'} · CRM${S.ws.has_webinar ? ' · Webinar' : ''}${S.ws.has_calendar ? ' · Calendar' : ''}</div></div>
-    <div style="min-width:220px;flex:0 1 320px"><div class="label">Leads this month</div>
-      ${S.ws.lead_package ? `<div style="display:flex;align-items:center;gap:10px;margin-top:6px"><div class="bar" style="flex:1"><i style="width:${Math.min(100, (S.leadsThisMonth / S.ws.lead_package) * 100)}%"></i></div><strong>${S.leadsThisMonth} of ${S.ws.lead_package}</strong></div>`
-        : `<div class="msg" style="margin-top:6px">No lead package yet</div>`}</div>
-  </section>
-  <section class="card" style="border-radius:28px;display:flex;flex-direction:column;gap:20px">
-    <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span style="font-weight:900;font-size:30px;letter-spacing:-.02em;text-transform:uppercase">${esc(S.ws.department)}</span><span class="label">All active leads</span></div>
-    <div class="counters">
-      ${counter(n.length, 'New / Not Engaged', '#D22630')}${counter(e.length, 'Engaged / Preparation', '#021124')}
-      ${counter(r.length, esc(S.ws.ready_label), '#1F8A5B')}${counter(cl.length, 'Closed', '#D22630')}${counter(S.leads.length, 'Leads', '#021124')}
-    </div>
-  </section>
-  <section class="card section"><h2><span class="dot" style="background:#D22630"></span>New / Not Engaged <span style="font-weight:300;color:#5A6478">${n.length}</span></h2>
-    ${n.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:28%">Lead</th><th style="width:12%">Day</th><th style="width:30%">Email</th>${prepTh}</tr></thead><tbody>
-      ${n.map((l) => row(l, `<td>Day ${daysIn(l.created_at)}</td><td>${esc(l.email)}</td>`)).join('')}</tbody></table></div>` : '<div class="empty">No new leads right now.</div>'}
-  </section>
-  <section class="card section"><h2><span class="dot" style="background:#021124"></span>Engaged / Preparation <span style="font-weight:300;color:#5A6478">${e.length}</span></h2>
-    ${e.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:28%">Lead</th><th style="width:30%">Track</th><th style="width:12%">Day</th>${prepTh}</tr></thead><tbody>
-      ${e.map((l) => { const d = doneCount(l.id); return row(l, `<td><div style="display:flex;align-items:center;gap:10px"><div class="bar" style="flex:1"><i style="width:${total ? (d / total) * 100 : 0}%"></i></div><strong style="font-size:12px">${d} of ${total}</strong></div></td><td>Day ${daysIn(l.created_at)}</td>`); }).join('')}</tbody></table></div>` : '<div class="empty">No engaged leads yet.</div>'}
-  </section>
-  <section class="card section"><h2><span class="dot" style="background:var(--red)"></span>${esc(S.ws.ready_label)} <span style="font-weight:300;color:var(--muted)">${r.length}</span></h2>
-    <div class="msg" style="margin:6px 0 12px">Qualified. These leads are offered your calendar automatically.</div>
-    <div style="display:flex;flex-wrap:wrap;gap:12px">${r.map((l) => `<div style="flex:1 1 300px;padding:16px;border-radius:18px;background:rgba(255,255,255,.7);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><a href="#" data-lead="${l.id}" style="font-weight:700">${name(l)}</a>${cr ? prepCell(l) : ''}</div>`).join('') || '<div class="msg">None yet.</div>'}</div>
-  </section>
-  <section class="card section"><h2><span class="dot" style="background:#D22630"></span>Closed <span style="font-weight:300;color:var(--muted)">${cl.length}</span></h2>
-    <div class="msg" style="margin:6px 0 12px">Clients you closed. Open a client and tap Mark closed when they sign up with you.</div>
-    <div style="display:flex;flex-wrap:wrap;gap:12px">${cl.map((l) => `<a href="#" data-lead="${l.id}" style="flex:1 1 240px;padding:16px;border-radius:18px;background:rgba(255,255,255,.7);font-weight:700">${name(l)}<div class="msg" style="font-weight:500">Closed${l.closed_at ? ' ' + new Date(l.closed_at).toLocaleDateString() : ''}</div></a>`).join('') || '<div class="msg">None yet.</div>'}</div>
-  </section>`;
+  <div class="counters" style="margin-top:4px">${STAGES.map(([k, t, c]) => counter(by(k).length, t, c)).join('')}${counter(S.leads.length, 'All clients', '#021124')}</div>
+  ${STAGES.map(([k, t, c, hint]) => { const list = by(k); return `<section class="stage">
+    <h2><span class="dot" style="background:${c}"></span>${t} <span style="font-weight:300;color:var(--muted)">${list.length}</span></h2>
+    <div class="msg" style="margin:2px 0 12px">${hint}</div>
+    ${list.length ? list.map(clientRow).join('') : '<div class="msg cl-empty">None right now.</div>'}</section>`; }).join('')}`;
 }
 
 /* ---------- lead profile ---------- */
@@ -236,14 +229,11 @@ function setupView() {
     <ul class="ticks" style="margin:14px 0 0">
       <li><span><b>Get clients:</b> every client you buy or get booked lands in your CRM under New / Not Engaged.</span></li>
       <li><span><b>Engagement points:</b> the steps you set below. Check them off as the client does them, and they move to Engaged / Preparation.</span></li>
-      <li><span><b>${esc(S.ws.ready_label)}:</b> once every engagement point is done, the client moves to ${esc(S.ws.ready_label)} and is offered your calendar.</span></li>
-      <li><span><b>Closed:</b> when they sign up with you, open the client and tap Mark closed.</span></li>
+      <li><span><b>Engaged / Processing:</b> once every engagement point is done, the client moves to Engaged / Processing, going through your process.</span></li>
+      <li><span><b>Closed:</b> when they become a customer, open the client and tap Mark closed. Turn on Recurring payment if they pay you monthly.</span></li>
     </ul>
   </section>
-  <form id="readyForm" class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-    <label style="font-weight:700">What do you call a client who's ready?</label>
-    <input class="input" name="ready" value="${esc(S.ws.ready_label)}" style="max-width:280px"><button class="btn" type="submit">Save</button>
-  </form>
+
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
     ${col('engaged', 'Engaged · your engagement points', 'What a client does before they are ready to buy.')}
     ${col('purchase', 'Purchase · how they buy', 'What happens once they are ready.')}
@@ -626,9 +616,13 @@ function bind() {
   app.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
     await api('delete_step', { stepId: b.dataset.del }); await loadPipeline(); render();
   }));
-  app.querySelectorAll('[data-score]').forEach((b) => (b.onclick = async (e) => { e.preventDefault();
-    const v = prompt('Current credit score (300-850)'); if (v == null) return;
-    try { await bapi('set_score', { leadId: b.dataset.score, score: Number(v) }); await loadPipeline(); render(); } catch (err) { alert(err.message); } }));
+  app.querySelectorAll('details.cl').forEach((d) => (d.ontoggle = () => { if (d.open) S.open = d.dataset.row; else if (S.open === d.dataset.row) S.open = null; }));
+  app.querySelectorAll('[data-scoreform]').forEach((f) => (f.onsubmit = async (e) => { e.preventDefault(); const id = f.dataset.scoreform; S.open = id;
+    try { await bapi('set_score', { leadId: id, score: Number(f.score.value) }); await loadPipeline(); render(); } catch (err) { alert(err.message); } }));
+  app.querySelectorAll('[data-rec]').forEach((c) => (c.onchange = async () => { S.open = c.dataset.rec;
+    try { await bapi('set_recurring', { leadId: c.dataset.rec, on: c.checked }); await loadPipeline(); render(); } catch (err) { alert(err.message); c.checked = !c.checked; } }));
+  app.querySelectorAll('[data-close]').forEach((b) => (b.onclick = async () => { b.disabled = true; S.open = b.dataset.close;
+    try { await bapi('mark_closed', { leadId: b.dataset.close }); await loadPipeline(); render(); } catch (err) { alert(err.message); b.disabled = false; } }));
   app.querySelectorAll('[data-prep]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); b.disabled = true; b.textContent = 'Sending…';
     try { await bapi('prepared', { leadId: b.dataset.prep }); await loadPipeline(); render(); } catch (err) { alert(err.message); b.disabled = false; b.textContent = '640+ Prepared · Complete'; } }));
   const mcl = document.getElementById('markClosed');
