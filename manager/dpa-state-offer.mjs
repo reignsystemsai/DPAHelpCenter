@@ -49,3 +49,31 @@ export function readyJourneySms(state, url) {
   return "DPA Help Center: 100% ready. " +
     offer + " Get my assistance: " + url + " Reply STOP to opt out.";
 }
+
+// "Let's talk" first touch for leads who are not 100% ready: book a free 15-minute call.
+// Under 640 credit books with a down payment specialist; 640+ books a prep call with a loan officer.
+export function letsTalkSms({ firstName, state, url }) {
+  const name = /^[a-z][a-z '-]{0,24}$/i.test(firstName || "") ? firstName : "there";
+  const offer = offers[stateCode(state)];
+  const amount = offer ? "You may qualify for up to " + offer.amount + " in " + stateCode(state) + " down payment help. Program rules apply. "
+    : "Down payment help could get you into your first home. ";
+  return "DPA Help Center: " + name + ", let's talk. You're closer than you think! " + amount +
+    "Book your free 15-min call now: " + url + " Reply STOP to opt out.";
+}
+
+export function letsTalkEmailParts({ firstName, state }) {
+  const name = /^[\p{L}\p{M}’' -]{1,55}$/u.test(firstName || "") ? firstName.trim() : "";
+  const code = stateCode(state), offer = offers[code];
+  const where = code === "FL" ? "Florida" : code === "GA" ? "Georgia" : "";
+  return {
+    subject: (name ? name + ", let" : "Let") + "'s talk homeownership" + (offer ? " – get up to " + offer.amount : ""),
+    title: (name ? "Let's talk, " + name + "." : "Let's talk.") + " You're closer than you think.",
+    eyebrow: (where ? where + " homebuyers" : "Homebuyers") + " are getting help with their down payment, and you could be one of them.",
+    intro: "Let's talk about what you may qualify for and exactly what it takes to get you into your first home.",
+    amount: offer ? "Get up to " + offer.amount : "",
+    amountNote: offer ? "in " + where + " down payment assistance toward your down payment and closing costs through " + offer.program + ". " + qualifier : "",
+    urgency: "One 15-minute call could be the difference between renting another year and getting the keys to your own home.",
+    action: "Book your free call now and get the details: what you may qualify for and exactly what to do next.",
+    ps: "P.S. Calls fill up fast. Pick your time today while it's open.",
+  };
+}
