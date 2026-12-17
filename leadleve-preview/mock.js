@@ -15,7 +15,8 @@ function feedFor(ind,myCity){var list=ROWS.map(function(r){var track=r[3]>=100?'
   var prefs={enabled:true,cap:5,used:2,unit_cents:H[2]*2,hub:H[1],bookings:(function(){var t=function(d,h,m){var x=new Date();x.setDate(x.getDate()+d);x.setHours(h,m,0,0);return x.toISOString();};return[{starts_at:t(0,16,30),status:'booked',charged_cents:H[2]*2,name:'Maria L.',phone:'4045550101'},{starts_at:t(1,10,30),status:'booked',charged_cents:H[2]*2,name:'Darnell W.',phone:'4045550144'},{starts_at:t(3,14,15),status:'booked',charged_cents:H[2]*2,name:'Vanessa R.',phone:'6785550120'}];})()};
   var real=window.fetch;
   window.fetch=function(u,o){u=String(u);if(u.indexOf('/functions/v1/')<0)return real(u,o);var b={};try{b=JSON.parse(o&&o.body||'{}')}catch(e){}
-    var a=b.action,r=a==='live_feed'?feedFor(H[0],'Atlanta'):a==='prefs_get'||a==='prefs_save'?prefs:a==='pipeline'?pipe:{ok:true,required:false};
+    var sq=new URLSearchParams(location.search).get('seat')||'ok';var seat={status:sq==='suspended'?'suspended':'active',city:'Atlanta',upcoming:sq==='ok'?0:0,deadline:new Date(Date.now()+(sq==='warn'?2:5)*864e5).toISOString(),days_left:sq==='warn'?2:5};
+    var a=b.action,r=a==='seat'?seat:a==='reactivate'?Object.assign({},seat,{status:'active',reactivated:true,days_left:1}):a==='live_feed'?feedFor(H[0],'Atlanta'):a==='prefs_get'||a==='prefs_save'?prefs:a==='pipeline'?pipe:{ok:true,required:false};
     if(a==='buy_leads'||a==='request_leads'||a==='prefs_save'||a==='hours_save')r=Object.assign({},r,{preview:'Preview only: nothing was charged or saved.'});
     return Promise.resolve(new Response(JSON.stringify(r),{status:200,headers:{'Content-Type':'application/json'}}));};
   window.Stripe=function(){return{elements:function(){return{create:function(){return{mount:function(){},on:function(){}}}}},confirmSetup:function(){return Promise.resolve({})}}};

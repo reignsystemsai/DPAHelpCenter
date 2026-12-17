@@ -107,7 +107,7 @@ function renderCode(email, note = '') {
 async function loadPipeline() {
   const d = await api('pipeline');
   S.agreement = d.workspace?.industry === 'real estate' ? await api('agreement') : null;
-  S.user = { email: d.email }; S.ws = d.workspace; S.cal = d.calendar || {}; S.leadsThisMonth = d.leadsThisMonth || 0; S.shop = d.shop || { available: 0, unit_cents: 0, credit_cents: 0, purchases: [] }; try { S.book = await bapi('prefs_get'); } catch (e) { S.book = null; } S.leads = d.leads; S.steps = d.steps; S.progress = d.progress;
+  S.user = { email: d.email }; S.ws = d.workspace; S.cal = d.calendar || {}; S.leadsThisMonth = d.leadsThisMonth || 0; S.shop = d.shop || { available: 0, unit_cents: 0, credit_cents: 0, purchases: [] }; try { S.book = await bapi('prefs_get'); } catch (e) { S.book = null; } try { S.seat = await bapi('seat'); } catch (e) { S.seat = null; } S.leads = d.leads; S.steps = d.steps; S.progress = d.progress;
 }
 const engagedSteps = () => S.steps.filter((x) => x.stage === 'engaged');
 const doneCount = (leadId) => S.progress.filter((p) => p.lead_id === leadId && engagedSteps().some((s) => s.id === p.step_id)).length;
@@ -138,7 +138,7 @@ function crmView() {
   const counter = (v, label, color) => `<div class="counter"><div class="n">${v}</div><div class="label" style="letter-spacing:.16em">${label}</div><div style="width:76px;height:3px;margin:8px auto 0;background:${color}"></div></div>`;
   const row = (l, cells) => `<tr><td><a href="#" data-lead="${l.id}" style="font-weight:700">${name(l)}</a><div class="msg">${esc(l.phone)}</div></td>${cells}</tr>`;
   const nx = upcoming()[0];
-  return `${nx ? `<a href="#" class="call nextcall" id="nextCall" style="text-decoration:none;color:inherit;margin-bottom:18px"><span class="live"></span><div style="flex:1"><div class="label" style="color:var(--red)">Next booked call</div><b style="font-size:18px">${esc(nx.name || 'Client')} · ${fmtCallDay(new Date(nx.starts_at))} at ${fmtCallTime(new Date(nx.starts_at))}</b></div><span class="msg">${upcoming().length} upcoming ›</span></a>` : ''}
+  return `${seatBanner()}${nx ? `<a href="#" class="call nextcall" id="nextCall" style="text-decoration:none;color:inherit;margin-bottom:18px"><span class="live"></span><div style="flex:1"><div class="label" style="color:var(--red)">Next booked call</div><b style="font-size:18px">${esc(nx.name || 'Client')} · ${fmtCallDay(new Date(nx.starts_at))} at ${fmtCallTime(new Date(nx.starts_at))}</b></div><span class="msg">${upcoming().length} upcoming ›</span></a>` : ''}
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div class="label">Client preparation pipeline</div>
     <button class="btn" id="addLead" style="height:42px;font-size:12px;letter-spacing:.08em">+ ADD LEAD</button>
@@ -299,6 +299,7 @@ function clientsView(note = '') {
   const buys = (sh.purchases || []).filter((p) => p.status === 'paid');
   return `<div style="display:grid;gap:18px;max-width:760px">
     <h1 class="bigt" style="font-size:clamp(34px,6vw,46px);margin:0">${esc(S.book?.hub || S.ws.department || '')}</h1>
+    ${seatBanner()}
     ${feedCard()}
     <section class="float" style="padding:32px">
       <h2 class="bigt">Clients available in ${esc(S.ws.city || '')}</h2>
@@ -487,16 +488,68 @@ const fmtCallDay = (d) => { const k = (x) => x.toLocaleDateString('en-CA', { tim
 const fmtCallTime = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
 const telFmt = (p) => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : (p || ''); };
 function callsCard() {
-  const up = upcoming(), days = {};
-  up.forEach((x) => { const k = fmtCallDay(new Date(x.starts_at)); (days[k] = days[k] || []).push(x); });
-  return `<section style="display:grid;gap:14px;max-width:760px">
-    <h1 class="bigt" style="font-size:clamp(30px,5vw,40px)">Your booked calls</h1>
-    ${up.length ? Object.keys(days).map((k) => `<div class="label" style="color:var(--red);margin-top:6px">${esc(k)}</div>${days[k].map((x) => `<div class="call">
+  const all = ((S.book && S.book.bookings) || []).filter((x) => x.status !== 'canceled');
+  const ek = (d) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  const today = ek(new Date());
+  if (!S.calMonth) S.calMonth = today.slice(0, 7);
+  if (!S.calDay) S.calDay = today;
+  const [Y, M] = S.calMonth.split('-').map(Number);
+  const first = new Date(Date.UTC(Y, M - 1, 1, 12)), dim = new Date(Date.UTC(Y, M, 0, 12)).getUTCDate(), lead = (first.getUTCDay() + 6) % 7;
+  const byDay = {}; all.forEach((x) => { const k = ek(new Date(x.starts_at)); (byDay[k] = byDay[k] || []).push(x); });
+  Object.values(byDay).forEach((l) => l.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)));
+  const monthName = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<div class="mc empty"></div>');
+  for (let d = 1; d <= dim; d++) {
+    const k = `${Y}-${String(M).padStart(2, '0')}-${String(d).padStart(2, '0')}`, l = byDay[k] || [];
+    cells.push(`<button class="mc${k === today ? ' today' : ''}${k === S.calDay ? ' on' : ''}${l.length ? ' has' : ''}" data-day="${k}"><span class="mn">${d}</span>
+      ${l.slice(0, 2).map((x) => `<span class="chip">${fmtCallTime(new Date(x.starts_at)).replace(':00', '').replace(' ', '')} ${esc((x.name || 'Client').split(' ')[0])}</span>`).join('')}${l.length > 2 ? `<span class="more">+${l.length - 2} more</span>` : ''}
+      ${l.length ? `<span class="dot">${l.length}</span>` : ''}</button>`);
+  }
+  const sel = byDay[S.calDay] || [], selDate = new Date(S.calDay + 'T12:00:00Z');
+  const selName = S.calDay === today ? 'Today' : selDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const up = upcoming().length;
+  return `<section style="display:grid;gap:16px;max-width:900px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><h1 class="bigt" style="font-size:clamp(30px,5vw,40px)">Your booked calls</h1><span class="msg"><b style="color:var(--navy)">${up}</b> upcoming</span></div>
+    <div class="mcal">
+      <div class="mcal-h"><button class="mnav" data-mon="-1" aria-label="Previous month">‹</button><b>${monthName}</b><button class="mnav" data-mon="1" aria-label="Next month">›</button></div>
+      <div class="mgrid">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => `<div class="mw">${w}</div>`).join('')}${cells.join('')}</div>
+    </div>
+    <div class="label" style="color:var(--red);margin-top:4px">${esc(selName)}</div>
+    ${sel.length ? sel.map((x) => `<div class="call">
       <div class="call-t">${fmtCallTime(new Date(x.starts_at))}<small>15 min · phone</small></div>
       <div style="flex:1;min-width:0"><b style="font-size:17px">${esc(x.name || 'Client')}</b><div class="msg">${esc(telFmt(x.phone))}</div></div>
-      ${x.phone ? `<a class="btn" href="tel:${esc(String(x.phone).replace(/[^0-9+]/g, ''))}" style="text-decoration:none;height:44px;padding:0 20px">Call</a>` : ''}</div>`).join('')}`).join('')
-    : `<div class="call" style="justify-content:center"><span class="msg">No calls booked yet. ${S.book && S.book.enabled ? 'New bookings show up here the moment a client books.' : 'Turn on booked calls under Get clients to start getting booked.'}</span></div>`}
+      ${x.phone ? `<a class="btn callbtn" href="tel:${esc(String(x.phone).replace(/[^0-9+]/g, ''))}">Call</a>` : ''}</div>`).join('')
+    : `<div class="call" style="justify-content:center"><span class="msg">No calls this day.${!all.length ? (S.book && S.book.enabled ? ' New bookings show up here the moment a client books.' : ' Turn on booked calls under Get clients to start getting booked.') : ''}</span></div>`}
   </section>`;
+}
+function bindCalls() {
+  document.querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => { S.calDay = b.dataset.day; render(); }));
+  document.querySelectorAll('[data-mon]').forEach((b) => (b.onclick = () => { const [y, m] = S.calMonth.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + Number(b.dataset.mon), 1)); S.calMonth = d.toISOString().slice(0, 7); S.calDay = S.calMonth + '-01'; render(); }));
+}
+/* ---------- 7-day activity seat ---------- */
+function seatBanner() {
+  const z = S.seat; if (!z || z.status !== 'active' || z.upcoming > 0) return '';
+  const d = new Date(z.deadline).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'America/New_York' });
+  if (z.days_left > 3) return `<div class="seatline">Your ${esc(z.city || '')} seat is active through <b>${esc(d)}</b>. Buy a client to keep it going.</div>`;
+  return `<a href="#" class="seatwarn" data-goclients><span class="live"></span><div style="flex:1"><b>${z.days_left <= 1 ? 'Last day' : z.days_left + ' days left'} to keep your ${esc(z.city || '')} seat</b><div class="msg">Seats are activity based. Buy at least 1 client by ${esc(d)} or your seat goes to the next member.</div></div><span class="btn" style="height:44px;padding:0 18px;display:inline-flex;align-items:center">Get clients</span></a>`;
+}
+function bindReact() {
+  const b = document.getElementById('reactBtn'); if (!b) return;
+  b.onclick = async () => { b.disabled = true; b.textContent = 'Reactivating…';
+    try { S.seat = await bapi('reactivate'); S.tab = 'clients'; shell(clientsView('✓ Your seat is back. Buy at least 1 client now to keep it.')); bindClients(); loadFeed(); }
+    catch (e) { shell(suspendedView(e.message)); bindReact(); } };
+}
+function suspendedView(note = '') {
+  const z = S.seat || {};
+  return `<div style="max-width:620px;display:grid;gap:18px">
+    <section class="float" style="padding:34px">
+      <h1 class="bigt" style="font-size:clamp(30px,5vw,40px)">Your ${esc(z.city || '')} seat is paused</h1>
+      <p class="msg" style="font-size:16px;margin-top:12px">LeadLeve seats are activity based. No clients were bought in ${7} days and no calls were booked, so your seat was released for another member.</p>
+      <ul class="ticks" style="margin-top:18px"><li>Tap Reactivate to take a seat back, if one is open</li><li>Buy at least 1 client to keep it</li><li>Your CRM and clients stay right where they are</li></ul>
+      <button class="btn" id="reactBtn" style="margin-top:22px;width:100%;height:56px;font-size:17px">Reactivate my seat</button>
+      <div id="reactMsg" class="msg" style="margin-top:12px;color:var(--red);font-weight:600">${esc(note)}</div>
+    </section></div>`;
 }
 function calendarView() {
   const c = S.cal || {}, r = c.rules || [];
@@ -516,6 +569,7 @@ async function render() {
   }
   if (S.agreement?.required && !S.agreement.signed) return renderAgreementSign();
   if (!S.cal?.setup_done_at || S.tab === 'calendar-edit') return renderCalendarSetup();
+  if (S.seat && S.seat.status === 'suspended' && ['clients', 'crm'].includes(S.tab)) { shell(suspendedView()); bindReact(); return; }
   if (S.tab === 'crm') shell(crmView());
   else if (S.tab === 'lead') shell(leadView());
   else if (S.tab === 'setup') shell(setupView());
@@ -526,6 +580,7 @@ async function render() {
   bind();
 }
 function bind() {
+  bindCalls(); document.querySelectorAll('[data-goclients]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); go('clients'); }));
   const nc = document.getElementById('nextCall'); if (nc) nc.onclick = (e) => { e.preventDefault(); go('calendar'); };
   const ec = document.getElementById('editCal'); if (ec) ec.onclick = () => { S.tab = 'calendar-edit'; render(); };
   app.querySelectorAll('[data-lead]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); go('lead', a.dataset.lead); }));
