@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeadLeve · Lead + Leverage</title>
+<meta name="description" content="Ready clients booked on your calendar. Leads for mortgage, credit repair and real estate pros in Florida and Georgia, with 5 seats per city.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#021124;--red:#D22630;--muted:#5A6478;--glass:rgba(255,255,255,.62);--shadow:0 24px 60px rgba(2,17,36,.05)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scrollbar-width:none;overflow-x:hidden}
+html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{width:0;height:0;display:none}
+*{scrollbar-width:none}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--navy);background:linear-gradient(180deg,#FBFCFF 0%,#EEF3FF 45%,#F6F8FF 100%);min-height:100vh;overflow-x:hidden}
+body:before,body:after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(90px);pointer-events:none}
+body:before{width:720px;height:720px;top:-260px;right:-200px;background:radial-gradient(circle,#CFE0FF 0%,rgba(207,224,255,0) 70%)}
+body:after{width:620px;height:620px;bottom:-240px;left:-220px;background:radial-gradient(circle,#E6E9FF 0%,rgba(230,233,255,0) 70%)}
+a{color:inherit;text-decoration:none}
+button,select,input{font-family:inherit}
+.wrap{max-width:1140px;margin:0 auto;padding:0 24px}
+.float{background:rgba(255,255,255,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.glass{background:var(--glass);backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);border-radius:28px;box-shadow:var(--shadow)}
+.label{font-size:12px;letter-spacing:.22em;font-weight:700;text-transform:uppercase;color:var(--muted)}
+h1,h2,h3{margin:0;letter-spacing:-.025em}
+section{padding:44px 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 28px;border-radius:999px;background:var(--navy);color:#fff;font-weight:700;font-size:15px;border:none;cursor:pointer;transition:transform .15s,box-shadow .15s;box-shadow:0 10px 24px rgba(2,17,36,.18)}
+.btn:hover{transform:translateY(-1px)}
+.btn.red{background:var(--red);box-shadow:0 10px 24px rgba(210,38,48,.25)}
+.chip{height:44px;padding:0 22px;border-radius:999px;border:none;background:rgba(255,255,255,.7);box-shadow:0 6px 18px rgba(2,17,36,.06);color:var(--navy);font:600 14px Inter;cursor:pointer;transition:all .2s}
+.chip:hover{background:#fff}
+.chip.on{background:var(--navy);color:#fff}
+.field{height:52px;padding:0 20px;border-radius:999px;border:none;background:rgba(255,255,255,.85);color:var(--navy);font:600 15px Inter;outline:none}
+.muted{color:var(--muted)}
+details{border-radius:22px;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:var(--shadow);overflow:hidden}
+details+details{margin-top:12px}
+summary{list-style:none;cursor:pointer;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:17px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";width:10px;height:10px;border-right:2px solid var(--navy);border-bottom:2px solid var(--navy);transform:rotate(45deg);transition:transform .2s;margin-left:16px}
+details[open] summary:after{transform:rotate(-135deg)}
+details>div{padding:0 26px 24px;color:var(--muted);line-height:1.65;font-size:15px}
+.tab{height:42px;padding:0 20px;border-radius:999px;border:none;background:transparent;font:600 14px Inter;color:var(--muted);cursor:pointer}
+.tab.on{background:#fff;color:var(--navy);box-shadow:0 6px 18px rgba(2,17,36,.08)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.5}
+.check:before{content:"";flex:none;width:18px;height:18px;margin-top:2px;border-radius:50%;background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/11px no-repeat}
+.grid{display:grid;gap:18px}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
+.cue{display:inline-flex;margin-top:22px;color:var(--red);animation:bob 1.8s ease-in-out infinite}
+.pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 14px;font-size:clamp(20px,2.4vw,28px);font-weight:600;color:var(--muted)}
+.pick .sel{position:relative;display:inline-flex;align-items:center}
+.pick select{appearance:none;-webkit-appearance:none;border:none;background:transparent;font:800 clamp(20px,2.4vw,28px) Inter;color:var(--navy);padding:4px 30px 6px 2px;border-bottom:2px solid var(--red);cursor:pointer;outline:none}
+.pick .sel:after{content:"";position:absolute;right:8px;top:45%;width:8px;height:8px;border-right:2px solid var(--navy);border-bottom:2px solid var(--navy);transform:translateY(-50%) rotate(45deg);pointer-events:none}
+.pick .btn{margin-left:8px}
+.dd{position:relative}
+.dd-btn,.dd-opt,.chip,.tab,.per,.btn{outline:none;-webkit-tap-highlight-color:transparent}
+.dd-btn:focus,.dd-btn:focus-visible,.dd-opt:focus,.dd-opt:focus-visible{outline:none;box-shadow:none}
+.dd-btn{border:none;background:transparent;font:800 clamp(20px,2.4vw,28px) Inter;color:var(--navy);padding:4px 34px 6px 2px;border-bottom:2px solid var(--red);cursor:pointer;position:relative}
+.dd-btn:after{content:"";position:absolute;right:8px;top:42%;width:8px;height:8px;border-right:2px solid var(--navy);border-bottom:2px solid var(--navy);transform:translateY(-50%) rotate(45deg);transition:transform .2s}
+.dd.open .dd-btn:after{transform:translateY(-20%) rotate(-135deg)}
+.choices{max-width:860px;margin:0 auto;overflow:hidden;max-height:0;opacity:0;transition:max-height .35s ease,opacity .25s ease,margin .35s ease}
+.choices.show{max-height:260px;opacity:1;margin-top:26px}
+.choice-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:6px 22px;padding:5px 0}
+.dd-opt{border:none;background:none;padding:3px 0;font:500 14px Inter;white-space:nowrap;color:var(--muted);cursor:pointer;position:relative;transition:color .15s}
+.dd-opt:after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--red);transform:scaleX(0);transition:transform .2s}
+.dd-opt:hover{color:var(--navy)}.dd-opt:hover:after,.dd-opt.on:after{transform:scaleX(1)}
+.dd-opt.on{color:var(--navy)}
+.dd-group{padding:0;margin-right:6px;font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--navy)}
+
+@media(max-width:860px){section{padding:34px 0}.cols-4,.cols-2{grid-template-columns:1fr!important}.hide-sm{display:none}}
+@media(max-width:600px){.statrow{display:grid;grid-template-columns:1fr 1fr;overflow:visible}.stat{min-width:0;white-space:normal}.tagline{font-size:3.4vw!important;letter-spacing:.08em!important}.wrap{padding:0 18px}}
+</style>
+<script src="https://js.stripe.com/v3/"></script>
+</head>
+<body>
+
+<!-- NAV -->
+<header style="padding:22px 0 0">
+  <div class="wrap" style="display:flex;justify-content:space-between;align-items:center">
+    <div style="font-weight:900;font-size:20px;letter-spacing:-.02em"><span style="color:var(--red)">LEAD</span>LEVE</div>
+    <a href="/app/" class="btn red" style="position:fixed;top:18px;right:24px;z-index:20;height:46px;padding:0 24px;font-size:14px">Get started</a>
+  </div>
+</header>
+
+<!-- HERO -->
+<section style="padding:56px 0 20px;text-align:center">
+  <div class="wrap">
+    <h1 id="heroLine" style="font-size:min(118px,8.6vw);display:inline-block;font-weight:900;line-height:1;letter-spacing:-.045em;text-transform:uppercase;white-space:nowrap"><span style="color:var(--red)">Lead +</span> leverage</h1>
+    <div class="tagline" style="margin-top:14px;font-size:clamp(18px,2.4vw,28px);font-weight:600;letter-spacing:.14em;white-space:nowrap;text-transform:uppercase;color:var(--navy)">Business <span style="color:var(--red)">booked</span> from the start</div>
+    <p style="max-width:620px;margin:22px auto 0;font-size:clamp(16px,1.6vw,19px);line-height:1.6" class="muted">Leads, plus an automated customer acquisition and nurturing system that can book clients to calendar. </p>
+
+    <form id="cityForm" class="pick" style="margin:44px auto 0;max-width:900px">
+      <span>I'm a</span>
+      <div class="dd" id="ddInd"><button type="button" class="dd-btn">choose industry</button></div>
+      <span>pro in</span>
+      <div class="dd" id="ddCity"><button type="button" class="dd-btn">choose city</button></div>
+      <button class="btn red" id="cta" type="submit">Check my city</button>
+    </form>
+    <div id="choices" class="choices"></div>
+    <div id="cityResult" style="max-width:560px;margin:22px auto 0"></div>
+    <div class="muted" style="margin-top:18px;font-size:13px">Florida and Georgia · 5 seats per city · Every lead you pay for is delivered or credited</div>
+    <a href="#feed" aria-label="Keep scrolling" class="cue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></a>
+  </div>
+</section>
+
+<!-- LIVE LEAD FEED -->
+<style>
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(210,38,48,.55)}70%{box-shadow:0 0 0 14px rgba(210,38,48,0)}100%{box-shadow:0 0 0 0 rgba(210,38,48,0)}}
+@keyframes rise{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+.live{width:10px;height:10px;border-radius:50%;background:var(--red);animation:pulse 1.6s infinite}
+.ticker{height:520px;overflow:hidden;position:relative;mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 92%,transparent 100%);-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 92%,transparent 100%)}
+.ticker-track{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;animation:rise 60s linear infinite}
+.ticker:hover .ticker-track{animation-play-state:paused}
+.tag{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 8px;border-radius:8px;font-weight:800;font-size:12px}
+.tag.r{background:var(--red);color:#fff}.tag.m{background:var(--navy);color:#fff}.tag.c{background:rgba(210,38,48,.12);color:var(--red)}
+.statrow{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:6px 4px 26px;margin:0 -4px}.statrow::-webkit-scrollbar{display:none}
+.stat{padding:18px 20px;flex:1 0 auto;min-width:140px;white-space:nowrap;border-radius:22px;background:linear-gradient(135deg,rgba(255,255,255,.74),rgba(234,241,255,.46));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.9);box-shadow:0 12px 30px rgba(2,17,36,.06)}
+.stat .label{font-size:11px}
+.per{border:none;background:none;color:var(--muted);cursor:pointer;padding:4px 0;font:inherit}.per.on{color:var(--navy);border-bottom:2px solid var(--red)}
+.stat b{display:block;font-size:clamp(26px,2.6vw,36px);font-weight:900;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+.statwin{margin:0 -4px}
+.statrow{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:6px 4px 14px;margin:0;-webkit-overflow-scrolling:touch}
+.statrow>.stat{flex:0 0 calc(50% - 6px);min-width:0;white-space:normal;scroll-snap-align:start}
+.statdots{display:flex;justify-content:center;gap:8px;margin:0 0 18px}.statdots i{width:8px;height:8px;border-radius:50%;background:rgba(2,17,36,.18);transition:.3s}.statdots i.on{background:var(--red);width:22px;border-radius:999px}
+#finalcta{padding-bottom:6px!important}#finalcta .glass{padding:40px 22px 34px!important}footer{padding:14px 0 28px!important}
+}
+@media(min-width:601px){.statdots{display:none}}
+@media(max-width:600px){
+#tabs{display:grid!important;grid-template-columns:repeat(4,1fr);gap:2px!important;padding:4px!important;margin:4px;background:rgba(255,255,255,.55);border-radius:999px}
+#tabs .tab{height:38px;padding:0 2px;font-size:12.5px;white-space:nowrap}
+#stage{padding:20px 14px 22px!important;gap:22px!important}
+#stage .stageh{font-size:24px!important;line-height:1.15}
+#stage .stagechecks{grid-template-columns:1fr!important;gap:8px!important}
+}
+</style>
+<section id="feed" style="padding-top:28px">
+  <div class="wrap">
+    <h2 style="font-size:clamp(28px,3.6vw,42px);font-weight:900">Real customers. Real time. Real leverage.</h2>
+    <p class="muted" style="margin:10px 0 0;font-size:16px;max-width:560px">This is a live feed of real customers coming into our funnels right now.</p>
+
+    <!-- DASHBOARD -->
+    <div style="margin-top:30px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:0 4px 12px">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="label" style="display:flex;align-items:center;gap:10px;color:var(--navy)"><span class="live"></span>Live lead dashboard</div><span class="muted" style="font-size:12px" id="statTime"></span></div>
+        <div style="display:flex;gap:14px;font-size:12px;font-weight:600" id="periods">
+          <button type="button" class="per" data-p="today">Today</button><button type="button" class="per" data-p="7d">7 days</button><button type="button" class="per on" data-p="30d">30 days</button><button type="button" class="per" data-p="all">All time</button>
+        </div>
+      </div>
+      <div class="statwin"><div class="statrow">
+        <div class="stat"><span class="label"><span class="tag c" style="height:20px;min-width:22px">C</span> Credit repair</span><b data-stat="credit">0</b></div>
+        <div class="stat"><span class="label"><span class="tag m" style="height:20px;min-width:22px">M</span> Mortgage</span><b data-stat="homebuyers">0</b></div>
+        <div class="stat"><span class="label"><span class="tag r" style="height:20px;min-width:22px">R</span> Real estate</span><b data-stat="homebuyers">0</b></div>
+        <div class="stat"><span class="label">All customers</span><b data-stat="total">0</b></div>
+      </div></div>
+      <div class="statdots"><i class="on"></i><i></i></div>
+      <script>(function(){var r=document.querySelector('.statrow'),d=document.querySelectorAll('.statdots i'),hold=0;
+// Phones: the four boxes slide sideways two at a time; swipe left/right any time, dots show which pair you're on.
+function page(){return Math.round(r.scrollLeft/Math.max(1,r.clientWidth))}
+r.addEventListener('scroll',function(){var p=page();d.forEach(function(x,i){x.classList.toggle('on',i===p)})},{passive:true});
+['touchstart','pointerdown','wheel'].forEach(function(e){r.addEventListener(e,function(){hold=Date.now()+6000},{passive:true})});
+d.forEach(function(x,i){x.style.cursor='pointer';x.onclick=function(){hold=Date.now()+6000;r.scrollTo({left:i*r.clientWidth})}});
+setInterval(function(){if(innerWidth>600||Date.now()<hold||document.hidden)return;var p=page()?0:1;r.scrollTo({left:p*r.clientWidth})},3500)})();</script>
+    </div>
+
+    <div style="margin-top:6px;padding:18px 22px;border-radius:22px;background:linear-gradient(135deg,#DCE6FB,#E8EEFC);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;font-size:14px">
+      <span><span class="tag c">C</span> Credit repair</span><span><span class="tag r">R</span> Real estate</span><span><span class="tag m">M</span> Mortgage</span>
+      <span class="muted" style="flex:1 1 320px;line-height:1.55">Every card is tagged. <strong style="color:var(--navy)">C</strong> is a credit repair lead. <strong style="color:var(--navy)">R M</strong> is a homebuyer for a real estate agent or a lender. The tag tells you which leads you could get.</span>
+    </div>
+    <div class="ticker" style="margin-top:24px"><div class="ticker-track" id="feedList"></div></div>
+
+    <p class="muted" style="font-size:12px;margin:18px 0 0">Names, phone numbers and contact details are hidden. Clients are delivered to members who hold a seat in their area.</p>
+  </div>
+</section>
+
+<!-- VIDEO (hidden until the Flow video is ready: remove display:none) -->
+<section style="padding-top:20px">
+  <div class="wrap">
+    <div class="glass" style="max-width:920px;margin:0 auto;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(226,234,255,.6))">
+      <div style="width:76px;height:76px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;box-shadow:0 14px 30px rgba(2,17,36,.25)"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></div>
+      <div style="font-weight:700">Watch how LeadLeve works</div>
+      <div class="muted" style="font-size:13px">Your video goes here: setup, getting clients, and booking</div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="wrap">
+    <div style="text-align:center;max-width:680px;margin:0 auto">
+      <div class="label" style="color:var(--red)">How it works</div>
+      <h2 style="margin-top:10px;font-size:clamp(30px,4vw,46px);font-weight:900">Stop marketing. Start closing.</h2>
+    </div>
+    <div class="grid cols-4" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:44px">
+      <div class="glass" style="padding:26px"><div style="font-size:38px;font-weight:300;color:var(--red)">01</div><h3 style="margin-top:8px;font-size:19px">Claim your seat</h3><p class="muted" style="line-height:1.55;margin-bottom:0">Choose your industry and city. Only 5 pros per city.</p></div>
+      <div class="glass" style="padding:26px"><div style="font-size:38px;font-weight:300;color:var(--red)">02</div><h3 style="margin-top:8px;font-size:19px">We bring the clients</h3><p class="muted" style="line-height:1.55;margin-bottom:0">We run the marketing in your city. You never have to be the marketer.</p></div>
+      <div class="glass" style="padding:26px"><div style="font-size:38px;font-weight:300;color:var(--red)">03</div><h3 style="margin-top:8px;font-size:19px">We warm them up</h3><p class="muted" style="line-height:1.55;margin-bottom:0">Every client gets calls, texts, emails and a webinar before you talk.</p></div>
+      <div class="glass" style="padding:26px"><div style="font-size:38px;font-weight:300;color:var(--red)">04</div><h3 style="margin-top:8px;font-size:19px">We book them</h3><p class="muted" style="line-height:1.55;margin-bottom:0">Ready clients land on your calendar and in your CRM. Business booked from the start.</p></div>
+    </div>
+
+    <div class="glass" style="margin-top:28px;padding:10px">
+      <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:6px" id="tabs">
+        <button class="tab on" type="button" data-t="0">Get leads</button><button class="tab" type="button" data-t="1">Follow up</button>
+        <button class="tab" type="button" data-t="2">Book</button><button class="tab" type="button" data-t="3">Close</button>
+      </div>
+      <div id="stage" class="cols-2" style="display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;padding:24px 28px 30px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- WHAT YOU GET -->
+<section>
+  <div class="wrap" style="max-width:860px">
+    <div style="text-align:center"><div class="label" style="color:var(--red)">Your seat includes</div><h2 style="margin-top:10px;font-size:clamp(30px,4vw,46px);font-weight:900">Everything after the click is done for you</h2></div>
+    <div style="margin-top:36px">
+      <details open><summary>Booked appointments with ready clients</summary><div>We put ready clients from your city on your calendar, with reminders and no-show follow-up.</div></details>
+      <details><summary>Your LeadLeve CRM</summary><div>Every client by stage: new, engaged and ready. Call or text in one tap and see exactly where each one stands.</div></details>
+      <details><summary>Automatic follow-up</summary><div>Calls, texts, emails and a webinar go out on a schedule, so no client goes cold before your call.</div></details>
+      <details><summary>Your steps, your way</summary><div>Tell the AI how you do business and it sets up your pipeline: your engagement points, your "ready" and your sales steps.</div></details>
+      <details><summary>City membership today, ZIP codes next</summary><div>Right now each city has 5 seats per industry, and clients are shared between them. This launch setup will change: as we grow, seats will move to ZIP codes, with 5 seats per ZIP code. Members will be told before it changes.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing" style="padding-top:20px">
+  <style>
+  .bookbox{align-self:stretch;margin:16px 0 4px;padding:12px 14px;border-radius:16px;background:rgba(2,17,36,.05);display:flex;flex-direction:column;gap:2px;font-size:14px}.bookbox span{color:var(--muted);font-size:13px}
+  .pstep{display:flex;flex-direction:column;gap:2px;margin:48px 0 18px}
+  .pstep b{color:var(--red);font-size:clamp(40px,6vw,64px);font-weight:900;letter-spacing:-.03em;line-height:1}
+  .pstep span{font-size:clamp(26px,3.4vw,38px);font-weight:900;letter-spacing:-.02em;line-height:1.1;color:var(--navy)}
+  .pbig{font-size:48px;font-weight:900;letter-spacing:-.03em}
+  .pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .pcards>.float{display:flex;flex-direction:column;align-items:flex-start}.pcards>.float>a.btn{margin-top:auto!important;align-self:stretch}.pcards>.float>.muted:last-of-type{margin-bottom:18px}
+  .pcity{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:6px 22px}
+  .inv-num{font-size:44px;font-weight:900;letter-spacing:-.03em;line-height:1}
+  </style>
+  <div class="wrap" style="max-width:1000px">
+    <div style="text-align:center">
+      <div class="label" style="color:var(--red)">Pricing</div>
+      <h2 style="margin-top:10px;font-size:clamp(34px,5vw,54px);font-weight:900">Start for $39 a month.</h2>
+      <p class="muted" style="font-size:18px;margin:14px 0 0">3 days free. Get clients booked right on your calendar.</p>
+    </div>
+
+    <div class="pstep"><b>Step 1</b><span>Get your membership</span></div>
+    <div class="float" style="padding:30px;border-radius:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px;align-items:center">
+      <div>
+        <div><span class="pbig">$39</span><span class="muted"> / month</span></div>
+        <div style="color:var(--red);font-weight:800;margin-top:4px">3 days free</div>
+        <div class="muted" style="font-size:13px;margin-top:10px">Bought separately, these tools run about $71–$147 a month.</div>
+        <a class="btn red" href="#join" data-join style="margin-top:18px">Start my 3 days free</a>
+      </div>
+      <div style="display:grid;gap:10px">
+        <div class="label" style="color:var(--red);margin-bottom:2px">Included</div>
+        <div class="check"><strong>Access to get clients booked on your calendar</strong></div>
+        <div class="check">Your LeadLeve CRM</div>
+        <div class="check">Webinar room for your clients</div>
+        <div class="check">Booking calendar, plus your own link to share</div>
+        <div class="check">Automatic calls, texts and emails</div>
+      </div>
+    </div>
+
+    <div class="pstep"><b>Step 2</b><span>Access leads. Start getting booked.</span></div>
+    <div class="pcards">
+      <div class="float" style="padding:24px;border-radius:24px"><div class="label">Credit repair</div><div style="margin-top:6px"><span class="pbig">$12</span><span class="muted"> / client lead</span></div><div class="muted" style="font-size:14px;margin-top:8px">Clients under 640 who want to buy a home</div><div class="bookbox"><b>Booked on your calendar</b><span>Special pricing · members only</span></div><a class="btn red" href="#join" data-join data-ind="Credit Repair" style="margin-top:18px;height:46px;font-size:14px">Get clients</a></div>
+      <div class="float" style="padding:24px;border-radius:24px"><div class="label">Real estate</div><div style="margin-top:6px"><span class="pbig">$47</span><span class="muted"> / client lead</span></div><div style="font-size:14px;margin-top:4px;color:var(--red);font-weight:700">+ 25% referral fee at closing</div><div class="muted" style="font-size:14px;margin-top:8px">640+ buyers ready to talk</div><div class="bookbox"><b>Booked on your calendar</b><span>Special pricing · members only</span></div><a class="btn red" href="#join" data-join data-ind="Real Estate" style="margin-top:18px;height:46px;font-size:14px">Get clients</a></div>
+      <div class="float" style="padding:24px;border-radius:24px"><div class="label">Mortgage</div><div style="margin-top:6px"><span class="pbig">$79</span><span class="muted"> / client lead</span></div><div class="muted" style="font-size:14px;margin-top:8px">640+ buyers ready to talk</div><div class="bookbox"><b>Booked on your calendar</b><span>Special pricing · members only</span></div><a class="btn red" href="#join" data-join data-ind="Mortgage" style="margin-top:18px;height:46px;font-size:14px">Get clients</a></div>
+    </div>
+    <p style="text-align:center;font-size:14px;font-weight:700;margin:14px 0 0">All prices are subject to change</p>
+    <p class="muted" style="text-align:center;font-size:14px;margin:6px 0 0">Other lead companies charge $90–$223 for leads they share.</p>
+    <p style="text-align:center;font-size:15px;font-weight:700;margin:10px 0 0">You must be a member to access leads</p>
+
+  </div>
+</section>
+
+<!-- QUESTIONS -->
+<section id="questions" style="padding-top:20px">
+  <div class="wrap" style="max-width:860px">
+    <div style="text-align:center"><div class="label" style="color:var(--red)">Questions</div><h2 style="margin-top:10px;font-size:clamp(30px,4vw,46px);font-weight:900">Straight answers</h2></div>
+    <div style="margin-top:36px">
+      <details><summary>How many pros can join my city?</summary><div>5 seats per city for each industry. When they're taken, a waitlist of 5 opens. When both are full, the city is closed.</div></details>
+      <details><summary>How are clients shared between seats?</summary><div>Round robin by share. Each seat is a 20% share of the city. Every new client goes to the seat that's furthest behind its share for the month, so everyone gets an equal flow.</div></details>
+      <details><summary>How does the waitlist work?</summary><div>Joining the waitlist takes a $149 deposit. It's non-refundable and a seat isn't guaranteed. When your seat becomes available, the full $149 is applied to your lead costs.</div></details>
+      <details><summary>Which cities do you serve?</summary><div>Florida: Miami, Fort Lauderdale, Orlando and Tampa. Georgia: Atlanta and Savannah. More cities open as we grow.</div></details>
+      <details><summary>What does a seat cost?</summary><div>Membership starts with a 3-day free trial. After 3 days free, it is $39 a month. Membership is $39 a month and includes your LeadLeve CRM, webinar room and booking calendar with your own link. Members buy any number of leads available in their city: $12 for credit repair, $47 for real estate plus a 25% referral fee at closing and $79 for mortgage. These are launch prices and can change.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section id="finalcta" style="padding-top:20px">
+  <div class="wrap">
+    <div class="glass" style="padding:64px 32px;text-align:center;background:linear-gradient(135deg,rgba(255,255,255,.8),rgba(220,230,255,.65))">
+      <h2 style="font-size:clamp(30px,4vw,48px);font-weight:900">We bring the clients.<br>You do the work you love.</h2>
+      <p class="muted" style="font-size:18px;max-width:560px;margin:16px auto 0">Check your city before the seats are gone.</p>
+      <a class="btn red" href="#join" style="margin-top:28px" data-join>Get clients</a>
+    </div>
+      <div id="join" class="float" style="display:none;max-width:600px;margin:26px auto 0;text-align:left;padding:34px 30px;border-radius:28px;background:rgba(255,255,255,.62);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)">
+        <div class="label" style="color:var(--red)">Membership</div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:6px"><span style="font-size:42px;font-weight:900;letter-spacing:-.03em">$39</span><span class="muted">/ month</span><span style="color:var(--red);font-weight:800;margin-left:8px">3 days free</span></div>
+        <div class="muted" style="font-size:14px;margin-top:4px">You must be a member to access leads.</div>
+        <form id="joinForm" style="display:grid;gap:16px;margin-top:22px">
+          <div><div style="font-size:22px;font-weight:900;letter-spacing:-.02em;color:var(--navy)">Industry</div><div class="choice-row" id="jInd" style="justify-content:flex-start;margin-top:6px"></div></div>
+          <div><div style="font-size:22px;font-weight:900;letter-spacing:-.02em;color:var(--navy)">City</div><div id="jCity" style="margin-top:6px"></div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><input class="field" name="first" required placeholder="First name" autocomplete="given-name" style="width:100%;min-width:0"><input class="field" name="last" required placeholder="Last name" autocomplete="family-name" style="width:100%;min-width:0"></div>
+          <input class="field" name="phone" type="tel" required placeholder="Phone number" autocomplete="tel" inputmode="tel" style="width:100%">
+          <input class="field" name="email" type="email" required placeholder="Your email" autocomplete="email" style="width:100%">
+          <input class="field" name="company" placeholder="Company (optional)" autocomplete="organization" style="width:100%">
+          <button class="btn red" type="submit">Continue to payment</button>
+          <div class="muted" id="joinMsg" style="font-size:13px;text-align:center"></div>
+        </form>
+        <form id="payForm" style="display:none;gap:16px;margin-top:22px">
+          <div id="payEl" style="min-height:120px"></div>
+          <label class="muted" style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5"><input type="checkbox" name="terms" required style="margin-top:3px">I authorize LeadLeve to charge this card $39 a month starting after my 3 days free, and to charge it for leads I buy. I can cancel before day 4 to avoid any charge. Payments are non-refundable. All prices are subject to change. I agree to the <a href="/terms/" target="_blank" style="color:var(--red)">Terms of Service</a>.</label>
+          <button class="btn red" type="submit">Start my 3 days free</button>
+          <div class="muted" id="payMsg" style="font-size:13px;text-align:center">Secured by Stripe. Nothing is charged today.</div>
+        </form>
+      </div>
+  </div>
+</section>
+
+<footer style="padding:36px 0 48px">
+  <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:13px">
+    <div style="font-weight:900"><span style="color:var(--red)">LEAD</span>LEVE</div>
+    <div class="muted">© 2026 LeadLeve · <a href="tel:+18773179445">(877) 317-9445</a> · <a href="mailto:info@leadleve.com">info@leadleve.com</a> · <a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a> · <a href="/app/?login=1">Member log in</a></div>
+  </div>
+</footer>
+
+<script>
+function fitHero(){const h=document.getElementById('heroLine');h.style.fontSize='118px';const max=Math.min(document.documentElement.clientWidth*0.9,1240);const w=h.scrollWidth;if(w>max)h.style.fontSize=Math.floor(118*max/w)+'px';}
+fitHero();addEventListener('resize',fitHero);document.fonts&&document.fonts.ready.then(fitHero);
+
+const API = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/workspace-api';
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function call(action, body) {
+  const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, ...body }) });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d;
+}
+
+
+
+/* inline join + payment */
+(() => {
+  const box = document.getElementById('join'); if (!box) return;
+  const IND = ['Mortgage', 'Credit Repair', 'Real Estate'];
+  const CT = { FL: ['Miami', 'Fort Lauderdale', 'Orlando', 'Tampa'], GA: ['Atlanta', 'Savannah'] };
+  const J = {};
+  const drawPick = () => {
+    document.getElementById('jInd').innerHTML = IND.map((x) => `<button type="button" class="dd-opt${J.ind === x ? ' on' : ''}" data-i="${x}" style="font-size:16px">${x}</button>`).join('');
+    document.getElementById('jCity').innerHTML = Object.entries(CT).map(([st, l]) => `<div class="choice-row" style="justify-content:flex-start"><span class="dd-group" style="min-width:74px">${st === 'FL' ? 'Florida' : 'Georgia'}</span>${l.map((c) => `<button type="button" class="dd-opt${J.city === c && J.st === st ? ' on' : ''}" data-c="${c}" data-s="${st}" style="font-size:16px">${c}</button>`).join('')}</div>`).join('');
+  };
+  box.addEventListener('click', (e) => { const i = e.target.closest('[data-i]'), c = e.target.closest('[data-c]');
+    if (i) { J.ind = i.dataset.i; drawPick(); } if (c) { J.city = c.dataset.c; J.st = c.dataset.s; drawPick(); } });
+  document.querySelectorAll('[data-join]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); if (a.dataset.ind) { J.ind = a.dataset.ind; drawPick(); } box.style.display = 'block'; box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+  drawPick();
+  const api = async (action, body, token) => { const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { 'x-ws-session': token } : {}) }, body: JSON.stringify({ action, ...body }) });
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; };
+  const jf = document.getElementById('joinForm'), pf = document.getElementById('payForm'), jm = document.getElementById('joinMsg'), pm = document.getElementById('payMsg');
+  const bad = (el, m) => { el.textContent = m; el.style.color = 'var(--red)'; };
+  let token, stripe, elements;
+  jf.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!J.ind) return bad(jm, 'Choose your industry.'); if (!J.city) return bad(jm, 'Choose your city.');
+    const btn = jf.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'One moment…';
+    try {
+      if (!token) { const d = await api('signup', { instant: true, name: (jf.first.value.trim() + ' ' + jf.last.value.trim()).trim(), company: jf.company.value.trim(), phone: jf.phone.value.trim(), email: jf.email.value.trim(), state: J.st, city: J.city, industry: J.ind.toLowerCase() });
+      if (d.needCode) { location.href = '/app/?login=1'; return; }
+      token = d.token; try { localStorage.setItem('ph_ws_session', token); } catch (_) {} }
+      const { clientSecret } = await api('billing_setup', {}, token);
+      stripe = Stripe('pk_live_51Ul1hMRg6CTUv3BpqxDjnZXNxDTjFVzzLs04XM29baLKYsyUjJYIFeRehU9ndLEM4R1lgKCRKv163Ge9n66rM72u00xB0rRjEJ');
+      elements = stripe.elements({ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#D22630', colorText: '#021124', fontFamily: 'Inter, system-ui, sans-serif', borderRadius: '14px' } } });
+      elements.create('payment', { layout: 'tabs' }).mount('#payEl');
+      jf.style.display = 'none'; pf.style.display = 'grid';
+    } catch (err) { btn.disabled = false; btn.textContent = 'Continue to payment'; bad(jm, err.message === 'Failed to fetch' ? 'Connection problem. Check your internet or VPN and try again.' : err.message); }
+  };
+  pf.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!pf.terms.checked) return bad(pm, 'Please check the box to agree to the billing terms.');
+    const btn = pf.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Starting…';
+    const { error, setupIntent } = await stripe.confirmSetup({ elements, redirect: 'if_required', confirmParams: { return_url: location.origin + '/app/' } });
+    if (error) { btn.disabled = false; btn.textContent = 'Start my 3 days free'; return bad(pm, error.message); }
+    try { await api('billing_activate', { setupIntentId: setupIntent.id, terms: true }, token); location.href = '/app/'; }
+    catch (err) { btn.disabled = false; btn.textContent = 'Start my 3 days free'; bad(pm, err.message); }
+  };
+})();
+
+/* stages */
+const stages = [
+  { t: 'Get more leads in the door', d: 'We run the ads and the marketing for your industry in your city. New clients land in your LeadLeve CRM the moment they come in.', l: ['Your city only', 'Your industry only', 'Shared between 5 seats', 'Delivered or credited'], ex: { tag: 'c', status: 'New client', note: 'Just landed in your CRM', rows: [['Credit', '598'], ['City', 'Atlanta'], ['Readiness', '25%']] } },
+  { t: 'Follow up without lifting a finger', d: 'Every client gets an automatic call, a text and your webinar. They learn about your service before they ever talk to you.', l: ['Automatic call', 'Text and email follow-up', 'Webinar that explains your service', 'Tracks who engages'], ex: { tag: 'c', status: 'Warming up', note: 'Called · texted · watched webinar', rows: [['Credit', '598'], ['City', 'Atlanta'], ['Readiness', '75%']] } },
+  { t: 'We book them', d: 'We put ready clients on your calendar, with reminders and no-show follow-up.', l: ['Booked on your calendar', 'Reminders by text', 'No-show rescue', 'Video or phone calls'], ex: { tag: 'c', status: 'Booked', note: 'Thursday · 6:00 PM on your calendar', rows: [['Credit', '598'], ['City', 'Atlanta'], ['Readiness', '100%']] } },
+  { t: 'Close with everything in front of you', d: 'Before each call you see their steps, their answers and what they want, so every conversation starts warm.', l: ['Client profile and history', 'Your own sales steps', 'Notes and tasks', 'Move clients to closed'], ex: { tag: 'c', status: 'Client', note: 'Consultation done · agreement signed', rows: [['Credit', '598'], ['City', 'Atlanta'], ['Readiness', '100%']] } },
+];
+const stageEl = document.getElementById('stage');
+function showStage(i) {
+  const s = stages[i];
+  stageEl.innerHTML = `<div><h3 class="stageh" style="font-size:28px;font-weight:900">${s.t}</h3><p class="muted" style="font-size:16px;line-height:1.6">${s.d}</p>
+    <div class="stagechecks" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">${s.l.map((x) => `<div class="check">${x}</div>`).join('')}</div></div>
+    <div class="float" style="padding:22px 24px;border-radius:24px;max-width:400px;justify-self:center;width:100%">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:800">M. <span style="filter:blur(5px);user-select:none">Xxxxxx</span></div>
+        <span class="tag ${s.ex.tag}">${s.ex.tag.toUpperCase()}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+        <div class="muted" style="font-size:13px"><span style="letter-spacing:1px">(•••) •••-••••</span></div>
+        <div style="font-size:12px;font-weight:700;color:var(--red)">${s.ex.status}</div></div>
+      <div style="margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${s.ex.rows.map(([k, v]) => `<div><div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em">${k}</div><div style="font-weight:800;font-size:17px;margin-top:2px">${v}</div></div>`).join('')}</div>
+      <div class="muted" style="font-size:13px;margin-top:14px">${s.ex.note}</div>
+    </div>`;
+  document.querySelectorAll('#tabs .tab').forEach((b, j) => b.classList.toggle('on', j === i));
+}
+document.querySelectorAll('#tabs .tab').forEach((b) => (b.onclick = () => showStage(+b.dataset.t)));
+showStage(0);
+
+/* city check */
+let industry = null;
+const result = document.getElementById('cityResult');
+const CITIES = { FL: ['Miami', 'Fort Lauderdale', 'Orlando', 'Tampa'], GA: ['Atlanta', 'Savannah'] };
+let cityPick = null;
+const choices = document.getElementById('choices');
+let openDd = null;
+function dropdown(id, groups, onPick) {
+  const el = document.getElementById(id), btn = el.querySelector('.dd-btn');
+  let picked = null;
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    if (openDd === id) { closeChoices(); return; }
+    openDd = id; document.querySelectorAll('.dd').forEach((d) => d.classList.toggle('open', d === el));
+    choices.innerHTML = groups.map((g) => `<div class="choice-row">${g.label ? `<span class="dd-group">${g.label}</span>` : ''}${g.items.map((it) => `<button type="button" class="dd-opt${it.value === picked ? ' on' : ''}" data-v="${it.value}">${it.text}</button>`).join('')}</div>`).join('');
+    choices.classList.add('show');
+    choices.querySelectorAll('.dd-opt').forEach((o) => (o.onclick = (ev) => { ev.stopPropagation(); picked = o.dataset.v; btn.textContent = o.textContent; result.innerHTML = ''; onPick(o.dataset.v); closeChoices(); }));
+  };
+}
+function closeChoices() { openDd = null; choices.classList.remove('show'); document.querySelectorAll('.dd.open').forEach((d) => d.classList.remove('open')); }
+dropdown('ddInd', [{ items: ['Mortgage', 'Credit Repair', 'Real Estate'].map((x) => ({ value: x, text: x })) }], (v) => { industry = v; });
+dropdown('ddCity', Object.entries(CITIES).map(([st, list]) => ({ label: st === 'FL' ? 'Florida' : 'Georgia', items: list.map((c) => ({ value: st + '|' + c, text: c })) })), (v) => { cityPick = v; });
+const card = (inner) => `<div class="float" style="position:relative;text-align:left;padding:22px 24px;border-radius:24px"><button type="button" id="closeResult" aria-label="Close" style="position:absolute;top:14px;right:14px;width:34px;height:34px;border:none;background:none;cursor:pointer;color:var(--muted);font-size:20px;line-height:1">&#x2715;</button>${inner}</div>`;
+const bindClose = () => { const c = document.getElementById('closeResult'); if (c) c.onclick = () => { result.innerHTML = ''; }; };
+const dots = (n, of, red) => Array.from({ length: of }, (_, i) => `<span style="width:11px;height:11px;border-radius:50%;display:inline-block;background:${i < n ? (red ? 'var(--red)' : 'var(--navy)') : '#E2E7F0'}"></span>`).join('');
+document.getElementById('cityForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!industry) { result.innerHTML = '<div style="color:var(--red);font-size:14px;font-weight:600">Choose your industry first.</div>'; return; }
+  if (!cityPick) { result.innerHTML = '<div style="color:var(--red);font-size:14px;font-weight:600">Choose your city.</div>'; return; }
+  const [state, city] = cityPick.split('|');
+  result.innerHTML = '<div class="muted" style="font-size:14px">Checking…</div>';
+  try {
+    const r = await call('city_check', { industry, state, city });
+    const head = `<div class="label">${esc(r.city)}, ${esc(r.state)} · ${esc(industry)}</div>`;
+    const seats = `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><span>Seats</span><span style="display:flex;gap:6px;align-items:center">${dots(r.seats - r.seatsLeft, r.seats, true)}<strong style="margin-left:8px">${r.seatsLeft} of ${r.seats} open</strong></span></div>`;
+    const wl = `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span>Waitlist</span><span style="display:flex;gap:6px;align-items:center">${dots(r.waitlistCount, r.waitlistCap, false)}<strong style="margin-left:8px">${r.waitlistCount} of ${r.waitlistCap}</strong></span></div>`;
+    if (r.status === 'open') {
+      result.innerHTML = card(head + seats + `<a class="btn red" style="margin-top:18px;width:100%" href="/app/?industry=${encodeURIComponent(industry)}&state=${r.state}&city=${encodeURIComponent(r.city)}">Claim my ${esc(r.city)} seat</a>
+        <div style="margin-top:20px;display:flex;flex-direction:column;gap:10px;font-size:14px">
+          <div class="check">Only 5 ${esc(industry.toLowerCase())} pros in ${esc(r.city)}. Each seat is a 20% share of the city&#39;s clients, handed out in rotation.</div>
+          <div class="check">We book ready clients on your calendar, and they land in your LeadLeve CRM.</div>
+          <div class="check">We handle the marketing and follow-up. Business booked from the start.</div>
+          <div class="check">When the 5 seats fill, a waitlist opens. Seats are by city during launch and will move to ZIP codes as we grow.</div>
+        </div>
+        <div style="margin-top:18px;display:flex;gap:22px;flex-wrap:wrap;font-size:14px;font-weight:700">
+          <a href="#feed" style="border-bottom:2px solid var(--red);padding-bottom:2px">See live customers</a>
+          <a href="#pricing" style="border-bottom:2px solid var(--red);padding-bottom:2px">See seat pricing</a>
+          <a href="#how" style="border-bottom:2px solid var(--red);padding-bottom:2px">See how it works</a>
+        </div>`);
+    } else if (r.status === 'waitlist') {
+      result.innerHTML = card(head + seats + wl + `
+        <form id="wlForm" style="display:flex;flex-direction:column;gap:10px;margin-top:18px">
+          <input class="field" name="name" required placeholder="Your name" style="border-radius:16px">
+          <input class="field" name="email" type="email" required placeholder="Email" style="border-radius:16px">
+          <input class="field" name="phone" placeholder="Phone (optional)" style="border-radius:16px">
+          <label class="muted" style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5"><input type="checkbox" name="terms" required style="margin-top:3px">I understand the $149 deposit is non-refundable, a seat is not guaranteed, and the full $149 is applied to my lead costs when my seat becomes available.</label>
+          <button class="btn red" type="submit">Join the waitlist · $149 deposit</button>
+        </form>`);
+      const f = document.getElementById('wlForm');
+      f.onsubmit = async (ev) => {
+        ev.preventDefault();
+        try {
+          const j = await call('join_waitlist', { industry, state, city: r.city, name: f.name.value, email: f.email.value, phone: f.phone.value, terms: f.terms.checked });
+          result.innerHTML = card(head + `<div style="margin-top:10px;font-size:18px;font-weight:800">You're #${j.position} on the ${esc(r.city)} waitlist.</div><div class="muted" style="font-size:14px;margin-top:6px">We'll email you the $149 deposit link to lock your spot.</div>`);
+        } catch (err) { alert(err.message); }
+      };
+    } else {
+      result.innerHTML = card(head + seats + wl + `<div style="margin-top:14px;font-weight:700">${esc(r.city)} is full for ${esc(industry)}.</div>`);
+    }
+  } catch (err) { result.innerHTML = `<div style="color:var(--red);font-size:14px;font-weight:600">${esc(err.message)}</div>`; }
+  bindClose();
+};
+document.querySelectorAll('[data-start]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+
+/* live lead feed */
+let feedRows = [];
+const money = (n) => n ? '$' + Math.round(n / 1000) + 'K' : '—';
+const ago = (t) => { const m = Math.max(1, Math.round((Date.now() - new Date(t)) / 60000)); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + ' days ago'; };
+const feedCard = (r) => {
+  const tags = r.kind === 'C' ? '<span class="tag c">C</span>' : '<span class="tag r">R</span><span class="tag m">M</span>';
+  const rows = r.kind === 'C'
+    ? [['Credit', r.credit_score || '—'], ['Readiness', (r.readiness ?? '—') + '%'], ['Goal', 'Own a home']]
+    : [['Home price', money(r.home_price)], ['Credit', r.credit_score || '—'], ['Assistance', money(r.est_dpa)]];
+  return `<div class="float" style="padding:20px 22px;border-radius:24px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-weight:800">${esc(r.initial)} <span style="filter:blur(5px);user-select:none">Xxxxxx</span></div>
+      <div style="display:flex;gap:6px">${tags}</div></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+      <div class="muted" style="font-size:13px">${esc(r.city)} · <span style="letter-spacing:1px">(•••) •••-••••</span></div>
+      <div class="muted" style="font-size:12px">${ago(r.created_at)}</div></div>
+    <div style="margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${rows.map(([k, v]) => `<div><div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em">${k}</div><div style="font-weight:800;font-size:17px;margin-top:2px">${esc(v)}</div></div>`).join('')}</div>
+  </div>`;
+};
+function renderFeed() {
+  const el = document.getElementById('feedList');
+  if (!feedRows.length) { el.innerHTML = '<div class="muted">Loading the feed…</div>'; return; }
+  const html = feedRows.map(feedCard).join('');
+  el.innerHTML = html + html; // doubled so the upward scroll loops seamlessly
+}
+function countUp(el, to) {
+  const from = +el.dataset.v || 0; if (from === to) return; el.dataset.v = to;
+  const t0 = performance.now(), dur = 1400;
+  const step = (t) => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(from + (to - from) * e).toLocaleString(); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+let statRows = [], period = '30d';
+function showStats() { const r = statRows.find((x) => x.period === period) || {}; document.querySelectorAll('[data-stat]').forEach((el) => countUp(el, r[el.dataset.stat] || 0)); }
+document.querySelectorAll('#periods .per').forEach((b) => (b.onclick = () => { period = b.dataset.p; document.querySelectorAll('#periods .per').forEach((x) => x.classList.toggle('on', x === b)); showStats(); }));
+async function loadFeed() {
+  try {
+    const d = await call('live_feed', {});
+    feedRows = d.leads || []; renderFeed();
+    statRows = d.stats || []; showStats();
+    document.getElementById('statTime').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  } catch (e) {}
+}
+renderFeed(); loadFeed(); setInterval(loadFeed, 30000);
+</script>
+</body>
+</html>
