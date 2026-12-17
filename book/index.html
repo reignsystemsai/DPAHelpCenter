@@ -64,11 +64,8 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
     S.queue = S.track === 'credit' ? ['credit repair'] : ['real estate', 'mortgage'];
     const credit = S.track === 'credit';
     app.innerHTML = credit
-      ? `<h1>See how down payment assistance can help you.</h1><p class="muted">Down payment assistance can cover a big part of what you need to buy your first home. Most programs look for a 640+ credit score, and a specialist can show you the fastest way to get there.</p>
-        <div class="card"><div class="eyebrow">Down payment assistance</div><div class="big" style="margin-top:6px">Up to $35,000 in Florida</div><div class="big">Up to $12,500 in Georgia</div>
-        <p class="muted" style="margin-top:8px">Toward your down payment and closing costs. Programs, amounts and eligibility vary, and your lender confirms what you qualify for.</p>
-        <ul class="ticks"><li>How the assistance programs work and what they cover</li><li>Where your credit stands today and what it needs</li><li>A clear plan to reach 640+ and get ready to buy</li></ul></div>
-        <div class="card"><h2>Book your free call</h2><p class="muted" style="margin:0">A 30-minute phone call with a credit and down payment specialist.</p>${form()}</div>`
+      ? `<h1>Let's talk. You're closer than you think.</h1><p class="muted">Book a free call and a specialist will walk you through how down payment assistance can help you buy your first home.</p>
+        <div class="card"><h2>Book your free call</h2><p class="muted" style="margin:0">A 30-minute phone call. Pick any time that works for you.</p>${form()}</div>`
       : `<h1>You're ready for the next step.</h1><p class="muted">Book two short calls: one with a real estate agent and one with a loan officer. They'll walk you through down payment assistance and buying your first home.</p>
         <div class="card"><ul class="ticks" style="margin:0"><li><b>Call 1:</b>&nbsp;Real estate agent · 30 minutes</li><li><b>Call 2:</b>&nbsp;Loan officer · 30 minutes</li></ul></div>
         <div class="card"><h2>Your details</h2>${form()}</div>`;
@@ -100,7 +97,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
     const slots = r.slots.map((s) => new Date(s)).filter((d) => taken.every((t) => Math.abs(d - t) >= 60 * 60000));
     const pk = document.getElementById('pk');
     if (!slots.length) {
-      pk.innerHTML = `<h2>No open times right now</h2><p class="muted">Our ${NAMES[ind]}s near ${esc(r.city)} are fully booked this week. Call us at <b>1-833-302-8953</b> and we'll get you scheduled.</p>
+      pk.innerHTML = `<h2>No open times right now</h2><p class="muted">Call us at <b>1-833-302-8953</b> and we'll get you scheduled.</p>
         ${S.queue.length > 1 ? `<button class="btn ghost" id="skip" style="margin-top:12px">Skip to the next call</button>` : ''}`;
       const sk = document.getElementById('skip'); if (sk) sk.onclick = () => { S.queue.shift(); pick(); };
       return;
