@@ -42,7 +42,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
   const app = document.getElementById('app');
   const S = { track: ['credit', 'homebuyer', 'prep'].includes(q.get('track')) ? q.get('track') : null, step: 'start',
     who: { first: q.get('first') || '', last: q.get('last') || '', phone: q.get('phone') || '', email: q.get('email') || '', zip: q.get('zip') || '', sms: false },
-    queue: [], booked: [], ref: q.get('ref') || null };
+    queue: [], booked: [], ref: q.get('ref') || null, t: q.get('t') || '' };
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const call = async (b) => { const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Something went wrong. Please call 1-833-302-8953.'); return j; };
@@ -61,7 +61,28 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
   }
   function watchZip() { const z = document.querySelector('#f [name=zip]'); if (!z) return;
     z.addEventListener('input', () => { if (/^\d{5}$/.test(z.value)) { const st = stOf(z.value); if (st && st !== S.st) { S.st = st; const o = document.getElementById('offer'); if (o) o.outerHTML = offer(); } } }); }
-  function start() {
+  async function start() {
+    if (!/^[0-9a-f-]{36}\.[0-9a-f]{16}$/i.test(S.t)) return gate();
+    app.innerHTML = '<p class="muted" style="margin-top:30px">Loading your booking…</p>';
+    try {
+      const L = await call({ action: 'lead', t: S.t });
+      S.track = L.track; S.st = L.state || S.st;
+      S.who = { ...S.who, first: L.first_name || '', phone: L.phone || '', email: L.email || '' };
+    } catch (e) { return gate(e.message); }
+    return intro();
+  }
+  function gate(note = '') {
+    app.innerHTML = `<h1>Your booking link is personal.</h1><p class="muted">Calls are booked from the personal link we send by email and text after you complete your free readiness check.</p>
+      ${note ? `<div class="card"><span class="err">${esc(note)}</span></div>` : ''}
+      <div class="card"><h2>Already completed it?</h2><p class="muted" style="margin:0">Enter your email and we'll send your personal booking link.</p>
+      <form id="g" class="stack"><input class="field" name="email" type="email" required placeholder="Your email" autocomplete="email"><button class="btn" type="submit">Send me my link</button><div class="msg" id="gm"></div></form></div>
+      <div class="card"><h2>New here?</h2><p class="muted" style="margin:0 0 14px">Take the free readiness check to see how close you are and get your personal booking link.</p><a class="btn ghost" href="/" style="text-decoration:none">Start my free readiness check</a></div>`;
+    const g = document.getElementById('g');
+    g.onsubmit = async (e) => { e.preventDefault(); const b = g.querySelector('button'); b.disabled = true;
+      try { await call({ action: 'send_link', email: g.email.value.trim() }); document.getElementById('gm').innerHTML = "If that email has completed the readiness check, your personal link is on its way. Check your inbox."; }
+      catch (err) { document.getElementById('gm').innerHTML = `<span class="err">${esc(err.message)}</span>`; b.disabled = false; } };
+  }
+  function startQuestion() {
     if (S.track) return intro();
     app.innerHTML = `<h1>Book your free call and get the details.</h1>${offer()}<p class="muted" style="margin-top:16px">One quick question so we match you with the right specialist.</p>
       <div class="card"><h2>What is your credit score?</h2><p class="muted" style="margin:0">Your best estimate is fine.</p>
@@ -79,30 +100,25 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
       : `<h1>You're ready for the next step.</h1>${offer()}<p class="muted" style="margin-top:16px">Book two short calls to get the details: one with a real estate agent and one with a loan officer.</p>
         <div class="card"><ul class="ticks" style="margin:0"><li><b>Call 1:</b>&nbsp;Real estate agent · 15 minutes</li><li><b>Call 2:</b>&nbsp;Loan officer · 15 minutes</li></ul></div>
         <div class="card"><h2>Your details</h2>${form()}</div>`;
-    bindForm(); watchZip();
+    bindForm(); 
   }
   function form() {
     const w = S.who;
-    return `<form id="f" class="stack"><div class="grid2"><input class="field" name="first" placeholder="First name" required autocomplete="given-name" value="${esc(w.first)}"><input class="field" name="last" placeholder="Last name" required autocomplete="family-name" value="${esc(w.last)}"></div>
-      <input class="field" name="phone" type="tel" placeholder="Phone number" required autocomplete="tel" inputmode="tel" value="${esc(w.phone)}">
-      <input class="field" name="email" type="email" placeholder="Your email" required autocomplete="email" value="${esc(w.email)}">
-      <input class="field" name="zip" placeholder="ZIP code" required inputmode="numeric" maxlength="5" autocomplete="postal-code" value="${esc(w.zip)}">
+    return `<form id="f" class="stack"><div class="muted">Booking for <b style="color:var(--navy)">${esc(w.first || 'you')}</b> · ${esc(w.email)}</div>
+      <input class="field" name="phone" type="tel" placeholder="Best phone number" required autocomplete="tel" inputmode="tel" value="${esc(w.phone)}">
       <label class="chk"><input type="checkbox" name="consent" required><span>I agree to be called at this number by the DPA Help Center affiliate professional assigned to my call, about my call and buying a home. I have read the <a href="/privacy/" target="_blank" style="color:inherit">Privacy Policy</a>.</span></label>
       <label class="chk"><input type="checkbox" name="sms"><span>Optional: text me reminders about my call. Message and data rates may apply. Reply STOP to opt out.</span></label>
       <button class="btn" type="submit">Book my free call now</button><div class="msg" id="fm"></div></form>`;
   }
   function bindForm() {
     const f = document.getElementById('f');
-    f.onsubmit = (e) => { e.preventDefault();
-      if (!/^\d{5}$/.test(f.zip.value.trim())) { document.getElementById('fm').innerHTML = '<span class="err">Enter your 5-digit ZIP code.</span>'; return; }
-      S.who = { first: f.first.value.trim(), last: f.last.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), zip: f.zip.value.trim(), sms: f.sms.checked };
-      pick(); };
+    f.onsubmit = (e) => { e.preventDefault(); S.who = { ...S.who, phone: f.phone.value.trim(), sms: f.sms.checked }; pick(); };
   }
   async function pick(note = '') {
     const ind = S.queue[0]; if (!ind) return finish();
     const n = S.booked.length + 1, total = S.booked.length + S.queue.length;
     app.innerHTML = `<h1>Pick your time</h1><p class="muted">${total > 1 ? `Call ${n} of ${total}: ` : ''}your ${NAMES[ind]}. Times are Eastern.</p><div class="card" id="pk"><p class="muted">Finding open times…</p></div>`;
-    let r; try { r = await call({ action: 'slots', industry: ind, zip: S.who.zip }); } catch (e) { document.getElementById('pk').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    let r; try { r = await call({ action: 'slots', industry: ind, t: S.t }); } catch (e) { document.getElementById('pk').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     const taken = S.booked.map((b) => Date.parse(b.starts_at));
     const slots = r.slots.map((s) => new Date(s)).filter((d) => taken.every((t) => Math.abs(d - t) >= 60 * 60000));
     const pk = document.getElementById('pk');
@@ -128,8 +144,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
     const go = document.getElementById('go'); go.disabled = true; go.textContent = 'Booking…';
     const ind = S.queue[0], w = S.who;
     try {
-      const r = await call({ action: 'book', industry: ind, slot: S.slot, first_name: w.first, last_name: w.last, phone: w.phone, email: w.email, zip: w.zip,
-        consent: true, sms: w.sms, source_ref: S.ref, prep: S.track === 'prep' && ind === 'mortgage' });
+      const r = await call({ action: 'book', t: S.t, industry: ind, slot: S.slot, phone: w.phone, consent: true, sms: w.sms });
       S.booked.push({ ind, starts_at: r.starts_at, with: r.with }); S.queue.shift(); S.slot = null; S.day = null; pick();
     } catch (e) { S.slot = null; pick(e.message); }
   }

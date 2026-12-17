@@ -48,15 +48,14 @@ test("75% and lower readiness use the lead's next section and a one-tap link", a
   }
 });
 
-test("not-ready leads get the state-specific Let's talk text in two segments or fewer", async () => {
-  const { letsTalkSms, letsTalkBookingUrl } = await import("../manager/dpa-state-offer.mjs");
-  for (const [state, prep, amount, track] of [["FL",false,"$35,000 in FL","credit"],["GA",true,"$12,500 in GA","prep"],[null,false,null,"credit"]]) {
-    const url = letsTalkBookingUrl({ state, prep });
-    assert.ok(url.startsWith("https://www.dpahelpcenter.com/book/?track=" + track));
+test("not-ready leads get the state-specific Let's talk text with a personal link in two segments or fewer", async () => {
+  const { letsTalkSms } = await import("../manager/dpa-state-offer.mjs");
+  const url = "https://www.dpahelpcenter.com/book/?t=3f1a2b3c-1234-5678-9abc-def012345678.0123456789abcdef";
+  for (const [state, amount] of [["FL","$35,000 in FL"],["GA","$12,500 in GA"],[null,null]]) {
     const body = letsTalkSms({ firstName: "Christopher", state, url });
     assert.ok(body.startsWith("DPA Help Center: Christopher, let's talk. You're closer than you think!"));
     if (amount) assert.ok(body.includes(amount)); else assert.ok(!/\$\d/.test(body));
     assert.ok(body.endsWith(url + " Reply STOP to opt out."));
-    assert.ok(dpaReadinessSmsSegments(body).segments <= 2);
+    assert.ok(dpaReadinessSmsSegments(body).segments <= 2, body.length + " chars");
   }
 });

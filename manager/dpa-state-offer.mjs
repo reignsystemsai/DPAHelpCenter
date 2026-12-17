@@ -52,14 +52,6 @@ export function readyJourneySms(state, url) {
 
 // "Let's talk" first touch for leads who are not 100% ready: book a free 15-minute call.
 // Under 640 credit books with a down payment specialist; 640+ books a prep call with a loan officer.
-export function letsTalkBookingUrl({ state, prep = false } = {}) {
-  const url = new URL("https://www.dpahelpcenter.com/book/");
-  url.searchParams.set("track", prep ? "prep" : "credit");
-  const code = stateCode(state);
-  if (code) url.searchParams.set("state", code);
-  return url.href;
-}
-
 export function letsTalkSms({ firstName, state, url }) {
   const name = /^[a-z][a-z '-]{0,24}$/i.test(firstName || "") ? firstName : "there";
   const offer = offers[stateCode(state)];
