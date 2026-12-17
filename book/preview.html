@@ -101,7 +101,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
     S.queue = S.track === 'credit' ? ['credit repair'] : S.track === 'prep' ? ['mortgage'] : ['real estate', 'mortgage'];
     const credit = S.track === 'credit' || S.track === 'prep';
     app.innerHTML = credit
-      ? `<h1 style="margin-top:14px">Let's talk. You're closer than you think.</h1><p class="sub">${S.st === 'GA' ? 'Georgia homebuyers' : S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment, and you could be too.</p>${offer()}
+      ? `<h1 style="margin-top:34px">Let's talk. You're closer than you think.</h1><p class="sub">${S.st === 'GA' ? 'Georgia homebuyers' : S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment, and you could be too.</p>${offer()}
         <div class="card urgent"><b>This 15-minute call could be the difference between renting another year and owning your first home.</b>
         <ul class="ticks"><li>Find out how much down payment help you may qualify for</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul></div>
         <div class="card"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p>${form()}</div>`
