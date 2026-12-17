@@ -37,6 +37,8 @@ function feedFor(ind,myCity){var list=ROWS.map(function(r){var track=r[3]>=100?'
     if(a==='prepared'){if(!(L().credit_score>=640))return Promise.resolve(new Response(JSON.stringify({error:'Update the client\'s credit score to 640 or higher first.'}),{status:400}));L().completed_at=new Date().toISOString();r={ok:true};}
     if(a==='set_recurring'){L().recurring=b.on===true;r={ok:true};}
     if(a==='mark_closed'){L().section='client';L().closed_at=new Date().toISOString();r={ok:true};}
+    if(a==='move_stage'){L().section=b.section;if(b.section==='client')L().closed_at=L().closed_at||new Date().toISOString();r={ok:true};}
+    if(a==='toggle_step'){var pr=pipe.progress,i=pr.findIndex(function(p){return p.lead_id===b.leadId&&p.step_id===b.stepId});if(i>=0)pr.splice(i,1);else pr.push({lead_id:b.leadId,step_id:b.stepId});var l=L();if(l&&l.section!=='client'){var es=pipe.steps.filter(function(x){return x.stage==='engaged'}),n=pr.filter(function(p){return p.lead_id===l.id&&es.some(function(s){return s.id===p.step_id})}).length;l.section=n===0?'new':n>=es.length?'ready':'engaged';}r={ok:true};}
     if(a==='buy_leads'||a==='request_leads'||a==='prefs_save'||a==='hours_save')r=Object.assign({},r,{preview:'Preview only: nothing was charged or saved.'});
     return Promise.resolve(new Response(JSON.stringify(r),{status:200,headers:{'Content-Type':'application/json'}}));};
   window.Stripe=function(){return{elements:function(){return{create:function(){return{mount:function(){},on:function(){}}}}},confirmSetup:function(){return Promise.resolve({})}}};

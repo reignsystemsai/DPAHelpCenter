@@ -9,7 +9,7 @@ async function api(action, body = {}) {
   return data;
 }
 async function bapi(action, body = {}) {
-  if (S.sample && ['set_score', 'prepared', 'set_recurring', 'mark_closed'].includes(action) && sampleAct(action, body)) return { ok: true, sample: true };
+  if (S.sample && ['set_score', 'prepared', 'set_recurring', 'mark_closed', 'move_stage'].includes(action) && sampleAct(action, body)) return { ok: true, sample: true };
   const res = await fetch(PH_CONFIG.api.replace('workspace-api', 'leadleve-booking'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...(TOKEN ? { 'x-ws-session': TOKEN } : {}) },
     body: JSON.stringify({ action, ...body }) });
   const data = await res.json().catch(() => ({}));
@@ -151,6 +151,7 @@ function sampleAct(action, b) {
   else if (action === 'prepared') { if (!(l.credit_score >= 640)) throw new Error("Update the client's credit score to 640 or higher first."); l.completed_at = new Date().toISOString(); }
   else if (action === 'set_recurring') l.recurring = b.on === true;
   else if (action === 'mark_closed') { l.section = 'client'; l.closed_at = new Date().toISOString(); }
+  else if (action === 'move_stage') { l.section = b.section; if (b.section === 'client') l.closed_at = l.closed_at || new Date().toISOString(); }
   else if (action === 'toggle_step') { const i = S.progress.findIndex((p) => p.lead_id === l.id && p.step_id === b.stepId); if (i >= 0) S.progress.splice(i, 1); else S.progress.push({ lead_id: l.id, step_id: b.stepId });
     if (l.section !== 'client') { const n = doneCount(l.id), t = engagedSteps().length; l.section = n === 0 ? 'new' : n >= t ? 'ready' : 'engaged'; } }
   else return false;
@@ -205,15 +206,38 @@ function nextStep(l) {
   if (l.section === 'ready') return cr ? (l.completed_at ? 'Close them as a customer' : sc >= 640 ? 'Tap 640+ Prepared' : 'Get their score to 640+') : 'Close them as a customer';
   return l.recurring ? 'On recurring payment' : 'Set up their recurring payment';
 }
-function clientTable(list) {
-  const cr = S.ws.industry === 'credit repair', city = S.pilot || cityCount() > 1, total = engagedSteps().length;
+const isDone = (leadId, stepId) => S.progress.some((p) => p.lead_id === leadId && p.step_id === stepId);
+const isStalled = (l) => l.section !== 'client' && sinceDays(l.last_activity_at || l.created_at) >= 2;
+function stageMeter(list) {
+  const steps = engagedSteps(), tot = list.length * steps.length, done = list.reduce((n, l) => n + doneCount(l.id), 0), pct = tot ? Math.round(done / tot * 100) : 0;
+  return `<div class="phs-meter"><div><div class="phs-ml">Engagement meter</div><div class="msg">Engagement points done in this stage</div></div>
+    <div class="phs-mbar"><i style="width:${pct}%"></i></div><div class="phs-mv"><b>${pct}%</b><span>${done} of ${tot} points</span></div></div>`;
+}
+function stageTiles(list) {
+  const steps = engagedSteps(); if (!steps.length) return '';
+  return `<div class="phs-tiles" style="grid-template-columns:repeat(${Math.min(4, steps.length)},minmax(0,1fr))">${steps.map((st) => {
+    const done = list.filter((l) => isDone(l.id, st.id)), not = list.filter((l) => !isDone(l.id, st.id));
+    const mv = list.filter((l) => !isStalled(l)).length, sl = list.length - mv, f = list.length ? done.length / list.length : 0;
+    const C = 2 * Math.PI * 23;
+    return `<div class="phs-tile"><div class="phs-th"><div class="ring"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="23"/><circle cx="27" cy="27" r="23" class="on" style="stroke-dasharray:${C * f} ${C}"/></svg><b>${done.length}</b></div>
+      <div><div class="phs-tn">${esc(st.label)}</div><div class="msg">${mv} moving · ${sl} stalled</div></div></div>
+      <div class="phs-rows"><div><span>Done</span><b>${done.length}</b></div><div><span>Not yet</span><b>${not.length}</b></div><div><span>Stalled 2+ days</span><b>${not.filter(isStalled).length}</b></div></div></div>`; }).join('')}</div>`;
+}
+function moveMenu(l) {
+  return `<details class="mv" data-mv="${l.id}"><summary>↓ Move</summary><div class="dd-m mv-m">${STAGES.filter(([k]) => k !== l.section).map(([k, t, c]) => `<button data-move="${l.id}" data-to="${k}"><span class="dot" style="background:${c}"></span>${t}</button>`).join('')}</div></details>`;
+}
+function clientTable(list, stage) {
+  const cr = S.ws.industry === 'credit repair', city = S.pilot || cityCount() > 1, steps = engagedSteps(), total = steps.length;
   if (!list.length) return '<div class="msg phs-none">None right now.</div>';
-  return `<div class="phs-wrap"><table class="phs-t"><thead><tr><th>Name</th><th>Phone</th>${city ? '<th>City</th>' : ''}${cr ? '<th>Credit</th>' : ''}<th>Engagement</th><th>Days in<br>system</th><th>Status</th></tr></thead><tbody>
-    ${list.map((l) => { const d = doneCount(l.id), sc = Number(l.credit_score) || 0, day = daysIn(l.created_at);
-      return `<tr data-open="${l.id}" tabindex="0"><td><b class="phs-name">› ${name(l)}</b></td><td class="mono">${esc(telFmt(l.phone)) || '—'}</td>
+  S.sel = S.sel || {}; const nSel = list.filter((l) => S.sel[l.id]).length;
+  return `${nSel ? `<div class="phs-bulk"><b>${nSel} selected</b><span class="msg">Move to</span>${STAGES.filter(([k]) => k !== stage).map(([k, t]) => `<button class="cd-btn" data-bulk="${stage}" data-to="${k}">${t}</button>`).join('')}<button class="phs-clear" data-clear="${stage}">Clear</button></div>` : ''}
+  <div class="phs-wrap"><table class="phs-t"><thead><tr><th class="ck"><input type="checkbox" data-all="${stage}"${nSel === list.length ? ' checked' : ''} aria-label="Select all"></th><th>Name</th><th>Phone</th>${city ? '<th>City</th>' : ''}${cr ? '<th>Credit</th>' : ''}<th>Engagement</th><th>Points</th><th>Days in system</th><th>Status</th><th>Move</th></tr></thead><tbody>
+    ${list.map((l) => { const d = doneCount(l.id), sc = Number(l.credit_score) || 0, day = daysIn(l.created_at), pct = total ? Math.round(d / total * 100) : 0;
+      return `<tr data-open="${l.id}" tabindex="0"><td class="ck"><input type="checkbox" data-sel="${l.id}"${S.sel[l.id] ? ' checked' : ''} aria-label="Select ${name(l)}"></td><td><b class="phs-name">› ${name(l)}</b></td><td class="mono">${esc(telFmt(l.phone)) || '—'}</td>
         ${city ? `<td>${esc(l.city || 'Other')}</td>` : ''}${cr ? `<td><b${sc >= 640 ? ' style="color:#1F8A5B"' : ''}>${sc || '—'}</b></td>` : ''}
-        <td><div class="mini"><i style="width:${total ? d / total * 100 : 0}%"></i></div><span class="sm">${d} of ${total}</span></td>
-        <td><span class="sm b">Day ${day}</span><div class="mini red"><i style="width:${Math.min(100, day / 30 * 100)}%"></i></div></td><td>${statusBadge(l)}</td></tr>`; }).join('')}
+        <td><div class="mini w"><i style="width:${pct}%"></i></div><span class="sm b" style="white-space:nowrap">${pct}% · ${d} of ${total}</span></td>
+        <td><div class="trk">${steps.map((st) => `<button class="tk${isDone(l.id, st.id) ? ' on' : ''}" data-tk="${l.id}" data-step2="${st.id}" title="${esc(st.label)}${isDone(l.id, st.id) ? ' · done' : ' · tap to mark done'}">${esc((st.label.trim()[0] || '•').toUpperCase())}</button>`).join('')}</div></td>
+        <td><span class="sm b">Day ${day}</span><div class="mini red"><i style="width:${Math.min(100, day / 30 * 100)}%"></i></div></td><td>${statusBadge(l)}</td><td>${moveMenu(l)}</td></tr>`; }).join('')}
   </tbody></table></div>`;
 }
 function clientDash(l) {
@@ -266,7 +290,8 @@ function crmView() {
   </section>
   ${STAGES.map(([k, t, c, hint]) => { const list = by(k); return `<section class="phs">
     <div class="phs-h"><h2><span class="dot" style="background:${c}"></span>${t} <span class="phs-n">${list.length}</span></h2><span class="msg">${hint}</span></div>
-    <details class="phs-all" data-stage="${k}"${S.stOpen[k] ? ' open' : ''}><summary><span class="phs-car">▸</span>All clients <span class="phs-n2">${list.length}</span></summary>${clientTable(list)}</details></section>`; }).join('')}
+    ${stageMeter(list)}${stageTiles(list)}
+    <details class="phs-all" data-stage="${k}"${S.stOpen[k] ? ' open' : ''}><summary><span class="phs-car">▸</span>All clients <span class="phs-n2">${list.length}</span></summary>${clientTable(list, k)}</details></section>`; }).join('')}
   ${open ? clientDash(open) : ''}`;
 }
 
@@ -788,7 +813,16 @@ function bind() {
     await api('delete_step', { stepId: b.dataset.del }); await loadPipeline(); render();
   }));
   app.querySelectorAll('details[data-stage]').forEach((d) => (d.ontoggle = () => { S.stOpen = S.stOpen || {}; S.stOpen[d.dataset.stage] = d.open; }));
-  app.querySelectorAll('[data-open]').forEach((r) => (r.onclick = r.onkeydown = (e) => { if (e.type === 'keydown' && e.key !== 'Enter') return; S.open = r.dataset.open; render(); }));
+  app.querySelectorAll('[data-open]').forEach((r) => (r.onclick = r.onkeydown = (e) => { if (e.target.closest('input,button,details,a,summary')) return; if (e.type === 'keydown' && e.key !== 'Enter') return; S.open = r.dataset.open; render(); }));
+  const moveTo = async (ids, to) => { try { for (const id of ids) await bapi('move_stage', { leadId: id, section: to }); S.sel = {}; if (!S.sample) await loadPipeline(); S.stOpen = S.stOpen || {}; S.stOpen[to] = true; render(); toast(ids.length > 1 ? `Moved ${ids.length} clients to ${stageName(to)}` : `Moved to ${stageName(to)}`); } catch (err) { alert(err.message); } };
+  app.querySelectorAll('[data-move]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); moveTo([b.dataset.move], b.dataset.to); }));
+  app.querySelectorAll('[data-bulk]').forEach((b) => (b.onclick = () => { const st = b.dataset.bulk; moveTo(S.leads.filter((l) => l.section === st && S.sel[l.id]).map((l) => l.id), b.dataset.to); }));
+  app.querySelectorAll('[data-sel]').forEach((c) => (c.onchange = () => { S.sel = S.sel || {}; S.sel[c.dataset.sel] = c.checked; render(); }));
+  app.querySelectorAll('[data-all]').forEach((c) => (c.onchange = () => { S.sel = S.sel || {}; S.leads.filter((l) => l.section === c.dataset.all && (!S.cityF || (l.city || 'Other') === S.cityF)).forEach((l) => (S.sel[l.id] = c.checked)); render(); }));
+  app.querySelectorAll('[data-clear]').forEach((b) => (b.onclick = () => { S.sel = {}; render(); }));
+  app.querySelectorAll('[data-tk]').forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); b.disabled = true;
+    try { await api('toggle_step', { leadId: b.dataset.tk, stepId: b.dataset.step2 }); if (!S.sample) await loadPipeline(); render(); } catch (err) { alert(err.message); b.disabled = false; } }));
+  app.querySelectorAll('details.mv').forEach((d) => (d.ontoggle = () => { if (d.open) app.querySelectorAll('details.mv[open]').forEach((o) => { if (o !== d) o.open = false; }); }));
   const cdx = () => { S.open = null; render(); }, cx = document.getElementById('cdX'), cb = document.getElementById('cdBg');
   if (cx) cx.onclick = cdx; if (cb) cb.onclick = (e) => { if (e.target === cb) cdx(); };
   if (cb && !S.escBound) { S.escBound = true; document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.open && !document.querySelector('.tour')) { S.open = null; render(); } }); }
