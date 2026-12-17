@@ -71,3 +71,4 @@ button{font-family:inherit;cursor:pointer;outline:none;-webkit-tap-highlight-col
 .call-t{font-size:22px;font-weight:900;letter-spacing:-.02em;color:var(--navy);min-width:96px;line-height:1.1}.call-t small{display:block;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:0;margin-top:2px}
 .nextcall{max-width:760px}
 @media(max-width:560px){.call{flex-wrap:wrap}.call-t{min-width:80px;font-size:19px}}
+.call .btn{display:inline-flex;align-items:center;justify-content:center;line-height:1}
