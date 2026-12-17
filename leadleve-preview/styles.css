@@ -117,3 +117,6 @@ ul.ticks{padding:0;list-style:none;display:grid;gap:10px}ul.ticks li{display:fle
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:var(--navy);color:#fff;font-weight:600;font-size:14px;border-radius:999px;padding:12px 20px;transition:.3s;z-index:120;pointer-events:none;max-width:90vw;text-align:center}.toast.on{opacity:1;transform:translate(-50%,0)}
 .navtour{color:var(--red)!important;font-weight:800!important}
 .tour-replay{color:var(--navy)!important;font-weight:800!important;font-size:14px!important}
+.citychips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}.cchip{border:none;border-radius:999px;padding:9px 14px;font:700 14px Inter;color:var(--navy);background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(234,241,255,.45));border:1px solid rgba(255,255,255,.9);box-shadow:0 6px 18px rgba(2,17,36,.05);cursor:pointer}.cchip b{margin-left:4px;color:var(--red)}.cchip.on{background:var(--navy);color:#fff}.cchip.on b{color:#fff}
+.tg.city{background:rgba(2,17,36,.85);color:#fff}
+.pilotbar{border-left:4px solid var(--red)}
