@@ -333,7 +333,7 @@ function feedCard() {
     <div style="display:flex;align-items:center;gap:10px"><span class="live"></span><h2 class="bigt" style="margin:0">Live client activity</h2></div>
     ${!f ? `<div class="msg" style="margin-top:12px">Loading live activity…</div>` : `
     <div class="ftiles">${tile(f.mine.active, 'Preparing in ' + esc(f.city || 'your city'))}${tile(f.mine.today, 'New today in ' + esc(f.city || 'your city'))}${tile(f.all.active, 'Preparing in all markets')}</div>
-    <div class="feed">${f.events.length ? f.events.map((e) => `<div class="fe${e.mine ? ' mine' : ''}"><div><b>${esc(e.who)} · ${esc(e.city)}</b>${e.credit ? ` <span class="msg">· credit ${esc(e.credit)}</span>` : ''}<div class="msg">${esc(e.stage)}</div></div><span class="msg" style="white-space:nowrap">${ago(e.at)}</span></div>`).join('') : `<div class="msg">No activity yet. New clients show here the moment they start preparing.</div>`}</div>
+    <div class="feed"><div id="feedTrack">${f.events.length ? f.events.map((e) => `<div class="fe${e.mine ? ' mine' : ''}"><div><b>${esc(e.who)} · ${esc(e.city)}</b>${e.credit ? ` <span class="msg">· credit ${esc(e.credit)}</span>` : ''}<div class="msg">${esc(e.stage)}</div></div><span class="msg" style="white-space:nowrap">${ago(e.at)}</span></div>`).join('') : `<div class="msg">No activity yet. New clients show here the moment they start preparing.</div>`}</div></div>
     <div class="msg" style="font-size:12px;margin-top:10px">Real clients moving through preparation right now. Full details unlock when a client is delivered to you.</div>`}
   </section>`;
 }
@@ -343,6 +343,13 @@ async function loadFeed() {
   const el = document.getElementById('feed'); if (el) el.outerHTML = feedCard();
 }
 setInterval(() => { if (S.tab === 'clients' && !document.hidden) loadFeed(); }, 20000);
+// Rotate the feed: slide the top client up and send it to the bottom, like the homepage ticker.
+setInterval(() => {
+  const t = document.getElementById('feedTrack'); if (!t || document.hidden || t.children.length < 5 || t.dataset.busy) return;
+  const first = t.children[0], h = first.getBoundingClientRect().height + 8; t.dataset.busy = '1';
+  t.style.transition = 'transform .7s cubic-bezier(.4,0,.2,1)'; t.style.transform = `translateY(-${h}px)`;
+  setTimeout(() => { t.style.transition = 'none'; t.appendChild(first); t.style.transform = 'none'; delete t.dataset.busy; }, 720);
+}, 2600);
 function bookedCard() {
   const b = S.book; if (!b) return '';
   const cap = S.capDraft ?? (b.cap || 5), unit = b.unit_cents, re = S.ws.industry === 'real estate';
