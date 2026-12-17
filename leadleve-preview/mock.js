@@ -12,12 +12,12 @@ function feedFor(ind,myCity){var list=ROWS.map(function(r){var track=r[3]>=100?'
   var pipe={email:'member@example.com',workspace:{id:'w',name:'Sample Member',company:'Sample Company',industry:H[0],city:'Atlanta',state:'GA',department:H[1],billing_status:'trialing',ready_label:'Ready',lead_package:0},
     calendar:{notify_email:'member@example.com',notify_phone:'4045550199',setup_done_at:'x',rules:[{weekday:1,start_time:'09:00:00',end_time:'17:00:00'},{weekday:3,start_time:'09:00:00',end_time:'17:00:00'},{weekday:5,start_time:'12:00:00',end_time:'18:00:00'}]},
     leads:(function(){var d=function(n){return new Date(Date.now()-n*864e5).toISOString()};return[
- {id:'l1',first_name:'Maria',last_name:'Lopez',phone:'4045550101',email:'maria@example.com',section:'new',created_at:d(1)},
- {id:'l2',first_name:'Darnell',last_name:'Wright',phone:'4045550144',email:'darnell@example.com',section:'new',created_at:d(2)},
- {id:'l3',first_name:'Vanessa',last_name:'Reid',phone:'6785550120',email:'vanessa@example.com',section:'engaged',created_at:d(5)},
- {id:'l4',first_name:'Kevin',last_name:'Price',phone:'4705550133',email:'kevin@example.com',section:'engaged',created_at:d(8)},
- {id:'l5',first_name:'Tasha',last_name:'Green',phone:'4045550188',email:'tasha@example.com',section:'ready',created_at:d(12)},
- {id:'l6',first_name:'Andre',last_name:'Mills',phone:'6785550177',email:'andre@example.com',section:'client',closed_at:d(3),created_at:d(20)}]})(),
+ {id:'l1',first_name:'Maria',last_name:'Lopez',phone:'4045550101',email:'maria@example.com',credit_score:592,section:'new',created_at:d(1)},
+ {id:'l2',first_name:'Darnell',last_name:'Wright',phone:'4045550144',email:'darnell@example.com',credit_score:560,section:'new',created_at:d(2)},
+ {id:'l3',first_name:'Vanessa',last_name:'Reid',phone:'6785550120',email:'vanessa@example.com',credit_score:618,section:'engaged',created_at:d(5)},
+ {id:'l4',first_name:'Kevin',last_name:'Price',phone:'4705550133',email:'kevin@example.com',credit_score:645,section:'engaged',created_at:d(8)},
+ {id:'l5',first_name:'Tasha',last_name:'Green',phone:'4045550188',email:'tasha@example.com',credit_score:652,section:'ready',completed_at:new Date(Date.now()-864e5).toISOString(),created_at:d(12)},
+ {id:'l6',first_name:'Andre',last_name:'Mills',phone:'6785550177',email:'andre@example.com',credit_score:661,section:'client',closed_at:d(3),created_at:d(20)}]})(),
     steps:[{id:'s1',stage:'engaged',position:1,label:'Intro call done'},{id:'s2',stage:'engaged',position:2,label:'Credit report reviewed'},{id:'s3',stage:'engaged',position:3,label:'Plan sent'},{id:'s4',stage:'purchase',position:1,label:'Agreement signed'}],
     progress:[{lead_id:'l3',step_id:'s1'},{lead_id:'l4',step_id:'s1'},{lead_id:'l4',step_id:'s2'},{lead_id:'l5',step_id:'s1'},{lead_id:'l5',step_id:'s2'},{lead_id:'l5',step_id:'s3'}],leadsThisMonth:0,shop:{available:{credit:8,mortgage:3,realestate:2}[hub],unit_cents:H[2],credit_cents:0,purchases:[]},agreement:hub==='realestate'?null:undefined};
   var prefs={enabled:true,cap:5,used:0,unit_cents:H[2]*2,hub:H[1],bookings:(function(){if((new URLSearchParams(location.search).get('seat')||'ok')!=='ok')return[];
@@ -30,6 +30,10 @@ function feedFor(ind,myCity){var list=ROWS.map(function(r){var track=r[3]>=100?'
   window.fetch=function(u,o){u=String(u);if(u.indexOf('/functions/v1/')<0)return real(u,o);var b={};try{b=JSON.parse(o&&o.body||'{}')}catch(e){}
     var sq=new URLSearchParams(location.search).get('seat')||'ok';var seat={status:sq==='suspended'?'suspended':'active',city:'Atlanta',upcoming:sq==='ok'?4:0,deadline:new Date(Date.now()+(sq==='warn'?2:5)*864e5).toISOString(),days_left:sq==='warn'?2:5};
     var a=b.action,r=a==='seat'?seat:a==='reactivate'?Object.assign({},seat,{status:'active',reactivated:true,days_left:1}):a==='live_feed'?feedFor(H[0],'Atlanta'):a==='prefs_get'||a==='prefs_save'?prefs:a==='pipeline'?pipe:{ok:true,required:false};
+    var L=function(){return pipe.leads.filter(function(x){return x.id===b.leadId})[0]};
+    if(a==='set_score'){var sc=Math.round(+b.score);if(!(sc>=300&&sc<=850))return Promise.resolve(new Response(JSON.stringify({error:'Enter a score from 300 to 850.'}),{status:400}));L().credit_score=sc;r={ok:true};}
+    if(a==='prepared'){if(!(L().credit_score>=640))return Promise.resolve(new Response(JSON.stringify({error:'Update the client\'s credit score to 640 or higher first.'}),{status:400}));L().completed_at=new Date().toISOString();r={ok:true};}
+    if(a==='mark_closed'){L().section='client';L().closed_at=new Date().toISOString();r={ok:true};}
     if(a==='buy_leads'||a==='request_leads'||a==='prefs_save'||a==='hours_save')r=Object.assign({},r,{preview:'Preview only: nothing was charged or saved.'});
     return Promise.resolve(new Response(JSON.stringify(r),{status:200,headers:{'Content-Type':'application/json'}}));};
   window.Stripe=function(){return{elements:function(){return{create:function(){return{mount:function(){},on:function(){}}}}},confirmSetup:function(){return Promise.resolve({})}}};

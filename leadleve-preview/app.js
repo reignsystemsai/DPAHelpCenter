@@ -131,12 +131,21 @@ function shell(inner) {
 function go(tab, leadId = null) { S.tab = tab; S.leadId = leadId; render(); }
 
 /* ---------- CRM ---------- */
+function prepCell(l) {
+  const sc = Number(l.credit_score) || 0;
+  if (l.completed_at) return `<span class="prepdone">✓ 640+ Prepared</span>`;
+  return `<div class="prepbox"><button class="scorechip" data-score="${l.id}" title="Update credit score">${sc ? `<b>${sc}</b>` : '<b>—</b>'}<span>${sc ? 'Update' : 'Add score'}</span></button>
+    ${sc >= 640 ? `<button class="btn prepbtn" data-prep="${l.id}">640+ Prepared · Complete</button>` : `<span class="msg" style="font-size:12px">${sc ? (640 - sc) + ' to go' : 'Goal 640+'}</span>`}</div>`;
+}
 function crmView() {
   const by = (s) => S.leads.filter((l) => l.section === s);
   const n = by('new'), e = by('engaged'), r = by('ready'), cl = by('client');
   const total = engagedSteps().length;
   const counter = (v, label, color) => `<div class="counter"><div class="n">${v}</div><div class="label" style="letter-spacing:.16em">${label}</div><div style="width:76px;height:3px;margin:8px auto 0;background:${color}"></div></div>`;
-  const row = (l, cells) => `<tr><td><a href="#" data-lead="${l.id}" style="font-weight:700">${name(l)}</a><div class="msg">${esc(telFmt(l.phone))}</div></td>${cells}</tr>`;
+  const cr = S.ws.industry === 'credit repair';
+  const prep = (l) => !cr ? '' : `<td class="prepcell">${prepCell(l)}</td>`;
+  const prepTh = cr ? '<th style="width:30%">Credit · goal 640+</th>' : '';
+  const row = (l, cells) => `<tr><td><a href="#" data-lead="${l.id}" style="font-weight:700">${name(l)}</a><div class="msg">${esc(telFmt(l.phone))}</div></td>${cells}${prep(l)}</tr>`;
   const nx = upcoming()[0];
   return `${seatBanner()}${nx ? `<a href="#" class="call nextcall" id="nextCall" style="text-decoration:none;color:inherit;margin-bottom:18px"><span class="live"></span><div style="flex:1"><div class="label" style="color:var(--red)">Next booked call</div><b style="font-size:18px">${esc(nx.name || 'Client')} · ${fmtCallDay(new Date(nx.starts_at))} at ${fmtCallTime(new Date(nx.starts_at))}</b></div><span class="msg">${upcoming().length} upcoming ›</span></a>` : ''}
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -157,16 +166,16 @@ function crmView() {
     </div>
   </section>
   <section class="card section"><h2><span class="dot" style="background:#D22630"></span>New / Not Engaged <span style="font-weight:300;color:#5A6478">${n.length}</span></h2>
-    ${n.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:40%">Lead</th><th style="width:20%">Day</th><th style="width:40%">Email</th></tr></thead><tbody>
+    ${n.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:28%">Lead</th><th style="width:12%">Day</th><th style="width:30%">Email</th>${prepTh}</tr></thead><tbody>
       ${n.map((l) => row(l, `<td>Day ${daysIn(l.created_at)}</td><td>${esc(l.email)}</td>`)).join('')}</tbody></table></div>` : '<div class="empty">No new leads right now.</div>'}
   </section>
   <section class="card section"><h2><span class="dot" style="background:#021124"></span>Engaged / Preparation <span style="font-weight:300;color:#5A6478">${e.length}</span></h2>
-    ${e.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:40%">Lead</th><th style="width:40%">Track</th><th style="width:20%">Day</th></tr></thead><tbody>
+    ${e.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:28%">Lead</th><th style="width:30%">Track</th><th style="width:12%">Day</th>${prepTh}</tr></thead><tbody>
       ${e.map((l) => { const d = doneCount(l.id); return row(l, `<td><div style="display:flex;align-items:center;gap:10px"><div class="bar" style="flex:1"><i style="width:${total ? (d / total) * 100 : 0}%"></i></div><strong style="font-size:12px">${d} of ${total}</strong></div></td><td>Day ${daysIn(l.created_at)}</td>`); }).join('')}</tbody></table></div>` : '<div class="empty">No engaged leads yet.</div>'}
   </section>
   <section class="card section"><h2><span class="dot" style="background:var(--red)"></span>${esc(S.ws.ready_label)} <span style="font-weight:300;color:var(--muted)">${r.length}</span></h2>
     <div class="msg" style="margin:6px 0 12px">Qualified. These leads are offered your calendar automatically.</div>
-    <div style="display:flex;flex-wrap:wrap;gap:12px">${r.map((l) => `<a href="#" data-lead="${l.id}" style="flex:1 1 240px;padding:16px;border-radius:18px;background:rgba(255,255,255,.7);font-weight:700">${name(l)}</a>`).join('') || '<div class="msg">None yet.</div>'}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px">${r.map((l) => `<div style="flex:1 1 300px;padding:16px;border-radius:18px;background:rgba(255,255,255,.7);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><a href="#" data-lead="${l.id}" style="font-weight:700">${name(l)}</a>${cr ? prepCell(l) : ''}</div>`).join('') || '<div class="msg">None yet.</div>'}</div>
   </section>
   <section class="card section"><h2><span class="dot" style="background:#D22630"></span>Closed <span style="font-weight:300;color:var(--muted)">${cl.length}</span></h2>
     <div class="msg" style="margin:6px 0 12px">Clients you closed. Open a client and tap Mark closed when they sign up with you.</div>
@@ -617,6 +626,11 @@ function bind() {
   app.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
     await api('delete_step', { stepId: b.dataset.del }); await loadPipeline(); render();
   }));
+  app.querySelectorAll('[data-score]').forEach((b) => (b.onclick = async (e) => { e.preventDefault();
+    const v = prompt('Current credit score (300-850)'); if (v == null) return;
+    try { await bapi('set_score', { leadId: b.dataset.score, score: Number(v) }); await loadPipeline(); render(); } catch (err) { alert(err.message); } }));
+  app.querySelectorAll('[data-prep]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); b.disabled = true; b.textContent = 'Sending…';
+    try { await bapi('prepared', { leadId: b.dataset.prep }); await loadPipeline(); render(); } catch (err) { alert(err.message); b.disabled = false; b.textContent = '640+ Prepared · Complete'; } }));
   const mcl = document.getElementById('markClosed');
   if (mcl) mcl.onclick = async () => { mcl.disabled = true; mcl.textContent = 'SAVING…';
     try { await bapi('mark_closed', { leadId: S.leadId }); await loadPipeline(); render(); } catch (e) { alert(e.message); mcl.disabled = false; mcl.textContent = 'MARK CLOSED'; } };
