@@ -350,7 +350,7 @@ function feedCard() {
   return `<div id="feed" style="display:grid;gap:18px">
     <section class="float" style="padding:28px">
       <div style="display:flex;align-items:center;gap:10px"><span class="live"></span><h2 class="bigt" style="margin:0">Live client activity</h2></div>
-      ${!f ? `<div class="msg" style="margin-top:12px">Loading live activity…</div>` : `<div class="ftiles">${tile(f.mine.active, 'Preparing in ' + esc(f.city || 'your city'))}${tile(f.mine.today, 'New today in ' + esc(f.city || 'your city'))}${tile(f.all.active, 'Preparing in all markets')}</div>`}
+      ${!f ? `<div class="msg" style="margin-top:12px">Loading live activity…</div>` : `<div class="ftiles">${tile(f.mine.active, 'Preparing in ' + esc(f.city || 'your city'))}${tile(f.mine.today, 'New today in ' + esc(f.city || 'your city'))}${tile(S.shop ? S.shop.available : 0, 'Available to buy now')}</div>`}
     </section>
     ${f ? `<div class="feed${loop ? ' loop' : ''}"><div class="feedTrack">${ev.length ? ev.map(row).join('') + (loop ? ev.map(row).join('') : '') : `<div class="msg">No activity yet. New clients show here the moment they start preparing.</div>`}</div></div>
     <div class="msg" style="font-size:12px;margin-top:-8px">Real clients moving through preparation right now. Full details unlock when a client is delivered to you.</div>` : ''}
