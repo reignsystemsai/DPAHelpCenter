@@ -25,6 +25,7 @@ function feedFor(ind,myCity){var list=ROWS.map(function(r){var track=r[3]>=100?'
     var want=[[1,10,30,'Maria L.','4045550101'],[3,14,0,'Darnell W.','4045550144'],[5,16,15,'Vanessa R.','6785550120'],[1,11,45,'Kevin P.','4705550133']],out=[],used={};
     for(var d=1;d<=21&&out.length<want.length;d++){var x=new Date();x.setDate(x.getDate()+d);var w=want.filter(function(v,i){return v[0]===x.getDay()&&!used[i]})[0];if(!w)continue;used[want.indexOf(w)]=1;x.setHours(w[1],w[2],0,0);out.push({starts_at:x.toISOString(),status:'booked',charged_cents:H[2]*2,name:w[3],phone:w[4]});}
     return out;})()};
+  if((new URLSearchParams(location.search).get('data')||'sample')==='sample'){pipe.leads=[];pipe.progress=[];prefs.bookings=[];}
   prefs.used=prefs.bookings.filter(function(x){var d=new Date(x.starts_at),n=new Date();return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()}).length;
   var real=window.fetch;
   window.fetch=function(u,o){u=String(u);if(u.indexOf('/functions/v1/')<0)return real(u,o);var b={};try{b=JSON.parse(o&&o.body||'{}')}catch(e){}

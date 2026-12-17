@@ -1,6 +1,7 @@
 /* PREPHUB Workspace – member app (login, CRM, lead profile, pipeline setup). */
 let TOKEN = null; try { TOKEN = localStorage.getItem('ph_ws_session'); } catch (e) {}
 async function api(action, body = {}) {
+  if (S.sample && action === 'toggle_step' && sampleAct(action, body)) return { ok: true, sample: true };
   const res = await fetch(PH_CONFIG.api, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(TOKEN ? { 'x-ws-session': TOKEN } : {}) },
     body: JSON.stringify({ action, ...body }) });
   const data = await res.json().catch(() => ({}));
@@ -8,6 +9,7 @@ async function api(action, body = {}) {
   return data;
 }
 async function bapi(action, body = {}) {
+  if (S.sample && ['set_score', 'prepared', 'set_recurring', 'mark_closed'].includes(action) && sampleAct(action, body)) return { ok: true, sample: true };
   const res = await fetch(PH_CONFIG.api.replace('workspace-api', 'leadleve-booking'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...(TOKEN ? { 'x-ws-session': TOKEN } : {}) },
     body: JSON.stringify({ action, ...body }) });
   const data = await res.json().catch(() => ({}));
@@ -107,7 +109,44 @@ function renderCode(email, note = '') {
 async function loadPipeline() {
   const d = await api('pipeline');
   S.agreement = d.workspace?.industry === 'real estate' ? await api('agreement') : null;
-  S.user = { email: d.email }; S.ws = d.workspace; S.cal = d.calendar || {}; S.leadsThisMonth = d.leadsThisMonth || 0; S.shop = d.shop || { available: 0, unit_cents: 0, credit_cents: 0, purchases: [] }; try { S.book = await bapi('prefs_get'); } catch (e) { S.book = null; } try { S.seat = await bapi('seat'); } catch (e) { S.seat = null; } S.leads = d.leads; S.steps = d.steps; S.progress = d.progress;
+  S.user = { email: d.email }; S.ws = d.workspace; S.cal = d.calendar || {}; S.leadsThisMonth = d.leadsThisMonth || 0; S.shop = d.shop || { available: 0, unit_cents: 0, credit_cents: 0, purchases: [] }; try { S.book = await bapi('prefs_get'); } catch (e) { S.book = null; } try { S.seat = await bapi('seat'); } catch (e) { S.seat = null; } S.leads = d.leads; S.steps = d.steps; S.progress = d.progress; applySample();
+}
+/* ---------- sample mode: new members see a labeled sample CRM + a guided tour until their first clients arrive ---------- */
+function applySample() {
+  S.sample = !S.leads.length;
+  if (!S.sample) { S.sampleState = null; return; }
+  if (!S.steps.filter((x) => x.stage === 'engaged').length) S.steps = S.steps.concat([
+    { id: 'ss1', stage: 'engaged', position: 1, label: 'Intro call done' }, { id: 'ss2', stage: 'engaged', position: 2, label: 'Report reviewed' }, { id: 'ss3', stage: 'engaged', position: 3, label: 'Plan sent' }]);
+  if (!S.sampleState) {
+    const d = (n) => new Date(Date.now() - n * 864e5).toISOString(), cr = S.ws.industry === 'credit repair';
+    const L = (id, f, l, ph, sec, sc, ago, x = {}) => ({ id, first_name: f, last_name: l, phone: ph, email: f.toLowerCase() + '@example.com', section: sec, credit_score: cr ? sc : null, created_at: d(ago), sample: true, ...x });
+    const leads = [L('s1', 'Maria', 'Lopez', '4045550101', 'new', 592, 1), L('s2', 'Darnell', 'Wright', '4045550144', 'new', 560, 2),
+      L('s3', 'Vanessa', 'Reid', '6785550120', 'engaged', 618, 5), L('s4', 'Kevin', 'Price', '4705550133', 'engaged', 645, 8),
+      L('s5', 'Tasha', 'Green', '4045550188', 'ready', 652, 12, cr ? { completed_at: d(1) } : {}), L('s6', 'Andre', 'Mills', '6785550177', 'client', 661, 20, { closed_at: d(3), recurring: true })];
+    const eng = S.steps.filter((x) => x.stage === 'engaged').map((x) => x.id), prog = [];
+    const give = (lid, n) => eng.slice(0, n).forEach((sid) => prog.push({ lead_id: lid, step_id: sid }));
+    give('s3', 1); give('s4', Math.max(1, eng.length - 1)); give('s5', eng.length); give('s6', eng.length);
+    // Sample calls land inside this member's own hours, like real bookings do.
+    const rules = (S.cal && S.cal.rules) || [], calls = [], who = [['Kevin P.', '4705550133'], ['Maria L.', '4045550101'], ['Vanessa R.', '6785550120']];
+    for (let i = 1; i <= 14 && calls.length < 3; i++) { const x = new Date(Date.now() + i * 864e5); const r = rules.find((q) => q.weekday === x.getDay()); if (!r) continue;
+      const [h, m] = String(r.start_time).split(':').map(Number); x.setHours(h + 1, m, 0, 0); calls.push({ starts_at: x.toISOString(), status: 'booked', charged_cents: 0, name: who[calls.length][0], phone: who[calls.length][1], sample: true }); }
+    S.sampleState = { leads, prog, calls };
+  }
+  S.leads = S.sampleState.leads; S.progress = S.sampleState.prog;
+}
+const allBookings = () => { const real = (S.book && S.book.bookings) || []; return real.length || !S.sample ? real : S.sampleState.calls; };
+function toast(t) { let el = document.getElementById('toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+  el.textContent = t; el.className = 'toast on'; clearTimeout(el._t); el._t = setTimeout(() => (el.className = 'toast'), 2600); }
+function sampleAct(action, b) {
+  const l = S.leads.find((x) => x.id === b.leadId); if (!l) return false;
+  if (action === 'set_score') { const sc = Math.round(Number(b.score)); if (!(sc >= 300 && sc <= 850)) throw new Error('Enter a score from 300 to 850.'); l.credit_score = sc; }
+  else if (action === 'prepared') { if (!(l.credit_score >= 640)) throw new Error("Update the client's credit score to 640 or higher first."); l.completed_at = new Date().toISOString(); }
+  else if (action === 'set_recurring') l.recurring = b.on === true;
+  else if (action === 'mark_closed') { l.section = 'client'; l.closed_at = new Date().toISOString(); }
+  else if (action === 'toggle_step') { const i = S.progress.findIndex((p) => p.lead_id === l.id && p.step_id === b.stepId); if (i >= 0) S.progress.splice(i, 1); else S.progress.push({ lead_id: l.id, step_id: b.stepId });
+    if (l.section !== 'client') { const n = doneCount(l.id), t = engagedSteps().length; l.section = n === 0 ? 'new' : n >= t ? 'ready' : 'engaged'; } }
+  else return false;
+  toast('Sample only: this shows how it works. Nothing was saved.'); return true;
 }
 const engagedSteps = () => S.steps.filter((x) => x.stage === 'engaged');
 const doneCount = (leadId) => S.progress.filter((p) => p.lead_id === leadId && engagedSteps().some((s) => s.id === p.step_id)).length;
@@ -143,17 +182,17 @@ function clientRow(l) {
       <div class="cl-n"><b>${name(l)}</b><span>${esc(telFmt(l.phone))} · Day ${daysIn(l.created_at)}</span></div>
       <div class="cl-tags">${tags}</div><span class="chev"></span></summary>
     <div class="cl-body">
-      ${cr ? `<div class="tile"><div class="label">Credit score</div>
+      ${cr ? `<div class="tile" data-tour="score-${l.id}"><div class="label">Credit score</div>
         <div style="display:flex;align-items:baseline;gap:10px;margin-top:4px"><span class="big">${sc || '—'}</span><span class="msg">Goal 640+</span></div>
         <div class="bar" style="margin-top:10px"><i style="width:${pct}%;${sc >= 640 ? 'background:#1F8A5B' : ''}"></i></div>
         ${l.completed_at ? `<div class="msg" style="margin-top:12px;color:#1F8A5B;font-weight:700">✓ Prepared · sent ${new Date(l.completed_at).toLocaleDateString()}</div>`
           : `<form class="scoreform" data-scoreform="${l.id}"><input class="input" name="score" inputmode="numeric" placeholder="New score" value=""><button class="btn ghost" type="submit">Save</button></form>
              ${sc >= 640 ? `<button class="btn" data-prep="${l.id}" style="width:100%;margin-top:10px">640+ Prepared · Complete</button>` : `<div class="msg" style="margin-top:8px;font-size:12px">The Prepared button appears at 640+.</div>`}`}
       </div>` : ''}
-      <div class="tile"><div class="label">Engagement</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><span class="big">${d}</span><span class="msg">of ${total} points done</span></div>
+      <div class="tile" data-tour="eng-${l.id}"><div class="label">Engagement</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><span class="big">${d}</span><span class="msg">of ${total} points done</span></div>
         <div class="bar" style="margin-top:10px"><i style="width:${total ? d / total * 100 : 0}%"></i></div>
         <a href="#" data-lead="${l.id}" class="btn ghost" style="margin-top:12px;width:100%;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Open engagement steps</a></div>
-      <div class="tile"><div class="label">Payments</div>
+      <div class="tile" data-tour="pay-${l.id}"><div class="label">Payments</div>
         <label class="sw"><input type="checkbox" data-rec="${l.id}" ${l.recurring ? 'checked' : ''}><span></span><b>On recurring payment</b></label>
         ${l.section === 'client' ? `<div class="msg" style="margin-top:12px">Customer since ${l.closed_at ? new Date(l.closed_at).toLocaleDateString() : '—'}</div>` : `<button class="btn" data-close="${l.id}" style="width:100%;margin-top:14px">Mark closed · Customer</button>`}</div>
       <div class="tile"><div class="label">Contact</div><div style="margin-top:6px;font-weight:700">${esc(telFmt(l.phone))}</div><div class="msg" style="word-break:break-all">${esc(l.email || '')}</div>
@@ -166,10 +205,11 @@ function crmView() {
   const nx = upcoming()[0];
   return `${seatBanner()}${nx ? `<a href="#" class="call nextcall" id="nextCall" style="text-decoration:none;color:inherit;margin-bottom:18px"><span class="live"></span><div style="flex:1"><div class="label" style="color:var(--red)">Next booked call</div><b style="font-size:18px">${esc(nx.name || 'Client')} · ${fmtCallDay(new Date(nx.starts_at))} at ${fmtCallTime(new Date(nx.starts_at))}</b></div><span class="msg">${upcoming().length} upcoming ›</span></a>` : ''}
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-    <h1 class="bigt" style="font-size:clamp(30px,5vw,40px)">${esc(S.ws.department)}</h1>
+    <h1 class="bigt" style="font-size:clamp(30px,5vw,40px)" data-tour="title">${esc(S.ws.department)}${S.sample ? ' <span class="samplepill">Sample</span>' : ''}</h1>
     <button class="btn" id="addLead" style="height:42px;font-size:12px;letter-spacing:.08em">+ ADD LEAD</button>
   </div>
-  <div class="counters" style="margin-top:4px">${STAGES.map(([k, t, c]) => counter(by(k).length, t, c)).join('')}${counter(S.leads.length, 'All clients', '#021124')}</div>
+  ${S.sample ? `<section class="samplebar"><div style="flex:1"><b>This is a sample of your ${esc(S.ws.department)} CRM.</b><div class="msg">These are made-up clients so you can see how everything works. Once you get clients, your real clients replace the sample right here.</div></div><button class="btn" id="tourBtn">Take the tour</button></section>` : ''}
+  <div class="counters" style="margin-top:4px" data-tour="counters">${STAGES.map(([k, t, c]) => counter(by(k).length, t, c)).join('')}${counter(S.leads.length, 'All clients', '#021124')}</div>
   ${STAGES.map(([k, t, c, hint]) => { const list = by(k); return `<section class="stage">
     <h2><span class="dot" style="background:${c}"></span>${t} <span style="font-weight:300;color:var(--muted)">${list.length}</span></h2>
     <div class="msg" style="margin:2px 0 12px">${hint}</div>
@@ -315,7 +355,7 @@ function clientsView(note = '') {
     <h1 class="bigt" style="font-size:clamp(34px,6vw,46px);margin:0">${esc(S.book?.hub || S.ws.department || '')}</h1>
     ${seatBanner()}
     ${feedCard()}
-    <section class="float" style="padding:32px">
+    <section class="float" style="padding:32px" data-tour="buy">
       <h2 class="bigt">Clients available in ${esc(S.ws.city || '')}</h2>
       <div style="display:flex;align-items:baseline;gap:12px;margin-top:6px"><span style="font-size:64px;font-weight:900;letter-spacing:-.04em;line-height:1">${avail}</span><span class="msg">${esc(ind)} client${avail === 1 ? '' : 's'} ready now</span></div>
       <div class="msg" style="margin-top:8px">${usd(sh.unit_cents)} per client${re ? ' + 25% referral fee at closing' : ''}. Clients go straight into your CRM.</div>
@@ -515,13 +555,13 @@ function renderCalendarSetup(note = '') {
     catch (err) { btn.disabled = false; btn.textContent = 'Save my calendar'; const m = f.querySelector('.msg:last-child'); m.textContent = err.message; m.style.color = 'var(--red)'; }
   };
 }
-const upcoming = () => ((S.book && S.book.bookings) || []).filter((x) => x.status !== 'canceled' && new Date(x.starts_at) > new Date(Date.now() - 15 * 60000)).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+const upcoming = () => allBookings().filter((x) => x.status !== 'canceled' && new Date(x.starts_at) > new Date(Date.now() - 15 * 60000)).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
 const fmtCallDay = (d) => { const k = (x) => x.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); const t = new Date();
   return k(d) === k(t) ? 'Today' : k(d) === k(new Date(Date.now() + 864e5)) ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/New_York' }); };
 const fmtCallTime = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
 const telFmt = (p) => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : (p || ''); };
 function callsCard() {
-  const all = ((S.book && S.book.bookings) || []).filter((x) => x.status !== 'canceled');
+  const all = allBookings().filter((x) => x.status !== 'canceled');
   const ek = (d) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
   const today = ek(new Date());
   if (!S.calMonth) S.calMonth = today.slice(0, 7);
@@ -548,7 +588,7 @@ function callsCard() {
       <div class="mcal-h"><button class="mnav" data-mon="-1" aria-label="Previous month">‹</button><b>${monthName}</b><button class="mnav" data-mon="1" aria-label="Next month">›</button></div>
       <div class="mgrid">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => `<div class="mw">${w}</div>`).join('')}${cells.join('')}</div>
     </div>
-    <div class="label" style="color:var(--red);margin-top:4px">${esc(selName)}</div>
+    <div class="label" style="color:var(--red);margin-top:4px" data-tour="daycalls">${esc(selName)}</div>
     ${sel.length ? sel.map((x) => `<div class="call">
       <div class="call-t">${fmtCallTime(new Date(x.starts_at))}<small>15 min · phone</small></div>
       <div style="flex:1;min-width:0"><b style="font-size:17px">${esc(x.name || 'Client')}</b><div class="msg">${esc(telFmt(x.phone))}</div></div>
@@ -612,7 +652,56 @@ async function render() {
   else shell(soon('Webinar', 'Webinar upload and watch tracking are being built next.'));
   bind();
 }
+/* ---------- guided tour ---------- */
+const TOUR = () => { const cr = S.ws.industry === 'credit repair', k = S.leads.find((x) => x.id === 's4') ? 's4' : (S.leads[0] || {}).id;
+  return [
+  { sel: '[data-tour="title"]', tab: 'crm', t: 'This is your CRM', d: 'Right now it shows a sample so you can see how it works. Your real clients land here once you get clients.' },
+  { sel: '[data-tour="counters"]', t: 'Your four stages', d: 'New / Not Engaged → Engaged / Preparation → Engaged / Processing → Closed. Clients move across as they engage with you.' },
+  { sel: `details.cl[data-row="${k}"] summary`, t: 'Tap the arrow to open a client', d: 'Every client is one clean row. Tap it to see everything about them.', act: () => { S.open = k; render(); } },
+  ...(cr ? [{ sel: `[data-tour="score-${k}"]`, t: 'Credit score', d: 'Type in their newest score and tap Save. The goal is 640+.' },
+    { sel: `[data-prep="${k}"]`, t: '640+ Prepared', d: 'Once a client reaches 640, this button shows up. Tap it when they are prepared.' }] : []),
+  { sel: `[data-tour="eng-${k}"]`, t: 'Engagement', d: 'Check off your engagement points as the client does them. They move stages on their own.' },
+  { sel: `[data-tour="pay-${k}"]`, t: 'Payments', d: 'Turn on Recurring payment if they pay you monthly. Tap Mark closed when they become a customer.' },
+  { sel: '#nextCall', t: 'Your next booked call', d: 'When clients book your calendar, the next call shows here. Tap it to see your calendar.', act: () => { S.open = null; render(); } },
+  { sel: '.mcal', tab: 'calendar', act: () => { const f = upcoming()[0]; if (f) { S.calDay = new Date(f.starts_at).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); S.calMonth = S.calDay.slice(0, 7); render(); } }, t: 'Your calendar', d: 'Every booked call shows on the day it happens. Tap any day to see its calls.' },
+  { sel: '[data-tour="daycalls"]', t: 'Calls for that day', d: 'Each call shows the time, the client, and a Call button.' },
+  { sel: '#feed', tab: 'clients', t: 'Live client activity', d: 'Real clients preparing in your city right now. Hover to pause it, or scroll it yourself.' },
+  { sel: '[data-tour="buy"]', t: 'Get clients', d: 'Buy clients here. They go straight into your CRM, and the sample goes away.' },
+  { sel: '[data-tab="setup"]', t: 'Engagement setup', d: 'Set the engagement points your clients go through. That is it, you are ready.' }];
+};
+function tour(start = 0) {
+  const steps = TOUR(); let i = start;
+  document.querySelectorAll('.tour').forEach((x) => x.remove());
+  const wrap = document.createElement('div'); wrap.className = 'tour';
+  wrap.innerHTML = '<div class="tour-hole"></div><div class="tour-dot"></div><div class="tour-card"></div>'; document.body.appendChild(wrap);
+  const hole = wrap.querySelector('.tour-hole'), dot = wrap.querySelector('.tour-dot'), card = wrap.querySelector('.tour-card');
+  const end = () => { wrap.remove(); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); try { localStorage.setItem('ll_tour_done', '1'); } catch (e) {} };
+  let el = null;
+  function place() { if (!el) return; const r = el.getBoundingClientRect(), p = 8;
+    Object.assign(hole.style, { left: r.left - p + 'px', top: r.top - p + 'px', width: r.width + p * 2 + 'px', height: r.height + p * 2 + 'px' });
+    Object.assign(dot.style, { left: Math.min(r.right - 18, r.left + Math.min(r.width / 2, 60)) + 'px', top: r.top + Math.min(r.height / 2, 30) + 'px' });
+    const cw = Math.min(360, window.innerWidth - 24), below = r.bottom + 16 + 190 < window.innerHeight;
+    Object.assign(card.style, { width: cw + 'px', left: Math.max(12, Math.min(r.left, window.innerWidth - cw - 12)) + 'px', top: (below ? r.bottom + 18 : Math.max(12, r.top - 18 - card.offsetHeight)) + 'px' }); }
+  async function show() {
+    const st = steps[i];
+    if (st.tab && S.tab !== st.tab) { S.tab = st.tab; S.leadId = null; await render(); }
+    if (st.act) st.act();
+    await new Promise((r) => setTimeout(r, 260));
+    el = document.querySelector(st.sel); if (!el) { if (i < steps.length - 1) { i++; return show(); } return end(); }
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await new Promise((r) => setTimeout(r, 380));
+    card.innerHTML = `<div class="label" style="color:var(--red)">Tour · ${i + 1} of ${steps.length}</div><h3>${st.t}</h3><p>${st.d}</p>
+      <div class="tour-btns"><button class="tour-skip">${i === steps.length - 1 ? '' : 'Skip tour'}</button><span style="flex:1"></span>${i ? '<button class="btn ghost tour-back">Back</button>' : ''}<button class="btn tour-next">${i === steps.length - 1 ? 'Get my first clients' : 'Next'}</button></div>`;
+    card.querySelector('.tour-skip').onclick = end;
+    const bk = card.querySelector('.tour-back'); if (bk) bk.onclick = () => { i--; show(); };
+    card.querySelector('.tour-next').onclick = () => { if (i < steps.length - 1) { i++; show(); } else { end(); go('clients'); } };
+    place(); dot.classList.remove('tap'); void dot.offsetWidth; dot.classList.add('tap');
+  }
+  window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
+  show();
+}
 function bind() {
+  const tb = document.getElementById('tourBtn'); if (tb) tb.onclick = () => tour(0);
+  if (S.sample && S.tab === 'crm' && !S.tourAuto) { S.tourAuto = true; let done = false; try { done = !!localStorage.getItem('ll_tour_done'); } catch (e) {} if (!done) setTimeout(() => tour(0), 700); }
   bindCalls(); document.querySelectorAll('[data-goclients]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); go('clients'); }));
   const nc = document.getElementById('nextCall'); if (nc) nc.onclick = (e) => { e.preventDefault(); go('calendar'); };
   const ec = document.getElementById('editCal'); if (ec) ec.onclick = () => { S.tab = 'calendar-edit'; render(); };
