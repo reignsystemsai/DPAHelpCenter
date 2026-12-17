@@ -1,8 +1,7 @@
 {
   "functions": [
-    "dot-qc-watch"
+    "prephub-intake",
+    "prephub-sms"
   ],
-  "migrations": [
-    "supabase/migrations/20261214135800_dot_qc_worker.sql"
-  ]
+  "migrations": []
 }
