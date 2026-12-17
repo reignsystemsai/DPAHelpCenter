@@ -3,7 +3,7 @@
 // PREVIEW ONLY: shows what a signed-in Georgia lead (credit track) sees. No real booking happens.
 (function(){var st=new URLSearchParams(location.search).get('state')||'GA';var real=window.fetch;window.fetch=function(u,o){if(String(u).indexOf('leadleve-booking')<0)return real(u,o);var b=JSON.parse(o.body||'{}'),r;
 if(b.action==='lead')r={first_name:'Maria',phone:'4045550101',email:'maria@example.com',state:st,track:'credit'};
-else if(b.action==='slots'){var l=[],n=new Date();n.setMinutes(0,0,0);for(var d=1;d<=5;d++)for(var h=9;h<19;h++)for(var m=0;m<60;m+=15){var x=new Date(n);x.setDate(n.getDate()+d);x.setHours(h,m);l.push(x.toISOString());}r={city:st==='GA'?'Atlanta':'Miami',state:st,slots:l};}
+else if(b.action==='slots'){var l=[],n=new Date();n.setMinutes(0,0,0);for(var d=1;d<=29;d++)for(var h=9;h<19;h++)for(var m=0;m<60;m+=15){var x=new Date(n);x.setDate(n.getDate()+d);x.setHours(h,m);l.push(x.toISOString());}r={city:st==='GA'?'Atlanta':'Miami',state:st,slots:l};}
 else r={ok:true,starts_at:b.slot,with:'Preview Credit Pro',city:'Atlanta'};
 return Promise.resolve(new Response(JSON.stringify(r),{status:200,headers:{'Content-Type':'application/json'}}));};})();
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -31,6 +31,15 @@ h2{font-size:22px;font-weight:900;letter-spacing:-.02em;margin:0 0 6px}
 .times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .time{border:none;border-radius:14px;background:#fff;height:46px;font:600 15px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.05)}
 .time.on{background:var(--red);color:#fff}
+.wk-h{display:flex;align-items:center;justify-content:space-between;margin-top:16px}.wk-h b{font-size:15px}
+.more{border:none;background:rgba(255,255,255,.8);border-radius:999px;padding:8px 14px;font:700 14px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.06)}.more span{color:var(--red);font-size:18px;margin-left:4px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0 12px}
+.wd,.cd{border:none;border-radius:14px;background:#fff;padding:8px 0;font:600 11px Inter;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.25;min-width:0}
+.wd b,.cd b{font-size:18px;color:var(--navy)}.wd.on,.cd.on{background:var(--navy);color:#fff}.wd.on b,.cd.on b{color:#fff}.wd:disabled,.cd:disabled{opacity:.35;cursor:default}
+.modal{position:fixed;inset:0;background:rgba(2,17,36,.18);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.sheet{width:100%;max-width:440px;background:rgba(255,255,255,.72);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.9);border-radius:28px;padding:22px 18px;box-shadow:0 30px 80px rgba(2,17,36,.18)}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.x{border:none;background:#fff;border-radius:50%;width:38px;height:38px;font-size:22px;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.08)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal span{text-align:center;font:700 11px Inter;color:var(--muted);padding-bottom:4px}
 .parts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}.part{border:none;border-radius:999px;background:#fff;height:44px;font:700 15px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.05)}.part.on{background:var(--navy);color:#fff}.part:disabled{opacity:.35;cursor:default}
 .choice{display:grid;gap:10px;margin-top:14px}.choice button{height:auto;padding:16px 18px;text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;background:#fff;color:var(--navy);box-shadow:0 4px 14px rgba(2,17,36,.06)}
 .choice small{display:block;font-weight:500;color:var(--muted);font-size:13px;margin-top:2px}
@@ -104,7 +113,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
     app.innerHTML = credit
       ? `<h1 style="margin-top:34px">Let's talk. You're closer than you think.</h1><p class="sub">${S.st === 'GA' ? 'Georgia homebuyers' : S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment, and you could be too.</p>${offer()}
         <div class="card urgent"><b>This 15-minute call could be the difference between renting another year and owning your first home.</b>
-        <ul class="ticks"><li>Find out how much down payment help you may qualify for</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul></div>
+        <ul class="ticks"><li>Learn about down payment assistance programs</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul></div>
         <div class="card"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p><div id="pk"></div></div>`
       : `<h1>You're ready for the next step.</h1>${offer()}<p class="muted" style="margin-top:16px">Book two short calls to get the details: one with a real estate agent and one with a loan officer.</p>
         <div class="card"><ul class="ticks" style="margin:0"><li><b>Call 1:</b>&nbsp;Real estate agent · 15 minutes</li><li><b>Call 2:</b>&nbsp;Loan officer · 15 minutes</li></ul></div>
@@ -132,7 +141,23 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
       return;
     }
     const days = {}; slots.forEach((d) => (days[dayKey(d)] = days[dayKey(d)] || []).push(d));
-    const keys = Object.keys(days); S.day = S.day && days[S.day] ? S.day : keys[0];
+    const addKey = (k, n) => { const d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    const kd = (k) => new Date(k + 'T12:00:00Z');
+    const today = dayKey(new Date()), cal = Array.from({ length: 30 }, (_, i) => addKey(today, i));
+    if (!S.day || !days[S.day]) S.day = cal.find((k) => days[k]);
+    if (S.win == null || cal.indexOf(S.day) < S.win || cal.indexOf(S.day) >= S.win + 7) S.win = Math.min(Math.max(cal.indexOf(S.day), 0), cal.length - 7);
+    const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const dayBtn = (k, cls) => `<button class="${cls}${k === S.day ? ' on' : ''}" data-k="${k}" ${days[k] ? '' : 'disabled'}><small>${WD[kd(k).getUTCDay()]}</small><b>${kd(k).getUTCDate()}</b><small>${MO[kd(k).getUTCMonth()]}</small></button>`;
+    const openCal = () => {
+      const lead = (kd(cal[0]).getUTCDay() + 6) % 7;
+      const m = document.createElement('div'); m.className = 'modal';
+      m.innerHTML = `<div class="sheet" role="dialog" aria-label="Pick a date"><div class="sheet-h"><h2 style="margin:0">Pick a date</h2><button class="x" aria-label="Close">×</button></div>
+        <div class="cal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => `<span>${w}</span>`).join('')}${'<i></i>'.repeat(lead)}${cal.map((k) => dayBtn(k, 'cd')).join('')}</div></div>`;
+      document.body.appendChild(m); document.body.style.overflow = 'hidden';
+      const close = () => { m.remove(); document.body.style.overflow = ''; };
+      m.onclick = (e) => { if (e.target === m || e.target.classList.contains('x')) close(); };
+      m.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { S.day = b.dataset.k; S.slot = null; S.win = Math.min(cal.indexOf(S.day), cal.length - 7); close(); draw(); }));
+    };
     const inPart = (d, p) => { const h = etHour(d); return h >= p[1] && h < p[2]; };
     const draw = () => {
       const open = PARTS.filter((p) => days[S.day].some((d) => inPart(d, p)));
@@ -140,12 +165,14 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
       const part = PARTS.find((p) => p[0] === S.part);
       const done = S.booked.map((b) => `<div class="done"><i>✓</i><div><b>${esc(NAMES[b.ind])}</b><div class="muted" style="font-size:14px">${fmtDay(new Date(b.starts_at))} at ${fmtTime(new Date(b.starts_at))}</div></div></div>`).join('');
       pk.innerHTML = `${done}${total > 1 ? `<div class="eyebrow" style="margin-top:18px">Call ${n} of ${total}: your ${esc(NAMES[ind])}</div>` : ''}
-        <div class="days" style="margin-top:14px">${keys.map((k) => `<button class="day${k === S.day ? ' on' : ''}" data-k="${k}">${fmtDay(days[k][0])}<b>${fmtNum(days[k][0]).split(' ')[1]}</b>${fmtNum(days[k][0]).split(' ')[0]}</button>`).join('')}</div>
+        <div class="wk-h"><b>${MO[kd(cal[S.win]).getUTCMonth()]} ${kd(cal[S.win]).getUTCDate()} – ${MO[kd(cal[S.win + 6]).getUTCMonth()]} ${kd(cal[S.win + 6]).getUTCDate()}</b><button class="more" id="more">More dates <span>›</span></button></div>
+        <div class="week">${cal.slice(S.win, S.win + 7).map((k) => dayBtn(k, 'wd')).join('')}</div>
         <div class="parts">${PARTS.map((p) => `<button class="part${p[0] === S.part ? ' on' : ''}" data-p="${p[0]}" ${open.includes(p) ? '' : 'disabled'}>${p[0]}</button>`).join('')}</div>
         <div class="times">${days[S.day].filter((d) => inPart(d, part)).map((d) => `<button class="time${S.slot === d.toISOString() ? ' on' : ''}" data-s="${d.toISOString()}">${fmtTime(d)}</button>`).join('')}</div>
         <button class="btn" id="go" style="margin-top:18px;height:60px;font-size:18px" ${S.slot ? '' : 'disabled'}>${S.slot ? 'Book my call · ' + fmtDay(new Date(S.slot)) + ' ' + fmtTime(new Date(S.slot)) : 'Pick a time above'}</button>
         <div class="msg" id="gm">${note ? `<span class="err">${esc(note)}</span>` : ''}</div>`;
       pk.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { S.day = b.dataset.k; S.slot = null; draw(); }));
+      document.getElementById('more').onclick = openCal;
       pk.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { S.part = b.dataset.p; S.slot = null; draw(); }));
       pk.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { S.slot = b.dataset.s; draw(); }));
       document.getElementById('go').onclick = book;
