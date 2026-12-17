@@ -369,7 +369,7 @@ function bookedCard() {
     <label class="msg" style="display:flex;gap:10px;align-items:flex-start;line-height:1.5;margin-top:14px"><input type="checkbox" id="capAgree" style="margin-top:3px">I authorize LeadLeve to charge my card on file ${usd(unit)} for each booked call, up to ${cap} a month (${usd(cap * unit)}). Payments are non-refundable. All prices are subject to change.</label>
     <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="capSave">${b.enabled ? 'Update my cap' : 'Turn on booked calls'}</button>${b.enabled ? `<button class="btn ghost" id="capOff">Turn off</button>` : ''}</div>
     <div id="capMsg" class="msg" style="margin-top:10px"></div>
-    ${up.length ? `<div class="label" style="margin-top:22px">Upcoming calls</div>${up.map((x) => `<div class="msg" style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid rgba(2,17,36,.06)"><span><b style="color:var(--navy)">${esc(x.name || 'Client')}</b> · ${esc(x.phone || '')}</span><span>${new Date(x.starts_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}` : ''}
+    ${up.length ? `<div class="label" style="margin-top:22px">Upcoming calls</div>${up.map((x) => `<div class="msg" style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid rgba(2,17,36,.06)"><span><b style="color:var(--navy)">${esc(x.name || 'Client')}</b> · ${esc(telFmt(x.phone))}</span><span>${new Date(x.starts_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}` : ''}
   </section>`;
 }
 function bindClients() {
