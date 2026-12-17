@@ -190,7 +190,7 @@
   <link rel="stylesheet" href="/manager/credit-journey.css">
   <link rel="stylesheet" href="/manager/prephub-redesign.css?v=20261216-brand5">
   <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=20261216-brand4">
-  <link rel="stylesheet" href="/manager/prephub-call-tracker.css?v=2">
+  <link rel="stylesheet" href="/manager/prephub-call-tracker.css?v=3">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
   <link rel="stylesheet" href="/manager/prephub-sections.css?v=20261216-phone1">
   <link rel="manifest" href="/manager/manifest.webmanifest">
@@ -2623,7 +2623,7 @@
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-1"></script>
 <script>
-  window.addEventListener("prephub-manager-authenticated",()=>{import("/manager/prephub-call-tracker.mjs?v=2").then(({mountCallTracker})=>{
+  window.addEventListener("prephub-manager-authenticated",()=>{import("/manager/prephub-call-tracker.mjs?v=3").then(({mountCallTracker})=>{
     const live=["www.dpahelpcenter.com","dpahelpcenter.com"].includes(location.hostname);
     const tracker=mountCallTracker(document.getElementById("prepCallTracker"),{client:supabaseClient,preview:!live});
     tracker.refresh();setInterval(()=>{if(document.getElementById("view-prephub").classList.contains("active"))tracker.refresh()},120000);
