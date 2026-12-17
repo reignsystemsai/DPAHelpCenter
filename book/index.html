@@ -54,7 +54,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
 
   function start() {
     if (S.track) return intro();
-    app.innerHTML = `<h1>Book your call</h1><p class="muted">One quick question so we match you with the right specialist.</p>
+    app.innerHTML = `<h1>Book your free call and get the details.</h1><div class="card offer" style="margin-bottom:0"><div class="eyebrow">Down payment assistance</div><div class="big" style="margin-top:6px">Get up to <span style="color:var(--red)">$35,000</span> in Florida</div><div class="big">Get up to <span style="color:var(--red)">$12,500</span> in Georgia</div><p class="muted" style="margin:8px 0 0">Toward your down payment and closing costs.</p></div><p class="muted" style="margin-top:16px">One quick question so we match you with the right specialist.</p>
       <div class="card"><h2>What is your credit score?</h2><p class="muted" style="margin:0">Your best estimate is fine.</p>
       <div class="choice"><button class="btn" data-t="homebuyer">640 or higher<small>Talk with a real estate agent and a loan officer</small></button>
       <button class="btn" data-t="credit">Under 640, or not sure<small>Learn how down payment assistance can help you get there</small></button></div></div>`;
@@ -64,10 +64,10 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
     S.queue = S.track === 'credit' ? ['credit repair'] : ['real estate', 'mortgage'];
     const credit = S.track === 'credit';
     app.innerHTML = credit
-      ? `<h1>Let's talk. You're closer than you think.</h1><p class="muted">Book a free call and a specialist will walk you through how down payment assistance can help you buy your first home.</p>
-        <div class="card"><h2>Book your free call</h2><p class="muted" style="margin:0">A 30-minute phone call. Pick any time that works for you.</p>${form()}</div>`
-      : `<h1>You're ready for the next step.</h1><p class="muted">Book two short calls: one with a real estate agent and one with a loan officer. They'll walk you through down payment assistance and buying your first home.</p>
-        <div class="card"><ul class="ticks" style="margin:0"><li><b>Call 1:</b>&nbsp;Real estate agent · 30 minutes</li><li><b>Call 2:</b>&nbsp;Loan officer · 30 minutes</li></ul></div>
+      ? `<h1>Let's talk. You're closer than you think.</h1><div class="card offer"><div class="eyebrow">Down payment assistance</div><div class="big" style="margin-top:6px">Get up to <span style="color:var(--red)">$35,000</span> in Florida</div><div class="big">Get up to <span style="color:var(--red)">$12,500</span> in Georgia</div><p class="muted" style="margin:8px 0 0">Toward your down payment and closing costs.</p></div>
+        <div class="card"><h2>Book your free call and get the details</h2><p class="muted" style="margin:0">A 15-minute phone call. Pick any time that works for you.</p>${form()}</div>`
+      : `<h1>You're ready for the next step.</h1><div class="card offer"><div class="eyebrow">Down payment assistance</div><div class="big" style="margin-top:6px">Get up to <span style="color:var(--red)">$35,000</span> in Florida</div><div class="big">Get up to <span style="color:var(--red)">$12,500</span> in Georgia</div><p class="muted" style="margin:8px 0 0">Toward your down payment and closing costs.</p></div><p class="muted" style="margin-top:16px">Book two short calls to get the details: one with a real estate agent and one with a loan officer.</p>
+        <div class="card"><ul class="ticks" style="margin:0"><li><b>Call 1:</b>&nbsp;Real estate agent · 15 minutes</li><li><b>Call 2:</b>&nbsp;Loan officer · 15 minutes</li></ul></div>
         <div class="card"><h2>Your details</h2>${form()}</div>`;
     bindForm();
   }
@@ -79,7 +79,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
       <input class="field" name="zip" placeholder="ZIP code" required inputmode="numeric" maxlength="5" autocomplete="postal-code" value="${esc(w.zip)}">
       <label class="chk"><input type="checkbox" name="consent" required><span>I agree to be called at this number by the DPA Help Center affiliate professional assigned to my call, about my call and buying a home. I have read the <a href="/privacy/" target="_blank" style="color:inherit">Privacy Policy</a>.</span></label>
       <label class="chk"><input type="checkbox" name="sms"><span>Optional: text me reminders about my call. Message and data rates may apply. Reply STOP to opt out.</span></label>
-      <button class="btn" type="submit">See open times</button><div class="msg" id="fm"></div></form>`;
+      <button class="btn" type="submit">Get the details: pick my time</button><div class="msg" id="fm"></div></form>`;
   }
   function bindForm() {
     const f = document.getElementById('f');
