@@ -54,7 +54,7 @@ function sample() {
 }
 
 export function mountCallTracker(root, { client, preview = false }) {
-  const st = { range: 'today', day: '', hub: 'all', rows: [], sample: false, loading: true, error: '', open: new Set() };
+  const st = { range: 'today', day: '', hub: 'all', rows: [], sample: false, loading: true, error: '', open: new Set(), live: [], liveSample: false, busy: '' };
 
   async function load() {
     st.loading = true; paint();
@@ -68,6 +68,33 @@ export function mountCallTracker(root, { client, preview = false }) {
     st.sample = preview && !st.rows.length;
     if (st.sample) st.rows = sample();
     st.loading = false; paint();
+  }
+
+  async function loadLive() {
+    try { const { data, error } = await client.rpc('manager_live_calls'); if (error) throw error; st.live = Array.isArray(data) ? data : []; } catch (e) { st.live = []; }
+    st.liveSample = preview && !st.live.length;
+    if (st.liveSample) st.live = [{ id: 'demo', status: 'connected', connected_at: new Date(Date.now() - 194000).toISOString(), industry: 'credit repair', agent: 'Pilot test (Doug)', client: 'Tasha Green', city: 'Miami' }];
+    const box = root.querySelector('[data-ct-live]'); if (box) box.outerHTML = liveStrip();
+  }
+  async function join(callId, mode) {
+    if (st.liveSample) { flash('Preview: on a real call, Twilio now rings your cell ' + (mode === 'whisper' ? 'so you can talk to the agent only.' : 'so you can listen muted.')); return; }
+    st.busy = callId + mode;
+    try { const { data, error } = await client.functions.invoke('leadleve-voice', { body: { action: 'listen', callId, mode } });
+      if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch (_) {} throw new Error(m); }
+      flash(mode === 'whisper' ? 'Calling your cell. Answer to whisper to the agent. The client can\'t hear you.' : 'Calling your cell. Answer to listen in. You\'re muted.');
+    } catch (e) { flash(e.message || 'Could not join the call.'); }
+    st.busy = '';
+  }
+  function flash(msg) { const n = root.querySelector('[data-ct-flash]'); if (n) { n.textContent = msg; n.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(() => { n.hidden = true; }, 6000); } }
+  const since = v => { const s = Math.max(0, Math.round((Date.now() - Date.parse(v)) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function liveStrip() {
+    if (!st.live.length) return '<div data-ct-live></div>';
+    return `<div class="ct-live" data-ct-live>${st.live.map(c => `<div class="ct-lv">
+      <span class="ct-dot"></span><b>LIVE</b>
+      <span class="ct-lv-who"><strong>${esc(c.client || 'Client')}</strong><small>${esc(hubLabel(c.industry))} · ${esc(c.agent || '')}</small></span>
+      <span class="ct-lv-t">${c.connected_at ? esc(since(c.connected_at)) : 'Ringing'}</span>
+      <button type="button" data-ct-join="${esc(c.id)}" data-mode="listen">Listen</button>
+      <button type="button" class="alt" data-ct-join="${esc(c.id)}" data-mode="whisper">Whisper</button></div>`).join('')}</div>`;
   }
 
   function stepCell(label, at, from, done) {
@@ -123,6 +150,7 @@ export function mountCallTracker(root, { client, preview = false }) {
           ${st.range === 'day' ? `<input type="date" data-ct-day value="${esc(st.day)}" aria-label="Pick a day">` : ''}
         </div>
       </header>
+      ${liveStrip()}<p class="ct-flash" data-ct-flash hidden></p>
       <nav class="ct-hubs">${[{ key: 'all', label: 'All hubs' }, ...HUBS].map(h => `<button type="button" data-ct-hub="${esc(h.key)}" class="${st.hub === h.key ? 'on' : ''}">${esc(h.label)}<b>${count(h.key)}</b></button>`).join('')}</nav>
       ${st.sample ? '<p class="ct-note">Preview: no real bookings in this range yet, so sample rows are shown.</p>' : ''}
       <div class="ct-tiles">${tiles.map(([l, v, c]) => `<div class="ct-tile ${c}"><strong>${esc(v)}</strong><span>${l}</span></div>`).join('')}</div>
@@ -136,8 +164,10 @@ export function mountCallTracker(root, { client, preview = false }) {
   });
   root.addEventListener('click', e => {
     const h = e.target.closest('[data-ct-hub]'); if (h) { st.hub = h.dataset.ctHub; paint(); return; }
+    const j = e.target.closest('[data-ct-join]'); if (j) { join(j.dataset.ctJoin, j.dataset.mode); return; }
     const o = e.target.closest('[data-ct-open]'); if (o) { const id = o.dataset.ctOpen; st.open.has(id) ? st.open.delete(id) : st.open.add(id); paint(); }
   });
   paint();
-  return { refresh: load };
+  loadLive(); setInterval(() => { if (!document.hidden) loadLive(); }, 8000);
+  return { refresh: () => { load(); loadLive(); } };
 }
