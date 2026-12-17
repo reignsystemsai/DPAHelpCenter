@@ -283,7 +283,8 @@ function clientDash(l) {
       <span style="flex:1"></span>
       ${cr && !l.completed_at && sc >= 640 ? `<button class="cd-btn green" data-prep="${l.id}">640+ Prepared</button>` : ''}
       ${l.section === 'client' ? `<span class="cd-sub">Customer since ${l.closed_at ? new Date(l.closed_at).toLocaleDateString() : '—'}</span>` : `<button class="cd-btn red" data-close="${l.id}">Mark closed</button>`}
-    </div></div></div>`;
+    </div>
+    <div class="cd-calls" data-calls="${l.id}"><div class="cd-l">Call summaries</div><div class="cd-sub">Loading…</div></div></div></div>`;
 }
 const cityCount = () => new Set(S.leads.map((l) => l.city || 'Other')).size;
 function cityMenu() {
@@ -966,5 +967,30 @@ function bookingTouch(leadId, kind) {
   if (!leadId || S.sample || _touched.has(kind + leadId)) return; _touched.add(kind + leadId);
   api('booking_touch', { leadId, kind }).catch(() => _touched.delete(kind + leadId));
 }
-document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="tel:"][data-lead]'); if (a) bookingTouch(a.dataset.lead, 'call'); }, true);
-setInterval(() => { if (S.open) bookingTouch(S.open, 'pickup'); }, 1500);
+/* Click-to-call: Twilio rings the member's phone, then connects the client. Recorded and summarized by AI. */
+const VOICE = () => PH_CONFIG.api.replace('workspace-api', 'leadleve-voice');
+async function vapi(action, body) {
+  const res = await fetch(VOICE(), { method: 'POST', headers: { 'Content-Type': 'application/json', ...(TOKEN ? { 'x-ws-session': TOKEN } : {}) }, body: JSON.stringify({ action, ...body }) });
+  const data = await res.json().catch(() => ({})); if (!res.ok) { const e = new Error(data.error || 'Something went wrong.'); e.status = res.status; throw e; } return data;
+}
+document.addEventListener('click', async (e) => {
+  const a = e.target.closest('a[href^="tel:"][data-lead]'); if (!a || !a.dataset.lead) return;
+  e.preventDefault(); e.stopPropagation(); if (a.dataset.busy) return; a.dataset.busy = '1';
+  try { const r = await vapi('dial', { leadId: a.dataset.lead }); toast(`Calling your phone now. Answer to connect to ${r.name}.`); _calls.delete(a.dataset.lead); }
+  catch (err) { if (err.status === 503) { bookingTouch(a.dataset.lead, 'call'); location.href = a.getAttribute('href'); } else toast(err.message); }
+  finally { setTimeout(() => delete a.dataset.busy, 4000); }
+}, true);
+const _calls = new Map();
+const dur = (s) => s ? (s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`) : '';
+const CALL_ST = { completed: 'Connected', connected: 'Connected', no_answer: 'No answer', busy: 'Busy', agent_missed: 'You missed it', dialing: 'Calling', agent_answered: 'Calling' };
+async function paintCalls(id) {
+  const box = document.querySelector(`[data-calls="${id}"]`); if (!box) return;
+  if (!_calls.has(id)) { _calls.set(id, null); try { _calls.set(id, (await vapi('call_log', { leadId: id })).calls || []); } catch (e) { _calls.set(id, []); } }
+  const list = _calls.get(id); if (!list) return;
+  box.innerHTML = `<div class="cd-l">Call summaries</div>` + (list.length ? list.map((c) => { const j = c.summary_json || {};
+    return `<div class="cd-call"><div class="cd-call-h"><b>${new Date(c.started_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</b><span>${esc(CALL_ST[c.status] || c.status)}${c.duration_sec ? ' · ' + dur(c.duration_sec) : ''}</span>${j.interest ? `<i class="cd-int ${esc(j.interest)}">${esc(j.interest)}</i>` : ''}</div>
+      ${c.summary ? `<p>${esc(c.summary)}</p>` : c.status === 'completed' ? '<p class="cd-sub">Summary is being written…</p>' : ''}
+      ${j.next_step ? `<p class="cd-next"><b>Next step:</b> ${esc(j.next_step)}</p>` : ''}</div>`; }).join('') : '<div class="cd-sub">No calls yet. Tap the phone number to call through LeadLeve. The AI writes the summary for you.</div>');
+}
+setInterval(() => { if (S.open) { bookingTouch(S.open, 'pickup'); paintCalls(S.open); } }, 1500);
+setInterval(() => { if (S.open) _calls.delete(S.open); }, 20000);
