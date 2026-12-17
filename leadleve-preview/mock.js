@@ -12,10 +12,14 @@ function feedFor(ind,myCity){var list=ROWS.map(function(r){var track=r[3]>=100?'
   var pipe={email:'member@example.com',workspace:{id:'w',name:'Sample Member',company:'Sample Company',industry:H[0],city:'Atlanta',state:'GA',department:H[1],billing_status:'trialing',ready_label:'Ready',lead_package:0},
     calendar:{notify_email:'member@example.com',notify_phone:'4045550199',setup_done_at:'x',rules:[{weekday:1,start_time:'09:00:00',end_time:'17:00:00'},{weekday:3,start_time:'09:00:00',end_time:'17:00:00'},{weekday:5,start_time:'12:00:00',end_time:'18:00:00'}]},
     leads:[],steps:[],progress:[],leadsThisMonth:0,shop:{available:4,unit_cents:H[2],credit_cents:0,purchases:[]},agreement:hub==='realestate'?null:undefined};
-  var prefs={enabled:true,cap:5,used:2,unit_cents:H[2]*2,hub:H[1],bookings:(function(){var t=function(d,h,m){var x=new Date();x.setDate(x.getDate()+d);x.setHours(h,m,0,0);return x.toISOString();};return[{starts_at:t(0,16,30),status:'booked',charged_cents:H[2]*2,name:'Maria L.',phone:'4045550101'},{starts_at:t(1,10,30),status:'booked',charged_cents:H[2]*2,name:'Darnell W.',phone:'4045550144'},{starts_at:t(3,14,15),status:'booked',charged_cents:H[2]*2,name:'Vanessa R.',phone:'6785550120'}];})()};
+  var prefs={enabled:true,cap:5,used:2,unit_cents:H[2]*2,hub:H[1],bookings:(function(){if((new URLSearchParams(location.search).get('seat')||'ok')!=='ok')return[];
+    // Samples follow the member's hours (Mon/Wed 9-5, Fri 12-6), the same rule the live system uses.
+    var want=[[1,10,30,'Maria L.','4045550101'],[3,14,0,'Darnell W.','4045550144'],[5,16,15,'Vanessa R.','6785550120'],[1,11,45,'Kevin P.','4705550133']],out=[],used={};
+    for(var d=1;d<=21&&out.length<want.length;d++){var x=new Date();x.setDate(x.getDate()+d);var w=want.filter(function(v,i){return v[0]===x.getDay()&&!used[i]})[0];if(!w)continue;used[want.indexOf(w)]=1;x.setHours(w[1],w[2],0,0);out.push({starts_at:x.toISOString(),status:'booked',charged_cents:H[2]*2,name:w[3],phone:w[4]});}
+    return out;})()};
   var real=window.fetch;
   window.fetch=function(u,o){u=String(u);if(u.indexOf('/functions/v1/')<0)return real(u,o);var b={};try{b=JSON.parse(o&&o.body||'{}')}catch(e){}
-    var sq=new URLSearchParams(location.search).get('seat')||'ok';var seat={status:sq==='suspended'?'suspended':'active',city:'Atlanta',upcoming:sq==='ok'?0:0,deadline:new Date(Date.now()+(sq==='warn'?2:5)*864e5).toISOString(),days_left:sq==='warn'?2:5};
+    var sq=new URLSearchParams(location.search).get('seat')||'ok';var seat={status:sq==='suspended'?'suspended':'active',city:'Atlanta',upcoming:sq==='ok'?4:0,deadline:new Date(Date.now()+(sq==='warn'?2:5)*864e5).toISOString(),days_left:sq==='warn'?2:5};
     var a=b.action,r=a==='seat'?seat:a==='reactivate'?Object.assign({},seat,{status:'active',reactivated:true,days_left:1}):a==='live_feed'?feedFor(H[0],'Atlanta'):a==='prefs_get'||a==='prefs_save'?prefs:a==='pipeline'?pipe:{ok:true,required:false};
     if(a==='buy_leads'||a==='request_leads'||a==='prefs_save'||a==='hours_save')r=Object.assign({},r,{preview:'Preview only: nothing was charged or saved.'});
     return Promise.resolve(new Response(JSON.stringify(r),{status:200,headers:{'Content-Type':'application/json'}}));};
