@@ -40,15 +40,34 @@ function renderLogin(note = '', email = '') {
       <label class="fl"><span>Email</span><input class="input" type="email" name="email" required placeholder="you@yourcompany.com" autocomplete="email"></label>
       <button class="btn navy-btn" type="submit">Send my login code</button>
       <div class="msg" style="text-align:center;color:${note ? 'var(--red)' : 'var(--muted)'}">${esc(note) || 'We email you a 6-digit code. No password to remember.'}</div>
-      <button type="button" class="linkbtn" id="toSignup">New here? Get started</button>
+      <div style="display:flex;justify-content:center;gap:22px;flex-wrap:wrap"><button type="button" class="linkbtn" id="toAccess">Have an access code?</button><button type="button" class="linkbtn" id="toSignup">New here? Get started</button></div>
     </form>`);
   document.getElementById('toSignup').onclick = () => renderSignup();
+  document.getElementById('toAccess').onclick = () => renderAccess();
   document.getElementById('loginForm').onsubmit = async (e) => {
     e.preventDefault();
     const em = e.target.email.value.trim();
     const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Sending…';
     try { await api('send_code', { email: em }); renderCode(em); } catch (err) { renderLogin(err.message); }
   };
+}
+
+function renderAccess(note = '') {
+  authFrame(`
+    <div class="label">Members</div><h1>Enter your access code</h1>
+    <div class="msg" style="margin-top:8px">Type the 6-digit access code for your account.</div>
+    <form id="accessForm">
+      <input class="input" name="code" inputmode="numeric" autocomplete="off" maxlength="6" required placeholder="••••••"
+        style="font-size:32px;letter-spacing:.5em;text-align:center;height:68px" aria-label="6-digit access code">
+      <button class="btn navy-btn" type="submit">Log in</button>
+      <div class="msg" style="text-align:center;color:${note ? 'var(--red)' : 'var(--muted)'}">${esc(note) || 'No email needed.'}</div>
+      <div style="display:flex;justify-content:center"><button type="button" class="linkbtn" id="toEmail">Log in with email instead</button></div>
+    </form>`);
+  const f = document.getElementById('accessForm'); f.code.focus();
+  f.onsubmit = async (e) => { e.preventDefault(); const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Checking…';
+    try { const { token } = await api('code_login', { code: f.code.value.trim() }); setToken(token); location.href = '/app/'; }
+    catch (err) { renderAccess(err.message); } };
+  document.getElementById('toEmail').onclick = () => renderLogin();
 }
 
 function renderSignup(note = '') {
@@ -109,6 +128,7 @@ function renderCode(email, note = '') {
 async function loadPipeline() {
   const d = await api('pipeline');
   S.agreement = d.workspace?.industry === 'real estate' ? await api('agreement') : null;
+  try { S.card = (await api('card_info')).card || null; } catch (e) { S.card = S.card || null; }
   S.user = { email: d.email }; S.ws = d.workspace; S.cal = d.calendar || {}; S.leadsThisMonth = d.leadsThisMonth || 0; S.shop = d.shop || { available: 0, unit_cents: 0, credit_cents: 0, purchases: [] }; try { S.book = await bapi('prefs_get'); } catch (e) { S.book = null; } try { S.seat = await bapi('seat'); } catch (e) { S.seat = null; } S.leads = d.leads; S.steps = d.steps; S.progress = d.progress; S.pilot = /^all cities$/i.test(S.ws.city || ''); applySample();
 }
 /* ---------- sample mode: new members see a labeled sample CRM + a guided tour until their first clients arrive ---------- */
@@ -170,11 +190,12 @@ function shell(inner) {
       <div class="label" style="padding:0 10px 18px">${esc(S.ws.department)}</div>
       ${tabs.map(([k, v]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${v}</button>`).join('')}
       <button id="navTour" class="navtour">↺ Replay tour</button>
-      <div class="who"><strong style="color:var(--navy);font-size:13px">${esc(S.ws.name)}</strong><br>LeadLeve member<br>${esc(S.user.email)}<br><button id="cancelMem" class="linkbtn" style="padding:4px 0;border:none;background:none;color:var(--muted);font-size:12px;cursor:pointer;text-decoration:underline">Cancel membership</button><br><button id="out" style="padding:6px 0;border:none;background:none;color:var(--red);font-weight:600">Log out</button></div>
+      <div class="who"><strong style="color:var(--navy);font-size:13px">${esc(S.ws.name)}</strong><br>LeadLeve member<br>${esc(S.user.email)}<br><button id="cardBtn" class="linkbtn" style="padding:4px 0;border:none;background:none;color:var(--navy);font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline">${S.card ? 'Card: ' + esc(cardTxt(S.card)) + ' · Update' : 'Add a card on file'}</button><br><button id="cancelMem" class="linkbtn" style="padding:4px 0;border:none;background:none;color:var(--muted);font-size:12px;cursor:pointer;text-decoration:underline">Cancel membership</button><br><button id="out" style="padding:6px 0;border:none;background:none;color:var(--red);font-weight:600">Log out</button></div>
     </nav>
     <main>${inner}</main>
   </div>`;
   app.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+  const cb = document.getElementById('cardBtn'); if (cb) cb.onclick = () => renderCard();
   const nt = document.getElementById('navTour'); if (nt) nt.onclick = () => tour(0);
   const cm = document.getElementById('cancelMem'); if (cm) cm.onclick = async () => {
     const trial = S.ws.billing_status === 'trialing', ends = S.ws.trial_ends_at ? new Date(S.ws.trial_ends_at).toLocaleDateString() : null;
@@ -213,7 +234,7 @@ function stageMeter(list) {
   return `<div class="phs-meter"><div><div class="phs-ml">Engagement meter</div><div class="msg">Engagement points done in this stage</div></div>
     <div class="phs-mbar"><i style="width:${pct}%"></i></div><div class="phs-mv"><b>${pct}%</b><span>${done} of ${tot} points</span></div></div>`;
 }
-function stageTiles(list) {
+function stageTiles(list, stage) {
   const steps = engagedSteps(); if (!steps.length) return '';
   return `<div class="phs-tiles" style="grid-template-columns:repeat(${Math.min(4, steps.length)},minmax(0,1fr))">${steps.map((st) => {
     const done = list.filter((l) => isDone(l.id, st.id)), not = list.filter((l) => !isDone(l.id, st.id));
@@ -221,7 +242,7 @@ function stageTiles(list) {
     const C = 2 * Math.PI * 23;
     return `<div class="phs-tile"><div class="phs-th"><div class="ring"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="23"/><circle cx="27" cy="27" r="23" class="on" style="stroke-dasharray:${C * f} ${C}"/></svg><b>${done.length}</b></div>
       <div><div class="phs-tn">${esc(st.label)}</div><div class="msg">${mv} moving · ${sl} stalled</div></div></div>
-      <div class="phs-rows"><div><span>Done</span><b>${done.length}</b></div><div><span>Not yet</span><b>${not.length}</b></div><div><span>Stalled 2+ days</span><b>${not.filter(isStalled).length}</b></div></div></div>`; }).join('')}</div>`;
+      ${stage !== 'engaged' ? '' : `<div class="phs-rows"><div><span>Done</span><b>${done.length}</b></div><div><span>Not yet</span><b>${not.length}</b></div><div><span>Stalled 2+ days</span><b>${not.filter(isStalled).length}</b></div></div>`}</div>`; }).join('')}</div>`;
 }
 function moveMenu(l) {
   return `<details class="mv" data-mv="${l.id}"><summary>↓ Move</summary><div class="dd-m mv-m">${STAGES.filter(([k]) => k !== l.section).map(([k, t, c]) => `<button data-move="${l.id}" data-to="${k}"><span class="dot" style="background:${c}"></span>${t}</button>`).join('')}</div></details>`;
@@ -290,7 +311,7 @@ function crmView() {
   </section>
   ${STAGES.map(([k, t, c, hint]) => { const list = by(k); return `<section class="phs">
     <div class="phs-h"><h2><span class="dot" style="background:${c}"></span>${t} <span class="phs-n">${list.length}</span></h2><span class="msg">${hint}</span></div>
-    ${stageMeter(list)}${stageTiles(list)}
+    ${stageMeter(list)}${stageTiles(list, k)}
     <details class="phs-all" data-stage="${k}"${S.stOpen[k] ? ' open' : ''}><summary><span class="phs-car">▸</span>All clients <span class="phs-n2">${list.length}</span></summary>${clientTable(list, k)}</details></section>`; }).join('')}
   ${open ? clientDash(open) : ''}`;
 }
@@ -469,7 +490,7 @@ function feedCard() {
   return `<div id="feed" style="display:grid;gap:18px">
     <section class="float" style="padding:28px">
       <div style="display:flex;align-items:center;gap:10px"><span class="live"></span><h2 class="bigt" style="margin:0">Live client activity</h2></div>
-      ${!f ? `<div class="msg" style="margin-top:12px">Loading live activity…</div>` : `<div class="ftiles">${tile(f.mine.active, 'Preparing in ' + esc(f.city || 'your city'))}${tile(f.mine.today, 'New today in ' + esc(f.city || 'your city'))}${tile(S.shop ? S.shop.available : 0, 'Available to buy now')}</div>`}
+      ${!f ? `<div class="msg" style="margin-top:12px">Loading live activity…</div>` : `<div class="ftiles">${tile(f.mine.active, 'Preparing in ' + esc(f.city || 'your city') + ' · last 30 days')}${tile(f.mine.today, 'New today in ' + esc(f.city || 'your city'))}${tile(S.shop ? S.shop.available : 0, 'Available to buy now')}</div>`}
     </section>
     ${f ? `<div class="feed${loop ? ' loop' : ''}"><div class="feedTrack">${ev.length ? ev.map(row).join('') + (loop ? ev.map(row).join('') : '') : `<div class="msg">No activity yet. New clients show here the moment they start preparing.</div>`}</div></div>
     <div class="msg" style="font-size:12px;margin-top:-8px">Real clients moving through preparation right now. Full details unlock when a client is delivered to you.</div>` : ''}
@@ -531,8 +552,10 @@ function bindClients() {
   if (q) { q.onchange = () => set(parseInt(q.value, 10));
     document.getElementById('qMinus').onclick = () => set(S.qty - 1); document.getElementById('qPlus').onclick = () => set(S.qty + 1);
     document.getElementById('maxBtn').onclick = () => set(max); }
+  app.querySelectorAll('[data-addcard]').forEach((b) => (b.onclick = () => renderCard()));
   const buy = document.getElementById('buyBtn');
-  if (buy) buy.onclick = async () => {
+  if (buy && !S.card) { buy.textContent = 'Add a card on file to buy'; buy.onclick = () => renderCard(); }
+  else if (buy) buy.onclick = async () => {
     buy.disabled = true; buy.textContent = 'Processing…';
     try { const r = await api('buy_leads', { qty: S.qty }); await loadPipeline(); S.qty = 1;
       shell(clientsView(`✓ ${r.delivered} client${r.delivered === 1 ? '' : 's'} added to your CRM.${r.credit_added_cents ? ' ' + usd(r.credit_added_cents) + ' credited.' : ''}`)); bindClients(); }
@@ -591,6 +614,37 @@ async function renderPayment(note = '') {
     try { await api('billing_activate', { setupIntentId: setupIntent.id, terms: true }); await loadPipeline(); render(); }
     catch (err) { btn.disabled = false; btn.textContent = 'Start my 3 days free'; msg.textContent = err.message; msg.style.color = 'var(--red)'; }
   };
+}
+
+/* ---------- card on file (add or replace) ---------- */
+const cardTxt = (c) => c ? c.brand + (c.last4 ? ' •••• ' + c.last4 : '') : '';
+async function renderCard(note = '') {
+  const trial = S.ws.billing_status === 'trialing' && S.ws.trial_ends_at, ends = trial ? new Date(S.ws.trial_ends_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+  app.innerHTML = `<div class="auth"><div class="auth-top"><a class="mark" href="/" style="text-decoration:none;color:inherit"><span>LEAD</span>LEVE</a><button class="linkbtn" id="cardBack">← Back</button></div>
+    <div class="auth-panel" style="max-width:560px">
+      <div class="label">Membership</div><h1>${S.card ? 'Update your card' : 'Add a card on file'}</h1>
+      ${S.card ? `<div class="msg" style="margin-top:8px">Card on file now: <b style="color:var(--navy)">${esc(cardTxt(S.card))}</b>. The new card replaces it.</div>` : ''}
+      <div class="msg" style="margin-top:8px">${trial ? `Your free trial runs until <b style="color:var(--navy)">${esc(ends)}</b>. Nothing is charged today.` : 'Nothing is charged today.'} Your card is used for your $39/month membership${trial ? ' after your free trial' : ''} and for clients you buy.</div>
+      <form id="cardForm" style="margin-top:22px">
+        <div id="cardEl" style="min-height:120px"><div class="msg">Loading secure card form…</div></div>
+        <label class="msg" style="display:flex;gap:10px;align-items:flex-start;line-height:1.5;margin-top:6px"><input type="checkbox" name="terms" required style="margin-top:3px;flex:none"><span>I agree to the <a href="/terms/" target="_blank" style="color:var(--red);font-weight:700">Terms of Service</a>. LeadLeve charges this card $39 a month${trial ? ' starting ' + esc(ends) : ''}, plus any clients I buy. I can cancel any time${trial ? ' before ' + esc(ends) + ' and pay nothing' : ''}. Payments are non-refundable. Prices are subject to change.</span></label>
+        <button class="btn" type="submit" disabled>Save my card</button>
+        <div class="msg" id="cardMsg" style="text-align:center;color:${note ? 'var(--red)' : 'var(--muted)'}">${esc(note) || 'Secured by Stripe. Your card details never touch our servers.'}</div>
+      </form></div></div>`;
+  document.getElementById('cardBack').onclick = () => render();
+  const f = document.getElementById('cardForm'), btn = f.querySelector('button'), msg = document.getElementById('cardMsg');
+  if (!window.Stripe || !PH_CONFIG.stripePk) { msg.textContent = 'Payments are being connected. Please check back shortly.'; return; }
+  let clientSecret; try { ({ clientSecret } = await api('billing_setup')); } catch (err) { msg.textContent = err.message; msg.style.color = 'var(--red)'; return; }
+  const stripe = Stripe(PH_CONFIG.stripePk);
+  const elements = stripe.elements({ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#D22630', colorText: '#021124', fontFamily: 'Inter, system-ui, sans-serif', borderRadius: '14px' } } });
+  const el = elements.create('payment', { layout: 'tabs' }); document.getElementById('cardEl').innerHTML = ''; el.mount('#cardEl'); btn.disabled = false;
+  f.onsubmit = async (e) => { e.preventDefault();
+    if (!f.terms.checked) { msg.textContent = 'Please check the box to agree.'; msg.style.color = 'var(--red)'; return; }
+    btn.disabled = true; btn.textContent = 'Saving your card…';
+    const { error, setupIntent } = await stripe.confirmSetup({ elements, redirect: 'if_required', confirmParams: { return_url: location.origin + '/app/' } });
+    if (error) { btn.disabled = false; btn.textContent = 'Save my card'; msg.textContent = error.message; msg.style.color = 'var(--red)'; return; }
+    try { const r = await api('card_save', { setupIntentId: setupIntent.id }); S.card = r.card; await loadPipeline(); render(); toast('Card saved: ' + cardTxt(r.card)); }
+    catch (err) { btn.disabled = false; btn.textContent = 'Save my card'; msg.textContent = err.message; msg.style.color = 'var(--red)'; } };
 }
 
 /* ---------- one-tap calendar setup ---------- */
