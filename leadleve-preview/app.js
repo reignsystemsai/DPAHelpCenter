@@ -129,7 +129,7 @@ async function loadPipeline() {
   const d = await api('pipeline');
   S.agreement = d.workspace?.industry === 'real estate' ? await api('agreement') : null;
   try { S.card = (await api('card_info')).card || null; } catch (e) { S.card = S.card || null; }
-  S.user = { email: d.email }; S.ws = d.workspace; S.cal = d.calendar || {}; S.leadsThisMonth = d.leadsThisMonth || 0; S.shop = d.shop || { available: 0, unit_cents: 0, credit_cents: 0, purchases: [] }; try { S.book = await bapi('prefs_get'); } catch (e) { S.book = null; } try { S.seat = await bapi('seat'); } catch (e) { S.seat = null; } S.leads = d.leads; S.steps = d.steps; S.progress = d.progress; S.pilot = /^all cities$/i.test(S.ws.city || ''); applySample();
+  S.user = { email: d.email }; S.ws = d.workspace; try { S.range = S.range || localStorage.getItem('ll_range_' + d.workspace.id) || 'all'; } catch (e) {} S.cal = d.calendar || {}; S.leadsThisMonth = d.leadsThisMonth || 0; S.shop = d.shop || { available: 0, unit_cents: 0, credit_cents: 0, purchases: [] }; try { S.book = await bapi('prefs_get'); } catch (e) { S.book = null; } try { S.seat = await bapi('seat'); } catch (e) { S.seat = null; } S.leads = d.leads; S.steps = d.steps; S.progress = d.progress; S.pilot = /^all cities$/i.test(S.ws.city || ''); applySample();
 }
 /* ---------- sample mode: new members see a labeled sample CRM + a guided tour until their first clients arrive ---------- */
 function sampleCalls() {
@@ -294,25 +294,57 @@ function cityMenu() {
   return `<details class="dd" data-tour="cities"><summary><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>${esc(S.cityF || 'All cities')}<span class="dd-c">▾</span></summary>
     <div class="dd-m"><button data-city=""${!S.cityF ? ' class="on"' : ''}>All cities<b>${S.leads.length}</b></button>${keys.map((k) => `<button data-city="${esc(k)}"${S.cityF === k ? ' class="on"' : ''}>${esc(k)}<b>${cs[k]}</b></button>`).join('')}</div></details>`;
 }
+const RANGES = [['today', 'Today'], ['week', 'This week'], ['30', 'Last 30 days'], ['365', 'Last 12 months'], ['all', 'All time']];
+function inRange(l) {
+  const r = S.range || 'all'; if (r === 'all') return true;
+  const t = Date.parse(l.created_at), d = new Date(); d.setHours(0, 0, 0, 0);
+  if (r === 'today') return t >= d.getTime();
+  if (r === 'week') { const w = new Date(d); w.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return t >= w.getTime(); }
+  return t >= Date.now() - Number(r) * 864e5;
+}
+function rangeMenu() {
+  const cur = RANGES.find((x) => x[0] === (S.range || 'all'));
+  return `<details class="dd"><summary><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>${cur[1]}<span class="dd-c">▾</span></summary>
+    <div class="dd-m">${RANGES.map(([k, t]) => `<button data-range="${k}"${(S.range || 'all') === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div></details>`;
+}
+function priorities(list) {
+  let done = {}; try { done = JSON.parse(localStorage.getItem('ll_prio_' + S.ws.id) || '{}'); } catch (e) {}
+  const today = new Date().toDateString();
+  const q = list.filter((l) => l.section !== 'client' && done[l.id] !== today)
+    .map((l) => ({ l, idle: sinceDays(l.last_activity_at || l.created_at) })).sort((a, b) => b.idle - a.idle).slice(0, 20);
+  return `<section class="prio" data-tour="prio"><div class="prio-h"><div><div class="prio-eye"><span class="live"></span>Live queue · Worst first</div>
+    <h2>Top Priorities <span class="phs-n">${q.length}</span></h2></div></div>
+    ${q.length ? `<div class="prio-list">${q.map(({ l, idle }, i) => `<div class="prio-row" data-open="${l.id}">
+      <span class="prio-i">${String(i + 1).padStart(2, '0')}</span>
+      <div class="prio-who"><b>${name(l)}</b><span>${esc(telFmt(l.phone)) || 'Phone unavailable'}</span><small><i style="background:${(STAGES.find((x) => x[0] === l.section) || [])[2] || '#021124'}"></i>${stageName(l.section)}</small></div>
+      <div class="prio-st"><b>${idle}d</b><span>${idle >= 2 ? 'Stalled' : 'In system'}</span></div>
+      <div class="prio-nx"><span>Next</span><b>${esc(nextStep(l))}</b></div>
+      <div class="prio-acts">${l.phone ? `<a class="pa" href="tel:${esc(String(l.phone).replace(/[^0-9+]/g, ''))}" title="Call" data-stop>☎</a>` : ''}<button class="pa" title="Open" data-open-btn="${l.id}">↗</button><button class="pa ok" title="Done for today" data-prio-done="${l.id}">✓</button></div></div>`).join('')}</div>`
+      : '<div class="msg" style="padding:18px 4px">No clients need attention.</div>'}</section>`;
+}
 function crmView() {
   S.stOpen = S.stOpen || {};
-  const inCity = (l) => !S.cityF || (l.city || 'Other') === S.cityF;
-  const by = (s) => S.leads.filter((l) => l.section === s && inCity(l));
-  const counter = (v, label, color) => `<div class="counter"><div class="n">${v}</div><div class="label">${label.replace(' / ', ' /<br>')}</div><div style="width:76px;height:3px;margin:8px auto 0;border-radius:3px;background:${color}"></div></div>`;
+  const inCity = (l) => (!S.cityF || (l.city || 'Other') === S.cityF) && inRange(l);
+  const pool = S.leads.filter(inCity), total = pool.length;
+  const by = (s) => pool.filter((l) => l.section === s);
+  const counter = (v, label, color) => `<div class="counter"><div class="n">${v}</div><div class="label">${label.replace(' / ', ' /<br>')}</div><div class="cbar"><i style="width:${total ? v / total * 100 : 0}%;background:${color}"></i></div></div>`;
   const nx = upcoming()[0], dep = String(S.ws.department || 'LeadLeve').split(' ');
   const word = dep.length > 1 ? `${esc(dep.slice(0, -1).join(' '))}<span>${esc(dep[dep.length - 1])}</span>` : esc(dep[0]);
-  const open = S.leads.find((l) => l.id === S.open);
+  const open = S.leads.find((l) => l.id === S.open), rl = RANGES.find((x) => x[0] === (S.range || 'all'))[1];
   return `${seatBanner()}${nx ? `<a href="#" class="call nextcall" id="nextCall" style="text-decoration:none;color:inherit;margin-bottom:18px"><span class="live"></span><div style="flex:1"><div class="label" style="color:var(--red)">Next booked call</div><b style="font-size:18px">${esc(nx.name || 'Client')} · ${fmtCallDay(new Date(nx.starts_at))} at ${fmtCallTime(new Date(nx.starts_at))}</b></div><span class="msg">${upcoming().length} upcoming ›</span></a>` : ''}
-  <div class="crm-top"><div class="crm-eyebrow">Client pipeline${S.sample ? ' · Sample' : ''}</div><button class="btn" id="addLead" style="height:42px;font-size:12px;letter-spacing:.08em">+ ADD CLIENT</button></div>
+  <div class="crm-top"><div class="crm-eyebrow">Client pipeline${S.sample ? ' · Sample' : ''}</div><button class="btn addbtn" id="addLead">+ ADD CLIENT</button></div>
   ${S.sample ? `<section class="samplebar"><div style="flex:1"><b>This is a sample of your ${esc(S.ws.department)} CRM.</b><div class="msg">These are made-up clients so you can see how everything works. Once you get clients, your real clients replace the sample right here.</div></div><button class="btn ghost" id="tourBtn">↺ Replay tour</button></section>` : ''}
   <section class="crm-hero">
-    <div class="crm-hrow"><h1 class="wm" data-tour="title">${word}</h1><span class="crm-show">${S.pilot ? 'Pilot · ' : ''}Showing · ${esc(S.cityF || (S.pilot || cityCount() > 1 ? 'All cities' : S.ws.city || ''))}</span><span style="flex:1"></span>${cityMenu()}</div>
-    <div class="counters" data-tour="counters">${STAGES.map(([k, t, c]) => counter(by(k).length, t, c)).join('')}${counter(S.leads.filter(inCity).length, 'All clients', '#021124')}</div>
+    <div class="crm-hrow"><h1 class="wm" data-tour="title">${word}</h1><span class="crm-show">Showing · ${esc(rl)}${S.cityF || S.pilot || cityCount() > 1 ? ' · ' + esc(S.cityF || 'All cities') : ''}</span><span style="flex:1"></span>${cityMenu()}${rangeMenu()}</div>
+    <div class="counters" data-tour="counters">${STAGES.map(([k, t, c]) => counter(by(k).length, t, c)).join('')}${counter(total, 'All clients', '#021124')}</div>
+    ${priorities(pool)}
   </section>
+  <section class="phs-outer"><div class="wm wm-sm">${word}</div>
   ${STAGES.map(([k, t, c, hint]) => { const list = by(k); return `<section class="phs">
     <div class="phs-h"><h2><span class="dot" style="background:${c}"></span>${t} <span class="phs-n">${list.length}</span></h2><span class="msg">${hint}</span></div>
     ${stageMeter(list)}${stageTiles(list, k)}
     <details class="phs-all" data-stage="${k}"${S.stOpen[k] ? ' open' : ''}><summary><span class="phs-car">▸</span>All clients <span class="phs-n2">${list.length}</span></summary>${clientTable(list, k)}</details></section>`; }).join('')}
+  </section>
   ${open ? clientDash(open) : ''}`;
 }
 
@@ -842,6 +874,11 @@ function tour(start = 0, first = false) {
 function bind() {
   const tb = document.getElementById('tourBtn'); if (tb) tb.onclick = () => tour(0);
   app.querySelectorAll('[data-city]').forEach((b) => (b.onclick = () => { S.cityF = b.dataset.city || null; render(); }));
+  app.querySelectorAll('[data-range]').forEach((b) => (b.onclick = () => { S.range = b.dataset.range; try { localStorage.setItem('ll_range_' + S.ws.id, S.range); } catch (e) {} render(); }));
+  app.querySelectorAll('[data-open-btn]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); S.open = b.dataset.openBtn; render(); }));
+  app.querySelectorAll('[data-stop]').forEach((a) => (a.onclick = (e) => e.stopPropagation()));
+  app.querySelectorAll('[data-prio-done]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); let d = {}; try { d = JSON.parse(localStorage.getItem('ll_prio_' + S.ws.id) || '{}'); } catch (x) {}
+    d[b.dataset.prioDone] = new Date().toDateString(); try { localStorage.setItem('ll_prio_' + S.ws.id, JSON.stringify(d)); } catch (x) {} render(); }));
   if (S.tab === 'crm' && !S.tourAuto) { S.tourAuto = true; let done = false; try { done = !!localStorage.getItem('ll_tour_done_' + S.ws.id); } catch (e) {} if (!done) setTimeout(() => tour(0, true), 500); }
   bindCalls(); document.querySelectorAll('[data-goclients]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); go('clients'); }));
   const nc = document.getElementById('nextCall'); if (nc) nc.onclick = (e) => { e.preventDefault(); go('calendar'); };

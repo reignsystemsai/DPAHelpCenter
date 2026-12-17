@@ -214,3 +214,29 @@ ul.ticks{padding:0;list-style:none;display:grid;gap:10px}ul.ticks li{display:fle
   .phs-rows{margin-top:8px;padding-top:8px;gap:4px}.phs-rows div{font-size:11px}
   .crm-hero .counter{padding:14px 8px}.crm-hero .counter .n{font-size:32px}
 }
+/* ---- PrepHub parity: share bars, add button, Top Priorities, outer panel ---- */
+.addbtn{height:42px;padding:0 20px;border-radius:12px!important;font:800 12px Inter;letter-spacing:.06em}
+.cbar{width:64px;height:3px;margin:14px auto 0;border-radius:3px;background:#E6EAF2;overflow:hidden}.cbar i{display:block;height:100%;border-radius:3px}
+.crm-hero{background:linear-gradient(115deg,rgba(226,231,240,.9),rgba(248,250,254,.7) 45%,rgba(255,255,255,.6))}
+.crm-hero .counter{min-height:150px;display:flex;flex-direction:column;justify-content:center}
+.crm-hrow .dd+.dd{margin-left:4px}
+.prio{margin-top:18px;padding:22px 32px;border-radius:22px;background:rgba(244,247,253,.75);border:1px solid rgba(255,255,255,.95);box-shadow:0 10px 30px rgba(36,54,97,.06)}
+.prio-h{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:12px;border-bottom:1px solid rgba(209,218,234,.7)}
+.prio-eye{display:flex;align-items:center;gap:8px;font:700 11px Inter;letter-spacing:.2em;text-transform:uppercase;color:#5A6478}
+.prio-eye .live{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(210,38,48,.15)}
+.prio-h h2{margin:6px 0 0;font:800 30px/1.1 Inter;letter-spacing:-.03em;color:var(--navy)}
+.prio-list{max-height:320px;overflow-y:auto;scrollbar-width:none}.prio-list::-webkit-scrollbar{display:none}
+.prio-row{display:grid;grid-template-columns:40px minmax(150px,1.2fr) 80px minmax(150px,1.6fr) auto;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid rgba(209,218,234,.5);cursor:pointer}
+.prio-row:hover{background:rgba(2,17,36,.025)}
+.prio-i{font:500 15px Inter;color:#8A93A6}
+.prio-who{display:flex;flex-direction:column;min-width:0}.prio-who b{font:700 16px Inter;color:var(--navy)}.prio-who span{font:500 13px Inter;color:#5A6478}
+.prio-who small{display:flex;align-items:center;gap:6px;font:500 12px Inter;color:#5A6478}.prio-who small i{width:6px;height:6px;border-radius:50%}
+.prio-st b{display:block;font:400 22px Inter;color:var(--navy)}.prio-st span{font:700 10px Inter;letter-spacing:.14em;text-transform:uppercase;color:#5A6478}
+.prio-nx span{display:block;font:700 10px Inter;letter-spacing:.16em;text-transform:uppercase;color:#8A93A6}.prio-nx b{font:500 14px Inter;color:var(--navy)}
+.prio-acts{display:flex;gap:8px}.pa{width:42px;height:42px;border-radius:50%;border:1px solid rgba(209,218,234,.9);background:rgba(255,255,255,.85);display:inline-flex;align-items:center;justify-content:center;font-size:15px;color:var(--navy);cursor:pointer;text-decoration:none}
+.pa.ok{border:1.5px solid var(--navy)}.pa:hover{background:#fff;box-shadow:0 4px 12px rgba(36,54,97,.1)}
+.phs-outer{margin-top:22px;padding:30px;border-radius:28px;background:rgba(226,231,240,.45);border:1px solid rgba(255,255,255,.7)}
+.phs-outer .phs{margin-top:0}.phs-outer .phs+.phs{margin-top:20px}
+.wm-sm{font-size:clamp(26px,3vw,34px);margin:0 0 20px 4px}
+@media (max-width:900px){.prio-row{grid-template-columns:28px 1fr auto;gap:10px}.prio-st,.prio-nx{display:none}.prio{padding:16px}}
+@media (max-width:760px){.phs-outer{padding:10px;border-radius:22px}.wm-sm{margin:6px 0 12px 8px;font-size:24px}.crm-hero .counter{min-height:0}.prio-h h2{font-size:22px}.pa{width:36px;height:36px}}
