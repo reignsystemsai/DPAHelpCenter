@@ -114,7 +114,7 @@ const doneCount = (leadId) => S.progress.filter((p) => p.lead_id === leadId && e
 
 /* ---------- shell ---------- */
 function shell(inner) {
-  const tabs = [['crm', 'CRM'], ['clients', 'Get clients'], ['webinar', 'Webinar'], ['calendar', 'Calendar'], ['setup', 'Pipeline setup']].concat(S.agreement?.required ? [['agreement', 'Agreement']] : []);
+  const tabs = [['crm', 'CRM'], ['clients', 'Get clients'], ['setup', 'Engagement setup'], ['webinar', 'Webinar'], ['calendar', 'Calendar']].concat(S.agreement?.required ? [['agreement', 'Agreement']] : []);
   app.innerHTML = `
   <div class="shell">
     <nav>
@@ -133,10 +133,10 @@ function go(tab, leadId = null) { S.tab = tab; S.leadId = leadId; render(); }
 /* ---------- CRM ---------- */
 function crmView() {
   const by = (s) => S.leads.filter((l) => l.section === s);
-  const n = by('new'), e = by('engaged'), r = by('ready');
+  const n = by('new'), e = by('engaged'), r = by('ready'), cl = by('client');
   const total = engagedSteps().length;
   const counter = (v, label, color) => `<div class="counter"><div class="n">${v}</div><div class="label" style="letter-spacing:.16em">${label}</div><div style="width:76px;height:3px;margin:8px auto 0;background:${color}"></div></div>`;
-  const row = (l, cells) => `<tr><td><a href="#" data-lead="${l.id}" style="font-weight:700">${name(l)}</a><div class="msg">${esc(l.phone)}</div></td>${cells}</tr>`;
+  const row = (l, cells) => `<tr><td><a href="#" data-lead="${l.id}" style="font-weight:700">${name(l)}</a><div class="msg">${esc(telFmt(l.phone))}</div></td>${cells}</tr>`;
   const nx = upcoming()[0];
   return `${seatBanner()}${nx ? `<a href="#" class="call nextcall" id="nextCall" style="text-decoration:none;color:inherit;margin-bottom:18px"><span class="live"></span><div style="flex:1"><div class="label" style="color:var(--red)">Next booked call</div><b style="font-size:18px">${esc(nx.name || 'Client')} · ${fmtCallDay(new Date(nx.starts_at))} at ${fmtCallTime(new Date(nx.starts_at))}</b></div><span class="msg">${upcoming().length} upcoming ›</span></a>` : ''}
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -153,7 +153,7 @@ function crmView() {
     <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span style="font-weight:900;font-size:30px;letter-spacing:-.02em;text-transform:uppercase">${esc(S.ws.department)}</span><span class="label">All active leads</span></div>
     <div class="counters">
       ${counter(n.length, 'New / Not Engaged', '#D22630')}${counter(e.length, 'Engaged / Preparation', '#021124')}
-      ${counter(r.length, esc(S.ws.ready_label), '#1F8A5B')}${counter(S.leads.length, 'Leads', '#021124')}
+      ${counter(r.length, esc(S.ws.ready_label), '#1F8A5B')}${counter(cl.length, 'Closed', '#D22630')}${counter(S.leads.length, 'Leads', '#021124')}
     </div>
   </section>
   <section class="card section"><h2><span class="dot" style="background:#D22630"></span>New / Not Engaged <span style="font-weight:300;color:#5A6478">${n.length}</span></h2>
@@ -167,6 +167,10 @@ function crmView() {
   <section class="card section"><h2><span class="dot" style="background:var(--red)"></span>${esc(S.ws.ready_label)} <span style="font-weight:300;color:var(--muted)">${r.length}</span></h2>
     <div class="msg" style="margin:6px 0 12px">Qualified. These leads are offered your calendar automatically.</div>
     <div style="display:flex;flex-wrap:wrap;gap:12px">${r.map((l) => `<a href="#" data-lead="${l.id}" style="flex:1 1 240px;padding:16px;border-radius:18px;background:rgba(255,255,255,.7);font-weight:700">${name(l)}</a>`).join('') || '<div class="msg">None yet.</div>'}</div>
+  </section>
+  <section class="card section"><h2><span class="dot" style="background:#D22630"></span>Closed <span style="font-weight:300;color:var(--muted)">${cl.length}</span></h2>
+    <div class="msg" style="margin:6px 0 12px">Clients you closed. Open a client and tap Mark closed when they sign up with you.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px">${cl.map((l) => `<a href="#" data-lead="${l.id}" style="flex:1 1 240px;padding:16px;border-radius:18px;background:rgba(255,255,255,.7);font-weight:700">${name(l)}<div class="msg" style="font-weight:500">Closed${l.closed_at ? ' ' + new Date(l.closed_at).toLocaleDateString() : ''}</div></a>`).join('') || '<div class="msg">None yet.</div>'}</div>
   </section>`;
 }
 
@@ -190,9 +194,11 @@ function leadView() {
       ${steps.map((s) => `<button data-step="${s.id}" style="text-align:left;border:none;background:none;padding:0;display:flex;flex-direction:column;gap:8px">
         <div style="height:6px;border-radius:6px;background:${done.has(s.id) ? '#021124' : '#E2E7F0'}"></div>
         <strong style="font-size:13px">${esc(s.label)}</strong><span class="msg">${done.has(s.id) ? 'Done' : 'Tap to mark done'}</span></button>`).join('')}</div>`
-      : '<div class="empty">No engagement points yet. Set them up in Pipeline setup.</div>'}
+      : '<div class="empty">No engagement points yet. Set them up in Engagement setup.</div>'}
   </section>
-  ${completeCard(l)}`;
+  ${completeCard(l)}
+  ${l.section === 'client' ? `<section class="card" style="display:flex;align-items:center;gap:14px"><div style="width:36px;height:36px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900">✓</div><div><div class="label">Closed</div><strong>Signed up with you</strong>${l.closed_at ? ' · ' + new Date(l.closed_at).toLocaleDateString() : ''}</div></section>`
+    : `<section class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px"><div><div class="label">Signed up with you?</div><strong style="font-size:18px">Move this client to Closed</strong></div><button class="btn" id="markClosed">MARK CLOSED</button></section>`}`;
 }
 
 const MILESTONES = { 'credit repair': 'Credit repair complete: 640+ credit score', 'tax': '2 years of tax returns filed' };
@@ -215,7 +221,16 @@ function setupView() {
       <form data-add="${stage}" style="display:flex;gap:8px"><input class="input" name="label" placeholder="Add a step" required><button class="btn ghost" type="submit">Add</button></form>
     </div>`;
   return `
-  <div><div class="label">Built from how you do business</div><h1 style="margin:6px 0 0;font-size:36px;font-weight:900">Pipeline setup</h1></div>
+  <div><div class="label">Built from how you do business</div><h1 class="bigt" style="margin:6px 0 0;font-size:clamp(30px,5vw,40px)">Engagement setup</h1></div>
+  <section class="float" style="padding:24px 26px">
+    <h2 class="bigt" style="font-size:22px">How it works with Get clients</h2>
+    <ul class="ticks" style="margin:14px 0 0">
+      <li><span><b>Get clients:</b> every client you buy or get booked lands in your CRM under New / Not Engaged.</span></li>
+      <li><span><b>Engagement points:</b> the steps you set below. Check them off as the client does them, and they move to Engaged / Preparation.</span></li>
+      <li><span><b>${esc(S.ws.ready_label)}:</b> once every engagement point is done, the client moves to ${esc(S.ws.ready_label)} and is offered your calendar.</span></li>
+      <li><span><b>Closed:</b> when they sign up with you, open the client and tap Mark closed.</span></li>
+    </ul>
+  </section>
   <form id="readyForm" class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
     <label style="font-weight:700">What do you call a client who's ready?</label>
     <input class="input" name="ready" value="${esc(S.ws.ready_label)}" style="max-width:280px"><button class="btn" type="submit">Save</button>
@@ -602,6 +617,9 @@ function bind() {
   app.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
     await api('delete_step', { stepId: b.dataset.del }); await loadPipeline(); render();
   }));
+  const mcl = document.getElementById('markClosed');
+  if (mcl) mcl.onclick = async () => { mcl.disabled = true; mcl.textContent = 'SAVING…';
+    try { await bapi('mark_closed', { leadId: S.leadId }); await loadPipeline(); render(); } catch (e) { alert(e.message); mcl.disabled = false; mcl.textContent = 'MARK CLOSED'; } };
   const mc = document.getElementById('markComplete');
   if (mc) mc.onclick = async () => {
     const c = document.getElementById('consent');

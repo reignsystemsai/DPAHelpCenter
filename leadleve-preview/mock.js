@@ -11,7 +11,15 @@ function feedFor(ind,myCity){var list=ROWS.map(function(r){var track=r[3]>=100?'
   try{localStorage.setItem('ph_ws_session','preview-token');}catch(e){}
   var pipe={email:'member@example.com',workspace:{id:'w',name:'Sample Member',company:'Sample Company',industry:H[0],city:'Atlanta',state:'GA',department:H[1],billing_status:'trialing',ready_label:'Ready',lead_package:0},
     calendar:{notify_email:'member@example.com',notify_phone:'4045550199',setup_done_at:'x',rules:[{weekday:1,start_time:'09:00:00',end_time:'17:00:00'},{weekday:3,start_time:'09:00:00',end_time:'17:00:00'},{weekday:5,start_time:'12:00:00',end_time:'18:00:00'}]},
-    leads:[],steps:[],progress:[],leadsThisMonth:0,shop:{available:{credit:8,mortgage:3,realestate:2}[hub],unit_cents:H[2],credit_cents:0,purchases:[]},agreement:hub==='realestate'?null:undefined};
+    leads:(function(){var d=function(n){return new Date(Date.now()-n*864e5).toISOString()};return[
+ {id:'l1',first_name:'Maria',last_name:'Lopez',phone:'4045550101',email:'maria@example.com',section:'new',created_at:d(1)},
+ {id:'l2',first_name:'Darnell',last_name:'Wright',phone:'4045550144',email:'darnell@example.com',section:'new',created_at:d(2)},
+ {id:'l3',first_name:'Vanessa',last_name:'Reid',phone:'6785550120',email:'vanessa@example.com',section:'engaged',created_at:d(5)},
+ {id:'l4',first_name:'Kevin',last_name:'Price',phone:'4705550133',email:'kevin@example.com',section:'engaged',created_at:d(8)},
+ {id:'l5',first_name:'Tasha',last_name:'Green',phone:'4045550188',email:'tasha@example.com',section:'ready',created_at:d(12)},
+ {id:'l6',first_name:'Andre',last_name:'Mills',phone:'6785550177',email:'andre@example.com',section:'client',closed_at:d(3),created_at:d(20)}]})(),
+    steps:[{id:'s1',stage:'engaged',position:1,label:'Intro call done'},{id:'s2',stage:'engaged',position:2,label:'Credit report reviewed'},{id:'s3',stage:'engaged',position:3,label:'Plan sent'},{id:'s4',stage:'purchase',position:1,label:'Agreement signed'}],
+    progress:[{lead_id:'l3',step_id:'s1'},{lead_id:'l4',step_id:'s1'},{lead_id:'l4',step_id:'s2'},{lead_id:'l5',step_id:'s1'},{lead_id:'l5',step_id:'s2'},{lead_id:'l5',step_id:'s3'}],leadsThisMonth:0,shop:{available:{credit:8,mortgage:3,realestate:2}[hub],unit_cents:H[2],credit_cents:0,purchases:[]},agreement:hub==='realestate'?null:undefined};
   var prefs={enabled:true,cap:5,used:0,unit_cents:H[2]*2,hub:H[1],bookings:(function(){if((new URLSearchParams(location.search).get('seat')||'ok')!=='ok')return[];
     // Samples follow the member's hours (Mon/Wed 9-5, Fri 12-6), the same rule the live system uses.
     var want=[[1,10,30,'Maria L.','4045550101'],[3,14,0,'Darnell W.','4045550144'],[5,16,15,'Vanessa R.','6785550120'],[1,11,45,'Kevin P.','4705550133']],out=[],used={};

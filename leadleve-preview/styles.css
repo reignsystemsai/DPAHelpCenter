@@ -44,8 +44,8 @@ button{font-family:inherit;cursor:pointer;outline:none;-webkit-tap-highlight-col
 .shell main{flex:999 1 640px;min-width:0;padding:32px 36px;display:flex;flex-direction:column;gap:22px}
 @media (max-width:760px){.shell nav{max-width:none;flex-direction:row;flex-wrap:wrap}.shell nav .who{display:none}.shell main{padding:20px}}
 
-.counters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-@media (max-width:760px){.counters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.counters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.counters{grid-template-columns:repeat(2,minmax(0,1fr))}.counters>:last-child{grid-column:1/-1}}
 .counter{padding:22px 16px;border-radius:22px;background:rgba(255,255,255,.58);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);text-align:center}
 .counter .n{font-size:42px;font-weight:300}
 .section h2{margin:0;font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
