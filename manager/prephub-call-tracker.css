@@ -1,0 +1,50 @@
+.ct{margin:22px 0;color:#021124;font-family:Inter,system-ui,sans-serif}
+.ct-top{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:14px}
+.ct-eyebrow{font-size:10px;font-weight:800;letter-spacing:.18em;color:#D22630}
+.ct-top h3{margin:4px 0 0;font-size:24px;font-weight:800;color:#021124}
+.ct-tools{display:flex;gap:8px}
+.ct-tools select,.ct-tools input{height:38px;border:1px solid rgba(2,17,36,.12);border-radius:12px;background:rgba(255,255,255,.8);padding:0 12px;color:#021124;font-weight:700;font-size:12px}
+.ct-hubs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.ct-hubs button{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(2,17,36,.1);border-radius:999px;background:rgba(255,255,255,.75);color:#021124;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer}
+.ct-hubs button b{min-width:20px;height:20px;border-radius:999px;background:rgba(2,17,36,.07);display:grid;place-items:center;font-size:11px}
+.ct-hubs button.on{background:#021124;color:#fff;border-color:#021124}
+.ct-hubs button.on b{background:#D22630;color:#fff}
+.ct-note{margin:0 0 12px;font-size:12px;color:#5B6A8E}
+.ct-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.ct-tile{border-radius:16px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.95);box-shadow:0 8px 24px rgba(2,17,36,.06);padding:14px 16px}
+.ct-tile strong{display:block;font-size:24px;font-weight:800;line-height:1.1}
+.ct-tile span{display:block;margin-top:4px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.ct-tile.red strong{color:#D22630}
+.ct-list{display:grid;gap:8px}
+.ct-row{border-radius:16px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.95);box-shadow:0 6px 18px rgba(2,17,36,.05);overflow:hidden}
+.ct-head{width:100%;display:grid;grid-template-columns:1.4fr .8fr 1.2fr 1fr auto 18px;align-items:center;gap:12px;border:0;background:none;padding:13px 16px;text-align:left;color:#021124;cursor:pointer;font:inherit}
+.ct-head small{display:block;font-size:10px;font-weight:600;opacity:.55}
+.ct-head strong{display:block;font-size:13px;font-weight:700}
+.ct-hub{justify-self:start;border-radius:999px;background:rgba(2,17,36,.06);padding:5px 10px;font-size:11px;font-weight:700}
+.ct-none{color:#D22630}
+.ct-pill{border-radius:999px;padding:5px 10px;font-size:11px;font-weight:800;white-space:nowrap}
+.ct-green{background:#e8f7ef;color:#127a4d}.ct-blue{background:#e9f0ff;color:#1b3f8f}.ct-amber{background:#fff4e2;color:#9a5b00}.ct-red{background:#fdecee;color:#D22630}
+.ct-chev{opacity:.5;transition:transform .2s}.ct-row.open .ct-chev{transform:rotate(180deg)}
+.ct-body{padding:4px 16px 16px;border-top:1px solid rgba(2,17,36,.06)}
+.ct-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px;position:relative}
+.ct-step{position:relative;padding-top:18px}
+.ct-step i{position:absolute;top:0;left:0;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid rgba(2,17,36,.2)}
+.ct-step:not(:last-child):after{content:"";position:absolute;top:6px;left:16px;right:4px;height:2px;background:rgba(2,17,36,.1)}
+.ct-step.on i{background:#021124;border-color:#021124}
+.ct-step.on:not(:last-child):after{background:#021124}
+.ct-step b{display:block;font-size:11px;font-weight:800}
+.ct-step span{display:block;margin-top:2px;font-size:11px;opacity:.65}
+.ct-step:not(.on) span{color:#D22630;opacity:.8}
+.ct-step em{display:inline-block;margin-top:4px;font-style:normal;font-size:10px;font-weight:800;color:#D22630}
+.ct-meta{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px;font-size:12px;font-weight:600}
+.ct-meta small{display:block;font-size:10px;opacity:.55}
+.ct-warn{color:#D22630}
+.ct-empty{margin:0;padding:18px;border-radius:16px;background:rgba(255,255,255,.6);font-size:13px;opacity:.7}
+@media(max-width:820px){
+  .ct-tiles{grid-template-columns:repeat(3,1fr)}
+  .ct-head{grid-template-columns:1fr auto 18px}
+  .ct-hub,.ct-when{display:none}
+  .ct-agent{grid-column:1/2}
+  .ct-steps{grid-template-columns:1fr;gap:10px}
+  .ct-step{padding:0 0 0 22px}.ct-step i{top:2px}.ct-step:not(:last-child):after{display:none}
+}

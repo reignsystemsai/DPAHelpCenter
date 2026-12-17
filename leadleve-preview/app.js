@@ -277,7 +277,7 @@ function clientDash(l) {
       ${cell('Next step', esc(nextStep(l)), '', 'wide')}
     </div>
     <div class="cd-acts" data-tour="pay-${l.id}">
-      ${l.phone ? `<a class="cd-pill" href="tel:${esc(String(l.phone).replace(/[^0-9+]/g, ''))}">${esc(telFmt(l.phone))}</a>` : ''}
+      ${l.phone ? `<a class="cd-pill" data-lead="${l.id}" href="tel:${esc(String(l.phone).replace(/[^0-9+]/g, ''))}">${esc(telFmt(l.phone))}</a>` : ''}
       ${l.email ? `<a class="cd-pill light" href="mailto:${esc(l.email)}">Email</a>` : ''}
       <label class="sw cd-sw"><input type="checkbox" data-rec="${l.id}" ${l.recurring ? 'checked' : ''}><span></span><b>Recurring payment</b></label>
       <span style="flex:1"></span>
@@ -319,7 +319,7 @@ function priorities(list) {
       <div class="prio-who"><b>${name(l)}</b><span>${esc(telFmt(l.phone)) || 'Phone unavailable'}</span><small><i style="background:${(STAGES.find((x) => x[0] === l.section) || [])[2] || '#021124'}"></i>${stageName(l.section)}</small></div>
       <div class="prio-st"><b>${idle}d</b><span>${idle >= 2 ? 'Stalled' : 'In system'}</span></div>
       <div class="prio-nx"><span>Next</span><b>${esc(nextStep(l))}</b></div>
-      <div class="prio-acts">${l.phone ? `<a class="pa" href="tel:${esc(String(l.phone).replace(/[^0-9+]/g, ''))}" title="Call" data-stop>☎</a>` : ''}<button class="pa" title="Open" data-open-btn="${l.id}">↗</button><button class="pa ok" title="Done for today" data-prio-done="${l.id}">✓</button></div></div>`).join('')}</div>`
+      <div class="prio-acts">${l.phone ? `<a class="pa" data-lead="${l.id}" href="tel:${esc(String(l.phone).replace(/[^0-9+]/g, ''))}" title="Call" data-stop>☎</a>` : ''}<button class="pa" title="Open" data-open-btn="${l.id}">↗</button><button class="pa ok" title="Done for today" data-prio-done="${l.id}">✓</button></div></div>`).join('')}</div>`
       : '<div class="msg" style="padding:18px 4px">No clients need attention.</div>'}</section>`;
 }
 function crmView() {
@@ -360,7 +360,7 @@ function leadView() {
     <div><div class="label">${esc(l.section)} · Day ${daysIn(l.created_at)}</div>
       <h1 style="margin:4px 0;font-size:40px;font-weight:900;letter-spacing:-.02em">${name(l)}</h1>
       <div class="msg" style="font-size:15px">${esc(l.phone)} · ${esc(l.email)} ${l.state ? '· ' + esc(l.state) : ''}</div></div>
-    <div style="display:flex;gap:10px">${l.phone ? `<a class="btn" style="display:flex;align-items:center" href="tel:${esc(l.phone)}">Call</a><a class="btn ghost" style="display:flex;align-items:center" href="sms:${esc(l.phone)}">Text</a>` : ''}</div>
+    <div style="display:flex;gap:10px">${l.phone ? `<a class="btn" data-lead="${l.id}" style="display:flex;align-items:center" href="tel:${esc(l.phone)}">Call</a><a class="btn ghost" style="display:flex;align-items:center" href="sms:${esc(l.phone)}">Text</a>` : ''}</div>
   </section>
   <section class="card" style="display:flex;flex-direction:column;gap:16px">
     <h2 style="margin:0;font-size:22px;font-weight:800">${esc(S.ws.department)} track</h2>
@@ -759,7 +759,7 @@ function callsCard() {
     ${sel.length ? sel.map((x) => `<div class="call">
       <div class="call-t">${fmtCallTime(new Date(x.starts_at))}<small>15 min · phone</small></div>
       <div style="flex:1;min-width:0"><b style="font-size:17px">${esc(x.name || 'Client')}</b><div class="msg">${esc(telFmt(x.phone))}</div></div>
-      ${x.phone ? `<a class="btn callbtn" href="tel:${esc(String(x.phone).replace(/[^0-9+]/g, ''))}">Call</a>` : ''}</div>`).join('')
+      ${x.phone ? `<a class="btn callbtn" data-lead="${esc(x.lead_id || '')}" href="tel:${esc(String(x.phone).replace(/[^0-9+]/g, ''))}">Call</a>` : ''}</div>`).join('')
     : `<div class="call" style="justify-content:center"><span class="msg">No calls this day.${!all.length ? (S.book && S.book.enabled ? ' New bookings show up here the moment a client books.' : ' Turn on booked calls under Get clients to start getting booked.') : ''}</span></div>`}
   </section>`;
 }
@@ -959,3 +959,12 @@ function bind() {
   try { await loadPipeline(); render(); }
   catch (e) { setToken(null); renderLogin(e.status === 401 ? 'Please log in again.' : e.message); }
 })();
+
+/* Tells PREPHUB when a booked client is picked up (card opened) and called (Call tapped). */
+const _touched = new Set();
+function bookingTouch(leadId, kind) {
+  if (!leadId || S.sample || _touched.has(kind + leadId)) return; _touched.add(kind + leadId);
+  api('booking_touch', { leadId, kind }).catch(() => _touched.delete(kind + leadId));
+}
+document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="tel:"][data-lead]'); if (a) bookingTouch(a.dataset.lead, 'call'); }, true);
+setInterval(() => { if (S.open) bookingTouch(S.open, 'pickup'); }, 1500);

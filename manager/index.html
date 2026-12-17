@@ -190,6 +190,7 @@
   <link rel="stylesheet" href="/manager/credit-journey.css">
   <link rel="stylesheet" href="/manager/prephub-redesign.css?v=20261216-brand5">
   <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=20261216-brand4">
+  <link rel="stylesheet" href="/manager/prephub-call-tracker.css?v=1">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
   <link rel="stylesheet" href="/manager/prephub-sections.css?v=20261216-phone1">
   <link rel="manifest" href="/manager/manifest.webmanifest">
@@ -432,6 +433,7 @@
         <section class="view" id="view-prephub">
           <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
           <div id="prepCrmBoard"></div>
+          <div id="prepCallTracker"></div>
           <details class="panel ph-existing"><summary>Acquisition, live activity and credit plan requests</summary>
           <div class="panel-head">
             <label for="prepDateRange">Lead and spend date range
@@ -2620,5 +2622,12 @@
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-1"></script>
+<script>
+  window.addEventListener("prephub-manager-authenticated",()=>{import("/manager/prephub-call-tracker.mjs?v=1").then(({mountCallTracker})=>{
+    const live=["www.dpahelpcenter.com","dpahelpcenter.com"].includes(location.hostname);
+    const tracker=mountCallTracker(document.getElementById("prepCallTracker"),{client:supabaseClient,preview:!live});
+    tracker.refresh();setInterval(()=>{if(document.getElementById("view-prephub").classList.contains("active"))tracker.refresh()},120000);
+  })},{once:true});
+</script>
 </body>
 </html>
