@@ -434,8 +434,7 @@ function clientsView(note = '') {
     <h1 class="bigt" style="font-size:clamp(34px,6vw,46px);margin:0">${esc(S.book?.hub || S.ws.department || '')}</h1>
     ${seatBanner()}
     ${feedCard()}
-    ${S.pilot ? `<section class="float" style="padding:28px" data-tour="buy"><h2 class="bigt">Every client comes to you</h2><p class="msg" style="font-size:15px;margin-top:10px">As the pilot, every ${esc(ind)} client from every city lands in your CRM automatically, within minutes of joining. Nothing to buy. Open your CRM to work them and fill seats city by city.</p><button class="btn" data-goclients-crm style="margin-top:14px">Open my CRM</button></section>` : ''}
-    <section class="float" style="padding:32px;${S.pilot ? 'display:none' : ''}" data-tour="${S.pilot ? 'x' : 'buy'}">
+    <section class="float" style="padding:32px" data-tour="buy">
       <h2 class="bigt">Outbound calls available ${S.pilot ? 'in all cities' : 'in ' + esc(S.ws.city || '')}</h2>
       <div style="display:flex;align-items:baseline;gap:12px;margin-top:6px"><span style="font-size:64px;font-weight:900;letter-spacing:-.04em;line-height:1">${avail}</span><span class="msg">${esc(ind)} client${avail === 1 ? '' : 's'} ready for your call</span></div>
       <div class="msg" style="margin-top:8px">${usd(sh.unit_cents)} per outbound call${re ? ' + 25% referral fee at closing' : ''}. You call them. Each one goes straight into your CRM.</div>
