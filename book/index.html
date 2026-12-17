@@ -67,7 +67,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
   const AMT = { FL: ['$35,000', 'Florida'], GA: ['$12,500', 'Georgia'] };
   function offer() {
     const lines = (S.st ? [S.st] : ['FL', 'GA']).map((k) => `<div class="big">Get up to <span style="color:var(--red)">${AMT[k][0]}</span> in ${AMT[k][1]}</div>`).join('');
-    return `<div class="card" id="offer"><div class="eyebrow">Down payment assistance</div><div style="margin-top:6px">${lines}</div><p class="muted" style="margin:8px 0 0">Toward your down payment and closing costs.</p></div>`;
+    return `<div class="card" id="offer"><div class="eyebrow">Down payment assistance</div><div style="margin-top:6px">${lines}</div><p class="muted" style="margin:8px 0 0">Toward your down payment / closing costs.</p></div>`;
   }
   function watchZip() { const z = document.querySelector('#f [name=zip]'); if (!z) return;
     z.addEventListener('input', () => { if (/^\d{5}$/.test(z.value)) { const st = stOf(z.value); if (st && st !== S.st) { S.st = st; const o = document.getElementById('offer'); if (o) o.outerHTML = offer(); } } }); }
