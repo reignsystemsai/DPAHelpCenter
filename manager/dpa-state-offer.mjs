@@ -55,10 +55,10 @@ export function readyJourneySms(state, url) {
 export function letsTalkSms({ firstName, state, url }) {
   const name = /^[a-z][a-z '-]{0,24}$/i.test(firstName || "") ? firstName : "there";
   const offer = offers[stateCode(state)];
-  const amount = offer ? "You may qualify for up to " + offer.amount + " in " + stateCode(state) + " down payment help. Program rules apply. "
-    : "Down payment help could get you into your first home. ";
+  const amount = offer ? "You may qualify for up to " + offer.amount + " toward down payment / closing costs in " + stateCode(state) + ". Rules apply. "
+    : "Help toward your down payment / closing costs could get you home. ";
   return "DPA Help Center: " + name + ", let's talk. You're closer than you think! " + amount +
-    "Book your free 15-min call now: " + url + " Reply STOP to opt out.";
+    "Book your free 15-min call: " + url + " Reply STOP to opt out.";
 }
 
 export function letsTalkEmailParts({ firstName, state }) {
@@ -68,10 +68,10 @@ export function letsTalkEmailParts({ firstName, state }) {
   return {
     subject: (name ? name + ", let" : "Let") + "'s talk homeownership" + (offer ? " – get up to " + offer.amount : ""),
     title: (name ? "Let's talk, " + name + "." : "Let's talk.") + " You're closer than you think.",
-    eyebrow: (where ? where + " homebuyers" : "Homebuyers") + " are getting help with their down payment, and you could be too.",
+    eyebrow: (where ? where + " homebuyers" : "Homebuyers") + " are getting help with their down payment / closing costs, and you could be too.",
     intro: "Let's talk about what you may qualify for and exactly what it takes to get you into your first home.",
     amount: offer ? "Get up to " + offer.amount : "",
-    amountNote: offer ? "in " + where + " down payment assistance toward your down payment and closing costs through " + offer.program + ". " + qualifier : "",
+    amountNote: offer ? "in " + where + " down payment assistance toward your down payment / closing costs through " + offer.program + ". " + qualifier : "",
     urgency: "One 15-minute call could be the difference between renting another year and getting the keys to your own home.",
     action: "Book your free call now and get the details: what you may qualify for and exactly what to do next.",
     ps: "P.S. Calls fill up fast. Pick your time today while it's open.",

@@ -67,7 +67,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
   const AMT = { FL: ['$35,000', 'Florida'], GA: ['$12,500', 'Georgia'] };
   function offer() {
     const lines = (S.st ? [S.st] : ['FL', 'GA']).map((k) => `<div class="big">Get up to <span style="color:var(--red)">${AMT[k][0]}</span> in ${AMT[k][1]}</div>`).join('');
-    return `<div class="card" id="offer"><div class="eyebrow">Down payment assistance</div><div style="margin-top:6px">${lines}</div><p class="muted" style="margin:8px 0 0">Toward your down payment and closing costs.</p></div>`;
+    return `<div class="card" id="offer"><div class="eyebrow">Down payment assistance</div><div style="margin-top:6px">${lines}</div><p class="muted" style="margin:8px 0 0">Toward your down payment / closing costs.</p></div>`;
   }
   function watchZip() { const z = document.querySelector('#f [name=zip]'); if (!z) return;
     z.addEventListener('input', () => { if (/^\d{5}$/.test(z.value)) { const st = stOf(z.value); if (st && st !== S.st) { S.st = st; const o = document.getElementById('offer'); if (o) o.outerHTML = offer(); } } }); }
@@ -104,7 +104,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
     S.queue = S.track === 'credit' ? ['credit repair'] : S.track === 'prep' ? ['mortgage'] : ['real estate', 'mortgage'];
     const credit = S.track === 'credit' || S.track === 'prep';
     app.innerHTML = credit
-      ? `<h1 style="margin-top:34px">Let's talk. You're closer than you think.</h1><p class="sub">${S.st === 'GA' ? 'Georgia homebuyers' : S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment, and you could be too.</p>${offer()}
+      ? `<h1 style="margin-top:34px">Let's talk. You're closer than you think.</h1><p class="sub">${S.st === 'GA' ? 'Georgia homebuyers' : S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>${offer()}
         <div class="card urgent"><b>This 15-minute call could be the difference between renting another year and owning your first home.</b>
         <ul class="ticks"><li>Learn about down payment assistance programs</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul></div>
         <div class="card"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p><div id="pk"></div></div>`

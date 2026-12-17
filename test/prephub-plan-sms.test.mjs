@@ -51,7 +51,7 @@ test("75% and lower readiness use the lead's next section and a one-tap link", a
 test("not-ready leads get the state-specific Let's talk text with a personal link in two segments or fewer", async () => {
   const { letsTalkSms } = await import("../manager/dpa-state-offer.mjs");
   const url = "https://www.dpahelpcenter.com/book/?t=3f1a2b3c-1234-5678-9abc-def012345678.0123456789abcdef";
-  for (const [state, amount] of [["FL","$35,000 in FL"],["GA","$12,500 in GA"],[null,null]]) {
+  for (const [state, amount] of [["FL","$35,000 toward down payment / closing costs in FL"],["GA","$12,500 toward down payment / closing costs in GA"],[null,null]]) {
     const body = letsTalkSms({ firstName: "Christopher", state, url });
     assert.ok(body.startsWith("DPA Help Center: Christopher, let's talk. You're closer than you think!"));
     if (amount) assert.ok(body.includes(amount)); else assert.ok(!/\$\d/.test(body));
