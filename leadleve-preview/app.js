@@ -114,7 +114,7 @@ const doneCount = (leadId) => S.progress.filter((p) => p.lead_id === leadId && e
 
 /* ---------- shell ---------- */
 function shell(inner) {
-  const tabs = [['clients', 'Get clients'], ['crm', 'CRM'], ['webinar', 'Webinar'], ['calendar', 'Calendar'], ['setup', 'Pipeline setup']].concat(S.agreement?.required ? [['agreement', 'Agreement']] : []);
+  const tabs = [['crm', 'CRM'], ['clients', 'Get clients'], ['webinar', 'Webinar'], ['calendar', 'Calendar'], ['setup', 'Pipeline setup']].concat(S.agreement?.required ? [['agreement', 'Agreement']] : []);
   app.innerHTML = `
   <div class="shell">
     <nav>
@@ -297,8 +297,10 @@ function clientsView(note = '') {
   const g = S.agreement?.signed;
   const buys = (sh.purchases || []).filter((p) => p.status === 'paid');
   return `<div style="display:grid;gap:18px;max-width:760px">
+    <h1 class="bigt" style="font-size:clamp(34px,6vw,46px);margin:0">${esc(S.book?.hub || S.ws.department || '')}</h1>
+    ${feedCard()}
     <section class="float" style="padding:32px">
-      <div class="label" style="color:var(--red)">Clients available in ${esc(S.ws.city || '')}</div>
+      <h2 class="bigt">Clients available in ${esc(S.ws.city || '')}</h2>
       <div style="display:flex;align-items:baseline;gap:12px;margin-top:6px"><span style="font-size:64px;font-weight:900;letter-spacing:-.04em;line-height:1">${avail}</span><span class="msg">${esc(ind)} client${avail === 1 ? '' : 's'} ready now</span></div>
       <div class="msg" style="margin-top:8px">${usd(sh.unit_cents)} per client${re ? ' + 25% referral fee at closing' : ''}. Clients go straight into your CRM.</div>
       ${avail ? `<div style="display:flex;align-items:center;gap:14px;margin-top:26px;flex-wrap:wrap">
@@ -322,13 +324,32 @@ function clientsView(note = '') {
     ${buys.length ? `<section class="float" style="padding:22px 24px"><div class="label">Your purchases</div>${buys.map((p) => `<div class="msg" style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid rgba(2,17,36,.06)"><span>${new Date(p.created_at).toLocaleDateString()} · ${p.delivered} client${p.delivered === 1 ? '' : 's'}</span><span>${usd(p.charged_cents)}${p.credit_added_cents ? ` · ${usd(p.credit_added_cents)} credited` : ''}</span></div>`).join('')}</section>` : ''}
   </div>`;
 }
+function ago(t) { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000));
+  return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + ' day' + (Math.round(m / 1440) === 1 ? '' : 's') + ' ago'; }
+function feedCard() {
+  const f = S.feed;
+  const tile = (n, t) => `<div class="ftile"><b>${n}</b><span>${t}</span></div>`;
+  return `<section class="float" style="padding:28px" id="feed">
+    <div style="display:flex;align-items:center;gap:10px"><span class="live"></span><h2 class="bigt" style="margin:0">Live client activity</h2></div>
+    ${!f ? `<div class="msg" style="margin-top:12px">Loading live activity…</div>` : `
+    <div class="ftiles">${tile(f.mine.active, 'Preparing in ' + esc(f.city || 'your city'))}${tile(f.mine.today, 'New today in ' + esc(f.city || 'your city'))}${tile(f.all.active, 'Preparing in all markets')}</div>
+    <div class="feed">${f.events.length ? f.events.map((e) => `<div class="fe${e.mine ? ' mine' : ''}"><div><b>${esc(e.who)} · ${esc(e.city)}</b>${e.credit ? ` <span class="msg">· credit ${esc(e.credit)}</span>` : ''}<div class="msg">${esc(e.stage)}</div></div><span class="msg" style="white-space:nowrap">${ago(e.at)}</span></div>`).join('') : `<div class="msg">No activity yet. New clients show here the moment they start preparing.</div>`}</div>
+    <div class="msg" style="font-size:12px;margin-top:10px">Real clients moving through preparation right now. Full details unlock when a client is delivered to you.</div>`}
+  </section>`;
+}
+async function loadFeed() {
+  try { S.feed = await bapi('live_feed'); } catch (e) { return; }
+  if (S.tab !== 'clients') return;
+  const el = document.getElementById('feed'); if (el) el.outerHTML = feedCard();
+}
+setInterval(() => { if (S.tab === 'clients' && !document.hidden) loadFeed(); }, 20000);
 function bookedCard() {
   const b = S.book; if (!b) return '';
   const cap = S.capDraft ?? (b.cap || 5), unit = b.unit_cents, re = S.ws.industry === 'real estate';
   const up = (b.bookings || []).filter((x) => new Date(x.starts_at) > new Date());
   return `<section class="float" style="padding:28px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      <div><div class="label" style="color:var(--red)">Booked calls · ${esc(b.hub || '')}</div><div style="font-size:22px;font-weight:900;margin-top:4px">${usd(unit)} per booked call${re ? ' + 25% at closing' : ''}</div></div>
+      <div><h2 class="bigt">Booked calls</h2><div class="label" style="color:var(--red);margin-top:6px">${esc(b.hub || '')}</div><div style="font-size:22px;font-weight:900;margin-top:4px">${usd(unit)} per booked call${re ? ' + 25% at closing' : ''}</div></div>
       ${b.enabled ? `<span style="font-weight:800;color:var(--navy)">On</span>` : `<span class="msg">Off</span>`}</div>
     <div class="msg" style="margin-top:8px">Clients pick a time on your calendar and we charge your card on file when each call books. You choose the most you get each month.</div>
     ${b.enabled ? `<div style="margin-top:16px"><div class="msg"><b style="color:var(--navy);font-size:16px">${b.used} of ${b.cap}</b> booked this month · ${usd(b.used * unit)} of ${usd(b.cap * unit)}</div>
@@ -478,7 +499,7 @@ async function render() {
   else if (S.tab === 'setup') shell(setupView());
   else if (S.tab === 'agreement') shell(agreementView());
   else if (S.tab === 'calendar') shell(calendarView());
-  else if (S.tab === 'clients') { shell(clientsView()); bindClients(); return; }
+  else if (S.tab === 'clients') { shell(clientsView()); bindClients(); if (!S.feed) loadFeed(); return; }
   else shell(soon('Webinar', 'Webinar upload and watch tracking are being built next.'));
   bind();
 }
