@@ -282,6 +282,7 @@
     el('intro').hidden = false;
     startForm.hidden=true;resume.hidden=true;el('application-offer').hidden=true;
     el('opening').textContent = coBorrowerOnly ? 'Your co-borrower information has been submitted. No credit report was pulled.' : 'Your application has been submitted. Your information is ready for review. No credit report was pulled.';
+    if (!coBorrowerOnly && !document.getElementById('book-next')) { const go = document.createElement('a'); go.id = 'book-next'; go.className = 'button'; go.href = '/book/'; go.textContent = 'Next: Book my calls'; go.style.cssText = 'display:inline-flex;margin-top:16px'; el('opening').after(go); }
   }
   async function persist(target, exit = false, submit = false, redraw = true) {
     if (qa) { if(!exit&&!submit){step=target;render();} return; }
