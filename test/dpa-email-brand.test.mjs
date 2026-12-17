@@ -12,7 +12,7 @@ const unsubscribeUrl = 'https://www.dpahelpcenter.com/unsubscribe/';
 const accessUrl = 'https://www.dpahelpcenter.com/prephub/';
 const publisher = {address,unsubscribeUrl,accessUrl};
 const branded = html => {
-  for (const marker of ['DPA HELP CENTER','#081F5C','#D22630','Inter,Arial','Gelasio,Georgia',address,unsubscribeUrl]) {
+  for (const marker of ['DPA HELP CENTER','#021124','#D22630','Inter,Arial','Gelasio,Georgia',address,unsubscribeUrl]) {
     assert.ok(html.includes(marker),marker);
   }
 };
@@ -46,7 +46,7 @@ test('all nurture templates use the approved webinar wordmark and retain their a
   const webinar = renderLivePiece('28d', {
     event: Date.parse('2026-12-30T00:00:00Z'), register:workshopUrl, unsubscribe:unsubscribeUrl
   }).html;
-  for (const marker of ['DPA HELP CENTER','#081F5C','#D22630','Inter, Arial','Gelasio, Georgia',address]) {
+  for (const marker of ['DPA HELP CENTER','#021124','#D22630','Inter, Arial','Gelasio, Georgia',address]) {
     assert.ok(webinar.includes(marker), marker);
   }
   for (const key of Object.keys(templates)) {

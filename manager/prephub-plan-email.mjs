@@ -36,10 +36,10 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
     const bottomPadding = index > 0 && index === areas.length - 1 ? "18px" : "9px";
     return `<tr>
       <td width="42" valign="top" style="padding:9px 0 ${bottomPadding} 18px;">
-        <div style="width:32px;height:32px;line-height:32px;border-radius:50%;background:#081f5c;color:#ffffff;text-align:center;font-size:13px;font-weight:900;">${index + 1}</div>
+        <div style="width:32px;height:32px;line-height:32px;border-radius:50%;background:#021124;color:#ffffff;text-align:center;font-size:13px;font-weight:900;">${index + 1}</div>
       </td>
       <td valign="top" style="padding:9px 18px ${bottomPadding} 10px;">
-        <div style="margin:0 0 3px;font-size:15px;font-weight:900;color:#081f5c;">${escapeHtml(item.title)}</div>
+        <div style="margin:0 0 3px;font-size:15px;font-weight:900;color:#021124;">${escapeHtml(item.title)}</div>
         <div style="font-size:13px;line-height:1.5;color:#52617c;">${escapeHtml(item.description)}</div>
       </td>
     </tr>`;
@@ -53,7 +53,7 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
                     <td style="padding:18px 20px;">
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                         <tr>
-                          <td style="font-size:16px;line-height:1.35;font-weight:900;color:#081f5c;">Your first-time homebuyer readiness score is</td>
+                          <td style="font-size:16px;line-height:1.35;font-weight:900;color:#021124;">Your first-time homebuyer readiness score is</td>
                           <td align="right" style="font-size:24px;font-weight:900;color:#d22630;">${score}%</td>
                         </tr>
                       </table>
@@ -64,17 +64,17 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
                   </tr>
                 </table>
 
-                <h2 style="margin:0 0 8px;font-size:24px;line-height:1.2;color:#081f5c;">You&rsquo;re closer than you think.</h2>
+                <h2 style="margin:0 0 8px;font-size:24px;line-height:1.2;color:#021124;">You&rsquo;re closer than you think.</h2>
                 <p style="margin:0 0 15px;font-size:16px;line-height:1.5;color:#52617c;">${prepHubIntroduction}</p>
                   ${dpaEmailButton(offer.headline,prepHubWebinarUrl)}${offer.qualifier ? `<p style="font-size:12px">${offer.qualifier}</p>` : ""}
 
                 <div style="margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#fff3f4;color:#203765;font-size:14px;line-height:1.45;">
-                  <h2 style="margin:0 0 8px;font-size:17px;color:#081f5c;">Down payment / closing costs assistance</h2>
+                  <h2 style="margin:0 0 8px;font-size:17px;color:#021124;">Down payment / closing costs assistance</h2>
                   <p>${dpaOfferSummary(offer)}</p>
                   ${offer.program ? `<p style="margin:0;font-size:13px">${assistanceAvailability}</p>` : ""}
                 </div>
 
-                <h2 style="margin:0 0 10px;font-size:19px;line-height:1.2;font-weight:900;color:#081f5c;">What to work on first</h2>
+                <h2 style="margin:0 0 10px;font-size:19px;line-height:1.2;font-weight:900;color:#021124;">What to work on first</h2>
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f6f8fb;border-radius:16px;">
                   ${focusRows[0]}
                   <tr>

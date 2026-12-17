@@ -1,7 +1,7 @@
 import { instagramEmail, instagramHandoff } from "../_shared/prephub-instagram-handoff.ts";
-import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
+import {resolveDpaOfferState,letsTalkBookingUrl,letsTalkEmailParts} from "../../../manager/dpa-state-offer.mjs";
 import {preparationEmailHtml,preparationEmailText} from "../../../manager/prephub-plan-email.mjs";
-import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
+import {renderDpaAccessEmail,renderDpaEmail,escapeDpaEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {renderDpaReadinessEmail} from "../../../manager/dpa-readiness-templates.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
@@ -223,6 +223,20 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
     firstName:lead.first_name,state,workshopUrl:workshop,applicationUrl:application,unsubscribeUrl:url.href,
     business:publisher.business_name,address:publisher.mailing_address
   }),secureEntry};
+}
+
+// First email for leads who are not 100% ready: "Let's talk" + book a free 15-minute call, with their state's offer.
+async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,accessUrl:string,credit:number) {
+  const state=resolveDpaOfferState(lead);
+  const c=letsTalkEmailParts({firstName,state});
+  const book=letsTalkBookingUrl({state,prep:Number.isFinite(credit)&&credit>=640});
+  const publisher=await dpaEmailPublisher(db,email);
+  const amount=c.amount?`<div style="background:#021124;color:#FFFFFF;border-radius:10px;padding:18px 20px;margin:18px 0"><div style="font-size:30px;font-weight:900">${escapeDpaEmail(c.amount)}</div><div style="font-size:14px;color:#C9D6F2">${escapeDpaEmail(c.amountNote)}</div></div>`:"";
+  const bodyHtml=`<p>${escapeDpaEmail(c.intro)}</p>${amount}<p style="border-left:4px solid #D22630;padding-left:14px;font-weight:700">${escapeDpaEmail(c.urgency)}</p><p>${escapeDpaEmail(c.action)}</p><p style="color:#5B6A8E;font-size:14px">${escapeDpaEmail(c.ps)}</p>`;
+  const actions=[{label:"Book my free call now",url:book}];
+  if(accessUrl)actions.push({label:"Open my PREPHUB",url:accessUrl});
+  return {subject:c.subject,text:[c.title,c.intro,[c.amount,c.amountNote].filter(Boolean).join(" "),c.urgency,c.action,"Book my free call now: "+book,c.ps].filter(Boolean).join("\n\n"),
+    html:renderDpaEmail({...publisher,title:c.title,eyebrow:c.eyebrow,preheader:c.urgency,bodyHtml,actions,closing:"Let's get you home,"})};
 }
 
 async function intakeReceiptKey(payload: Record<string, unknown>) {
@@ -516,7 +530,8 @@ Deno.serve(async (req: Request) => {
     const dpa=lead.nurture_track==="dpa";
     const tracking=await emailActivity(supabase,lead.id).catch(()=>undefined);
     const instagram=instagramHandoff(lead.assessment) && !cohort && !ownerTest;
-    const dpaWelcome=dpa && !instagram ? await renderDpaIntakeWelcome(supabase,lead,email,tracking) : undefined;
+    const letsTalkFirst=!instagram && score<100;
+    const dpaWelcome=dpa && !instagram && !letsTalkFirst ? await renderDpaIntakeWelcome(supabase,lead,email,tracking) : undefined;
     let loginUrl="";
     if(!dpa) {
       try {
@@ -534,8 +549,14 @@ Deno.serve(async (req: Request) => {
     const handoff = instagram ? instagramEmail(firstName,
       dpa ? await prephubEntry(supabase,lead.id,"application") : loginUrl,
       await dpaEmailPublisher(supabase,email)) : undefined;
-    const result=dpa||loginUrl ? await sendPrepHubEmail(supabase, email,firstName,score,focusAreas,loginUrl,
-      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,handoff||dpaWelcome,tracking,resolveDpaOfferState(lead),dpa) : {ok:false,status:"temporarily_unavailable"};
+    let letsTalk:any;
+    if(letsTalkFirst)try{
+      const access=dpa?await prephubEntry(supabase,lead.id,"application").catch(()=>""):loginUrl;
+      letsTalk=await renderLetsTalkEmail(supabase,lead,email,firstName,access?(tracking?.link(access)||access):"",Number(payload.credit_score ?? lead.assessment?.credit_score));
+    }catch(error){console.error("Lets-talk email unavailable",error instanceof Error?error.message:"Unknown");}
+    const override=handoff||letsTalk||dpaWelcome||(dpa&&letsTalkFirst?await renderDpaIntakeWelcome(supabase,lead,email,tracking):undefined);
+    const result=dpa||loginUrl||letsTalk ? await sendPrepHubEmail(supabase, email,firstName,score,focusAreas,loginUrl,
+      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,override,tracking,resolveDpaOfferState(lead),dpa||Boolean(letsTalk)) : {ok:false,status:"temporarily_unavailable"};
     const emailSent=result.ok,emailStatus=result.status,emailProviderId="id" in result ? result.id : null;
 
     await supabase.from("lead_communications").insert({
@@ -543,9 +564,9 @@ Deno.serve(async (req: Request) => {
       channel: "email",
       direction: "outbound",
       provider: "resend",
-      template_key: dpa ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
-      subject: handoff?.subject || dpaWelcome?.subject || `${firstName}, your ${score}% PREPHUB plan is ready`,
-      summary: dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
+      template_key: letsTalk ? "prephub_intake_lets_talk" : dpa ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
+      subject: handoff?.subject || letsTalk?.subject || override?.subject || `${firstName}, your ${score}% PREPHUB plan is ready`,
+      summary: letsTalk ? "Let's talk: book a free 15-minute call" : dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,
       metadata: { email_status: emailStatus, readiness_score: score, offer_state:resolveDpaOfferState(lead), secure_entry_link_sent: Boolean(emailSent&&(handoff||loginUrl||dpaWelcome?.secureEntry)), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },
