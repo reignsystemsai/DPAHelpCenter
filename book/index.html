@@ -3,35 +3,35 @@
 <meta name="robots" content="noindex"><title>Book your call | DPA Help Center</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800;900&display=swap" rel="stylesheet">
 <style>
-:root{--navy:#0B1530;--red:#D22630;--muted:#5A6478}
+:root{--navy:#081F5C;--red:#D22630;--muted:#52617C;--blue:#0057B8}
 *{box-sizing:border-box}html{overflow-x:hidden}
 body{margin:0;font:16px/1.55 Inter,system-ui,sans-serif;color:var(--navy);background:linear-gradient(180deg,#FBFCFF 0%,#EEF3FF 50%,#F6F8FF 100%);min-height:100vh}
 .wrap{max-width:640px;margin:0 auto;padding:28px 18px 70px}
 .brand{font-weight:900;letter-spacing:.06em;font-size:14px}.brand span{color:var(--red)}
-.card{background:rgba(255,255,255,.66);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:26px;padding:26px 24px;margin-top:18px;box-shadow:0 18px 50px rgba(11,21,48,.06)}
+.card{background:rgba(255,255,255,.66);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:26px;padding:26px 24px;margin-top:18px;box-shadow:0 18px 50px rgba(8,31,92,.06)}
 h1{font-size:clamp(30px,6vw,42px);font-weight:900;letter-spacing:-.03em;line-height:1.08;margin:18px 0 6px}
 h2{font-size:22px;font-weight:900;letter-spacing:-.02em;margin:0 0 6px}
 .muted{color:var(--muted)}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--red)}
 .big{font-size:clamp(24px,6vw,30px);font-weight:900;letter-spacing:-.03em;line-height:1.15}
 .btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 26px;border:none;border-radius:999px;background:var(--red);color:#fff;font:700 16px Inter;cursor:pointer;box-shadow:0 12px 28px rgba(210,38,48,.28);width:100%}
-.btn:disabled{opacity:.55;cursor:default}.ghost{background:#fff;color:var(--navy);box-shadow:0 6px 18px rgba(11,21,48,.08)}
-.field{width:100%;height:52px;border:none;border-radius:16px;background:#fff;padding:0 16px;font:500 16px Inter;color:var(--navy);box-shadow:0 4px 14px rgba(11,21,48,.05)}
+.btn:disabled{opacity:.55;cursor:default}.ghost{background:#fff;color:var(--navy);box-shadow:0 6px 18px rgba(8,31,92,.08)}
+.field{width:100%;height:52px;border:none;border-radius:16px;background:#fff;padding:0 16px;font:500 16px Inter;color:var(--navy);box-shadow:0 4px 14px rgba(8,31,92,.05)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stack{display:grid;gap:12px;margin-top:16px}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);line-height:1.5}.chk input{margin-top:3px}
 .days{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}.days::-webkit-scrollbar{display:none}
 .day{flex:0 0 auto;border:none;border-radius:16px;background:#fff;padding:10px 14px;font:600 14px Inter;color:var(--muted);cursor:pointer;text-align:center;line-height:1.3}
 .day.on{background:var(--navy);color:#fff}.day b{display:block;font-size:18px}
 .times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-.time{border:none;border-radius:14px;background:#fff;height:46px;font:600 15px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(11,21,48,.05)}
+.time{border:none;border-radius:14px;background:#fff;height:46px;font:600 15px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(8,31,92,.05)}
 .time.on{background:var(--red);color:#fff}
-.choice{display:grid;gap:10px;margin-top:14px}.choice button{height:auto;padding:16px 18px;text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;background:#fff;color:var(--navy);box-shadow:0 4px 14px rgba(11,21,48,.06)}
+.choice{display:grid;gap:10px;margin-top:14px}.choice button{height:auto;padding:16px 18px;text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;background:#fff;color:var(--navy);box-shadow:0 4px 14px rgba(8,31,92,.06)}
 .choice small{display:block;font-weight:500;color:var(--muted);font-size:13px;margin-top:2px}
 ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.ticks li{display:flex;gap:10px}ul.ticks li:before{content:"✓";color:#fff;background:var(--red);border-radius:50%;width:22px;height:22px;flex:0 0 22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}
-.msg{font-size:14px;margin-top:10px}.err{color:var(--red);font-weight:600}
+.msg{font-size:14px;margin-top:10px}.urgent{background:var(--navy);color:#fff;line-height:1.55}.urgent b{font-size:18px;display:block;margin-bottom:6px}.err{color:var(--red);font-weight:600}
 .done{display:flex;gap:12px;align-items:center;padding:14px 16px;background:#fff;border-radius:16px;margin-top:10px}.done i{font-style:normal;color:#fff;background:var(--navy);border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
 @media(max-width:480px){.times{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr 1fr}}
 </style></head><body><div class="wrap">
-<a class="brand" href="/" style="text-decoration:none;color:inherit"><span>DPA</span> HELP CENTER</a>
+<a class="brand" href="/" style="text-decoration:none;color:var(--navy)"><span>DPA</span> HELP CENTER</a><div class="muted" style="font-size:12px;margin-top:2px">Where Homebuyers Prepare for Homeownership</div>
 <div id="app"></div>
 <p class="muted" style="font-size:12px;margin-top:26px;text-align:center">Questions? Call 1-833-302-8953 · <a href="/privacy/" style="color:inherit">Privacy Policy</a></p>
 </div>
@@ -40,36 +40,46 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
   const API = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/leadleve-booking';
   const q = new URLSearchParams(location.search);
   const app = document.getElementById('app');
-  const S = { track: q.get('track') === 'credit' ? 'credit' : q.get('track') === 'homebuyer' ? 'homebuyer' : null, step: 'start',
+  const S = { track: ['credit', 'homebuyer', 'prep'].includes(q.get('track')) ? q.get('track') : null, step: 'start',
     who: { first: q.get('first') || '', last: q.get('last') || '', phone: q.get('phone') || '', email: q.get('email') || '', zip: q.get('zip') || '', sms: false },
     queue: [], booked: [], ref: q.get('ref') || null };
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const call = async (b) => { const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Something went wrong. Please call 1-833-302-8953.'); return j; };
-  const NAMES = { 'credit repair': 'credit and down payment specialist', 'real estate': 'real estate agent', 'mortgage': 'loan officer' };
+  const NAMES = { 'credit repair': 'down payment specialist', 'real estate': 'real estate agent', 'mortgage': 'loan officer' };
   const fmtDay = (d) => d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'America/New_York' });
   const fmtNum = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
   const fmtTime = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
   const dayKey = (d) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
+  const stOf = (z) => { const p = +String(z).slice(0, 3); return p >= 320 && p <= 349 ? 'FL' : (p >= 300 && p <= 319) || p === 398 || p === 399 ? 'GA' : null; };
+  S.st = ['FL', 'GA'].includes((q.get('state') || '').toUpperCase()) ? q.get('state').toUpperCase() : (S.who.zip ? stOf(S.who.zip) : null);
+  const AMT = { FL: ['$35,000', 'Florida'], GA: ['$12,500', 'Georgia'] };
+  function offer() {
+    const lines = (S.st ? [S.st] : ['FL', 'GA']).map((k) => `<div class="big">Get up to <span style="color:var(--red)">${AMT[k][0]}</span> in ${AMT[k][1]}</div>`).join('');
+    return `<div class="card" id="offer"><div class="eyebrow">Down payment assistance</div><div style="margin-top:6px">${lines}</div><p class="muted" style="margin:8px 0 0">Toward your down payment and closing costs.</p></div>`;
+  }
+  function watchZip() { const z = document.querySelector('#f [name=zip]'); if (!z) return;
+    z.addEventListener('input', () => { if (/^\d{5}$/.test(z.value)) { const st = stOf(z.value); if (st && st !== S.st) { S.st = st; const o = document.getElementById('offer'); if (o) o.outerHTML = offer(); } } }); }
   function start() {
     if (S.track) return intro();
-    app.innerHTML = `<h1>Book your free call and get the details.</h1><div class="card offer" style="margin-bottom:0"><div class="eyebrow">Down payment assistance</div><div class="big" style="margin-top:6px">Get up to <span style="color:var(--red)">$35,000</span> in Florida</div><div class="big">Get up to <span style="color:var(--red)">$12,500</span> in Georgia</div><p class="muted" style="margin:8px 0 0">Toward your down payment and closing costs.</p></div><p class="muted" style="margin-top:16px">One quick question so we match you with the right specialist.</p>
+    app.innerHTML = `<h1>Book your free call and get the details.</h1>${offer()}<p class="muted" style="margin-top:16px">One quick question so we match you with the right specialist.</p>
       <div class="card"><h2>What is your credit score?</h2><p class="muted" style="margin:0">Your best estimate is fine.</p>
       <div class="choice"><button class="btn" data-t="homebuyer">640 or higher<small>Talk with a real estate agent and a loan officer</small></button>
       <button class="btn" data-t="credit">Under 640, or not sure<small>Learn how down payment assistance can help you get there</small></button></div></div>`;
     app.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { S.track = b.dataset.t; intro(); }));
   }
   function intro() {
-    S.queue = S.track === 'credit' ? ['credit repair'] : ['real estate', 'mortgage'];
-    const credit = S.track === 'credit';
+    S.queue = S.track === 'credit' ? ['credit repair'] : S.track === 'prep' ? ['mortgage'] : ['real estate', 'mortgage'];
+    const credit = S.track === 'credit' || S.track === 'prep';
     app.innerHTML = credit
-      ? `<h1>Let's talk. You're closer than you think.</h1><div class="card offer"><div class="eyebrow">Down payment assistance</div><div class="big" style="margin-top:6px">Get up to <span style="color:var(--red)">$35,000</span> in Florida</div><div class="big">Get up to <span style="color:var(--red)">$12,500</span> in Georgia</div><p class="muted" style="margin:8px 0 0">Toward your down payment and closing costs.</p></div>
-        <div class="card"><h2>Book your free call and get the details</h2><p class="muted" style="margin:0">A 15-minute phone call. Pick any time that works for you.</p>${form()}</div>`
-      : `<h1>You're ready for the next step.</h1><div class="card offer"><div class="eyebrow">Down payment assistance</div><div class="big" style="margin-top:6px">Get up to <span style="color:var(--red)">$35,000</span> in Florida</div><div class="big">Get up to <span style="color:var(--red)">$12,500</span> in Georgia</div><p class="muted" style="margin:8px 0 0">Toward your down payment and closing costs.</p></div><p class="muted" style="margin-top:16px">Book two short calls to get the details: one with a real estate agent and one with a loan officer.</p>
+      ? `<div class="eyebrow" style="margin-top:18px">You're not denied. You're just a little unprepared.</div><h1 style="margin-top:8px">Let's talk. You're closer than you think.</h1>${offer()}
+        <div class="card urgent"><b>This call could be the difference between renting another year and owning your first home.</b><br>Get the details on the money you may qualify for and exactly what to do next. It's free, and it only takes 15 minutes.</div>
+        <div class="card"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p>${form()}</div>`
+      : `<h1>You're ready for the next step.</h1>${offer()}<p class="muted" style="margin-top:16px">Book two short calls to get the details: one with a real estate agent and one with a loan officer.</p>
         <div class="card"><ul class="ticks" style="margin:0"><li><b>Call 1:</b>&nbsp;Real estate agent · 15 minutes</li><li><b>Call 2:</b>&nbsp;Loan officer · 15 minutes</li></ul></div>
         <div class="card"><h2>Your details</h2>${form()}</div>`;
-    bindForm();
+    bindForm(); watchZip();
   }
   function form() {
     const w = S.who;
@@ -79,7 +89,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
       <input class="field" name="zip" placeholder="ZIP code" required inputmode="numeric" maxlength="5" autocomplete="postal-code" value="${esc(w.zip)}">
       <label class="chk"><input type="checkbox" name="consent" required><span>I agree to be called at this number by the DPA Help Center affiliate professional assigned to my call, about my call and buying a home. I have read the <a href="/privacy/" target="_blank" style="color:inherit">Privacy Policy</a>.</span></label>
       <label class="chk"><input type="checkbox" name="sms"><span>Optional: text me reminders about my call. Message and data rates may apply. Reply STOP to opt out.</span></label>
-      <button class="btn" type="submit">Get the details: pick my time</button><div class="msg" id="fm"></div></form>`;
+      <button class="btn" type="submit">Book my free call now</button><div class="msg" id="fm"></div></form>`;
   }
   function bindForm() {
     const f = document.getElementById('f');
@@ -91,7 +101,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
   async function pick(note = '') {
     const ind = S.queue[0]; if (!ind) return finish();
     const n = S.booked.length + 1, total = S.booked.length + S.queue.length;
-    app.innerHTML = `<h1>Pick a time</h1><p class="muted">${total > 1 ? `Call ${n} of ${total}: ` : ''}your ${NAMES[ind]}. Times are Eastern.</p><div class="card" id="pk"><p class="muted">Finding open times…</p></div>`;
+    app.innerHTML = `<h1>Pick your time</h1><p class="muted">${total > 1 ? `Call ${n} of ${total}: ` : ''}your ${NAMES[ind]}. Times are Eastern.</p><div class="card" id="pk"><p class="muted">Finding open times…</p></div>`;
     let r; try { r = await call({ action: 'slots', industry: ind, zip: S.who.zip }); } catch (e) { document.getElementById('pk').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     const taken = S.booked.map((b) => Date.parse(b.starts_at));
     const slots = r.slots.map((s) => new Date(s)).filter((d) => taken.every((t) => Math.abs(d - t) >= 60 * 60000));
@@ -119,7 +129,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
     const ind = S.queue[0], w = S.who;
     try {
       const r = await call({ action: 'book', industry: ind, slot: S.slot, first_name: w.first, last_name: w.last, phone: w.phone, email: w.email, zip: w.zip,
-        consent: true, sms: w.sms, source_ref: S.ref });
+        consent: true, sms: w.sms, source_ref: S.ref, prep: S.track === 'prep' && ind === 'mortgage' });
       S.booked.push({ ind, starts_at: r.starts_at, with: r.with }); S.queue.shift(); S.slot = null; S.day = null; pick();
     } catch (e) { S.slot = null; pick(e.message); }
   }
