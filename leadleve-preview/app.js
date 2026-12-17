@@ -1,0 +1,532 @@
+/* PREPHUB Workspace – member app (login, CRM, lead profile, pipeline setup). */
+let TOKEN = null; try { TOKEN = localStorage.getItem('ph_ws_session'); } catch (e) {}
+async function api(action, body = {}) {
+  const res = await fetch(PH_CONFIG.api, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(TOKEN ? { 'x-ws-session': TOKEN } : {}) },
+    body: JSON.stringify({ action, ...body }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const err = new Error(data.error || 'Something went wrong.'); err.status = res.status; throw err; }
+  return data;
+}
+async function bapi(action, body = {}) {
+  const res = await fetch(PH_CONFIG.api.replace('workspace-api', 'leadleve-booking'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...(TOKEN ? { 'x-ws-session': TOKEN } : {}) },
+    body: JSON.stringify({ action, ...body }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+  return data;
+}
+function setToken(t) { TOKEN = t; try { t ? localStorage.setItem('ph_ws_session', t) : localStorage.removeItem('ph_ws_session'); } catch (e) {} }
+const app = document.getElementById('app');
+const S = { user: null, ws: null, tab: 'crm', leadId: null, leads: [], steps: [], progress: [] };
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const daysIn = (d) => Math.max(1, Math.ceil((Date.now() - new Date(d)) / 864e5));
+const name = (l) => esc([l.first_name, l.last_name].filter(Boolean).join(' ') || 'Unnamed lead');
+
+/* ---------- auth (light glass) ---------- */
+const CITIES = { FL: ['Miami', 'Fort Lauderdale', 'Orlando', 'Tampa'], GA: ['Atlanta', 'Savannah'] };
+const LEVE = { 'Mortgage': 'Mortgage Leve', 'Credit Repair': 'Credit Leve', 'Real Estate': 'Real Estate Leve' };
+function authFrame(inner) {
+  app.innerHTML = `<div class="auth">
+    <div class="auth-top"><a href="/" class="mark"><span>LEAD</span>LEVE</a><a href="/" class="linkbtn">Back to site</a></div>
+    <div class="auth-panel">${inner}</div></div>`;
+}
+function renderLogin(note = '', email = '') {
+  if (email) return renderCode(email, note);
+  authFrame(`
+    <div class="label">Members</div><h1>Welcome back</h1>
+    <form id="loginForm">
+      <label class="fl"><span>Email</span><input class="input" type="email" name="email" required placeholder="you@yourcompany.com" autocomplete="email"></label>
+      <button class="btn navy-btn" type="submit">Send my login code</button>
+      <div class="msg" style="text-align:center;color:${note ? 'var(--red)' : 'var(--muted)'}">${esc(note) || 'We email you a 6-digit code. No password to remember.'}</div>
+      <button type="button" class="linkbtn" id="toSignup">New here? Get started</button>
+    </form>`);
+  document.getElementById('toSignup').onclick = () => renderSignup();
+  document.getElementById('loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const em = e.target.email.value.trim();
+    const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Sending…';
+    try { await api('send_code', { email: em }); renderCode(em); } catch (err) { renderLogin(err.message); }
+  };
+}
+
+function renderSignup(note = '') {
+  authFrame(`
+    <div class="steps-row"><span class="on">Account</span><span>Payment</span><span>Calendar</span></div>
+    <h1>Claim your seat</h1>
+    <div class="msg" style="margin-top:8px">Create your LeadLeve account. Next you'll add a card and set your calendar.</div>
+    <form id="signupForm">
+      <div class="fl"><span>Industry</span><div class="pickwords" id="pwInd">${Object.keys(LEVE).map((x) => `<button type="button" class="pw${S.industry === x ? ' on' : ''}" data-v="${x}">${x}</button>`).join('')}</div></div>
+      <div class="fl"><span>City</span><div id="pwCity" style="display:flex;flex-direction:column;gap:8px">${Object.entries(CITIES).map(([st, list]) => `<div class="pickwords"><span style="font-size:16px;font-weight:800;color:var(--navy);align-self:center;min-width:78px">${st === 'FL' ? 'Florida' : 'Georgia'}</span>${list.map((c) => `<button type="button" class="pw${S.city === c && S.state === st ? ' on' : ''}" data-st="${st}" data-c="${c}">${c}</button>`).join('')}</div>`).join('')}</div></div>
+      <label class="fl"><span>Your name</span><input class="input" name="name" required autocomplete="name" placeholder="First and last name"></label>
+      <label class="fl"><span>Company</span><input class="input" name="company" autocomplete="organization" placeholder="Optional"></label>
+      <label class="fl"><span>Email</span><input class="input" type="email" name="email" required autocomplete="email" placeholder="you@yourcompany.com"></label>
+      <button class="btn" type="submit">Create my account</button>
+      <div class="msg" style="text-align:center;color:${note ? 'var(--red)' : 'var(--muted)'}">${esc(note) || 'We email you a 6-digit code to confirm your email.'}</div>
+      <button type="button" class="linkbtn" id="haveAccount">I already have an account</button>
+    </form>`);
+  const f = document.getElementById('signupForm');
+  f.querySelectorAll('#pwInd .pw').forEach((b) => (b.onclick = () => { S.industry = b.dataset.v; f.querySelectorAll('#pwInd .pw').forEach((x) => x.classList.toggle('on', x === b)); }));
+  f.querySelectorAll('#pwCity .pw').forEach((b) => (b.onclick = () => { S.city = b.dataset.c; S.state = b.dataset.st; f.querySelectorAll('#pwCity .pw').forEach((x) => x.classList.toggle('on', x === b)); }));
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!S.industry) return renderSignup('Choose your industry.');
+    if (!S.city) return renderSignup('Choose your city.');
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Creating…';
+    try {
+      const em = f.email.value.trim();
+      await api('signup', { name: f.name.value.trim(), company: f.company.value.trim(), email: em, state: S.state, city: S.city, industry: S.industry.toLowerCase() });
+      renderCode(em);
+    } catch (err) { renderSignup(err.message); }
+  };
+  document.getElementById('haveAccount').onclick = () => renderLogin();
+}
+
+function renderCode(email, note = '') {
+  authFrame(`
+    <div class="label">Check your email</div><h1>Enter your code</h1>
+    <div class="msg" style="margin-top:8px">If this email has an account, we sent a 6-digit code to <strong style="color:var(--navy)">${esc(email)}</strong>.</div>
+    <form id="codeForm">
+      <input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="••••••"
+        style="font-size:32px;letter-spacing:.5em;text-align:center;height:68px" aria-label="6-digit code">
+      <button class="btn navy-btn" type="submit">Log in</button>
+      <div class="msg" style="text-align:center;color:${note ? 'var(--red)' : 'var(--muted)'}">${esc(note) || 'The code works for 1 hour.'}</div>
+      <div style="display:flex;justify-content:center;gap:22px"><button type="button" class="linkbtn" id="resend">Send a new code</button><button type="button" class="linkbtn" id="change">Use a different email</button></div>
+    </form>`);
+  const f = document.getElementById('codeForm');
+  f.code.focus();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    try { const { token } = await api('verify_code', { email, code: f.code.value.trim() }); setToken(token); location.href = '/app/'; }
+    catch (err) { renderCode(email, err.message + ' Check it or send a new one.'); }
+  };
+  document.getElementById('resend').onclick = async () => { try { await api('send_code', { email }); renderCode(email); } catch (err) { renderCode(email, err.message); } };
+  document.getElementById('change').onclick = () => renderLogin();
+}
+
+/* ---------- data ---------- */
+async function loadPipeline() {
+  const d = await api('pipeline');
+  S.agreement = d.workspace?.industry === 'real estate' ? await api('agreement') : null;
+  S.user = { email: d.email }; S.ws = d.workspace; S.cal = d.calendar || {}; S.leadsThisMonth = d.leadsThisMonth || 0; S.shop = d.shop || { available: 0, unit_cents: 0, credit_cents: 0, purchases: [] }; try { S.book = await bapi('prefs_get'); } catch (e) { S.book = null; } S.leads = d.leads; S.steps = d.steps; S.progress = d.progress;
+}
+const engagedSteps = () => S.steps.filter((x) => x.stage === 'engaged');
+const doneCount = (leadId) => S.progress.filter((p) => p.lead_id === leadId && engagedSteps().some((s) => s.id === p.step_id)).length;
+
+/* ---------- shell ---------- */
+function shell(inner) {
+  const tabs = [['clients', 'Get clients'], ['crm', 'CRM'], ['webinar', 'Webinar'], ['calendar', 'Calendar'], ['setup', 'Pipeline setup']].concat(S.agreement?.required ? [['agreement', 'Agreement']] : []);
+  app.innerHTML = `
+  <div class="shell">
+    <nav>
+      <a class="mark" href="/" style="padding:0 10px;text-decoration:none;color:inherit;display:block"><span>LEAD</span>LEVE</a>
+      <div class="label" style="padding:0 10px 18px">${esc(S.ws.department)}</div>
+      ${tabs.map(([k, v]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${v}</button>`).join('')}
+      <div class="who"><strong style="color:var(--navy);font-size:13px">${esc(S.ws.name)}</strong><br>LeadLeve member<br>${esc(S.user.email)}<br><button id="out" style="padding:6px 0;border:none;background:none;color:var(--red);font-weight:600">Log out</button></div>
+    </nav>
+    <main>${inner}</main>
+  </div>`;
+  app.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+  document.getElementById('out').onclick = async () => { try { await api('logout'); } catch (e) {} setToken(null); location.reload(); };
+}
+function go(tab, leadId = null) { S.tab = tab; S.leadId = leadId; render(); }
+
+/* ---------- CRM ---------- */
+function crmView() {
+  const by = (s) => S.leads.filter((l) => l.section === s);
+  const n = by('new'), e = by('engaged'), r = by('ready');
+  const total = engagedSteps().length;
+  const counter = (v, label, color) => `<div class="counter"><div class="n">${v}</div><div class="label" style="letter-spacing:.16em">${label}</div><div style="width:76px;height:3px;margin:8px auto 0;background:${color}"></div></div>`;
+  const row = (l, cells) => `<tr><td><a href="#" data-lead="${l.id}" style="font-weight:700">${name(l)}</a><div class="msg">${esc(l.phone)}</div></td>${cells}</tr>`;
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div class="label">Client preparation pipeline</div>
+    <button class="btn" id="addLead" style="height:42px;font-size:12px;letter-spacing:.08em">+ ADD LEAD</button>
+  </div>
+  <section class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;padding:18px 24px">
+    <div><div class="label">Your plan</div><div style="font-weight:800;font-size:18px;margin-top:4px">${S.ws.plan_status === 'trial' ? 'Trial' : 'Member'} · CRM${S.ws.has_webinar ? ' · Webinar' : ''}${S.ws.has_calendar ? ' · Calendar' : ''}</div></div>
+    <div style="min-width:220px;flex:0 1 320px"><div class="label">Leads this month</div>
+      ${S.ws.lead_package ? `<div style="display:flex;align-items:center;gap:10px;margin-top:6px"><div class="bar" style="flex:1"><i style="width:${Math.min(100, (S.leadsThisMonth / S.ws.lead_package) * 100)}%"></i></div><strong>${S.leadsThisMonth} of ${S.ws.lead_package}</strong></div>`
+        : `<div class="msg" style="margin-top:6px">No lead package yet</div>`}</div>
+  </section>
+  <section class="card" style="border-radius:28px;display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span style="font-weight:900;font-size:30px;letter-spacing:-.02em;text-transform:uppercase">${esc(S.ws.department)}</span><span class="label">All active leads</span></div>
+    <div class="counters">
+      ${counter(n.length, 'New / Not Engaged', '#D22630')}${counter(e.length, 'Engaged / Preparation', '#021124')}
+      ${counter(r.length, esc(S.ws.ready_label), '#1F8A5B')}${counter(S.leads.length, 'Leads', '#021124')}
+    </div>
+  </section>
+  <section class="card section"><h2><span class="dot" style="background:#D22630"></span>New / Not Engaged <span style="font-weight:300;color:#5A6478">${n.length}</span></h2>
+    ${n.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:40%">Lead</th><th style="width:20%">Day</th><th style="width:40%">Email</th></tr></thead><tbody>
+      ${n.map((l) => row(l, `<td>Day ${daysIn(l.created_at)}</td><td>${esc(l.email)}</td>`)).join('')}</tbody></table></div>` : '<div class="empty">No new leads right now.</div>'}
+  </section>
+  <section class="card section"><h2><span class="dot" style="background:#021124"></span>Engaged / Preparation <span style="font-weight:300;color:#5A6478">${e.length}</span></h2>
+    ${e.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:40%">Lead</th><th style="width:40%">Track</th><th style="width:20%">Day</th></tr></thead><tbody>
+      ${e.map((l) => { const d = doneCount(l.id); return row(l, `<td><div style="display:flex;align-items:center;gap:10px"><div class="bar" style="flex:1"><i style="width:${total ? (d / total) * 100 : 0}%"></i></div><strong style="font-size:12px">${d} of ${total}</strong></div></td><td>Day ${daysIn(l.created_at)}</td>`); }).join('')}</tbody></table></div>` : '<div class="empty">No engaged leads yet.</div>'}
+  </section>
+  <section class="card section"><h2><span class="dot" style="background:var(--red)"></span>${esc(S.ws.ready_label)} <span style="font-weight:300;color:var(--muted)">${r.length}</span></h2>
+    <div class="msg" style="margin:6px 0 12px">Qualified. These leads are offered your calendar automatically.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px">${r.map((l) => `<a href="#" data-lead="${l.id}" style="flex:1 1 240px;padding:16px;border-radius:18px;background:rgba(255,255,255,.7);font-weight:700">${name(l)}</a>`).join('') || '<div class="msg">None yet.</div>'}</div>
+  </section>`;
+}
+
+/* ---------- lead profile ---------- */
+function leadView() {
+  const l = S.leads.find((x) => x.id === S.leadId);
+  if (!l) return '<div class="empty">Lead not found.</div>';
+  const steps = engagedSteps();
+  const done = new Set(S.progress.filter((p) => p.lead_id === l.id).map((p) => p.step_id));
+  return `
+  <a href="#" id="back" style="font-size:13px;font-weight:700">← Back to CRM</a>
+  <section class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;align-items:center">
+    <div><div class="label">${esc(l.section)} · Day ${daysIn(l.created_at)}</div>
+      <h1 style="margin:4px 0;font-size:40px;font-weight:900;letter-spacing:-.02em">${name(l)}</h1>
+      <div class="msg" style="font-size:15px">${esc(l.phone)} · ${esc(l.email)} ${l.state ? '· ' + esc(l.state) : ''}</div></div>
+    <div style="display:flex;gap:10px">${l.phone ? `<a class="btn" style="display:flex;align-items:center" href="tel:${esc(l.phone)}">Call</a><a class="btn ghost" style="display:flex;align-items:center" href="sms:${esc(l.phone)}">Text</a>` : ''}</div>
+  </section>
+  <section class="card" style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:22px;font-weight:800">${esc(S.ws.department)} track</h2>
+    ${steps.length ? `<div style="display:grid;grid-template-columns:repeat(${steps.length},minmax(0,1fr));gap:10px">
+      ${steps.map((s) => `<button data-step="${s.id}" style="text-align:left;border:none;background:none;padding:0;display:flex;flex-direction:column;gap:8px">
+        <div style="height:6px;border-radius:6px;background:${done.has(s.id) ? '#021124' : '#E2E7F0'}"></div>
+        <strong style="font-size:13px">${esc(s.label)}</strong><span class="msg">${done.has(s.id) ? 'Done' : 'Tap to mark done'}</span></button>`).join('')}</div>`
+      : '<div class="empty">No engagement points yet. Set them up in Pipeline setup.</div>'}
+  </section>
+  ${completeCard(l)}`;
+}
+
+const MILESTONES = { 'credit repair': 'Credit repair complete: 640+ credit score', 'tax': '2 years of tax returns filed' };
+function completeCard(l) {
+  const m = MILESTONES[S.ws.industry]; if (!m) return '';
+  if (l.completed_at) return `<section class="card" style="display:flex;align-items:center;gap:14px"><div style="width:36px;height:36px;border-radius:50%;background:#021124;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900">✓</div><div><div class="label">Complete</div><strong>${esc(m)}</strong> · ${new Date(l.completed_at).toLocaleDateString()}</div></section>`;
+  return `<section class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px">
+    <div><div class="label">When you're done</div><strong style="font-size:18px">${esc(m)}</strong>
+      ${S.ws.industry === 'tax' ? `<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="consent"> Client signed and dated consent to share this status</label>` : ''}</div>
+    <button class="btn" id="markComplete">MARK COMPLETE</button></section>`;
+}
+
+/* ---------- pipeline setup (manual editor; AI chat comes next) ---------- */
+function setupView() {
+  const list = (stage) => S.steps.filter((s) => s.stage === stage);
+  const col = (stage, title, hint) => `
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="label" style="color:#021124">${title}</div><div class="msg">${hint}</div>
+      ${list(stage).map((s) => `<div style="padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.7);font-weight:600;font-size:14px;display:flex;justify-content:space-between;gap:8px">${s.position} · ${esc(s.label)}<button data-del="${s.id}" aria-label="Remove ${esc(s.label)}" style="border:none;background:none;color:#5A6478">✕</button></div>`).join('')}
+      <form data-add="${stage}" style="display:flex;gap:8px"><input class="input" name="label" placeholder="Add a step" required><button class="btn ghost" type="submit">Add</button></form>
+    </div>`;
+  return `
+  <div><div class="label">Built from how you do business</div><h1 style="margin:6px 0 0;font-size:36px;font-weight:900">Pipeline setup</h1></div>
+  <form id="readyForm" class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <label style="font-weight:700">What do you call a client who's ready?</label>
+    <input class="input" name="ready" value="${esc(S.ws.ready_label)}" style="max-width:280px"><button class="btn" type="submit">Save</button>
+  </form>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
+    ${col('engaged', 'Engaged · your engagement points', 'What a client does before they are ready to buy.')}
+    ${col('purchase', 'Purchase · how they buy', 'What happens once they are ready.')}
+  </div>`;
+}
+
+const soon = (t, d) => `<div><div class="label">${t}</div><h1 style="margin:6px 0 0;font-size:36px;font-weight:900">${t}</h1></div><div class="card msg">${d}</div>`;
+
+/* ---------- render + events ---------- */
+/* ---------- referral agreement (real estate) ---------- */
+const sig = (t) => `<span style="font-family:'Great Vibes',cursive;font-size:36px;color:var(--navy);line-height:1">${esc(t)}</span>`;
+function agreementDoc(a, signedBlock) {
+  const v = a.version;
+  return `<div class="label">Version ${esc(v.version)}</div><h1 style="margin:8px 0 0;font-size:30px;font-weight:900;letter-spacing:-.02em">${esc(v.title)}</h1>
+    <div style="margin-top:20px;white-space:pre-wrap;font-size:14px;line-height:1.65;color:#2A3550">${esc(v.body)}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:28px">
+      <div><div class="label">Referring Agent</div><div style="margin-top:6px">${sig(v.referrer_name)}</div>
+        <div class="msg" style="margin-top:6px">${esc(v.referrer_name)}, Realtor · ${esc(v.referrer_broker)}<br>Signed ${new Date(v.referrer_signed_at).toLocaleDateString()}</div></div>
+      <div><div class="label">Receiving Agent</div>${signedBlock}</div>
+    </div>`;
+}
+function renderAgreementSign(note = '') {
+  const a = S.agreement;
+  app.innerHTML = `<div class="auth"><div class="auth-top"><a class="mark" href="/" style="text-decoration:none;color:inherit"><span>LEAD</span>LEVE</a><button class="linkbtn" id="out2">Log out</button></div>
+    <div class="auth-panel" style="max-width:760px">
+      <div class="steps-row"><span>Account</span><span class="on">Your signature</span><span>Calendar</span></div>
+      <h1 style="margin-top:6px">Set up your signature</h1><div class="msg" style="margin:10px 0 22px">Your referral agreement is with Douglas R. Thompson, Realtor, La Rosa Realty. Sign it once here. After that, every real estate client you buy is signed under this agreement with one click. No forms each time.</div>
+      ${agreementDoc(a, `<div class="msg" style="margin-top:10px">Signs below</div>`)}
+      <form id="agForm" style="margin-top:34px">
+        <div class="label" style="color:var(--navy)">Your details</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+          <label class="fl"><span>Full legal name</span><input class="input" name="agent_name" required value="${esc(S.ws.owner_name || '')}"></label>
+          <label class="fl"><span>Phone</span><input class="input" name="agent_phone" required inputmode="tel"></label>
+          <label class="fl"><span>License number</span><input class="input" name="license_number" required></label>
+          <label class="fl"><span>License state</span><input class="input" name="license_state" required maxlength="2" value="${esc(S.ws.state || '')}"></label>
+        </div>
+        <div class="label" style="color:var(--navy);margin-top:10px">Your broker</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+          <label class="fl"><span>Brokerage name</span><input class="input" name="broker_name" required></label>
+          <label class="fl"><span>Broker license number</span><input class="input" name="broker_license" required></label>
+          <label class="fl" style="grid-column:1/-1"><span>Brokerage address</span><input class="input" name="broker_address" required></label>
+          <label class="fl"><span>Broker phone</span><input class="input" name="broker_phone" required inputmode="tel"></label>
+          <label class="fl"><span>Broker email</span><input class="input" name="broker_email" type="email" required></label>
+        </div>
+        <div class="label" style="color:var(--navy);margin-top:10px">Sign</div>
+        <label class="fl"><span>Type your full legal name to sign</span><input class="input" name="signature" required autocomplete="off"></label>
+        <div id="sigPreview" style="min-height:46px"></div>
+        <label class="msg" style="display:flex;gap:10px;align-items:flex-start;line-height:1.5"><input type="checkbox" name="agree" required style="margin-top:3px">I have read this agreement and agree to sign it electronically. My typed name is my signature, and it is applied to every real estate client I buy.</label>
+        <button class="btn" type="submit">Save my signature</button>
+        <div class="msg" style="text-align:center;color:${note ? 'var(--red)' : 'var(--muted)'}">${esc(note) || 'Your signature is saved to your file and attached to every real estate client you buy. View it any time under Agreement.'}</div>
+      </form>
+    </div></div>`;
+  const f = document.getElementById('agForm');
+  f.signature.oninput = () => { document.getElementById('sigPreview').innerHTML = f.signature.value ? sig(f.signature.value) : ''; };
+  document.getElementById('out2').onclick = async () => { try { await api('logout'); } catch (e) {} setToken(null); location.href = '/app/?login=1'; };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Signing…';
+    const body = Object.fromEntries(['agent_name', 'agent_phone', 'license_number', 'license_state', 'broker_name', 'broker_license', 'broker_address', 'broker_phone', 'broker_email', 'signature'].map((k) => [k, f[k].value]));
+    try { await api('sign_agreement', { ...body, agree: f.agree.checked }); S.agreement = await api('agreement'); render(); }
+    catch (err) { renderAgreementSign(err.message); }
+  };
+}
+function agreementView() {
+  const a = S.agreement, g = a.signed;
+  return `<section class="float" style="padding:36px">${agreementDoc(a, `<div style="margin-top:6px">${sig(g.signature)}</div><div class="msg" style="margin-top:6px">${esc(g.agent_name)} · ${esc(g.broker_name)}<br>Signed ${new Date(g.signed_at).toLocaleString()}</div>`)}
+    <div style="margin-top:24px"><button class="btn ghost" onclick="window.print()">Print or save as PDF</button></div></section>`;
+}
+
+/* ---------- get clients (buy from city inventory) ---------- */
+const usd = (c) => '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
+function clientsView(note = '') {
+  const sh = S.shop, ind = S.ws.industry, re = ind === 'real estate', avail = sh.available;
+  S.qty = Math.max(1, Math.min(S.qty || 1, Math.max(avail, 1)));
+  const total = S.qty * sh.unit_cents, credit = Math.min(sh.credit_cents, total), charge = total - credit;
+  const g = S.agreement?.signed;
+  const buys = (sh.purchases || []).filter((p) => p.status === 'paid');
+  return `<div style="display:grid;gap:18px;max-width:760px">
+    <section class="float" style="padding:32px">
+      <div class="label" style="color:var(--red)">Clients available in ${esc(S.ws.city || '')}</div>
+      <div style="display:flex;align-items:baseline;gap:12px;margin-top:6px"><span style="font-size:64px;font-weight:900;letter-spacing:-.04em;line-height:1">${avail}</span><span class="msg">${esc(ind)} client${avail === 1 ? '' : 's'} ready now</span></div>
+      <div class="msg" style="margin-top:8px">${usd(sh.unit_cents)} per client${re ? ' + 25% referral fee at closing' : ''}. Clients go straight into your CRM.</div>
+      ${avail ? `<div style="display:flex;align-items:center;gap:14px;margin-top:26px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.7);border-radius:999px;padding:6px">
+          <button class="btn ghost" id="qMinus" style="width:44px;height:44px;padding:0;font-size:22px">−</button>
+          <input id="qty" inputmode="numeric" value="${S.qty}" style="width:70px;text-align:center;font-size:24px;font-weight:900;border:none;background:none;color:var(--navy)">
+          <button class="btn ghost" id="qPlus" style="width:44px;height:44px;padding:0;font-size:22px">+</button></div>
+        <button class="btn" id="maxBtn" style="background:none;color:var(--navy);box-shadow:none;text-decoration:underline">All ${avail}</button></div>
+        <div class="msg" style="margin-top:16px">${credit ? `Total ${usd(total)} · Credit applied ${usd(credit)} · ` : ''}<b style="color:var(--navy);font-size:16px">You pay ${usd(charge)}</b> on your card on file.</div>
+        ${re && g ? `<div style="margin-top:18px;padding:16px 18px;border-radius:18px;background:rgba(255,255,255,.6)"><div class="label">Signed under your referral agreement</div>
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px">${sig(g.signature)}<span class="msg">${esc(g.agent_name)} · ${esc(g.broker_name)}<br>with Douglas R. Thompson, Realtor · La Rosa Realty</span></div></div>` : ''}
+        <button class="btn" id="buyBtn" style="margin-top:20px;width:100%;height:56px;font-size:17px">${re ? 'Sign & buy' : 'Buy'} ${S.qty} client${S.qty === 1 ? '' : 's'} · ${usd(charge)}</button>
+        <div class="msg" style="margin-top:10px;font-size:12px">Payments are non-refundable. A client we can't deliver is credited to your account. All prices are subject to change.${re ? ' Each real estate client is covered by your signed referral agreement and a confirmation is emailed to you.' : ''}</div>`
+      : `<div class="msg" style="margin-top:22px">No clients are available in your city right now. Tell us how many you want and we'll reach out.</div>
+        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><input id="reqQty" class="input" inputmode="numeric" placeholder="How many?" style="max-width:150px"><button class="btn" id="reqBtn">Request clients</button></div>`}
+      <div id="buyMsg" class="msg" style="margin-top:12px;color:${note.startsWith('✓') ? 'var(--navy)' : 'var(--red)'};font-weight:600">${esc(note)}</div>
+      ${avail ? `<button class="btn ghost" id="reqOpen" style="margin-top:6px;background:none;box-shadow:none;color:var(--muted);padding:0">Need more than ${avail}? Request clients</button>` : ''}
+    </section>
+    ${sh.credit_cents ? `<section class="float" style="padding:20px 24px"><div class="label">Client credit</div><div style="font-size:28px;font-weight:900">${usd(sh.credit_cents)}</div><div class="msg">Applied automatically to your next purchase.</div></section>` : ''}
+    ${bookedCard()}
+    ${buys.length ? `<section class="float" style="padding:22px 24px"><div class="label">Your purchases</div>${buys.map((p) => `<div class="msg" style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid rgba(2,17,36,.06)"><span>${new Date(p.created_at).toLocaleDateString()} · ${p.delivered} client${p.delivered === 1 ? '' : 's'}</span><span>${usd(p.charged_cents)}${p.credit_added_cents ? ` · ${usd(p.credit_added_cents)} credited` : ''}</span></div>`).join('')}</section>` : ''}
+  </div>`;
+}
+function bookedCard() {
+  const b = S.book; if (!b) return '';
+  const cap = S.capDraft ?? (b.cap || 5), unit = b.unit_cents, re = S.ws.industry === 'real estate';
+  const up = (b.bookings || []).filter((x) => new Date(x.starts_at) > new Date());
+  return `<section class="float" style="padding:28px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div><div class="label" style="color:var(--red)">Booked calls · ${esc(b.hub || '')}</div><div style="font-size:22px;font-weight:900;margin-top:4px">${usd(unit)} per booked call${re ? ' + 25% at closing' : ''}</div></div>
+      ${b.enabled ? `<span style="font-weight:800;color:var(--navy)">On</span>` : `<span class="msg">Off</span>`}</div>
+    <div class="msg" style="margin-top:8px">Clients pick a time on your calendar and we charge your card on file when each call books. You choose the most you get each month.</div>
+    ${b.enabled ? `<div style="margin-top:16px"><div class="msg"><b style="color:var(--navy);font-size:16px">${b.used} of ${b.cap}</b> booked this month · ${usd(b.used * unit)} of ${usd(b.cap * unit)}</div>
+      <div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, b.cap ? b.used / b.cap * 100 : 0)}%"></i></div>${b.used >= b.cap ? `<div class="msg" style="color:var(--red);margin-top:8px;font-weight:600">You reached your cap. Raise it to keep getting booked calls.</div>` : ''}</div>` : ''}
+    <div style="display:flex;align-items:center;gap:14px;margin-top:20px;flex-wrap:wrap"><span class="msg">Max booked calls per month</span>
+      <div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.7);border-radius:999px;padding:6px">
+        <button class="btn ghost" id="cMinus" style="width:40px;height:40px;padding:0;font-size:20px">−</button>
+        <input id="capIn" inputmode="numeric" value="${cap}" style="width:56px;text-align:center;font-size:22px;font-weight:900;border:none;background:none;color:var(--navy)">
+        <button class="btn ghost" id="cPlus" style="width:40px;height:40px;padding:0;font-size:20px">+</button></div></div>
+    <div style="margin-top:12px;font-size:15px">Most you could pay: <b style="font-size:20px">${usd(cap * unit)}</b> a month <span class="msg">(${cap} × ${usd(unit)})</span></div>
+    <label class="msg" style="display:flex;gap:10px;align-items:flex-start;line-height:1.5;margin-top:14px"><input type="checkbox" id="capAgree" style="margin-top:3px">I authorize LeadLeve to charge my card on file ${usd(unit)} for each booked call, up to ${cap} a month (${usd(cap * unit)}). Payments are non-refundable. All prices are subject to change.</label>
+    <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="capSave">${b.enabled ? 'Update my cap' : 'Turn on booked calls'}</button>${b.enabled ? `<button class="btn ghost" id="capOff">Turn off</button>` : ''}</div>
+    <div id="capMsg" class="msg" style="margin-top:10px"></div>
+    ${up.length ? `<div class="label" style="margin-top:22px">Upcoming calls</div>${up.map((x) => `<div class="msg" style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid rgba(2,17,36,.06)"><span><b style="color:var(--navy)">${esc(x.name || 'Client')}</b> · ${esc(x.phone || '')}</span><span>${new Date(x.starts_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}` : ''}
+  </section>`;
+}
+function bindClients() {
+  const q = document.getElementById('qty'), max = S.shop.available;
+  const set = (n) => { S.qty = Math.max(1, Math.min(max, n || 1)); shell(clientsView()); bindClients(); };
+  if (q) { q.onchange = () => set(parseInt(q.value, 10));
+    document.getElementById('qMinus').onclick = () => set(S.qty - 1); document.getElementById('qPlus').onclick = () => set(S.qty + 1);
+    document.getElementById('maxBtn').onclick = () => set(max); }
+  const buy = document.getElementById('buyBtn');
+  if (buy) buy.onclick = async () => {
+    buy.disabled = true; buy.textContent = 'Processing…';
+    try { const r = await api('buy_leads', { qty: S.qty }); await loadPipeline(); S.qty = 1;
+      shell(clientsView(`✓ ${r.delivered} client${r.delivered === 1 ? '' : 's'} added to your CRM.${r.credit_added_cents ? ' ' + usd(r.credit_added_cents) + ' credited.' : ''}`)); bindClients(); }
+    catch (e) { shell(clientsView(e.message)); bindClients(); }
+  };
+  const ask = async (n) => { try { await api('request_leads', { qty: n }); shell(clientsView('✓ Request sent. We\'ll reach out soon.')); bindClients(); } catch (e) { shell(clientsView(e.message)); bindClients(); } };
+  const rb = document.getElementById('reqBtn'); if (rb) rb.onclick = () => ask(parseInt(document.getElementById('reqQty').value, 10) || 1);
+  const ro = document.getElementById('reqOpen'); if (ro) ro.onclick = () => { const n = prompt('How many clients do you want?'); if (n) ask(parseInt(n, 10) || 1); };
+  const ci = document.getElementById('capIn');
+  if (ci) {
+    const setc = (n) => { S.capDraft = Math.max(1, Math.min(200, n || 1)); shell(clientsView()); bindClients(); };
+    ci.onchange = () => setc(parseInt(ci.value, 10));
+    document.getElementById('cMinus').onclick = () => setc((S.capDraft ?? (S.book.cap || 5)) - 1);
+    document.getElementById('cPlus').onclick = () => setc((S.capDraft ?? (S.book.cap || 5)) + 1);
+    const cm = document.getElementById('capMsg');
+    const save = async (enabled) => { try { S.book = await bapi('prefs_save', { enabled, cap: S.capDraft ?? (S.book.cap || 5), agree: document.getElementById('capAgree').checked }); S.capDraft = null; shell(clientsView()); bindClients(); document.getElementById('capMsg').textContent = enabled ? '✓ Saved.' : 'Booked calls are off.'; } catch (e) { cm.textContent = e.message; cm.style.color = 'var(--red)'; } };
+    document.getElementById('capSave').onclick = () => save(true);
+    const off = document.getElementById('capOff'); if (off) off.onclick = () => save(false);
+  }
+  app.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+}
+
+/* ---------- membership payment (card on file, 3-day trial) ---------- */
+async function renderPayment(note = '') {
+  app.innerHTML = `<div class="auth"><div class="auth-top"><a class="mark" href="/" style="text-decoration:none;color:inherit"><span>LEAD</span>LEVE</a><button class="linkbtn" id="out3">Log out</button></div>
+    <div class="auth-panel" style="max-width:560px">
+      <div class="steps-row"><span>Account</span><span class="on">Payment</span><span>Calendar</span></div>
+      <h1>Start your 3 days free</h1>
+      <div style="display:flex;align-items:baseline;gap:8px;margin-top:14px"><span style="font-size:44px;font-weight:900;letter-spacing:-.03em">$39</span><span class="msg">/ month</span></div>
+      <div style="color:var(--red);font-weight:800;margin-top:2px">3 days free. Nothing is charged today.</div>
+      <div class="msg" style="margin-top:8px">Includes your LeadLeve CRM, webinar room and booking calendar. You must be a member to access leads.</div>
+      <form id="payForm" style="margin-top:22px">
+        <div id="payEl" style="min-height:120px"><div class="msg">Loading secure card form…</div></div>
+        <label class="msg" style="display:flex;gap:10px;align-items:flex-start;line-height:1.5;margin-top:6px"><input type="checkbox" name="terms" required style="margin-top:3px">I authorize LeadLeve to charge this card $39 a month starting after my 3 days free, and to charge it for leads I buy. I can cancel before day 4 to avoid any charge. Payments are non-refundable. All prices are subject to change. I agree to the <a href="/terms/" target="_blank" style="color:var(--red)">Terms of Service</a>.</label>
+        <button class="btn" type="submit" disabled>Start my 3 days free</button>
+        <div class="msg" id="payMsg" style="text-align:center;color:${note ? 'var(--red)' : 'var(--muted)'}">${esc(note) || 'Secured by Stripe. Your card details never touch our servers.'}</div>
+      </form>
+    </div></div>`;
+  document.getElementById('out3').onclick = async () => { try { await api('logout'); } catch (e) {} setToken(null); location.href = '/app/?login=1'; };
+  const f = document.getElementById('payForm'), btn = f.querySelector('button'), msg = document.getElementById('payMsg');
+  if (!window.Stripe || !PH_CONFIG.stripePk) { msg.textContent = 'Payments are being connected. Please check back shortly.'; return; }
+  let clientSecret;
+  try { ({ clientSecret } = await api('billing_setup')); } catch (err) { msg.textContent = err.message; msg.style.color = 'var(--red)'; return; }
+  const stripe = Stripe(PH_CONFIG.stripePk);
+  const elements = stripe.elements({ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#D22630', colorText: '#021124', fontFamily: 'Inter, system-ui, sans-serif', borderRadius: '14px' } } });
+  const el = elements.create('payment', { layout: 'tabs' });
+  document.getElementById('payEl').innerHTML = '';
+  el.mount('#payEl'); btn.disabled = false;
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!f.terms.checked) { msg.textContent = 'Please check the box to agree to the billing terms.'; msg.style.color = 'var(--red)'; return; }
+    btn.disabled = true; btn.textContent = 'Saving your card…';
+    const { error, setupIntent } = await stripe.confirmSetup({ elements, redirect: 'if_required', confirmParams: { return_url: location.origin + '/app/' } });
+    if (error) { btn.disabled = false; btn.textContent = 'Start my 3 days free'; msg.textContent = error.message; msg.style.color = 'var(--red)'; return; }
+    try { await api('billing_activate', { setupIntentId: setupIntent.id, terms: true }); await loadPipeline(); render(); }
+    catch (err) { btn.disabled = false; btn.textContent = 'Start my 3 days free'; msg.textContent = err.message; msg.style.color = 'var(--red)'; }
+  };
+}
+
+/* ---------- one-tap calendar setup ---------- */
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const HOURS = Array.from({ length: 29 }, (_, i) => { const m = 360 + i * 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); });
+const h12 = (t) => { const [h, m] = t.split(':').map(Number); return ((h + 11) % 12 + 1) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+function renderCalendarSetup(note = '') {
+  const c = S.cal || {}, r = c.rules || [];
+  if (!S.hrs) { S.hrs = {}; (r.length ? r : [1, 2, 3, 4, 5].map((d) => ({ weekday: d, start_time: '09:00', end_time: '17:00' })))
+    .forEach((x) => { (S.hrs[x.weekday] = S.hrs[x.weekday] || []).push([x.start_time.slice(0, 5), x.end_time.slice(0, 5)]); }); }
+  const sel = (d, k, i, v) => `<select class="input hsel" data-d="${d}" data-k="${k}" data-i="${i}">${HOURS.map((h) => `<option value="${h}"${h === v ? ' selected' : ''}>${h12(h)}</option>`).join('')}</select>`;
+  const rows = [1, 2, 3, 4, 5, 6, 0].map((d) => { const on = !!(S.hrs[d] && S.hrs[d].length);
+    return `<div class="dayrow"><button type="button" class="pw${on ? ' on' : ''}" data-tog="${d}" style="min-width:64px">${DAYS[d]}</button>
+      <div style="flex:1;display:grid;gap:8px">${on ? S.hrs[d].map(([a, b], i) => `<div class="hrow">${sel(d, 0, i, a)}<span class="msg">to</span>${sel(d, 1, i, b)}
+        ${i ? `<button type="button" class="xbtn" data-rm="${d}" data-i="${i}" title="Remove">×</button>` : ''}</div>`).join('') +
+        `<button type="button" class="addh" data-add="${d}">+ Add hours</button>` : '<span class="msg" style="padding-top:10px">Not available</span>'}</div></div>`; }).join('');
+  app.innerHTML = `<div class="auth"><div class="auth-top"><a class="mark" href="/" style="text-decoration:none;color:inherit"><span>LEAD</span>LEVE</a></div>
+    <style>.dayrow{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid rgba(2,17,36,.06)}.hrow{display:flex;gap:8px;align-items:center}.hrow .input{flex:1;min-width:0;padding:10px 12px}@media(max-width:600px){.dayrow{gap:8px}.dayrow .pw{min-width:46px!important;padding:6px 4px}.hrow{gap:4px}.hrow .input{padding:10px 4px;font-size:14px}.hrow .msg{font-size:12px}}
+    .addh,.xbtn{border:none;background:none;color:var(--red);font:600 13px Inter;cursor:pointer;text-align:left;padding:2px 0}.xbtn{font-size:20px;color:var(--muted);padding:0 6px}</style>
+    <div class="auth-panel" style="max-width:620px">
+      <div class="steps-row"><span>Account</span><span>Payment</span><span class="on">Calendar</span></div>
+      <h1>Set up your calendar</h1>
+      <div class="msg" style="margin-top:8px">Set your hours for each day. Booked calls only land in these times.</div>
+      <form id="calForm">
+        <label class="fl"><span>Email for bookings</span><input class="input" type="email" name="email" required value="${esc(c.notify_email || S.user.email)}"></label>
+        <label class="fl"><span>Mobile for reminders</span><input class="input" name="phone" required inputmode="tel" autocomplete="tel" placeholder="(555) 555-5555" value="${esc(c.notify_phone || '')}"></label>
+        <div class="fl"><span>Your hours (Eastern)</span><div>${rows}</div></div>
+        <button class="btn" type="submit">Save my calendar</button>
+        <div class="msg" style="text-align:center;color:${note ? 'var(--red)' : 'var(--muted)'}">${esc(note) || 'You can change this any time under Calendar.'}</div>
+      </form>
+    </div></div>`;
+  const f = document.getElementById('calForm');
+  const keep = () => { f.querySelectorAll('.hsel').forEach((x) => { S.hrs[x.dataset.d][x.dataset.i][x.dataset.k] = x.value; }); S.calEmail = f.email.value; S.calPhone = f.phone.value; };
+  const redo = () => { keep(); const em = f.email.value, ph = f.phone.value; renderCalendarSetup(); const g = document.getElementById('calForm'); g.email.value = em; g.phone.value = ph; };
+  f.querySelectorAll('[data-tog]').forEach((b) => (b.onclick = () => { keep(); const d = b.dataset.tog; S.hrs[d] = S.hrs[d] && S.hrs[d].length ? [] : [['09:00', '17:00']]; redo(); }));
+  f.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => { keep(); S.hrs[b.dataset.add].push(['18:00', '20:00']); redo(); }));
+  f.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { keep(); S.hrs[b.dataset.rm].splice(+b.dataset.i, 1); redo(); }));
+  f.onsubmit = async (e) => {
+    e.preventDefault(); keep();
+    const hours = []; Object.entries(S.hrs).forEach(([d, l]) => l.forEach(([a, b]) => hours.push({ weekday: +d, start: a, end: b })));
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Saving…';
+    try { await bapi('hours_save', { email: f.email.value, phone: f.phone.value, hours }); S.hrs = null; await loadPipeline(); S.tab = 'calendar'; render(); }
+    catch (err) { btn.disabled = false; btn.textContent = 'Save my calendar'; const m = f.querySelector('.msg:last-child'); m.textContent = err.message; m.style.color = 'var(--red)'; }
+  };
+}
+function calendarView() {
+  const c = S.cal || {}, r = c.rules || [];
+  const by = {}; r.forEach((x) => (by[x.weekday] = by[x.weekday] || []).push(h12(x.start_time.slice(0, 5)) + ' – ' + h12(x.end_time.slice(0, 5))));
+  return `<section class="float" style="padding:32px;border-radius:26px;max-width:620px">
+    <div class="label">Your calendar · Eastern</div>
+    <div style="margin-top:12px">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid rgba(2,17,36,.06)"><b>${DAYS[d]}</b><span class="msg" style="text-align:right">${by[d] ? by[d].join('<br>') : 'Not available'}</span></div>`).join('')}</div>
+    <div class="msg" style="margin-top:14px">Bookings go to ${esc(c.notify_email || '')} · Reminders to ${esc(c.notify_phone || '')}</div>
+    <button class="btn ghost" id="editCal" style="margin-top:20px">Edit hours</button></section>`;
+}
+
+async function render() {
+  if (!['trialing', 'active'].includes(S.ws.billing_status)) {
+    const si = new URLSearchParams(location.search).get('setup_intent');
+    if (si) { try { await api('billing_activate', { setupIntentId: si, terms: true }); history.replaceState(null, '', '/app/'); await loadPipeline(); } catch (e) {} }
+    if (!['trialing', 'active'].includes(S.ws.billing_status)) return renderPayment();
+  }
+  if (S.agreement?.required && !S.agreement.signed) return renderAgreementSign();
+  if (!S.cal?.setup_done_at || S.tab === 'calendar-edit') return renderCalendarSetup();
+  if (S.tab === 'crm') shell(crmView());
+  else if (S.tab === 'lead') shell(leadView());
+  else if (S.tab === 'setup') shell(setupView());
+  else if (S.tab === 'agreement') shell(agreementView());
+  else if (S.tab === 'calendar') shell(calendarView());
+  else if (S.tab === 'clients') { shell(clientsView()); bindClients(); return; }
+  else shell(soon('Webinar', 'Webinar upload and watch tracking are being built next.'));
+  bind();
+}
+function bind() {
+  const ec = document.getElementById('editCal'); if (ec) ec.onclick = () => { S.tab = 'calendar-edit'; render(); };
+  app.querySelectorAll('[data-lead]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); go('lead', a.dataset.lead); }));
+  const back = document.getElementById('back'); if (back) back.onclick = (e) => { e.preventDefault(); go('crm'); };
+  const add = document.getElementById('addLead');
+  if (add) add.onclick = async () => {
+    const full = prompt('Lead name'); if (!full) return;
+    const phone = prompt('Phone (optional)') || null;
+    await api('add_lead', { name: full, phone }); await loadPipeline(); render();
+  };
+  app.querySelectorAll('[data-step]').forEach((b) => (b.onclick = async () => {
+    await api('toggle_step', { leadId: S.leadId, stepId: b.dataset.step }); await loadPipeline(); render();
+  }));
+  app.querySelectorAll('[data-add]').forEach((f) => (f.onsubmit = async (e) => {
+    e.preventDefault();
+    await api('add_step', { stage: f.dataset.add, label: f.label.value.trim() });
+    await loadPipeline(); render();
+  }));
+  app.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
+    await api('delete_step', { stepId: b.dataset.del }); await loadPipeline(); render();
+  }));
+  const mc = document.getElementById('markComplete');
+  if (mc) mc.onclick = async () => {
+    const c = document.getElementById('consent');
+    if (c && !c.checked) { alert("Check the client consent box first."); return; }
+    mc.disabled = true; mc.textContent = 'SAVING…';
+    try { await api('mark_complete', { leadId: S.leadId, consent: c ? c.checked : false }); await loadPipeline(); render(); }
+    catch (e) { alert(e.message); mc.disabled = false; mc.textContent = 'MARK COMPLETE'; }
+  };
+  const rf = document.getElementById('readyForm');
+  if (rf) rf.onsubmit = async (e) => {
+    e.preventDefault();
+    await api('set_ready_label', { label: rf.ready.value.trim() }); await loadPipeline(); render();
+  };
+}
+
+/* ---------- boot ---------- */
+(async function boot() {
+  const qs = new URLSearchParams(location.search);
+  if (!TOKEN) {
+    const ind = qs.get('industry');
+    if (ind && LEVE[ind]) { S.industry = ind; S.city = qs.get('city') || ''; S.state = qs.get('state') || ''; return renderSignup(); }
+    if (qs.get('login') === null) return renderSignup();
+    return renderLogin();
+  }
+  try { await loadPipeline(); render(); }
+  catch (e) { setToken(null); renderLogin(e.status === 401 ? 'Please log in again.' : e.message); }
+})();
