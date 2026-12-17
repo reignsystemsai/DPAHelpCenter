@@ -46,8 +46,8 @@ export function ownerReadyAlert(lead, { workshopClicked, applicationStarted }) {
   const text = subject + "\nReadiness: 100%\nWorkshop: " + workshop + "\nApplication: " + application + "\n" + action;
   const callButton = phone ? `<a href="tel:${phone}" style="display:inline-block;background:#D22630;color:#fff;font-weight:800;text-decoration:none;padding:14px 24px;border-radius:4px">Call ${phone}</a>`
     : "<p>Phone unavailable</p>";
-  const html = `<div style="max-width:600px;margin:auto;background:#EFF5FF;color:#081F5C;font-family:Inter,Arial,sans-serif">
-    <div style="padding:28px 32px;background:#081F5C;color:#fff">
+  const html = `<div style="max-width:600px;margin:auto;background:#EFF5FF;color:#021124;font-family:Inter,Arial,sans-serif">
+    <div style="padding:28px 32px;background:#021124;color:#fff">
       <div style="font-size:15px;font-weight:800">DPA HELP CENTER</div>
       <div style="background:#D22630;width:56px;height:2px;margin:16px 0"></div>
       <h1 style="margin:0;font:700 30px Gelasio,Georgia,serif">${escapeDpaEmail(subject)}</h1>

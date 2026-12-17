@@ -17,7 +17,7 @@ export const emptyActivity = (): Activity => ({
   messages: [], strokes: [], filters: [], blocked: [], offer: null, poll: null, spotlight: null,
 });
 
-const allowedColors = ["#081f5c", "#d22630", "#087b61"];
+const allowedColors = ["#021124", "#d22630", "#087b61"];
 const basicFilter = ["fuck", "fucking", "shit", "bitch", "asshole", "cunt"];
 export const clean = (value: unknown, max: number) => typeof value === "string" ? value.normalize("NFKC").trim().slice(0,max) : "";
 function moderate(value: string, words: string[]) {

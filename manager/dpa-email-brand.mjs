@@ -14,7 +14,7 @@ function safeLink(value) {
 export function dpaEmailButton(label, destination, { secondary = false } = {}) {
   const url = safeLink(destination);
   if (!url) return "";
-  const color = secondary ? "#081F5C" : "#D22630";
+  const color = secondary ? "#021124" : "#D22630";
   return `<a href="${escapeDpaEmail(url)}" style="display:inline-block;margin:0 12px 10px 0;background:${color};color:#FFFFFF;text-decoration:none;font-weight:800;font-size:15px;letter-spacing:0.06em;padding:14px 24px;border-radius:4px">${escapeDpaEmail(label)}</a>`;
 }
 
@@ -24,10 +24,10 @@ export function renderDpaEmail({ title, preheader = "", eyebrow = "PREPHUB", bod
   if (!address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
   const buttons = actions.map(({ label, url }, i) => dpaEmailButton(label, url, { secondary: i > 0 })).join("");
   return `
-    <div style="width:100%;max-width:640px;box-sizing:border-box;margin:0 auto;background:#EFF5FF;font-family:Inter,Arial,sans-serif;color:#081F5C;padding:24px 0">
+    <div style="width:100%;max-width:640px;box-sizing:border-box;margin:0 auto;background:#EFF5FF;font-family:Inter,Arial,sans-serif;color:#021124;padding:24px 0">
       <div style="display:none;max-height:0;overflow:hidden">${escapeDpaEmail(preheader)}</div>
       <div style="margin:0 24px;background:#FFFFFF;border-radius:6px;overflow:hidden">
-        <div style="background:#081F5C;padding:40px 40px 44px;color:#FFFFFF">
+        <div style="background:#021124;padding:40px 40px 44px;color:#FFFFFF">
           <div style="font-weight:800;font-size:15px;letter-spacing:0.04em">DPA HELP CENTER</div>
           <div style="height:2px;width:56px;background:#D22630;margin:18px 0"></div>
           <div style="font-size:12px;letter-spacing:0.28em;color:#C9D6F2;font-weight:600">${escapeDpaEmail(eyebrow)}</div>

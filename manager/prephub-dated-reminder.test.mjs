@@ -25,7 +25,7 @@ test("uses the saved topic and the next Eastern live date with the existing appr
   assert.match(email.html, /Alex &lt;preview&gt;/);
   assert.match(email.html, /How’s the tax filing going\?/);
   assert.match(email.html, /Tuesday, February 23 at 7:00 PM ET/);
-  assert.match(email.html, /#081F5C/);
+  assert.match(email.html, /#021124/);
   for (const label of ["Log in to PREPHUB", "Save my live spot", "I’m interested", "1-833-302-8953"]) {
     assert.ok(email.html.includes(label));
     assert.ok(email.text.includes(label));
