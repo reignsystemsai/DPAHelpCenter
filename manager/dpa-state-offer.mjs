@@ -68,7 +68,7 @@ export function letsTalkEmailParts({ firstName, state }) {
   return {
     subject: (name ? name + ", let" : "Let") + "'s talk homeownership" + (offer ? " – get up to " + offer.amount : ""),
     title: (name ? "Let's talk, " + name + "." : "Let's talk.") + " You're closer than you think.",
-    eyebrow: (where ? where + " homebuyers" : "Homebuyers") + " are getting help with their down payment, and you could be too.",
+    eyebrow: (where ? where + " homebuyers" : "Homebuyers") + " are getting help with their down payment / closing costs, and you could be too.",
     intro: "Let's talk about what you may qualify for and exactly what it takes to get you into your first home.",
     amount: offer ? "Get up to " + offer.amount : "",
     amountNote: offer ? "in " + where + " down payment assistance toward your down payment / closing costs through " + offer.program + ". " + qualifier : "",
