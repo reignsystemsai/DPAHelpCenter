@@ -822,7 +822,12 @@ function bind() {
   app.querySelectorAll('[data-clear]').forEach((b) => (b.onclick = () => { S.sel = {}; render(); }));
   app.querySelectorAll('[data-tk]').forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); b.disabled = true;
     try { await api('toggle_step', { leadId: b.dataset.tk, stepId: b.dataset.step2 }); if (!S.sample) await loadPipeline(); render(); } catch (err) { alert(err.message); b.disabled = false; } }));
-  app.querySelectorAll('details.mv').forEach((d) => (d.ontoggle = () => { if (d.open) app.querySelectorAll('details.mv[open]').forEach((o) => { if (o !== d) o.open = false; }); }));
+  const mvClose = () => { const f = document.getElementById('mvFloat'); if (f) f.remove(); };
+  app.querySelectorAll('details.mv').forEach((d) => (d.querySelector('summary').onclick = (e) => { e.preventDefault(); e.stopPropagation(); mvClose();
+    const r = e.currentTarget.getBoundingClientRect(), f = document.createElement('div'); f.id = 'mvFloat'; f.className = 'dd-m mv-m'; f.innerHTML = d.querySelector('.mv-m').innerHTML; document.body.appendChild(f);
+    const h = f.offsetHeight; f.style.left = Math.max(8, Math.min(r.right - f.offsetWidth, innerWidth - f.offsetWidth - 8)) + 'px'; f.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px';
+    f.querySelectorAll('[data-move]').forEach((x) => (x.onclick = (ev) => { ev.stopPropagation(); mvClose(); moveTo([x.dataset.move], x.dataset.to); })); }));
+  if (!S.mvBound) { S.mvBound = true; addEventListener('scroll', mvClose, true); addEventListener('resize', mvClose); document.addEventListener('click', (e) => { if (!e.target.closest('#mvFloat')) mvClose(); }); }
   const cdx = () => { S.open = null; render(); }, cx = document.getElementById('cdX'), cb = document.getElementById('cdBg');
   if (cx) cx.onclick = cdx; if (cb) cb.onclick = (e) => { if (e.target === cb) cdx(); };
   if (cb && !S.escBound) { S.escBound = true; document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.open && !document.querySelector('.tour')) { S.open = null; render(); } }); }
