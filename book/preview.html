@@ -14,7 +14,7 @@ return Promise.resolve(new Response(JSON.stringify(r),{status:200,headers:{'Cont
 *{box-sizing:border-box}html{overflow-x:hidden}
 body{margin:0;font:16px/1.55 Inter,system-ui,sans-serif;color:var(--navy);background:linear-gradient(180deg,#FBFCFF 0%,#EEF3FF 50%,#F6F8FF 100%);min-height:100vh}
 .wrap{max-width:640px;margin:0 auto;padding:28px 18px 70px}
-.brand{font-weight:900;letter-spacing:.06em;font-size:14px}.brand span{color:var(--red)}
+.brand{font-weight:900;letter-spacing:-.02em;font-size:clamp(30px,6vw,42px);line-height:1.08}.brand span{color:var(--red)}
 .card{background:rgba(255,255,255,.66);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:26px;padding:26px 24px;margin-top:18px;box-shadow:0 18px 50px rgba(2,17,36,.06)}
 h1{font-size:clamp(30px,6vw,42px);font-weight:900;letter-spacing:-.03em;line-height:1.08;margin:18px 0 6px}
 h2{font-size:22px;font-weight:900;letter-spacing:-.02em;margin:0 0 6px}
@@ -34,7 +34,7 @@ h2{font-size:22px;font-weight:900;letter-spacing:-.02em;margin:0 0 6px}
 .choice{display:grid;gap:10px;margin-top:14px}.choice button{height:auto;padding:16px 18px;text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;background:#fff;color:var(--navy);box-shadow:0 4px 14px rgba(2,17,36,.06)}
 .choice small{display:block;font-weight:500;color:var(--muted);font-size:13px;margin-top:2px}
 ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.ticks li{display:flex;gap:10px}ul.ticks li:before{content:"✓";color:#fff;background:var(--red);border-radius:50%;width:22px;height:22px;flex:0 0 22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}
-.msg{font-size:14px;margin-top:10px}.urgent{background:var(--navy);color:#fff;line-height:1.55}.urgent b{font-size:18px;display:block;margin-bottom:6px}.err{color:var(--red);font-weight:600}
+.msg{font-size:14px;margin-top:10px}.urgent{background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(234,241,255,.5));border:1px solid rgba(255,255,255,.9);box-shadow:0 24px 60px rgba(2,17,36,.08),inset 0 1px 0 rgba(255,255,255,.9);color:var(--navy);line-height:1.55}.urgent b{font-size:clamp(20px,5vw,24px);font-weight:900;letter-spacing:-.02em;line-height:1.2;display:block;margin-bottom:4px}.sub{font-size:18px;font-weight:700;line-height:1.45;color:var(--red);margin:0 0 4px}.err{color:var(--red);font-weight:600}
 .done{display:flex;gap:12px;align-items:center;padding:14px 16px;background:#fff;border-radius:16px;margin-top:10px}.done i{font-style:normal;color:#fff;background:var(--navy);border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
 @media(max-width:480px){.times{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr 1fr}}
 </style></head><body><div class="wrap">
@@ -101,24 +101,30 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
     S.queue = S.track === 'credit' ? ['credit repair'] : S.track === 'prep' ? ['mortgage'] : ['real estate', 'mortgage'];
     const credit = S.track === 'credit' || S.track === 'prep';
     app.innerHTML = credit
-      ? `<div class="eyebrow" style="margin-top:18px;text-transform:none;letter-spacing:0;font-size:15px;line-height:1.45">${S.st === 'GA' ? 'Georgia homebuyers' : S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment, and you could be one of them.</div><h1 style="margin-top:8px">Let's talk. You're closer than you think.</h1>${offer()}
-        <div class="card urgent"><b>This call could be the difference between renting another year and owning your first home.</b><br>Get the details on the money you may qualify for and exactly what to do next. It's free, and it only takes 15 minutes.</div>
+      ? `<h1 style="margin-top:14px">Let's talk. You're closer than you think.</h1><p class="sub">${S.st === 'GA' ? 'Georgia homebuyers' : S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment, and you could be too.</p>${offer()}
+        <div class="card urgent"><b>This 15-minute call could be the difference between renting another year and owning your first home.</b>
+        <ul class="ticks"><li>Find out how much down payment help you may qualify for</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul></div>
         <div class="card"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p>${form()}</div>`
       : `<h1>You're ready for the next step.</h1>${offer()}<p class="muted" style="margin-top:16px">Book two short calls to get the details: one with a real estate agent and one with a loan officer.</p>
         <div class="card"><ul class="ticks" style="margin:0"><li><b>Call 1:</b>&nbsp;Real estate agent · 15 minutes</li><li><b>Call 2:</b>&nbsp;Loan officer · 15 minutes</li></ul></div>
         <div class="card"><h2>Your details</h2>${form()}</div>`;
     bindForm(); 
   }
+  function fmtPhone(v) {
+    const d = String(v || '').replace(/\D/g, '').replace(/^1(?=\d{10})/, '').slice(0, 10);
+    return d.length > 6 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d;
+  }
   function form() {
     const w = S.who;
     return `<form id="f" class="stack"><div class="muted">Booking for <b style="color:var(--navy)">${esc(w.first || 'you')}</b> · ${esc(w.email)}</div>
-      <input class="field" name="phone" type="tel" placeholder="Best phone number" required autocomplete="tel" inputmode="tel" value="${esc(w.phone)}">
+      <input class="field" name="phone" type="tel" placeholder="Best phone number" required autocomplete="tel" inputmode="tel" value="${esc(fmtPhone(w.phone))}">
       <label class="chk"><input type="checkbox" name="consent" required><span>I agree to be called at this number by the DPA Help Center affiliate professional assigned to my call, about my call and buying a home. I have read the <a href="/privacy/" target="_blank" style="color:inherit">Privacy Policy</a>.</span></label>
       <label class="chk"><input type="checkbox" name="sms"><span>Optional: text me reminders about my call. Message and data rates may apply. Reply STOP to opt out.</span></label>
       <button class="btn" type="submit">Book my free call now</button><div class="msg" id="fm"></div></form>`;
   }
   function bindForm() {
     const f = document.getElementById('f');
+    f.phone.oninput = () => { f.phone.value = fmtPhone(f.phone.value); };
     f.onsubmit = (e) => { e.preventDefault(); S.who = { ...S.who, phone: f.phone.value.trim(), sms: f.sms.checked }; pick(); };
   }
   async function pick(note = '') {
