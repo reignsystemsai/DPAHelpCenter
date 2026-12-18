@@ -43,7 +43,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
 </style></head><body><div class="wrap">
 <a class="brand" href="/" style="text-decoration:none;color:var(--navy)"><span>DPA</span> HELP CENTER</a>
 <div id="app"></div>
-<p class="muted" style="font-size:12px;margin-top:26px;text-align:center">Questions? Call 1-833-302-8953 · <a href="/privacy/" style="color:inherit">Privacy Policy</a></p>
+<p class="muted" style="font-size:12px;margin-top:26px;text-align:center"><a href="/privacy/" style="color:inherit">Privacy Policy</a></p>
 </div>
 <script>
 (() => {
@@ -52,10 +52,10 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
   const app = document.getElementById('app');
   const S = { track: ['credit', 'homebuyer', 'prep'].includes(q.get('track')) ? q.get('track') : null, step: 'start',
     who: { first: q.get('first') || '', last: q.get('last') || '', phone: q.get('phone') || '', email: q.get('email') || '', zip: q.get('zip') || '', sms: false },
-    queue: [], booked: [], ref: q.get('ref') || null, t: q.get('t') || '' };
+    queue: [], booked: [], ref: q.get('ref') || null, t: q.get('t') || '', manage: q.get('manage') === '1', resched: null };
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const call = async (b) => { const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
-    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Something went wrong. Please call 1-833-302-8953.'); return j; };
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Something went wrong. Please try again.'); return j; };
   const NAMES = { 'credit repair': 'down payment specialist', 'real estate': 'real estate agent', 'mortgage': 'loan officer' };
   const fmtDay = (d) => d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'America/New_York' });
   const fmtNum = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
@@ -79,7 +79,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
       S.track = L.track; S.st = L.state || S.st;
       S.who = { ...S.who, first: L.first_name || '', phone: L.phone || '', email: L.email || '' };
     } catch (e) { return gate(e.message); }
-    return intro();
+    return S.manage ? manage() : intro();
   }
   function gate(note = '') {
     app.innerHTML = `<h1>Your booking link is personal.</h1><p class="muted">Calls are booked from the personal link we send by email and text after you complete your free readiness check.</p>
@@ -115,22 +115,23 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
   }
   function fmtPhone(v) {
     const d = String(v || '').replace(/\D/g, '').replace(/^1(?=\d{10})/, '').slice(0, 10);
-    return d.length > 6 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d;
+    return d.length === 10 ? '+1 ' + d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : d;
   }
   const PARTS = [['Morning', 9, 12], ['Afternoon', 12, 16], ['Evening', 16, 19]];
   const etHour = (d) => Number(d.toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false })) % 24;
   async function pick(note = '') {
-    const ind = S.queue[0]; if (!ind) return finish();
+    const ind = S.resched ? S.resched.industry : S.queue[0]; if (!ind) return finish();
     const n = S.booked.length + 1, total = S.booked.length + S.queue.length;
     const pk = document.getElementById('pk');
     pk.innerHTML = `<p class="muted" style="margin-top:16px">Finding open times…</p>`;
-    let r; try { r = await call({ action: 'slots', industry: ind, t: S.t }); } catch (e) { pk.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    let r; try { r = S.resched ? await call({ action: 'reslots', id: S.resched.id, t: S.t }) : await call({ action: 'slots', industry: ind, t: S.t }); } catch (e) { pk.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     const taken = S.booked.map((b) => Date.parse(b.starts_at));
     const slots = r.slots.map((x) => new Date(x)).filter((d) => taken.every((t) => Math.abs(d - t) >= 60 * 60000));
     if (!slots.length) {
-      pk.innerHTML = `<p class="muted" style="margin-top:16px">No open times right now. Call us at <b>1-833-302-8953</b> and we'll get you scheduled.</p>
+      pk.innerHTML = `<p class="muted" style="margin-top:16px">No open times right now. Please check back soon.</p>
         ${S.queue.length > 1 ? `<button class="btn ghost" id="skip" style="margin-top:12px">Skip to the next call</button>` : ''}`;
       const sk = document.getElementById('skip'); if (sk) sk.onclick = () => { S.queue.shift(); pick(); };
+      if (S.resched) pk.innerHTML += `<button class="btn ghost" id="back" style="margin-top:12px">Keep my current time</button>`, document.getElementById('back').onclick = manage;
       return;
     }
     const days = {}; slots.forEach((d) => (days[dayKey(d)] = days[dayKey(d)] || []).push(d));
@@ -162,13 +163,13 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
         <div class="week">${cal.slice(S.win, S.win + 7).map((k) => dayBtn(k, 'wd')).join('')}</div>
         <div class="parts">${PARTS.map((p) => `<button class="part${p[0] === S.part ? ' on' : ''}" data-p="${p[0]}" ${open.includes(p) ? '' : 'disabled'}>${p[0]}</button>`).join('')}</div>
         <div class="times">${days[S.day].filter((d) => inPart(d, part)).map((d) => `<button class="time${S.slot === d.toISOString() ? ' on' : ''}" data-s="${d.toISOString()}">${fmtTime(d)}</button>`).join('')}</div>
-        <button class="btn" id="go" style="margin-top:18px;height:60px;font-size:18px" ${S.slot ? '' : 'disabled'}>${S.slot ? 'Book my call · ' + fmtDay(new Date(S.slot)) + ' ' + fmtTime(new Date(S.slot)) : 'Pick a time above'}</button>
+        <button class="btn" id="go" style="margin-top:18px;height:60px;font-size:18px" ${S.slot ? '' : 'disabled'}>${S.slot ? (S.resched ? 'Move my call · ' : 'Book my call · ') + fmtDay(new Date(S.slot)) + ' ' + fmtTime(new Date(S.slot)) : 'Pick a time above'}</button>
         <div class="msg" id="gm">${note ? `<span class="err">${esc(note)}</span>` : ''}</div>`;
       pk.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { S.day = b.dataset.k; S.slot = null; draw(); }));
       document.getElementById('more').onclick = openCal;
       pk.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { S.part = b.dataset.p; S.slot = null; draw(); }));
       pk.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { S.slot = b.dataset.s; draw(); }));
-      document.getElementById('go').onclick = book;
+      document.getElementById('go').onclick = S.resched ? moveCall : book;
     };
     draw();
   }
@@ -180,10 +181,82 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
       S.booked.push({ ind, starts_at: r.starts_at, with: r.with }); S.queue.shift(); S.slot = null; S.day = null; pick();
     } catch (e) { S.slot = null; pick(e.message); }
   }
+  // ---- Calendar helpers ----
+  const TITLE = 'Your free call with DPA Help Center';
+  const manageUrl = () => location.origin + '/book/?t=' + encodeURIComponent(S.t) + '&manage=1';
+  const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const details = () => `A down payment specialist will call you at ${fmtPhone(S.who.phone)} to give you more details about the programs.\n\nNeed to change your day? Reschedule or cancel here: ${manageUrl()}\n\nYou're closer than you think.`;
+  const gcal = (d) => 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: TITLE,
+    dates: stamp(d) + '/' + stamp(new Date(d.getTime() + 15 * 60000)), details: details(), location: 'Phone call' });
+  function ics(d) {
+    const e = (t) => t.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+    const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DPA Help Center//Booking//EN', 'BEGIN:VEVENT', 'UID:' + stamp(d) + '-' + S.t.slice(0, 8) + '@dpahelpcenter.com',
+      'DTSTAMP:' + stamp(new Date()), 'DTSTART:' + stamp(d), 'DTEND:' + stamp(new Date(d.getTime() + 15 * 60000)), 'SUMMARY:' + e(TITLE),
+      'DESCRIPTION:' + e(details()), 'LOCATION:Phone call', 'URL:' + manageUrl(), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    return URL.createObjectURL(new Blob([body], { type: 'text/calendar' }));
+  }
+  const longDay = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/New_York' });
+  function confirmed(list, moved) {
+    const first = list[0] ? new Date(list[0].starts_at) : null, name = S.who.first ? ', ' + esc(S.who.first) : '';
+    app.innerHTML = `<h1>${moved ? 'Your new time is set' : "You're booked"}${name}.</h1>
+      ${first ? `<p class="sub" style="margin-top:6px">We look forward to speaking with you ${longDay(first)} at ${fmtTime(first)} ET.</p>` : ''}
+      <div class="card">${list.map((b) => { const d = new Date(b.starts_at); return `<div class="done"><i>✓</i><div><b>${longDay(d)}</b><div class="muted" style="font-size:14px">${fmtTime(d)} ET · ${esc(NAMES[b.ind || b.industry] || 'down payment specialist')} · 15 minutes by phone</div></div></div>`; }).join('')}
+        <p style="margin:16px 0 0">A down payment specialist will call you at <b>${esc(fmtPhone(S.who.phone))}</b> to give you more details about the programs.</p>
+        <p style="margin:10px 0 0">We look forward to working with you. And remember, <b>you're closer than you think.</b></p>
+        ${first ? `<a class="btn" id="gcal" href="${gcal(first)}" target="_blank" rel="noopener" style="margin-top:18px;text-decoration:none">Save to my calendar</a>
+        <a class="btn ghost" href="${ics(first)}" download="dpa-help-center-call.ics" style="margin-top:10px;text-decoration:none">Apple or Outlook calendar</a>` : ''}
+        <p class="muted" style="font-size:13px;margin:12px 0 0;text-align:center">We also emailed this to ${esc(S.who.email)}.</p></div>
+      <div class="card"><h2>Need to change your day?</h2><p class="muted" style="margin:0">Pick a new time or cancel in one click.</p>
+        <button class="btn ghost" id="mg" style="margin-top:14px">Reschedule or cancel</button></div>
+      <a class="btn ghost" href="/prephub/" style="margin-top:16px;text-decoration:none">Back to my PREPHUB</a>`;
+    document.getElementById('mg').onclick = manage;
+  }
   function finish() {
-    app.innerHTML = `<h1>You're booked.</h1><p class="muted">We emailed your confirmation${S.booked.length > 1 ? 's' : ''} to ${esc(S.who.email)}. Your specialist will call you at ${esc(fmtPhone(S.who.phone))}.</p>
-      <div class="card">${S.booked.map((b) => `<div class="done"><i>✓</i><div><b>${fmtDay(new Date(b.starts_at))}, ${fmtNum(new Date(b.starts_at))} at ${fmtTime(new Date(b.starts_at))} ET</b><div class="muted" style="font-size:14px">${esc(NAMES[b.ind])}${b.with ? ' · ' + esc(b.with) : ''}</div></div></div>`).join('') || '<p class="muted">Call us at 1-833-302-8953 to finish scheduling.</p>'}
-      <a class="btn ghost" href="/prephub/" style="margin-top:16px;text-decoration:none">Back to my PREPHUB</a></div>`;
+    if (!S.booked.length) { app.innerHTML = `<h1>Almost there.</h1><div class="card"><p class="muted" style="margin:0">No time was booked. Please check back soon for open times.</p></div>`; return; }
+    confirmed(S.booked, false);
+  }
+  // ---- Manage: see, reschedule or cancel upcoming calls ----
+  async function manage() {
+    S.resched = null; S.slot = null; S.day = null;
+    app.innerHTML = '<p class="muted" style="margin-top:30px">Loading your calls…</p>';
+    let r; try { r = await call({ action: 'manage', t: S.t }); } catch (e) { app.innerHTML = `<div class="card"><span class="err">${esc(e.message)}</span></div>`; return; }
+    S.who = { ...S.who, first: r.first_name || S.who.first, email: r.email || S.who.email, phone: r.phone || S.who.phone };
+    if (!r.bookings.length) {
+      app.innerHTML = `<h1>You don't have an upcoming call.</h1><p class="muted">Pick a time and we'll call you. You're closer than you think.</p>
+        <button class="btn" id="nb" style="margin-top:18px">Book my free call</button>`;
+      document.getElementById('nb').onclick = () => { S.manage = false; intro(); }; return;
+    }
+    app.innerHTML = `<h1>Your call${r.bookings.length > 1 ? 's' : ''}</h1><p class="muted">Need a different day? Move it or cancel it here. We'll email you the update.</p>
+      ${r.bookings.map((b) => { const d = new Date(b.starts_at); return `<div class="card"><div class="done" style="margin:0"><i>✓</i><div><b>${longDay(d)}</b><div class="muted" style="font-size:14px">${fmtTime(d)} ET · ${esc(NAMES[b.industry] || 'specialist')} · 15 minutes by phone</div></div></div>
+        <div class="grid2" style="margin-top:14px"><button class="btn" data-move="${b.id}">Reschedule</button><button class="btn ghost" data-cancel="${b.id}">Cancel call</button></div>
+        <div class="msg" id="m-${b.id}"></div></div>`; }).join('')}`;
+    app.querySelectorAll('[data-move]').forEach((x) => (x.onclick = () => {
+      const b = r.bookings.find((y) => y.id === x.dataset.move); S.resched = b;
+      app.innerHTML = `<h1>Pick a new time.</h1><p class="muted">Your current time: <b>${longDay(new Date(b.starts_at))} at ${fmtTime(new Date(b.starts_at))} ET</b>. It stays booked until you pick a new one.</p><div class="card"><div id="pk"></div></div>`;
+      pick();
+    }));
+    app.querySelectorAll('[data-cancel]').forEach((x) => (x.onclick = () => {
+      const m = document.getElementById('m-' + x.dataset.cancel);
+      m.innerHTML = `<p style="margin:12px 0 8px"><b>Cancel this call?</b> Your spot opens up for someone else.</p>
+        <div class="grid2"><button class="btn" data-yes>Yes, cancel it</button><button class="btn ghost" data-no>Keep my call</button></div>`;
+      m.querySelector('[data-no]').onclick = () => (m.innerHTML = '');
+      m.querySelector('[data-yes]').onclick = async (e) => {
+        e.target.disabled = true; e.target.textContent = 'Canceling…';
+        try { await call({ action: 'cancel', id: x.dataset.cancel, t: S.t }); }
+        catch (err) { m.innerHTML = `<span class="err">${esc(err.message)}</span>`; return; }
+        app.innerHTML = `<h1>Your call is canceled.</h1><p class="muted">Whenever you're ready, pick a new time. You're closer than you think.</p>
+          <button class="btn" id="nb" style="margin-top:18px">Book a new time</button>`;
+        document.getElementById('nb').onclick = () => { S.manage = false; S.booked = []; intro(); };
+      };
+    }));
+  }
+  async function moveCall() {
+    const go = document.getElementById('go'); go.disabled = true; go.textContent = 'Moving…';
+    try {
+      const r = await call({ action: 'reschedule', id: S.resched.id, slot: S.slot, t: S.t });
+      const ind = S.resched.industry; S.resched = null; S.slot = null;
+      confirmed([{ ind, starts_at: r.starts_at }], true);
+    } catch (e) { S.slot = null; pick(e.message); }
   }
   start();
 })();
