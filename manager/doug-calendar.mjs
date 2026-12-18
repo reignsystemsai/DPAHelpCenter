@@ -57,7 +57,8 @@ function slotInfo(d, h, kind) {
   return { ms, booking, hold, blocked: cls, taken: Boolean(booking || hold) };
 }
 
-function chip(text, style, data) { return `<button type="button" class="dc-chip ${style}" ${data}>${esc(text)}</button>`; }
+const avatar = who => who && who !== 'Doug' ? `<i class="dc-av" title="Booked by ${esc(who)}">${esc(who.trim()[0].toUpperCase())}</i>` : '';
+function chip(text, style, data, who) { return `<button type="button" class="dc-chip ${style}" ${data}>${avatar(who)}${esc(text)}</button>`; }
 function dayCell(d, opts = {}) {
   const T = etToday(), isT = +d === +T, dim = opts.month !== undefined && d.getMonth() !== opts.month;
   const calls = callSlots(d), open = calls.filter(h => !slotInfo(d, h, 'call').taken).length;
@@ -67,8 +68,8 @@ function dayCell(d, opts = {}) {
   for (const b of blocksOn(d)) items.push(chip(`${shortLabel(b.start)} ${b.kind === 'class' ? 'CLASS' : 'WEBINAR'}`, b.kind === 'class' ? 'dc-red' : 'dc-live',
     `data-detail="${esc(`${label(b.start)}–${label(b.end)} · ${b.title}${b.detail ? ' · ' + b.detail : ''}`)}" data-k="${key(d)}${b.id}"${b.kind === 'webinar' ? ` data-webinar="${key(d)}" data-room="${esc(b.webinar_id || '')}"` : ''}`));
   for (const p of prepOn(d)) items.push(chip('PREP DUE', 'dc-prep', `data-detail="${esc(`${p.title} on ${p.target.toDateString()} — have ready: presentation/slides, giveaway, links, talk track`)}" data-k="${key(d)}prep${p.id}" data-webinar="${key(p.target)}" data-room="${esc(p.webinar_id || '')}"`));
-  for (const h of calls) { const s = slotInfo(d, h, 'call'); if (s.taken) items.push(chip(label(h), 'dc-navy', `data-detail="${esc(`${label(h)} call · ${s.booking ? s.booking.name + (s.booking.phone ? ' · ' + s.booking.phone : '') : (s.hold.name || 'Held') + ' · booked by ' + s.hold.booked_by}`)}" data-k="${key(d)}c${h}"`)); }
-  for (const h of SHOW_HOURS) { const s = slotInfo(d, h, 'showing'); if (s.hold) items.push(chip(`${shortLabel(h)} SHOWING`, 'dc-showing', `data-detail="${esc(`${label(h)} showing · ${s.hold.name || 'Held'} · booked by ${s.hold.booked_by}`)}" data-k="${key(d)}s${h}"`)); }
+  for (const h of calls) { const s = slotInfo(d, h, 'call'); if (s.taken) items.push(chip(label(h), 'dc-navy', `data-detail="${esc(`${label(h)} call · ${s.booking ? s.booking.name + (s.booking.phone ? ' · ' + s.booking.phone : '') : (s.hold.name || 'Held') + ' · booked by ' + s.hold.booked_by}`)}" data-k="${key(d)}c${h}"`, s.hold?.booked_by)); }
+  for (const h of SHOW_HOURS) { const s = slotInfo(d, h, 'showing'); if (s.hold) items.push(chip(`${shortLabel(h)} SHOWING`, 'dc-showing', `data-detail="${esc(`${label(h)} showing · ${s.hold.name || 'Held'} · booked by ${s.hold.booked_by}`)}" data-k="${key(d)}s${h}"`, s.hold.booked_by)); }
   return `<div class="dc-day${isT ? ' is-today' : ''}${(d < T && !isT) || dim ? ' is-past' : ''}" style="min-height:${opts.h || 92}px">
     <div class="dc-day-head"><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b></div>
     ${calls.length ? `<div class="dc-line dc-line-call">Calls ${open} of ${calls.length} open</div>` : ''}
@@ -87,9 +88,9 @@ function dayView(a) {
     const calls = callSlots(a).filter(x => Math.floor(x) === h);
     if (cls) slot = `<div class="dc-band ${cls.kind === 'class' ? 'dc-red' : 'dc-live'}">${esc(cls.kind === 'class' ? 'CLASS · ' + cls.title : cls.title)}</div>`;
     else if (calls.length) slot = `<div class="dc-pair">${calls.map(x => { const s = slotInfo(a, x, 'call');
-      return `<button type="button" class="dc-slot ${s.taken ? 'is-taken' : ''}" data-hold="call" data-ms="${s.ms}" ${s.booking ? 'data-locked' : ''}>${label(x)} · ${s.booking ? esc(s.booking.name) : s.hold ? esc(s.hold.name || 'Held') : 'Open'}</button>`; }).join('')}</div>`;
+      return `<button type="button" class="dc-slot ${s.taken ? 'is-taken' : ''}" data-hold="call" data-ms="${s.ms}" ${s.booking ? 'data-locked' : ''}>${avatar(s.hold?.booked_by)}${label(x)} · ${s.booking ? esc(s.booking.name) : s.hold ? esc(s.hold.name || 'Held') : 'Open'}</button>`; }).join('')}</div>`;
     else if (SHOW_HOURS.includes(h)) { const s = slotInfo(a, h, 'showing');
-      slot = `<button type="button" class="dc-slot dc-slot-show ${s.taken ? 'is-taken' : ''}" data-hold="showing" data-ms="${s.ms}">${label(h)} Showing · ${s.hold ? esc(s.hold.name || 'Held') : 'Open'}</button>`; }
+      slot = `<button type="button" class="dc-slot dc-slot-show ${s.taken ? 'is-taken' : ''}" data-hold="showing" data-ms="${s.ms}">${avatar(s.hold?.booked_by)}${label(h)} Showing · ${s.hold ? esc(s.hold.name || 'Held') : 'Open'}</button>`; }
     rows.push(`<div class="dc-hour"><span>${shortLabel(h)}</span><div>${slot}</div></div>`);
   }
   const prep = prepOn(a).map(p => `<div class="dc-band dc-prep">PREP DUE · ${esc(p.title)} on ${esc(p.target.toDateString())} — slides, giveaway, links, talk track</div>`).join('');
@@ -120,7 +121,12 @@ function header(lbl, overlay) {
     <button type="button" class="dc-btn" data-nav="-1" aria-label="Back">‹</button><button type="button" class="dc-btn" data-today>Today</button><button type="button" class="dc-btn" data-nav="1" aria-label="Forward">›</button>
     ${overlay ? '<button type="button" class="dc-btn dc-close" data-close aria-label="Close">✕</button>' : ''}<span class="dc-range">${esc(lbl)}</span></div></div>`;
 }
-const legend = '<div class="dc-legend"><span class="dc-key dc-navy"></span>Call blocks 2–4 PM (30 min) <span class="dc-key dc-showing"></span>Showing blocks 5–8 PM (1 hr) <span class="dc-key dc-red"></span>Class (blocked) <span class="dc-key dc-live"></span>Live webinar <span class="dc-key dc-prep"></span>Prep due</div><div class="dc-detail" aria-live="polite"></div>';
+const setters = () => { const T = etToday(), from = new Date(T.getFullYear(), T.getMonth(), 1).getTime(), tally = {};
+  for (const h of state.data.holds) if (h.booked_by && h.booked_by !== 'Doug' && Date.parse(h.slot) >= from) tally[h.booked_by] = (tally[h.booked_by] || 0) + 1;
+  const rows = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+  return `<div class="dc-setters"><b>Setters this month</b>${rows.length ? rows.map(([who, n], i) => `<span>${i === 0 ? '★ ' : ''}${avatar(who)}${esc(who)} · ${n} booked</span>`).join('') : '<span>No bookings by setters yet</span>'}</div>`; };
+const legendBase = '<div class="dc-legend"><span class="dc-key dc-navy"></span>Call blocks 2–4 PM (30 min) <span class="dc-key dc-showing"></span>Showing blocks 5–8 PM (1 hr) <span class="dc-key dc-red"></span>Class (blocked) <span class="dc-key dc-live"></span>Live webinar <span class="dc-key dc-prep"></span>Prep due</div>';
+const legendTail = '<div class="dc-detail" aria-live="polite"></div>';
 
 function anchorFor(v) { const T = etToday(); return v === '1y' ? new Date(T.getFullYear(), 0, 1) : v === '1m' ? new Date(T.getFullYear(), T.getMonth(), 1) : T; }
 function shift(dir) { const v = state.view, a = state.anchor;
@@ -197,10 +203,10 @@ function render() {
   let ov = document.getElementById('dougCalendarOverlay');
   if (big) {
     const ds = [...Array(14)].map((_, i) => add(monday(etToday()), i));
-    host.innerHTML = `<div class="dc-panel">${header(`${fmt(ds[0])} – ${fmt(ds[13])}`, false)}${grid(ds, {})}${legend}</div>`;
+    host.innerHTML = `<div class="dc-panel">${header(`${fmt(ds[0])} – ${fmt(ds[13])}`, false)}${grid(ds, {})}${legendBase}${setters()}${legendTail}</div>`;
     if (!ov) { ov = document.createElement('div'); ov.id = 'dougCalendarOverlay'; ov.className = 'dc-overlay'; document.body.append(ov); }
-    ov.innerHTML = `${header(b.label, true)}${b.html}${legend}`; wire(ov);
-  } else { ov?.remove(); host.innerHTML = `<div class="dc-panel">${header(b.label, false)}${b.html}${legend}</div>`; }
+    ov.innerHTML = `${header(b.label, true)}${b.html}${legendBase}${setters()}${legendTail}`; wire(ov);
+  } else { ov?.remove(); host.innerHTML = `<div class="dc-panel">${header(b.label, false)}${b.html}${legendBase}${setters()}${legendTail}</div>`; }
   wire(host);
 }
 
