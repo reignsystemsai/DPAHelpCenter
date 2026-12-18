@@ -112,20 +112,47 @@ export function mountTopPriorities(root,{ escape:esc, onRangeChange, sectionInfo
   }
 
   function renderCounters(summary) {
-    const card = (value, title, width, color) => `<article class="tp-stat"><div>${esc(value)}</div><span>${title}</span>
+    const card = (value, title, width, color, extra='') => `<article class="tp-stat"${extra}><div>${esc(value)}</div><span>${title}</span>
       <i aria-hidden="true"><b style="--width:${width}%;--color:${color}"></b></i></article>`;
     const share = count => summary?.total ? 100 * count / summary.total : 0;
     const values = sectionInfo.map(({key,title,color}) => {
       const count = summary?.groups[key].length;
       return card(count ?? '—', key === 'dpa' ? 'DPA Ready' : title, share(count), color);
     });
+    const creditCount = root.ownerDocument.getElementById('prepCreditPlanCount')?.textContent.trim() || '—';
+    values.push(card(creditCount, 'Credit repair requests', 100, 'var(--red,#D22630)',
+      ' data-credit-requests role="button" tabindex="0" title="View credit repair requests"'));
     const sources = summary?.sources;
-    const sourceValue = sources ? `${sources.google} · ${sources.instagram} · ${sources.other}` : '— · — · —';
-    values.push(card(sourceValue, 'Google · Instagram · Other / unknown', 100, 'var(--navy)'));
+    values.push(card(sources ? sources.google : '—', 'Google', share(sources?.google), 'var(--navy)'));
+    values.push(card(sources ? sources.instagram : '—', 'Instagram', share(sources?.instagram), 'var(--navy)'));
+    values.push(card(sources ? sources.other : '—', 'Other / unknown', share(sources?.other), 'var(--navy)'));
     values.push(card(summary?.total ?? '—', 'Total leads', 100, 'var(--navy)'));
     const html = values.join('');
     if (counterContent !== html) { counterContent = html; counters.innerHTML = html; }
+    lastSummary = summary;
   }
+  let lastSummary;
+  counters.addEventListener('click', event => {
+    if (event.target.closest('[data-credit-requests]')) root.ownerDocument.getElementById('openCreditPlanRequests')?.click();
+  });
+  counters.addEventListener('keydown', event => {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('[data-credit-requests]')) {
+      event.preventDefault(); root.ownerDocument.getElementById('openCreditPlanRequests')?.click();
+    }
+  });
+  const liveLine = () => {
+    const doc = root.ownerDocument, site = doc.getElementById('websiteLiveCount')?.textContent.trim() || '—',
+      prep = doc.getElementById('prephubLiveCount')?.textContent.trim() || '—';
+    let chip = root.querySelector('[data-live-line]');
+    if (!chip) { chip = doc.createElement('span'); chip.dataset.liveLine = ''; chip.className = 'tp-live-line'; el('[data-caption]').after(chip); }
+    chip.innerHTML = `<i aria-hidden="true"></i>LIVE · ${esc(site)} ON SITE · ${esc(prep)} IN PREPHUB`;
+  };
+  const watcher = new MutationObserver(() => { renderCounters(lastSummary); liveLine(); });
+  for (const id of ['prepCreditPlanCount','websiteLiveCount','prephubLiveCount']) {
+    const node = root.ownerDocument.getElementById(id);
+    if (node) watcher.observe(node, {subtree:true, childList:true, characterData:true});
+  }
+  liveLine();
 
   menu.addEventListener('click',event=>{
     const button=event.target.closest('[data-period]');
