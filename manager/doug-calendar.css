@@ -55,3 +55,10 @@
 .dc-ygrid .class{color:#D22630;font-weight:900}
 .dc-ygrid .live{background:#021124;color:#fff;font-weight:900}
 @media (max-width:760px){.dc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-year{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-overlay{padding:20px}}
+.dc-webcard{margin-top:8px;border-left-color:#021124;font-weight:600}
+.dc-webrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dc-go{background:#D22630;color:#fff}
+.dc-upload{display:inline-flex;align-items:center}
+.dc-upstatus{font-size:12px;opacity:.7}
+.dc-slides{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;font-size:12px}
+.dc-slides button{border:0;background:#EFF5FF;color:#021124;border-radius:8px;padding:6px 10px;font:700 12px Inter,sans-serif;cursor:pointer}

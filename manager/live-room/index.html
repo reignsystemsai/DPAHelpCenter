@@ -12,6 +12,9 @@
   <script defer src="/webinar/live/controls.js?v=studio-4"></script>
   <script defer src="/webinar/prep-hub-brand.js?v=2"></script>
   <script defer src="/webinar/live/room.js?v=studio-4"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script defer src="/manager/live-room/slides.js?v=1"></script>
+  <style>#slides-panel [data-stage]{background:#fff;border-radius:14px;display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;overflow:hidden}#slides-panel [data-stage] canvas,#slides-panel [data-stage] img{max-width:100%;max-height:100%;object-fit:contain}#slides-panel [data-stage]:fullscreen{background:#fff}</style>
 </head>
 <body data-role="host">
   <header><div><strong id="webinar-brand">DPA Help Center</strong><a href="/manager/?view=webinar">Back to Webinar</a></div></header>
@@ -36,6 +39,18 @@
         <button type="button" id="panic" class="danger" hidden>Move everyone to a new room</button>
         <button type="button" id="end" class="primary" hidden>End broadcast</button>
       </div>
+    </section>
+    <section class="panel" id="slides-panel" hidden aria-label="Slides">
+      <h2>Slides · <span data-day></span></h2>
+      <div data-stage><canvas hidden></canvas><img hidden alt="Current slide"></div>
+      <div class="controls">
+        <button type="button" data-prev>‹ Back</button><span data-count>0 / 0</span><button type="button" data-next>Next ›</button>
+        <button type="button" data-full>Full screen</button>
+        <select aria-label="Slide deck" hidden></select>
+        <label>Upload slides <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" multiple></label>
+      </div>
+      <p data-status role="status"></p>
+      <p class="status">To present: click <strong>Share screen</strong> above and choose this tab. Use ← → keys to change slides.</p>
     </section>
     <section class="panel" id="media-tools" hidden>
       <h2>Media</h2>
