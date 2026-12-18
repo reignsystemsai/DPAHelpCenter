@@ -62,3 +62,8 @@
 .dc-upstatus{font-size:12px;opacity:.7}
 .dc-slides{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;font-size:12px}
 .dc-slides button{border:0;background:#EFF5FF;color:#021124;border-radius:8px;padding:6px 10px;font:700 12px Inter,sans-serif;cursor:pointer}
+.dc-av{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#fff;color:#021124;font:900 9.5px Inter,sans-serif;font-style:normal;margin-right:5px;vertical-align:-3px;box-shadow:0 0 0 1.5px #D22630}
+.dc-showing .dc-av{background:#D22630;color:#fff;box-shadow:none}
+.dc-setters{margin-top:10px;display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center;font-size:12px;font-weight:700}
+.dc-setters b{font-weight:900;letter-spacing:.06em;text-transform:uppercase;font-size:11px;color:#D22630}
+.dc-setters .dc-av{background:#021124;color:#fff;box-shadow:none}
