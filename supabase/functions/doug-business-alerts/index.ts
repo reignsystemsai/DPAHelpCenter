@@ -3,7 +3,7 @@ import { approvalRcsConfig } from "../_shared/approval-rcs.mjs";
 const TABLE = "doug_business_alerts";
 const OWNER = "+16892828783";
 const BUSINESS_LINE = "+16892681400";
-const KINDS = new Set(["completed", "blocked", "failed", "approval_needed", "hot_lead", "phil_reply"]);
+const KINDS = new Set(["completed", "blocked", "failed", "approval_needed", "hot_lead", "phil_reply", "reminder"]);
 const FIELDS = "event_key,kind,source,summary,next_step,sms_status,created_at";
 
 function reply(body: unknown, status = 200) {
@@ -145,7 +145,11 @@ Deno.serve(async (request) => {
       /^helix-release:(google-contacts|voice-memos|daisy-handoff|prephub-auditor|render-builder|helix-lifestyle-fix)$/.test(event_key);
     const helixPreviewVerified = !contactsKey && kind === "completed" && source === "Helix Release" &&
       event_key === "helix-release:render-preview-verified" && summary === "Helix works: YES";
-    let shouldText = input.urgency === "owner_requested" && (ownerRelease || helixPreviewVerified);
+    // Monthly live webinar: text Doug once, 7 days out, to have slides, giveaway, links and talk track ready.
+    const webinarPrep = !contactsKey && kind === "reminder" && source === "Calendar" &&
+      /^webinar-prep:[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(event_key);
+    if (kind === "reminder" && !webinarPrep) return reply({ error: "invalid_event" }, 400);
+    let shouldText = webinarPrep || input.urgency === "owner_requested" && (ownerRelease || helixPreviewVerified);
     const dotAlarm = /^dot-qc-alarm:[0-9]{1,16}$/.test(event_key);
     if (dotAlarm) {
       if (contactsKey || kind !== "failed" || source !== "Dot QC Watch") return reply({ error: "invalid_event" }, 400);
