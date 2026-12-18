@@ -189,7 +189,7 @@
   <link rel="stylesheet" href="/manager/premium-panels.css?v=20261216-brand">
   <link rel="stylesheet" href="/manager/credit-journey.css">
   <link rel="stylesheet" href="/manager/prephub-redesign.css?v=20261216-brand5">
-  <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=20261216-brand4">
+  <link rel="stylesheet" href="/manager/prephub-top-priorities.css?v=20261218-cal">
   <link rel="stylesheet" href="/manager/prephub-call-tracker.css?v=3">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
   <link rel="stylesheet" href="/manager/prephub-sections.css?v=20261216-phone1">
@@ -276,16 +276,17 @@
           </button>
           <div class="nav-group-links" id="nav-group-tools" hidden>
             <button class="nav-btn" data-view="marketing">Marketing</button>
+            <button class="nav-btn" data-view="webinar">Webinar</button>
+            <button class="nav-btn" data-view="calendar">Calendar</button>
             <button class="nav-btn" data-view="self-audit">Self-Audit</button>
-            <button class="nav-btn" data-view="build-board">Build Board</button>
-            <button class="nav-btn" data-view="engagement">Engagement Results</button>
             <div class="nav-divider" aria-hidden="true"></div>
             <button class="nav-btn" data-view="autopilot">Autopilot</button>
             <button class="nav-btn" data-view="worklists">Worklists</button>
             <button class="nav-btn" data-view="lead-desk">Lead Desk</button>
-            <button class="nav-btn" data-view="webinar">Webinar</button>
             <button class="nav-btn" data-view="partners">Partners</button>
             <button class="nav-btn" data-view="scripts">Scripts</button>
+            <button class="nav-btn" data-view="build-board">Build Board</button>
+            <button class="nav-btn" data-view="engagement">Engagement Results</button>
             <button class="nav-btn" data-view="archive">Archive</button>
           </div>
         </div>
@@ -430,11 +431,11 @@
           </section>
         </section>
 
+        <section class="view" id="view-calendar"><div id="dougCalendar"></div></section>
         <section class="view" id="view-prephub">
           <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
           <div id="prepCrmBoard"></div>
-          <div id="prepCallTracker"></div>
-          <details class="panel ph-existing"><summary>Acquisition, live activity and credit plan requests</summary>
+          <details class="panel ph-existing" id="prepAcquisitionPanel" hidden><summary>Acquisition, live activity and credit plan requests</summary>
           <div class="panel-head">
             <label for="prepDateRange">Lead and spend date range
               <select id="prepDateRange" disabled>
@@ -1282,6 +1283,7 @@
     let activeWebinarId=webinars[0].id;
 
     const titles={
+      calendar:["Calendar","Calls 2–4 PM · Showings 5–8 PM · Classes and webinars blocked."],
       "build-board":["Build Board","GitHub work cards by worker"],
       crm:["DPA Department","Qualified buyers moving from readiness to closing."],
       credit:["Credit Department","Credit readiness, bureau work, disputes and PrepHub routing."],
@@ -1745,7 +1747,7 @@
         journey:prepJourney,contact:prepWorkflowData,agents:prepAssignmentAgents,ready:prepCountersReady,unavailable:prepJourneyUnavailable,
         evidence:prepSectionEvidence,complete:prepSectionEvidenceReady});
     }
-    Promise.all([import("/manager/prephub-redesign.mjs?v=19"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
+    Promise.all([import("/manager/prephub-redesign.mjs?v=20"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
       paintPrepRedesign=mountPrepRedesign(prepCrmBoard,{archiveRoot:document.getElementById("prepArchiveRoot"),
         crm:window.PrepCrm,escape:safeHtml,date:dateTime,selected:selectedPrepIds,selectionChanged:renderPrep,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
         install:installPrepHub,
@@ -2619,15 +2621,11 @@
 <script src="/manager/autopilot.js?v=20261214-credit-video" type="module"></script>
 <script src="/manager/texts-inbox.js" type="module"></script>
 <script src="/manager/script-library.js?v=20261216-brand"></script><script src="/manager/caller-settings.js?v=20261216-brand"></script><script src="/manager/preparation-queue.js?v=20261216-brand"></script><script src="/manager/workflow-model.js?v=engagement-20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261216-brand"></script><script src="/manager/doug-approvals.js?v=20261212-inbox-first"></script><script src="/manager/doug-booking.js?v=prephub-live-1"></script>
+<link rel="stylesheet" href="/manager/doug-calendar.css?v=1">
+<script type="module" src="/manager/doug-calendar.mjs?v=1"></script>
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-1"></script>
-<script>
-  window.addEventListener("prephub-manager-authenticated",()=>{import("/manager/prephub-call-tracker.mjs?v=3").then(({mountCallTracker})=>{
-    const live=["www.dpahelpcenter.com","dpahelpcenter.com"].includes(location.hostname);
-    const tracker=mountCallTracker(document.getElementById("prepCallTracker"),{client:supabaseClient,preview:!live});
-    tracker.refresh();setInterval(()=>{if(document.getElementById("view-prephub").classList.contains("active"))tracker.refresh()},120000);
-  })},{once:true});
-</script>
+
 </body>
 </html>
