@@ -65,8 +65,8 @@ function dayCell(d, opts = {}) {
   const showOpen = shows.filter(h => !slotInfo(d, h, 'showing').taken).length;
   const items = [];
   for (const b of blocksOn(d)) items.push(chip(`${shortLabel(b.start)} ${b.kind === 'class' ? 'CLASS' : 'WEBINAR'}`, b.kind === 'class' ? 'dc-red' : 'dc-live',
-    `data-detail="${esc(`${label(b.start)}–${label(b.end)} · ${b.title}${b.detail ? ' · ' + b.detail : ''}`)}" data-k="${key(d)}${b.id}"`));
-  for (const p of prepOn(d)) items.push(chip('PREP DUE', 'dc-prep', `data-detail="${esc(`${p.title} on ${p.target.toDateString()} — have ready: presentation/slides, giveaway, links, talk track`)}" data-k="${key(d)}prep${p.id}"`));
+    `data-detail="${esc(`${label(b.start)}–${label(b.end)} · ${b.title}${b.detail ? ' · ' + b.detail : ''}`)}" data-k="${key(d)}${b.id}"${b.kind === 'webinar' ? ` data-webinar="${key(d)}" data-room="${esc(b.webinar_id || '')}"` : ''}`));
+  for (const p of prepOn(d)) items.push(chip('PREP DUE', 'dc-prep', `data-detail="${esc(`${p.title} on ${p.target.toDateString()} — have ready: presentation/slides, giveaway, links, talk track`)}" data-k="${key(d)}prep${p.id}" data-webinar="${key(p.target)}" data-room="${esc(p.webinar_id || '')}"`));
   for (const h of calls) { const s = slotInfo(d, h, 'call'); if (s.taken) items.push(chip(label(h), 'dc-navy', `data-detail="${esc(`${label(h)} call · ${s.booking ? s.booking.name + (s.booking.phone ? ' · ' + s.booking.phone : '') : (s.hold.name || 'Held') + ' · booked by ' + s.hold.booked_by}`)}" data-k="${key(d)}c${h}"`)); }
   for (const h of SHOW_HOURS) { const s = slotInfo(d, h, 'showing'); if (s.hold) items.push(chip(`${shortLabel(h)} SHOWING`, 'dc-showing', `data-detail="${esc(`${label(h)} showing · ${s.hold.name || 'Held'} · booked by ${s.hold.booked_by}`)}" data-k="${key(d)}s${h}"`)); }
   return `<div class="dc-day${isT ? ' is-today' : ''}${(d < T && !isT) || dim ? ' is-past' : ''}" style="min-height:${opts.h || 92}px">
@@ -127,9 +127,9 @@ function shift(dir) { const v = state.view, a = state.anchor;
   state.anchor = v === '1d' ? add(a, dir) : v === '7d' ? add(a, 7 * dir) : v === '2w' ? add(a, 14 * dir) : v === '1m' ? new Date(a.getFullYear(), a.getMonth() + dir, 1) : new Date(a.getFullYear() + dir, 0, 1); }
 
 async function rpc(action, extra = {}) {
-  const client = typeof supabaseClient !== 'undefined' ? supabaseClient : window.supabaseClient; if (!client) return;
+  const db = client(); if (!db) return;
   const from = add(state.anchor || etToday(), -45), to = add(state.anchor || etToday(), 400);
-  const { data, error } = await client.rpc('doug_calendar', { p_action: action, p_from: key(from), p_to: key(to), ...extra });
+  const { data, error } = await db.rpc('doug_calendar', { p_action: action, p_from: key(from), p_to: key(to), ...extra });
   if (error) throw error;
   state.data = { hours: data.hours || [], blocks: data.blocks || [], holds: data.holds || [], bookings: data.bookings || [] };
 }
@@ -142,8 +142,10 @@ function wire(root) {
   root.querySelectorAll('[data-month]').forEach(b => b.onclick = () => { state.anchor = new Date(state.anchor.getFullYear(), +b.dataset.month, 1); state.view = '1m'; render(); });
   root.querySelectorAll('.dc-chip').forEach(c => c.onclick = () => {
     const box = root.querySelector('.dc-detail');
+    if (c.dataset.webinar && c.dataset.room && c.dataset.webinar === key(etToday()) && !c.classList.contains('dc-prep')) { openRoom(c.dataset.room); return; }
     if (state.open === c.dataset.k) { state.open = ''; box.innerHTML = ''; return; }
     state.open = c.dataset.k; box.innerHTML = `<div class="dc-card">${c.dataset.detail}</div>`;
+    if (c.dataset.webinar) webinarCard(box, c.dataset.webinar, c.dataset.room);
   });
   root.querySelectorAll('[data-hold]').forEach(b => b.onclick = async () => {
     if (b.hasAttribute('data-locked')) return;
@@ -153,6 +155,39 @@ function wire(root) {
     catch (e) { console.warn('Calendar update failed', e); }
     render();
   });
+}
+
+const client = () => (typeof supabaseClient !== 'undefined' ? supabaseClient : window.supabaseClient);
+function openRoom(id) { const url = new URL('/manager/live-room/', location.origin); url.searchParams.set('id', id); window.open(url, '_blank', 'noopener'); }
+async function webinarCard(box, day, room) {
+  const wrap = document.createElement('div'); wrap.className = 'dc-card dc-webcard';
+  wrap.innerHTML = `<div class="dc-webrow">${room ? '<button type="button" class="dc-btn dc-go">Go to live room</button>' : ''}
+    <label class="dc-btn dc-upload">Upload slides<input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" multiple hidden></label>
+    <span class="dc-upstatus" role="status"></span></div><ul class="dc-slides"><li>Loading slides…</li></ul>`;
+  box.append(wrap);
+  wrap.querySelector('.dc-go')?.addEventListener('click', () => openRoom(room));
+  const list = wrap.querySelector('.dc-slides'), status = wrap.querySelector('.dc-upstatus');
+  async function load() {
+    const { data, error } = await client().storage.from('webinar-slides').list(day, { sortBy: { column: 'name', order: 'asc' } });
+    if (error) { list.innerHTML = `<li>${esc(error.message)}</li>`; return; }
+    const files = (data || []).filter(f => f.name && !f.name.startsWith('.'));
+    list.innerHTML = files.length ? files.map(f => `<li><button type="button" data-open="${esc(f.name)}">${esc(f.name)}</button></li>`).join('') : '<li>No slides uploaded yet for this webinar.</li>';
+    list.querySelectorAll('[data-open]').forEach(b => b.onclick = async () => {
+      const { data: signed } = await client().storage.from('webinar-slides').createSignedUrl(`${day}/${b.dataset.open}`, 900);
+      if (signed?.signedUrl) window.open(signed.signedUrl, '_blank', 'noopener');
+    });
+  }
+  wrap.querySelector('input[type=file]').addEventListener('change', async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    for (const f of files) {
+      status.textContent = `Uploading ${f.name}…`;
+      const name = f.name.replace(/[^\w.\- ]+/g, '').trim() || 'slides';
+      const { error } = await client().storage.from('webinar-slides').upload(`${day}/${name}`, f, { upsert: true, contentType: f.type });
+      status.textContent = error ? `Upload failed: ${error.message}` : `${name} uploaded.`;
+    }
+    load();
+  });
+  load();
 }
 
 function render() {
