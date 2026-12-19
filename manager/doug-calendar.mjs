@@ -42,9 +42,12 @@ function prepOn(d) {
   }
   return out;
 }
+// Days off and one-day hours are set from Doug's RealtorLeve calendar (same calendar Bobby books into).
+const isOff = d => (state.data.off || []).includes(key(d));
 function callSlots(d) {
-  const out = [];
-  for (const w of state.data.hours.filter(h => h.weekday === d.getDay()))
+  const out = [], ov = (state.data.day_hours || {})[key(d)];
+  if (isOff(d)) return out;
+  for (const w of ov ? [ov] : state.data.hours.filter(h => h.weekday === d.getDay()))
     for (let h = hm(w.opens); h + 0.5 <= hm(w.closes); h += 0.5) out.push(h);
   return out;
 }
@@ -62,7 +65,7 @@ function chip(text, style, data, who) { return `<button type="button" class="dc-
 function dayCell(d, opts = {}) {
   const T = etToday(), isT = +d === +T, dim = opts.month !== undefined && d.getMonth() !== opts.month;
   const calls = callSlots(d), open = calls.filter(h => !slotInfo(d, h, 'call').taken).length;
-  const shows = SHOW_HOURS.filter(h => !slotInfo(d, h, 'showing').blocked);
+  const shows = isOff(d) ? [] : SHOW_HOURS.filter(h => !slotInfo(d, h, 'showing').blocked);
   const showOpen = shows.filter(h => !slotInfo(d, h, 'showing').taken).length;
   const items = [];
   for (const b of blocksOn(d)) items.push(chip(`${shortLabel(b.start)} ${b.kind === 'class' ? 'CLASS' : 'WEBINAR'}`, b.kind === 'class' ? 'dc-red' : 'dc-live',
@@ -71,7 +74,7 @@ function dayCell(d, opts = {}) {
   for (const h of calls) { const s = slotInfo(d, h, 'call'); if (s.taken) items.push(chip(label(h), 'dc-navy', `data-detail="${esc(`${label(h)} call · ${s.booking ? s.booking.name + (s.booking.phone ? ' · ' + s.booking.phone : '') : (s.hold.name || 'Held') + ' · booked by ' + s.hold.booked_by}`)}" data-k="${key(d)}c${h}"`, s.hold?.booked_by)); }
   for (const h of SHOW_HOURS) { const s = slotInfo(d, h, 'showing'); if (s.hold) items.push(chip(`${shortLabel(h)} SHOWING`, 'dc-showing', `data-detail="${esc(`${label(h)} showing · ${s.hold.name || 'Held'} · booked by ${s.hold.booked_by}`)}" data-k="${key(d)}s${h}"`, s.hold.booked_by)); }
   return `<div class="dc-day${isT ? ' is-today' : ''}${(d < T && !isT) || dim ? ' is-past' : ''}" style="min-height:${opts.h || 92}px">
-    <div class="dc-day-head"><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b></div>
+    <div class="dc-day-head"><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b></div>${isOff(d) ? '<div class="dc-line dc-line-show">Off</div>' : ''}
     ${calls.length ? `<div class="dc-line dc-line-call">Calls ${open} of ${calls.length} open</div>` : ''}
     ${shows.length ? `<div class="dc-line dc-line-show">Showings ${showOpen} of ${shows.length} open</div>` : ''}
     ${items.join('')}</div>`;
@@ -137,7 +140,7 @@ async function rpc(action, extra = {}) {
   const from = add(state.anchor || etToday(), -45), to = add(state.anchor || etToday(), 400);
   const { data, error } = await db.rpc('doug_calendar', { p_action: action, p_from: key(from), p_to: key(to), ...extra });
   if (error) throw error;
-  state.data = { hours: data.hours || [], blocks: data.blocks || [], holds: data.holds || [], bookings: data.bookings || [] };
+  state.data = { hours: data.hours || [], off: data.off || [], day_hours: data.day_hours || {}, blocks: data.blocks || [], holds: data.holds || [], bookings: data.bookings || [] };
 }
 
 function wire(root) {
