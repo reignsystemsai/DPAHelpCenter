@@ -20,7 +20,7 @@ function doc(g) {
     <div class="ra-grid">
       ${party('Referring Agent', sig(v.referrer_name), [`${esc(v.referrer_name || 'Douglas R. Thompson')}, Realtor`, 'License SL3297954 (FL)', '689-282-8783', v.referrer_signed_at && `Signed ${day(v.referrer_signed_at)}`])}
       ${party('Receiving Agent', sig(g.signature, g.signature_image), [esc(g.agent_name), `License ${esc(g.license_number)} (${esc(g.license_state)})`, tel(g.agent_phone), esc(g.agent_email), `Signed ${stamp(g.signed_at)}`])}
-      ${party('Referring Broker', '', ['La Rosa Realty Orlando, LLC', 'License BK3272476', '2400 W Sand Lake Rd, Suite 777, Orlando, FL 32809', '689-339-3803'])}
+      ${party('Referring Broker', v.rb_signed_at ? sig(v.rb_signature, v.rb_signature_image) : '', ['La Rosa Realty Orlando, LLC', 'License BK3272476', '2400 W Sand Lake Rd, Suite 777, Orlando, FL 32809', '689-339-3803', v.rb_signed_at ? `${esc(v.rb_signer_name)} · Signed ${day(v.rb_signed_at)}` : '<span class="ra-wait">Waiting for La Rosa broker signature</span>'])}
       ${party('Receiving Broker', g.broker_signed_at ? sig(g.broker_signature, g.broker_signature_image) : '', [esc(g.broker_name), `License ${esc(g.broker_license)}`, esc(g.broker_address), tel(g.broker_phone), esc(g.broker_email),
         g.broker_signed_at ? `${esc(g.broker_signer_name)} · Signed ${stamp(g.broker_signed_at)}` : '<span class="ra-wait">Waiting for broker signature</span>'])}
     </div>

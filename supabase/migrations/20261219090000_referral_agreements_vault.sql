@@ -15,7 +15,8 @@ begin
              w.city, w.state, w.owner_name
         from public.ws_referral_agreements a left join public.ws_workspaces w on w.id = a.workspace_id) x), '[]'::jsonb),
     'versions', coalesce((select jsonb_agg(jsonb_build_object('version', v.version, 'title', v.title, 'body', v.body,
-        'referrer_name', v.referrer_name, 'referrer_signed_at', v.referrer_signed_at)) from public.ws_agreement_versions v), '[]'::jsonb));
+        'referrer_name', v.referrer_name, 'referrer_signed_at', v.referrer_signed_at,
+        'rb_signed_at', v.rb_signed_at, 'rb_signer_name', v.rb_signer_name, 'rb_signature', v.rb_signature, 'rb_signature_image', v.rb_signature_image)) from public.ws_agreement_versions v), '[]'::jsonb));
 end $$;
 revoke all on function public.manager_referral_agreements() from public, anon;
 grant execute on function public.manager_referral_agreements() to authenticated;
