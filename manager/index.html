@@ -284,6 +284,7 @@
             <button class="nav-btn" data-view="worklists">Worklists</button>
             <button class="nav-btn" data-view="lead-desk">Lead Desk</button>
             <button class="nav-btn" data-view="partners">Partners</button>
+            <button class="nav-btn" data-view="referral-agreements">Referral Agreements</button>
             <button class="nav-btn" data-view="scripts">Scripts</button>
             <button class="nav-btn" data-view="build-board">Build Board</button>
             <button class="nav-btn" data-view="engagement">Engagement Results</button>
@@ -432,6 +433,7 @@
         </section>
 
         <section class="view" id="view-calendar"><div id="dougCalendar"></div></section>
+        <section class="view" id="view-referral-agreements"><div id="referralAgreements"></div></section>
         <section class="view" id="view-prephub">
           <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
           <div id="prepCrmBoard"></div>
@@ -1284,7 +1286,7 @@
 
     const titles={
       calendar:["Calendar","Calls 2–4 PM · Showings 5–8 PM · Classes and webinars blocked."],
-      "build-board":["Build Board","GitHub work cards by worker"],
+      "referral-agreements":["Referral Agreements","Every La Rosa Realty Referral Agreement signed in RealtorLeve."],"build-board":["Build Board","GitHub work cards by worker"],
       crm:["DPA Department","Qualified buyers moving from readiness to closing."],
       credit:["Credit Department","Credit readiness, bureau work, disputes and PrepHub routing."],
       tax:["Tax Department","Tax-filing readiness, active work and PrepHub return routing."],
@@ -2623,6 +2625,8 @@
 <script src="/manager/script-library.js?v=20261216-brand"></script><script src="/manager/caller-settings.js?v=20261216-brand"></script><script src="/manager/preparation-queue.js?v=20261216-brand"></script><script src="/manager/workflow-model.js?v=engagement-20261105-worklist-stop-v3"></script><script src="/manager/workflow-dashboard.js?v=20261216-brand"></script><script src="/manager/doug-approvals.js?v=20261212-inbox-first"></script><script src="/manager/doug-booking.js?v=prephub-live-1"></script>
 <link rel="stylesheet" href="/manager/doug-calendar.css?v=3">
 <script type="module" src="/manager/doug-calendar.mjs?v=3"></script>
+<link rel="stylesheet" href="/manager/referral-agreements.css?v=2">
+<script type="module" src="/manager/referral-agreements.mjs?v=2"></script>
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-1"></script>
