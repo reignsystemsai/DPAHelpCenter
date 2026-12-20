@@ -213,10 +213,10 @@ html{scroll-behavior:smooth}
     app.innerHTML = `<h1 style="margin-top:34px">You're booked, ${esc(w.first)} 🎉</h1>
       <p class="sub" style="color:var(--navy);font-weight:600">${longDay(d)} at ${fmtTime(d)} ET. We'll call you at (${w.phone.slice(0, 3)}) •••-••${w.phone.slice(-2)}.</p>
       <div class="card"><h2>Save it to your calendar</h2><div class="chips"><a class="chip" style="text-decoration:none" href="${gcal}" target="_blank" rel="noopener">Google</a><button class="chip" id="ics">Apple / Outlook</button></div></div>
-      ${r.application ? `<div class="card"><div class="eyebrow">You're 100% ready 🎉</div><h2 style="margin-top:6px">Your next step is your application</h2>
+      ${r.application ? `<div class="card"><div class="eyebrow" style="font-size:16px">IMPORTANT!!!</div><h2 style="margin-top:6px">Your next step is your application</h2>
       <p class="muted" style="margin:0">It takes about 5 to 10 minutes. It's the secure DPA Help Center application.</p>
       <a class="btn pill" id="appgo" href="${esc(r.application)}" target="_blank" rel="noopener" style="text-decoration:none">Start my application</a><div id="amsg"></div></div>` : ''}
-      <div class="card" id="live" style="display:none"><div class="eyebrow">One more thing</div><h2 style="margin-top:6px">Join our next live strategy session</h2>
+      <div class="card" id="live" style="display:none"><div class="eyebrow" style="font-size:16px">IMPORTANT!!!</div><h2 style="margin-top:6px">Join our next live strategy session</h2>
       <p class="muted" style="margin:0" id="lwhen"></p><p class="muted" style="margin:6px 0 0">Live with Doug. Bring your questions and meet other homebuyers.</p>
       <button class="btn pill" id="lgo">Save my spot</button><div id="lmsg"></div></div>
       <div class="card"><div class="eyebrow">Your readiness score</div><div class="score" style="margin-top:6px">${m.score}%</div><div class="bar"><i style="width:${m.score}%"></i></div>
