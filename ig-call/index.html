@@ -191,13 +191,12 @@ html{scroll-behavior:smooth}
     const area = (ok, t) => `<div class="ok ${ok ? '' : 'no'}"><i>${ok ? '✓' : '•'}</i>${t}${ok ? '' : ': we\'ll go over it on your call'}</div>`;
     app.innerHTML = `<h1 style="margin-top:34px">You're booked, ${esc(w.first)} 🎉</h1>
       <p class="sub" style="color:var(--navy);font-weight:600">${longDay(d)} at ${fmtTime(d)} ET. We'll call you at (${w.phone.slice(0, 3)}) •••-••${w.phone.slice(-2)}.</p>
-      <div class="card"><div class="eyebrow">Your readiness score</div><div class="score" style="margin-top:6px">${m.score}%</div><div class="bar"><i style="width:${m.score}%"></i></div>
-      ${area(m.income, 'Income')}${area(m.job, 'Work history')}${area(m.tax, 'Taxes')}${area(m.credit, 'Credit')}</div>
       <div class="card"><h2>Save it to your calendar</h2><div class="chips"><a class="chip" style="text-decoration:none" href="${gcal}" target="_blank" rel="noopener">Google</a><button class="chip" id="ics">Apple / Outlook</button></div></div>
       <div class="card" id="live" style="display:none"><div class="eyebrow">One more thing</div><h2 style="margin-top:6px">Join our next live strategy session</h2>
       <p class="muted" style="margin:0" id="lwhen"></p><p class="muted" style="margin:6px 0 0">Live with Doug. Bring your questions and meet other homebuyers.</p>
-      <button class="btn pill" id="lgo">Save my spot</button><p class="err" id="lmsg" style="color:var(--navy)"></p></div>
-      <a class="btn pill" href="https://www.instagram.com/direct/inbox/" style="text-decoration:none;background:var(--navy)">Go back to Instagram</a>`;
+      <button class="btn pill" id="lgo">Save my spot</button><div id="lmsg"></div></div>
+      <div class="card"><div class="eyebrow">Your readiness score</div><div class="score" style="margin-top:6px">${m.score}%</div><div class="bar"><i style="width:${m.score}%"></i></div>
+      ${area(m.income, 'Income')}${area(m.job, 'Work history')}${area(m.tax, 'Taxes')}${area(m.credit, 'Credit')}</div>`;
     liveInvite();
     document.getElementById('ics').onclick = () => { const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'DTSTART:' + stamp(d), 'DTEND:' + stamp(end), 'SUMMARY:Free call with DPA Help Center', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'DPA-call.ics'; a.click(); };
@@ -210,8 +209,8 @@ html{scroll-behavior:smooth}
     document.getElementById('live').style.display = '';
     document.getElementById('lgo').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Saving your spot…';
       try { await post(LIVE, { action: 'public_register', firstName: w.first, email: w.email, phone: w.phone, question: '', smsConsent: w.sms === true, event: ev, source: 'instagram' });
-        b.style.display = 'none'; document.getElementById('lmsg').textContent = "You're registered ✅ Check your email for the link."; }
-      catch (x) { b.disabled = false; b.textContent = 'Save my spot'; document.getElementById('lmsg').textContent = x.message; } };
+        b.style.display = 'none'; document.getElementById('lmsg').innerHTML = `<p style="margin:14px 0 0;font-weight:800">You're registered ✅</p><p class="muted" style="margin:4px 0 0">Last step: go back to Instagram and type <b style="color:var(--red)">FINISHED</b> so we know you're all set 👍</p><a class="btn pill" href="https://www.instagram.com/direct/inbox/" style="text-decoration:none;background:var(--navy)">Go back to Instagram</a>`; }
+      catch (x) { b.disabled = false; b.textContent = 'Save my spot'; document.getElementById('lmsg').innerHTML = `<p class="err">${esc(x.message)}</p>`; } };
   }
   s1();
 })();
