@@ -51,6 +51,8 @@ html{scroll-behavior:smooth}
 (() => {
   const API = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/leadleve-booking';
   const q = new URLSearchParams(location.search);
+  // Bare /book (Instagram bio link, no personal code): show the bio booking flow (FL/GA -> book), keeping /book in the address bar.
+  if (!q.get('t') && !q.get('track') && !q.get('ref') && !q.get('manage')) { location.replace('/info/' + location.search + '#book'); return; }
   const app = document.getElementById('app');
   const S = { track: ['credit', 'homebuyer', 'prep'].includes(q.get('track')) ? q.get('track') : null, step: 'start',
     who: { first: q.get('first') || '', last: q.get('last') || '', phone: q.get('phone') || '', email: q.get('email') || '', zip: q.get('zip') || '', sms: false },

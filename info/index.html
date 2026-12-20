@@ -61,6 +61,7 @@ html{scroll-behavior:smooth}
   const INTAKE = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-intake';
   const KEY = 'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk';
   const q = new URLSearchParams(location.search), app = document.getElementById('app');
+  if (location.hash === '#book') history.replaceState(null, '', '/book/' + location.search);
   const ST = ['FL', 'GA'].includes((q.get('st') || '').toUpperCase()) ? q.get('st').toUpperCase() : '';
   const AMT = { FL: ['$35,000', 'Florida'], GA: ['$12,500', 'Georgia'] };
   const SMS_TEXT = 'I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.';
