@@ -64,6 +64,7 @@ html{scroll-behavior:smooth}
   const ST = ['FL', 'GA'].includes((q.get('st') || '').toUpperCase()) ? q.get('st').toUpperCase() : '';
   const AMT = { FL: ['$35,000', 'Florida'], GA: ['$12,500', 'Georgia'] };
   const SMS_TEXT = 'I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.';
+  const AGREE_TEXT = 'By tapping Book my call, you agree DPA Help Center and its AI assistant Daisy may call and text you at this number about your call. Msg & data rates may apply. Reply STOP to opt out.';
   const CALL_TEXT = 'I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided.';
   const S = { st: '', slot: null, day: null, part: 'Afternoon', a: {}, who: { first: q.get('first') || '' }, slots: [], ref: (q.get('ref') || '').slice(0, 80) };
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -146,18 +147,16 @@ html{scroll-behavior:smooth}
       <div class="grid2"><input class="field" name="first" placeholder="First name" autocomplete="given-name" value="${esc(w.first || '')}"><input class="field" name="last" placeholder="Last name" autocomplete="family-name" value="${esc(w.last || '')}"></div>
       <input class="field" name="phone" type="tel" placeholder="Mobile phone" autocomplete="tel" value="${esc(w.phone || '')}">
       <input class="field" name="email" type="email" placeholder="Email" autocomplete="email" value="${esc(w.email || '')}">
-      <label class="chk"><input type="checkbox" name="call" ${w.call ? 'checked' : ''}><span>${CALL_TEXT}</span></label>
-      <label class="chk"><input type="checkbox" name="sms" ${w.sms ? 'checked' : ''}><span>${SMS_TEXT}</span></label>
-      </div>${err ? `<p class="err">${esc(err)}</p>` : ''}<button class="btn pill" id="go" type="submit">Book my call</button></form>
+      </div>${err ? `<p class="err">${esc(err)}</p>` : ''}<button class="btn pill" id="go" type="submit">Book my call</button>
+      <p class="muted" style="font-size:12px;line-height:1.45;margin:10px 4px 0;text-align:center">${AGREE_TEXT} <a href="/terms/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Terms</a></p></form>
       <button class="back" id="bk">← Back</button>`;
     document.getElementById('bk').onclick = s2;
     document.getElementById('f').onsubmit = async (e) => { e.preventDefault(); const f = e.target;
-      Object.assign(S.who, { first: f.first.value.trim(), last: f.last.value.trim(), phone: f.phone.value.replace(/\D/g, '').slice(-10), email: f.email.value.trim().toLowerCase(), call: f.call.checked, sms: f.sms.checked });
+      Object.assign(S.who, { first: f.first.value.trim(), last: f.last.value.trim(), phone: f.phone.value.replace(/\D/g, '').slice(-10), email: f.email.value.trim().toLowerCase(), call: true, sms: true });
       const w = S.who;
       if (!w.first || !w.last) return s3('Please enter your first and last name.');
       if (w.phone.length !== 10) return s3('Please enter a 10-digit mobile number.');
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(w.email)) return s3('Please enter a valid email.');
-      if (!w.call) return s3('Please agree to be called so we can reach you for your call.');
       const btn = document.getElementById('go'); btn.disabled = true; btn.textContent = 'Booking…';
       try { await submit(); } catch (x) { s3(x.message); }
     };
@@ -172,7 +171,7 @@ html{scroll-behavior:smooth}
       home_price: a.price || 0, estimated_dpa: dpa(a.price || 0), first_name: w.first, last_name: w.last, email: w.email, phone: w.phone,
       voice_consent: { requested: false, disclosure_version: '2026-12-01', capture_method: 'optional_web_checkbox' },
       marketing_email_consent: { opted_in: false, version: '2026-12-02', capture_method: 'optional_web_checkbox' },
-      sms_consent: { opted_in: w.sms, disclosure_version: '2026-12-01', disclosure_text: SMS_TEXT, source_url: location.origin + location.pathname, client_submitted_at: now },
+      sms_consent: { opted_in: w.sms, disclosure_version: '2026-12-20', disclosure_text: AGREE_TEXT, capture_method: 'button_click_disclosure', source_url: location.origin + location.pathname, client_submitted_at: now },
       readiness_score: score, credit_score: a.credit || 0, household_income: income ? 75000 : 55000,
       employment_history: job ? 'employed_2_years' : 'in_and_out_of_work', tax_return_history: tax ? 'filed_2_years' : 'not_filed_recently',
       credit_answered: 'Yes', income_answered: 'Yes', employment_answered: 'Yes', taxes_answered: 'Yes',
