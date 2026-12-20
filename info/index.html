@@ -78,6 +78,14 @@ html{scroll-behavior:smooth}
 
   // ---------- Screen 1: pick a time ----------
   async function s1() {
+    if (!ST) {
+      document.documentElement.style.background = '#fff'; document.body.style.background = '#fff';
+      app.innerHTML = `<h1 style="margin-top:34px">Where are you buying your home? 🏡</h1>
+      <p class="sub" style="color:var(--navy);font-weight:600">Pick your state to see how much help you could get with your down payment / closing costs.</p>
+      <div style="display:flex;gap:12px;justify-content:center;margin-top:22px">${['FL', 'GA'].map((k) => `<button class="btn" data-go="${k}" style="margin:0;width:auto;flex:0 0 auto;height:44px;padding:0 26px;font-size:15px;letter-spacing:.06em">${AMT[k][1].toUpperCase()}</button>`).join('')}</div>`;
+      app.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { const u = new URL(location.href); u.searchParams.set('st', b.dataset.go); location.href = u.toString(); });
+      return;
+    }
     app.innerHTML = `<h1 style="margin-top:34px">Let's talk. You're closer than you think 🎉</h1>
       <p class="sub" style="color:var(--navy);font-weight:600">${ST ? AMT[ST][1] + ' homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>
       <div class="card"><div class="eyebrow">Down payment assistance</div><div style="margin-top:6px">${offer()}</div><p class="muted" style="margin:8px 0 0">Toward your down payment / closing costs, for those who qualify.</p></div>
