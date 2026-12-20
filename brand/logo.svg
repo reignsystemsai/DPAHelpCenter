@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 224" width="2048" height="2048">
+  <rect width="224" height="224" fill="#021124"/>
+  <text x="40" y="133" font-family="Inter" font-weight="900" font-size="73" fill="#fff" textLength="146" lengthAdjust="spacingAndGlyphs">DPA</text>
+  <path d="M57,144.2 Q111.5,132.4 166,143.2 L166,147.2 Q111.5,138.2 57,146.4 Z" fill="#D22630" stroke="#D22630" stroke-width="0.6" stroke-linejoin="round"/>
+  <text x="50" y="173" font-family="Inter" font-weight="600" font-size="13" fill="#fff" textLength="123.5" lengthAdjust="spacing">HELP CENTER</text>
+</svg>
