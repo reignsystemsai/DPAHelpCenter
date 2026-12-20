@@ -76,8 +76,29 @@ html{scroll-behavior:smooth}
     const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || 'Something went wrong. Please try again.'); return j; };
   const offer = () => (ST ? [ST] : ['FL', 'GA']).map((k) => `<div class="big">Get up to <span style="color:var(--red)">${AMT[k][0]}</span> in ${AMT[k][1]}</div>`).join('');
 
+  const GATE = `<h1 style="margin-top:34px">Is the down payment stopping you from buying a home?</h1>
+      <p class="sub" style="color:var(--red);font-weight:700">First-time homebuyers, see if you're eligible for help with your down payment / closing costs.</p>
+      <img src="/assets/georgia-homebuyers-hero.webp" alt="Happy first-time homebuyers holding their new keys" style="display:block;width:100%;height:220px;object-fit:cover;object-position:center 30%;border-radius:22px;margin:18px 0 0">
+      <div class="card"><div class="eyebrow">Down payment assistance</div>
+        <div class="big" style="margin-top:6px">Get up to <span style="color:var(--red)">$35,000</span> in Florida</div>
+        <div class="big">Get up to <span style="color:var(--red)">$12,500</span> in Georgia</div>
+        <p class="muted" style="margin:6px 0 0">Toward your down payment / closing costs, for those who qualify.</p></div>
+      <div class="card" style="text-align:center"><h2 style="margin:0">Where are you buying your home? 🏡</h2>
+        <div style="display:flex;gap:12px;justify-content:center;margin-top:18px">${['FL', 'GA'].map((k) => `<button class="btn" data-go="${k}" style="margin:0;width:auto;flex:0 0 auto;height:44px;padding:0 26px;font-size:15px;letter-spacing:.06em">${AMT[k][1].toUpperCase()}</button>`).join('')}</div>
+        <p class="muted" style="margin:14px 0 0">Takes about 2 minutes. No credit check.</p></div>
+      <details class="card"><summary style="cursor:pointer;font-weight:800">Florida homebuyer programs</summary>
+        <div class="ok"><i>✓</i>Florida Hometown Heroes: up to $35,000</div></details>
+      <details class="card"><summary style="cursor:pointer;font-weight:800">Georgia homebuyer programs</summary>
+        <div class="ok"><i>✓</i>Georgia Dream PEN: up to $12,500</div><div class="ok"><i>✓</i>Georgia Dream CHOICE: up to $12,500</div></details>
+      <p class="muted" style="font-size:12px;text-align:center;margin:16px 0 0">Assistance amounts vary by program. Eligibility, lender, location, and funding requirements apply.</p>`;
+
   // ---------- Screen 1: pick a time ----------
   async function s1() {
+    if (!ST) {
+      app.innerHTML = GATE;
+      app.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { const u = new URL(location.href); u.searchParams.set('st', b.dataset.go); location.href = u.toString(); });
+      return;
+    }
     app.innerHTML = `<h1 style="margin-top:34px">Let's talk. You're closer than you think 🎉</h1>
       <p class="sub" style="color:var(--navy);font-weight:600">${ST ? AMT[ST][1] + ' homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>
       <div class="card"><div class="eyebrow">Down payment assistance</div><div style="margin-top:6px">${offer()}</div><p class="muted" style="margin:8px 0 0">Toward your down payment / closing costs, for those who qualify.</p></div>
@@ -117,7 +138,7 @@ html{scroll-behavior:smooth}
     app.innerHTML = `<h1 style="margin-top:34px">Help us get ready for your call</h1><p class="muted" style="margin:0">So your specialist can help you better. Takes about 1 minute.</p>
       <div class="bar"><i style="width:${Math.round(done / need.length * 100)}%"></i></div>
       <div class="card">
-      <div class="q" style="margin-top:0"><b>Where are you buying?</b><div class="chips">${['FL', 'GA'].map((k) => `<button class="chip ${S.st === k ? 'on' : ''}" data-st="${k}">${AMT[k][1]}</button>`).join('')}</div></div>
+      ${ST ? '' : `<div class="q" style="margin-top:0"><b>Where are you buying?</b><div class="chips">${['FL', 'GA'].map((k) => `<button class="chip ${S.st === k ? 'on' : ''}" data-st="${k}">${AMT[k][1]}</button>`).join('')}</div></div>`}
       <div class="q"><b>Are you a first-time home buyer?</b><div class="chips">${['Yes', 'No'].map((l) => `<button class="chip ${S.a.first === l ? 'on' : ''}" data-first="${l}">${l}</button>`).join('')}</div></div>
       <div class="q"><b>Where would you like to own a home?</b><div class="grid2" style="margin-top:8px"><input class="field" id="city" placeholder="City" value="${esc(S.who.city || '')}"><input class="field" id="zip" inputmode="numeric" maxlength="5" placeholder="Zip code" value="${esc(S.who.zip || '')}"></div></div>
       <div class="q"><b>How much are the homes you like?</b><div class="big" style="margin-top:6px" id="pv">${money(S.a.price)}</div>
@@ -192,10 +213,10 @@ html{scroll-behavior:smooth}
     app.innerHTML = `<h1 style="margin-top:34px">You're booked, ${esc(w.first)} 🎉</h1>
       <p class="sub" style="color:var(--navy);font-weight:600">${longDay(d)} at ${fmtTime(d)} ET. We'll call you at (${w.phone.slice(0, 3)}) •••-••${w.phone.slice(-2)}.</p>
       <div class="card"><h2>Save it to your calendar</h2><div class="chips"><a class="chip" style="text-decoration:none" href="${gcal}" target="_blank" rel="noopener">Google</a><button class="chip" id="ics">Apple / Outlook</button></div></div>
-      ${r.application ? `<div class="card"><div class="eyebrow">You're 100% ready 🎉</div><h2 style="margin-top:6px">Your next step is your application</h2>
+      ${r.application ? `<div class="card"><div class="eyebrow" style="font-size:16px">IMPORTANT!!!</div><h2 style="margin-top:6px">Your next step is your application</h2>
       <p class="muted" style="margin:0">It takes about 5 to 10 minutes. It's the secure DPA Help Center application.</p>
       <a class="btn pill" id="appgo" href="${esc(r.application)}" target="_blank" rel="noopener" style="text-decoration:none">Start my application</a><div id="amsg"></div></div>` : ''}
-      <div class="card" id="live" style="display:none"><div class="eyebrow">One more thing</div><h2 style="margin-top:6px">Join our next live strategy session</h2>
+      <div class="card" id="live" style="display:none"><div class="eyebrow" style="font-size:16px">IMPORTANT!!!</div><h2 style="margin-top:6px">Join our next live strategy session</h2>
       <p class="muted" style="margin:0" id="lwhen"></p><p class="muted" style="margin:6px 0 0">Live with Doug. Bring your questions and meet other homebuyers.</p>
       <button class="btn pill" id="lgo">Save my spot</button><div id="lmsg"></div></div>
       <div class="card"><div class="eyebrow">Your readiness score</div><div class="score" style="margin-top:6px">${m.score}%</div><div class="bar"><i style="width:${m.score}%"></i></div>
