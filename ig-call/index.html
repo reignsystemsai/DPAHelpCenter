@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Book your free call | DPA Help Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#021124;--red:#D22630;--muted:#52617C;--blue:#0057B8}
+*{box-sizing:border-box}html{overflow-x:hidden}
+body{margin:0;font:16px/1.55 Inter,system-ui,sans-serif;color:var(--navy);background:linear-gradient(180deg,#FBFCFF 0%,#EEF3FF 50%,#F6F8FF 100%);min-height:100vh}
+.wrap{max-width:640px;margin:0 auto;padding:28px 18px 70px}
+.brand{font-weight:900;letter-spacing:-.02em;font-size:clamp(30px,6vw,42px);line-height:1.08}.brand span{color:var(--red)}
+.card{background:rgba(255,255,255,.66);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:26px;padding:26px 24px;margin-top:18px;box-shadow:0 18px 50px rgba(2,17,36,.06)}
+h1{font-size:clamp(30px,6vw,42px);font-weight:900;letter-spacing:-.03em;line-height:1.08;margin:18px 0 6px}
+h2{font-size:22px;font-weight:900;letter-spacing:-.02em;margin:0 0 6px}
+.muted{color:var(--muted)}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--red)}
+.big{font-size:clamp(24px,6vw,30px);font-weight:900;letter-spacing:-.03em;line-height:1.15}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 26px;border:none;border-radius:999px;background:var(--red);color:#fff;font:700 16px Inter;cursor:pointer;box-shadow:0 12px 28px rgba(210,38,48,.28);width:100%}
+.btn:disabled{opacity:.55;cursor:default}.ghost{background:#fff;color:var(--navy);box-shadow:0 6px 18px rgba(2,17,36,.08)}
+.field{width:100%;height:52px;border:none;border-radius:16px;background:#fff;padding:0 16px;font:500 16px Inter;color:var(--navy);box-shadow:0 4px 14px rgba(2,17,36,.05)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stack{display:grid;gap:12px;margin-top:16px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);line-height:1.5}.chk input{margin-top:3px}
+.days{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}.days::-webkit-scrollbar{display:none}
+.day{flex:0 0 auto;border:none;border-radius:16px;background:#fff;padding:10px 14px;font:600 14px Inter;color:var(--muted);cursor:pointer;text-align:center;line-height:1.3}
+.day.on{background:var(--navy);color:#fff}.day b{display:block;font-size:18px}
+.times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.time{border:none;border-radius:14px;background:#fff;height:46px;font:600 15px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.05)}
+.time.on{background:var(--red);color:#fff}
+.wk-h{display:flex;align-items:center;justify-content:space-between;margin-top:16px}.wk-h b{font-size:15px}
+.more{border:none;background:rgba(255,255,255,.8);border-radius:999px;padding:8px 14px;font:700 14px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.06)}.more span{color:var(--red);font-size:18px;margin-left:4px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0 12px}
+.wd,.cd{border:none;border-radius:14px;background:#fff;padding:8px 0;font:600 11px Inter;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.25;min-width:0}
+.wd b,.cd b{font-size:18px;color:var(--navy)}.wd.on,.cd.on{background:var(--navy);color:#fff}.wd.on b,.cd.on b{color:#fff}.wd:disabled,.cd:disabled{opacity:.35;cursor:default}
+.modal{position:fixed;inset:0;background:rgba(2,17,36,.18);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.sheet{width:100%;max-width:440px;background:rgba(255,255,255,.72);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.9);border-radius:28px;padding:22px 18px;box-shadow:0 30px 80px rgba(2,17,36,.18)}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.x{border:none;background:#fff;border-radius:50%;width:38px;height:38px;font-size:22px;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.08)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal span{text-align:center;font:700 11px Inter;color:var(--muted);padding-bottom:4px}
+.parts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}.part{border:none;border-radius:999px;background:#fff;height:44px;font:700 15px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.05)}.part.on{background:var(--navy);color:#fff}.part:disabled{opacity:.35;cursor:default}
+.choice{display:grid;gap:10px;margin-top:14px}.choice button{height:auto;padding:16px 18px;text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;background:#fff;color:var(--navy);box-shadow:0 4px 14px rgba(2,17,36,.06)}
+.choice small{display:block;font-weight:500;color:var(--muted);font-size:13px;margin-top:2px}
+ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.ticks li{display:flex;gap:10px}ul.ticks li:before{content:"✓";color:#fff;background:var(--red);border-radius:50%;width:22px;height:22px;flex:0 0 22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}
+.msg{font-size:14px;margin-top:10px}.urgent{background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(234,241,255,.5));border:1px solid rgba(255,255,255,.9);box-shadow:0 24px 60px rgba(2,17,36,.08),inset 0 1px 0 rgba(255,255,255,.9);color:var(--navy);line-height:1.55}.urgent b{font-size:clamp(20px,5vw,24px);font-weight:900;letter-spacing:-.02em;line-height:1.2;display:block;margin-bottom:4px}.sub{font-size:18px;font-weight:700;line-height:1.45;color:var(--red);margin:0 0 4px}.err{color:var(--red);font-weight:600}
+.done{display:flex;gap:12px;align-items:center;padding:14px 16px;background:#fff;border-radius:16px;margin-top:10px}.done i{font-style:normal;color:#fff;background:var(--navy);border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+@media(max-width:480px){.times{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr 1fr}}
+html{scroll-behavior:smooth}
+.btn.pill{display:flex;width:fit-content;margin:18px auto 0;height:50px;padding:0 30px}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chip{border:none;border-radius:999px;background:#fff;padding:10px 16px;font:700 14px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.06)}.chip.on{background:var(--navy);color:#fff}
+.q{margin-top:18px}.q b{display:block;font-size:16px}
+.bar{height:6px;border-radius:9px;background:#E3E9F4;margin:14px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red);transition:width .3s}
+.score{font:900 56px Inter;color:var(--red);line-height:1;letter-spacing:-.03em}
+.ok{display:flex;gap:10px;align-items:center;margin-top:8px}.ok i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}.ok.no i{background:#C9D2E2}
+.err{color:var(--red);font-weight:600;font-size:14px;margin-top:10px}
+.back{border:none;background:none;color:var(--muted);font:600 14px Inter;cursor:pointer;padding:0;margin-top:14px}
+</style></head><body><div class="wrap">
+<a class="brand" href="/" style="text-decoration:none;color:var(--navy)"><span>DPA</span> HELP CENTER</a>
+<div id="app"></div>
+<p class="muted" style="font-size:12px;margin-top:26px;text-align:center"><a href="/privacy/" style="color:inherit">Privacy Policy</a> · <a href="/sms-terms/" style="color:inherit">SMS Terms</a></p>
+</div>
+<script>
+(() => {
+  const BOOK = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/leadleve-booking';
+  const INTAKE = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-intake';
+  const KEY = 'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk';
+  const q = new URLSearchParams(location.search), app = document.getElementById('app');
+  const ST = ['FL', 'GA'].includes((q.get('st') || '').toUpperCase()) ? q.get('st').toUpperCase() : '';
+  const AMT = { FL: ['$35,000', 'Florida'], GA: ['$12,500', 'Georgia'] };
+  const SMS_TEXT = 'I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.';
+  const CALL_TEXT = 'I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided.';
+  const S = { st: '', slot: null, day: null, part: 'Afternoon', a: {}, who: { first: q.get('first') || '' }, slots: [], ref: (q.get('ref') || '').slice(0, 80) };
+  const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const tz = { timeZone: 'America/New_York' };
+  const fmtTime = (d) => d.toLocaleTimeString('en-US', { ...tz, hour: 'numeric', minute: '2-digit' });
+  const dayKey = (d) => d.toLocaleDateString('en-CA', tz);
+  const longDay = (d) => d.toLocaleDateString('en-US', { ...tz, weekday: 'long', month: 'short', day: 'numeric' });
+  const hourET = (d) => Number(d.toLocaleString('en-US', { ...tz, hour: 'numeric', hour12: false }));
+  const post = async (url, body, key) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { apikey: KEY, authorization: 'Bearer ' + KEY } : {}) }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || 'Something went wrong. Please try again.'); return j; };
+  const offer = () => (ST ? [ST] : ['FL', 'GA']).map((k) => `<div class="big">Get up to <span style="color:var(--red)">${AMT[k][0]}</span> in ${AMT[k][1]}</div>`).join('');
+
+  // ---------- Screen 1: pick a time ----------
+  async function s1() {
+    app.innerHTML = `<h1 style="margin-top:34px">Let's talk. You're closer than you think 🎉</h1>
+      <p class="sub" style="color:var(--navy);font-weight:600">${ST ? AMT[ST][1] + ' homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>
+      <div class="card"><div class="eyebrow">Down payment assistance</div><div style="margin-top:6px">${offer()}</div><p class="muted" style="margin:8px 0 0">Toward your down payment / closing costs, for those who qualify.</p></div>
+      <div class="card" id="bookcard"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p>
+      <p class="muted" style="margin:6px 0 0;font-weight:600;color:var(--navy)">A DPA Help Center specialist will call you. No cost, no obligation.</p><div id="pk"><p class="muted">Loading times…</p></div></div>`;
+    if (!S.slots.length) { try { S.slots = (await post(BOOK, { action: 'pub_slots' })).slots.map((x) => new Date(x)); } catch (e) { document.getElementById('pk').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; } }
+    pick();
+  }
+  function pick() {
+    const pk = document.getElementById('pk'); const days = {}; S.slots.forEach((d) => (days[dayKey(d)] = days[dayKey(d)] || []).push(d));
+    const keys = Object.keys(days).slice(0, 7); if (!S.day || !days[S.day]) S.day = keys[0];
+    const parts = { Morning: (h) => h < 12, Afternoon: (h) => h >= 12 && h < 16, Evening: (h) => h >= 16 };
+    let list = days[S.day].filter((d) => parts[S.part](hourET(d))); if (!list.length) { S.part = Object.keys(parts).find((p) => days[S.day].some((d) => parts[p](hourET(d)))); list = days[S.day].filter((d) => parts[S.part](hourET(d))); }
+    pk.innerHTML = `<div class="week" style="margin-top:14px">${keys.map((k) => { const d = days[k][0]; return `<button class="wd ${k === S.day ? 'on' : ''}" data-d="${k}">${d.toLocaleDateString('en-US', { ...tz, weekday: 'short' })}<b>${d.toLocaleDateString('en-US', { ...tz, day: 'numeric' })}</b>${d.toLocaleDateString('en-US', { ...tz, month: 'short' })}</button>`; }).join('')}</div>
+      <div class="parts">${Object.keys(parts).map((p) => `<button class="part ${p === S.part ? 'on' : ''}" data-p="${p}" ${days[S.day].some((d) => parts[p](hourET(d))) ? '' : 'disabled'}>${p}</button>`).join('')}</div>
+      <div class="times">${list.map((d) => `<button class="time ${S.slot === d.toISOString() ? 'on' : ''}" data-s="${d.toISOString()}">${fmtTime(d)}</button>`).join('')}</div>
+      <button class="btn pill" id="go" ${S.slot ? '' : 'disabled'}>${S.slot ? 'Next: a few quick questions →' : 'Pick my time ↑'}</button>`;
+    pk.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { S.day = b.dataset.d; pick(); });
+    pk.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { S.part = b.dataset.p; pick(); });
+    pk.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { S.slot = b.dataset.s; pick(); });
+    document.getElementById('go').onclick = () => S.slot && s2();
+  }
+
+  // ---------- Screen 2: same questions as the dpahelpcenter.com readiness check ----------
+  const QS = [
+    ['credit', 'What\'s your credit score?', [['Under 580', 560], ['580–639', 610], ['640–699', 670], ['700+', 720], ['Not sure', 0]]],
+    ['job', 'Do you have 2 years of job history?', [['Yes', 1], ['No', 0]]],
+    ['tax', 'Have you filed taxes for the last 2 years?', [['Yes', 1], ['No', 0]]],
+    ['income', 'Is your household income $70K or more?', [['Yes', 1], ['No', 0]]]];
+  const CAP = { FL: 35000, GA: 12500 };
+  const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+  const dpa = (p) => Math.min(Math.round(p * 0.05), CAP[S.st] || Math.round(p * 0.05));
+  function s2() {
+    if (!S.st) S.st = ST; if (S.a.price === undefined) S.a.price = 400000;
+    const need = [S.st, S.a.first, S.who.city, /^\d{5}$/.test(S.who.zip || '') ? 1 : '', ...QS.map(([k]) => S.a[k] !== undefined ? 1 : '')];
+    const done = need.filter((x) => x !== '' && x !== undefined && x !== null).length;
+    app.innerHTML = `<h1 style="margin-top:34px">Help us get ready for your call</h1><p class="muted" style="margin:0">So your specialist can help you better. Takes about 1 minute.</p>
+      <div class="bar"><i style="width:${Math.round(done / need.length * 100)}%"></i></div>
+      <div class="card">
+      <div class="q" style="margin-top:0"><b>Where are you buying?</b><div class="chips">${['FL', 'GA'].map((k) => `<button class="chip ${S.st === k ? 'on' : ''}" data-st="${k}">${AMT[k][1]}</button>`).join('')}</div></div>
+      <div class="q"><b>Are you a first-time home buyer?</b><div class="chips">${['Yes', 'No'].map((l) => `<button class="chip ${S.a.first === l ? 'on' : ''}" data-first="${l}">${l}</button>`).join('')}</div></div>
+      <div class="q"><b>Where would you like to own a home?</b><div class="grid2" style="margin-top:8px"><input class="field" id="city" placeholder="City" value="${esc(S.who.city || '')}"><input class="field" id="zip" inputmode="numeric" maxlength="5" placeholder="Zip code" value="${esc(S.who.zip || '')}"></div></div>
+      <div class="q"><b>How much are the homes you like?</b><div class="big" style="margin-top:6px" id="pv">${money(S.a.price)}</div>
+        <input id="price" class="dpa-range" type="range" min="200000" max="700000" step="10000" value="${S.a.price}" style="width:100%;accent-color:#D22630">
+        <div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span>$200K</span><span>$700K</span></div>
+        <div class="card" style="margin-top:10px;padding:14px 16px"><div class="eyebrow">Your estimated assistance</div><div class="big" id="dv">You could get up to <span style="color:var(--red)">${money(dpa(S.a.price))}</span></div><div class="muted" style="font-size:13px">toward your down payment / closing costs, for those who qualify</div></div></div>
+      ${QS.map(([k, t, o]) => `<div class="q"><b>${t}</b><div class="chips">${o.map(([l, v]) => `<button class="chip ${S.a[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div></div>`).join('')}
+      <button class="btn pill" id="go" ${done === need.length ? '' : 'disabled'}>Next →</button></div>
+      <button class="back" id="bk">← Change my time</button>`;
+    const keep = () => { S.who.city = document.getElementById('city').value.trim(); S.who.zip = document.getElementById('zip').value.trim(); };
+    app.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { keep(); S.st = b.dataset.st; s2(); });
+    app.querySelectorAll('[data-first]').forEach((b) => b.onclick = () => { keep(); S.a.first = b.dataset.first; s2(); });
+    app.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => { keep(); S.a[b.dataset.k] = Number(b.dataset.v); s2(); });
+    ['city', 'zip'].forEach((id) => document.getElementById(id).onchange = () => { keep(); s2(); });
+    const pr = document.getElementById('price'); pr.oninput = () => { S.a.price = Number(pr.value); document.getElementById('pv').textContent = money(S.a.price);
+      document.getElementById('dv').innerHTML = `You could get up to <span style="color:var(--red)">${money(dpa(S.a.price))}</span>`; };
+    document.getElementById('go').onclick = () => { keep(); s3(); }; document.getElementById('bk').onclick = () => { keep(); s1(); };
+  }
+
+  // ---------- Screen 3: contact info ----------
+  function s3(err) {
+    const d = new Date(S.slot), w = S.who;
+    app.innerHTML = `<h1 style="margin-top:34px">Where should we call you?</h1><p class="muted" style="margin:0">${longDay(d)} at ${fmtTime(d)} ET · 15 minutes</p>
+      <div class="bar"><i style="width:90%"></i></div>
+      <form class="card" id="f" novalidate><div class="stack" style="margin-top:0">
+      <div class="grid2"><input class="field" name="first" placeholder="First name" autocomplete="given-name" value="${esc(w.first || '')}"><input class="field" name="last" placeholder="Last name" autocomplete="family-name" value="${esc(w.last || '')}"></div>
+      <input class="field" name="phone" type="tel" placeholder="Mobile phone" autocomplete="tel" value="${esc(w.phone || '')}">
+      <input class="field" name="email" type="email" placeholder="Email" autocomplete="email" value="${esc(w.email || '')}">
+      <label class="chk"><input type="checkbox" name="call" ${w.call ? 'checked' : ''}><span>${CALL_TEXT}</span></label>
+      <label class="chk"><input type="checkbox" name="sms" ${w.sms ? 'checked' : ''}><span>${SMS_TEXT}</span></label>
+      </div>${err ? `<p class="err">${esc(err)}</p>` : ''}<button class="btn pill" id="go" type="submit">Book my call</button></form>
+      <button class="back" id="bk">← Back</button>`;
+    document.getElementById('bk').onclick = s2;
+    document.getElementById('f').onsubmit = async (e) => { e.preventDefault(); const f = e.target;
+      Object.assign(S.who, { first: f.first.value.trim(), last: f.last.value.trim(), phone: f.phone.value.replace(/\D/g, '').slice(-10), email: f.email.value.trim().toLowerCase(), call: f.call.checked, sms: f.sms.checked });
+      const w = S.who;
+      if (!w.first || !w.last) return s3('Please enter your first and last name.');
+      if (w.phone.length !== 10) return s3('Please enter a 10-digit mobile number.');
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(w.email)) return s3('Please enter a valid email.');
+      if (!w.call) return s3('Please agree to be called so we can reach you for your call.');
+      const btn = document.getElementById('go'); btn.disabled = true; btn.textContent = 'Booking…';
+      try { await submit(); } catch (x) { s3(x.message); }
+    };
+  }
+  async function submit() {
+    const a = S.a, w = S.who, now = new Date().toISOString();
+    const credit = a.credit >= 640, income = a.income === 1, job = a.job === 1, tax = a.tax === 1;
+    const score = (credit ? 25 : 0) + (income ? 25 : 0) + (job ? 25 : 0) + (tax ? 25 : 0);
+    if (!S.leadId) S.leadId = 'DPA-IG-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+    const p = { lead_id: S.leadId, item_name: (w.first + ' ' + w.last).trim(), source: 'Instagram DM Booking', landing_path: '/ig-call/', utm_source: 'instagram', utm_medium: 'dm', utm_campaign: 'ig-call', utm_content: S.ref,
+      created_at: now, last_updated_at: now, submission_stage: 'Instagram booking', submit_type: 'qualification_final', first_home: a.first === 'No' ? 'no' : 'yes', state: S.st || ST || '', city: w.city || '', zip: w.zip,
+      home_price: a.price || 0, estimated_dpa: dpa(a.price || 0), first_name: w.first, last_name: w.last, email: w.email, phone: w.phone,
+      voice_consent: { requested: false, disclosure_version: '2026-12-01', capture_method: 'optional_web_checkbox' },
+      marketing_email_consent: { opted_in: false, version: '2026-12-02', capture_method: 'optional_web_checkbox' },
+      sms_consent: { opted_in: w.sms, disclosure_version: '2026-12-01', disclosure_text: SMS_TEXT, source_url: location.origin + location.pathname, client_submitted_at: now },
+      readiness_score: score, credit_score: a.credit || 0, household_income: income ? 75000 : 55000,
+      employment_history: job ? 'employed_2_years' : 'in_and_out_of_work', tax_return_history: tax ? 'filed_2_years' : 'not_filed_recently',
+      credit_answered: 'Yes', income_answered: 'Yes', employment_answered: 'Yes', taxes_answered: 'Yes',
+      credit_640_plus: credit ? 'Yes' : 'No', income_70k_plus: income ? 'Yes' : 'No', job_history_2yrs: job ? 'Yes' : 'No', tax_returns_2yrs: tax ? 'Yes' : 'No',
+      route: '', results_url: '', final_submitted: 'Yes', final_submitted_at: now };
+    if (!S.saved) { await post(INTAKE, p, true); S.saved = true; }
+    const r = await post(BOOK, { action: 'ig_book', lead_id: S.leadId, email: w.email, slot: S.slot, sms: w.sms });
+    s4(r, { credit, income, job, tax, score });
+  }
+
+  // ---------- Screen 4: booked + score ----------
+  function s4(r, m) {
+    const d = new Date(r.starts_at || S.slot), end = new Date(d.getTime() + 15 * 60000), w = S.who;
+    const stamp = (x) => x.toISOString().replace(/[-:]|\.\d+/g, '');
+    const gcal = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: 'Free call with DPA Help Center', dates: stamp(d) + '/' + stamp(end), details: 'A DPA Help Center specialist will call you at ' + w.phone + '.' });
+    const area = (ok, t) => `<div class="ok ${ok ? '' : 'no'}"><i>${ok ? '✓' : '•'}</i>${t}${ok ? '' : ': we\'ll go over it on your call'}</div>`;
+    app.innerHTML = `<h1 style="margin-top:34px">You're booked, ${esc(w.first)} 🎉</h1>
+      <p class="sub" style="color:var(--navy);font-weight:600">${longDay(d)} at ${fmtTime(d)} ET. We'll call you at (${w.phone.slice(0, 3)}) •••-••${w.phone.slice(-2)}.</p>
+      <div class="card"><h2>Save it to your calendar</h2><div class="chips"><a class="chip" style="text-decoration:none" href="${gcal}" target="_blank" rel="noopener">Google</a><button class="chip" id="ics">Apple / Outlook</button></div></div>
+      ${r.application ? `<div class="card"><div class="eyebrow">You're 100% ready 🎉</div><h2 style="margin-top:6px">Your next step is your application</h2>
+      <p class="muted" style="margin:0">It takes about 5 to 10 minutes. It's the secure DPA Help Center application.</p>
+      <a class="btn pill" id="appgo" href="${esc(r.application)}" target="_blank" rel="noopener" style="text-decoration:none">Start my application</a><div id="amsg"></div></div>` : ''}
+      <div class="card" id="live" style="display:none"><div class="eyebrow">One more thing</div><h2 style="margin-top:6px">Join our next live strategy session</h2>
+      <p class="muted" style="margin:0" id="lwhen"></p><p class="muted" style="margin:6px 0 0">Live with Doug. Bring your questions and meet other homebuyers.</p>
+      <button class="btn pill" id="lgo">Save my spot</button><div id="lmsg"></div></div>
+      <div class="card"><div class="eyebrow">Your readiness score</div><div class="score" style="margin-top:6px">${m.score}%</div><div class="bar"><i style="width:${m.score}%"></i></div>
+      ${area(m.income, 'Income')}${area(m.job, 'Work history')}${area(m.tax, 'Taxes')}${area(m.credit, 'Credit')}</div>`;
+    if (r.application) { document.getElementById('appgo').addEventListener('click', () => { document.getElementById('amsg').innerHTML = `<p class="muted" style="margin:12px 0 0">When you're done, go back to Instagram and type <b style="color:var(--red)">FINISHED</b> so we know you're all set 👍</p><a class="btn pill ghost" href="https://www.instagram.com/direct/inbox/" style="text-decoration:none">Go back to Instagram</a>`; }); }
+    else liveInvite();
+    document.getElementById('ics').onclick = () => { const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'DTSTART:' + stamp(d), 'DTEND:' + stamp(end), 'SUMMARY:Free call with DPA Help Center', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'DPA-call.ics'; a.click(); };
+  }
+  const LIVE = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-live-registration';
+  async function liveInvite() {
+    let ev; try { ev = (await post(LIVE, { action: 'public_details' })).event; } catch { return; }
+    if (!ev) return; const d = new Date(ev), w = S.who;
+    document.getElementById('lwhen').textContent = d.toLocaleDateString('en-US', { ...tz, weekday: 'long', month: 'short', day: 'numeric' }) + ' at ' + fmtTime(d) + ' ET';
+    document.getElementById('live').style.display = '';
+    document.getElementById('lgo').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Saving your spot…';
+      try { await post(LIVE, { action: 'public_register', firstName: w.first, email: w.email, phone: w.phone, question: '', smsConsent: w.sms === true, event: ev, source: 'instagram' });
+        b.style.display = 'none'; document.getElementById('lmsg').innerHTML = `<p style="margin:14px 0 0;font-weight:800">You're registered ✅</p><p class="muted" style="margin:4px 0 0">Last step: go back to Instagram and type <b style="color:var(--red)">FINISHED</b> so we know you're all set 👍</p><a class="btn pill" href="https://www.instagram.com/direct/inbox/" style="text-decoration:none;background:var(--navy)">Go back to Instagram</a>`; }
+      catch (x) { b.disabled = false; b.textContent = 'Save my spot'; document.getElementById('lmsg').innerHTML = `<p class="err">${esc(x.message)}</p>`; } };
+  }
+  s1();
+})();
+</script></body></html>
