@@ -41,6 +41,7 @@ ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.tick
 .done{display:flex;gap:12px;align-items:center;padding:14px 16px;background:#fff;border-radius:16px;margin-top:10px}.done i{font-style:normal;color:#fff;background:var(--navy);border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
 @media(max-width:480px){.times{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr 1fr}}
 html{scroll-behavior:smooth}
+.btn.pill{display:flex;width:fit-content;margin:18px auto 0;height:50px;padding:0 30px}
 </style></head><body><div class="wrap">
 <a class="brand" href="/" style="text-decoration:none;color:var(--navy)"><span>DPA</span> HELP CENTER</a>
 <div id="app"></div>
@@ -108,7 +109,7 @@ html{scroll-behavior:smooth}
       ? `<h1 style="margin-top:34px">Let's talk. You're closer than you think.</h1><p class="sub">${S.st === 'GA' ? 'Georgia homebuyers' : S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>${offer()}
         <div class="card" id="bookcard" style="scroll-margin-top:16px"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p><div id="pk"></div></div>
         <div class="card urgent"><b>This <span style="color:#D22630">15-minute call</span> could be the difference between renting another year and owning your first home.</b>
-        <ul class="ticks"><li>Learn about down payment assistance programs</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul><a href="#bookcard" style="display:block;text-align:center;margin-top:14px;background:#D22630;color:#fff;font-weight:800;text-decoration:none;padding:14px 20px;border-radius:999px">Pick my time ↑</a></div>`
+        <ul class="ticks"><li>Learn about down payment assistance programs</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul><a href="#bookcard" class="btn pill" style="text-decoration:none">Pick my time ↑</a></div>`
       : `<h1>You're ready for the next step.</h1>${offer()}<p class="muted" style="margin-top:16px">Book two short calls to get the details: one with a real estate agent and one with a loan officer.</p>
         <div class="card"><ul class="ticks" style="margin:0"><li><b>Call 1:</b>&nbsp;Real estate agent · 15 minutes</li><li><b>Call 2:</b>&nbsp;Loan officer · 15 minutes</li></ul></div>
         <div class="card"><h2>Book your free calls now</h2><p class="muted" style="margin:0">15 minutes each by phone. Pick any time from 9 AM to 7 PM.</p><div id="pk"></div></div>`;
@@ -164,7 +165,7 @@ html{scroll-behavior:smooth}
         <div class="week">${cal.slice(S.win, S.win + 7).map((k) => dayBtn(k, 'wd')).join('')}</div>
         <div class="parts">${PARTS.map((p) => `<button class="part${p[0] === S.part ? ' on' : ''}" data-p="${p[0]}" ${open.includes(p) ? '' : 'disabled'}>${p[0]}</button>`).join('')}</div>
         <div class="times">${days[S.day].filter((d) => inPart(d, part)).map((d) => `<button class="time${S.slot === d.toISOString() ? ' on' : ''}" data-s="${d.toISOString()}">${fmtTime(d)}</button>`).join('')}</div>
-        <button class="btn" id="go" style="margin-top:18px;height:60px;font-size:18px" ${S.slot ? '' : 'disabled'}>${S.slot ? (S.resched ? 'Move my call · ' : 'Book my call · ') + fmtDay(new Date(S.slot)) + ' ' + fmtTime(new Date(S.slot)) : 'Pick a time above'}</button>
+        <button class="btn pill" id="go" ${S.slot ? '' : 'disabled'}>${S.slot ? (S.resched ? 'Move my call · ' : 'Book my call · ') + fmtDay(new Date(S.slot)) + ' ' + fmtTime(new Date(S.slot)) : 'Pick my time ↑'}</button>
         <div class="msg" id="gm">${note ? `<span class="err">${esc(note)}</span>` : ''}</div>`;
       pk.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { S.day = b.dataset.k; S.slot = null; draw(); }));
       document.getElementById('more').onclick = openCal;
