@@ -153,11 +153,23 @@ export function sectionViews(esc, crm) {
       <div class="phs-rings">${cards}</div>`;
   }
 
+  // Credit score the lead gave on the form. 0 = "Not sure".
+  function creditText(value) {
+    const n = Number(value) || 0;
+    return n > 0 ? String(n) : 'Not sure';
+  }
+  function creditPill(value) {
+    const n = Number(value) || 0;
+    const tone = !n ? 'none' : n >= 640 ? 'good' : n >= 580 ? 'mid' : 'low';
+    return `<span class="phs-credit phs-credit-${tone}">${esc(creditText(n))}</span>`;
+  }
+
   function row(entry, phone, owner, selected, sections, readonly) {
     const {lead,days,tracks,trackCount} = entry;
     const id = esc(lead.id);
     return `<tr class="phs-lead-row" data-ph-row="${id}"><td><input type="checkbox" data-select="${id}" aria-label="Select ${esc(lead.name)}" ${selected?'checked':''}></td>
       <td data-column="Name"><button type="button" class="op phs-name" data-dashboard="${id}" aria-expanded="false"><span aria-hidden="true">›</span> ${esc(lead.name)}</button></td>
+      <td data-column="Credit">${creditPill(lead.creditScore)}</td>
       <td data-column="Phone">${phone}</td><td data-column="Engagement">${bar(meter(entry.checks.size,actions.length),'Personal engagement')}<small>${engagement(entry)}</small></td>
       ${entry.section==='dpa'
         ? `<td data-column="Handoff"><div class="phs-track-list">${handoffSteps.map(step=>stepBubble(step,handoffDone(entry,step))).join('')}</div></td>`
@@ -168,7 +180,7 @@ export function sectionViews(esc, crm) {
         <div>${sections.filter(section=>section.key!==entry.section).map(section=>
           `<button type="button" data-move-destination="${section.key}" data-lead="${id}" ${readonly?'disabled':''}>Move to ${esc(section.title)}</button>`).join('')}
           ${readonly?'<small>Read-only preview</small>':''}</div></details></td><td data-column="Owner">${owner}</td></tr>
-      <tr class="phs-dashboard-row" data-dashboard-for="${id}" hidden><td colspan="9"></td></tr>`;
+      <tr class="phs-dashboard-row" data-dashboard-for="${id}" hidden><td colspan="10"></td></tr>`;
   }
 
   function dashboard(entry, templates, now, config) {
@@ -178,7 +190,7 @@ export function sectionViews(esc, crm) {
     const title = esc(lead.name);
     const fields = [
       ['Came in',createdLabel(lead.intakeCreatedAt)],['Days in system',days===null?'Unknown':`${days} of 30 days`],
-      ['Readiness',`${percent(entry.score)} · ${trackCount} ${trackCount===1?'track':'tracks'}`],['Status',status(entry)]
+      ['Credit score',creditText(lead.creditScore)],['Readiness',`${percent(entry.score)} · ${trackCount} ${trackCount===1?'track':'tracks'}`],['Status',status(entry)]
     ];
     const pos = day => `${day/30*100}%`;
     const calendar = calendarDays(lead.intakeCreatedAt);

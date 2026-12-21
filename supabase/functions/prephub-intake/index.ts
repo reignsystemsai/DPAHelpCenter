@@ -1,6 +1,7 @@
 import { instagramEmail, instagramHandoff } from "../_shared/prephub-instagram-handoff.ts";
 import {resolveDpaOfferState,letsTalkEmailParts} from "../../../manager/dpa-state-offer.mjs";
 import {bookingLink} from "../_shared/booking-link.ts";
+import {renderWelcomeV2} from "../../../manager/dpa-welcome-v2.mjs";
 import {preparationEmailHtml,preparationEmailText} from "../../../manager/prephub-plan-email.mjs";
 import {renderDpaAccessEmail,renderDpaEmail,escapeDpaEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
@@ -197,49 +198,25 @@ async function dpaWelcomeWebinar(db:any, leadId:string) {
     : destination;
 }
 
-async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:Awaited<ReturnType<typeof emailActivity>>) {
-  const {data:publisher,error}=await db.from("prephub_publisher_settings")
-    .select("business_name,mailing_address").eq("id",true).single();
-  if(error||!publisher?.mailing_address)throw Error("DPA publisher is not configured");
-  const url=new URL(Deno.env.get("SUPABASE_URL")+"/functions/v1/webinar-public");
-  url.search=new URLSearchParams({action:"unsubscribe",email:email.trim().toLowerCase(),
-    sig:await signedOptOut(email.trim().toLowerCase(),Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)}).toString();
-  let application="https://www.dpahelpcenter.com/application/",secureEntry=false;
-  try{
-    const link=new URL(await prephubEntry(db,lead.id,"application"));
-    const referral=await db.rpc("prephub_issue_application_ref",{p_lead:lead.id});
-    if(!referral.error&&referral.data)link.searchParams.set("ref",referral.data);
-    application=tracking?.link(link.href)||link.href;
-    secureEntry=true;
-  }catch{}
-  const workshop=await dpaWelcomeWebinar(db,lead.id);
+async function renderDpaIntakeWelcome(db:any, lead:any, email:string,_tracking?:Awaited<ReturnType<typeof emailActivity>>) {
+  // Welcome v2 (Dec 19 2026): one goal, book the call. Every link opens the lead's booking page.
+  const publisher=await dpaEmailPublisher(db,email);
   const state=resolveDpaOfferState(lead);
-  if(!workshop) {
-    return {...renderNurtureEmail("dpa-welcome",{
-      ...nurtureLeadContext(lead),state,stage:"ready",applicationURL:application,business:publisher.business_name,
-      address:publisher.mailing_address,unsubscribe:url.href
-    }),secureEntry};
-  }
-  return {...renderDpaReadinessEmail("ready",{
-    firstName:lead.first_name,state,workshopUrl:workshop,applicationUrl:application,unsubscribeUrl:url.href,
-    business:publisher.business_name,address:publisher.mailing_address
-  }),secureEntry};
+  const amount=state==="FL"?"$35,000":state==="GA"?"$12,500":"";
+  const first=clean(lead.first_name,60)||"";
+  const subject=amount?`${first?first+", y":"Y"}ou could get up to ${amount} toward your down payment / closing costs`:`${first?first+", y":"Y"}ou're 100% ready. Let's find your program`;
+  const v2=renderWelcomeV2({firstName:first,score:100,state,bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject});
+  return {subject,html:v2.html,text:v2.text,secureEntry:false};
 }
 
 // First email for leads who are not 100% ready: "Let's talk" + book a free 15-minute call, with their state's offer.
-async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,accessUrl:string) {
-  const state=resolveDpaOfferState(lead);
-  const c=letsTalkEmailParts({firstName,state});
-  const book=await bookingLink(lead.id);
+async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,_accessUrl:string) {
+  // Welcome v2 (Dec 19 2026): keeps the subject that earned the best opens; one goal, book the call.
   const publisher=await dpaEmailPublisher(db,email);
-  const amount=c.amount?`<div style="background:#021124;color:#FFFFFF;border-radius:10px;padding:18px 20px;margin:18px 0"><div style="font-size:30px;font-weight:900">${escapeDpaEmail(c.amount)}</div><div style="font-size:14px;color:#C9D6F2">${escapeDpaEmail(c.amountNote)}</div></div>`:"";
-  const bodyHtml=`<p>${escapeDpaEmail(c.intro)}</p>${amount}<p style="border-left:4px solid #D22630;padding-left:14px;font-weight:700">${escapeDpaEmail(c.urgency)}</p><p>${escapeDpaEmail(c.action)}</p><p style="color:#5B6A8E;font-size:14px">${escapeDpaEmail(c.ps)}</p>`;
-  const actions=[{label:"Book my free call now",url:book}];
-  if(accessUrl)actions.push({label:"Open my PREPHUB",url:accessUrl});
-  return {subject:c.subject,text:[c.title,c.intro,[c.amount,c.amountNote].filter(Boolean).join(" "),c.urgency,c.action,"Book my free call now: "+book,c.ps].filter(Boolean).join("\n\n"),
-    // The eyebrow here is a full sentence, so give it normal letter spacing.
-    html:renderDpaEmail({...publisher,title:c.title,eyebrow:c.eyebrow,preheader:c.urgency,bodyHtml,actions,closing:"Let's get you home,"})
-      .replace("font-size:12px;letter-spacing:0.28em;color:#C9D6F2;font-weight:600","font-size:16px;line-height:1.45;letter-spacing:0;color:#FFFFFF;font-weight:700")};
+  const score=Math.max(0,Math.min(100,Number(lead.current_readiness_score)||0));
+  const subject=`${firstName}, your ${score}% PREPHUB plan is ready`;
+  const v2=renderWelcomeV2({firstName,score,state:resolveDpaOfferState(lead),bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject});
+  return {subject,html:v2.html,text:v2.text};
 }
 
 async function intakeReceiptKey(payload: Record<string, unknown>) {
@@ -480,29 +457,57 @@ Deno.serve(async (req: Request) => {
 
     receipt = { key: await intakeReceiptKey(payload), lead: leadId };
     await saveReceipt(payload).catch(() => console.warn("PREPHUB receipt staging unavailable"));
+    // Returning person (same email or phone): update the lead we already have
+    // instead of creating a duplicate. Booking pages (/info/, /ig-call/) only ask
+    // in ranges, so their answers never overwrite exact numbers already on file,
+    // and "Not sure" (0) never erases a real credit score.
+    const row:any = {
+      lead_id: leadId, email, first_name: firstName, last_name: lastName, phone,
+      city: clean(payload.city, 120), zip: clean(payload.zip, 20),
+      home_price: Math.max(0, Number(payload.home_price) || 0),
+      estimated_dpa: Math.max(0, Number(payload.estimated_dpa) || 0),
+      credit_score: Math.max(0, Math.min(850, Number(payload.credit_score) || 0)),
+      household_income: Math.max(0, Number(payload.household_income) || 0),
+      employment_history: clean(payload.employment_history, 200),
+      tax_return_history: clean(payload.tax_return_history, 200),
+      initial_readiness_score: score, current_readiness_score: score, focus_areas: focusAreas,
+      route: clean(payload.route, 250), results_url: clean(payload.results_url, 1000), assessment: payload,
+    };
+    let keepPlan = false;
+    if (!cohort) {
+      const quoted = (v:string) => '"' + v.replace(/["\\]/g, "") + '"';
+      const { data: prior } = await supabase.from("prephub_leads")
+        .select("id,lead_id,email,phone,first_name,city,zip,home_price,estimated_dpa,credit_score,household_income,employment_history,tax_return_history,initial_readiness_score,current_readiness_score,focus_areas,route,results_url,assessment")
+        .neq("lead_id", leadId)
+        .or(`email.eq.${quoted(email)},phone.eq.${quoted(phone)}`)
+        .order("created_at", { ascending: true }).limit(10);
+      // Same email, or same phone AND same first name (so two people sharing a phone stay separate).
+      const old = (prior || []).find((p:any) => String(p.email || "").toLowerCase() === email ||
+        (p.phone === phone && String(p.first_name || "").trim().toLowerCase() === firstName.toLowerCase()));
+      if (old) {
+        const ranged = /^\/(info|ig-call)\/?/.test(String(payload.landing_path || ""));
+        const band = (n:number) => n < 580 ? 0 : n < 640 ? 1 : n < 700 ? 2 : 3;
+        const oldCredit = Number(old.credit_score) || 0, newCredit = row.credit_score;
+        row.lead_id = old.lead_id;
+        row.credit_score = !newCredit ? oldCredit
+          : ranged && oldCredit && band(oldCredit) === band(newCredit) ? oldCredit : newCredit;
+        if (ranged) {
+          keepPlan = true;
+          for (const k of ["city","zip","home_price","estimated_dpa","household_income","employment_history","tax_return_history","route","results_url"])
+            if (old[k] !== null && old[k] !== undefined && old[k] !== "" && old[k] !== 0) row[k] = old[k];
+          for (const k of ["initial_readiness_score","current_readiness_score","focus_areas"]) row[k] = old[k];
+          row.assessment = { ...(old.assessment || {}), credit_score: row.credit_score,
+            latest_booking: payload, repeat_submissions: Number(old.assessment?.repeat_submissions || 0) + 1 };
+        } else {
+          row.assessment = { ...payload, credit_score: row.credit_score, earlier_lead_ids: [...(old.assessment?.earlier_lead_ids || []), leadId] };
+        }
+        row.updated_at = new Date().toISOString();
+        if (receipt) receipt.lead = row.lead_id;
+      }
+    }
     const { data: lead, error: leadError } = await supabase
       .from("prephub_leads")
-      .upsert({
-        lead_id: leadId,
-        email,
-        first_name: firstName,
-        last_name: lastName,
-        phone,
-        city: clean(payload.city, 120),
-        zip: clean(payload.zip, 20),
-        home_price: Math.max(0, Number(payload.home_price) || 0),
-        estimated_dpa: Math.max(0, Number(payload.estimated_dpa) || 0),
-        credit_score: Math.max(0, Math.min(850, Number(payload.credit_score) || 0)),
-        household_income: Math.max(0, Number(payload.household_income) || 0),
-        employment_history: clean(payload.employment_history, 200),
-        tax_return_history: clean(payload.tax_return_history, 200),
-        initial_readiness_score: score,
-        current_readiness_score: score,
-        focus_areas: focusAreas,
-        route: clean(payload.route, 250),
-        results_url: clean(payload.results_url, 1000),
-        assessment: payload,
-      }, { onConflict: "lead_id" })
+      .upsert(row, { onConflict: "lead_id" })
       .select("id,lead_id,first_name,current_readiness_score,nurture_track,nurture_state,assessment,zip,phone")
       .single();
 
@@ -511,8 +516,8 @@ Deno.serve(async (req: Request) => {
     await saveReceipt(null, lead.id).catch(() => console.warn("PREPHUB receipt confirmation unavailable"));
     leadId = lead.lead_id;
 
-    await supabase.from("preparation_tasks").delete().eq("lead_id", lead.id).eq("completed", false);
-    if (focusAreas.length) {
+    if (!keepPlan) await supabase.from("preparation_tasks").delete().eq("lead_id", lead.id).eq("completed", false);
+    if (!keepPlan && focusAreas.length) {
       const tasks = focusAreas.map((key) => ({
         lead_id: lead.id,
         task_key: key,
@@ -591,7 +596,8 @@ Deno.serve(async (req: Request) => {
     };
     // Lead + call request are durable already. External systems must not keep
     // a buyer on the saving screen or delay the independent call worker.
-    EdgeRuntime.waitUntil(Promise.allSettled([sendResultsEmail()]).then(results => {
+    // A returning lead who only booked a call already has their welcome email.
+    if (!keepPlan) EdgeRuntime.waitUntil(Promise.allSettled([sendResultsEmail()]).then(results => {
       for (const result of results) if (result.status === 'rejected') console.error('Intake background delivery failed', result.reason instanceof Error ? result.reason.message : 'Unknown');
     }));
     return json({ok:true,lead_id:leadId,email_sent:false,email_status:'queued',auto_call:autoCall},200,origin);

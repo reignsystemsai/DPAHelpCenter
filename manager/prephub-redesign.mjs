@@ -33,11 +33,11 @@ export function mountPrepRedesign(root, options) {
 
   function table(entries, key, agents) {
     const all = entries.length > 0 && entries.every(entry => selected.has(entry.lead.id));
-    const headings = ['Name','Phone','Engagement',key==='dpa'?'Handoff':'Tracks','Days in system','Status','Move','Owner'];
+    const headings = ['Name','Credit','Phone','Engagement',key==='dpa'?'Handoff':'Tracks','Days in system','Status','Move','Owner'];
     return `<div class="tk phs-table"><table><thead><tr><th scope="col"><input type="checkbox" data-all="${key}" aria-label="Select leads" ${all?'checked':''}></th>
       ${headings.map(title=>`<th scope="col">${title}</th>`).join('')}</tr></thead><tbody>${entries.map(entry=>
         views.row(entry,phoneActions(entry.lead.phone,esc),ownerButton(entry,agents,esc),selected.has(entry.lead.id),sections,options.readonly)
-      ).join('') || '<tr><td colspan="9">No leads in this section.</td></tr>'}</tbody></table></div>`;
+      ).join('') || '<tr><td colspan="10">No leads in this section.</td></tr>'}</tbody></table></div>`;
   }
 
   function render() {

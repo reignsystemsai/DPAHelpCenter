@@ -378,3 +378,10 @@
 .ph-phone-link{color:#021124;font-weight:700;text-decoration:none;white-space:nowrap;border-bottom:1px dotted rgba(2,17,36,.35)}
 .ph-phone-link:hover{color:#D22630;border-bottom-color:#D22630}
 .phs-card .phs-contact .ph-phone-link{display:inline-flex;align-items:center;padding:9px 14px;border-radius:10px;background:rgba(255,255,255,.7);border:1px solid rgba(2,17,36,.12)}
+
+/* Credit score column (Dec 2026) */
+.phs-credit{display:inline-block;min-width:46px;padding:4px 9px;border-radius:10px;font-weight:700;font-size:13px;text-align:center;white-space:nowrap}
+.phs-credit-good{background:rgba(15,122,74,.09);color:#0f7a4a}
+.phs-credit-mid{background:rgba(2,17,36,.07);color:#021124}
+.phs-credit-low{background:rgba(210,38,48,.09);color:#D22630}
+.phs-credit-none{background:rgba(138,147,163,.12);color:#6b7487;font-weight:600}
