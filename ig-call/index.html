@@ -180,7 +180,7 @@ html{scroll-behavior:smooth}
       credit_answered: 'Yes', income_answered: 'Yes', employment_answered: 'Yes', taxes_answered: 'Yes',
       credit_640_plus: credit ? 'Yes' : 'No', income_70k_plus: income ? 'Yes' : 'No', job_history_2yrs: job ? 'Yes' : 'No', tax_returns_2yrs: tax ? 'Yes' : 'No',
       route: '', results_url: '', final_submitted: 'Yes', final_submitted_at: now };
-    if (!S.saved) { await post(INTAKE, p, true); S.saved = true; }
+    if (!S.saved) { const ir = await post(INTAKE, p, true); if (ir && ir.lead_id) S.leadId = ir.lead_id; S.saved = true; }
     const r = await post(BOOK, { action: 'ig_book', lead_id: S.leadId, email: w.email, slot: S.slot, sms: w.sms });
     s4(r, { credit, income, job, tax, score });
   }
