@@ -40,7 +40,7 @@ async function load() {
   (MR || []).forEach(m => { if (m.tax_docs?.length) up[m.id] = m.tax_docs; });
   SM.forEach(x => {
     if (['canceled', 'failed'].includes(x.status) || x.template_key === 'prephub_sms_owner_forward') return;
-    const t = new Date(x.occurred_at), out = x.direction === 'outbound'; if (out) beat(x.channel === 'call' ? 'daisy' : x.template_key === 'prephub_sms_manual' ? 'hand' : x.channel, t); (cm[x.lead_id] ||= []).push({ ch: x.channel, out, t, auto: out && x.channel !== 'call' && x.template_key !== 'prephub_sms_manual',
+    const t = new Date(x.occurred_at), out = x.direction === 'outbound'; if (out) beat(x.channel === 'call' ? 'daisy' : x.template_key === 'prephub_sms_manual' ? 'hand' : x.channel, t); (cm[x.lead_id] ||= []).push({ ch: x.channel, key: x.template_key || '', out, t, auto: out && x.channel !== 'call' && x.template_key !== 'prephub_sms_manual',
       hit: !out || (x.channel === 'email' && ['opened', 'clicked'].includes(x.status)) || (x.channel === 'call' && x.status === 'answered') });
     if (x.channel === 'sms' && out) (sm[x.lead_id] ||= []).push(t);
   });
@@ -248,6 +248,23 @@ const pulse = () => H('div', 'card cv-pulse', H('h3', '', 'System check'), H('di
   const t = PULSE[k], ok = t && Date.now() - t < 864e5; return H('div', ok ? '' : 'no', H('i'), H('strong', '', l), H('em', '', t ? 'last ' + (days(t) <= 0 ? tm(t) : t.toLocaleDateString([], { month: 'short', day: 'numeric' })) : 'never'));
 })));
 
+// Daisy: her calls, texts and emails, each on its own page with what was sent, who responded and which message is weak.
+const NAMES = { prephub_intake_lets_talk: "Let's talk", prephub_intake_welcome: 'Welcome', prephub_intake_dpa_welcome: 'DPA welcome', prephub_autopilot_welcome: 'PREPHUB welcome', prephub_sms_welcome: 'Welcome', prephub_sms_missed: 'Missed call', prephub_sms_dpa_start: 'DPA start', prephub_login_link: 'Login link', daisy_manager_call: 'Outbound call' };
+const label = k => NAMES[k] || cap(k.replace(/^prephub_(sms_|autopilot_|audit_|dpa_journey_)?/, '').replace(/[_-]+/g, ' ')) || 'Message';
+const daisy = (ch, title, word) => {
+  const mine = q => q.ch === ch && (ch === 'call' ? /^daisy/.test(q.key) : q.out ? q.auto : true) && inT(q.t), any = x => x.m.some(mine), L = P.filter(x => inL(x) && any(x));
+  const got = (x, q) => ch === 'email' || ch === 'call' ? q.hit : x.m.some(z => z.ch === ch && !z.out && z.t > q.t && z.t - q.t < 3 * 864e5);
+  const out = L.flatMap(x => x.m.filter(q => mine(q) && q.out).map(q => ({ x, q, ok: got(x, q) }))).sort((a, b) => b.q.t - a.q.t), back = L.reduce((n, x) => n + x.m.filter(q => mine(q) && !q.out).length, 0);
+  const ppl = new Set(out.map(o => o.x.id)), yes = new Set(out.filter(o => o.ok).map(o => o.x.id)), top = bar('', any, any), last = PULSE[ch === 'call' ? 'daisy' : ch], kinds = new Map();
+  top.prepend(H('h2', 'cv-wm', 'DAISY ', H('span', '', title))); out.forEach(o => { const k = label(o.q.key); (kinds.get(k) || kinds.set(k, []).get(k)).push(o); });
+  const card = (id, t, nt, head, rows) => { const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), dot = H('i', 'cv-d'), b = btn('', dot, H('div', '', H('h3', '', t, H('span', '', rows.length)), H('p', '', nt)), H('span', 'ch', '⌄')); dot.style.background = '#021124'; b.setAttribute('aria-expanded', opened.has(id)); b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); }; g.append(b, H('div', 'bd', H('div', 'dz hd', ...head.map(q => H('span', '', q))), ...(rows.length ? rows : [H('p', 'note', 'Nothing in this window.')]))); return g; };
+  const live = last && Date.now() - last < 864e5;
+  return [H('div', 'card cv-hero', top, H('div', 'cv-strip', stat(word + ' out', out.length), stat('People', ppl.size), stat(ch === 'email' ? 'Opened' : ch === 'call' ? 'Answered' : 'Replied', yes.size), stat('Response', pct(yes.size, ppl.size) + '%'), stat(ch === 'call' ? 'Called in' : 'Came back', back)),
+    H('p', 'note' + (live ? '' : ' bad'), last ? (live ? 'Working · last one went out ' : 'Not running · last one went out ') + ago(last).toLowerCase() + ', ' + tm(last) : 'Not running · nothing has gone out')),
+    card('dz1' + ch, 'By message', 'which ones get a response', ['Message', 'Sent', 'People', 'Response', 'Last sent'], [...kinds].sort((a, b) => b[1].length - a[1].length).map(([k, v]) => { const n = new Set(v.map(o => o.x.id)).size, y = new Set(v.filter(o => o.ok).map(o => o.x.id)).size; return H('div', 'dz', H('strong', '', k), H('div', '', v.length), H('div', '', n), H('div', y ? '' : 'red', pct(y, n) + '%'), H('div', '', ago(v[0].q.t))); })),
+    card('dz2' + ch, 'By person', 'newest first', ['Name', 'Phone', 'Message', 'Response', 'When'], out.slice(0, 100).map(({ x, q, ok }) => { const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph; return H('div', 'dz', H('strong', '', x.n), H('div', '', a), H('div', '', label(q.key)), H('div', ok ? '' : 'red', ok ? 'Yes' : 'Not yet'), H('div', '', ago(q.t) + ', ' + tm(q.t))); }))];
+};
+
 const mirror = () => {
   const win = x => inT(x.t) || Object.values(x.s).some(inT), A = CV.filter(x => inL(x) && win(x)), of = b => A.filter(x => x.b === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
   const clients = L.length - of('arch').length, top = bar('', x => x.b !== 'ready', win, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
@@ -284,11 +301,10 @@ const page = {
     ev.slice(0, 12).forEach(e => m.append(H('div', '', H('time', '', ago(e[0]) === 'Today' ? tm(e[0]) : e[0].toLocaleDateString([], { month: 'short', day: 'numeric' })), H('span', '', e[1]))));
     if (!ev.length) m.append(H('p', 'note', 'Nothing moved in this window.'));
     const g = (t, nt, f, k, s) => group('h' + t, t, nt, act.filter(f), k, st(act.filter(f)), s);
-    return [bar(F.cur === 'Today' || F.cur === 'This month' ? F.cur : 'Last ' + F.cur, () => 1, x => inT(x.t)), note(() => 1),
+    return [pulse(), bar(F.cur === 'Today' || F.cur === 'This month' ? F.cur : 'Last ' + F.cur, () => 1, x => inT(x.t)), note(() => 1),
       tiles([['New leads', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
-      pulse(),
-      split(), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
-      g('Review', 'income, debts and work history', x => x.R && !x.D, 'R', 1), g('DPA Department', '100% ready buyers', x => x.D, 'D'), m];
+      split(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
+      g('Review', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
   },
   prephub() {
     const A = sel().filter(x => !x.D), a = A.filter(x => !x.arc);
@@ -303,6 +319,7 @@ const page = {
       flow('The ' + title + ' track', goal, [['Came into ' + title, A.filter(came).length, WIN()], ...extra.map(([t, q]) => [t, A.filter(x => has(x, q)).length, WIN()]), ['Active now', a.length, 'not archived']])]),
       ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), k)];
   },
+  dcalls: () => daisy('call', 'CALLS', 'Calls'), dtexts: () => daisy('sms', 'TEXTS', 'Texts'), demails: () => daisy('email', 'EMAILS', 'Emails'),
   credit: () => CV ? mirror() : page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.pu && !x.rc], ['Collect the credit report', 'picked up, no report yet', x => x.pu && !x.rc], ['Review the report', 'report is in', x => x.rc && !x.pd], ['Paid', 'being worked', x => x.rc && x.pd]]),
   tax: () => page.dept('T', 'Taxes', 'goal: last 2 returns filed and uploaded', [['Contacted', 'ct'], ['Taxes done', 'dT']],
@@ -389,11 +406,17 @@ function build() {
   };
   const home = mk('home', 'Today', 'Motherboard', 'Every department, one screen.'), inbox = mk('inbox', 'Inbox', 'Inbox', 'Client texts in one place.');
   inbox.append(IN.badge); IN.badge.hidden = true;
-  $('#nav-group-dashboards').prepend(home, inbox);
+  $('#nav-group-dashboards').prepend(home, nav('crm'));
   const subs = H('div'); subs.id = 'mbSubs'; nav('prephub').after(subs);
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
+  subs.after(inbox);
+  const dz = $('#nav-group-helix'), group = $('[data-nav-group=helix]'), queues = [...dz.children];
+  dz.prepend(...[['dcalls', 'Calls', "Daisy's calls"], ['dtexts', 'Texts', "Daisy's texts"], ['demails', 'Emails', "Daisy's emails"]].map(([id, l, t]) => mk(id, l, t, 'What went out, who responded, and what needs fixing.')));
+  const qs = H('div'); qs.id = 'mbQueues'; qs.append(...queues); $('#nav-dcalls').after(qs);
+  $('[data-nav-group=dashboards]').after(group);
+  const toggle = group.querySelector('.nav-group-toggle'); if (toggle.getAttribute('aria-expanded') === 'true') toggle.click();
   document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => setTimeout(all, 50)));
-  mount('home');
+  ['home', 'dcalls', 'dtexts', 'demails'].forEach(v => mount(v));
   ['prephub', 'credit', 'tax', 'review', 'crm'].forEach(v => mount(v, $('#view-' + v + ' .page-head')));
   ['credit', 'tax', 'review'].forEach(v => { const p = $('#view-' + v + ' .panel'), b = btn('fb', 'Full board ⌄', H('span', '', 'owner, workflow and every column')); p.classList.add('boxed'); b.onclick = () => p.classList.toggle('boxed'); p.before(b); });
   const records = btn('fb', 'Full lead records and DPA handoff steps ⌄'); records.onclick = () => document.body.classList.toggle('phsOpen'); $('#prepCrmBoard').after(records);

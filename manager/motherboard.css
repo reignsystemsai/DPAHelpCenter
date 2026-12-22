@@ -10,7 +10,7 @@ body.mb-on{background:linear-gradient(180deg,#FBFCFF,#EEF3FF 50%,#F6F8FF) fixed!
 .mb-on .sidebar .nav-count{background:#D22630!important;color:#fff!important;border:0!important}
 .mb-on .side-card{background:#fff!important;box-shadow:0 8px 24px rgba(2,17,36,.12)!important}
 .mb-on .topbar{background:rgba(255,255,255,.75)!important}
-#mbSubs{margin:0 0 4px 14px;padding-left:8px;border-left:2px solid rgba(210,38,48,.35)!important}
+#mbSubs,#mbQueues{margin:0 0 4px 14px;padding-left:8px;border-left:2px solid rgba(210,38,48,.35)!important}
 .view.mbv{display:none}.view.mbv.active{display:block}
 .mbx{color:#021124;font-family:Inter,Arial,sans-serif}.mbx *{box-sizing:border-box}.mbx h2,.mbx h3{color:#021124;margin:0}
 .mbx .card{background:rgba(255,255,255,.84);border-radius:22px;box-shadow:0 12px 34px rgba(2,17,36,.07);margin-bottom:16px}
@@ -122,3 +122,4 @@ body.mb-on{background:linear-gradient(180deg,#FBFCFF,#EEF3FF 50%,#F6F8FF) fixed!
 .mbx .cv-pulse{padding:18px 24px}.mbx .cv-pulse h3{font:800 18px Inter,Arial,sans-serif;margin-bottom:12px}.mbx .cv-pulse>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .mbx .cv-pulse>div>div{display:grid;grid-template-columns:12px 1fr;column-gap:9px;align-items:center}.mbx .cv-pulse i{width:10px;height:10px;border-radius:50%;background:#021124}.mbx .cv-pulse strong{font-size:14px}.mbx .cv-pulse em{grid-column:2;font-style:normal;font-size:12.5px;color:#5A6478}
 .mbx .cv-pulse .no i{background:#D22630}.mbx .cv-pulse .no em{color:#D22630;font-weight:700}@media(max-width:760px){.mbx .cv-pulse>div{grid-template-columns:1fr 1fr}}
+.mbx .dz{display:grid;grid-template-columns:minmax(170px,1.4fr) 130px minmax(120px,1fr) 90px 150px;gap:14px;align-items:center;min-width:720px;padding:12px 0;border-top:1px solid rgba(2,17,36,.07);font-size:14px}.mbx .dz.hd{border:0;font:600 12.5px Inter,Arial,sans-serif;color:#5A6478;padding:4px 0 8px}.mbx .dz strong{font-size:15px}.mbx .dz a{color:#021124;font-weight:600;text-decoration:none}.mbx .dz .red,.mbx .note.bad{color:#D22630;font-weight:700}
