@@ -109,7 +109,7 @@ body.mb-on{background:linear-gradient(180deg,#FBFCFF,#EEF3FF 50%,#F6F8FF) fixed!
 .mbx .cv-x{padding:12px 11px;border-radius:18px;background:#F3F6FF;text-align:left}.mbx .cv-s.z .cv-x{opacity:.55}
 .mbx .cv-l{display:grid;grid-template-columns:1fr auto;margin-bottom:9px;font-size:12.5px}.mbx .cv-l span{color:#4a566c}.mbx .cv-l b{font-weight:700}.mbx .cv-l .mt{grid-column:1/-1;margin-top:4px;height:4px}.mbx .cv-l.no b{color:#D22630}
 .mbx .cv-e{padding-top:3px;font-size:12.5px;color:#4a566c}.mbx .cv-e b{font:800 19px Inter,Arial,sans-serif;color:#021124}.mbx .cv-e.no b{color:#D22630}.mbx .cv-a{margin-top:4px;font-size:11.5px;line-height:1.35;color:#5A6478;min-height:31px}
-.mbx .cv-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}.mbx .cv-strip div{display:flex;align-items:baseline;gap:9px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.85);box-shadow:0 6px 18px rgba(36,54,97,.06)}.mbx .cv-strip b{font:300 25px/1 Inter,Arial,sans-serif}.mbx .cv-strip small{font-size:12.5px;color:#4a566c;white-space:nowrap}
+.mbx .cv-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin-top:14px}.mbx .cv-strip div{display:flex;align-items:baseline;gap:9px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.85);box-shadow:0 6px 18px rgba(36,54,97,.06)}.mbx .cv-strip b{font:300 25px/1 Inter,Arial,sans-serif}.mbx .cv-strip small{font-size:12.5px;color:#4a566c;white-space:nowrap}
 .mbx .cv-k>div{display:flex;gap:5px}.mbx .cv-k u{padding:5px 8px;border-radius:9px;text-decoration:none;background:#EEF1F6;color:#7A8498;font:700 11px Inter,Arial,sans-serif}.mbx .cv-k u.on{background:#fff;color:#021124;box-shadow:inset 0 0 0 1.5px #021124}.mbx .cv-k u.hit{background:#021124;color:#fff}.mbx .cv-k em{margin-top:4px}
 .mbx .cv>button{grid-template-columns:16px 1fr 20px;padding:20px 26px}.mbx .cv h3{font-size:23px;letter-spacing:-.03em}.mbx .cv h3 span{font-weight:300;color:#5A6478;margin-left:11px}
 .mbx .cv-d{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 5px rgba(2,17,36,.05)}.mbx .gp.cv .bd{padding:0 26px 18px}
@@ -136,3 +136,10 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
 .mbx .cv-stuck{margin:12px 0 2px;font-size:14px;color:#4a566c}.mbx .cv-stuck b{color:#D22630;font-weight:800}.mbx .cv-stuck b.ok{color:#021124}
 .mbx .cv-r.big{min-width:calc(var(--n,5)*130px)}.mbx .cv-r.big:before{left:calc(50%/var(--n,5));right:calc(50%/var(--n,5))}.mbx .cv-r.big .cv-x{margin:12px 6px 0}
+/* Active now: the lamp beams only while someone is really on. */
+.mbx .lamp{display:inline-block;flex:none;width:10px;height:10px;margin-right:8px;border-radius:50%;background:#C9D1DF}.mbx .lamp.lit{background:#D22630;animation:mblamp 1.6s ease-out infinite}
+@keyframes mblamp{0%{box-shadow:0 0 0 0 rgba(210,38,48,.55),0 0 12px 2px rgba(210,38,48,.55)}70%,100%{box-shadow:0 0 0 12px rgba(210,38,48,0),0 0 12px 2px rgba(210,38,48,.25)}}
+.mbx .nowon{display:inline-flex;align-items:center;margin:0 14px 4px 0;font-weight:700;color:#021124}.mbx .nowon b{margin-right:4px}
+.mbx .cv-strip .now{align-items:center}.mbx .cv-strip .now .lamp{margin-right:2px}.mbx .cv-strip .lit{box-shadow:0 0 0 1.5px rgba(210,38,48,.35),0 8px 26px rgba(210,38,48,.18)}
+.mbx .pr.lit,.mbx .cvr.lit{background:linear-gradient(90deg,rgba(210,38,48,.10),rgba(210,38,48,0) 65%);box-shadow:-12px 0 0 rgba(210,38,48,.10),inset 3px 0 0 #D22630;padding-left:10px;border-radius:10px}
+@media(prefers-reduced-motion:reduce){.mbx .lamp.lit{animation:none;box-shadow:0 0 0 5px rgba(210,38,48,.2)}}
