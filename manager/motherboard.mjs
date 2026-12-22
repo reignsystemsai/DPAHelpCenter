@@ -269,29 +269,24 @@ const note = f => {
   return n;
 };
 const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append(H('div', '', H('b', '', v), H('small', '', l)))); return t; };
-// Where they went, top to bottom: everyone who came in, the two sides, then the portals. Line width is how many people took that way.
+// Where they went, top to bottom. DPA runs in order: application, lender, realtor. PREPHUB opens into its three departments.
 const split = () => {
-  const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), N = A.length, n = (a, k) => a.filter(x => x[k]).length;
-  const TOP = [480, 62], SIDE = [['DPA Department', '100% ready', d.length, 225, 'crm'], ['PREPHUB', 'has something to fix', p.length, 735, 'prephub']];
-  const PORT = [[['Loan application', 'started', n(d, 'ap'), 85, 'crm'], ['Lender', 'approved', n(d, 'la'), 225, 'crm'], ['Realtor', 'connected', n(d, 'ac'), 365, 'crm']],
-    [['Credit', 'to fix', n(p, 'C'), 595, 'credit'], ['Taxes', 'to file', n(p, 'T'), 735, 'tax'], ['Review', 'income + job', n(p, 'R'), 875, 'review']]];
-  const y2 = 246, y3 = 452, c1 = x => 'C480 158 ' + x + ' 150 ' + x + ' ' + y2, c2 = (a, b) => 'C' + a + ' 356 ' + b + ' 342 ' + b + ' ' + y3, w = q => q ? (3 + 25 * Math.sqrt(q / (N || 1))).toFixed(1) : 2;
-  const line = (q, dd) => '<path class="' + (q ? '' : 'no') + '" d="' + dd + '" stroke-width="' + w(q) + '"/>', sec = 7;
-  const run = (q, dd, off, t = sec) => { const k = q ? 1 + Math.round(3 * q / (N || 1)) : 0; return Array.from({ length: k }, (_, i) => '<circle class="run" r="6.5"><animateMotion dur="' + t + 's" begin="-' + (off + i * t / k).toFixed(2) + 's" repeatCount="indefinite" calcMode="linear" path="' + dd + '"/></circle>').join(''); };
-  let L = '', D2 = '', B = '';
-  const node = (x, y, r, q, a, b, v, at) => '<g class="nd' + (q ? '' : ' z') + '"' + (v ? ' data-go="' + v + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/><text class="q" x="' + x + '" y="' + (y + r * .27) + '" font-size="' + r * .78 + '">' + q + '</text>'
-    + (at === 'side' ? '<text class="a" x="' + (x + r + 16) + '" y="' + (y - 1) + '">' + a + '</text><text class="b" x="' + (x + r + 16) + '" y="' + (y + 20) + '">' + b + '</text>' : '<text class="a m" x="' + x + '" y="' + (y + r + 27) + '">' + a + '</text><text class="b m" x="' + x + '" y="' + (y + r + 47) + '">' + b + '</text>') + '</g>';
-  SIDE.forEach(([a, b, q, x, v], i) => {
-    const head = 'M' + TOP.join(' ') + c1(x); L += line(q, head);
-    PORT[i].forEach(([pa, pb, pq, px, pv], j) => { L += line(pq, 'M' + x + ' ' + y2 + c2(x, px)); D2 += run(pq, head + c2(x, px), i * 1.1 + j * 1.7); B += node(px, y3, 38, pq, pa, pb, pv); });
-    if (!i && q > PORT[0][0][2]) D2 += run(1, head, .6, sec / 2);
-    B += node(x, y2, 44, q, a, b, v, 'side');
-  });
-  B += node(...TOP, 50, N, 'Leads came in', WIN(), '', 'side');
-  const box = H('div', 'fun-s'); box.innerHTML = '<svg viewBox="0 0 960 556" role="group" aria-label="Where they went">' + L + D2 + B + '</svg>';
+  const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, ...k) => a.filter(x => k.some(q => x[q])).length;
+  const LX = 250, RX = 700, y1 = 44, y2 = 164, nodes = [], lines = [], runs = [];
+  const node = (x, y, rad, q, a, b, v, under) => nodes.push('<g class="nd' + (q ? '' : ' z') + '"' + (v ? ' data-go="' + v + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><circle cx="' + x + '" cy="' + y + '" r="' + rad + '"/><text class="q" x="' + x + '" y="' + (y + rad * .3) + '" font-size="' + (rad * .84).toFixed(1) + '">' + q + '</text>'
+    + (under ? '<text class="a m" x="' + x + '" y="' + (y + rad + 24) + '">' + a + '</text>' : '<text class="a" x="' + (x + rad + 14) + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b" x="' + (x + rad + 14) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>');
+  const line = (q, dd) => lines.push('<path' + (q ? '' : ' class="no"') + ' d="' + dd + '"/>'), run = (q, dd, sec, at) => { if (q) runs.push('<circle class="run" r="3.5"><animateMotion dur="' + sec + 's" begin="-' + at + 's" repeatCount="indefinite" path="' + dd + '"/></circle>'); };
+  const bend = (a, b, x, y) => 'C' + a + ' ' + (b + (y - b) * .55) + ' ' + x + ' ' + (b + (y - b) * .45) + ' ' + x + ' ' + y, toL = 'M480 ' + y1 + bend(480, y1, LX, y2), toR = 'M480 ' + y1 + bend(480, y1, RX, y2);
+  line(d.length, toL); line(p.length, toR);
+  const steps = [['Loan application', n(d, 'ap', 'sb', 'la', 'ac')], ['Lender', n(d, 'la', 'ac')], ['Realtor', n(d, 'ac')]]; let y = y2, trail = toL;
+  steps.forEach(([a, q], i) => { const ny = 268 + i * 96; line(q, 'M' + LX + ' ' + y + 'L' + LX + ' ' + ny); if (q) trail += 'L' + LX + ' ' + ny; y = ny; node(LX, ny, 25, q, a, '', 'crm'); });
+  run(d.length, trail, 6, 0); run(d.length, trail, 6, 3);
+  [['Credit', 'C', 'credit'], ['Taxes', 'T', 'tax'], ['Review', 'R', 'review']].forEach(([a, k, v], i) => { const x = RX + (i - 1) * 135, q = n(p, k), dd = bend(RX, y2, x, 316); line(q, 'M' + RX + ' ' + y2 + dd); run(q, toR + dd, 6, i * 2); node(x, 316, 25, q, a, '', v, 1); });
+  node(LX, y2, 30, d.length, 'DPA Department', '100% ready', 'crm'); node(RX, y2, 30, p.length, 'PREPHUB', 'under 100%', 'prephub'); node(480, y1, 34, A.length, 'Leads came in', WIN(), '');
+  const box = H('div', 'fun-s'); box.innerHTML = '<svg viewBox="0 0 960 494" role="group" aria-label="Where they went">' + lines.join('') + runs.join('') + nodes.join('') + '</svg>';
   box.querySelectorAll('[data-go]').forEach(g => { const go = () => nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   const mu = p.filter(x => x.C + x.T + x.R > 1).length;
-  return H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so Credit, Taxes and Review add up to more than PREPHUB.') : null, box);
+  return H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
 };
 
 const WIN = () => PAST().toLowerCase();
@@ -339,12 +334,14 @@ const roadOf = (L, stops, chipOf, subOf) => {
     const line = (t, ch) => { const n = M2.filter(([, m]) => m.some(q => q.ch === ch && q.out)).length, u = H('u'); u.dataset.w = pct(n, N); const e = H('div', 'cv-l' + (N && !n ? ' no' : ''), H('span', '', t), H('b', '', N ? n + '/' + N : '–'), H('i', 'mt', u)); e.title = t + ': ' + n + ' of ' + N + ' people contacted at this stop'; return e; };
     const eng = M2.filter(([x, m]) => m.some(q => q.hit)).length, auto = M2.reduce((q, [, m]) => q + m.filter(z => z.auto).length, 0), hand = M2.reduce((q, [, m]) => q + m.filter(z => z.out && !z.auto).length, 0);
     const [ct, col] = chipOf(N, i), chip = H('div', 'cv-c' + (col ? '' : ' mute'), col ? H('i') : null, ct); if (col) chip.firstChild.style.background = col;
-    road.append(H('div', 'cv-s' + (N ? '' : ' z'), H('b', 'cv-n', N), H('strong', '', l), H('em', '', i ? pct(N, L.length) + '% made it' : 'everyone starts here'), subOf ? H('em', '', subOf(M2.map(q => q[0]))) : null, chip,
+    road.append(H('div', 'cv-s' + (N ? '' : ' z'), H('b', 'cv-n', N), H('strong', '', l), H('em', '', i ? pct(N, L.length) + '% made it' : 'everyone starts here'), subOf ? H('em', '', subOf(M2.map(q => q[0]), i)) : null, chip,
       H('div', 'cv-x', line('Call', 'call'), line('Text', 'sms'), line('Email', 'email'), H('div', 'cv-e' + (N && !eng ? ' no' : ''), H('b', '', N ? pct(eng, N) + '%' : '–'), ' engaged'), H('div', 'cv-a', N ? auto + ' automatic · ' + hand + ' by hand' : 'nobody here yet'))));
   });
   const out = H('div', '', H('div', 'cv-scroll', road)); out.stops = stuck(stops.map(q => q[0]), stops.map(q => L.filter(q[1]).length)); return out; // the stop line sits under the tiles
 };
 const first = k => x => x.e[k].length ? new Date(Math.min(...x.e[k])) : null;
+// Each step holds everyone who got at least that far, so the numbers only ever go down.
+const any = (...k) => x => { const d = k.flatMap(q => x.e[q]); return d.length ? new Date(Math.min(...d)) : null; }, engaged = any('ct', 'lg', 'bk', 'pu', 'rc', 'rv');
 const inW = x => came(x) || Object.keys(x.e).some(k => has(x, k));
 const track = (name, red, all, stops, f, subOf) => {
   const L = all.filter(x => live(x) || shelved(x)), act = L.filter(x => !isArc(x)), arc = L.filter(shelved).length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, counted); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
@@ -357,7 +354,7 @@ const START = [['In this time frame', x => x.t], ['Contacted', first('ct')], ['L
 const ROADS = {
   T: ['TAX', 'TRACK', [...START, ['Returns uploaded', first('up')], ['Taxes done', first('dT')]]],
   R: ['REVIEW', 'TRACK', [...START, ['Income + debts', first('dI')], ['Job history', first('dJ')], ['Review done', x => rDone(x) ? new Date(Math.max(x.t, ...x.e.dI, ...x.e.dJ)) : null]]],
-  P: ['PREP', 'HUB', [['In this time frame', x => x.t], ['Booked a call', first('bk')], ['Picked up', first('pu')], ['Logged in', first('lg')], ['Report collected', first('rc')], ['Report reviewed', first('rv')]]],
+  P: ['PREP', 'HUB', [['In this time frame', x => x.t], ['Engaged', engaged], ['Picked up', any('pu', 'rc', 'rv')], ['Report collected', any('rc', 'rv')], ['Report reviewed', first('rv')]]],
   D: ['DPA', 'TRACK', [['Ready', x => x.in], ['App started', first('ap')], ['App submitted', first('sb')], ['Live call', first('lc')], ['Lender approval', first('la')], ['Agent Connect', first('ac')]]],
 };
 // When did each part of the machine last work? Red means nothing in over a day.
@@ -474,10 +471,12 @@ const page = {
       g('Review', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
   },
   prephub() {
-    const A = pool(x => !x.D), a = A.filter(x => !isArc(x));
-    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], x => !x.D), split(),
-      group('p1', 'New / Not Engaged', 'no live call or login yet', a.filter(x => !x.ok), 'P', st(a.filter(x => !x.ok))),
-      group('p2', 'Engaged / Preparation', 'picked up or logged in', a.filter(x => x.ok), 'P', st(a.filter(x => x.ok))),
+    // The PREPHUB total is everyone who came in; the sections below add back up to it.
+    const A = pool(() => 1), a = A.filter(x => !isArc(x)), pre = a.filter(x => !x.D), cold = pre.filter(x => !engaged(x)), warm = pre.filter(engaged), ready = a.filter(x => x.D);
+    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], () => 1, (q, i) => i === 1 ? q.filter(x => x.lg).length + ' logged in · ' + q.filter(x => x.bk).length + ' booked' : ''), split(),
+      group('p1', 'New / Not Engaged', 'no login, booking or call yet', cold, 'P', st(cold)),
+      group('p2', 'Engaged / Preparation', 'logged in, booked or picked up', warm, 'P', st(warm)),
+      group('p4', 'DPA Ready', '100% ready, with the DPA Department', ready, 'D', st(ready)),
       group('p3', 'Archived', 'quiet, kept for later', A.filter(isArc), 'P'), messages('P', A)];
   },
   dept(k, title, goal, extra, gs) {
