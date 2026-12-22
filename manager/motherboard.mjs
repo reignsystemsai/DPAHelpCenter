@@ -90,11 +90,12 @@ async function load() {
   asOf = new Date(); mid = new Date(); mid.setHours(0, 0, 0, 0);
   PER = { 'Today': 0, '7 days': 6, '30 days': 29, 'This month': mid.getDate() - 1, '12 months': 364 };
   // No state and no zip on the form (Instagram leads): use the state CreditLeve has for them.
-  const crmState = {}; (MR || []).forEach(m => { if (m.id && m.st) crmState[m.id] = m.st; });
+  const crmState = {}, crmArc = {}, own = new Set(); (MR || []).forEach(m => { if (m.id && m.st) crmState[m.id] = m.st; if (m.id && m.sec === 'archive' && m.archived_at) crmArc[m.id] = m.archived_at; });
   P = LD.filter(l => {
-    const a = l.assessment || {};
-    return !/drtglobal/i.test(l.email || '') && !a.test_cohort && !(a.owner_test && a.owner_test !== 'false') && a.is_test !== true
-      && !/^(test|release)$/i.test((l.first_name || '').trim()) && !/^testprep/i.test(l.last_name || '') && a.source !== 'Release QA' && !op[l.id]?.deleted_at;
+    const a = l.assessment || {}, real = !/drtglobal/i.test(l.email || '') && !a.test_cohort && !(a.owner_test && a.owner_test !== 'false') && a.is_test !== true
+      && !/^(test|release)$/i.test((l.first_name || '').trim()) && !/^testprep/i.test(l.last_name || '') && a.source !== 'Release QA';
+    if (!real) own.add(l.id);
+    return real && !op[l.id]?.deleted_at;
   }).map(l => {
     const o = op[l.id] || {}, a = au[l.id] || {}, c = CL[l.id] || {}, k = ts[l.id] || {}, f = l.focus_areas || [], z = String(l.zip || '');
     const st = l.nurture_state || l.assessment?.state || (/^(30|31|398|399)/.test(z) ? 'GA' : /^3[2-4]/.test(z) ? 'FL' : z ? '' : crmState[l.id] || '');
@@ -111,7 +112,7 @@ async function load() {
     const x = {
       id: l.id, n: cap(l.first_name) + ' ' + cap(l.last_name), em: (l.email || '').toLowerCase(), ph: String(l.phone || '').replace(/\D/g, '').slice(-10), st, city,
       area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '',
-      t: new Date(l.created_at), arc: !!o.archived_at, arcAt: D(o.archived_at), C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
+      t: new Date(l.created_at), arc: !!o.archived_at, arcAt: L(o.archived_at, o.archived_at && crmArc[l.id]).sort((q, w) => q - w)[0] || null, C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
       hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, nx: D(c.nx), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
     };
     Object.keys(e).forEach(q => x[q] = e[q].length > 0);
@@ -124,12 +125,12 @@ async function load() {
   P.forEach(x => { if (!x.nx) { const m = P.find(y => y !== x && y.em && y.em === x.em && y.nx); if (m) x.nx = m.nx; } });
   P.forEach(x => beat('leads', x.t)); FIRST = P.length ? new Date(Math.min(...P.map(x => x.t))) : new Date(0);
   const byId = new Map(P.flatMap(x => x.ids.map(i => [i, x])));
-  CV = MR && MR.filter(m => !/^test\b/i.test(m.name || '')).map(m => {
-    const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x?.st || m.st || '';
+  CV = MR && MR.filter(m => !/^test\b/i.test(m.name || '') && !own.has(m.id)).map(m => {
+    const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x ? x.st : m.st || '';
     Object.entries(m.steps || {}).forEach(([k, v]) => { s[k] = new Date(v); });
     // A report cannot be collected without a pickup and a link, so a later step fills in any earlier one that was never marked.
     ['Payment', 'Report reviewed', 'Report collected', 'Link sent', 'Picked up'].reduce((next, k) => s[k] || (next ? (s[k] = new Date(next - 1)) : null), null);
-    return { id: m.id, wid: m.wid, n: x?.n || cap(m.name), ph: x?.ph || String(m.phone || '').replace(/\D/g, '').slice(-10), city, st, inc: x?.inc || 0, nx: x?.nx, arcAt: D(m.archived_at) || x?.arcAt || null, cr: m.score || x?.cr || 0, notes: m.notes || 0, t: new Date(m.at), s,
+    return { id: m.id, wid: m.wid, n: x?.n || cap(m.name), ph: x?.ph || String(m.phone || '').replace(/\D/g, '').slice(-10), city, st, inc: x?.inc || 0, nx: x?.nx, arcAt: x?.arcAt || D(m.archived_at) || null, cr: m.score || x?.cr || 0, notes: m.notes || 0, t: new Date(m.at), s,
       m: [...(cm[m.id] || []), ...[['calls', 'call', true, false], ['answered', 'call', true, true], ['texts', 'sms', true, false], ['replies', 'sms', false, true]].flatMap(([k, ch, out, hit]) => (m[k] || []).map(t => ({ ch, out, hit, auto: false, t: new Date(t) }))),
         // A pickup is proof of a call, even when the call itself was made from a personal phone and never logged.
         ...(s['Picked up'] && !m.answered?.length ? [{ ch: 'call', out: true, hit: true, auto: false, t: new Date(s['Picked up'] - 1) }] : [])].sort((a, b) => a.t - b.t),
@@ -506,6 +507,20 @@ const linkDays = () => {
   root.querySelector('[data-period="' + preset + '"]').click();
 };
 window.mbInLocation = id => { const x = P.find(q => q.ids.includes(id)); return x ? inL(x) : F.loc === 'All states'; };
+// Archive page: everyone who is archived, every state and date. Same table as before.
+const day = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const archivePage = () => {
+  const root = document.getElementById('prepArchiveRoot'); if (!root || !root.closest('.view').classList.contains('active')) return;
+  const a = P.filter(x => x.arc).sort((x, y) => y.arcAt - x.arcAt || y.t - x.t), months = new Map();
+  [...a].reverse().forEach(x => { const k = x.arcAt.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }); months.set(k, (months.get(k) || 0) + 1); });
+  const cell = (n, ...k) => H(n, '', ...k), head = q => { const h = H('th', '', q); h.scope = 'col'; return h; };
+  root.replaceChildren(H('section', 'pn phs-archive', H('h2', '', 'Archive ', H('span', '', a.length)), H('small', '', 'Everyone archived, all states and dates.'),
+    H('div', 'phs-months', ...[...months].map(([k, n]) => cell('div', cell('span', k), cell('b', n)))),
+    H('div', 'tk phs-table', cell('table', cell('thead', cell('tr', ...['Name', 'Phone', 'Came in', 'Archived'].map(head))), cell('tbody', ...a.map(x => {
+      const c = x.ph ? H('a', 'ph-phone-link', tel(x.ph)) : H('span', 'ph-no-phone', 'Phone unavailable'); if (x.ph) c.href = 'tel:+1' + x.ph;
+      return cell('tr', cell('td', x.n), cell('td', c), cell('td', day(x.t)), cell('td', day(x.arcAt)));
+    }))))));
+};
 const R = {};
 let shownLoc = '';
 const all = () => {
@@ -515,7 +530,7 @@ const all = () => {
     setTimeout(() => { R[v].querySelectorAll('.rg').forEach(r => r.querySelector('.z').style.strokeDashoffset = r.dataset.o); R[v].querySelectorAll('u[data-w]').forEach(u => u.style.width = u.dataset.w + '%'); }, 60);
   });
   if (GLASS.open) paintLive();
-  boards(); badges(); linkDays();
+  archivePage(); boards(); badges(); linkDays();
   if (shownLoc !== F.loc) { shownLoc = F.loc; window.dispatchEvent(new Event('mb-location')); }
 };
 
@@ -546,7 +561,7 @@ async function thread(t, said) {
 }
 
 function build() {
-  document.body.classList.add('mb-on');
+  document.body.classList.add('mb-on'); window.mbArchivePage = true;
   const mount = (v, after) => { const r = H('div', 'mbx'), w = document.getElementById('view-' + v); after ? after.after(r) : w.prepend(r); R[v] = r; };
   const mk = (id, label, title, sub) => {
     const v = H('section', 'view mbv'); v.id = 'view-' + id; $('.content').append(v);
