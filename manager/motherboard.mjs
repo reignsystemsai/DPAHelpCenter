@@ -17,11 +17,11 @@ const AR = {
   'Orlando area': /orlando|kissimmee|altamonte|deltona|deba|sanford|apopka|ocoee|winter|clermont|lake mary/,
 };
 const cap = s => String(s || '').trim().replace(/\S+/g, w => w === w.toLowerCase() || w === w.toUpperCase() && w.length > 2 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
-let P = [], mid, PER, asOf, linked = false;
+let P = [], CV = null, mid, PER, asOf, linked = false;
 const F = { loc: 'All Florida', cur: '30 days' };
 
 async function load() {
-  const [LD, OP, AU, TS, AC, NU, SM] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -29,6 +29,7 @@ async function load() {
     rpc('manager_motherboard_activity').catch(e => { console.warn('CreditLeve activity unavailable:', e.message); return null; }),
     rpc('manager_prephub_numbers').then(v => Array.isArray(v) ? v : []),
     get('lead_communications', 'lead_id,occurred_at,status,template_key', q => q.eq('channel', 'sms').eq('direction', 'outbound')),
+    rpc('manager_creditleve_mirror').catch(() => null),
   ]);
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
@@ -70,6 +71,14 @@ async function load() {
     return x;
   });
   P.forEach(x => { if (!x.nx) { const m = P.find(y => y !== x && y.em && y.em === x.em && y.nx); if (m) x.nx = m.nx; } });
+  const byId = new Map(P.map(x => [x.id, x]));
+  CV = MR && MR.map(m => {
+    const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x?.st || m.st || '';
+    Object.entries(m.steps || {}).forEach(([k, v]) => { s[k] = new Date(v); });
+    return { wid: m.wid, n: x?.n || cap(m.name), ph: x?.ph || String(m.phone || '').replace(/\D/g, '').slice(-10), city, st, inc: x?.inc || 0, nx: x?.nx, cr: m.score || x?.cr || 0, notes: m.notes || 0, t: new Date(m.at), s,
+      area: x?.area || (st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : ''),
+      b: m.sec === 'dpa' ? 'ready' : s['Payment'] ? (s['DPA ready'] ? 'handoff' : 'closed') : s['Report collected'] ? 'proc' : s['Picked up'] ? 'eng' : m.sec === 'archive' ? 'arch' : 'new' };
+  });
 }
 
 const inT = d => d && d >= new Date(+mid - PER[F.cur] * 864e5);
@@ -137,9 +146,9 @@ const flow = (t, sub, ss) => {
   ss.forEach(q => r.append(H('div', 'flc' + (q[1] ? '' : ' z'), H('b', '', q[1]), H('small', '', q[0]), H('em', '', q[2] || ''))));
   return H('div', 'card fl', H('h3', '', t, H('span', '', sub)), r);
 };
-const bar = (t, f = () => 1, inWin = came) => {
+const bar = (t, f = () => 1, inWin = came, src = P) => {
   const s0 = H('select'), s1 = H('select'), s2 = H('select'), state = stOf(F.loc); s0.setAttribute('aria-label', 'State'); s1.setAttribute('aria-label', 'City'); s2.setAttribute('aria-label', 'Time');
-  const count = v => P.filter(x => f(x) && inL(x, v) && inWin(x)).length;
+  const count = v => src.filter(x => f(x) && inL(x, v) && inWin(x)).length;
   const ad = (g, v, t, n = count(v)) => { const e = H('option', '', n === null ? t : t + ' (' + n + ')'); e.value = v; e.selected = v === F.loc; g.append(e); };
   const og = t => { const g = H('optgroup'); g.label = t; s1.append(g); return g; };
   [['All Florida', 'Florida'], ['Georgia', 'Georgia'], ['All states', 'All states']].forEach(([v, t]) => { ad(s0, v, t); s0.lastChild.selected = v === state; });
@@ -182,6 +191,37 @@ const split = () => {
 
 const WIN = () => F.cur === 'Today' ? 'today' : F.cur === 'This month' ? 'this month' : 'last ' + F.cur;
 
+// Credit mirrors CreditLeve CRM 2: same stages, points and people. Read-only here; Bobby works it in CreditLeve.
+const STAGES = [
+  ['new', 'Not called', '#2B9BD7', "Haven't been called yet. Call, text and email them."], ['eng', 'Engaged', '#0B2A6B', 'They picked up. Get their credit report.'],
+  ['proc', 'Processing', '#F5D21F', 'Credit report in. Finish their points and close them.'], ['closed', 'Closed', '#1F8A5B', 'Paid. They signed up.'],
+  ['handoff', 'DPA handoff', '#D22630', 'Credit 640+ confirmed. Hand them to DPA.'], ['arch', 'Archive', '#B9C0CC', 'No response in their first 24 hours.'],
+];
+const POINTS = [['PU', 'Picked up'], ['LS', 'Link sent'], ['RC', 'Report collected'], ['RR', 'Report reviewed'], ['P', 'Payment']];
+const mirror = () => {
+  const win = x => inT(x.t) || Object.values(x.s).some(inT), A = CV.filter(x => inL(x) && win(x)), of = b => A.filter(x => x.b === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
+  const clients = L.length - of('arch').length, top = bar('', x => x.b !== 'ready', win, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
+  const box = (l, v, c, n = L.length) => { const i = H('i', 'cv-b', H('u')); i.firstChild.style.cssText = 'background:' + c; i.firstChild.dataset.w = Math.min(100, pct(parseFloat(v) || 0, n)); return H('div', '', H('b', '', v), H('small', '', l), i); };
+  const hero = H('div', 'card cv-hero', top, H('div', 'cv-g', ...STAGES.slice(0, 5).map(([k, l, c]) => box(l, of(k).length, c)), box('Clients', clients, '#021124'), box('Archived', of('arch').length, '#B9C0CC'), box('Total leads', L.length, '#021124'), box('Closings', pct(cl, L.length) + '%', '#1F8A5B', 100), box('DPA ready', of('ready').length, '#D22630', A.length)),
+    H('p', 'note', 'Same people as CreditLeve · clients + archived = total leads · live as of ' + tm(asOf)));
+  const card = ([k, l, c, txt]) => {
+    const rows = of(k).sort((a, b) => b.inc - a.inc || b.t - a.t), id = 'cv' + k, dot = H('i', 'cv-d'); dot.style.background = c;
+    const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), b = btn('', dot, H('div', '', H('h3', '', l, H('span', '', rows.length)), H('p', '', txt)), H('span', 'ch', '⌄'));
+    b.setAttribute('aria-expanded', opened.has(id)); b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
+    const bd = H('div', 'bd');
+    if (rows.length && k !== 'new' && k !== 'arch') bd.append(H('div', 'cv-t', ...POINTS.map(([, q]) => { const n = rows.filter(x => x.s[q]).length, z = ring(pct(n, rows.length)); z.querySelector('b').textContent = n; return H('div', '', z, H('div', '', H('strong', '', q), H('em', '', n + ' of ' + rows.length))); })));
+    bd.append(H('div', 'cvr hd', ...['Name', 'Phone', 'City', 'Credit', 'Income', 'Points', 'Days in system', 'Notes'].map(q => H('span', '', q))));
+    rows.forEach(x => {
+      const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph;
+      const pt = H('div', 'cv-p', ...POINTS.map(([q, t]) => { const u = H('u', x.s[t] ? 'on' : '', q); u.title = t + (x.s[t] ? ' · done' : ' · not yet'); return u; }));
+      bd.append(H('div', 'cvr', H('div', '', H('strong', '', x.n), x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')));
+    });
+    if (!rows.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
+    g.append(b, bd); return g;
+  };
+  return [hero, ...STAGES.map(card)];
+};
+
 const page = {
   home() {
     const A = sel(), L = P.filter(x => inL(x)), n = k => L.filter(x => has(x, k)).length, act = A.filter(x => !x.arc), ev = [];
@@ -210,7 +250,7 @@ const page = {
       flow('The ' + title + ' track', goal, [['Came into ' + title, A.filter(came).length, WIN()], ...extra.map(([t, q]) => [t, A.filter(x => has(x, q)).length, WIN()]), ['Active now', a.length, 'not archived']]),
       ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), k)];
   },
-  credit: () => page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
+  credit: () => CV ? mirror() : page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.pu && !x.rc], ['Collect the credit report', 'picked up, no report yet', x => x.pu && !x.rc], ['Review the report', 'report is in', x => x.rc && !x.pd], ['Paid', 'being worked', x => x.rc && x.pd]]),
   tax: () => page.dept('T', 'Taxes', 'goal: last 2 returns filed and uploaded', [['Contacted', 'ct'], ['Taxes done', 'dT']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !x.dT], ['Get the returns uploaded', 'contacted, not finished', x => x.ok && !x.dT], ['Taxes done', 'finished', x => x.dT]]),
