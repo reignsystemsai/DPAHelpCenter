@@ -278,10 +278,10 @@ const split = () => {
   const Y = [50, 196, 342, 488], R1 = [46, 41, 35, 35];
   // [name, second line, people, x, level, page, children]
   const tree = ['Leads came in', WIN(), A.length, 470, 0, '', [
-    ['DPA Department', '100% ready', d.length, 205, 1, 'crm', [
-      ['Loan application', '', n(d, loan), 85, 2, 'crm', [['Lender', 'pre-approval', n(d, lender), 85, 3, 'crm', []]]],
-      ['Realtor', '', n(d, realtor), 325, 2, 'crm', [['Title company', '', n(d, w('title')), 205, 3, 'crm', []], ['Home insurance', '', n(d, w('home')), 325, 3, 'crm', []], ['Home inspector', '', n(d, w('look')), 445, 3, 'crm', []]]]]],
-    ['PREPHUB', 'under 100%', p.length, 735, 1, 'prephub', [['Credit', '', n(p, x => x.C), 610, 2, 'credit', []], ['Taxes', '', n(p, x => x.T), 735, 2, 'tax', []], ['Review', '', n(p, x => x.R), 860, 2, 'review', []]]]]];
+    ['DPA Department', '100% ready', d.length, 200, 1, 'crm', [
+      ['Loan application', '', n(d, loan), 70, 2, 'crm', [['Lender', 'pre-approval', n(d, lender), 70, 3, 'crm', []]]],
+      ['Realtor', '', n(d, realtor), 330, 2, 'crm', [['Title company', '', n(d, w('title')), 196, 3, 'crm', []], ['Home insurance', '', n(d, w('home')), 330, 3, 'crm', []], ['Home inspector', '', n(d, w('look')), 464, 3, 'crm', []]]]]],
+    ['PREPHUB', 'under 100%', p.length, 748, 1, 'prephub', [['Credit', '', n(p, x => x.C), 628, 2, 'credit', []], ['Taxes', '', n(p, x => x.T), 748, 2, 'tax', []], ['Review', '', n(p, x => x.R), 868, 2, 'review', []]]]]];
   let lines = '', runs = '', nodes = '', turn = 0;
   const walk = ([a, b, q, x, lv, go, kids], path) => {
     const y = Y[lv], r = R1[lv], below = !kids.length;
