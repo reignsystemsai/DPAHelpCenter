@@ -78,7 +78,7 @@ const master = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="vie
 <td style="padding-left:12px;"><b>DPA Help Center</b><br><span style="color:#6b7894;">PREPHUB · first-time homebuyer preparation</span></td></tr></table>
 </td></tr>
 </table>
-<div style="max-width:600px;font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.6;color:#9aa4ba;text-align:center;padding:16px 20px;">DPA Help Center · NMLS #1577487 · Equal Housing Opportunity<br>30 N Gould St, Ste R, Sheridan, WY 82801<br><a href="{{unsubscribe_link}}" style="color:#9aa4ba;">Unsubscribe</a></div>
+<div style="max-width:600px;font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.6;color:#9aa4ba;text-align:center;padding:16px 20px;">DPA Help Center · NMLS #2927423 · Equal Housing Opportunity<br>30 N Gould St, Ste R, Sheridan, WY 82801<br><a href="{{unsubscribe_link}}" style="color:#9aa4ba;">Unsubscribe</a></div>
 </td></tr></table></body></html>`;
 const secondary = `<tr><td align="center" style="padding:6px 36px 0;"><a href="{{prephub_link}}" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#07122B;text-decoration:underline;">Open my next PREPHUB step</a></td></tr>`;
 const escape = value => String(value).replace(/[&<>"']/g, character =>
@@ -119,6 +119,6 @@ export function renderBrandedEmail(key, edit, links, firstName) {
       ...(key==="replay"?["Open my next PREPHUB step: "+links.prephub]:[]),
       "Every step gets you closer to the keys to your first home.",
       "DPA Help Center · PREPHUB · first-time homebuyer preparation",
-      "DPA Help Center · NMLS #1577487 · Equal Housing Opportunity",
+      "DPA Help Center · NMLS #2927423 · Equal Housing Opportunity",
       "30 N Gould St, Ste R, Sheridan, WY 82801", "Unsubscribe: "+links.unsubscribe].join("\n\n")};
 }
