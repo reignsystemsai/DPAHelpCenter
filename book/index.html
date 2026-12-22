@@ -51,7 +51,7 @@ html{scroll-behavior:smooth}
 (() => {
   const API = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/leadleve-booking';
   const q = new URLSearchParams(location.search);
-  // Bare /book (Instagram bio link, no personal code): show the bio booking flow (FL/GA -> book), keeping /book in the address bar.
+  // Bare /book (Instagram bio link, no personal code): show the bio booking flow (Florida -> book), keeping /book in the address bar.
   if (!q.get('t') && !q.get('track') && !q.get('ref') && !q.get('manage')) { location.replace('/info/' + location.search + '#book'); return; }
   const app = document.getElementById('app');
   const S = { track: ['credit', 'homebuyer', 'prep'].includes(q.get('track')) ? q.get('track') : null, step: 'start',
@@ -68,9 +68,10 @@ html{scroll-behavior:smooth}
 
   const stOf = (z) => { const p = +String(z).slice(0, 3); return p >= 320 && p <= 349 ? 'FL' : (p >= 300 && p <= 319) || p === 398 || p === 399 ? 'GA' : null; };
   S.st = ['FL', 'GA'].includes((q.get('state') || '').toUpperCase()) ? q.get('state').toUpperCase() : (S.who.zip ? stOf(S.who.zip) : null);
-  const AMT = { FL: ['$35,000', 'Florida'], GA: ['$12,500', 'Georgia'] };
+  const AMT = { FL: ['$35,000', 'Florida'] };
   function offer() {
-    const lines = (S.st ? [S.st] : ['FL', 'GA']).map((k) => `<div class="big">Get up to <span style="color:var(--red)">${AMT[k][0]}</span> in ${AMT[k][1]}</div>`).join('');
+    if (S.st === 'GA') return ''; // Georgia is paused: people who already have a link can still book or move a call
+    const lines = ['FL'].map((k) => `<div class="big">Get up to <span style="color:var(--red)">${AMT[k][0]}</span> in ${AMT[k][1]}</div>`).join('');
     return `<div class="card" id="offer"><div class="eyebrow">Down payment assistance</div><div style="margin-top:6px">${lines}</div><p class="muted" style="margin:8px 0 0">Toward your down payment / closing costs, for those who qualify.</p></div>`;
   }
   function watchZip() { const z = document.querySelector('#f [name=zip]'); if (!z) return;
@@ -108,7 +109,7 @@ html{scroll-behavior:smooth}
     S.queue = S.track === 'credit' ? ['credit repair'] : S.track === 'prep' ? ['mortgage'] : ['real estate', 'mortgage'];
     const credit = S.track === 'credit' || S.track === 'prep';
     app.innerHTML = credit
-      ? `<h1 style="margin-top:34px">${(S.who?.first || '').trim() ? esc((S.who.first.trim()[0].toUpperCase() + S.who.first.trim().slice(1)).split(' ')[0]) + ', l' : 'L'}et's talk. You're closer than you think 🎉</h1><p class="sub" style="color:var(--navy);font-weight:600">${S.st === 'GA' ? 'Georgia homebuyers' : S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>${offer()}
+      ? `<h1 style="margin-top:34px">${(S.who?.first || '').trim() ? esc((S.who.first.trim()[0].toUpperCase() + S.who.first.trim().slice(1)).split(' ')[0]) + ', l' : 'L'}et's talk. You're closer than you think 🎉</h1><p class="sub" style="color:var(--navy);font-weight:600">${S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>${offer()}
         <div class="card" id="bookcard" style="scroll-margin-top:16px"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p><p class="muted" style="margin:6px 0 0;font-weight:600;color:var(--navy)">A DPA Help Center specialist will call you. No cost, no obligation.</p><div id="pk"></div></div>
         <div class="card urgent"><b>This <span style="color:#D22630">15-minute call</span> could be the difference between renting another year and owning your first home.</b>
         <ul class="ticks"><li>Learn about down payment assistance programs</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul><a href="#bookcard" class="btn pill" style="text-decoration:none">Pick my time ↑</a></div>`

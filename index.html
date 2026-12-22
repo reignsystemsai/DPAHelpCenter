@@ -597,7 +597,7 @@ border-radius:16px;
   .ga-hero{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"copy photo" "cta photo";column-gap:40px;row-gap:24px;grid-template-rows:1fr auto;padding:0 44px 32px;align-items:center}
   .ga-hero-copy{grid-area:copy;padding:0;align-self:center}.ga-photo{grid-area:photo;margin:0;height:480px;min-height:0;border-radius:22px}.ga-photo img{height:100%;min-height:0}
   .ga-primary{grid-area:cta;width:auto;justify-self:start;min-height:52px;padding:14px 24px;margin:0 0 2px;border-radius:12px}.ga-title{font-size:56px;line-height:1.04;letter-spacing:-2.3px}.ga-hero-line{font-size:28px;line-height:1.15;margin:20px 0 0}.ga-glass{left:20px;right:20px;bottom:20px}.ga-glass-explore{min-height:48px;padding:12px 20px;font-size:15px;border-radius:10px}
-  .ga-programs{padding:8px 44px 30px}.ga-programs h2{font-size:32px;line-height:1.2;letter-spacing:-1px;margin-bottom:18px}.ga-program-list{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.ga-program{margin:0}.ga-program-column{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;min-width:0}.ga-program-toggle{min-height:68px}.ga-program-name{font-size:18px;line-height:1.3}.ga-detail-cta{width:auto;padding:12px 20px}
+  .ga-programs{padding:8px 44px 30px}.ga-programs h2{font-size:32px;line-height:1.2;letter-spacing:-1px;margin-bottom:18px}.ga-program-list{display:block}.ga-program{margin:0}.ga-program-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;min-width:0}.ga-program-column h2{grid-column:1/-1;margin-bottom:6px}.ga-program-toggle{min-height:68px}.ga-program-name{font-size:18px;line-height:1.3}.ga-detail-cta{width:auto;padding:12px 20px}
   .ga-bottom{max-width:520px;display:block;margin:14px auto 0}.ga-funnel-stage{max-width:640px;margin:0 auto 32px}
 }
 
@@ -736,7 +736,7 @@ app.innerHTML=`
 
 </div>
 <div class="ga-photo">
-<img src="/assets/georgia-homebuyers-hero.webp" alt="First-time Georgia homebuyers holding the keys to their new home" width="1536" height="1024" fetchpriority="high">
+<img src="/assets/georgia-homebuyers-hero.webp" alt="First-time homebuyers holding the keys to their new home" width="1536" height="1024" fetchpriority="high">
 <div class="ga-glass" aria-label="Potential homebuyer assistance up to 35 thousand dollars">
 <div class="ga-glass-offer"><span class="ga-glass-label">Get Up to</span><div id="desktopProgramNumber" class="ga-glass-amount">$35<span class="dpa-red">K</span></div><span class="ga-glass-purpose">Toward your<br>down payment / closing costs</span></div>
 <div class="ga-glass-action"><button type="button" class="ga-glass-explore" onclick="dpaOpenGeorgiaMatch()">Explore Now</button></div>
@@ -748,12 +748,8 @@ app.innerHTML=`
 <section class="ga-entry-stage" id="gaEntryStage"><div class="ga-entry-toolbar"><button type="button" class="ga-entry-close" aria-label="Close question and browse programs" onclick="dpaCloseGeorgiaMatch()">Close <span aria-hidden="true">×</span></button></div><div class="ga-entry-program" id="gaEntryProgram"></div>
 <div id="screenOne" class="dpa-step-screen show">
 <div class="dpa-question-kicker">Check Your Eligibility</div>
-<div class="dpa-question">Where are you buying?</div>
-<div id="buyerStateBtns" class="dpa-btns">
-<button type="button" class="dpa-choice" onclick="dpaSelectState('FL')">Florida</button>
-<button type="button" class="dpa-choice" onclick="dpaSelectState('GA')">Georgia</button>
-</div>
-<div id="firstHomeBtns" class="dpa-btns" style="display:none">
+<div class="dpa-question">Are you a first-time homebuyer?</div>
+<div id="firstHomeBtns" class="dpa-btns">
 <button type="button" class="dpa-choice primary" onclick="dpaShowLocation()">YES</button>
 <button type="button" class="dpa-choice" onclick="dpaNoPath()">NO</button>
 </div>
@@ -763,6 +759,7 @@ app.innerHTML=`
 <input id="buyerCity" class="dpa-field" type="text" placeholder="City" oninput="dpaValidateLocation()">
 <input id="buyerZip" class="dpa-field" type="tel" placeholder="ZIP Code" maxlength="5" oninput="dpaValidateLocation()">
 </div>
+<div id="buyerZipNote" class="dpa-note" role="status" hidden>Right now we help buyers in Florida. Enter a Florida ZIP code.</div>
 <button type="button" id="locationNextBtn" class="dpa-submit" onclick="dpaContinueFromLocation()" disabled>CONTINUE</button>
 </div>
 </div>
@@ -779,22 +776,6 @@ app.innerHTML=`
 <article class="ga-program" id="flOrange">
 <button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('flOrange')"><span><span class="ga-program-name">Orange County Down Payment Assistance</span><span class="ga-program-status">General applications paused</span></span><span class="ga-program-cap">Up to $70,000</span><span class="ga-chevron">›</span></button>
 <div class="ga-program-detail"><ul class="ga-facts"><li>Helps eligible first-time homebuyers purchase in Orange County, Florida. Assistance depends on household income and size.</li><li>General applications are paused. The county lists exceptions for certain newly built homes.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Orange County Down Payment Assistance', 'FL')">CHECK MY ELIGIBILITY</button></div>
-</article>
-</div>
-<div class="ga-program-column">
-<h2>Georgia Homebuyer Programs</h2>
-<article class="ga-program" id="gaPen">
-<button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('gaPen')">
-<span><span class="ga-program-name">Georgia Dream PEN</span></span><span class="ga-program-cap">Up to $12,500</span><span class="ga-chevron">›</span>
-</button>
-<div class="ga-program-detail"><ul class="ga-facts"><li>6% of the purchase price, capped at $12,500.</li><li>For eligible protectors, educators, healthcare workers, people in those industries, and active military members.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Georgia Dream PEN', 'GA')">CHECK MY ELIGIBILITY</button></div>
-</article>
-
-<article class="ga-program" id="gaChoice">
-<button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('gaChoice')">
-<span><span class="ga-program-name">Georgia Dream CHOICE</span></span><span class="ga-program-cap">Up to $12,500</span><span class="ga-chevron">›</span>
-</button>
-<div class="ga-program-detail"><ul class="ga-facts"><li>6% of the purchase price, capped at $12,500.</li><li>For eligible households with a family member living with a qualifying disability.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Georgia Dream CHOICE', 'GA')">CHECK MY ELIGIBILITY</button></div>
 </article>
 </div>
 </div>
@@ -1306,7 +1287,8 @@ if(currentStep>1)dpaGoToStep(currentStep-1);
 else window.top.location.href=APPLICATION_URL;
 };
 
-const buyerStates={FL:"Florida",GA:"Georgia"};
+const buyerStates={FL:"Florida"};
+const floridaZip=z=>/^3[234]\d{3}$/.test(z);
 
 function dpaResetStateChoice(){
 if(repeatBuyerSaved){
@@ -1316,11 +1298,8 @@ if(repeatBuyerSaved){
 }
 leadData.state="";
 leadData.first_home="";
-document.getElementById("buyerStateBtns").style.display="grid";
-document.getElementById("firstHomeBtns").style.display="none";
 document.getElementById("locationBox").classList.remove("show");
-document.querySelector("#screenOne .dpa-question-kicker").textContent="CHECK YOUR ELIGIBILITY";
-document.querySelector("#screenOne .dpa-question").textContent="Where are you buying?";
+dpaSelectState("FL"); // Florida only for now
 }
 
 window.dpaSelectState=function(state){
@@ -1334,10 +1313,10 @@ document.getElementById("locationNextBtn").disabled=true;
 document.getElementById("locationNextBtn").classList.remove("ready");
 const program=document.getElementById("gaEntryProgram");
 program.classList.toggle("show",program.dataset.state===state);
-document.getElementById("buyerStateBtns").style.display="none";
 document.getElementById("firstHomeBtns").style.display="grid";
 document.querySelector("#screenOne .dpa-question-kicker").textContent=buyerStates[state];
 document.querySelector("#screenOne .dpa-question").textContent="Are you a first-time homebuyer?";
+document.getElementById("buyerZipNote").hidden=true;
 document.querySelector("#firstHomeBtns button").focus({preventScroll:true});
 updateHiddenPayload();
 };
@@ -1362,7 +1341,8 @@ const c=document.getElementById("buyerCity").value.trim();
 const z=document.getElementById("buyerZip").value.replace(/\D/g,"").slice(0,5);
 document.getElementById("buyerZip").value=z;
 
-const ready=Object.hasOwn(buyerStates,leadData.state)&&c.length>=2&&z.length===5;
+const ready=Object.hasOwn(buyerStates,leadData.state)&&c.length>=2&&floridaZip(z);
+document.getElementById("buyerZipNote").hidden=z.length<5||floridaZip(z);
 const btn=document.getElementById("locationNextBtn");
 
 btn.disabled=!ready;

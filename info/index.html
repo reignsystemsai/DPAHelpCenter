@@ -62,8 +62,8 @@ html{scroll-behavior:smooth}
   const KEY = 'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk';
   const q = new URLSearchParams(location.search), app = document.getElementById('app');
   if (location.hash === '#book') history.replaceState(null, '', '/book/' + location.search);
-  const ST = ['FL', 'GA'].includes((q.get('st') || '').toUpperCase()) ? q.get('st').toUpperCase() : '';
-  const AMT = { FL: ['$35,000', 'Florida'], GA: ['$12,500', 'Georgia'] };
+  const ST = (q.get('st') || '').toUpperCase() === 'FL' ? 'FL' : ''; // Florida only for now
+  const AMT = { FL: ['$35,000', 'Florida'] };
   const SMS_TEXT = 'I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.';
   const SMS_SHORT = "Yes, text me a reminder so I don't miss my call. SMS Terms";
   const CALL_TEXT = 'I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided.';
@@ -76,22 +76,19 @@ html{scroll-behavior:smooth}
   const hourET = (d) => Number(d.toLocaleString('en-US', { ...tz, hour: 'numeric', hour12: false }));
   const post = async (url, body, key) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { apikey: KEY, authorization: 'Bearer ' + KEY } : {}) }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || 'Something went wrong. Please try again.'); return j; };
-  const offer = () => (ST ? [ST] : ['FL', 'GA']).map((k) => `<div class="big">Get up to <span style="color:var(--red)">${AMT[k][0]}</span> in ${AMT[k][1]}</div>`).join('');
+  const offer = () => ['FL'].map((k) => `<div class="big">Get up to <span style="color:var(--red)">${AMT[k][0]}</span> in ${AMT[k][1]}</div>`).join('');
 
   const GATE = `<h1 style="margin-top:34px">Is the down payment stopping you from buying a home?</h1>
       <p class="sub" style="color:var(--red);font-weight:700">First-time homebuyers, see if you're eligible for help with your down payment / closing costs.</p>
       <img src="/assets/georgia-homebuyers-hero.webp" alt="Happy first-time homebuyers holding their new keys" style="display:block;width:100%;height:220px;object-fit:cover;object-position:center 30%;border-radius:22px;margin:18px 0 0">
       <div class="card"><div class="eyebrow">Down payment assistance</div>
         <div class="big" style="margin-top:6px">Get up to <span style="color:var(--red)">$35,000</span> in Florida</div>
-        <div class="big">Get up to <span style="color:var(--red)">$12,500</span> in Georgia</div>
         <p class="muted" style="margin:6px 0 0">Toward your down payment / closing costs, for those who qualify.</p></div>
-      <div class="card" style="text-align:center"><h2 style="margin:0">Where are you buying your home? 🏡</h2>
-        <div style="display:flex;gap:12px;justify-content:center;margin-top:18px">${['FL', 'GA'].map((k) => `<button class="btn" data-go="${k}" style="margin:0;width:auto;flex:0 0 auto;height:44px;padding:0 26px;font-size:15px;letter-spacing:.06em">${AMT[k][1].toUpperCase()}</button>`).join('')}</div>
+      <div class="card" style="text-align:center"><h2 style="margin:0">Buying your home in Florida? 🏡</h2>
+        <div style="display:flex;gap:12px;justify-content:center;margin-top:18px">${['FL'].map((k) => `<button class="btn" data-go="${k}" style="margin:0;width:auto;flex:0 0 auto;height:44px;padding:0 26px;font-size:15px;letter-spacing:.06em">BOOK MY FREE CALL</button>`).join('')}</div>
         <p class="muted" style="margin:14px 0 0">Takes about 2 minutes. No credit check.</p></div>
       <details class="card"><summary style="cursor:pointer;font-weight:800">Florida homebuyer programs</summary>
         <div class="ok"><i>✓</i>Florida Hometown Heroes: up to $35,000</div></details>
-      <details class="card"><summary style="cursor:pointer;font-weight:800">Georgia homebuyer programs</summary>
-        <div class="ok"><i>✓</i>Georgia Dream PEN: up to $12,500</div><div class="ok"><i>✓</i>Georgia Dream CHOICE: up to $12,500</div></details>
       <p class="muted" style="font-size:12px;text-align:center;margin:16px 0 0">Assistance amounts vary by program. Eligibility, lender, location, and funding requirements apply.</p>`;
 
   // ---------- Screen 1: pick a time ----------
@@ -130,19 +127,19 @@ html{scroll-behavior:smooth}
     ['job', 'Do you have 2 years of job history?', [['Yes', 1], ['No', 0]]],
     ['tax', 'Have you filed taxes for the last 2 years?', [['Yes', 1], ['No', 0]]],
     ['income', 'Is your household income $70K or more?', [['Yes', 1], ['No', 0]]]];
-  const CAP = { FL: 35000, GA: 12500 };
+  const CAP = { FL: 35000 };
   const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
   const dpa = (p) => Math.min(Math.round(p * 0.05), CAP[S.st] || Math.round(p * 0.05));
   function s2() {
     if (!S.st) S.st = ST; if (S.a.price === undefined) S.a.price = 400000;
-    const need = [S.st, S.a.first, S.who.city, /^\d{5}$/.test(S.who.zip || '') ? 1 : '', ...QS.map(([k]) => S.a[k] !== undefined ? 1 : '')];
+    const need = [S.st, S.a.first, S.who.city, /^3[234]\d{3}$/.test(S.who.zip || '') ? 1 : '', ...QS.map(([k]) => S.a[k] !== undefined ? 1 : '')];
     const done = need.filter((x) => x !== '' && x !== undefined && x !== null).length;
     app.innerHTML = `<h1 style="margin-top:34px">Help us get ready for your call</h1><p class="muted" style="margin:0">So your specialist can help you better. Takes about 1 minute.</p>
       <div class="bar"><i style="width:${Math.round(done / need.length * 100)}%"></i></div>
       <div class="card">
-      ${ST ? '' : `<div class="q" style="margin-top:0"><b>Where are you buying?</b><div class="chips">${['FL', 'GA'].map((k) => `<button class="chip ${S.st === k ? 'on' : ''}" data-st="${k}">${AMT[k][1]}</button>`).join('')}</div></div>`}
+      ${ST ? '' : `<div class="q" style="margin-top:0"><b>Where are you buying?</b><div class="chips">${['FL'].map((k) => `<button class="chip ${S.st === k ? 'on' : ''}" data-st="${k}">${AMT[k][1]}</button>`).join('')}</div></div>`}
       <div class="q"><b>Are you a first-time home buyer?</b><div class="chips">${['Yes', 'No'].map((l) => `<button class="chip ${S.a.first === l ? 'on' : ''}" data-first="${l}">${l}</button>`).join('')}</div></div>
-      <div class="q"><b>Where would you like to own a home?</b><div class="grid2" style="margin-top:8px"><input class="field" id="city" placeholder="City" value="${esc(S.who.city || '')}"><input class="field" id="zip" inputmode="numeric" maxlength="5" placeholder="Zip code" value="${esc(S.who.zip || '')}"></div></div>
+      <div class="q"><b>Where would you like to own a home?</b><div class="grid2" style="margin-top:8px"><input class="field" id="city" placeholder="City" value="${esc(S.who.city || '')}"><input class="field" id="zip" inputmode="numeric" maxlength="5" placeholder="Zip code" value="${esc(S.who.zip || '')}"></div>${/^\d{5}$/.test(S.who.zip || '') && !/^3[234]/.test(S.who.zip) ? '<p class="err">Right now we help buyers in Florida. Enter a Florida zip code.</p>' : ''}</div>
       <div class="q"><b>How much are the homes you like?</b><div class="big" style="margin-top:6px" id="pv">${money(S.a.price)}</div>
         <input id="price" class="dpa-range" type="range" min="200000" max="700000" step="10000" value="${S.a.price}" style="width:100%;accent-color:#D22630">
         <div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span>$200K</span><span>$700K</span></div>
