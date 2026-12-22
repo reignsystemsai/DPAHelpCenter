@@ -280,20 +280,36 @@ const messages = (id, L) => {
   const all = [['sms', 'Texts'], ['email', 'Emails'], ['call', 'Calls']].map(([ch, t]) => [ch, t, sentTo(L, ch)]), n = all.reduce((q, z) => q + z[2].length, 0);
   return fold('msg' + id, 'Messages on this track', n, 'every automatic text, email and call, and what it got back', ...all.flatMap(([ch, t, l]) => [heads(ch, t), ...(l.length ? itemize(ch, l) : [H('p', 'note', 'Nothing in this window.')])]));
 };
+const PICK = { call: null, sms: null, email: null };
 const daisy = (ch, title, word) => {
-  const mine = q => q.ch === ch && (ch === 'call' ? /^daisy/.test(q.key) : q.out ? q.auto : true) && inT(q.t), any = x => x.m.some(mine), L = P.filter(x => inL(x) && any(x));
+  const tk = TRACKS.find(q => q[0] === PICK[ch]), on = tk ? tk[1] : () => true;
+  const mine = q => q.ch === ch && (ch === 'call' ? /^daisy/.test(q.key) : q.out ? q.auto : true) && inT(q.t), any = x => on(x) && x.m.some(mine), L = P.filter(x => inL(x) && any(x));
   const got = (x, q) => ch === 'email' || ch === 'call' ? q.hit : x.m.some(z => z.ch === ch && !z.out && z.t > q.t && z.t - q.t < 3 * 864e5);
   const out = L.flatMap(x => x.m.filter(q => mine(q) && q.out).map(q => ({ x, q, ok: got(x, q) }))).sort((a, b) => b.q.t - a.q.t), back = L.reduce((n, x) => n + x.m.filter(q => mine(q) && !q.out).length, 0);
-  const ppl = new Set(out.map(o => o.x.id)), yes = new Set(out.filter(o => o.ok).map(o => o.x.id)), top = bar('', any, any), last = PULSE[ch === 'call' ? 'daisy' : ch];
-  top.prepend(H('h2', 'cv-wm', 'DAISY ', H('span', '', title)));
+  const ppl = new Set(out.map(o => o.x.id)), top = bar('', any, any), last = tk ? out[0]?.q.t : PULSE[ch === 'call' ? 'daisy' : ch], [names, fa, fb] = SCORE[ch], na = out.filter(fa).length, nb = out.filter(fb).length;
+  top.prepend(H('h2', 'cv-wm', tk ? tk[0].toUpperCase() + ' ' : 'DAISY ', H('span', '', title)));
   const card = (id, t, nt, head, rows, n = rows.length) => fold(id, t, n, nt, H('div', 'dz hd', ...head.map(q => H('span', '', q))), ...(rows.length ? rows : [H('p', 'note', 'Nothing in this window.')]));
   const live = last && Date.now() - last < 864e5;
-  return [H('div', 'card cv-hero', top, H('div', 'cv-strip', stat(word + ' out', out.length), stat('People', ppl.size), stat(ch === 'email' ? 'Opened' : ch === 'call' ? 'Answered' : 'Replied', yes.size), stat('Response', pct(yes.size, ppl.size) + '%'), stat(ch === 'call' ? 'Called in' : 'Came back', back)),
-    H('p', 'note' + (live ? '' : ' bad'), last ? (live ? 'Working · last one went out ' : 'Not running · last one went out ') + ago(last).toLowerCase() + ', ' + tm(last) : 'Not running · nothing has gone out')),
-    H('div', 'card sp', H('h3', '', 'By track'), H('p', 'note', 'DPA and the 4 PREPHUB sections. Someone who needs two sections counts in both.'), H('div', 'cv-scroll', heads(ch, 'Track'), ...TRACKS.map(([t, f]) => score(ch, t, out.filter(o => f(o.x)))), score(ch, 'Everyone', out))),
-    ...TRACKS.map(([t, f]) => { const l = out.filter(o => f(o.x)); return fold('dt' + ch + t, t, l.length, new Set(l.map(o => o.x.id)).size + ' people · each message on this track', heads(ch, 'Message'), ...(l.length ? itemize(ch, l) : [H('p', 'note', 'Nothing in this window.')])); }),
-    card('dz2' + ch, 'By person', 'newest first', ['Name', 'Phone', 'Message', 'Response', 'When'], out.slice(0, 100).map(({ x, q, ok }) => { const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph; return H('div', 'dz', H('strong', '', x.n), H('div', '', a), H('div', '', label(q.key)), H('div', ok ? '' : 'red', ok ? 'Yes' : 'Not yet'), H('div', '', ago(q.t) + ', ' + tm(q.t))); }))];
+  return [H('div', 'card cv-hero', top, H('div', 'cv-strip', stat(word + ' out', out.length), stat('People', ppl.size), stat(names[1], na), stat(names[2], nb), stat(names[3], out.length ? pct(ch === 'sms' ? nb : na, out.length) + '%' : '–')),
+    H('p', 'note' + (live || tk ? '' : ' bad'), (tk ? (last ? 'Last one on this track went out ' : 'Nothing has gone out on this track in this window') : live ? 'Working · last one went out ' : 'Quiet · last one went out ') + (last ? ago(last).toLowerCase() + ', ' + tm(last) : tk ? '' : 'never') + (back ? ' · ' + back + ' came in from clients' : ''))),
+    tk ? H('div', 'card sp', H('h3', '', 'Messages on this track'), H('div', 'cv-scroll', heads(ch, 'Message'), ...(out.length ? itemize(ch, out) : [H('p', 'note', 'Nothing in this window.')])))
+      : H('div', 'card sp', H('h3', '', 'By track'), H('p', 'note', 'Tap a track to see each message. Someone who needs two sections counts in both.'), H('div', 'cv-scroll', heads(ch, 'Track'), ...TRACKS.map(([t, f]) => { const w = score(ch, t, out.filter(o => f(o.x))); w.classList.add('go'); w.onclick = () => document.getElementById('nav-' + ch + '-' + t).click(); return w; }), score(ch, 'Everyone', out))),
+    card('dz2' + ch + (tk ? tk[0] : ''), 'By person', 'newest first', ['Name', 'Phone', 'Message', 'Response', 'When'], out.slice(0, 100).map(({ x, q, ok }) => { const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph; return H('div', 'dz', H('strong', '', x.n), H('div', '', a), H('div', '', label(q.key)), H('div', ok ? '' : 'red', ok ? 'Yes' : 'Not yet'), H('div', '', ago(q.t) + ', ' + tm(q.t))); }))];
 };
+
+// Everything Daisy and the automations did, all three channels on one page.
+const automation = () => {
+  const any = x => x.m.some(q => q.out && q.auto && inT(q.t)), top = bar('', any, any), L = P.filter(inL2), CH = [['call', 'Calls'], ['sms', 'Texts'], ['email', 'Emails']];
+  top.prepend(H('h2', 'cv-wm', 'AUTO', H('span', '', 'MATION')));
+  const rate = (ch, l) => { const [, f, g] = SCORE[ch]; return l.length ? pct(l.filter(ch === 'sms' ? g : f).length, l.length) : null; };
+  const all = CH.flatMap(([ch]) => sentTo(L, ch)), ppl = new Set(all.map(o => o.x.id)), hit = L.filter(x => ppl.has(x.id) && x.m.some(q => q.hit && inT(q.t))).length;
+  const cards = CH.map(([ch, t]) => { const l = sentTo(L, ch), n = rate(ch, l), last = PULSE[ch === 'call' ? 'daisy' : ch], b = btn('au', H('div', '', H('strong', '', t), H('em', '', last ? 'last ' + ago(last).toLowerCase() + ', ' + tm(last) : 'never')), H('b', '', l.length), H('small', '', n === null ? 'nothing sent' : n + '% ' + { call: 'answered', sms: 'replied', email: 'opened' }[ch]), H('i', 'mt', (() => { const u = H('u'); u.dataset.w = n || 0; return u; })())); b.onclick = () => document.getElementById('nav-' + { call: 'dcalls', sms: 'dtexts', email: 'demails' }[ch]).click(); return b; });
+  const line = (t, S) => { const w = CH.map(([ch]) => { const l = sentTo(S, ch), n = rate(ch, l); return H('div', l.length ? '' : 'red', H('strong', '', l.length), n === null ? null : H('em', '', n + '%')); }), p = S.filter(any), h = p.filter(x => x.m.some(q => q.hit && inT(q.t))).length; return H('div', 'dz a', H('strong', '', t), H('div', '', p.length), ...w, H('div', p.length && !h ? 'red' : '', p.length ? pct(h, p.length) + '%' : '–')); };
+  return [H('div', 'card cv-hero', top, H('div', 'cv-strip', stat('Sent out', all.length), stat('People', ppl.size), stat('Responded', hit), stat('Engaged', pct(hit, ppl.size) + '%'), stat('No response', ppl.size - hit)), H('p', 'note', 'Automatic only · engaged = answered, replied or opened · live as of ' + tm(asOf))),
+    H('div', 'au3', ...cards),
+    H('div', 'card sp', H('h3', '', 'By track'), H('p', 'note', 'How many went out, and what percent got a response.'), H('div', 'cv-scroll', H('div', 'dz a hd', ...['Track', 'People', 'Calls', 'Texts', 'Emails', 'Engaged'].map(q => H('span', '', q))), ...TRACKS.map(([t, f]) => line(t, L.filter(f))), line('Everyone', L)))];
+};
+const inL2 = x => inL(x);
 
 const mirror = () => {
   const win = x => inT(x.t) || Object.values(x.s).some(inT), A = CV.filter(x => inL(x) && win(x)), of = b => A.filter(x => x.b === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
@@ -349,7 +365,7 @@ const page = {
       flow('The ' + title + ' track', goal, [['Came into ' + title, A.filter(came).length, WIN()], ...extra.map(([t, q]) => [t, A.filter(x => has(x, q)).length, WIN()]), ['Active now', a.length, 'not archived']])]),
       ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), k), messages(k, A)];
   },
-  dcalls: () => daisy('call', 'CALLS', 'Calls'), dtexts: () => daisy('sms', 'TEXTS', 'Texts'), demails: () => daisy('email', 'EMAILS', 'Emails'),
+  dauto: automation, dcalls: () => daisy('call', 'CALLS', 'Calls'), dtexts: () => daisy('sms', 'TEXTS', 'Texts'), demails: () => daisy('email', 'EMAILS', 'Emails'),
   credit: () => CV ? mirror() : page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.pu && !x.rc], ['Collect the credit report', 'picked up, no report yet', x => x.pu && !x.rc], ['Review the report', 'report is in', x => x.rc && !x.pd], ['Paid', 'being worked', x => x.rc && x.pd]]),
   tax: () => page.dept('T', 'Taxes', 'goal: last 2 returns filed and uploaded', [['Contacted', 'ct'], ['Taxes done', 'dT']],
@@ -441,12 +457,20 @@ function build() {
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
   subs.after(inbox);
   const dz = $('#nav-group-helix'), group = $('[data-nav-group=helix]'), queues = [...dz.children];
-  dz.prepend(...[['dcalls', 'Calls', "Daisy's calls"], ['dtexts', 'Texts', "Daisy's texts"], ['demails', 'Emails', "Daisy's emails"]].map(([id, l, t]) => mk(id, l, t, 'What went out, who responded, and what needs fixing.')));
-  const qs = H('div'); qs.id = 'mbQueues'; qs.append(...queues); $('#nav-dcalls').after(qs);
+  dz.append(mk('dauto', 'Automation dashboard', 'Automation dashboard', 'Calls, texts and emails together.'));
+  const drops = [['dcalls', 'call', 'Calls'], ['dtexts', 'sms', 'Texts'], ['demails', 'email', 'Emails']].map(([id, ch, l]) => {
+    const sub = 'What went out, who responded, and what needs fixing.', head = mk(id, l, "Daisy's " + l.toLowerCase(), sub), show = head.onclick, box = H('div', 'mbDrop'), arrow = H('span', 'mbArrow', '⌄');
+    head.append(arrow); box.hidden = true; head.setAttribute('aria-expanded', 'false');
+    const open = on => { box.hidden = !on; head.setAttribute('aria-expanded', on); };
+    TRACKS.forEach(([t]) => { const b = btn('nav-btn', t); b.id = 'nav-' + ch + '-' + t; b.onclick = () => { PICK[ch] = t; show(); head.classList.remove('active'); b.classList.add('active'); $('#topTitle').textContent = t + ' ' + l.toLowerCase(); drops.forEach(d => d.open(d.ch === ch)); }; box.append(b); });
+    if (ch === 'call') box.append(H('small', '', 'Call boards'), ...queues);
+    head.onclick = () => { const again = head.classList.contains('active') && !box.hidden; PICK[ch] = null; show(); drops.forEach(d => d.open(d.ch === ch && !again)); };
+    dz.append(head, box); return { ch, open };
+  });
   $('[data-nav-group=dashboards]').after(group);
   const toggle = group.querySelector('.nav-group-toggle'); if (toggle.getAttribute('aria-expanded') === 'true') toggle.click();
   document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => setTimeout(all, 50)));
-  ['home', 'dcalls', 'dtexts', 'demails'].forEach(v => mount(v));
+  ['home', 'dauto', 'dcalls', 'dtexts', 'demails'].forEach(v => mount(v));
   ['prephub', 'credit', 'tax', 'review', 'crm'].forEach(v => mount(v, $('#view-' + v + ' .page-head')));
   ['credit', 'tax', 'review'].forEach(v => { const p = $('#view-' + v + ' .panel'), b = btn('fb', 'Full board ⌄', H('span', '', 'owner, workflow and every column')); p.classList.add('boxed'); b.onclick = () => p.classList.toggle('boxed'); p.before(b); });
   const records = btn('fb', 'Full lead records and DPA handoff steps ⌄'); records.onclick = () => document.body.classList.toggle('phsOpen'); $('#prepCrmBoard').after(records);
