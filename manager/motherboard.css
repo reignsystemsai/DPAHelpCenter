@@ -97,6 +97,8 @@ body.mb-on{background:linear-gradient(180deg,#FBFCFF,#EEF3FF 50%,#F6F8FF) fixed!
 @keyframes mbload{from{background-position:100% 0}to{background-position:0 0}}
 .mb-on #prepCrmBoard .tp-range{display:none!important}
 /* Credit: CreditLeve look */
+@media(min-width:761px){.mbx .bar select[aria-label=City]{max-width:196px}}
+.mbx .cv-hero .bar .dt{font-size:13.5px}
 .mbx .cv-hero{padding:26px 28px 14px;border-radius:25px}.mbx .cv-hero .bar{margin-bottom:18px}.mbx .cv-hero .note{margin:14px 0 6px}
 .mbx .bar .cv-wm{letter-spacing:-.045em}.mbx .cv-wm span{color:#D22630}.mbx .cv-hero .bar .dt{padding-left:4px}
 .mbx .cv-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
