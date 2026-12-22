@@ -219,6 +219,8 @@ const STAGES = [
 const POINTS = [['PU', 'Picked up'], ['LS', 'Link sent'], ['RC', 'Report collected'], ['RR', 'Report reviewed'], ['P', 'Payment']];
 // The road: who reached each stop, who is standing there now, and the calls, texts and emails that happened while they were at it.
 const stat = (l, v) => H('div', '', H('b', '', v), H('small', '', l));
+// The dot covers the same ground per second on every road (the Credit pace), however many stops it has.
+const traveler = (to, i) => { const d = H('i', 'dot'), sec = Math.max(3, to / 10); d.style.setProperty('--to', to + '%'); d.style.animationDuration = sec + 's'; d.style.animationDelay = i * sec / 2 + 's'; return d; };
 // One plain line under every road: where people stop, and the biggest loss before that.
 const stuck = (names, ns) => {
   let last = 0; ns.forEach((n, i) => { if (n) last = i; });
@@ -233,7 +235,7 @@ const stuck = (names, ns) => {
 const circles = stops => {
   const ns = stops.map(q => q[1].length); let last = 0; ns.forEach((n, i) => { if (n) last = i; });
   const road = H('div', 'cv-r big'); road.style.setProperty('--n', stops.length);
-  for (let i = 0; i < 2; i++) { const d = H('i', 'dot'); d.style.setProperty('--to', (last + .5) / stops.length * 100 + '%'); road.append(d); }
+  for (let i = 0; i < 2; i++) { road.append(traveler((last + .5) / stops.length * 100, i)); }
   stops.forEach(([l, ppl, by], i) => road.append(H('div', 'cv-s' + (ppl.length ? '' : ' z'), H('b', 'cv-n', ppl.length), H('strong', '', l), H('em', '', i ? pct(ppl.length, ns[0]) + '% made it' : 'everyone starts here'),
     by ? H('div', 'cv-x', ...by.map(([t, n]) => { const u = H('u'); u.dataset.w = pct(n, ns[0]); return H('div', 'cv-l' + (n ? '' : ' no'), H('span', '', t), H('b', '', n), H('i', 'mt', u)); })) : null)));
   return [H('div', 'cv-scroll', road), stuck(stops.map(q => q[0]), ns)];
@@ -244,7 +246,7 @@ const roadOf = (L, stops, chipOf, subOf) => {
   const at = (x, i) => { const from = i ? stops[i][1](x) : new Date(0), later = stops.slice(i + 1).map(q => q[1](x)).filter(d => d && d >= from), to = later.length ? new Date(Math.min(...later)) : new Date(8e15); return x.m.filter(q => q.t >= from && q.t < to); };
   let last = 0; stops.forEach((q, i) => { if (L.some(x => q[1](x))) last = i; });
   const road = H('div', 'cv-r'); road.style.setProperty('--n', stops.length);
-  for (let i = 0; i < 2; i++) { const d = H('i', 'dot'); d.style.setProperty('--to', (last + .5) / stops.length * 100 + '%'); road.append(d); }
+  for (let i = 0; i < 2; i++) { road.append(traveler((last + .5) / stops.length * 100, i)); }
   stops.forEach(([l, f], i) => {
     const M2 = L.filter(f).map(x => [x, at(x, i)]), N = M2.length;
     const line = (t, ch) => { const n = M2.filter(([, m]) => m.some(q => q.ch === ch && q.out)).length, u = H('u'); u.dataset.w = pct(n, N); const e = H('div', 'cv-l' + (N && !n ? ' no' : ''), H('span', '', t), H('b', '', N ? n + '/' + N : '–'), H('i', 'mt', u)); e.title = t + ': ' + n + ' of ' + N + ' people contacted at this stop'; return e; };
