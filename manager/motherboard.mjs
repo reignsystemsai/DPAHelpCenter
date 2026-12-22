@@ -272,7 +272,7 @@ const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append
 // Where they went, top to bottom. DPA runs in order: application, lender, realtor. PREPHUB opens into its three departments.
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, ...k) => a.filter(x => k.some(q => x[q])).length;
-  const LX = 250, RX = 700, y1 = 44, y2 = 164, nodes = [], lines = [], runs = [];
+  const LX = 205, RX = 715, y1 = 44, y2 = 164, nodes = [], lines = [], runs = [];
   const node = (x, y, rad, q, a, b, v, under) => nodes.push('<g class="nd' + (q ? '' : ' z') + '"' + (v ? ' data-go="' + v + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><circle cx="' + x + '" cy="' + y + '" r="' + rad + '"/><text class="q" x="' + x + '" y="' + (y + rad * .3) + '" font-size="' + (rad * .84).toFixed(1) + '">' + q + '</text>'
     + (under ? '<text class="a m" x="' + x + '" y="' + (y + rad + 24) + '">' + a + '</text>' : '<text class="a" x="' + (x + rad + 14) + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b" x="' + (x + rad + 14) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>');
   const line = (q, dd) => lines.push('<path' + (q ? '' : ' class="no"') + ' d="' + dd + '"/>'), run = (q, dd, sec, at) => { if (q) runs.push('<circle class="run" r="3.5"><animateMotion dur="' + sec + 's" begin="-' + at + 's" repeatCount="indefinite" path="' + dd + '"/></circle>'); };
@@ -354,7 +354,7 @@ const START = [['In this time frame', x => x.t], ['Contacted', first('ct')], ['L
 const ROADS = {
   T: ['TAX', 'TRACK', [...START, ['Returns uploaded', first('up')], ['Taxes done', first('dT')]]],
   R: ['REVIEW', 'TRACK', [...START, ['Income + debts', first('dI')], ['Job history', first('dJ')], ['Review done', x => rDone(x) ? new Date(Math.max(x.t, ...x.e.dI, ...x.e.dJ)) : null]]],
-  P: ['PREP', 'HUB', [['In this time frame', x => x.t], ['Engaged', engaged], ['Picked up', any('pu', 'rc', 'rv')], ['Report collected', any('rc', 'rv')], ['Report reviewed', first('rv')]]],
+  P: ['PREP', 'HUB', [['In this time frame', x => x.t], ['Took action', engaged], ['Picked up', any('pu', 'rc', 'rv')], ['Report collected', any('rc', 'rv')], ['Report reviewed', first('rv')]]],
   D: ['DPA', 'TRACK', [['Ready', x => x.in], ['App started', first('ap')], ['App submitted', first('sb')], ['Live call', first('lc')], ['Lender approval', first('la')], ['Agent Connect', first('ac')]]],
 };
 // When did each part of the machine last work? Red means nothing in over a day.
@@ -473,7 +473,7 @@ const page = {
   prephub() {
     // The PREPHUB total is everyone who came in; the sections below add back up to it.
     const A = pool(() => 1), a = A.filter(x => !isArc(x)), pre = a.filter(x => !x.D), cold = pre.filter(x => !engaged(x)), warm = pre.filter(engaged), ready = a.filter(x => x.D);
-    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], () => 1, (q, i) => i === 1 ? q.filter(x => x.lg).length + ' logged in · ' + q.filter(x => x.bk).length + ' booked' : ''), split(),
+    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], () => 1, (q, i) => i === 1 ? q.filter(x => x.lg).length + ' logged in · ' + q.filter(x => x.bk).length + ' booked' : '\u00a0'), split(),
       group('p1', 'New / Not Engaged', 'no login, booking or call yet', cold, 'P', st(cold)),
       group('p2', 'Engaged / Preparation', 'logged in, booked or picked up', warm, 'P', st(warm)),
       group('p4', 'DPA Ready', '100% ready, with the DPA Department', ready, 'D', st(ready)),
