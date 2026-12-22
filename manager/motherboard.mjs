@@ -43,7 +43,7 @@ async function load() {
   SM.forEach(x => {
     if (DA && x.template_key === 'daisy_manager_call') return; // counted from Daisy's own call log below
     if (['canceled', 'failed'].includes(x.status) || x.template_key === 'prephub_sms_owner_forward') return;
-    const t = new Date(x.occurred_at), out = x.direction === 'outbound'; if (out) beat(x.channel === 'call' ? 'daisy' : hand.has(x.queue) ? 'hand' : x.channel, t); (cm[x.lead_id] ||= []).push({ ch: x.channel, key: x.template_key || '', out, t, auto: out && !hand.has(x.queue),
+    const t = new Date(x.occurred_at), out = x.direction === 'outbound'; if (out) beat(x.channel === 'call' ? 'daisy' : hand.has(x.queue) ? 'hand' : x.channel, t); (cm[x.lead_id] ||= []).push({ ch: x.channel, key: x.template_key || '', st: x.status, out, t, auto: out && !hand.has(x.queue),
       hit: !out || (x.channel === 'email' && ['opened', 'clicked'].includes(x.status)) || (x.channel === 'call' && x.status === 'answered') });
     if (x.channel === 'sms' && out) (sm[x.lead_id] ||= []).push(t);
   });
@@ -255,17 +255,43 @@ const pulse = () => H('div', 'card cv-pulse', H('h3', '', 'System check'), H('di
 // Daisy: her calls, texts and emails, each on its own page with what was sent, who responded and which message is weak.
 const NAMES = { prephub_intake_lets_talk: "Let's talk", prephub_intake_welcome: 'Welcome', prephub_intake_dpa_welcome: 'DPA welcome', prephub_autopilot_welcome: 'PREPHUB welcome', prephub_sms_welcome: 'Welcome', prephub_sms_missed: 'Missed call', prephub_sms_dpa_start: 'DPA start', prephub_login_link: 'Login link', daisy_manager_call: 'Outbound call', daisy_call: 'Follow-up call', prephub_sms_manual: 'Track message' };
 const label = k => NAMES[k] || cap(k.replace(/^prephub_(sms_|autopilot_|audit_|dpa_journey_)?/, '').replace(/[_-]+/g, ' ')) || 'Message';
+const fold = (id, t, n, nt, ...body) => {
+  const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), dot = H('i', 'cv-d'), b = btn('', dot, H('div', '', H('h3', '', t, H('span', '', n)), H('p', '', nt)), H('span', 'ch', '⌄')); dot.style.background = '#021124';
+  b.setAttribute('aria-expanded', opened.has(id)); b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
+  g.append(b, H('div', 'bd', ...body)); return g;
+};
+// DPA plus the four PREPHUB sections. A person who needs two sections counts in both.
+const TRACKS = [['DPA', x => x.D], ['Credit', x => x.C && !x.D], ['Taxes', x => x.T && !x.D], ['Income + debts', x => x.I && !x.D], ['Job history', x => x.J && !x.D]];
+const replied = (x, q) => x.m.some(z => z.ch === q.ch && !z.out && z.t > q.t && z.t - q.t < 3 * 864e5);
+// Texts cannot report an open, so they show delivered and replied; emails show opened and clicked; calls show answered.
+const SCORE = {
+  sms: [['Sent', 'Delivered', 'Replied', 'Reply rate'], o => o.q.st === 'delivered', o => replied(o.x, o.q)],
+  email: [['Sent', 'Opened', 'Clicked', 'Open rate'], o => ['opened', 'clicked'].includes(o.q.st), o => o.q.st === 'clicked'],
+  call: [['Calls', 'Answered', 'No answer', 'Answer rate'], o => o.q.hit, o => !o.q.hit],
+};
+const score = (ch, name, list, last = true) => {
+  const [, f, g] = SCORE[ch], n = list.length, a = list.filter(f).length, b = list.filter(g).length, rate = pct(ch === 'sms' ? b : a, n);
+  return H('div', 'dz m', H('strong', '', name), H('div', '', n), H('div', '', a), H('div', '', b), H('div', n && !rate ? 'red' : '', n ? rate + '%' : '–'), H('div', '', last && n ? ago(new Date(Math.max(...list.map(o => o.q.t)))) : '–'));
+};
+const itemize = (ch, list) => { const k = new Map(); list.forEach(o => { const l = label(o.q.key); (k.get(l) || k.set(l, []).get(l)).push(o); }); return [...k].sort((a, b) => b[1].length - a[1].length).map(([l, v]) => score(ch, l, v)); };
+const heads = (ch, first) => H('div', 'dz m hd', ...[first, ...SCORE[ch][0], 'Last sent'].map(q => H('span', '', q)));
+const sentTo = (L, ch) => L.flatMap(x => x.m.filter(q => q.ch === ch && q.out && q.auto && inT(q.t)).map(q => ({ x, q })));
+const messages = (id, L) => {
+  const all = [['sms', 'Texts'], ['email', 'Emails'], ['call', 'Calls']].map(([ch, t]) => [ch, t, sentTo(L, ch)]), n = all.reduce((q, z) => q + z[2].length, 0);
+  return fold('msg' + id, 'Messages on this track', n, 'every automatic text, email and call, and what it got back', ...all.flatMap(([ch, t, l]) => [heads(ch, t), ...(l.length ? itemize(ch, l) : [H('p', 'note', 'Nothing in this window.')])]));
+};
 const daisy = (ch, title, word) => {
   const mine = q => q.ch === ch && (ch === 'call' ? /^daisy/.test(q.key) : q.out ? q.auto : true) && inT(q.t), any = x => x.m.some(mine), L = P.filter(x => inL(x) && any(x));
   const got = (x, q) => ch === 'email' || ch === 'call' ? q.hit : x.m.some(z => z.ch === ch && !z.out && z.t > q.t && z.t - q.t < 3 * 864e5);
   const out = L.flatMap(x => x.m.filter(q => mine(q) && q.out).map(q => ({ x, q, ok: got(x, q) }))).sort((a, b) => b.q.t - a.q.t), back = L.reduce((n, x) => n + x.m.filter(q => mine(q) && !q.out).length, 0);
-  const ppl = new Set(out.map(o => o.x.id)), yes = new Set(out.filter(o => o.ok).map(o => o.x.id)), top = bar('', any, any), last = PULSE[ch === 'call' ? 'daisy' : ch], kinds = new Map();
-  top.prepend(H('h2', 'cv-wm', 'DAISY ', H('span', '', title))); out.forEach(o => { const k = label(o.q.key); (kinds.get(k) || kinds.set(k, []).get(k)).push(o); });
-  const card = (id, t, nt, head, rows) => { const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), dot = H('i', 'cv-d'), b = btn('', dot, H('div', '', H('h3', '', t, H('span', '', rows.length)), H('p', '', nt)), H('span', 'ch', '⌄')); dot.style.background = '#021124'; b.setAttribute('aria-expanded', opened.has(id)); b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); }; g.append(b, H('div', 'bd', H('div', 'dz hd', ...head.map(q => H('span', '', q))), ...(rows.length ? rows : [H('p', 'note', 'Nothing in this window.')]))); return g; };
+  const ppl = new Set(out.map(o => o.x.id)), yes = new Set(out.filter(o => o.ok).map(o => o.x.id)), top = bar('', any, any), last = PULSE[ch === 'call' ? 'daisy' : ch];
+  top.prepend(H('h2', 'cv-wm', 'DAISY ', H('span', '', title)));
+  const card = (id, t, nt, head, rows, n = rows.length) => fold(id, t, n, nt, H('div', 'dz hd', ...head.map(q => H('span', '', q))), ...(rows.length ? rows : [H('p', 'note', 'Nothing in this window.')]));
   const live = last && Date.now() - last < 864e5;
   return [H('div', 'card cv-hero', top, H('div', 'cv-strip', stat(word + ' out', out.length), stat('People', ppl.size), stat(ch === 'email' ? 'Opened' : ch === 'call' ? 'Answered' : 'Replied', yes.size), stat('Response', pct(yes.size, ppl.size) + '%'), stat(ch === 'call' ? 'Called in' : 'Came back', back)),
     H('p', 'note' + (live ? '' : ' bad'), last ? (live ? 'Working · last one went out ' : 'Not running · last one went out ') + ago(last).toLowerCase() + ', ' + tm(last) : 'Not running · nothing has gone out')),
-    card('dz1' + ch, 'By message', 'which ones get a response', ['Message', 'Sent', 'People', 'Response', 'Last sent'], [...kinds].sort((a, b) => b[1].length - a[1].length).map(([k, v]) => { const n = new Set(v.map(o => o.x.id)).size, y = new Set(v.filter(o => o.ok).map(o => o.x.id)).size; return H('div', 'dz', H('strong', '', k), H('div', '', v.length), H('div', '', n), H('div', y ? '' : 'red', pct(y, n) + '%'), H('div', '', ago(v[0].q.t))); })),
+    H('div', 'card sp', H('h3', '', 'By track'), H('p', 'note', 'DPA and the 4 PREPHUB sections. Someone who needs two sections counts in both.'), H('div', 'cv-scroll', heads(ch, 'Track'), ...TRACKS.map(([t, f]) => score(ch, t, out.filter(o => f(o.x)))), score(ch, 'Everyone', out))),
+    ...TRACKS.map(([t, f]) => { const l = out.filter(o => f(o.x)); return fold('dt' + ch + t, t, l.length, new Set(l.map(o => o.x.id)).size + ' people · each message on this track', heads(ch, 'Message'), ...(l.length ? itemize(ch, l) : [H('p', 'note', 'Nothing in this window.')])); }),
     card('dz2' + ch, 'By person', 'newest first', ['Name', 'Phone', 'Message', 'Response', 'When'], out.slice(0, 100).map(({ x, q, ok }) => { const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph; return H('div', 'dz', H('strong', '', x.n), H('div', '', a), H('div', '', label(q.key)), H('div', ok ? '' : 'red', ok ? 'Yes' : 'Not yet'), H('div', '', ago(q.t) + ', ' + tm(q.t))); }))];
 };
 
@@ -293,7 +319,7 @@ const mirror = () => {
     if (!rows.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
     g.append(b, bd); return g;
   };
-  return [hero, ...STAGES.map(card)];
+  return [hero, ...STAGES.map(card), messages('C', P.filter(x => inL(x) && x.C && !x.D))];
 };
 
 const page = {
@@ -315,13 +341,13 @@ const page = {
     return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], x => !x.D), split(),
       group('p1', 'New / Not Engaged', 'no live call or login yet', a.filter(x => !x.ok), 'P', st(a.filter(x => !x.ok))),
       group('p2', 'Engaged / Preparation', 'picked up or logged in', a.filter(x => x.ok), 'P', st(a.filter(x => x.ok))),
-      group('p3', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), 'P')];
+      group('p3', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), 'P'), messages('P', A)];
   },
   dept(k, title, goal, extra, gs) {
     const A = sel().filter(x => x[k] && !x.D), a = A.filter(x => !x.arc);
     return [...(ROADS[k] ? [track(...ROADS[k].slice(0, 2), A, ROADS[k][2], x => x[k] && !x.D)] : [bar('', x => x[k] && !x.D), note(x => x[k] && !x.D),
       flow('The ' + title + ' track', goal, [['Came into ' + title, A.filter(came).length, WIN()], ...extra.map(([t, q]) => [t, A.filter(x => has(x, q)).length, WIN()]), ['Active now', a.length, 'not archived']])]),
-      ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), k)];
+      ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), k), messages(k, A)];
   },
   dcalls: () => daisy('call', 'CALLS', 'Calls'), dtexts: () => daisy('sms', 'TEXTS', 'Texts'), demails: () => daisy('email', 'EMAILS', 'Emails'),
   credit: () => CV ? mirror() : page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
@@ -333,7 +359,7 @@ const page = {
   crm() {
     const a = sel().filter(x => x.D && !x.arc), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(a, 'hp'), cl = sum(a.filter(x => /closed/i.test(x.stg || '')), 'hp');
     return [track(...ROADS.D.slice(0, 2), sel().filter(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),
-      tiles([['Active Buyers', a.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(a, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', '')];
+      tiles([['Active Buyers', a.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(a, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), messages('D', sel().filter(x => x.D))];
   },
 };
 
