@@ -59,7 +59,8 @@ async function load() {
 
 const inT = d => d && d >= new Date(+mid - PER[F.cur] * 864e5);
 const ck = s => String(s || '').toLowerCase().replace(/^debart$/, 'debary').replace(/\bsaint\b/g, 'st').replace(/[^a-z]/g, '');
-const inL = (x, l = F.loc) => l.startsWith('c:') ? x.st === 'FL' && ck(x.city) === ck(l.slice(2)) : l === 'All states' || (l === 'All Florida' ? x.st === 'FL' : x.area === l);
+const stOf = l => l === 'All states' ? l : l === 'Georgia' || l.startsWith('g:') ? 'Georgia' : 'All Florida';
+const inL = (x, l = F.loc) => l.startsWith('g:') ? x.st === 'GA' && ck(x.city) === ck(l.slice(2)) : l.startsWith('c:') ? x.st === 'FL' && ck(x.city) === ck(l.slice(2)) : l === 'All states' || (l === 'All Florida' ? x.st === 'FL' : x.area === l);
 const sel = () => P.filter(x => inL(x) && inT(x.t));
 const days = d => { const e = new Date(d); e.setHours(0, 0, 0, 0); return Math.round((mid - e) / 864e5); };
 const ago = d => { const n = days(d); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n + ' days ago'; };
@@ -117,19 +118,26 @@ const flow = (t, sub, ss) => {
   return H('div', 'card fl', H('h3', '', t, H('span', '', sub)), r);
 };
 const bar = t => {
-  const s1 = H('select'), s2 = H('select'); s1.setAttribute('aria-label', 'City'); s2.setAttribute('aria-label', 'Time');
+  const s0 = H('select'), s1 = H('select'), s2 = H('select'), state = stOf(F.loc); s0.setAttribute('aria-label', 'State'); s1.setAttribute('aria-label', 'City'); s2.setAttribute('aria-label', 'Time');
   const count = v => P.filter(x => inL(x, v) && inT(x.t)).length;
   const ad = (g, v, t, n = count(v)) => { const e = H('option', '', n === null ? t : t + ' (' + n + ')'); e.value = v; e.selected = v === F.loc; g.append(e); };
   const og = t => { const g = H('optgroup'); g.label = t; s1.append(g); return g; };
-  ad(s1, 'All Florida', 'All Florida');
+  [['All Florida', 'Florida'], ['Georgia', 'Georgia'], ['All states', 'All states']].forEach(([v, t]) => { ad(s0, v, t); s0.lastChild.selected = v === state; });
+  if (state === 'Georgia') {
+    ad(s1, 'Georgia', 'All cities');
+    const g = og('Cities with leads'), ga = new Map(); P.forEach(x => { if (x.st === 'GA' && ck(x.city) && !ga.has(ck(x.city))) ga.set(ck(x.city), x.city); });
+    [...ga.values()].map(n => [n, count('g:' + n)]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).forEach(q => ad(g, 'g:' + q[0], q[0], q[1]));
+  } else if (state === 'All Florida') {
+  ad(s1, 'All Florida', 'All cities');
   const has = FLC.map(n => [n, count('c:' + n)]).filter(q => q[1]).sort((a, b) => b[1] - a[1]), hs = new Set(has.map(q => q[0]));
   const g1 = og('Cities with leads'); has.forEach(q => ad(g1, 'c:' + q[0], q[0], q[1]));
   const g2 = og('Areas'); [...Object.keys(AR), 'Other Florida'].forEach(n => ad(g2, n, n));
   const g3 = og('All other Florida cities'); FLC.forEach(n => { if (!hs.has(n)) ad(g3, 'c:' + n, n, null); });
-  const g4 = og('Outside Florida'); ad(g4, 'Georgia', 'Georgia'); ad(g4, 'All states', 'All states');
+  }
   Object.keys(PER).forEach(o => { const e = H('option', '', o); e.selected = o === F.cur; s2.append(e); });
+  s0.onchange = () => { F.loc = s0.value; all(); };
   s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); };
-  return H('div', 'bar', t ? H('h2', '', t) : null, H('span', 'dt', mid.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), s1, s2);
+  return H('div', 'bar', t ? H('h2', '', t) : null, H('span', 'dt', mid.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), s0, state === 'All states' ? null : s1, s2);
 };
 const note = f => {
   const tot = P.filter(x => !x.arc && f(x)).length, sh = sel().filter(x => !x.arc && f(x)).length;
