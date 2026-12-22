@@ -292,15 +292,16 @@ const roadOf = (L, stops, chipOf, subOf) => {
     road.append(H('div', 'cv-s' + (N ? '' : ' z'), H('b', 'cv-n', N), H('strong', '', l), H('em', '', i ? pct(N, L.length) + '% made it' : 'everyone starts here'), subOf ? H('em', '', subOf(M2.map(q => q[0]))) : null, chip,
       H('div', 'cv-x', line('Call', 'call'), line('Text', 'sms'), line('Email', 'email'), H('div', 'cv-e' + (N && !eng ? ' no' : ''), H('b', '', N ? pct(eng, N) + '%' : '–'), ' engaged'), H('div', 'cv-a', N ? auto + ' automatic · ' + hand + ' by hand' : 'nobody here yet'))));
   });
-  return H('div', '', H('div', 'cv-scroll', road), stuck(stops.map(q => q[0]), stops.map(q => L.filter(q[1]).length)));
+  const out = H('div', '', H('div', 'cv-scroll', road)); out.stops = stuck(stops.map(q => q[0]), stops.map(q => L.filter(q[1]).length)); return out; // the stop line sits under the tiles
 };
 const first = k => x => x.e[k].length ? new Date(Math.min(...x.e[k])) : null;
 const inW = x => came(x) || Object.keys(x.e).some(k => has(x, k));
 const track = (name, red, L, stops, f, subOf) => {
   const act = L.filter(x => !x.arc), arc = L.filter(shelved).length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, counted); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
-  return H('div', 'card cv-hero', top, H('div', '', roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' at this step', act.some(x => far(x) === i) ? '#D22630' : ''], subOf)),
+  const road = roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' at this step', act.some(x => far(x) === i) ? '#D22630' : ''], subOf);
+  return H('div', 'card cv-hero', top, road,
     H('div', 'cv-strip', statNow(L), stat('Open', act.length), stat('Archived', arc), stat('Total', act.length + arc), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
-    H('p', 'note', 'Active now = in PREPHUB or on the website this minute · open + archived = total · archived = archived in these days · engaged = answered, replied or opened · live as of ' + tm(asOf)));
+    road.stops);
 };
 const START = [['In this time frame', x => x.t], ['Contacted', first('ct')], ['Logged in', first('lg')]];
 const ROADS = {
@@ -387,7 +388,7 @@ const mirror = () => {
   const stops = [['In this time frame', x => x.t, 'new'], ['Picked up', x => x.s['Picked up'], 'eng'], ['Link sent', x => x.s['Link sent']], ['Report collected', x => x.s['Report collected'], 'proc'], ['Report reviewed', x => x.s['Report reviewed']], ['Closed', x => x.s['Payment'], 'closed'], ['DPA handoff', x => x.s['Payment'] && x.s['DPA ready'], 'handoff']];
   const road = roadOf(L, stops, (N, i) => { const sg = STAGES.find(q => q[0] === stops[i][2]); return sg ? [sg[1] + ' ' + of(sg[0]).length, sg[2]] : [N ? ' ' : 'Not marked yet']; });
   const hero = H('div', 'card cv-hero', top, road, H('div', 'cv-strip', statNow(A), stat('Clients', clients), stat('Archived', of('arch').length), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', of('ready').length)),
-    H('p', 'note', 'Active now = in PREPHUB or on the website this minute · same people as CreditLeve · archived = archived in these days · clients + archived = total leads · engaged = answered, replied or opened · live as of ' + tm(asOf)));
+    road.stops);
   const card = ([k, l, c, txt]) => {
     const rows = of(k).sort((a, b) => on(b) - on(a) || b.inc - a.inc || b.t - a.t), id = 'cv' + k, dot = H('i', 'cv-d'); dot.style.background = c;
     const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), b = btn('', dot, H('div', '', H('h3', '', l, H('span', '', rows.length)), H('p', '', txt), liveTag(rows)), H('span', 'ch', '⌄'));
