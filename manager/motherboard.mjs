@@ -269,19 +269,29 @@ const note = f => {
   return n;
 };
 const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append(H('div', '', H('b', '', v), H('small', '', l)))); return t; };
+// Where they went, top to bottom: everyone who came in, the two sides, then the portals. Line width is how many people took that way.
 const split = () => {
-  const A = P.filter(x => inL(x) && inT(x.t)), p = A.filter(x => !x.D), pn = p.length, mu = p.filter(x => x.C + x.T + x.R > 1).length, no = p.filter(x => !x.C && !x.T && !x.R).length;
-  const ln = ys => { const d = H('div'); d.innerHTML = '<svg viewBox="0 0 56 210" preserveAspectRatio="none" aria-hidden="true">' + ys.map((y, i) => { const q = 'M0 105 C28 105 28 ' + y + ' 56 ' + y; return '<path d="' + q + '"/><circle r="4"><animateMotion dur="2.6s" begin="' + i * .7 + 's" repeatCount="indefinite" path="' + q + '"/></circle>'; }).join('') + '</svg>'; return d; };
-  const n = (a, b, q) => H('div', 'spn', H('b', '', a), H('strong', '', b), H('em', '', q));
-  const m = H('div', '', n(A.length - pn, 'DPA Department', '100% ready'), n(pn, 'PREPHUB', 'has something to fix')); m.style.cssText = 'display:grid;gap:44px';
-  const k = H('div', 'spc');
-  [['Credit', 'C', 'credit'], ['Taxes', 'T', 'tax'], ['Review', 'R', 'review']].forEach(([t, q, v]) => {
-    const a = p.filter(x => x[q]), u = H('u'); u.dataset.w = pct(a.length, pn);
-    const b = btn('', H('b', '', a.length), H('div', '', H('strong', '', t), H('em', '', pct(a.length, pn) + '% of PREPHUB · ' + a.filter(x => !isArc(x)).length + ' open' + (onNow(a) ? ' · ' + onNow(a) + ' active now' : '')), H('i', 'mt', u)));
-    b.onclick = () => nav(v).click(); k.append(b);
+  const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), N = A.length, n = (a, k) => a.filter(x => x[k]).length;
+  const TOP = [480, 62], SIDE = [['DPA Department', '100% ready', d.length, 225, 'crm'], ['PREPHUB', 'has something to fix', p.length, 735, 'prephub']];
+  const PORT = [[['Loan application', 'started', n(d, 'ap'), 85, 'crm'], ['Lender', 'approved', n(d, 'la'), 225, 'crm'], ['Realtor', 'connected', n(d, 'ac'), 365, 'crm']],
+    [['Credit', 'to fix', n(p, 'C'), 595, 'credit'], ['Taxes', 'to file', n(p, 'T'), 735, 'tax'], ['Review', 'income + job', n(p, 'R'), 875, 'review']]];
+  const y2 = 246, y3 = 452, c1 = x => 'C480 158 ' + x + ' 150 ' + x + ' ' + y2, c2 = (a, b) => 'C' + a + ' 356 ' + b + ' 342 ' + b + ' ' + y3, w = q => q ? (3 + 25 * Math.sqrt(q / (N || 1))).toFixed(1) : 2;
+  const line = (q, dd) => '<path class="' + (q ? '' : 'no') + '" d="' + dd + '" stroke-width="' + w(q) + '"/>', sec = 7;
+  const run = (q, dd, off, t = sec) => { const k = q ? 1 + Math.round(3 * q / (N || 1)) : 0; return Array.from({ length: k }, (_, i) => '<circle class="run" r="6.5"><animateMotion dur="' + t + 's" begin="-' + (off + i * t / k).toFixed(2) + 's" repeatCount="indefinite" calcMode="linear" path="' + dd + '"/></circle>').join(''); };
+  let L = '', D2 = '', B = '';
+  const node = (x, y, r, q, a, b, v, at) => '<g class="nd' + (q ? '' : ' z') + '"' + (v ? ' data-go="' + v + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/><text class="q" x="' + x + '" y="' + (y + r * .27) + '" font-size="' + r * .78 + '">' + q + '</text>'
+    + (at === 'side' ? '<text class="a" x="' + (x + r + 16) + '" y="' + (y - 1) + '">' + a + '</text><text class="b" x="' + (x + r + 16) + '" y="' + (y + 20) + '">' + b + '</text>' : '<text class="a m" x="' + x + '" y="' + (y + r + 27) + '">' + a + '</text><text class="b m" x="' + x + '" y="' + (y + r + 47) + '">' + b + '</text>') + '</g>';
+  SIDE.forEach(([a, b, q, x, v], i) => {
+    const head = 'M' + TOP.join(' ') + c1(x); L += line(q, head);
+    PORT[i].forEach(([pa, pb, pq, px, pv], j) => { L += line(pq, 'M' + x + ' ' + y2 + c2(x, px)); D2 += run(pq, head + c2(x, px), i * 1.1 + j * 1.7); B += node(px, y3, 38, pq, pa, pb, pv); });
+    if (!i && q > PORT[0][0][2]) D2 += run(1, head, .6, sec / 2);
+    B += node(x, y2, 44, q, a, b, v, 'side');
   });
-  if (no) k.append(H('em', '', no + ' never finished the form, so no department yet.'));
-  return H('div', 'card sp', H('h3', '', 'Where they went'), H('p', 'note', mu ? mu + ' need more than one department, so the three add up to more than PREPHUB.' : 'The website sorts everyone by what they need.'), H('div', 'spt', n(A.length, 'Leads came in', 'from your website'), ln([52, 158]), m, ln([35, 105, 175]), k));
+  B += node(...TOP, 50, N, 'Leads came in', WIN(), '', 'side');
+  const box = H('div', 'fun-s'); box.innerHTML = '<svg viewBox="0 0 960 556" role="group" aria-label="Where they went">' + L + D2 + B + '</svg>';
+  box.querySelectorAll('[data-go]').forEach(g => { const go = () => nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+  const mu = p.filter(x => x.C + x.T + x.R > 1).length;
+  return H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so Credit, Taxes and Review add up to more than PREPHUB.') : null, box);
 };
 
 const WIN = () => PAST().toLowerCase();
