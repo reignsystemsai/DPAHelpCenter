@@ -17,7 +17,7 @@ const AR = {
   'Orlando area': /orlando|kissimmee|altamonte|deltona|deba|sanford|apopka|ocoee|winter|clermont|lake mary/,
 };
 const cap = s => String(s || '').trim().replace(/\S+/g, w => w === w.toLowerCase() || w === w.toUpperCase() && w.length > 2 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
-let P = [], CV = null, mid, PER, asOf, linked = false;
+let P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
 const F = { loc: 'All Florida', cur: '30 days' };
 
 async function load() {
@@ -35,10 +35,12 @@ async function load() {
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
   TS.forEach(x => { if (x.completed) (ts[x.lead_id] ||= {})[x.task_key] = x.completed_at; });
   NU.forEach(x => nu[x.id] = x.actions || {});
-  const cm = {};
+  const cm = {}, up = {}; PULSE = {};
+  const beat = (k, t) => { if (t && !(PULSE[k] >= t)) PULSE[k] = t; };
+  (MR || []).forEach(m => { if (m.tax_docs?.length) up[m.id] = m.tax_docs; });
   SM.forEach(x => {
     if (['canceled', 'failed'].includes(x.status) || x.template_key === 'prephub_sms_owner_forward') return;
-    const t = new Date(x.occurred_at), out = x.direction === 'outbound'; (cm[x.lead_id] ||= []).push({ ch: x.channel, out, t, auto: out && x.channel !== 'call' && x.template_key !== 'prephub_sms_manual',
+    const t = new Date(x.occurred_at), out = x.direction === 'outbound'; if (out) beat(x.channel === 'call' ? 'daisy' : x.template_key === 'prephub_sms_manual' ? 'hand' : x.channel, t); (cm[x.lead_id] ||= []).push({ ch: x.channel, out, t, auto: out && x.channel !== 'call' && x.template_key !== 'prephub_sms_manual',
       hit: !out || (x.channel === 'email' && ['opened', 'clicked'].includes(x.status)) || (x.channel === 'call' && x.status === 'answered') });
     if (x.channel === 'sms' && out) (sm[x.lead_id] ||= []).push(t);
   });
@@ -59,7 +61,7 @@ async function load() {
     const e = {
       bk: L(c.bks, did(13)), pu: L(c.pu), rc: L(c.rc), rv: L(c.rv), pd: L(c.pd), lg: L(l.claimed_at, a.login_or_claim_at, a.last_prephub_visit_at, did(9)),
       ap: L(did(16)), sb: L(o.application_submitted_at), lc: L(did(14, 17)), la: L(did(19)), ac: L(did(18)), rp: L(did(3, 4, 5, 6, 7)),
-      dT: L(k.taxes), dI: L(k.dti), dJ: L(k.job),
+      up: L(up[l.id]), dT: L(k.taxes), dI: L(k.dti), dJ: L(k.job),
     };
     if (!e.ap.length && o.app_started) e.ap = L(o.application_submitted_at || o.updated_at);
     if (!e.la.length && o.preapproval_received) e.la = L(o.updated_at);
@@ -68,7 +70,7 @@ async function load() {
       id: l.id, n: cap(l.first_name) + ' ' + cap(l.last_name), em: (l.email || '').toLowerCase(), ph: String(l.phone || '').replace(/\D/g, '').slice(-10), st, city,
       area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '',
       t: new Date(l.created_at), arc: !!o.archived_at, C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
-      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, nx: D(c.nx), e, tx: [...L(c.txs), ...(sm[l.id] || [])],
+      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, nx: D(c.nx), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
     };
     Object.keys(e).forEach(q => x[q] = e[q].length > 0);
     x.R = x.I || x.J; x.D = l.nurture_track === 'dpa' || (x.ap && !(x.C || x.R || x.T)); x.ok = x.ct;
@@ -77,6 +79,7 @@ async function load() {
     return x;
   });
   P.forEach(x => { if (!x.nx) { const m = P.find(y => y !== x && y.em && y.em === x.em && y.nx); if (m) x.nx = m.nx; } });
+  P.forEach(x => beat('leads', x.t));
   const byId = new Map(P.map(x => [x.id, x]));
   CV = MR && MR.filter(m => !/^test\b/i.test(m.name || '')).map(m => {
     const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x?.st || m.st || '';
@@ -88,6 +91,7 @@ async function load() {
       area: x?.area || (st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : ''),
       b: m.sec === 'dpa' ? 'ready' : s['Payment'] ? (s['DPA ready'] ? 'handoff' : 'closed') : s['Report collected'] ? 'proc' : s['Picked up'] ? 'eng' : m.sec === 'archive' ? 'arch' : 'new' };
   });
+  (CV || []).forEach((c, i) => { const x = byId.get(MR.filter(m => !/^test\b/i.test(m.name || ''))[i].id); if (x) x.m = c.m; c.m.forEach(q => { if (q.out && !q.auto && q.ch !== 'email') beat('hand', q.t); }); Object.values(c.s).forEach(d => beat('hand', d)); });
 }
 
 const inT = d => d && d >= new Date(+mid - PER[F.cur] * 864e5);
@@ -207,23 +211,48 @@ const STAGES = [
   ['handoff', 'DPA handoff', '#D22630', 'Credit 640+ confirmed. Hand them to DPA.'], ['arch', 'Archive', '#B9C0CC', 'No response in their first 24 hours.'],
 ];
 const POINTS = [['PU', 'Picked up'], ['LS', 'Link sent'], ['RC', 'Report collected'], ['RR', 'Report reviewed'], ['P', 'Payment']];
+// The road: who reached each stop, who is standing there now, and the calls, texts and emails that happened while they were at it.
+const stat = (l, v) => H('div', '', H('b', '', v), H('small', '', l));
+const roadOf = (L, stops, chipOf, subOf) => {
+  const at = (x, i) => { const from = i ? stops[i][1](x) : new Date(0), later = stops.slice(i + 1).map(q => q[1](x)).filter(d => d && d >= from), to = later.length ? new Date(Math.min(...later)) : new Date(8e15); return x.m.filter(q => q.t >= from && q.t < to); };
+  let last = 0; stops.forEach((q, i) => { if (L.some(x => q[1](x))) last = i; });
+  const road = H('div', 'cv-r'); road.style.setProperty('--n', stops.length);
+  for (let i = 0; i < 2; i++) { const d = H('i', 'dot'); d.style.setProperty('--to', (last + .5) / stops.length * 100 + '%'); road.append(d); }
+  stops.forEach(([l, f], i) => {
+    const M2 = L.filter(f).map(x => [x, at(x, i)]), N = M2.length;
+    const line = (t, ch) => { const n = M2.filter(([, m]) => m.some(q => q.ch === ch && q.out)).length, u = H('u'); u.dataset.w = pct(n, N); const e = H('div', 'cv-l' + (N && !n ? ' no' : ''), H('span', '', t), H('b', '', N ? n + '/' + N : '–'), H('i', 'mt', u)); e.title = t + ': ' + n + ' of ' + N + ' people contacted at this stop'; return e; };
+    const eng = M2.filter(([x, m]) => m.some(q => q.hit)).length, auto = M2.reduce((q, [, m]) => q + m.filter(z => z.auto).length, 0), hand = M2.reduce((q, [, m]) => q + m.filter(z => z.out && !z.auto).length, 0);
+    const [ct, col] = chipOf(N, i), chip = H('div', 'cv-c' + (col ? '' : ' mute'), col ? H('i') : null, ct); if (col) chip.firstChild.style.background = col;
+    road.append(H('div', 'cv-s' + (N ? '' : ' z'), H('b', 'cv-n', N), H('strong', '', l), H('em', '', i ? pct(N, L.length) + '% made it' : 'everyone starts here'), subOf ? H('em', '', subOf(M2.map(q => q[0]))) : null, chip,
+      H('div', 'cv-x', line('Call', 'call'), line('Text', 'sms'), line('Email', 'email'), H('div', 'cv-e' + (N && !eng ? ' no' : ''), H('b', '', N ? pct(eng, N) + '%' : '–'), ' engaged'), H('div', 'cv-a', N ? auto + ' automatic · ' + hand + ' by hand' : 'nobody here yet'))));
+  });
+  return road;
+};
+const first = k => x => x.e[k].length ? new Date(Math.min(...x.e[k])) : null;
+const inW = x => came(x) || Object.keys(x.e).some(k => has(x, k));
+const track = (name, red, L, stops, f, subOf) => {
+  const act = L.filter(x => !x.arc), far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, inW); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
+  return H('div', 'card cv-hero', top, H('div', 'cv-scroll', roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' here now', act.some(x => far(x) === i) ? '#D22630' : ''], subOf)),
+    H('div', 'cv-strip', stat('Active now', act.length), stat('Archived', L.length - act.length), stat('Total', L.length), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
+    H('p', 'note', 'Active + archived = total · here now counts active people · engaged = answered, replied or opened · live as of ' + tm(asOf)));
+};
+const START = [['Came in', x => x.t], ['Contacted', first('ct')], ['Logged in', first('lg')]];
+const ROADS = {
+  T: ['TAX', 'TRACK', [...START, ['Returns uploaded', first('up')], ['Taxes done', first('dT')]]],
+  R: ['REVIEW', 'TRACK', [...START, ['Income + debts', first('dI')], ['Job history', first('dJ')], ['Review done', x => rDone(x) ? new Date(Math.max(x.t, ...x.e.dI, ...x.e.dJ)) : null]]],
+  P: ['PREP', 'HUB', [['Came in', x => x.t], ['Booked a call', first('bk')], ['Picked up', first('pu')], ['Logged in', first('lg')], ['Report collected', first('rc')], ['Report reviewed', first('rv')]]],
+  D: ['DPA', 'TRACK', [['Ready', x => x.in], ['App started', first('ap')], ['App submitted', first('sb')], ['Live call', first('lc')], ['Lender approval', first('la')], ['Agent Connect', first('ac')]]],
+};
+// When did each part of the machine last work? Red means nothing in over a day.
+const pulse = () => H('div', 'card cv-pulse', H('h3', '', 'System check'), H('div', '', ...[['New leads', 'leads'], ['Automatic texts', 'sms'], ['Automatic emails', 'email'], ['Daisy calls', 'daisy'], ['Your team', 'hand']].map(([l, k]) => {
+  const t = PULSE[k], ok = t && Date.now() - t < 864e5; return H('div', ok ? '' : 'no', H('i'), H('strong', '', l), H('em', '', t ? 'last ' + (days(t) <= 0 ? tm(t) : t.toLocaleDateString([], { month: 'short', day: 'numeric' })) : 'never'));
+})));
+
 const mirror = () => {
   const win = x => inT(x.t) || Object.values(x.s).some(inT), A = CV.filter(x => inL(x) && win(x)), of = b => A.filter(x => x.b === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
   const clients = L.length - of('arch').length, top = bar('', x => x.b !== 'ready', win, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
-  // The road: who reached each stop, who is standing there now, and the calls, texts and emails that happened while they were at it.
   const stops = [['Came in', x => x.t, 'new'], ['Picked up', x => x.s['Picked up'], 'eng'], ['Link sent', x => x.s['Link sent']], ['Report collected', x => x.s['Report collected'], 'proc'], ['Report reviewed', x => x.s['Report reviewed']], ['Closed', x => x.s['Payment'], 'closed'], ['DPA handoff', x => x.s['Payment'] && x.s['DPA ready'], 'handoff']];
-  const at = (x, i) => { const from = i ? stops[i][1](x) : new Date(0), later = stops.slice(i + 1).map(q => q[1](x)).filter(d => d && d >= from); const to = later.length ? new Date(Math.min(...later)) : new Date(8e15); return x.m.filter(q => q.t >= from && q.t < to); };
-  let last = 0; stops.forEach((q, i) => { if (L.some(x => q[1](x))) last = i; });
-  const road = H('div', 'cv-r'); for (let i = 0; i < 2; i++) { const d = H('i', 'dot'); d.style.setProperty('--to', (last + .5) / stops.length * 100 + '%'); road.append(d); }
-  stops.forEach(([l, f, k], i) => {
-    const S = L.filter(f), M2 = S.map(x => [x, at(x, i)]), N = S.length, sg = STAGES.find(q => q[0] === k), here = k ? of(k).length : null;
-    const line = (t, ch) => { const n = M2.filter(([, m]) => m.some(q => q.ch === ch && q.out)).length, u = H('u'); u.dataset.w = pct(n, N); const e = H('div', 'cv-l' + (N && !n ? ' no' : ''), H('span', '', t), H('b', '', N ? n + '/' + N : '–'), H('i', 'mt', u)); e.title = t + ': ' + n + ' of ' + N + ' people contacted at this stop'; return e; };
-    const eng = M2.filter(([x, m]) => m.some(q => q.hit) || (i === 0 && x.s['Picked up'])).length, auto = M2.reduce((q, [, m]) => q + m.filter(z => z.auto).length, 0), hand = M2.reduce((q, [, m]) => q + m.filter(z => z.out && !z.auto).length, 0);
-    const chip = H('div', 'cv-c', sg ? H('i') : null, sg ? sg[1] + ' ' + here : 'Not marked yet'); if (sg) chip.firstChild.style.background = sg[2]; else if (N) chip.textContent = ' '; else chip.classList.add('mute');
-    road.append(H('div', 'cv-s' + (N ? '' : ' z'), H('b', 'cv-n', N), H('strong', '', l), H('em', '', i ? pct(N, L.length) + '% made it' : 'everyone starts here'), chip,
-      H('div', 'cv-x', line('Call', 'call'), line('Text', 'sms'), line('Email', 'email'), H('div', 'cv-e' + (N && !eng ? ' no' : ''), H('b', '', N ? pct(eng, N) + '%' : '–'), ' engaged'), H('div', 'cv-a', N ? auto + ' automatic · ' + hand + ' by hand' : 'nobody here yet'))));
-  });
-  const stat = (l, v) => H('div', '', H('b', '', v), H('small', '', l));
+  const road = roadOf(L, stops, (N, i) => { const sg = STAGES.find(q => q[0] === stops[i][2]); return sg ? [sg[1] + ' ' + of(sg[0]).length, sg[2]] : [N ? ' ' : 'Not marked yet']; });
   const hero = H('div', 'card cv-hero', top, H('div', 'cv-scroll', road), H('div', 'cv-strip', stat('Clients', clients), stat('Archived', of('arch').length), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', of('ready').length)),
     H('p', 'note', 'Same people as CreditLeve · clients + archived = total leads · engaged = answered, replied or opened · live as of ' + tm(asOf)));
   const card = ([k, l, c, txt]) => {
@@ -257,21 +286,21 @@ const page = {
     const g = (t, nt, f, k, s) => group('h' + t, t, nt, act.filter(f), k, st(act.filter(f)), s);
     return [bar(F.cur === 'Today' || F.cur === 'This month' ? F.cur : 'Last ' + F.cur, () => 1, x => inT(x.t)), note(() => 1),
       tiles([['New leads', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
+      pulse(),
       split(), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
       g('Review', 'income, debts and work history', x => x.R && !x.D, 'R', 1), g('DPA Department', '100% ready buyers', x => x.D, 'D'), m];
   },
   prephub() {
-    const A = sel().filter(x => !x.D), a = A.filter(x => !x.arc), s = (t, k) => [t, A.filter(x => has(x, k)).length, WIN()];
-    return [bar('PREPHUB', x => !x.D), note(x => !x.D), split(),
-      flow('The path to 100%', 'people at each step', [['Came in', A.filter(came).length, WIN()], s('Booked a call', 'bk'), s('Picked up', 'pu'), s('Report collected', 'rc'), s('Logged in', 'lg'), ['Active now', a.length, 'not archived']]),
+    const A = sel().filter(x => !x.D), a = A.filter(x => !x.arc);
+    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], x => !x.D), split(),
       group('p1', 'New / Not Engaged', 'no live call or login yet', a.filter(x => !x.ok), 'P', st(a.filter(x => !x.ok))),
       group('p2', 'Engaged / Preparation', 'picked up or logged in', a.filter(x => x.ok), 'P', st(a.filter(x => x.ok))),
       group('p3', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), 'P')];
   },
   dept(k, title, goal, extra, gs) {
     const A = sel().filter(x => x[k] && !x.D), a = A.filter(x => !x.arc);
-    return [bar('', x => x[k] && !x.D), note(x => x[k] && !x.D),
-      flow('The ' + title + ' track', goal, [['Came into ' + title, A.filter(came).length, WIN()], ...extra.map(([t, q]) => [t, A.filter(x => has(x, q)).length, WIN()]), ['Active now', a.length, 'not archived']]),
+    return [...(ROADS[k] ? [track(...ROADS[k].slice(0, 2), A, ROADS[k][2], x => x[k] && !x.D)] : [bar('', x => x[k] && !x.D), note(x => x[k] && !x.D),
+      flow('The ' + title + ' track', goal, [['Came into ' + title, A.filter(came).length, WIN()], ...extra.map(([t, q]) => [t, A.filter(x => has(x, q)).length, WIN()]), ['Active now', a.length, 'not archived']])]),
       ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), k)];
   },
   credit: () => CV ? mirror() : page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
@@ -281,9 +310,9 @@ const page = {
   review: () => page.dept('R', 'Review', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Review done', 'finished', rDone]]),
   crm() {
-    const a = sel().filter(x => x.D && !x.arc), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(a, 'hp'), cl = sum(a.filter(x => /closed/i.test(x.stg || '')), 'hp'), at = i => i ? a.filter(x => has(x, ['ap', 'sb', 'lc', 'la', 'ac'][i - 1])) : a.filter(came);
-    return [bar('', x => x.D && !x.arc), note(x => x.D), tiles([['Active Buyers', a.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(a, 'd'))]]),
-      flow('The money path', 'people and home value at each step', TK.D.map((q, i) => [q, at(i).length, M(sum(at(i), 'hp'))])), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', '')];
+    const a = sel().filter(x => x.D && !x.arc), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(a, 'hp'), cl = sum(a.filter(x => /closed/i.test(x.stg || '')), 'hp');
+    return [track(...ROADS.D.slice(0, 2), sel().filter(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),
+      tiles([['Active Buyers', a.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(a, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', '')];
   },
 };
 

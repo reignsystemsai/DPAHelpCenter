@@ -6,6 +6,8 @@ begin
   if not private.is_manager() then raise exception 'Manager access required' using errcode = '42501'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object(
     'wid', l.id,
+    'tax_docs', coalesce((select jsonb_agg(d.saved_at) from public.prephub_documents d join public.prephub_leads p on p.id = d.lead_id
+      where lower(p.email) = lower(l.email) and d.state = 'saved' and d.category ilike '%tax%'), '[]'::jsonb),
     'id', coalesce(
       (select b.source_ref from public.ws_bookings b where b.lead_id = l.id and b.source_ref is not null order by b.created_at desc limit 1),
       (select h.source_ref from public.ws_hub_pool h where h.assigned_lead = l.id and h.source_ref is not null order by h.created_at desc limit 1),
