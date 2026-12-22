@@ -17,19 +17,45 @@ const AR = {
   'Orlando area': /orlando|kissimmee|altamonte|deltona|deba|sanford|apopka|ocoee|winter|clermont|lake mary/,
 };
 const cap = s => String(s || '').trim().replace(/\S+/g, w => w === w.toLowerCase() || w === w.toUpperCase() && w.length > 2 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
-let P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
+let FIRST = new Date(0), P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
 // Who is on right now: signed in to PREPHUB with the page showing, or a known person on the website, seen in the last 45 seconds.
 let LIVE = new Map(), GUESTS = 0, liveOk = false;
 async function loadLive() {
   try { const r = await rpc('manager_live_people'); LIVE = new Map((r?.people || []).map(q => [q.id, q.at])); GUESTS = r?.guests || 0; liveOk = !!r; }
   catch (e) { LIVE = new Map(); GUESTS = 0; liveOk = false; console.warn('Live people unavailable:', e.message); }
 }
-const on = x => LIVE.has(x.id), onNow = a => a.filter(on).length;
+const spot = x => (x.ids || [x.id]).map(i => LIVE.get(i)).find(Boolean), on = x => !!spot(x), onNow = a => a.filter(on).length;
 const lamp = n => H('i', 'lamp' + (n ? ' lit' : ''));
 const F = { loc: 'All Florida', cur: '30 days' };
 
+// Someone who filled out the form twice (same email or same phone) is one person: the newest form, the earliest date, every step from both.
+const samePerson = a => {
+  const seen = new Map(), out = [];
+  a.forEach(x => {
+    const keys = [x.em && 'e' + x.em, x.ph?.length === 10 && 'p' + x.ph].filter(Boolean), hit = [...new Set(keys.map(k => seen.get(k)).filter(Boolean))], g = hit[0] || [];
+    if (!hit.length) out.push(g);
+    hit.slice(1).forEach(h => { g.push(...h); out.splice(out.indexOf(h), 1); seen.forEach((v, k) => { if (v === h) seen.set(k, g); }); });
+    g.push(x); keys.forEach(k => seen.set(k, g));
+  });
+  return out;
+};
+const byTime = m => m.sort((a, b) => a.t - b.t);
+const onePerson = a => samePerson(a).map(g => {
+  g.sort((x, y) => x.arc - y.arc || y.t - x.t); const x = g[0]; x.ids = g.map(q => q.id); if (g.length === 1) return x;
+  Object.keys(x.e).forEach(k => { x.e[k] = g.flatMap(q => q.e[k]); x[k] = x.e[k].length > 0; }); x.ok = x.ct;
+  g.slice(1).forEach(q => ['st', 'area', 'city', 'ph', 'hp', 'd', 'cr', 'inc', 'nx'].forEach(k => { x[k] ||= q[k]; }));
+  x.m = byTime(g.flatMap(q => q.m)); x.tx = g.flatMap(q => q.tx); x.t = new Date(Math.min(...g.map(q => q.t))); if (!x.D) x.in = x.t; x.last = new Date(Math.max(...g.map(q => q.last)));
+  if (x.arc) x.arcAt = new Date(Math.max(...g.map(q => q.arcAt)));
+  return x;
+});
+const oneClient = a => samePerson(a).map(g => {
+  const far = q => q.b === 'ready' ? 9 : Object.keys(q.s).length; g.sort((x, y) => (x.b === 'arch') - (y.b === 'arch') || far(y) - far(x) || y.t - x.t); const x = g[0]; if (g.length === 1) return x;
+  g.slice(1).forEach(q => { Object.entries(q.s).forEach(([k, d]) => { if (!x.s[k] || d < x.s[k]) x.s[k] = d; }); x.notes += q.notes; });
+  const was = new Set(); x.m = byTime(g.flatMap(q => q.m)).filter(q => { const k = q.ch + q.out + +q.t; return !was.has(k) && was.add(k); }); x.t = new Date(Math.min(...g.map(q => q.t))); return x;
+});
+
 async function load() {
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -39,11 +65,13 @@ async function load() {
     get('lead_communications', 'lead_id,channel,direction,occurred_at,status,template_key,queue:metadata->>sms_queue', q => q.in('channel', ['sms', 'email', 'call'])),
     rpc('manager_creditleve_mirror').catch(() => null),
     rpc('manager_daisy_activity').catch(() => null),
+    rpc('manager_report_facts').catch(e => { console.warn('Sign-ins unavailable:', e.message); return null; }),
   ]);
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
   TS.forEach(x => { if (x.completed) (ts[x.lead_id] ||= {})[x.task_key] = x.completed_at; });
   NU.forEach(x => nu[x.id] = x.actions || {});
+  Object.entries(RF?.steps || {}).forEach(([id, a]) => { nu[id] ||= a; }); // archived people keep the steps they took
   const cm = {}, up = {}; PULSE = {};
   const beat = (k, t) => { if (t && !(PULSE[k] >= t)) PULSE[k] = t; };
   (MR || []).forEach(m => { if (m.tax_docs?.length) up[m.id] = m.tax_docs; });
@@ -71,7 +99,7 @@ async function load() {
     const city = cap(l.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), did = (...n) => n.flatMap(q => nu[l.id]?.[q]?.days || []);
     // Every step keeps the dates it happened, so each number can follow the chosen days.
     const e = {
-      bk: L(c.bks, did(13)), pu: L(c.pu), rc: L(c.rc), rv: L(c.rv), pd: L(c.pd), lg: L(l.claimed_at, a.login_or_claim_at, a.last_prephub_visit_at, did(9)),
+      bk: L(c.bks, did(13)), pu: L(c.pu), rc: L(c.rc), rv: L(c.rv), pd: L(c.pd), lg: L(l.claimed_at, a.login_or_claim_at, a.last_prephub_visit_at, did(9), RF?.signins?.[l.id]),
       ap: L(did(16)), sb: L(o.application_submitted_at), lc: L(did(14, 17)), la: L(did(19)), ac: L(did(18)), rp: L(did(3, 4, 5, 6, 7)),
       up: L(up[l.id]), dT: L(k.taxes), dI: L(k.dti), dJ: L(k.job),
     };
@@ -90,9 +118,10 @@ async function load() {
     x.last = new Date(Math.max(x.t, x.in, ...Object.values(e).flat(), ...x.tx));
     return x;
   });
+  P = onePerson(P);
   P.forEach(x => { if (!x.nx) { const m = P.find(y => y !== x && y.em && y.em === x.em && y.nx); if (m) x.nx = m.nx; } });
-  P.forEach(x => beat('leads', x.t));
-  const byId = new Map(P.map(x => [x.id, x]));
+  P.forEach(x => beat('leads', x.t)); FIRST = P.length ? new Date(Math.min(...P.map(x => x.t))) : new Date(0);
+  const byId = new Map(P.flatMap(x => x.ids.map(i => [i, x])));
   CV = MR && MR.filter(m => !/^test\b/i.test(m.name || '')).map(m => {
     const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x?.st || m.st || '';
     Object.entries(m.steps || {}).forEach(([k, v]) => { s[k] = new Date(v); });
@@ -105,7 +134,8 @@ async function load() {
       area: x?.area || (st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : ''),
       b: m.sec === 'dpa' ? 'ready' : s['Payment'] ? (s['DPA ready'] ? 'handoff' : 'closed') : s['Report collected'] ? 'proc' : s['Picked up'] ? 'eng' : m.sec === 'archive' ? 'arch' : 'new' };
   });
-  (CV || []).forEach((c, i) => { const x = byId.get(MR.filter(m => !/^test\b/i.test(m.name || ''))[i].id); if (x) x.m = c.m; c.m.forEach(q => { if (q.out && !q.auto && q.ch !== 'email') beat('hand', q.t); }); Object.values(c.s).forEach(d => beat('hand', d)); });
+  if (CV) CV = oneClient(CV);
+  (CV || []).forEach(c => { const x = byId.get(c.id); if (x) x.m = c.m; c.m.forEach(q => { if (q.out && !q.auto && q.ch !== 'email') beat('hand', q.t); }); Object.values(c.s).forEach(d => beat('hand', d)); });
 }
 
 const inT = d => d && d >= new Date(+mid - PER[F.cur] * 864e5);
@@ -146,7 +176,7 @@ const ring = p => {
 // Credit and Review work the strongest files first: highest household income at the top.
 const HIGH = 70000, byIncome = k => k === 'C' || k === 'R';
 const row = (x, k) => {
-  const nm = H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', LIVE.get(x.id)) : null, H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase()));
+  const nm = H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', spot(x)) : null, H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase()));
   const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph;
   let need;
   if (k === 'D') need = H('div', '', x.hp ? M(x.hp) : 'No price', H('br'), H('em', '', x.cr ? 'Credit ' + x.cr : ''));
@@ -171,10 +201,10 @@ const jump = x => {
   if (find()) go(); else { nav(x.D ? 'crm' : 'prephub').click(); setTimeout(go, 250); }
 };
 const paintLive = () => {
-  const seen = new Set(), a = liveList.filter(on).map(x => P.find(q => q.id === x.id) || x).filter(x => !seen.has(x.id) && seen.add(x.id)), shut = btn('lx', '✕'); shut.setAttribute('aria-label', 'Close'); shut.onclick = () => GLASS.close();
+  const seen = new Set(), a = liveList.filter(on).map(x => P.find(q => q.ids.includes(x.id)) || x).filter(x => !seen.has(x.id) && seen.add(x.id)), shut = btn('lx', '✕'); shut.setAttribute('aria-label', 'Close'); shut.onclick = () => GLASS.close();
   GLASS.replaceChildren(H('div', 'mbx', H('header', '', lamp(a.length), H('h3', '', a.length + ' active now'), shut),
     ...(a.length ? a.map(x => {
-      const who = btn('lw', H('strong', '', x.n), H('em', 'at', LIVE.get(x.id)), H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase() + (x.e ? ' · next: ' + next(x, x.D ? 'D' : 'P')[0] : ''))); who.onclick = () => jump(x);
+      const who = btn('lw', H('strong', '', x.n), H('em', 'at', spot(x)), H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase() + (x.e ? ' · next: ' + next(x, x.D ? 'D' : 'P')[0] : ''))); who.onclick = () => jump(x);
       const call = H('a', 'lc', x.ph ? 'Call ' + tel(x.ph) : 'No phone'); if (x.ph) call.href = 'tel:+1' + x.ph;
       return H('div', 'lp', who, call);
     }) : [H('p', 'note', liveOk ? 'Nobody is on right now.' : 'Live status is not connecting right now.')])));
@@ -216,7 +246,7 @@ const bar = (t, f = () => 1, inWin = came, src = P) => {
   const g2 = og('Areas'); [...Object.keys(AR), 'Other Florida'].forEach(n => ad(g2, n, n));
   const g3 = og('All other Florida cities'); FLC.forEach(n => { if (!hs.has(n)) ad(g3, 'c:' + n, n, null); });
   }
-  Object.keys(PER).forEach(o => { const e = H('option', '', o); e.selected = o === F.cur; s2.append(e); });
+  Object.keys(PER).forEach(o => { const e = H('option', '', o === '12 months' && FIRST > new Date(+mid - PER[o] * 864e5) ? 'All, since ' + FIRST.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : o); e.value = o; e.selected = o === F.cur; s2.append(e); });
   s0.onchange = () => { F.loc = s0.value; all(); };
   s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); };
   return H('div', 'bar', t ? H('h2', '', t) : null, H('span', 'dt', mid.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), s0, state === 'All states' ? null : s1, s2);
@@ -401,7 +431,7 @@ const mirror = () => {
       const pt = H('div', 'cv-p', ...POINTS.map(([q, t]) => { const u = H('u', x.s[t] ? 'on' : '', q); u.title = t + (x.s[t] ? ' · done' : ' · not yet'); return u; }));
       const lh = x.m.filter(q => q.hit).pop(), lo = x.m.filter(q => q.out).pop();
       const ct = H('div', 'cv-k', H('div', '', ...[['call', 'Call'], ['sms', 'Text'], ['email', 'Email']].map(([ch, t]) => { const n = x.m.filter(q => q.ch === ch && q.out).length, h = x.m.some(q => q.ch === ch && q.hit), u = H('u', h ? 'hit' : n ? 'on' : '', t); u.title = t + ': ' + n + ' sent' + (h ? ' · they responded' : ''); return u; })), H('em', lh ? '' : 'red', lh ? 'Responded ' + ago(lh.t).toLowerCase() : lo ? 'No response yet' : 'Never contacted'));
-      const line = H('div', 'cvr' + (on(x) ? ' lit' : ''), H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', LIVE.get(x.id)) : null, x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, ct, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')); line.dataset.person = x.id; bd.append(line);
+      const line = H('div', 'cvr' + (on(x) ? ' lit' : ''), H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', spot(x)) : null, x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, ct, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')); line.dataset.person = x.id; bd.append(line);
     });
     if (!rows.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
     g.append(b, bd); return g;
@@ -473,7 +503,7 @@ const linkDays = () => {
   root.querySelector('[data-from]').value = y(new Date(+mid - PER[F.cur] * 864e5)); root.querySelector('[data-through]').value = y(new Date());
   root.querySelector('[data-period="' + preset + '"]').click();
 };
-window.mbInLocation = id => { const x = P.find(q => q.id === id); return x ? inL(x) : F.loc === 'All states'; };
+window.mbInLocation = id => { const x = P.find(q => q.ids.includes(id)); return x ? inL(x) : F.loc === 'All states'; };
 const R = {};
 let shownLoc = '';
 const all = () => {
