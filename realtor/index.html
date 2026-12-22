@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#ffffff">
+<title>Meet your realtor | DPA Help Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font:17px/1.5 Inter,Arial,sans-serif;color:#021124;background:linear-gradient(180deg,#fff,#EAF1FF) fixed}
+main{max-width:480px;margin:auto;padding:26px 20px 120px}.logo{font-weight:900;font-size:20px;letter-spacing:-.01em}.logo i{font-style:normal;color:#D22630}
+h1{font-size:34px;line-height:1.08;letter-spacing:-.03em;font-weight:900;margin:26px 0 8px;text-wrap:balance}h2{font-size:18px;margin:28px 0 12px}p{margin:0;color:#46546d}[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #D22630;outline-offset:3px}
+#days{display:flex;gap:10px;overflow-x:auto;padding:4px 20px 14px;margin:0 -20px;scroll-snap-type:x proximity;scrollbar-width:none}#days::-webkit-scrollbar{display:none}
+#days button{flex:none;width:78px;padding:13px 0;border-radius:20px;background:#fff;box-shadow:0 8px 22px rgba(2,17,36,.07);text-align:center;scroll-snap-align:center;font-weight:600;line-height:1.25}#days b{display:block;font-size:26px;font-weight:900}
+#times{display:grid;grid-template-columns:1fr 1fr;gap:12px}#times button{height:60px;border-radius:18px;background:#fff;box-shadow:0 8px 22px rgba(2,17,36,.07);font-weight:700;font-size:18px}
+[aria-pressed=true]{background:#021124!important;color:#fff}
+.go{position:fixed;left:0;right:0;bottom:0;padding:16px 20px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(234,241,255,0),#EAF1FF 35%)}.main{display:block;width:100%;max-width:440px;margin:auto;min-height:60px;border-radius:99px;background:#D22630;color:#fff;font-weight:800;font-size:18px;box-shadow:0 14px 34px rgba(210,38,48,.28)}.main:disabled{opacity:.6}
+.done{margin-top:24px;background:#fff;border-radius:26px;padding:26px 24px;box-shadow:0 20px 50px rgba(2,17,36,.09)}.done b{display:block;font-size:27px;line-height:1.15;font-weight:900;letter-spacing:-.02em}.done span{display:block;font-size:20px;font-weight:800;color:#D22630;margin-top:4px}.done p{margin-top:14px}
+.ghost{margin-top:18px;width:100%;min-height:54px;border-radius:99px;background:#fff;font-weight:700;box-shadow:0 8px 22px rgba(2,17,36,.07)}#msg{margin-top:16px;color:#B01620;font-weight:600}footer{margin-top:40px;font-size:12px;color:#5b6880;text-align:center}
+</style></head><body><main><div class="logo"><i>DPA</i> HELP CENTER</div>
+<h1 id="h">One moment…</h1><p id="sub"></p><p id="msg" role="alert"></p>
+<section id="pick" hidden><h2>Pick a day</h2><div id="days"></div><h2 id="tl"></h2><div id="times"></div></section>
+<section id="ok" hidden><div class="done"><b id="day"></b><span id="time"></span><p>We just sent the details to your phone. Think about the area you want, how many bedrooms you need, and when you'd like to move.</p></div><button class="ghost" id="move" type="button">Pick a new time</button></section>
+<footer>The Down Payment Assistance Help Center LLC<br>NMLS #1577487 · Equal Housing Opportunity</footer></main>
+<div class="go" id="go" hidden><button class="main" id="book" type="button"></button></div>
+<script>{
+const $=i=>document.getElementById(i),TZ='America/New_York',f=(d,o)=>new Intl.DateTimeFormat('en-US',{timeZone:TZ,...o}).format(new Date(d)),t=d=>f(d,{hour:'numeric',minute:'2-digit'});
+let token='',slots=[],day='',slot='',first='',had=null;
+const api=async b=>{const r=await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/dpa-ready',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...b,token})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(j.error||'Something went wrong. Please try again.'),{code:r.status});return j;};
+const key=d=>f(d,{year:'numeric',month:'2-digit',day:'2-digit'});
+const el=(tag,on,fill,go)=>{const b=document.createElement(tag);b.type='button';b.setAttribute('aria-pressed',on);fill(b);b.onclick=go;return b;};
+function draw(){const days=[...new Set(slots.map(key))];if(!days.includes(day))day=days[0]||'';
+ $('days').replaceChildren(...days.map(k=>{const d=slots.find(s=>key(s)===k);return el('button',k===day,b=>{const n=document.createElement('b');n.textContent=f(d,{day:'numeric'});b.append(f(d,{weekday:'short'}),n,f(d,{month:'short'}));},()=>{day=k;slot='';draw();});}));
+ const today=slots.filter(s=>key(s)===day);$('tl').textContent=today.length?f(today[0],{weekday:'long',month:'long',day:'numeric'})+' · Eastern time':'';
+ $('times').replaceChildren(...today.map(s=>el('button',s===slot,b=>{b.textContent=t(s);},()=>{slot=s;draw();})));
+ $('go').hidden=!slot;if(slot)$('book').textContent='Book '+f(slot,{weekday:'short',month:'short',day:'numeric'})+' at '+t(slot);}
+function pick(){$('ok').hidden=true;$('pick').hidden=!slots.length;$('h').textContent=had?'Pick a new time, '+first+'.':'Congratulations, '+first+'! Pick a time to meet your realtor.';$('sub').textContent=slots.length?'It takes about 30 minutes. You\'re one step closer to becoming a homeowner.':'All times are full right now. Reply to our text and we\'ll find you one.';draw();}
+function done(s){had=s;slot='';$('go').hidden=true;$('pick').hidden=true;$('ok').hidden=false;$('h').textContent='You\'re booked, '+first+'!';$('sub').textContent='You\'re one step closer to becoming a homeowner.';$('day').textContent=f(s,{weekday:'long',month:'long',day:'numeric'});$('time').textContent=t(s)+' Eastern time';scrollTo(0,0);}
+async function load(){const r=await api({action:'slots'});first=r.first_name;slots=r.slots;had=r.booked;return r;}
+$('book').onclick=async()=>{const b=$('book');b.disabled=true;b.textContent='Booking…';$('msg').textContent='';try{done((await api({action:'book',slot})).booked);}catch(e){$('msg').textContent=e.message;slot='';if(e.code===409)await load().catch(()=>{});draw();}b.disabled=false;};
+$('move').onclick=async()=>{try{await load();pick();}catch(e){$('msg').textContent=e.message;}};
+async function start(){token=location.hash.slice(1);$('msg').textContent='';try{const r=await load();r.booked?done(r.booked):pick();}catch(e){$('h').textContent='Let\'s get you a new link.';$('sub').textContent='';$('msg').textContent=e.message;}}
+addEventListener('hashchange',start);start();
+}</script></body></html>
