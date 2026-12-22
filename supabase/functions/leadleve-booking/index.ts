@@ -2,6 +2,7 @@
 // Public: slots, book (called from PrepHub). Members (x-ws-session): prefs_get, prefs_save.
 import { makeAgents } from "./agents.ts";
 import { makeIg } from "./ig.ts";
+import { blockingBooking } from "./rebook.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -270,11 +271,12 @@ async function book(b: Record<string, any>) {
   if (b.consent !== true) throw new HttpError(400, "Please agree to be contacted about your call.");
   const start = new Date(String(b.slot || "")); if (isNaN(start.getTime()) || start.getTime() < Date.now() + 30 * 60000) throw new HttpError(400, "Pick a time.");
   const end = new Date(start.getTime() + SLOT * 60000);
-  // One booking per person per hub every 30 days.
+  // One booking per person per hub every 30 days, unless that call was missed: its time passed and nobody connected.
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
-  const { data: dup } = await db.from("ws_bookings").select("starts_at").eq("industry", industry).neq("status", "canceled").gte("created_at", since)
-    .or(`client_email.eq.${email},client_phone.eq.${phone}`).limit(1);
-  if (dup?.length) return { ok: true, already: true, starts_at: dup[0].starts_at };
+  const { data: dup } = await db.from("ws_bookings").select("starts_at,status,first_connected_at,charged_cents").eq("industry", industry).neq("status", "canceled").gte("created_at", since)
+    .or(`client_email.eq.${email},client_phone.eq.${phone}`).order("starts_at", { ascending: false }).limit(20);
+  const kept = blockingBooking(dup ?? [], Date.now());
+  if (kept) return { ok: true, already: true, starts_at: kept.starts_at };
   const city = await resolveCity(b.zip, b.city);
   const members = (await eligible(city.id, industry)).sort((x, y) => (x.last_booked_at ? Date.parse(x.last_booked_at) : 0) - (y.last_booked_at ? Date.parse(y.last_booked_at) : 0));
   for (const m of members) {

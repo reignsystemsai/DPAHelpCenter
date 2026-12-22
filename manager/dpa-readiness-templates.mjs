@@ -119,7 +119,7 @@ export function renderDpaReadinessEmail(stage, context = {}) {
     qualification,
     ...ctas.map(([label, url]) => `${label}: ${url}`),
     "Douglas Thompson · DPA Help Center",
-    `${brand} · NMLS #1577487 · Equal Housing Opportunity`,
+    `${brand} · NMLS #2927423 · Equal Housing Opportunity`,
     context.address,
     links.unsubscribe ? `Unsubscribe: ${links.unsubscribe}` : ""
   ].filter(Boolean).join("\n\n");
