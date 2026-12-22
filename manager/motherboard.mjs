@@ -156,12 +156,35 @@ const row = (x, k) => {
   TK[k].forEach((q, i) => { if (i) tr.append(H('hr', i <= s ? 'on' : '')); const d = H('s', i < s ? 'on' : i === s ? 'now' : ''); d.title = q; tr.append(d); });
   const lm = H('div', '', ago(x.last)); if (!x.arc && stale(x)) lm.append(H('strong', 'red', 'Stalled'));
   const [nt, rd] = x.arc ? ['Archived', 0] : next(x, k);
-  return H('div', 'pr' + (on(x) ? ' lit' : ''), nm, H('div', '', a), need, tr, lm, H('div', 'nx' + (rd ? ' red' : ''), nt));
+  const line = H('div', 'pr' + (on(x) ? ' lit' : ''), nm, H('div', '', a), need, tr, lm, H('div', 'nx' + (rd ? ' red' : ''), nt)); line.dataset.person = x.id; return line;
 };
 const opened = new Set();
+// Tap any "active now": a glass screen with the people who are on, a call button each, and a jump to their row.
+const GLASS = H('dialog', 'liveBox'); let liveList = null;
+const tel = v => '(' + v.slice(0, 3) + ') ' + v.slice(3, 6) + '-' + v.slice(6);
+const jump = x => {
+  GLASS.close();
+  const find = () => document.querySelector('.view.active .mbx [data-person="' + x.id + '"]'), go = () => {
+    const r = find(); if (!r) return; const g = r.closest('.gp'); if (g && !g.classList.contains('open')) g.querySelector('button').click();
+    r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('found'); setTimeout(() => r.classList.remove('found'), 2600);
+  };
+  if (find()) go(); else { nav(x.D ? 'crm' : 'prephub').click(); setTimeout(go, 250); }
+};
+const paintLive = () => {
+  const seen = new Set(), a = liveList.filter(on).map(x => P.find(q => q.id === x.id) || x).filter(x => !seen.has(x.id) && seen.add(x.id)), shut = btn('lx', '✕'); shut.setAttribute('aria-label', 'Close'); shut.onclick = () => GLASS.close();
+  GLASS.replaceChildren(H('div', 'mbx', H('header', '', lamp(a.length), H('h3', '', a.length + ' active now'), shut),
+    ...(a.length ? a.map(x => {
+      const who = btn('lw', H('strong', '', x.n), H('em', 'at', LIVE.get(x.id)), H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase() + (x.e ? ' · next: ' + next(x, x.D ? 'D' : 'P')[0] : ''))); who.onclick = () => jump(x);
+      const call = H('a', 'lc', x.ph ? 'Call ' + tel(x.ph) : 'No phone'); if (x.ph) call.href = 'tel:+1' + x.ph;
+      return H('div', 'lp', who, call);
+    }) : [H('p', 'note', liveOk ? 'Nobody is on right now.' : 'Live status is not connecting right now.')])));
+};
+const showLive = a => { liveList = a; paintLive(); if (!GLASS.isConnected) document.body.append(GLASS); if (!GLASS.open) GLASS.showModal(); };
+GLASS.onclick = e => { if (e.target === GLASS) GLASS.close(); };
+const liveTag = rows => { const n = onNow(rows); if (!n) return null; const t = H('span', 'nowon tap', lamp(1), n + ' active now'); t.onclick = e => { e.stopPropagation(); showLive(rows); }; return t; };
 const group = (id, t, note, rows, k, right, sub) => {
   const mx = TK[k].length - 1, g = H('div', 'card gp' + (sub ? ' sub' : '') + (opened.has(id) ? ' open' : ''));
-  const b = btn('', ring(pct(rows.reduce((q, x) => q + stp(x, k), 0), rows.length * mx)), H('div', '', H('h3', '', t), H('p', '', rows.length + (rows.length === 1 ? ' person' : ' people') + ' · ' + note)), H('div', 'r', onNow(rows) ? H('span', 'nowon', lamp(1), onNow(rows) + ' active now') : null, right || ''), H('span', 'ch', '⌄'));
+  const b = btn('', ring(pct(rows.reduce((q, x) => q + stp(x, k), 0), rows.length * mx)), H('div', '', H('h3', '', t), H('p', '', rows.length + (rows.length === 1 ? ' person' : ' people') + ' · ' + note)), H('div', 'r', liveTag(rows), right || ''), H('span', 'ch', '⌄'));
   b.setAttribute('aria-expanded', opened.has(id));
   b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
   const bd = H('div', 'bd', H('div', 'pr hd', ...[k === 'D' ? 'Buyer' : 'Person', 'Tap to call', k === 'D' ? 'Home price' : byIncome(k) ? 'Income' : 'Needs', TK[k][0] + ' → ' + TK[k][mx], 'Last move', 'Next step'].map(q => H('span', '', q))));
@@ -202,7 +225,7 @@ const note = f => {
   const tot = P.filter(x => !x.arc && f(x)).length, sh = sel().filter(x => !x.arc && f(x)).length;
   const n = H('p', 'note', 'Showing ' + sh + ' of ' + tot + ' open · as of ' + tm(asOf) + (linked ? '' : ' · CreditLeve activity is not connecting right now'));
   const w = P.filter(x => inL(x) && f(x) && on(x)).length;
-  n.prepend(H('span', 'nowon', lamp(w), H('b', '', liveOk ? w : '–'), ' active now' + (GUESTS ? ' · ' + GUESTS + (GUESTS === 1 ? ' visitor' : ' visitors') + ' on the website we can’t name yet' : '')), H('br'));
+  const who = P.filter(x => inL(x) && f(x)), tag = btn('nowon', lamp(w), H('b', '', liveOk ? w : '–'), ' active now' + (GUESTS ? ' · ' + GUESTS + (GUESTS === 1 ? ' visitor' : ' visitors') + ' on the website we can’t name yet' : '')); tag.onclick = () => showLive(who); n.prepend(tag, H('br'));
   return n;
 };
 const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append(H('div', '', H('b', '', v), H('small', '', l)))); return t; };
@@ -232,7 +255,7 @@ const STAGES = [
 const POINTS = [['PU', 'Picked up'], ['LS', 'Link sent'], ['RC', 'Report collected'], ['RR', 'Report reviewed'], ['P', 'Payment']];
 // The road: who reached each stop, who is standing there now, and the calls, texts and emails that happened while they were at it.
 const stat = (l, v) => H('div', '', H('b', '', v), H('small', '', l));
-const statNow = n => { const e = stat('Active now', liveOk ? n : '–'); e.classList.add('now'); if (n) e.classList.add('lit'); e.prepend(lamp(n)); return e; };
+const statNow = a => { const n = onNow(a), e = btn('now' + (n ? ' lit' : ''), lamp(n), H('b', '', liveOk ? n : '–'), H('small', '', 'Active now')); e.onclick = () => showLive(a); return e; };
 // The dot covers the same ground per second on every road (the Credit pace), however many stops it has.
 const traveler = (to, i) => { const d = H('i', 'dot'), sec = Math.max(3, to / 10); d.style.setProperty('--to', to + '%'); d.style.animationDuration = sec + 's'; d.style.animationDelay = i * sec / 2 + 's'; return d; };
 // One plain line under every road: where people stop, and the biggest loss before that.
@@ -276,7 +299,7 @@ const inW = x => came(x) || Object.keys(x.e).some(k => has(x, k));
 const track = (name, red, L, stops, f, subOf) => {
   const act = L.filter(x => !x.arc), arc = L.filter(shelved).length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, counted); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
   return H('div', 'card cv-hero', top, H('div', '', roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' at this step', act.some(x => far(x) === i) ? '#D22630' : ''], subOf)),
-    H('div', 'cv-strip', statNow(onNow(L)), stat('Open', act.length), stat('Archived', arc), stat('Total', act.length + arc), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
+    H('div', 'cv-strip', statNow(L), stat('Open', act.length), stat('Archived', arc), stat('Total', act.length + arc), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
     H('p', 'note', 'Active now = in PREPHUB or on the website this minute · open + archived = total · archived = archived in these days · engaged = answered, replied or opened · live as of ' + tm(asOf)));
 };
 const START = [['In this time frame', x => x.t], ['Contacted', first('ct')], ['Logged in', first('lg')]];
@@ -363,11 +386,11 @@ const mirror = () => {
   const clients = L.length - of('arch').length, top = bar('', x => x.b !== 'ready', win, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
   const stops = [['In this time frame', x => x.t, 'new'], ['Picked up', x => x.s['Picked up'], 'eng'], ['Link sent', x => x.s['Link sent']], ['Report collected', x => x.s['Report collected'], 'proc'], ['Report reviewed', x => x.s['Report reviewed']], ['Closed', x => x.s['Payment'], 'closed'], ['DPA handoff', x => x.s['Payment'] && x.s['DPA ready'], 'handoff']];
   const road = roadOf(L, stops, (N, i) => { const sg = STAGES.find(q => q[0] === stops[i][2]); return sg ? [sg[1] + ' ' + of(sg[0]).length, sg[2]] : [N ? ' ' : 'Not marked yet']; });
-  const hero = H('div', 'card cv-hero', top, road, H('div', 'cv-strip', statNow(onNow(A)), stat('Clients', clients), stat('Archived', of('arch').length), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', of('ready').length)),
+  const hero = H('div', 'card cv-hero', top, road, H('div', 'cv-strip', statNow(A), stat('Clients', clients), stat('Archived', of('arch').length), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', of('ready').length)),
     H('p', 'note', 'Active now = in PREPHUB or on the website this minute · same people as CreditLeve · archived = archived in these days · clients + archived = total leads · engaged = answered, replied or opened · live as of ' + tm(asOf)));
   const card = ([k, l, c, txt]) => {
     const rows = of(k).sort((a, b) => on(b) - on(a) || b.inc - a.inc || b.t - a.t), id = 'cv' + k, dot = H('i', 'cv-d'); dot.style.background = c;
-    const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), b = btn('', dot, H('div', '', H('h3', '', l, H('span', '', rows.length)), H('p', '', txt), onNow(rows) ? H('span', 'nowon', lamp(1), onNow(rows) + ' active now') : null), H('span', 'ch', '⌄'));
+    const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), b = btn('', dot, H('div', '', H('h3', '', l, H('span', '', rows.length)), H('p', '', txt), liveTag(rows)), H('span', 'ch', '⌄'));
     b.setAttribute('aria-expanded', opened.has(id)); b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
     const bd = H('div', 'bd');
     if (rows.length && k !== 'new' && k !== 'arch') bd.append(H('div', 'cv-t', ...POINTS.map(([, q]) => { const n = rows.filter(x => x.s[q]).length, z = ring(pct(n, rows.length)); z.querySelector('b').textContent = n; return H('div', '', z, H('div', '', H('strong', '', q), H('em', '', n + ' of ' + rows.length))); })));
@@ -377,7 +400,7 @@ const mirror = () => {
       const pt = H('div', 'cv-p', ...POINTS.map(([q, t]) => { const u = H('u', x.s[t] ? 'on' : '', q); u.title = t + (x.s[t] ? ' · done' : ' · not yet'); return u; }));
       const lh = x.m.filter(q => q.hit).pop(), lo = x.m.filter(q => q.out).pop();
       const ct = H('div', 'cv-k', H('div', '', ...[['call', 'Call'], ['sms', 'Text'], ['email', 'Email']].map(([ch, t]) => { const n = x.m.filter(q => q.ch === ch && q.out).length, h = x.m.some(q => q.ch === ch && q.hit), u = H('u', h ? 'hit' : n ? 'on' : '', t); u.title = t + ': ' + n + ' sent' + (h ? ' · they responded' : ''); return u; })), H('em', lh ? '' : 'red', lh ? 'Responded ' + ago(lh.t).toLowerCase() : lo ? 'No response yet' : 'Never contacted'));
-      bd.append(H('div', 'cvr' + (on(x) ? ' lit' : ''), H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', LIVE.get(x.id)) : null, x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, ct, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')));
+      const line = H('div', 'cvr' + (on(x) ? ' lit' : ''), H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', LIVE.get(x.id)) : null, x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, ct, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')); line.dataset.person = x.id; bd.append(line);
     });
     if (!rows.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
     g.append(b, bd); return g;
@@ -458,6 +481,7 @@ const all = () => {
     R[v].replaceChildren(...page[v]());
     setTimeout(() => { R[v].querySelectorAll('.rg').forEach(r => r.querySelector('.z').style.strokeDashoffset = r.dataset.o); R[v].querySelectorAll('u[data-w]').forEach(u => u.style.width = u.dataset.w + '%'); }, 60);
   });
+  if (GLASS.open) paintLive();
   boards(); badges(); linkDays();
   if (shownLoc !== F.loc) { shownLoc = F.loc; window.dispatchEvent(new Event('mb-location')); }
 };
