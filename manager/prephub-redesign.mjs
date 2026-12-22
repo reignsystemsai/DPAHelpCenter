@@ -1,5 +1,5 @@
-import { archiveMonths, archiveWhen, createdLabel, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=4';
-import { sectionViews } from './prephub-sections.mjs?v=14';
+import { archiveMonths, archiveWhen, createdLabel, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=5';
+import { sectionViews } from './prephub-sections.mjs?v=15';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
 import { mountTopPriorities } from './prephub-top-priorities.mjs?v=7';
 import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=3';
@@ -58,7 +58,7 @@ export function mountPrepRedesign(root, options) {
     const templateMap = new Map(templates.map(template => [template.id,template]));
     const leads = new Map(customers.map(lead => [lead.dbId,lead]));
     const entries = [...evidence.values()].filter(facts =>
-      facts.intake_day >= range.from && facts.intake_day <= range.through && leads.has(facts.id)).map(facts=>{
+      facts.intake_day >= range.from && facts.intake_day <= range.through && leads.has(facts.id) && (globalThis.mbInLocation?.(facts.id) ?? true)).map(facts=>{
       const lead = leads.get(facts.id);
       const touch = contact(lead);
       const delivery = journey.get(lead.dbId);

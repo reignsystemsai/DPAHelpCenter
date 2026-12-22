@@ -193,7 +193,7 @@
   <link rel="stylesheet" href="/manager/prephub-call-tracker.css?v=3">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
   <link rel="stylesheet" href="/manager/prephub-sections.css?v=20261216-phone1">
-  <link rel="stylesheet" href="/manager/motherboard.css?v=1">
+  <link rel="stylesheet" href="/manager/motherboard.css?v=11">
   <link rel="manifest" href="/manager/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/manager/prephub-icon-192.png">
   <meta name="theme-color" content="#021124">
@@ -226,7 +226,17 @@
     }
   </style>
 </head>
-<body class="auth-pending">
+<body class="auth-pending mb-wait">
+  <div class="mb-loader" role="status" aria-label="Loading"><div>DPA HELP <span>CENTER</span></div><i></i></div>
+  <script>
+    // Signed-in visits go straight to the new screen; signed-out visits see the login right away.
+    (() => {
+      let signedIn = false;
+      try { signedIn = Object.keys(localStorage).some(key => /^sb-.+-auth-token/.test(key)); } catch {}
+      if (!signedIn) document.body.classList.remove('mb-wait');
+      setTimeout(() => document.body.classList.remove('mb-wait'), 12000);
+    })();
+  </script>
   <section class="manager-auth" id="managerAuth" aria-label="Network Manager sign in">
     <form class="auth-card" id="managerLoginForm">
       <div class="auth-brand">DPA HELP <span>CENTER</span></div>
@@ -249,13 +259,13 @@
       <nav class="nav" aria-labelledby="managerWorkspace">
         <div class="nav-group" data-nav-group="helix">
           <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="nav-group-helix">
-            Helix<span class="nav-count nav-group-count" hidden></span><span class="nav-group-chevron" aria-hidden="true"></span>
+            Daisy<span class="nav-count nav-group-count" hidden></span><span class="nav-group-chevron" aria-hidden="true"></span>
           </button>
           <div class="nav-group-links" id="nav-group-helix" hidden>
-            <button class="nav-btn" data-view="ai" data-helux-nav="outbound-q">Helix Outbound (Q)</button>
-            <button class="nav-btn" data-view="ai" data-helux-nav="outbound-uq">Helix Outbound (UQ)</button>
-            <button class="nav-btn" data-view="ai" data-helux-nav="inbound-q">Helix Inbound (Q)</button>
-            <button class="nav-btn" data-view="ai" data-helux-nav="inbound-uq">Helix Inbound (UQ)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="outbound-q">Daisy Outbound (Q)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="outbound-uq">Daisy Outbound (UQ)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="inbound-q">Daisy Inbound (Q)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="inbound-uq">Daisy Inbound (UQ)</button>
           </div>
         </div>
         <div class="nav-group" data-nav-group="dashboards">
@@ -1006,8 +1016,8 @@
 </section></section>
 
         <section class="view" id="view-ai">
-          <div class="page-head"><div><div class="eyebrow">Helux Workforce</div><h2 id="heluxPageTitle">Outbound Call Control · Qualified</h2><p>Keep every qualified and unqualified inbound and outbound call queue separate for command and control.</p></div><button class="primary" data-toast="New call-control records will enter through the connected lead routes.">+ ADD CALL RECORD</button></div>
-          <section class="panel"><div class="panel-head"><div><h3 id="heluxBoardTitle">Helux Workforce - Outbound (Q)</h3><small>Five call-control groups, 24 fields, and no subitems.</small></div></div><div class="helux-board" id="heluxBoard"></div></section>
+          <div class="page-head"><div><div class="eyebrow">Daisy</div><h2 id="heluxPageTitle">Outbound Call Control · Qualified</h2><p>Keep every qualified and unqualified inbound and outbound call queue separate for command and control.</p></div><button class="primary" data-toast="New call-control records will enter through the connected lead routes.">+ ADD CALL RECORD</button></div>
+          <section class="panel"><div class="panel-head"><div><h3 id="heluxBoardTitle">Daisy - Outbound (Q)</h3><small>Five call-control groups, 24 fields, and no subitems.</small></div></div><div class="helux-board" id="heluxBoard"></div></section>
         </section>
       </div>
       <dialog id="leadWebinarDialog" class="webinar-video-preview" style="max-width:calc(100% - 30px)" aria-labelledby="leadWebinarTitle">
@@ -1251,13 +1261,13 @@
       if(document.getElementById("view-prephub").classList.contains("active"))void prepAcquisition.refresh();
     }
     async function authorizeManager(session){
-      if(!session){document.body.classList.add("auth-pending");document.getElementById("managerAuth").hidden=false;return false}
+      if(!session){document.body.classList.remove("mb-wait");document.body.classList.add("auth-pending");document.getElementById("managerAuth").hidden=false;return false}
       const {data,error}=await supabaseClient.from("manager_members").select("user_id,active").eq("user_id",session.user.id).eq("active",true).maybeSingle();
-      if(error||!data){await supabaseClient.auth.signOut();document.getElementById("managerAuthMessage").textContent="This account does not have Network Manager access.";return false}
-      managerSession=session;window.dispatchEvent(new Event("prephub-manager-authenticated"));document.getElementById("managerAuth").hidden=true;document.body.classList.remove("auth-pending");await loadManagerData();return true;
+      if(error||!data){document.body.classList.remove("mb-wait");await supabaseClient.auth.signOut();document.getElementById("managerAuthMessage").textContent="This account does not have Network Manager access.";return false}
+      managerSession=session;if(!document.body.classList.contains("mb-on"))document.body.classList.add("mb-wait");window.dispatchEvent(new Event("prephub-manager-authenticated"));document.getElementById("managerAuth").hidden=true;document.body.classList.remove("auth-pending");await loadManagerData();return true;
     }
     async function updateLeadOperation(b,changes){if(!b?.dbId)return;const {error}=await supabaseClient.from("lead_operations").update(changes).eq("lead_id",b.dbId);if(error){showToast(`Could not save: ${error.message}`);throw error}}
-    async function bootstrapManager(){const {data}=await supabaseClient.auth.getSession();try{await authorizeManager(data.session)}catch(error){document.getElementById("managerAuthMessage").textContent=error.message||"Live data could not be loaded."}}
+    async function bootstrapManager(){const {data}=await supabaseClient.auth.getSession();try{await authorizeManager(data.session)}catch(error){document.body.classList.remove("mb-wait");document.getElementById("managerAuthMessage").textContent=error.message||"Live data could not be loaded."}}
 
     prepCustomers.forEach(customer=>customer.monthlyDebtStatus="—");
 
@@ -1302,7 +1312,7 @@
       webinar:["Webinar Center",""],
       archive:["Archive","New leads with no engagement after 30 days."],scripts:["Scripts","Inbound and outbound scripts, saved versions and call preparation."],
       partners:["Partner Network","Agent profiles, routing, territories and performance."],
-      ai:["Helux Workforce","Outbound call control, callbacks, outcomes, consent, and human handoffs."]
+      ai:["Daisy","Outbound call control, callbacks, outcomes, consent, and human handoffs."]
     };
 
     const stages=[
@@ -1330,10 +1340,10 @@
     let deleteSelectionType="buyers";
     const selectedPrepIds=new Set();
     const heluxBoardConfigs={
-      "outbound-q":{title:"Helux Workforce - Outbound (Q)",page:"Outbound Call Control · Qualified"},
-      "outbound-uq":{title:"Helux Workforce - Outbound (UQ)",page:"Outbound Call Control · Unqualified"},
-      "inbound-q":{title:"Helux Workforce - Inbound (Q)",page:"Inbound Call Control · Qualified"},
-      "inbound-uq":{title:"Helux Workforce - Inbound (UQ)",page:"Inbound Call Control · Unqualified"}
+      "outbound-q":{title:"Daisy - Outbound (Q)",page:"Outbound Call Control · Qualified"},
+      "outbound-uq":{title:"Daisy - Outbound (UQ)",page:"Outbound Call Control · Unqualified"},
+      "inbound-q":{title:"Daisy - Inbound (Q)",page:"Inbound Call Control · Qualified"},
+      "inbound-uq":{title:"Daisy - Inbound (UQ)",page:"Inbound Call Control · Unqualified"}
     };
     const heluxRecords=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,[]]));
     const selectedHeluxIds=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,new Set()]));
@@ -1750,7 +1760,7 @@
         journey:prepJourney,contact:prepWorkflowData,agents:prepAssignmentAgents,ready:prepCountersReady,unavailable:prepJourneyUnavailable,
         evidence:prepSectionEvidence,complete:prepSectionEvidenceReady});
     }
-    Promise.all([import("/manager/prephub-redesign.mjs?v=20"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
+    Promise.all([import("/manager/prephub-redesign.mjs?v=21"),import("/manager/prephub-install.mjs")]).then(([{mountPrepRedesign},{installPrepHub}])=>{
       paintPrepRedesign=mountPrepRedesign(prepCrmBoard,{archiveRoot:document.getElementById("prepArchiveRoot"),
         crm:window.PrepCrm,escape:safeHtml,date:dateTime,selected:selectedPrepIds,selectionChanged:renderPrep,openRecord:openPrepRecord,assignOwner:openOwner,toast:showToast,
         install:installPrepHub,
@@ -1846,6 +1856,7 @@
       showToast(`${records.length===1?records[0].name:records.length+" customers"} moved to ${group.label}.`);
     }
 
+    window.addEventListener("mb-location",()=>renderPrep());
     function renderPrep(){
       renderPrepCrm();
       if(window.DaisyPreparationQueue?.editing())return;const previousScroll=prepBoard.scrollLeft;
@@ -2631,7 +2642,7 @@
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-1"></script>
-<script type="module" src="/manager/motherboard.mjs?v=1"></script>
+<script type="module" src="/manager/motherboard.mjs?v=11"></script>
 
 </body>
 </html>
