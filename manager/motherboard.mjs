@@ -28,14 +28,20 @@ async function load() {
     get('preparation_tasks', 'lead_id,task_key,completed,completed_at'),
     rpc('manager_motherboard_activity').catch(e => { console.warn('CreditLeve activity unavailable:', e.message); return null; }),
     rpc('manager_prephub_numbers').then(v => Array.isArray(v) ? v : []),
-    get('lead_communications', 'lead_id,occurred_at,status,template_key', q => q.eq('channel', 'sms').eq('direction', 'outbound')),
+    get('lead_communications', 'lead_id,channel,direction,occurred_at,status,template_key', q => q.in('channel', ['sms', 'email', 'call'])),
     rpc('manager_creditleve_mirror').catch(() => null),
   ]);
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
   TS.forEach(x => { if (x.completed) (ts[x.lead_id] ||= {})[x.task_key] = x.completed_at; });
   NU.forEach(x => nu[x.id] = x.actions || {});
-  SM.forEach(x => { if (!['canceled', 'failed'].includes(x.status) && x.template_key !== 'prephub_sms_owner_forward') (sm[x.lead_id] ||= []).push(new Date(x.occurred_at)); });
+  const cm = {};
+  SM.forEach(x => {
+    if (['canceled', 'failed'].includes(x.status) || x.template_key === 'prephub_sms_owner_forward') return;
+    const t = new Date(x.occurred_at), out = x.direction === 'outbound'; (cm[x.lead_id] ||= []).push({ ch: x.channel, out, t, auto: out && x.channel !== 'call' && x.template_key !== 'prephub_sms_manual',
+      hit: !out || (x.channel === 'email' && ['opened', 'clicked'].includes(x.status)) || (x.channel === 'call' && x.status === 'answered') });
+    if (x.channel === 'sms' && out) (sm[x.lead_id] ||= []).push(t);
+  });
   const D = v => v ? new Date(v) : null;
   (AC || []).forEach(a => CL[a.id] = { ...a, bks: a.bks || (a.bk ? [a.bk] : []), txs: a.txs || (a.tx ? Array(a.tn || 1).fill(a.tx) : []) });
   const L = (...v) => v.flat().filter(Boolean).map(q => q instanceof Date ? q : new Date(/^\d{4}-\d\d-\d\d$/.test(q) ? q + 'T12:00:00' : q));
@@ -76,6 +82,9 @@ async function load() {
     const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x?.st || m.st || '';
     Object.entries(m.steps || {}).forEach(([k, v]) => { s[k] = new Date(v); });
     return { wid: m.wid, n: x?.n || cap(m.name), ph: x?.ph || String(m.phone || '').replace(/\D/g, '').slice(-10), city, st, inc: x?.inc || 0, nx: x?.nx, cr: m.score || x?.cr || 0, notes: m.notes || 0, t: new Date(m.at), s,
+      m: [...(cm[m.id] || []), ...[['calls', 'call', true, false], ['answered', 'call', true, true], ['texts', 'sms', true, false], ['replies', 'sms', false, true]].flatMap(([k, ch, out, hit]) => (m[k] || []).map(t => ({ ch, out, hit, auto: false, t: new Date(t) }))),
+        // A pickup is proof of a call, even when the call itself was made from a personal phone and never logged.
+        ...(s['Picked up'] && !m.answered?.length ? [{ ch: 'call', out: true, hit: true, auto: false, t: new Date(s['Picked up'] - 1) }] : [])].sort((a, b) => a.t - b.t),
       area: x?.area || (st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : ''),
       b: m.sec === 'dpa' ? 'ready' : s['Payment'] ? (s['DPA ready'] ? 'handoff' : 'closed') : s['Report collected'] ? 'proc' : s['Picked up'] ? 'eng' : m.sec === 'archive' ? 'arch' : 'new' };
   });
@@ -201,20 +210,35 @@ const POINTS = [['PU', 'Picked up'], ['LS', 'Link sent'], ['RC', 'Report collect
 const mirror = () => {
   const win = x => inT(x.t) || Object.values(x.s).some(inT), A = CV.filter(x => inL(x) && win(x)), of = b => A.filter(x => x.b === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
   const clients = L.length - of('arch').length, top = bar('', x => x.b !== 'ready', win, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
-  const box = (l, v, c, n = L.length) => { const i = H('i', 'cv-b', H('u')); i.firstChild.style.cssText = 'background:' + c; i.firstChild.dataset.w = Math.min(100, pct(parseFloat(v) || 0, n)); return H('div', '', H('b', '', v), H('small', '', l), i); };
-  const hero = H('div', 'card cv-hero', top, H('div', 'cv-g', ...STAGES.slice(0, 5).map(([k, l, c]) => box(l, of(k).length, c)), box('Clients', clients, '#021124'), box('Archived', of('arch').length, '#B9C0CC'), box('Total leads', L.length, '#021124'), box('Closings', pct(cl, L.length) + '%', '#1F8A5B', 100), box('DPA ready', of('ready').length, '#D22630', A.length)),
-    H('p', 'note', 'Same people as CreditLeve · clients + archived = total leads · live as of ' + tm(asOf)));
+  // The road: who reached each stop, who is standing there now, and the calls, texts and emails that happened while they were at it.
+  const stops = [['Came in', x => x.t, 'new'], ['Picked up', x => x.s['Picked up'], 'eng'], ['Link sent', x => x.s['Link sent']], ['Report collected', x => x.s['Report collected'], 'proc'], ['Report reviewed', x => x.s['Report reviewed']], ['Closed', x => x.s['Payment'], 'closed'], ['DPA handoff', x => x.s['Payment'] && x.s['DPA ready'], 'handoff']];
+  const at = (x, i) => { const from = i ? stops[i][1](x) : new Date(0), later = stops.slice(i + 1).map(q => q[1](x)).filter(d => d && d >= from); const to = later.length ? new Date(Math.min(...later)) : new Date(8e15); return x.m.filter(q => q.t >= from && q.t < to); };
+  let last = 0; stops.forEach((q, i) => { if (L.some(x => q[1](x))) last = i; });
+  const road = H('div', 'cv-r'); for (let i = 0; i < 2; i++) { const d = H('i', 'dot'); d.style.setProperty('--to', (last + .5) / stops.length * 100 + '%'); road.append(d); }
+  stops.forEach(([l, f, k], i) => {
+    const S = L.filter(f), M2 = S.map(x => [x, at(x, i)]), N = S.length, sg = STAGES.find(q => q[0] === k), here = k ? of(k).length : null;
+    const line = (t, ch) => { const n = M2.filter(([, m]) => m.some(q => q.ch === ch && q.out)).length, u = H('u'); u.dataset.w = pct(n, N); const e = H('div', 'cv-l' + (N && !n ? ' no' : ''), H('span', '', t), H('b', '', N ? n + '/' + N : '–'), H('i', 'mt', u)); e.title = t + ': ' + n + ' of ' + N + ' people contacted at this stop'; return e; };
+    const eng = M2.filter(([x, m]) => m.some(q => q.hit) || (i === 0 && x.s['Picked up'])).length, auto = M2.reduce((q, [, m]) => q + m.filter(z => z.auto).length, 0), hand = M2.reduce((q, [, m]) => q + m.filter(z => z.out && !z.auto).length, 0);
+    const chip = H('div', 'cv-c', sg ? H('i') : null, sg ? sg[1] + ' ' + here : 'Not marked yet'); if (sg) chip.firstChild.style.background = sg[2]; else if (N) chip.textContent = ' '; else chip.classList.add('mute');
+    road.append(H('div', 'cv-s' + (N ? '' : ' z'), H('b', 'cv-n', N), H('strong', '', l), H('em', '', i ? pct(N, L.length) + '% made it' : 'everyone starts here'), chip,
+      H('div', 'cv-x', line('Call', 'call'), line('Text', 'sms'), line('Email', 'email'), H('div', 'cv-e' + (N && !eng ? ' no' : ''), H('b', '', N ? pct(eng, N) + '%' : '–'), ' engaged'), H('div', 'cv-a', N ? auto + ' automatic · ' + hand + ' by hand' : 'nobody here yet'))));
+  });
+  const stat = (l, v) => H('div', '', H('b', '', v), H('small', '', l));
+  const hero = H('div', 'card cv-hero', top, H('div', 'cv-scroll', road), H('div', 'cv-strip', stat('Clients', clients), stat('Archived', of('arch').length), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', of('ready').length)),
+    H('p', 'note', 'Same people as CreditLeve · clients + archived = total leads · engaged = answered, replied or opened · live as of ' + tm(asOf)));
   const card = ([k, l, c, txt]) => {
     const rows = of(k).sort((a, b) => b.inc - a.inc || b.t - a.t), id = 'cv' + k, dot = H('i', 'cv-d'); dot.style.background = c;
     const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), b = btn('', dot, H('div', '', H('h3', '', l, H('span', '', rows.length)), H('p', '', txt)), H('span', 'ch', '⌄'));
     b.setAttribute('aria-expanded', opened.has(id)); b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
     const bd = H('div', 'bd');
     if (rows.length && k !== 'new' && k !== 'arch') bd.append(H('div', 'cv-t', ...POINTS.map(([, q]) => { const n = rows.filter(x => x.s[q]).length, z = ring(pct(n, rows.length)); z.querySelector('b').textContent = n; return H('div', '', z, H('div', '', H('strong', '', q), H('em', '', n + ' of ' + rows.length))); })));
-    bd.append(H('div', 'cvr hd', ...['Name', 'Phone', 'City', 'Credit', 'Income', 'Points', 'Days in system', 'Notes'].map(q => H('span', '', q))));
+    bd.append(H('div', 'cvr hd', ...['Name', 'Phone', 'City', 'Credit', 'Income', 'Points', 'Contact', 'Days in system', 'Notes'].map(q => H('span', '', q))));
     rows.forEach(x => {
       const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph;
       const pt = H('div', 'cv-p', ...POINTS.map(([q, t]) => { const u = H('u', x.s[t] ? 'on' : '', q); u.title = t + (x.s[t] ? ' · done' : ' · not yet'); return u; }));
-      bd.append(H('div', 'cvr', H('div', '', H('strong', '', x.n), x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')));
+      const lh = x.m.filter(q => q.hit).pop(), lo = x.m.filter(q => q.out).pop();
+      const ct = H('div', 'cv-k', H('div', '', ...[['call', 'Call'], ['sms', 'Text'], ['email', 'Email']].map(([ch, t]) => { const n = x.m.filter(q => q.ch === ch && q.out).length, h = x.m.some(q => q.ch === ch && q.hit), u = H('u', h ? 'hit' : n ? 'on' : '', t); u.title = t + ': ' + n + ' sent' + (h ? ' · they responded' : ''); return u; })), H('em', lh ? '' : 'red', lh ? 'Responded ' + ago(lh.t).toLowerCase() : lo ? 'No response yet' : 'Never contacted'));
+      bd.append(H('div', 'cvr', H('div', '', H('strong', '', x.n), x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, ct, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')));
     });
     if (!rows.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
     g.append(b, bd); return g;

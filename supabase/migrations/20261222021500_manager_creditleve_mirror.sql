@@ -13,6 +13,11 @@ begin
     'sec', l.section, 'score', l.credit_score, 'at', l.created_at,
     'name', btrim(concat_ws(' ', l.first_name, l.last_name)), 'phone', l.phone, 'city', l.city, 'st', l.state,
     'notes', (select count(*) from public.ws_lead_notes n where n.lead_id = l.id),
+    'calls', coalesce((select jsonb_agg(c.at) from (select e.created_at as at from public.ws_lead_events e where e.lead_id = l.id and e.kind = 'call_tap'
+      union all select k.started_at from public.ws_calls k where k.lead_id = l.id) c), '[]'::jsonb),
+    'answered', coalesce((select jsonb_agg(k.connected_at) from public.ws_calls k where k.lead_id = l.id and k.connected_at is not null), '[]'::jsonb),
+    'texts', coalesce((select jsonb_agg(x.created_at) from public.ws_texts x where x.lead_id = l.id and x.direction = 'out'), '[]'::jsonb),
+    'replies', coalesce((select jsonb_agg(x.created_at) from public.ws_texts x where x.lead_id = l.id and x.direction = 'in'), '[]'::jsonb),
     'steps', coalesce((select jsonb_object_agg(s.label, q.completed_at) from public.ws_lead_step_progress q
       join public.ws_pipeline_steps s on s.id = q.step_id where q.lead_id = l.id and s.workspace_id = w), '{}'::jsonb)
   ) order by l.created_at desc) from public.ws_leads l where l.workspace_id = w and l.section <> 'archived'), '[]'::jsonb);
