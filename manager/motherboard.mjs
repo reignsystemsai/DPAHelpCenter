@@ -89,13 +89,15 @@ async function load() {
   const L = (...v) => v.flat().filter(Boolean).map(q => q instanceof Date ? q : new Date(/^\d{4}-\d\d-\d\d$/.test(q) ? q + 'T12:00:00' : q));
   asOf = new Date(); mid = new Date(); mid.setHours(0, 0, 0, 0);
   PER = { 'Today': 0, '7 days': 6, '30 days': 29, 'This month': mid.getDate() - 1, '12 months': 364 };
+  // No state and no zip on the form (Instagram leads): use the state CreditLeve has for them.
+  const crmState = {}; (MR || []).forEach(m => { if (m.id && m.st) crmState[m.id] = m.st; });
   P = LD.filter(l => {
     const a = l.assessment || {};
     return !/drtglobal/i.test(l.email || '') && !a.test_cohort && !(a.owner_test && a.owner_test !== 'false') && a.is_test !== true
       && !/^(test|release)$/i.test((l.first_name || '').trim()) && !/^testprep/i.test(l.last_name || '') && a.source !== 'Release QA' && !op[l.id]?.deleted_at;
   }).map(l => {
     const o = op[l.id] || {}, a = au[l.id] || {}, c = CL[l.id] || {}, k = ts[l.id] || {}, f = l.focus_areas || [], z = String(l.zip || '');
-    const st = l.nurture_state || l.assessment?.state || (/^(30|31|398|399)/.test(z) ? 'GA' : /^3[2-4]/.test(z) ? 'FL' : '');
+    const st = l.nurture_state || l.assessment?.state || (/^(30|31|398|399)/.test(z) ? 'GA' : /^3[2-4]/.test(z) ? 'FL' : z ? '' : crmState[l.id] || '');
     const city = cap(l.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), did = (...n) => n.flatMap(q => nu[l.id]?.[q]?.days || []);
     // Every step keeps the dates it happened, so each number can follow the chosen days.
     const e = {
