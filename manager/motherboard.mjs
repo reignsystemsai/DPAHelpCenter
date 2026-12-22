@@ -635,11 +635,17 @@ const watch = async () => {
   if (busy || document.hidden) return; const was = JSON.stringify([liveOk, GUESTS, ...LIVE]); await loadLive();
   if (was !== JSON.stringify([liveOk, GUESTS, ...LIVE]) && !document.activeElement?.closest?.('.mbx .bar')) all();
 };
+// Every 5 seconds: has anything about any lead changed? If so, reload the numbers right away.
+let stamp = null, asking = false;
+const live5 = async () => {
+  if (asking || busy || document.hidden) return; asking = true;
+  try { const now = await rpc('manager_change_stamp').catch(() => 'every ' + Math.floor(Date.now() / 15000)), first = stamp === null, moved = now !== stamp; stamp = now; if (moved && !first) await refresh(); } finally { asking = false; }
+};
 async function start() {
   if (started) return; started = true;
   try { await Promise.all([load(), loadLive()]); build(); } catch (e) { started = false; console.error('Motherboard could not start:', e); return; } finally { document.body.classList.remove('mb-wait'); }
   inboxList().catch(e => IN.list.replaceChildren(H('p', 'note', e.message)));
-  setInterval(refresh, 60000); setInterval(watch, 15000); document.addEventListener('visibilitychange', refresh);
+  setInterval(refresh, 60000); setInterval(watch, 15000); setInterval(live5, 5000); live5(); document.addEventListener('visibilitychange', refresh);
 }
 window.addEventListener('prephub-manager-authenticated', start);
 if (typeof managerSession !== 'undefined' && managerSession) start();
