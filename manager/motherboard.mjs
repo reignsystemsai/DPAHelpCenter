@@ -17,7 +17,7 @@ const AR = {
   'Orlando area': /orlando|kissimmee|altamonte|deltona|deba|sanford|apopka|ocoee|winter|clermont|lake mary/,
 };
 const cap = s => String(s || '').trim().replace(/\S+/g, w => w === w.toLowerCase() || w === w.toUpperCase() && w.length > 2 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
-let FIRST = new Date(0), P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
+let P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
 // Who is on right now: signed in to PREPHUB with the page showing, or a known person on the website, seen in the last 45 seconds.
 let LIVE = new Map(), GUESTS = 0, liveOk = false;
 async function loadLive() {
@@ -26,7 +26,7 @@ async function loadLive() {
 }
 const spot = x => (x.ids || [x.id]).map(i => LIVE.get(i)).find(Boolean), on = x => !!spot(x), onNow = a => a.filter(on).length;
 const lamp = n => H('i', 'lamp' + (n ? ' lit' : ''));
-const F = { loc: 'All Florida', cur: '30 days' };
+const F = { loc: 'All Florida', cur: '1 month' };
 
 // Someone who filled out the form twice (same email or same phone) is one person: the newest form, the earliest date, every step from both.
 const samePerson = a => {
@@ -88,7 +88,9 @@ async function load() {
   (AC || []).forEach(a => CL[a.id] = { ...a, bks: a.bks || (a.bk ? [a.bk] : []), txs: a.txs || (a.tx ? Array(a.tn || 1).fill(a.tx) : []) });
   const L = (...v) => v.flat().filter(Boolean).map(q => q instanceof Date ? q : new Date(/^\d{4}-\d\d-\d\d$/.test(q) ? q + 'T12:00:00' : q));
   asOf = new Date(); mid = new Date(); mid.setHours(0, 0, 0, 0);
-  PER = { 'Today': 0, '7 days': 6, '30 days': 29, 'This month': mid.getDate() - 1, '12 months': 364 };
+  const back = (m, d) => { const q = new Date(mid); q.setMonth(q.getMonth() - m); q.setDate(q.getDate() - d); return Math.round((mid - q) / 864e5); };
+  // How many days back each choice starts. Months are real calendar months.
+  PER = { 'Today': 0, 'Yesterday': 1, '1 week': 6, '2 weeks': 13, '1 month': back(1, 0), '3 months': back(3, 0), '6 months': back(6, 0), '12 months': back(12, 0) };
   P = LD.filter(l => {
     const a = l.assessment || {};
     return !/drtglobal/i.test(l.email || '') && !a.test_cohort && !(a.owner_test && a.owner_test !== 'false') && a.is_test !== true
@@ -120,7 +122,7 @@ async function load() {
   });
   P = onePerson(P);
   P.forEach(x => { if (!x.nx) { const m = P.find(y => y !== x && y.em && y.em === x.em && y.nx); if (m) x.nx = m.nx; } });
-  P.forEach(x => beat('leads', x.t)); FIRST = P.length ? new Date(Math.min(...P.map(x => x.t))) : new Date(0);
+  P.forEach(x => beat('leads', x.t));
   const byId = new Map(P.flatMap(x => x.ids.map(i => [i, x])));
   CV = MR && MR.filter(m => !/^test\b/i.test(m.name || '')).map(m => {
     const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x?.st || m.st || '';
@@ -138,14 +140,19 @@ async function load() {
   (CV || []).forEach(c => { const x = byId.get(c.id); if (x) x.m = c.m; c.m.forEach(q => { if (q.out && !q.auto && q.ch !== 'email') beat('hand', q.t); }); Object.values(c.s).forEach(d => beat('hand', d)); });
 }
 
-const inT = d => d && d >= new Date(+mid - PER[F.cur] * 864e5);
+const FROM = () => { const d = new Date(mid); d.setDate(d.getDate() - PER[F.cur]); return d; };
+// Every choice runs through right now except Yesterday, which stops at midnight.
+const STOP = () => F.cur === 'Yesterday' ? mid : new Date(8e15);
+const inT = d => d && d >= FROM() && d < STOP();
+const PAST = () => F.cur === 'Today' || F.cur === 'Yesterday' ? F.cur : 'Past ' + F.cur.replace(/^1 /, '');
 const ck = s => String(s || '').toLowerCase().replace(/^debart$/, 'debary').replace(/\bsaint\b/g, 'st').replace(/[^a-z]/g, '');
 const stOf = l => l === 'All states' ? l : l === 'Georgia' || l.startsWith('g:') ? 'Georgia' : 'All Florida';
 const inL = (x, l = F.loc) => l.startsWith('g:') ? x.st === 'GA' && ck(x.city) === ck(l.slice(2)) : l.startsWith('c:') ? x.st === 'FL' && ck(x.city) === ck(l.slice(2)) : l === 'All states' || (l === 'All Florida' ? x.st === 'FL' : x.area === l);
 const came = x => inT(x.D ? x.in : x.t), has = (x, k) => x.e[k].some(inT);
 // A person belongs to the chosen days if they came in or did something in them.
 // Archived follows the day someone was archived, not the day they came in: anyone archived before the chosen days is already gone.
-const shelved = x => x.arc && inT(x.arcAt), live = x => !x.arc && inW(x), counted = x => live(x) || shelved(x) || on(x);
+// Someone archived after the chosen days was still open during them.
+const isArc = x => x.arc && x.arcAt < STOP(), shelved = x => x.arc && inT(x.arcAt), live = x => !isArc(x) && inW(x), counted = x => live(x) || shelved(x) || on(x);
 const pool = f => P.filter(x => inL(x) && f(x) && counted(x));
 const sel = () => P.filter(x => inL(x) && (came(x) || Object.keys(x.e).some(k => has(x, k))));
 const days = d => { const e = new Date(d); e.setHours(0, 0, 0, 0); return Math.round((mid - e) / 864e5); };
@@ -246,7 +253,7 @@ const bar = (t, f = () => 1, inWin = came, src = P) => {
   const g2 = og('Areas'); [...Object.keys(AR), 'Other Florida'].forEach(n => ad(g2, n, n));
   const g3 = og('All other Florida cities'); FLC.forEach(n => { if (!hs.has(n)) ad(g3, 'c:' + n, n, null); });
   }
-  Object.keys(PER).forEach(o => { const e = H('option', '', o === '12 months' && FIRST > new Date(+mid - PER[o] * 864e5) ? 'All, since ' + FIRST.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : o); e.value = o; e.selected = o === F.cur; s2.append(e); });
+  Object.keys(PER).forEach(o => { const e = H('option', '', o); e.value = o; e.selected = o === F.cur; s2.append(e); });
   s0.onchange = () => { F.loc = s0.value; all(); };
   s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); };
   return H('div', 'bar', t ? H('h2', '', t) : null, H('span', 'dt', mid.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), s0, state === 'All states' ? null : s1, s2);
@@ -267,14 +274,14 @@ const split = () => {
   const k = H('div', 'spc');
   [['Credit', 'C', 'credit'], ['Taxes', 'T', 'tax'], ['Review', 'R', 'review']].forEach(([t, q, v]) => {
     const a = p.filter(x => x[q]), u = H('u'); u.dataset.w = pct(a.length, pn);
-    const b = btn('', H('b', '', a.length), H('div', '', H('strong', '', t), H('em', '', pct(a.length, pn) + '% of PREPHUB · ' + a.filter(x => !x.arc).length + ' open' + (onNow(a) ? ' · ' + onNow(a) + ' active now' : '')), H('i', 'mt', u)));
+    const b = btn('', H('b', '', a.length), H('div', '', H('strong', '', t), H('em', '', pct(a.length, pn) + '% of PREPHUB · ' + a.filter(x => !isArc(x)).length + ' open' + (onNow(a) ? ' · ' + onNow(a) + ' active now' : '')), H('i', 'mt', u)));
     b.onclick = () => nav(v).click(); k.append(b);
   });
   if (no) k.append(H('em', '', no + ' never finished the form, so no department yet.'));
   return H('div', 'card sp', H('h3', '', 'Where they went'), H('p', 'note', mu ? mu + ' need more than one department, so the three add up to more than PREPHUB.' : 'The website sorts everyone by what they need.'), H('div', 'spt', n(A.length, 'Leads came in', 'from your website'), ln([52, 158]), m, ln([35, 105, 175]), k));
 };
 
-const WIN = () => F.cur === 'Today' ? 'today' : F.cur === 'This month' ? 'this month' : 'last ' + F.cur;
+const WIN = () => PAST().toLowerCase();
 
 // Credit mirrors CreditLeve CRM 2: same stages, points and people. Read-only here; Bobby works it in CreditLeve.
 const STAGES = [
@@ -326,11 +333,11 @@ const roadOf = (L, stops, chipOf, subOf) => {
 };
 const first = k => x => x.e[k].length ? new Date(Math.min(...x.e[k])) : null;
 const inW = x => came(x) || Object.keys(x.e).some(k => has(x, k));
-const track = (name, red, L, stops, f, subOf) => {
-  const act = L.filter(x => !x.arc), arc = L.filter(shelved).length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, counted); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
+const track = (name, red, all, stops, f, subOf) => {
+  const L = all.filter(x => live(x) || shelved(x)), act = L.filter(x => !isArc(x)), arc = L.filter(shelved).length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, counted); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
   const road = roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' at this step', act.some(x => far(x) === i) ? '#D22630' : ''], subOf);
   return H('div', 'card cv-hero', top, road,
-    H('div', 'cv-strip', statNow(L), stat('Open', act.length), stat('Archived', arc), stat('Total', act.length + arc), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
+    H('div', 'cv-strip', statNow(all), stat('Open', act.length), stat('Archived', arc), stat('Total', act.length + arc), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
     road.stops);
 };
 const START = [['In this time frame', x => x.t], ['Contacted', first('ct')], ['Logged in', first('lg')]];
@@ -413,7 +420,7 @@ const automation = () => {
 const inL2 = x => inL(x);
 
 const mirror = () => {
-  const win = x => on(x) || (x.b === 'arch' ? inT(x.arcAt) : inT(x.t) || Object.values(x.s).some(inT)), A = CV.filter(x => inL(x) && win(x)), of = b => A.filter(x => x.b === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
+  const win = x => on(x) || (x.b === 'arch' && x.arcAt < STOP() ? inT(x.arcAt) : inT(x.t) || Object.values(x.s).some(inT)), A = CV.filter(x => inL(x) && win(x)), at = x => x.b === 'arch' && x.arcAt >= STOP() ? 'new' : x.b, of = b => A.filter(x => at(x) === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
   const clients = L.length - of('arch').length, top = bar('', x => x.b !== 'ready', win, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
   const stops = [['In this time frame', x => x.t, 'new'], ['Picked up', x => x.s['Picked up'], 'eng'], ['Link sent', x => x.s['Link sent']], ['Report collected', x => x.s['Report collected'], 'proc'], ['Report reviewed', x => x.s['Report reviewed']], ['Closed', x => x.s['Payment'], 'closed'], ['DPA handoff', x => x.s['Payment'] && x.s['DPA ready'], 'handoff']];
   const road = roadOf(L, stops, (N, i) => { const sg = STAGES.find(q => q[0] === stops[i][2]); return sg ? [sg[1] + ' ' + of(sg[0]).length, sg[2]] : [N ? ' ' : 'Not marked yet']; });
@@ -441,30 +448,30 @@ const mirror = () => {
 
 const page = {
   home() {
-    const A = sel(), L = P.filter(x => inL(x)), n = k => L.filter(x => has(x, k)).length, act = A.filter(x => !x.arc), ev = [];
+    const A = sel(), L = P.filter(x => inL(x)), n = k => L.filter(x => has(x, k)).length, act = A.filter(x => !isArc(x)), ev = [];
     L.forEach(x => [['bk', 'booked a call'], ['pu', 'picked up'], ['rc', '· report collected'], ['rv', '· report reviewed'], ['pd', 'paid'], ['sb', 'submitted an application'], ['la', 'got lender approval'], ['ac', 'connected with an agent']].forEach(([k, t]) => { const d = x.e[k].filter(inT).sort((a, b) => b - a)[0]; if (d) ev.push([d, x.n + ' ' + t]); }));
     ev.sort((a, b) => b[0] - a[0]);
     const m = H('div', 'card mv', H('h3', '', 'What moved'));
     ev.slice(0, 12).forEach(e => m.append(H('div', '', H('time', '', ago(e[0]) === 'Today' ? tm(e[0]) : e[0].toLocaleDateString([], { month: 'short', day: 'numeric' })), H('span', '', e[1]))));
     if (!ev.length) m.append(H('p', 'note', 'Nothing moved in this window.'));
     const g = (t, nt, f, k, s) => group('h' + t, t, nt, act.filter(f), k, st(act.filter(f)), s);
-    return [pulse(), bar(F.cur === 'Today' || F.cur === 'This month' ? F.cur : 'Last ' + F.cur, () => 1, x => inT(x.t)), note(() => 1),
+    return [pulse(), bar(PAST(), () => 1, x => inT(x.t)), note(() => 1),
       tiles([['New leads', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
       split(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
       g('Review', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
   },
   prephub() {
-    const A = pool(x => !x.D), a = A.filter(x => !x.arc);
+    const A = pool(x => !x.D), a = A.filter(x => !isArc(x));
     return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], x => !x.D), split(),
       group('p1', 'New / Not Engaged', 'no live call or login yet', a.filter(x => !x.ok), 'P', st(a.filter(x => !x.ok))),
       group('p2', 'Engaged / Preparation', 'picked up or logged in', a.filter(x => x.ok), 'P', st(a.filter(x => x.ok))),
-      group('p3', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), 'P'), messages('P', A)];
+      group('p3', 'Archived', 'quiet, kept for later', A.filter(isArc), 'P'), messages('P', A)];
   },
   dept(k, title, goal, extra, gs) {
-    const A = pool(x => x[k] && !x.D), a = A.filter(x => !x.arc);
+    const A = pool(x => x[k] && !x.D), a = A.filter(x => !isArc(x));
     return [...(ROADS[k] ? [track(...ROADS[k].slice(0, 2), A, ROADS[k][2], x => x[k] && !x.D)] : [bar('', x => x[k] && !x.D), note(x => x[k] && !x.D),
       flow('The ' + title + ' track', goal, [['Came into ' + title, A.filter(came).length, WIN()], ...extra.map(([t, q]) => [t, A.filter(x => has(x, q)).length, WIN()]), ['Open', a.length, 'not archived']])]),
-      ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), k), messages(k, A)];
+      ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(isArc), k), messages(k, A)];
   },
   dauto: automation, dcalls: () => daisy('call', 'CALLS', 'Calls'), dtexts: () => daisy('sms', 'TEXTS', 'Texts'), demails: () => daisy('email', 'EMAILS', 'Emails'),
   credit: () => CV ? mirror() : page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
@@ -474,7 +481,7 @@ const page = {
   review: () => page.dept('R', 'Review', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Review done', 'finished', rDone]]),
   crm() {
-    const a = sel().filter(x => x.D && !x.arc), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(a, 'hp'), cl = sum(a.filter(x => /closed/i.test(x.stg || '')), 'hp');
+    const a = sel().filter(x => x.D && !isArc(x)), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(a, 'hp'), cl = sum(a.filter(x => /closed/i.test(x.stg || '')), 'hp');
     return [track(...ROADS.D.slice(0, 2), pool(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),
       tiles([['Active Buyers', a.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(a, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), messages('D', sel().filter(x => x.D))];
   },
@@ -491,7 +498,7 @@ const boards = () => {
 };
 // Menu badges and the original PREPHUB counters follow the same state, city and days.
 const badges = () => {
-  const a = sel().filter(x => !x.arc);
+  const a = sel().filter(x => !isArc(x));
   [['prephub', a.filter(x => !x.D).length], ['crm', a.filter(x => x.D).length]].forEach(([v, n]) => { const b = nav(v)?.querySelector('.nav-count'); if (b && b.textContent !== String(n)) b.textContent = n; });
 };
 let linkedDays = '';
@@ -499,8 +506,8 @@ const linkDays = () => {
   const root = $('#prepCrmBoard'), key = F.cur + +mid; if (linkedDays === key || !root?.querySelector('[data-period]')) return;
   linkedDays = key;
   const y = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const preset = { 'Today': 'today', '30 days': '30', '12 months': '12months' }[F.cur] || 'custom';
-  root.querySelector('[data-from]').value = y(new Date(+mid - PER[F.cur] * 864e5)); root.querySelector('[data-through]').value = y(new Date());
+  const preset = { 'Today': 'today' }[F.cur] || 'custom';
+  root.querySelector('[data-from]').value = y(FROM()); root.querySelector('[data-through]').value = y(F.cur === 'Yesterday' ? FROM() : new Date());
   root.querySelector('[data-period="' + preset + '"]').click();
 };
 window.mbInLocation = id => { const x = P.find(q => q.ids.includes(id)); return x ? inL(x) : F.loc === 'All states'; };
