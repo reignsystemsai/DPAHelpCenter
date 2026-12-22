@@ -57,7 +57,7 @@ const oneClient = a => samePerson(a).map(g => {
 async function load() {
   const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
-    get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage'),
+    get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
     get('preparation_tasks', 'lead_id,task_key,completed,completed_at'),
     rpc('manager_motherboard_activity').catch(e => { console.warn('CreditLeve activity unavailable:', e.message); return null; }),
@@ -115,7 +115,7 @@ async function load() {
       id: l.id, n: cap(l.first_name) + ' ' + cap(l.last_name), em: (l.email || '').toLowerCase(), ph: String(l.phone || '').replace(/\D/g, '').slice(-10), st, city,
       area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '',
       t: new Date(l.created_at), arc: !!o.archived_at, arcAt: L(o.archived_at, o.archived_at && crmArc[l.id]).sort((q, w) => q - w)[0] || null, C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
-      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, nx: D(c.nx), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
+      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
     };
     Object.keys(e).forEach(q => x[q] = e[q].length > 0);
     x.R = x.I || x.J; x.D = l.nurture_track === 'dpa' || (x.ap && !(x.C || x.R || x.T)); x.ok = x.ct;
@@ -269,21 +269,30 @@ const note = f => {
   return n;
 };
 const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append(H('div', '', H('b', '', v), H('small', '', l)))); return t; };
-// Where they went, top to bottom. DPA runs in order: application, lender, realtor. PREPHUB opens into its three departments.
+// Where they went, as a tree. DPA splits in two: lending on the left, realtor on the right with the three people a contract needs. PREPHUB opens into its departments.
+const filled = (x, ...k) => k.some(q => x.wf[q] && !/^(—|-|no|none|pending|not .*|needed|select.*)$/i.test(String(x.wf[q]).trim()));
+const CLOSE = { title: ['titlePhone', 'coordinateTitle', 'titleCommitmentReceived'], home: ['insurancePhone', 'callInsurance', 'insuranceAmount', 'insuranceBinderReceived'], look: ['inspectorPhone', 'callInspector', 'inspectionDate', 'inspectionResults'] };
 const split = () => {
-  const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, ...k) => a.filter(x => k.some(q => x[q])).length;
-  const LX = 205, RX = 715, y1 = 44, y2 = 164, nodes = [], lines = [], runs = [];
-  const node = (x, y, rad, q, a, b, v, under) => nodes.push('<g class="nd' + (q ? '' : ' z') + '"' + (v ? ' data-go="' + v + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><circle cx="' + x + '" cy="' + y + '" r="' + rad + '"/><text class="q" x="' + x + '" y="' + (y + rad * .3) + '" font-size="' + (rad * .84).toFixed(1) + '">' + q + '</text>'
-    + (under ? '<text class="a m" x="' + x + '" y="' + (y + rad + 24) + '">' + a + '</text>' : '<text class="a" x="' + (x + rad + 14) + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b" x="' + (x + rad + 14) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>');
-  const line = (q, dd) => lines.push('<path' + (q ? '' : ' class="no"') + ' d="' + dd + '"/>'), run = (q, dd, sec, at) => { if (q) runs.push('<circle class="run" r="3.5"><animateMotion dur="' + sec + 's" begin="-' + at + 's" repeatCount="indefinite" path="' + dd + '"/></circle>'); };
-  const bend = (a, b, x, y) => 'C' + a + ' ' + (b + (y - b) * .55) + ' ' + x + ' ' + (b + (y - b) * .45) + ' ' + x + ' ' + y, toL = 'M480 ' + y1 + bend(480, y1, LX, y2), toR = 'M480 ' + y1 + bend(480, y1, RX, y2);
-  line(d.length, toL); line(p.length, toR);
-  const steps = [['Loan application', n(d, 'ap', 'sb', 'la', 'ac')], ['Lender', n(d, 'la', 'ac')], ['Realtor', n(d, 'ac')]]; let y = y2, trail = toL;
-  steps.forEach(([a, q], i) => { const ny = 268 + i * 96; line(q, 'M' + LX + ' ' + y + 'L' + LX + ' ' + ny); if (q) trail += 'L' + LX + ' ' + ny; y = ny; node(LX, ny, 25, q, a, '', 'crm'); });
-  run(d.length, trail, 6, 0); run(d.length, trail, 6, 3);
-  [['Credit', 'C', 'credit'], ['Taxes', 'T', 'tax'], ['Review', 'R', 'review']].forEach(([a, k, v], i) => { const x = RX + (i - 1) * 135, q = n(p, k), dd = bend(RX, y2, x, 316); line(q, 'M' + RX + ' ' + y2 + dd); run(q, toR + dd, 6, i * 2); node(x, 316, 25, q, a, '', v, 1); });
-  node(LX, y2, 30, d.length, 'DPA Department', '100% ready', 'crm'); node(RX, y2, 30, p.length, 'PREPHUB', 'under 100%', 'prephub'); node(480, y1, 34, A.length, 'Leads came in', WIN(), '');
-  const box = H('div', 'fun-s'); box.innerHTML = '<svg viewBox="0 0 960 494" role="group" aria-label="Where they went">' + lines.join('') + runs.join('') + nodes.join('') + '</svg>';
+  const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
+  const lender = x => x.la, realtor = x => x.ac || filled(x, 'realtorName', 'realtorPhone') || w('title')(x) || w('home')(x) || w('look')(x), loan = x => x.ap || x.sb || x.la;
+  const Y = [50, 196, 342, 488], R1 = [46, 41, 35, 35];
+  // [name, second line, people, x, level, page, children]
+  const tree = ['Leads came in', WIN(), A.length, 470, 0, '', [
+    ['DPA Department', '100% ready', d.length, 205, 1, 'crm', [
+      ['Loan application', '', n(d, loan), 85, 2, 'crm', [['Lender', 'pre-approval', n(d, lender), 85, 3, 'crm', []]]],
+      ['Realtor', '', n(d, realtor), 325, 2, 'crm', [['Title company', '', n(d, w('title')), 205, 3, 'crm', []], ['Home insurance', '', n(d, w('home')), 325, 3, 'crm', []], ['Home inspector', '', n(d, w('look')), 445, 3, 'crm', []]]]]],
+    ['PREPHUB', 'under 100%', p.length, 735, 1, 'prephub', [['Credit', '', n(p, x => x.C), 610, 2, 'credit', []], ['Taxes', '', n(p, x => x.T), 735, 2, 'tax', []], ['Review', '', n(p, x => x.R), 860, 2, 'review', []]]]]];
+  let lines = '', runs = '', nodes = '', turn = 0;
+  const walk = ([a, b, q, x, lv, go, kids], path) => {
+    const y = Y[lv], r = R1[lv], below = !kids.length;
+    // A dot runs the whole way from the top to the last place people have reached.
+    if (path && q && !kids.some(k => k[2])) { const s = (2.2 * lv + 1.4).toFixed(1); for (let i = 0; i < 2; i++) runs += '<circle class="run" r="5.5"><animateMotion dur="' + s + 's" begin="-' + ((turn * .9 + i * s / 2) % s).toFixed(2) + 's" repeatCount="indefinite" path="' + path + '"/></circle>'; turn++; }
+    kids.forEach(k => { const ky = Y[k[4]], m = (y + ky) / 2, seg = 'C' + x + ' ' + (m + 14) + ' ' + k[3] + ' ' + (m - 14) + ' ' + k[3] + ' ' + ky; lines += '<path d="M' + x + ' ' + y + seg + '"/>'; walk(k, (path || 'M' + x + ' ' + y) + seg); });
+    nodes += '<g class="nd' + (q ? '' : ' z') + '"' + (go ? ' data-go="' + go + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/><text class="q" x="' + x + '" y="' + (y + r * .29).toFixed(1) + '" font-size="' + (r * .8).toFixed(1) + '">' + q + '</text>'
+      + (below ? '<text class="a m" x="' + x + '" y="' + (y + r + 23) + '">' + a + '</text>' + (b ? '<text class="b m" x="' + x + '" y="' + (y + r + 41) + '">' + b + '</text>' : '') : '<text class="a" x="' + (x + r + 13) + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b" x="' + (x + r + 13) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
+  };
+  walk(tree, '');
+  const box = H('div', 'fun-s'); box.innerHTML = '<svg viewBox="0 0 940 572" role="group" aria-label="Where they went">' + lines + runs + nodes + '</svg>';
   box.querySelectorAll('[data-go]').forEach(g => { const go = () => nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   const mu = p.filter(x => x.C + x.T + x.R > 1).length;
   return H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
