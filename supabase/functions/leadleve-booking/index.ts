@@ -123,7 +123,7 @@ function dpaShell(inner: string) {
 ${inner}
 <p style="margin:26px 0 0;font-size:15px;line-height:1.6">Let's get you home,<br><b>The Down Payment Assistance Help Center LLC</b></p>
 </div>
-<p style="max-width:560px;margin:16px auto 0;text-align:center;font-size:11px;line-height:1.6;color:#52617C">The Down Payment Assistance Help Center LLC · NMLS #1577487 · Equal Housing Opportunity<br>30 N Gould St, Ste R, Sheridan, WY 82801</p>
+<p style="max-width:560px;margin:16px auto 0;text-align:center;font-size:11px;line-height:1.6;color:#52617C">The Down Payment Assistance Help Center LLC · NMLS #2927423 · Equal Housing Opportunity<br>30 N Gould St, Ste R, Sheridan, WY 82801</p>
 </div>`;
 }
 const btn = (href: string, label: string, ghost = false) =>

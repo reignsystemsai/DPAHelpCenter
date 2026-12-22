@@ -6,6 +6,7 @@ import { dirname, posix } from 'node:path';
 const project = 'fklchtsxahepzfzgcqdp';
 const branch = 'refs/heads/release/network-manager-live';
 const approvedFunctions = new Set([
+  'leadleve-booking',
   'daisy-practice',
   'dpa-google-ads-report',
   'doug-live-booking',

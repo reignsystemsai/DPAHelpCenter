@@ -1,6 +1,6 @@
 import { emailDesign, emailEditorBody } from './prephub-live-email.mjs';
 export const zone = 'America/New_York';
-export const footer = 'DPA Help Center · 30 N Gould St, Ste R, Sheridan, WY 82801 · NMLS #1577487 · Equal Housing Opportunity';
+export const footer = 'DPA Help Center · 30 N Gould St, Ste R, Sheridan, WY 82801 · NMLS #2927423 · Equal Housing Opportunity';
 export const smsFooter = 'Reply STOP to opt out.';
 export const pieces = {
   invite28: ['email',emailDesign.invite28.subject,emailEditorBody('invite28')],
