@@ -1,4 +1,4 @@
-import { actions, createdLabel, handoffDone, handoffSteps, meter, percent } from './prephub-sections-model.mjs?v=4';
+import { actions, createdLabel, handoffDone, handoffSteps, meter, percent } from './prephub-sections-model.mjs?v=5';
 import { contactNumber, phoneActions } from './prephub-agent-ui.mjs?v=3';
 
 const letters = {credit:'C',income:'I',employment:'J',taxes:'T'};

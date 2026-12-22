@@ -91,3 +91,8 @@ body.mb-on{background:linear-gradient(180deg,#FBFCFF,#EEF3FF 50%,#F6F8FF) fixed!
   .mbx .ix{grid-template-columns:1fr}.mbx .ms{max-width:90%}
 }
 @media(prefers-reduced-motion:reduce){.mbx .dot,.mbx .sp circle{display:none}}
+.mb-loader{display:none}
+.mb-wait .mb-loader{position:fixed;inset:0;z-index:400;display:grid;place-content:center;justify-items:center;gap:18px;background:linear-gradient(180deg,#FBFCFF,#EEF3FF);color:#021124;font:900 26px Inter,Arial,sans-serif;letter-spacing:-.02em}
+.mb-loader span{color:#D22630}.mb-loader i{width:150px;height:4px;border-radius:4px;background:linear-gradient(90deg,#DDE5F5 0 35%,#D22630 35% 65%,#DDE5F5 65%);background-size:300% 100%;animation:mbload 1.2s linear infinite}
+@keyframes mbload{from{background-position:100% 0}to{background-position:0 0}}
+.mb-on #prepCrmBoard .tp-range{display:none!important}
