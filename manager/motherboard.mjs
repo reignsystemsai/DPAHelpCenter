@@ -21,15 +21,16 @@ let P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
 const F = { loc: 'All Florida', cur: '30 days' };
 
 async function load() {
-  const [LD, OP, AU, TS, AC, NU, SM, MR] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage'),
     get('prephub_audit_leads', 'lead_id,activity'),
     get('preparation_tasks', 'lead_id,task_key,completed,completed_at'),
     rpc('manager_motherboard_activity').catch(e => { console.warn('CreditLeve activity unavailable:', e.message); return null; }),
     rpc('manager_prephub_numbers').then(v => Array.isArray(v) ? v : []),
-    get('lead_communications', 'lead_id,channel,direction,occurred_at,status,template_key', q => q.in('channel', ['sms', 'email', 'call'])),
+    get('lead_communications', 'lead_id,channel,direction,occurred_at,status,template_key,queue:metadata->>sms_queue', q => q.in('channel', ['sms', 'email', 'call'])),
     rpc('manager_creditleve_mirror').catch(() => null),
+    rpc('manager_daisy_activity').catch(() => null),
   ]);
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
@@ -38,12 +39,15 @@ async function load() {
   const cm = {}, up = {}; PULSE = {};
   const beat = (k, t) => { if (t && !(PULSE[k] >= t)) PULSE[k] = t; };
   (MR || []).forEach(m => { if (m.tax_docs?.length) up[m.id] = m.tax_docs; });
+  const hand = new Set(DA?.hand || []);
   SM.forEach(x => {
+    if (DA && x.template_key === 'daisy_manager_call') return; // counted from Daisy's own call log below
     if (['canceled', 'failed'].includes(x.status) || x.template_key === 'prephub_sms_owner_forward') return;
-    const t = new Date(x.occurred_at), out = x.direction === 'outbound'; if (out) beat(x.channel === 'call' ? 'daisy' : x.template_key === 'prephub_sms_manual' ? 'hand' : x.channel, t); (cm[x.lead_id] ||= []).push({ ch: x.channel, key: x.template_key || '', out, t, auto: out && x.channel !== 'call' && x.template_key !== 'prephub_sms_manual',
+    const t = new Date(x.occurred_at), out = x.direction === 'outbound'; if (out) beat(x.channel === 'call' ? 'daisy' : hand.has(x.queue) ? 'hand' : x.channel, t); (cm[x.lead_id] ||= []).push({ ch: x.channel, key: x.template_key || '', out, t, auto: out && !hand.has(x.queue),
       hit: !out || (x.channel === 'email' && ['opened', 'clicked'].includes(x.status)) || (x.channel === 'call' && x.status === 'answered') });
     if (x.channel === 'sms' && out) (sm[x.lead_id] ||= []).push(t);
   });
+  (DA?.calls || []).forEach(c => { const t = new Date(c.at); beat('daisy', t); (cm[c.id] ||= []).push({ ch: 'call', key: 'daisy_call', out: true, auto: true, hit: !!c.ok, t }); });
   const D = v => v ? new Date(v) : null;
   (AC || []).forEach(a => CL[a.id] = { ...a, bks: a.bks || (a.bk ? [a.bk] : []), txs: a.txs || (a.tx ? Array(a.tn || 1).fill(a.tx) : []) });
   const L = (...v) => v.flat().filter(Boolean).map(q => q instanceof Date ? q : new Date(/^\d{4}-\d\d-\d\d$/.test(q) ? q + 'T12:00:00' : q));
@@ -249,7 +253,7 @@ const pulse = () => H('div', 'card cv-pulse', H('h3', '', 'System check'), H('di
 })));
 
 // Daisy: her calls, texts and emails, each on its own page with what was sent, who responded and which message is weak.
-const NAMES = { prephub_intake_lets_talk: "Let's talk", prephub_intake_welcome: 'Welcome', prephub_intake_dpa_welcome: 'DPA welcome', prephub_autopilot_welcome: 'PREPHUB welcome', prephub_sms_welcome: 'Welcome', prephub_sms_missed: 'Missed call', prephub_sms_dpa_start: 'DPA start', prephub_login_link: 'Login link', daisy_manager_call: 'Outbound call' };
+const NAMES = { prephub_intake_lets_talk: "Let's talk", prephub_intake_welcome: 'Welcome', prephub_intake_dpa_welcome: 'DPA welcome', prephub_autopilot_welcome: 'PREPHUB welcome', prephub_sms_welcome: 'Welcome', prephub_sms_missed: 'Missed call', prephub_sms_dpa_start: 'DPA start', prephub_login_link: 'Login link', daisy_manager_call: 'Outbound call', daisy_call: 'Follow-up call', prephub_sms_manual: 'Track message' };
 const label = k => NAMES[k] || cap(k.replace(/^prephub_(sms_|autopilot_|audit_|dpa_journey_)?/, '').replace(/[_-]+/g, ' ')) || 'Message';
 const daisy = (ch, title, word) => {
   const mine = q => q.ch === ch && (ch === 'call' ? /^daisy/.test(q.key) : q.out ? q.auto : true) && inT(q.t), any = x => x.m.some(mine), L = P.filter(x => inL(x) && any(x));
