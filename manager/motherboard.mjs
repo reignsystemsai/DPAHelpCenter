@@ -22,7 +22,7 @@ const F = { loc: 'All Florida', cur: '30 days' };
 
 async function load() {
   const [LD, OP, AU, TS, AC] = await Promise.all([
-    get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at'),
+    get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,archived_at,deleted_at,pipeline_stage'),
     get('prephub_audit_leads', 'lead_id,activity'),
     get('preparation_tasks', 'lead_id,task_key,completed'),
@@ -47,7 +47,7 @@ async function load() {
       id: l.id, n: cap(l.first_name) + ' ' + cap(l.last_name), em: (l.email || '').toLowerCase(), ph: String(l.phone || '').replace(/\D/g, '').slice(-10), st, city,
       area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '',
       t: new Date(l.created_at), arc: !!o.archived_at, C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
-      lg: D(lg), ap: !!o.app_started, sb: o.application_submitted_at, hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, stg: o.pipeline_stage,
+      lg: D(lg), ap: !!o.app_started, sb: o.application_submitted_at, hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage,
       dT: !!k.taxes, dI: !!k.dti, dJ: !!k.job, ...c,
     };
     x.R = x.I || x.J; x.D = l.nurture_track === 'dpa' || (x.ap && !(x.C || x.R || x.T)); x.ok = !!(x.pu || x.lg);
@@ -87,12 +87,15 @@ const ring = p => {
   if (!p) r.querySelector('.z').style.stroke = 'transparent';
   r.dataset.o = 188.5 * (1 - p / 100); r.append(H('b', '', p + '%')); return r;
 };
+// Credit and Review work the strongest files first: highest household income at the top.
+const HIGH = 70000, byIncome = k => k === 'C' || k === 'R';
 const row = (x, k) => {
   const nm = H('div', '', H('strong', '', x.n), H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase()));
   const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph;
   let need;
   if (k === 'D') need = H('div', '', x.hp ? M(x.hp) : 'No price', H('br'), H('em', '', x.cr ? 'Credit ' + x.cr : ''));
   else { need = H('div', 'ab'); [['C', 'Credit'], ['I', 'Income & debts'], ['J', 'Job history'], ['T', 'Taxes']].forEach(([q, t]) => { if (x[q]) { const u = H('u', '', q); u.title = t; need.append(u); } }); }
+  if (byIncome(k)) need = H('div', '', H('strong', '', x.inc ? M(x.inc) : 'No income'), x.inc >= HIGH ? H('em', 'red', 'High income') : null, need);
   const tr = H('div', 'tr'), s = stp(x, k);
   TK[k].forEach((q, i) => { if (i) tr.append(H('hr', i <= s ? 'on' : '')); const d = H('s', i < s ? 'on' : i === s ? 'now' : ''); d.title = q; tr.append(d); });
   const lm = H('div', '', ago(x.last)); if (!x.arc && stale(x)) lm.append(H('strong', 'red', 'Stalled'));
@@ -105,8 +108,8 @@ const group = (id, t, note, rows, k, right, sub) => {
   const b = btn('', ring(pct(rows.reduce((q, x) => q + stp(x, k), 0), rows.length * mx)), H('div', '', H('h3', '', t), H('p', '', rows.length + (rows.length === 1 ? ' person' : ' people') + ' · ' + note)), H('div', 'r', right || ''), H('span', 'ch', '⌄'));
   b.setAttribute('aria-expanded', opened.has(id));
   b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
-  const bd = H('div', 'bd', H('div', 'pr hd', ...[k === 'D' ? 'Buyer' : 'Person', 'Tap to call', k === 'D' ? 'Home price' : 'Needs', TK[k][0] + ' → ' + TK[k][mx], 'Last move', 'Next step'].map(q => H('span', '', q))));
-  [...rows].sort((a, c) => c.t - a.t).forEach(x => bd.append(row(x, k)));
+  const bd = H('div', 'bd', H('div', 'pr hd', ...[k === 'D' ? 'Buyer' : 'Person', 'Tap to call', k === 'D' ? 'Home price' : byIncome(k) ? 'Income' : 'Needs', TK[k][0] + ' → ' + TK[k][mx], 'Last move', 'Next step'].map(q => H('span', '', q))));
+  [...rows].sort((a, c) => (byIncome(k) ? c.inc - a.inc : 0) || c.t - a.t).forEach(x => bd.append(row(x, k)));
   if (!rows.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
   g.append(b, bd); return g;
 };
@@ -117,9 +120,9 @@ const flow = (t, sub, ss) => {
   ss.forEach(q => r.append(H('div', 'flc' + (q[1] ? '' : ' z'), H('b', '', q[1]), H('small', '', q[0]), H('em', '', q[2] || ''))));
   return H('div', 'card fl', H('h3', '', t, H('span', '', sub)), r);
 };
-const bar = t => {
+const bar = (t, f = () => 1) => {
   const s0 = H('select'), s1 = H('select'), s2 = H('select'), state = stOf(F.loc); s0.setAttribute('aria-label', 'State'); s1.setAttribute('aria-label', 'City'); s2.setAttribute('aria-label', 'Time');
-  const count = v => P.filter(x => inL(x, v) && inT(x.t)).length;
+  const count = v => P.filter(x => f(x) && inL(x, v) && inT(x.t)).length;
   const ad = (g, v, t, n = count(v)) => { const e = H('option', '', n === null ? t : t + ' (' + n + ')'); e.value = v; e.selected = v === F.loc; g.append(e); };
   const og = t => { const g = H('optgroup'); g.label = t; s1.append(g); return g; };
   [['All Florida', 'Florida'], ['Georgia', 'Georgia'], ['All states', 'All states']].forEach(([v, t]) => { ad(s0, v, t); s0.lastChild.selected = v === state; });
@@ -142,7 +145,6 @@ const bar = t => {
 const note = f => {
   const tot = P.filter(x => !x.arc && f(x)).length, sh = sel().filter(x => !x.arc && f(x)).length;
   const n = H('p', 'note', 'Showing ' + sh + ' of ' + tot + ' active · live as of ' + tm(asOf) + (linked ? '' : ' · CreditLeve activity is not connecting right now'));
-  if (sh < tot) { const b = btn('', 'Show everyone'); b.onclick = () => { F.loc = 'All states'; F.cur = '12 months'; all(); }; n.append(b); }
   return n;
 };
 const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append(H('div', '', H('b', '', v), H('small', '', l)))); return t; };
@@ -177,7 +179,7 @@ const page = {
   },
   prephub() {
     const A = sel().filter(x => !x.D), a = A.filter(x => !x.arc), c = f => a.filter(f).length, s = (t, f) => [t, c(f), pct(c(f), a.length) + '%'];
-    return [bar('PREPHUB'), note(x => !x.D), split(),
+    return [bar('PREPHUB', x => !x.D), note(x => !x.D), split(),
       flow('The path to 100%', 'active people', [['Active now', a.length, 'of ' + A.length + ' who came in'], s('Booked a call', x => x.bk), s('Picked up', x => x.pu), s('Report collected', x => x.rc), s('Logged in', x => x.lg)]),
       group('p1', 'New / Not Engaged', 'no live call or login yet', a.filter(x => !x.ok), 'P', st(a.filter(x => !x.ok))),
       group('p2', 'Engaged / Preparation', 'picked up or logged in', a.filter(x => x.ok), 'P', st(a.filter(x => x.ok))),
@@ -185,7 +187,7 @@ const page = {
   },
   dept(k, title, goal, extra, gs) {
     const A = sel().filter(x => x[k] && !x.D), a = A.filter(x => !x.arc);
-    return [bar(''), note(x => x[k] && !x.D),
+    return [bar('', x => x[k] && !x.D), note(x => x[k] && !x.D),
       flow('The ' + title + ' track', goal, [['Came into ' + title, A.length, 'in this window'], ['Active now', a.length, 'not archived'], ...extra.map(([t, f]) => { const n = a.filter(f).length; return [t, n, pct(n, a.length) + '% of active']; })]),
       ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), k)];
   },
@@ -197,7 +199,7 @@ const page = {
     [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Review done', 'finished', rDone]]),
   crm() {
     const a = sel().filter(x => x.D && !x.arc), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(a, 'hp'), cl = sum(a.filter(x => /closed/i.test(x.stg || '')), 'hp'), at = i => a.filter(x => stp(x, 'D') >= i);
-    return [bar(''), note(x => x.D), tiles([['Active Buyers', a.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(a, 'd'))]]),
+    return [bar('', x => x.D && !x.arc), note(x => x.D), tiles([['Active Buyers', a.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(a, 'd'))]]),
       flow('The money path', 'home value at each step', TK.D.map((q, i) => [q, at(i).length, M(sum(at(i), 'hp'))])), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', '')];
   },
 };
