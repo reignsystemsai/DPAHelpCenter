@@ -134,3 +134,5 @@ body.mb-on{background:linear-gradient(180deg,#FBFCFF,#EEF3FF 50%,#F6F8FF) fixed!
 /* Scrolling works everywhere; the bars themselves are never shown. */
 html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+.mbx .cv-stuck{margin:12px 0 2px;font-size:14px;color:#4a566c}.mbx .cv-stuck b{color:#D22630;font-weight:800}.mbx .cv-stuck b.ok{color:#021124}
+.mbx .cv-r.big{min-width:calc(var(--n,5)*130px)}.mbx .cv-r.big:before{left:calc(50%/var(--n,5));right:calc(50%/var(--n,5))}.mbx .cv-r.big .cv-x{margin:12px 6px 0}
