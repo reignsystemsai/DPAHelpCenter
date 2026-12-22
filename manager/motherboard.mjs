@@ -1,4 +1,4 @@
-// Motherboard: Today, Inbox, and the live PREPHUB / Credit / Taxes / Review / DPA panels that sit above the existing boards.
+// Motherboard: Today, Inbox, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
 import FLC from './florida-cities.mjs?v=1';
 
@@ -170,7 +170,7 @@ const next = (x, k) => {
   if (k === 'D') return x.ac ? ['Under contract next', 0] : x.la ? ['Agent Connect', 1] : x.lc ? ['Get lender approval', 1] : x.sb ? ['Live call about the application', 1] : x.ap ? ['Call, help finish application', 1] : ['Call, start application', 1];
   if (!x.ok) return [x.bk ? 'Rebook the call' : 'First live call', 1];
   const c = x.pd ? ['Work the file', 0] : x.rv ? ['Close the sale', 0] : x.rc ? ['Review credit report', 0] : ['Collect credit report', 0];
-  const t = x.dT ? ['Taxes done', 0] : ['Get tax returns uploaded', 0], r = x.I && !x.dI ? ['Go over income and debts', 0] : x.J && !x.dJ ? ['Go over work history', 0] : ['Review done', 0];
+  const t = x.dT ? ['Taxes done', 0] : ['Get tax returns uploaded', 0], r = x.I && !x.dI ? ['Go over income and debts', 0] : x.J && !x.dJ ? ['Go over work history', 0] : ['Income done', 0];
   return k === 'C' ? c : k === 'T' ? t : k === 'R' ? r : x.C ? c : x.R ? r : x.T ? t : ['Finish the readiness form', 0];
 };
 const TK = { C: ['Came in', 'Picked up', 'Report collected', 'Report reviewed', 'Paid'], T: ['Came in', 'Contacted', 'Taxes done'], R: ['Came in', 'Contacted', 'Income + job history done'], P: ['Came in', 'Contacted', 'Working in PREPHUB', '100% ready'], D: ['Ready', 'App started', 'App submitted', 'Live call', 'Lender approval', 'Agent Connect'] };
@@ -183,7 +183,7 @@ const ring = p => {
   if (!p) r.querySelector('.z').style.stroke = 'transparent';
   r.dataset.o = 188.5 * (1 - p / 100); r.append(H('b', '', p + '%')); return r;
 };
-// Credit and Review work the strongest files first: highest household income at the top.
+// Credit and Income work the strongest files first: highest household income at the top.
 const HIGH = 70000, byIncome = k => k === 'C' || k === 'R';
 const row = (x, k) => {
   const nm = H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', spot(x)) : null, H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase()));
@@ -281,7 +281,7 @@ const split = () => {
     ['DPA Department', '100% ready', d.length, 200, 1, 'crm', [
       ['Loan application', '', n(d, loan), 70, 2, 'crm', [['Lender', 'pre-approval', n(d, lender), 70, 3, 'crm', []]]],
       ['Realtor', '', n(d, realtor), 330, 2, 'crm', [['Title company', '', n(d, w('title')), 196, 3, 'crm', []], ['Home insurance', '', n(d, w('home')), 330, 3, 'crm', []], ['Home inspector', '', n(d, w('look')), 464, 3, 'crm', []]]]]],
-    ['PREPHUB', 'under 100%', p.length, 748, 1, 'prephub', [['Credit', '', n(p, x => x.C), 628, 2, 'credit', []], ['Taxes', '', n(p, x => x.T), 748, 2, 'tax', []], ['Review', '', n(p, x => x.R), 868, 2, 'review', []]]]]];
+    ['PREPHUB', 'under 100%', p.length, 748, 1, 'prephub', [['Credit', '', n(p, x => x.C), 628, 2, 'credit', []], ['Taxes', '', n(p, x => x.T), 748, 2, 'tax', []], ['Income', '', n(p, x => x.R), 868, 2, 'review', []]]]]];
   let lines = '', runs = '', nodes = '', turn = 0;
   const walk = ([a, b, q, x, lv, go, kids], path) => {
     const y = Y[lv], r = R1[lv], below = !kids.length;
@@ -362,7 +362,7 @@ const track = (name, red, all, stops, f, subOf) => {
 const START = [['In this time frame', x => x.t], ['Contacted', first('ct')], ['Logged in', first('lg')]];
 const ROADS = {
   T: ['TAX', 'TRACK', [...START, ['Returns uploaded', first('up')], ['Taxes done', first('dT')]]],
-  R: ['REVIEW', 'TRACK', [...START, ['Income + debts', first('dI')], ['Job history', first('dJ')], ['Review done', x => rDone(x) ? new Date(Math.max(x.t, ...x.e.dI, ...x.e.dJ)) : null]]],
+  R: ['INCOME', 'TRACK', [...START, ['Income + debts', first('dI')], ['Job history', first('dJ')], ['Income done', x => rDone(x) ? new Date(Math.max(x.t, ...x.e.dI, ...x.e.dJ)) : null]]],
   P: ['PREP', 'HUB', [['In this time frame', x => x.t], ['Took action', engaged], ['Picked up', any('pu', 'rc', 'rv')], ['Report collected', any('rc', 'rv')], ['Report reviewed', first('rv')]]],
   D: ['DPA', 'TRACK', [['Ready', x => x.in], ['App started', first('ap')], ['App submitted', first('sb')], ['Live call', first('lc')], ['Lender approval', first('la')], ['Agent Connect', first('ac')]]],
 };
@@ -477,7 +477,7 @@ const page = {
     return [pulse(), bar(PAST(), () => 1, x => inT(x.t)), note(() => 1),
       tiles([['New leads', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
       split(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
-      g('Review', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
+      g('Income', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
   },
   prephub() {
     // The PREPHUB total is everyone who came in; the sections below add back up to it.
@@ -499,8 +499,8 @@ const page = {
     [['Needs a live call', 'nobody has reached them yet', x => !x.pu && !x.rc], ['Collect the credit report', 'picked up, no report yet', x => x.pu && !x.rc], ['Review the report', 'report is in', x => x.rc && !x.pd], ['Paid', 'being worked', x => x.rc && x.pd]]),
   tax: () => page.dept('T', 'Taxes', 'goal: last 2 returns filed and uploaded', [['Contacted', 'ct'], ['Taxes done', 'dT']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !x.dT], ['Get the returns uploaded', 'contacted, not finished', x => x.ok && !x.dT], ['Taxes done', 'finished', x => x.dT]]),
-  review: () => page.dept('R', 'Review', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
-    [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Review done', 'finished', rDone]]),
+  review: () => page.dept('R', 'Income', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
+    [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Income done', 'finished', rDone]]),
   crm() {
     const a = sel().filter(x => x.D && !isArc(x)), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(a, 'hp'), cl = sum(a.filter(x => /closed/i.test(x.stg || '')), 'hp');
     return [track(...ROADS.D.slice(0, 2), pool(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),

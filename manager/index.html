@@ -193,7 +193,7 @@
   <link rel="stylesheet" href="/manager/prephub-call-tracker.css?v=3">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
   <link rel="stylesheet" href="/manager/prephub-sections.css?v=20261216-phone1">
-  <link rel="stylesheet" href="/manager/motherboard.css?v=13">
+  <link rel="stylesheet" href="/manager/motherboard.css?v=14">
   <link rel="manifest" href="/manager/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/manager/prephub-icon-192.png">
   <meta name="theme-color" content="#021124">
@@ -277,7 +277,7 @@
             <button class="nav-btn active" data-view="crm">DPA Department<span class="nav-count" id="dpaNavCount" hidden>0</span></button>
             <button class="nav-btn" data-view="credit">Credit Department</button>
             <button class="nav-btn" data-view="tax">Tax Department</button>
-            <button class="nav-btn" data-view="review">Review Department</button>
+            <button class="nav-btn" data-view="review">Income Department</button>
             <button class="nav-btn nav-placeholder" type="button" disabled aria-disabled="true">Solar Department<span class="nav-placeholder-tag">Later</span></button>
           </div>
         </div>
@@ -436,9 +436,9 @@
         </section>
 
         <section class="view" id="view-review">
-          <div class="page-head"><div><div class="eyebrow">Buyer Readiness Review</div><h2>Review <span>Department</span></h2><p>Review employment, income, co-signer, DTI, taxes, and credit before returning the permanent buyer record to PrepHub.</p></div><button class="primary" data-toast="Review leads will enter here automatically from PrepHub routing.">+ ADD REVIEW LEAD</button></div>
+          <div class="page-head"><div><div class="eyebrow">Buyer Readiness Review</div><h2>Income <span>Department</span></h2><p>Review employment, income, co-signer, DTI, taxes, and credit before returning the permanent buyer record to PrepHub.</p></div><button class="primary" data-toast="Income leads will enter here automatically from PrepHub routing.">+ ADD INCOME LEAD</button></div>
           <section class="panel">
-            <div class="panel-head"><div><h3>Review Department</h3><small>New review leads and active readiness work remain attached to the same lead ID.</small></div><span class="pill red">PrepHub routed</span></div>
+            <div class="panel-head"><div><h3>Income Department</h3><small>New income leads and active readiness work remain attached to the same lead ID.</small></div><span class="pill red">PrepHub routed</span></div>
             <div class="credit-board" id="reviewBoard"></div>
           </section>
         </section>
@@ -1107,7 +1107,7 @@
   <div class="batch-bar" id="batchBar" aria-live="polite">
     <div class="batch-count"><b id="batchCount">0</b><span id="batchLabel">leads selected</span></div>
     <button class="batch-action" id="batchRoundRobin" type="button"><span>↻</span>Round Robin</button>
-    <select class="batch-move" id="batchMove" aria-label="Move selected records"><option value="">Move…</option><optgroup label="Board"><option value="board:PrepHub">PrepHub</option><option value="board:DPA Department">DPA Department</option><option value="board:Credit Department">Credit Department</option><option value="board:Tax Department">Tax Department</option><option value="board:Review Department">Review Department</option></optgroup><optgroup label="Group"><option value="group:New Leads">New Leads</option><option value="group:Under Contract">Under Contract</option><option value="group:Clear to Close">Clear to Close</option><option value="group:Closed Date">Closed Date</option></optgroup><optgroup label="Month"><option value="month:0">January</option><option value="month:1">February</option><option value="month:2">March</option><option value="month:3">April</option><option value="month:4">May</option><option value="month:5">June</option><option value="month:6">July</option><option value="month:7">August</option><option value="month:8">September</option><option value="month:9">October</option><option value="month:10">November</option><option value="month:11">December</option><option value="month:remove">Remove from month</option></optgroup></select>
+    <select class="batch-move" id="batchMove" aria-label="Move selected records"><option value="">Move…</option><optgroup label="Board"><option value="board:PrepHub">PrepHub</option><option value="board:DPA Department">DPA Department</option><option value="board:Credit Department">Credit Department</option><option value="board:Tax Department">Tax Department</option><option value="board:Review Department">Income Department</option></optgroup><optgroup label="Group"><option value="group:New Leads">New Leads</option><option value="group:Under Contract">Under Contract</option><option value="group:Clear to Close">Clear to Close</option><option value="group:Closed Date">Closed Date</option></optgroup><optgroup label="Month"><option value="month:0">January</option><option value="month:1">February</option><option value="month:2">March</option><option value="month:3">April</option><option value="month:4">May</option><option value="month:5">June</option><option value="month:6">July</option><option value="month:7">August</option><option value="month:8">September</option><option value="month:9">October</option><option value="month:10">November</option><option value="month:11">December</option><option value="month:remove">Remove from month</option></optgroup></select>
     <button class="batch-action" id="batchDuplicate" type="button"><span>▣</span>Duplicate</button>
     <button class="batch-action" id="batchExport" type="button"><span>⇧</span>Export</button>
     <button class="batch-action danger" id="batchArchive" type="button"><span>□</span>Archive</button>
@@ -1301,7 +1301,7 @@
       crm:["DPA Department","Qualified buyers moving from readiness to closing."],
       credit:["Credit Department","Credit readiness, bureau work, disputes and PrepHub routing."],
       tax:["Tax Department","Tax-filing readiness, active work and PrepHub return routing."],
-      review:["Review Department","Employment, income, DTI, co-signer, tax and credit readiness review."],
+      review:["Income Department","Employment, income, DTI, co-signer, tax and credit readiness review."],
       prephub:["PrepHub",""],
       marketing:["Marketing","Ad performance, lead sources and nurture campaigns."],
       "self-audit":["Self-Audit","Business alerts, audit findings and approvals."],
@@ -1987,7 +1987,7 @@
     function renderReview(){
       const active=departmentLeads.filter(b=>!b.archived&&(b.incomeValue<70000||!employmentReady(b.employment))),columns=reviewWorkflowOpen?reviewWorkflowColumns:reviewColumns,allSelected=active.length&&active.every(b=>selectedBuyerIds.has(b.id));
       const buyerRows=active.map(b=>`<div class="credit-grid ${reviewWorkflowOpen?"review-workflow-grid":"review-lead-grid"} credit-grid-row ${selectedBuyerIds.has(b.id)?"selected":""}" data-review-buyer="${b.id}"><div class="crm-select-cell"><input class="review-lead-check lead-check" type="checkbox" data-buyer="${b.id}" aria-label="Select ${b.name}" ${selectedBuyerIds.has(b.id)?"checked":""}></div>${columns.map((column,index)=>`<div class="${index===0?"credit-name":""}">${index===0?`<span class="stage-dot"></span><span class="grab-handle">⠿</span><span>${b.name}${renderLeadLadder(b.dbId)}</span>`:reviewField(b,column,reviewWorkflowOpen)}</div>`).join("")}</div>`).join("");
-      reviewBoard.innerHTML=`<section class="credit-group review-group ${reviewCollapsed?"collapsed":""} ${reviewWorkflowOpen?"workflow-mode":""}"><div class="credit-group-title"><button class="credit-collapse review-collapse" type="button" aria-expanded="${!reviewCollapsed&&!reviewWorkflowOpen}"><span class="credit-arrow">${reviewWorkflowOpen?"›":"⌄"}</span>New Leads</button><button class="workflow-toggle ${reviewWorkflowOpen?"active":""}" type="button" id="reviewWorkflowToggle"><span aria-hidden="true">${reviewWorkflowOpen?"⌄":"›"}</span> Review Workflow</button></div><div class="credit-grid ${reviewWorkflowOpen?"review-workflow-grid":"review-lead-grid"} credit-grid-head"><div class="crm-select-cell"><input class="review-stage-check stage-check" type="checkbox" aria-label="Select all Review Department leads" ${allSelected?"checked":""}></div>${columns.map(column=>`<div>${column}</div>`).join("")}</div>${buyerRows}</section>`;
+      reviewBoard.innerHTML=`<section class="credit-group review-group ${reviewCollapsed?"collapsed":""} ${reviewWorkflowOpen?"workflow-mode":""}"><div class="credit-group-title"><button class="credit-collapse review-collapse" type="button" aria-expanded="${!reviewCollapsed&&!reviewWorkflowOpen}"><span class="credit-arrow">${reviewWorkflowOpen?"›":"⌄"}</span>New Leads</button><button class="workflow-toggle ${reviewWorkflowOpen?"active":""}" type="button" id="reviewWorkflowToggle"><span aria-hidden="true">${reviewWorkflowOpen?"⌄":"›"}</span> Review Workflow</button></div><div class="credit-grid ${reviewWorkflowOpen?"review-workflow-grid":"review-lead-grid"} credit-grid-head"><div class="crm-select-cell"><input class="review-stage-check stage-check" type="checkbox" aria-label="Select all Income Department leads" ${allSelected?"checked":""}></div>${columns.map(column=>`<div>${column}</div>`).join("")}</div>${buyerRows}</section>`;
       reviewBoard.scrollLeft=0;
       reviewBoard.querySelector(".review-collapse").addEventListener("click",()=>{if(reviewWorkflowOpen){reviewWorkflowOpen=false;reviewCollapsed=false}else reviewCollapsed=!reviewCollapsed;renderReview()});
       reviewBoard.querySelector("#reviewWorkflowToggle").addEventListener("click",()=>{reviewWorkflowOpen=!reviewWorkflowOpen;reviewCollapsed=false;renderReview()});
