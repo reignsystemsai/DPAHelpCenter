@@ -72,7 +72,7 @@ async function load() {
   });
   P.forEach(x => { if (!x.nx) { const m = P.find(y => y !== x && y.em && y.em === x.em && y.nx); if (m) x.nx = m.nx; } });
   const byId = new Map(P.map(x => [x.id, x]));
-  CV = MR && MR.map(m => {
+  CV = MR && MR.filter(m => !/^test\b/i.test(m.name || '')).map(m => {
     const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x?.st || m.st || '';
     Object.entries(m.steps || {}).forEach(([k, v]) => { s[k] = new Date(v); });
     return { wid: m.wid, n: x?.n || cap(m.name), ph: x?.ph || String(m.phone || '').replace(/\D/g, '').slice(-10), city, st, inc: x?.inc || 0, nx: x?.nx, cr: m.score || x?.cr || 0, notes: m.notes || 0, t: new Date(m.at), s,
