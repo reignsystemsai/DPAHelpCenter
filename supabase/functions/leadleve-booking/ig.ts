@@ -26,7 +26,8 @@ export function makeIg(d: any) {
   const a = g.lead.assessment || {};
   // 100% ready: hand back their personal application link (same one the website gives 100% leads).
   let application: string | null = null;
-  if ((Number(g.lead.current_readiness_score) || 0) >= 100) {
+  // Only for a lead created by this same visit. A returning lead gets it by email or text, never on an unsigned page.
+  if ((Number(g.lead.current_readiness_score) || 0) >= 100 && Date.now() - Date.parse(l.created_at) < 3600000) {
     const { data: tok } = await db.rpc("prephub_issue_entry_link", { p_lead: l.id, p_destination: "application" });
     if (tok) application = "https://www.dpahelpcenter.com/application/#entry=" + encodeURIComponent(tok);
   }

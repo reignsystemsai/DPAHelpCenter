@@ -457,8 +457,9 @@ Deno.serve(async (req: Request) => {
 
     receipt = { key: await intakeReceiptKey(payload), lead: leadId };
     await saveReceipt(payload).catch(() => console.warn("PREPHUB receipt staging unavailable"));
-    // Returning person (same email or phone): update the lead we already have
-    // instead of creating a duplicate. Booking pages (/info/, /ig-call/) only ask
+    // Returning person: update the lead we already have instead of creating a duplicate.
+    // Only when BOTH the email and the phone match what is on file. Forms are not signed in, so a match on
+    // one alone must never let a stranger change the contact details of someone else's lead. Booking pages (/info/, /ig-call/) only ask
     // in ranges, so their answers never overwrite exact numbers already on file,
     // and "Not sure" (0) never erases a real credit score.
     const row:any = {
@@ -475,20 +476,25 @@ Deno.serve(async (req: Request) => {
     };
     let keepPlan = false;
     if (!cohort) {
-      const quoted = (v:string) => '"' + v.replace(/["\\]/g, "") + '"';
-      const { data: prior } = await supabase.from("prephub_leads")
-        .select("id,lead_id,email,phone,first_name,city,zip,home_price,estimated_dpa,credit_score,household_income,employment_history,tax_return_history,initial_readiness_score,current_readiness_score,focus_areas,route,results_url,assessment")
-        .neq("lead_id", leadId)
-        .or(`email.eq.${quoted(email)},phone.eq.${quoted(phone)}`)
+            const { data: prior } = await supabase.from("prephub_leads")
+        .select("id,lead_id,user_id,email,phone,first_name,last_name,city,zip,home_price,estimated_dpa,credit_score,household_income,employment_history,tax_return_history,initial_readiness_score,current_readiness_score,focus_areas,route,results_url,assessment")
+        .neq("lead_id", leadId).eq("email", email)
         .order("created_at", { ascending: true }).limit(10);
-      // Same email, or same phone AND same first name (so two people sharing a phone stay separate).
-      const old = (prior || []).find((p:any) => String(p.email || "").toLowerCase() === email ||
-        (p.phone === phone && String(p.first_name || "").trim().toLowerCase() === firstName.toLowerCase()));
+      const ten = (v:unknown) => String(v || "").replace(/\D/g, "").slice(-10);
+      const matches = (prior || []).filter((p:any) => ten(p.phone).length === 10 && ten(p.phone) === ten(phone));
+      const { data: ops, error: opsError } = matches.length ? await supabase.from("lead_operations").select("lead_id,archived_at,deleted_at,purging_at")
+        .in("lead_id", matches.map((p:any) => p.id)) : { data: [], error: null };
+      const hidden = new Set((ops || []).filter((o:any) => o.archived_at || o.deleted_at || o.purging_at).map((o:any) => o.lead_id));
+      const active = opsError ? [] : matches.filter((p:any) => !hidden.has(p.id));
+      // Prefer the lead they already signed in to.
+      const old = active.find((p:any) => p.user_id) || active[0];
       if (old) {
-        const ranged = /^\/(info|ig-call)\/?/.test(String(payload.landing_path || ""));
+        // Booking pages, and anyone with a PREPHUB sign-in, keep the plan they already have.
+        const ranged = Boolean(old.user_id) || /^\/(info|ig-call)\/?/.test(String(payload.landing_path || ""));
         const band = (n:number) => n < 580 ? 0 : n < 640 ? 1 : n < 700 ? 2 : 3;
         const oldCredit = Number(old.credit_score) || 0, newCredit = row.credit_score;
         row.lead_id = old.lead_id;
+        row.phone = old.phone; row.first_name = old.first_name || firstName; row.last_name = old.last_name || lastName;
         row.credit_score = !newCredit ? oldCredit
           : ranged && oldCredit && band(oldCredit) === band(newCredit) ? oldCredit : newCredit;
         if (ranged) {
@@ -497,7 +503,9 @@ Deno.serve(async (req: Request) => {
             if (old[k] !== null && old[k] !== undefined && old[k] !== "" && old[k] !== 0) row[k] = old[k];
           for (const k of ["initial_readiness_score","current_readiness_score","focus_areas"]) row[k] = old[k];
           row.assessment = { ...(old.assessment || {}), credit_score: row.credit_score,
-            latest_booking: payload, repeat_submissions: Number(old.assessment?.repeat_submissions || 0) + 1 };
+            latest_booking: payload,
+            ...(payload.sms_consent?.opted_in === true ? { sms_consent: payload.sms_consent } : {}),
+            ...(payload.voice_consent?.requested === true ? { voice_consent: payload.voice_consent } : {}), repeat_submissions: Number(old.assessment?.repeat_submissions || 0) + 1 };
         } else {
           row.assessment = { ...payload, credit_score: row.credit_score, earlier_lead_ids: [...(old.assessment?.earlier_lead_ids || []), leadId] };
         }

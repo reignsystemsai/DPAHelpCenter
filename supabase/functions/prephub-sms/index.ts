@@ -146,6 +146,24 @@ async function dispatchOwnerReminder(service:string,account:string,key?:string) 
   await rpc("owner_sms_reminder_send_status",{...attempt,p_status:status});
   return true;
 }
+
+// Short personal booking link for texts: dpahelpcenter.com/35k?CODE (FL), /12k?CODE (GA), /call?CODE otherwise.
+async function shortBookLink(leadId:string,state:string|null){
+  const full=await bookingLink(leadId);
+  const token=new URL(full).searchParams.get("t")||"";
+  const code=await rpc("dpa_book_short_issue",{p_lead:leadId,p_token:token}).catch(()=>null);
+  if(typeof code!=="string"||!/^[A-HJ-NP-Z2-9]{6}$/.test(code))return full;
+  return "dpahelpcenter.com/"+(state==="FL"?"35k":state==="GA"?"12k":"call")+"?"+code;
+}
+function welcomeSmsV2(firstName:string,score:number,state:string|null,link:string){
+  const name=/^[A-Za-z][A-Za-z '-]{0,24}$/.test(firstName||"")?firstName.trim():"";
+  const pct=Math.max(0,Math.min(100,Math.round(score)));
+  const amount=state==="FL"?"$35,000":state==="GA"?"$12,500":"";
+  const middle=pct>=100
+    ? (amount?"You could get up to "+amount+" toward your down payment / closing costs.":"You could get help toward your down payment / closing costs.")
+    : "You're closer to homeownership than you think, and we want to tell you why.";
+  return "DPA Help Center: Congrats"+(name?", "+name:"")+"!\n\nYour readiness score is "+pct+"%.\n\n"+middle+"\n\nBook your call:\n"+link+"\n\nReply STOP to opt out.";
+}
 async function planIntakeBody(details:any){
   const url=await prephubEntry(db,details.lead_id);
   const lead=await db.from("prephub_leads").select("assessment").eq("id",details.lead_id).single();
@@ -153,12 +171,9 @@ async function planIntakeBody(details:any){
   if(instagramHandoff(lead.data?.assessment)) {
     return approvedSmsFormat(instagramMessage(details.first_name) + " " + url);
   }
-  // Not 100% ready: the first text invites them to book a free 15-minute call (state-specific offer).
-  // 640+ credit books a prep call with a loan officer; under 640 books with a down payment specialist.
+  // Welcome text v2 (Dec 19 2026): score + one goal, book the call, on a short personal link.
   const state=resolveDpaOfferState(details);
-  const body=Number(details.score)<100
-    ? letsTalkSms({firstName:details.first_name,state,url:await bookingLink(details.lead_id)})
-    : prephubPlanSms({firstName:details.first_name,score:details.score,section:details.section,state,url});
+  const body=welcomeSmsV2(details.first_name,Number(details.score)||0,state,await shortBookLink(details.lead_id,state));
   if(dpaReadinessSmsSegments(body).segments>2)throw Error("PREPHUB plan text exceeds two segments");
   return body;
 }
@@ -672,7 +687,7 @@ Deno.serve(async req=>{
             await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Intake SMS permission unavailable"});
             continue;
           }
-          if(Number.isInteger(details.score)&&details.score>=0&&details.score<100){
+          if(Number.isInteger(details.score)&&details.score>=0&&details.score<=100){
             planBody=await planIntakeBody(details);
             const final=await rpc("prephub_intake_sms_details",params);
             if(!final){
