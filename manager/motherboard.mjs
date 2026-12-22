@@ -88,6 +88,8 @@ async function load() {
   CV = MR && MR.filter(m => !/^test\b/i.test(m.name || '')).map(m => {
     const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x?.st || m.st || '';
     Object.entries(m.steps || {}).forEach(([k, v]) => { s[k] = new Date(v); });
+    // A report cannot be collected without a pickup and a link, so a later step fills in any earlier one that was never marked.
+    ['Payment', 'Report reviewed', 'Report collected', 'Link sent', 'Picked up'].reduce((next, k) => s[k] || (next ? (s[k] = new Date(next - 1)) : null), null);
     return { wid: m.wid, n: x?.n || cap(m.name), ph: x?.ph || String(m.phone || '').replace(/\D/g, '').slice(-10), city, st, inc: x?.inc || 0, nx: x?.nx, cr: m.score || x?.cr || 0, notes: m.notes || 0, t: new Date(m.at), s,
       m: [...(cm[m.id] || []), ...[['calls', 'call', true, false], ['answered', 'call', true, true], ['texts', 'sms', true, false], ['replies', 'sms', false, true]].flatMap(([k, ch, out, hit]) => (m[k] || []).map(t => ({ ch, out, hit, auto: false, t: new Date(t) }))),
         // A pickup is proof of a call, even when the call itself was made from a personal phone and never logged.
@@ -217,6 +219,27 @@ const STAGES = [
 const POINTS = [['PU', 'Picked up'], ['LS', 'Link sent'], ['RC', 'Report collected'], ['RR', 'Report reviewed'], ['P', 'Payment']];
 // The road: who reached each stop, who is standing there now, and the calls, texts and emails that happened while they were at it.
 const stat = (l, v) => H('div', '', H('b', '', v), H('small', '', l));
+// One plain line under every road: where people stop, and the biggest loss before that.
+const stuck = (names, ns) => {
+  let last = 0; ns.forEach((n, i) => { if (n) last = i; });
+  const lost = ns.slice(1, last + 1).map((n, i) => [i, ns[i] ? pct(ns[i] - n, ns[i]) : 0]).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1])[0], p = H('p', 'cv-stuck');
+  if (!ns[0]) p.append('Nobody in this window.');
+  else if (last < ns.length - 1) p.append(H('b', '', 'Stops at ' + names[last]), ' · ' + ns[last] + (ns[last] === 1 ? ' person' : ' people') + ' here, nobody at ' + names[last + 1] + ' yet');
+  else p.append(H('b', 'ok', 'Moving all the way through'));
+  if (lost) p.append(' · biggest drop: ' + names[lost[0]] + ' → ' + names[lost[0] + 1] + ', ' + lost[1] + '% lost');
+  return p;
+};
+// Big circles with the traveling dot, for the Daisy pages. Each stop is [name, people] or [name, people, [[channel, count]...]].
+const circles = stops => {
+  const ns = stops.map(q => q[1].length); let last = 0; ns.forEach((n, i) => { if (n) last = i; });
+  const road = H('div', 'cv-r big'); road.style.setProperty('--n', stops.length);
+  for (let i = 0; i < 2; i++) { const d = H('i', 'dot'); d.style.setProperty('--to', (last + .5) / stops.length * 100 + '%'); road.append(d); }
+  stops.forEach(([l, ppl, by], i) => road.append(H('div', 'cv-s' + (ppl.length ? '' : ' z'), H('b', 'cv-n', ppl.length), H('strong', '', l), H('em', '', i ? pct(ppl.length, ns[0]) + '% made it' : 'everyone starts here'),
+    by ? H('div', 'cv-x', ...by.map(([t, n]) => { const u = H('u'); u.dataset.w = pct(n, ns[0]); return H('div', 'cv-l' + (n ? '' : ' no'), H('span', '', t), H('b', '', n), H('i', 'mt', u)); })) : null)));
+  return [H('div', 'cv-scroll', road), stuck(stops.map(q => q[0]), ns)];
+};
+// Did they take a real step (booked, picked up, logged in, applied, finished something) after the message?
+const moved = (x, t) => ['bk', 'pu', 'rc', 'rv', 'pd', 'lg', 'ap', 'sb', 'lc', 'la', 'ac', 'up', 'dT', 'dI', 'dJ'].some(k => x.e[k].some(d => d > t));
 const roadOf = (L, stops, chipOf, subOf) => {
   const at = (x, i) => { const from = i ? stops[i][1](x) : new Date(0), later = stops.slice(i + 1).map(q => q[1](x)).filter(d => d && d >= from), to = later.length ? new Date(Math.min(...later)) : new Date(8e15); return x.m.filter(q => q.t >= from && q.t < to); };
   let last = 0; stops.forEach((q, i) => { if (L.some(x => q[1](x))) last = i; });
@@ -230,13 +253,13 @@ const roadOf = (L, stops, chipOf, subOf) => {
     road.append(H('div', 'cv-s' + (N ? '' : ' z'), H('b', 'cv-n', N), H('strong', '', l), H('em', '', i ? pct(N, L.length) + '% made it' : 'everyone starts here'), subOf ? H('em', '', subOf(M2.map(q => q[0]))) : null, chip,
       H('div', 'cv-x', line('Call', 'call'), line('Text', 'sms'), line('Email', 'email'), H('div', 'cv-e' + (N && !eng ? ' no' : ''), H('b', '', N ? pct(eng, N) + '%' : '–'), ' engaged'), H('div', 'cv-a', N ? auto + ' automatic · ' + hand + ' by hand' : 'nobody here yet'))));
   });
-  return road;
+  return H('div', '', H('div', 'cv-scroll', road), stuck(stops.map(q => q[0]), stops.map(q => L.filter(q[1]).length)));
 };
 const first = k => x => x.e[k].length ? new Date(Math.min(...x.e[k])) : null;
 const inW = x => came(x) || Object.keys(x.e).some(k => has(x, k));
 const track = (name, red, L, stops, f, subOf) => {
   const act = L.filter(x => !x.arc), far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, inW); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
-  return H('div', 'card cv-hero', top, H('div', 'cv-scroll', roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' here now', act.some(x => far(x) === i) ? '#D22630' : ''], subOf)),
+  return H('div', 'card cv-hero', top, H('div', '', roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' here now', act.some(x => far(x) === i) ? '#D22630' : ''], subOf)),
     H('div', 'cv-strip', stat('Active now', act.length), stat('Archived', L.length - act.length), stat('Total', L.length), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
     H('p', 'note', 'Active + archived = total · here now counts active people · engaged = answered, replied or opened · live as of ' + tm(asOf)));
 };
@@ -290,7 +313,12 @@ const daisy = (ch, title, word) => {
   top.prepend(H('h2', 'cv-wm', tk ? tk[0].toUpperCase() + ' ' : 'DAISY ', H('span', '', title)));
   const card = (id, t, nt, head, rows, n = rows.length) => fold(id, t, n, nt, H('div', 'dz hd', ...head.map(q => H('span', '', q))), ...(rows.length ? rows : [H('p', 'note', 'Nothing in this window.')]));
   const live = last && Date.now() - last < 864e5;
-  return [H('div', 'card cv-hero', top, H('div', 'cv-strip', stat(word + ' out', out.length), stat('People', ppl.size), stat(names[1], na), stat(names[2], nb), stat(names[3], out.length ? pct(ch === 'sms' ? nb : na, out.length) + '%' : '–')),
+  const who = f => [...new Set(out.filter(f).map(o => o.x))], base = P.filter(x => inL(x) && on(x) && (inW(x) || ppl.has(x.id)));
+  const stops = ch === 'sms' ? [['On this track', base], ['Texted', who(() => 1)], ['Delivered', who(fa)], ['Replied', who(fb)], ['Moved forward', who(o => fb(o) && moved(o.x, o.q.t))]]
+    : ch === 'email' ? [['On this track', base], ['Emailed', who(() => 1)], ['Opened', who(fa)], ['Clicked', who(fb)], ['Moved forward', who(o => fb(o) && moved(o.x, o.q.t))]]
+    : [['On this track', base], ['Called', who(() => 1)], ['Answered', who(fa)], ['Moved forward', who(o => fa(o) && moved(o.x, o.q.t))]];
+  if (!tk) stops[0][0] = 'Leads';
+  return [H('div', 'card cv-hero', top, ...circles(stops), H('div', 'cv-strip', stat(word + ' out', out.length), stat('People', ppl.size), stat(names[1], na), stat(names[2], nb), stat(names[3], out.length ? pct(ch === 'sms' ? nb : na, out.length) + '%' : '–')),
     H('p', 'note' + (live || tk ? '' : ' bad'), (tk ? (last ? 'Last one on this track went out ' : 'Nothing has gone out on this track in this window') : live ? 'Working · last one went out ' : 'Quiet · last one went out ') + (last ? ago(last).toLowerCase() + ', ' + tm(last) : tk ? '' : 'never') + (back ? ' · ' + back + ' came in from clients' : ''))),
     tk ? H('div', 'card sp', H('h3', '', 'Messages on this track'), H('div', 'cv-scroll', heads(ch, 'Message'), ...(out.length ? itemize(ch, out) : [H('p', 'note', 'Nothing in this window.')])))
       : H('div', 'card sp', H('h3', '', 'By track'), H('p', 'note', 'Tap a track to see each message. Someone who needs two sections counts in both.'), H('div', 'cv-scroll', heads(ch, 'Track'), ...TRACKS.map(([t, f]) => { const w = score(ch, t, out.filter(o => f(o.x))); w.classList.add('go'); w.onclick = () => document.getElementById('nav-' + ch + '-' + t).click(); return w; }), score(ch, 'Everyone', out))),
@@ -302,10 +330,13 @@ const automation = () => {
   const any = x => x.m.some(q => q.out && q.auto && inT(q.t)), top = bar('', any, any), L = P.filter(inL2), CH = [['call', 'Calls'], ['sms', 'Texts'], ['email', 'Emails']];
   top.prepend(H('h2', 'cv-wm', 'AUTO', H('span', '', 'MATION')));
   const rate = (ch, l) => { const [, f, g] = SCORE[ch]; return l.length ? pct(l.filter(ch === 'sms' ? g : f).length, l.length) : null; };
-  const all = CH.flatMap(([ch]) => sentTo(L, ch)), ppl = new Set(all.map(o => o.x.id)), hit = L.filter(x => ppl.has(x.id) && x.m.some(q => q.hit && inT(q.t))).length;
+  const all = CH.flatMap(([ch]) => sentTo(L, ch)), ppl = new Set(all.map(o => o.x.id)), hit = new Set(CH.flatMap(([ch]) => sentTo(L, ch).filter(o => SCORE[ch][ch === 'sms' ? 2 : 1](o)).map(o => o.x.id))).size;
   const cards = CH.map(([ch, t]) => { const l = sentTo(L, ch), n = rate(ch, l), last = PULSE[ch === 'call' ? 'daisy' : ch], b = btn('au', H('div', '', H('strong', '', t), H('em', '', last ? 'last ' + ago(last).toLowerCase() + ', ' + tm(last) : 'never')), H('b', '', l.length), H('small', '', n === null ? 'nothing sent' : n + '% ' + { call: 'answered', sms: 'replied', email: 'opened' }[ch]), H('i', 'mt', (() => { const u = H('u'); u.dataset.w = n || 0; return u; })())); b.onclick = () => document.getElementById('nav-' + { call: 'dcalls', sms: 'dtexts', email: 'demails' }[ch]).click(); return b; });
-  const line = (t, S) => { const w = CH.map(([ch]) => { const l = sentTo(S, ch), n = rate(ch, l); return H('div', l.length ? '' : 'red', H('strong', '', l.length), n === null ? null : H('em', '', n + '%')); }), p = S.filter(any), h = p.filter(x => x.m.some(q => q.hit && inT(q.t))).length; return H('div', 'dz a', H('strong', '', t), H('div', '', p.length), ...w, H('div', p.length && !h ? 'red' : '', p.length ? pct(h, p.length) + '%' : '–')); };
-  return [H('div', 'card cv-hero', top, H('div', 'cv-strip', stat('Sent out', all.length), stat('People', ppl.size), stat('Responded', hit), stat('Engaged', pct(hit, ppl.size) + '%'), stat('No response', ppl.size - hit)), H('p', 'note', 'Automatic only · engaged = answered, replied or opened · live as of ' + tm(asOf))),
+  const base = P.filter(x => inL(x) && (inW(x) || ppl.has(x.id))), by = f => CH.map(([ch, t]) => [t, new Set(sentTo(L, ch).filter(o => f(ch, o)).map(o => o.x.id)).size]);
+  const ok = (ch, o) => SCORE[ch][ch === 'sms' ? 2 : 1](o), fwd = (ch, o) => ok(ch, o) && moved(o.x, o.q.t), set = f => [...new Set(CH.flatMap(([ch]) => sentTo(L, ch).filter(o => f(ch, o)).map(o => o.x)))];
+  const road = circles([['Leads', base], ['Contacted', set(() => 1), by(() => 1)], ['Responded', set(ok), by(ok)], ['Moved forward', set(fwd), by(fwd)]]);
+  const line = (t, S) => { const w = CH.map(([ch]) => { const l = sentTo(S, ch), n = rate(ch, l); return H('div', l.length ? '' : 'red', H('strong', '', l.length), n === null ? null : H('em', '', n + '%')); }), p = S.filter(any), h = p.filter(x => CH.some(([ch]) => sentTo([x], ch).some(o => SCORE[ch][ch === 'sms' ? 2 : 1](o)))).length; return H('div', 'dz a', H('strong', '', t), H('div', '', p.length), ...w, H('div', p.length && !h ? 'red' : '', p.length ? pct(h, p.length) + '%' : '–')); };
+  return [H('div', 'card cv-hero', top, ...road, H('div', 'cv-strip', stat('Sent out', all.length), stat('People', ppl.size), stat('Responded', hit), stat('Engaged', pct(hit, ppl.size) + '%'), stat('No response', ppl.size - hit)), H('p', 'note', 'Automatic only · responded = answered, replied or opened · moved forward = took a real step after that · live as of ' + tm(asOf))),
     H('div', 'au3', ...cards),
     H('div', 'card sp', H('h3', '', 'By track'), H('p', 'note', 'How many went out, and what percent got a response.'), H('div', 'cv-scroll', H('div', 'dz a hd', ...['Track', 'People', 'Calls', 'Texts', 'Emails', 'Engaged'].map(q => H('span', '', q))), ...TRACKS.map(([t, f]) => line(t, L.filter(f))), line('Everyone', L)))];
 };
@@ -316,7 +347,7 @@ const mirror = () => {
   const clients = L.length - of('arch').length, top = bar('', x => x.b !== 'ready', win, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
   const stops = [['Came in', x => x.t, 'new'], ['Picked up', x => x.s['Picked up'], 'eng'], ['Link sent', x => x.s['Link sent']], ['Report collected', x => x.s['Report collected'], 'proc'], ['Report reviewed', x => x.s['Report reviewed']], ['Closed', x => x.s['Payment'], 'closed'], ['DPA handoff', x => x.s['Payment'] && x.s['DPA ready'], 'handoff']];
   const road = roadOf(L, stops, (N, i) => { const sg = STAGES.find(q => q[0] === stops[i][2]); return sg ? [sg[1] + ' ' + of(sg[0]).length, sg[2]] : [N ? ' ' : 'Not marked yet']; });
-  const hero = H('div', 'card cv-hero', top, H('div', 'cv-scroll', road), H('div', 'cv-strip', stat('Clients', clients), stat('Archived', of('arch').length), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', of('ready').length)),
+  const hero = H('div', 'card cv-hero', top, road, H('div', 'cv-strip', stat('Clients', clients), stat('Archived', of('arch').length), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', of('ready').length)),
     H('p', 'note', 'Same people as CreditLeve · clients + archived = total leads · engaged = answered, replied or opened · live as of ' + tm(asOf)));
   const card = ([k, l, c, txt]) => {
     const rows = of(k).sort((a, b) => b.inc - a.inc || b.t - a.t), id = 'cv' + k, dot = H('i', 'cv-d'); dot.style.background = c;
