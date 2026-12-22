@@ -18,6 +18,14 @@ const AR = {
 };
 const cap = s => String(s || '').trim().replace(/\S+/g, w => w === w.toLowerCase() || w === w.toUpperCase() && w.length > 2 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
 let P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
+// Who is on right now: signed in to PREPHUB with the page showing, or a known person on the website, seen in the last 45 seconds.
+let LIVE = new Map(), GUESTS = 0, liveOk = false;
+async function loadLive() {
+  try { const r = await rpc('manager_live_people'); LIVE = new Map((r?.people || []).map(q => [q.id, q.at])); GUESTS = r?.guests || 0; liveOk = !!r; }
+  catch (e) { LIVE = new Map(); GUESTS = 0; liveOk = false; console.warn('Live people unavailable:', e.message); }
+}
+const on = x => LIVE.has(x.id), onNow = a => a.filter(on).length;
+const lamp = n => H('i', 'lamp' + (n ? ' lit' : ''));
 const F = { loc: 'All Florida', cur: '30 days' };
 
 async function load() {
@@ -90,7 +98,7 @@ async function load() {
     Object.entries(m.steps || {}).forEach(([k, v]) => { s[k] = new Date(v); });
     // A report cannot be collected without a pickup and a link, so a later step fills in any earlier one that was never marked.
     ['Payment', 'Report reviewed', 'Report collected', 'Link sent', 'Picked up'].reduce((next, k) => s[k] || (next ? (s[k] = new Date(next - 1)) : null), null);
-    return { wid: m.wid, n: x?.n || cap(m.name), ph: x?.ph || String(m.phone || '').replace(/\D/g, '').slice(-10), city, st, inc: x?.inc || 0, nx: x?.nx, arcAt: D(m.archived_at) || x?.arcAt || null, cr: m.score || x?.cr || 0, notes: m.notes || 0, t: new Date(m.at), s,
+    return { id: m.id, wid: m.wid, n: x?.n || cap(m.name), ph: x?.ph || String(m.phone || '').replace(/\D/g, '').slice(-10), city, st, inc: x?.inc || 0, nx: x?.nx, arcAt: D(m.archived_at) || x?.arcAt || null, cr: m.score || x?.cr || 0, notes: m.notes || 0, t: new Date(m.at), s,
       m: [...(cm[m.id] || []), ...[['calls', 'call', true, false], ['answered', 'call', true, true], ['texts', 'sms', true, false], ['replies', 'sms', false, true]].flatMap(([k, ch, out, hit]) => (m[k] || []).map(t => ({ ch, out, hit, auto: false, t: new Date(t) }))),
         // A pickup is proof of a call, even when the call itself was made from a personal phone and never logged.
         ...(s['Picked up'] && !m.answered?.length ? [{ ch: 'call', out: true, hit: true, auto: false, t: new Date(s['Picked up'] - 1) }] : [])].sort((a, b) => a.t - b.t),
@@ -107,7 +115,7 @@ const inL = (x, l = F.loc) => l.startsWith('g:') ? x.st === 'GA' && ck(x.city) =
 const came = x => inT(x.D ? x.in : x.t), has = (x, k) => x.e[k].some(inT);
 // A person belongs to the chosen days if they came in or did something in them.
 // Archived follows the day someone was archived, not the day they came in: anyone archived before the chosen days is already gone.
-const shelved = x => x.arc && inT(x.arcAt), live = x => !x.arc && inW(x), counted = x => live(x) || shelved(x);
+const shelved = x => x.arc && inT(x.arcAt), live = x => !x.arc && inW(x), counted = x => live(x) || shelved(x) || on(x);
 const pool = f => P.filter(x => inL(x) && f(x) && counted(x));
 const sel = () => P.filter(x => inL(x) && (came(x) || Object.keys(x.e).some(k => has(x, k))));
 const days = d => { const e = new Date(d); e.setHours(0, 0, 0, 0); return Math.round((mid - e) / 864e5); };
@@ -138,7 +146,7 @@ const ring = p => {
 // Credit and Review work the strongest files first: highest household income at the top.
 const HIGH = 70000, byIncome = k => k === 'C' || k === 'R';
 const row = (x, k) => {
-  const nm = H('div', '', H('strong', '', x.n), H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase()));
+  const nm = H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', LIVE.get(x.id)) : null, H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase()));
   const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph;
   let need;
   if (k === 'D') need = H('div', '', x.hp ? M(x.hp) : 'No price', H('br'), H('em', '', x.cr ? 'Credit ' + x.cr : ''));
@@ -148,16 +156,39 @@ const row = (x, k) => {
   TK[k].forEach((q, i) => { if (i) tr.append(H('hr', i <= s ? 'on' : '')); const d = H('s', i < s ? 'on' : i === s ? 'now' : ''); d.title = q; tr.append(d); });
   const lm = H('div', '', ago(x.last)); if (!x.arc && stale(x)) lm.append(H('strong', 'red', 'Stalled'));
   const [nt, rd] = x.arc ? ['Archived', 0] : next(x, k);
-  return H('div', 'pr', nm, H('div', '', a), need, tr, lm, H('div', 'nx' + (rd ? ' red' : ''), nt));
+  const line = H('div', 'pr' + (on(x) ? ' lit' : ''), nm, H('div', '', a), need, tr, lm, H('div', 'nx' + (rd ? ' red' : ''), nt)); line.dataset.person = x.id; return line;
 };
 const opened = new Set();
+// Tap any "active now": a glass screen with the people who are on, a call button each, and a jump to their row.
+const GLASS = H('dialog', 'liveBox'); let liveList = null;
+const tel = v => '(' + v.slice(0, 3) + ') ' + v.slice(3, 6) + '-' + v.slice(6);
+const jump = x => {
+  GLASS.close();
+  const find = () => document.querySelector('.view.active .mbx [data-person="' + x.id + '"]'), go = () => {
+    const r = find(); if (!r) return; const g = r.closest('.gp'); if (g && !g.classList.contains('open')) g.querySelector('button').click();
+    r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('found'); setTimeout(() => r.classList.remove('found'), 2600);
+  };
+  if (find()) go(); else { nav(x.D ? 'crm' : 'prephub').click(); setTimeout(go, 250); }
+};
+const paintLive = () => {
+  const seen = new Set(), a = liveList.filter(on).map(x => P.find(q => q.id === x.id) || x).filter(x => !seen.has(x.id) && seen.add(x.id)), shut = btn('lx', '✕'); shut.setAttribute('aria-label', 'Close'); shut.onclick = () => GLASS.close();
+  GLASS.replaceChildren(H('div', 'mbx', H('header', '', lamp(a.length), H('h3', '', a.length + ' active now'), shut),
+    ...(a.length ? a.map(x => {
+      const who = btn('lw', H('strong', '', x.n), H('em', 'at', LIVE.get(x.id)), H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase() + (x.e ? ' · next: ' + next(x, x.D ? 'D' : 'P')[0] : ''))); who.onclick = () => jump(x);
+      const call = H('a', 'lc', x.ph ? 'Call ' + tel(x.ph) : 'No phone'); if (x.ph) call.href = 'tel:+1' + x.ph;
+      return H('div', 'lp', who, call);
+    }) : [H('p', 'note', liveOk ? 'Nobody is on right now.' : 'Live status is not connecting right now.')])));
+};
+const showLive = a => { liveList = a; paintLive(); if (!GLASS.isConnected) document.body.append(GLASS); if (!GLASS.open) GLASS.showModal(); };
+GLASS.onclick = e => { if (e.target === GLASS) GLASS.close(); };
+const liveTag = rows => { const n = onNow(rows); if (!n) return null; const t = H('span', 'nowon tap', lamp(1), n + ' active now'); t.onclick = e => { e.stopPropagation(); showLive(rows); }; return t; };
 const group = (id, t, note, rows, k, right, sub) => {
   const mx = TK[k].length - 1, g = H('div', 'card gp' + (sub ? ' sub' : '') + (opened.has(id) ? ' open' : ''));
-  const b = btn('', ring(pct(rows.reduce((q, x) => q + stp(x, k), 0), rows.length * mx)), H('div', '', H('h3', '', t), H('p', '', rows.length + (rows.length === 1 ? ' person' : ' people') + ' · ' + note)), H('div', 'r', right || ''), H('span', 'ch', '⌄'));
+  const b = btn('', ring(pct(rows.reduce((q, x) => q + stp(x, k), 0), rows.length * mx)), H('div', '', H('h3', '', t), H('p', '', rows.length + (rows.length === 1 ? ' person' : ' people') + ' · ' + note)), H('div', 'r', liveTag(rows), right || ''), H('span', 'ch', '⌄'));
   b.setAttribute('aria-expanded', opened.has(id));
   b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
   const bd = H('div', 'bd', H('div', 'pr hd', ...[k === 'D' ? 'Buyer' : 'Person', 'Tap to call', k === 'D' ? 'Home price' : byIncome(k) ? 'Income' : 'Needs', TK[k][0] + ' → ' + TK[k][mx], 'Last move', 'Next step'].map(q => H('span', '', q))));
-  [...rows].sort((a, c) => (byIncome(k) ? c.inc - a.inc : 0) || c.t - a.t).forEach(x => bd.append(row(x, k)));
+  [...rows].sort((a, c) => on(c) - on(a) || (byIncome(k) ? c.inc - a.inc : 0) || c.t - a.t).forEach(x => bd.append(row(x, k)));
   if (!rows.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
   g.append(b, bd); return g;
 };
@@ -192,7 +223,9 @@ const bar = (t, f = () => 1, inWin = came, src = P) => {
 };
 const note = f => {
   const tot = P.filter(x => !x.arc && f(x)).length, sh = sel().filter(x => !x.arc && f(x)).length;
-  const n = H('p', 'note', 'Showing ' + sh + ' of ' + tot + ' active · live as of ' + tm(asOf) + (linked ? '' : ' · CreditLeve activity is not connecting right now'));
+  const n = H('p', 'note', 'Showing ' + sh + ' of ' + tot + ' open · as of ' + tm(asOf) + (linked ? '' : ' · CreditLeve activity is not connecting right now'));
+  const w = P.filter(x => inL(x) && f(x) && on(x)).length;
+  const who = P.filter(x => inL(x) && f(x)), tag = btn('nowon', lamp(w), H('b', '', liveOk ? w : '–'), ' active now' + (GUESTS ? ' · ' + GUESTS + (GUESTS === 1 ? ' visitor' : ' visitors') + ' on the website we can’t name yet' : '')); tag.onclick = () => showLive(who); n.prepend(tag, H('br'));
   return n;
 };
 const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append(H('div', '', H('b', '', v), H('small', '', l)))); return t; };
@@ -204,7 +237,7 @@ const split = () => {
   const k = H('div', 'spc');
   [['Credit', 'C', 'credit'], ['Taxes', 'T', 'tax'], ['Review', 'R', 'review']].forEach(([t, q, v]) => {
     const a = p.filter(x => x[q]), u = H('u'); u.dataset.w = pct(a.length, pn);
-    const b = btn('', H('b', '', a.length), H('div', '', H('strong', '', t), H('em', '', pct(a.length, pn) + '% of PREPHUB · ' + a.filter(x => !x.arc).length + ' active now'), H('i', 'mt', u)));
+    const b = btn('', H('b', '', a.length), H('div', '', H('strong', '', t), H('em', '', pct(a.length, pn) + '% of PREPHUB · ' + a.filter(x => !x.arc).length + ' open' + (onNow(a) ? ' · ' + onNow(a) + ' active now' : '')), H('i', 'mt', u)));
     b.onclick = () => nav(v).click(); k.append(b);
   });
   if (no) k.append(H('em', '', no + ' never finished the form, so no department yet.'));
@@ -222,6 +255,7 @@ const STAGES = [
 const POINTS = [['PU', 'Picked up'], ['LS', 'Link sent'], ['RC', 'Report collected'], ['RR', 'Report reviewed'], ['P', 'Payment']];
 // The road: who reached each stop, who is standing there now, and the calls, texts and emails that happened while they were at it.
 const stat = (l, v) => H('div', '', H('b', '', v), H('small', '', l));
+const statNow = a => { const n = onNow(a), e = btn('now' + (n ? ' lit' : ''), lamp(n), H('b', '', liveOk ? n : '–'), H('small', '', 'Active now')); e.onclick = () => showLive(a); return e; };
 // The dot covers the same ground per second on every road (the Credit pace), however many stops it has.
 const traveler = (to, i) => { const d = H('i', 'dot'), sec = Math.max(3, to / 10); d.style.setProperty('--to', to + '%'); d.style.animationDuration = sec + 's'; d.style.animationDelay = i * sec / 2 + 's'; return d; };
 // One plain line under every road: where people stop, and the biggest loss before that.
@@ -258,15 +292,16 @@ const roadOf = (L, stops, chipOf, subOf) => {
     road.append(H('div', 'cv-s' + (N ? '' : ' z'), H('b', 'cv-n', N), H('strong', '', l), H('em', '', i ? pct(N, L.length) + '% made it' : 'everyone starts here'), subOf ? H('em', '', subOf(M2.map(q => q[0]))) : null, chip,
       H('div', 'cv-x', line('Call', 'call'), line('Text', 'sms'), line('Email', 'email'), H('div', 'cv-e' + (N && !eng ? ' no' : ''), H('b', '', N ? pct(eng, N) + '%' : '–'), ' engaged'), H('div', 'cv-a', N ? auto + ' automatic · ' + hand + ' by hand' : 'nobody here yet'))));
   });
-  return H('div', '', H('div', 'cv-scroll', road), stuck(stops.map(q => q[0]), stops.map(q => L.filter(q[1]).length)));
+  const out = H('div', '', H('div', 'cv-scroll', road)); out.stops = stuck(stops.map(q => q[0]), stops.map(q => L.filter(q[1]).length)); return out; // the stop line sits under the tiles
 };
 const first = k => x => x.e[k].length ? new Date(Math.min(...x.e[k])) : null;
 const inW = x => came(x) || Object.keys(x.e).some(k => has(x, k));
 const track = (name, red, L, stops, f, subOf) => {
-  const act = L.filter(x => !x.arc), far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, counted); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
-  return H('div', 'card cv-hero', top, H('div', '', roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' here now', act.some(x => far(x) === i) ? '#D22630' : ''], subOf)),
-    H('div', 'cv-strip', stat('Active now', act.length), stat('Archived', L.length - act.length), stat('Total', L.length), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
-    H('p', 'note', 'Archived = archived in these days · active + archived = total · here now counts active people · engaged = answered, replied or opened · live as of ' + tm(asOf)));
+  const act = L.filter(x => !x.arc), arc = L.filter(shelved).length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, counted); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
+  const road = roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' at this step', act.some(x => far(x) === i) ? '#D22630' : ''], subOf);
+  return H('div', 'card cv-hero', top, road,
+    H('div', 'cv-strip', statNow(L), stat('Open', act.length), stat('Archived', arc), stat('Total', act.length + arc), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
+    road.stops);
 };
 const START = [['In this time frame', x => x.t], ['Contacted', first('ct')], ['Logged in', first('lg')]];
 const ROADS = {
@@ -348,15 +383,15 @@ const automation = () => {
 const inL2 = x => inL(x);
 
 const mirror = () => {
-  const win = x => x.b === 'arch' ? inT(x.arcAt) : inT(x.t) || Object.values(x.s).some(inT), A = CV.filter(x => inL(x) && win(x)), of = b => A.filter(x => x.b === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
+  const win = x => on(x) || (x.b === 'arch' ? inT(x.arcAt) : inT(x.t) || Object.values(x.s).some(inT)), A = CV.filter(x => inL(x) && win(x)), of = b => A.filter(x => x.b === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
   const clients = L.length - of('arch').length, top = bar('', x => x.b !== 'ready', win, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
   const stops = [['In this time frame', x => x.t, 'new'], ['Picked up', x => x.s['Picked up'], 'eng'], ['Link sent', x => x.s['Link sent']], ['Report collected', x => x.s['Report collected'], 'proc'], ['Report reviewed', x => x.s['Report reviewed']], ['Closed', x => x.s['Payment'], 'closed'], ['DPA handoff', x => x.s['Payment'] && x.s['DPA ready'], 'handoff']];
   const road = roadOf(L, stops, (N, i) => { const sg = STAGES.find(q => q[0] === stops[i][2]); return sg ? [sg[1] + ' ' + of(sg[0]).length, sg[2]] : [N ? ' ' : 'Not marked yet']; });
-  const hero = H('div', 'card cv-hero', top, road, H('div', 'cv-strip', stat('Clients', clients), stat('Archived', of('arch').length), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', of('ready').length)),
-    H('p', 'note', 'Same people as CreditLeve · archived = archived in these days · clients + archived = total leads · engaged = answered, replied or opened · live as of ' + tm(asOf)));
+  const hero = H('div', 'card cv-hero', top, road, H('div', 'cv-strip', statNow(A), stat('Clients', clients), stat('Archived', of('arch').length), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', of('ready').length)),
+    road.stops);
   const card = ([k, l, c, txt]) => {
-    const rows = of(k).sort((a, b) => b.inc - a.inc || b.t - a.t), id = 'cv' + k, dot = H('i', 'cv-d'); dot.style.background = c;
-    const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), b = btn('', dot, H('div', '', H('h3', '', l, H('span', '', rows.length)), H('p', '', txt)), H('span', 'ch', '⌄'));
+    const rows = of(k).sort((a, b) => on(b) - on(a) || b.inc - a.inc || b.t - a.t), id = 'cv' + k, dot = H('i', 'cv-d'); dot.style.background = c;
+    const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), b = btn('', dot, H('div', '', H('h3', '', l, H('span', '', rows.length)), H('p', '', txt), liveTag(rows)), H('span', 'ch', '⌄'));
     b.setAttribute('aria-expanded', opened.has(id)); b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
     const bd = H('div', 'bd');
     if (rows.length && k !== 'new' && k !== 'arch') bd.append(H('div', 'cv-t', ...POINTS.map(([, q]) => { const n = rows.filter(x => x.s[q]).length, z = ring(pct(n, rows.length)); z.querySelector('b').textContent = n; return H('div', '', z, H('div', '', H('strong', '', q), H('em', '', n + ' of ' + rows.length))); })));
@@ -366,7 +401,7 @@ const mirror = () => {
       const pt = H('div', 'cv-p', ...POINTS.map(([q, t]) => { const u = H('u', x.s[t] ? 'on' : '', q); u.title = t + (x.s[t] ? ' · done' : ' · not yet'); return u; }));
       const lh = x.m.filter(q => q.hit).pop(), lo = x.m.filter(q => q.out).pop();
       const ct = H('div', 'cv-k', H('div', '', ...[['call', 'Call'], ['sms', 'Text'], ['email', 'Email']].map(([ch, t]) => { const n = x.m.filter(q => q.ch === ch && q.out).length, h = x.m.some(q => q.ch === ch && q.hit), u = H('u', h ? 'hit' : n ? 'on' : '', t); u.title = t + ': ' + n + ' sent' + (h ? ' · they responded' : ''); return u; })), H('em', lh ? '' : 'red', lh ? 'Responded ' + ago(lh.t).toLowerCase() : lo ? 'No response yet' : 'Never contacted'));
-      bd.append(H('div', 'cvr', H('div', '', H('strong', '', x.n), x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, ct, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')));
+      const line = H('div', 'cvr' + (on(x) ? ' lit' : ''), H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', LIVE.get(x.id)) : null, x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, ct, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')); line.dataset.person = x.id; bd.append(line);
     });
     if (!rows.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
     g.append(b, bd); return g;
@@ -398,7 +433,7 @@ const page = {
   dept(k, title, goal, extra, gs) {
     const A = pool(x => x[k] && !x.D), a = A.filter(x => !x.arc);
     return [...(ROADS[k] ? [track(...ROADS[k].slice(0, 2), A, ROADS[k][2], x => x[k] && !x.D)] : [bar('', x => x[k] && !x.D), note(x => x[k] && !x.D),
-      flow('The ' + title + ' track', goal, [['Came into ' + title, A.filter(came).length, WIN()], ...extra.map(([t, q]) => [t, A.filter(x => has(x, q)).length, WIN()]), ['Active now', a.length, 'not archived']])]),
+      flow('The ' + title + ' track', goal, [['Came into ' + title, A.filter(came).length, WIN()], ...extra.map(([t, q]) => [t, A.filter(x => has(x, q)).length, WIN()]), ['Open', a.length, 'not archived']])]),
       ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), k), messages(k, A)];
   },
   dauto: automation, dcalls: () => daisy('call', 'CALLS', 'Calls'), dtexts: () => daisy('sms', 'TEXTS', 'Texts'), demails: () => daisy('email', 'EMAILS', 'Emails'),
@@ -447,6 +482,7 @@ const all = () => {
     R[v].replaceChildren(...page[v]());
     setTimeout(() => { R[v].querySelectorAll('.rg').forEach(r => r.querySelector('.z').style.strokeDashoffset = r.dataset.o); R[v].querySelectorAll('u[data-w]').forEach(u => u.style.width = u.dataset.w + '%'); }, 60);
   });
+  if (GLASS.open) paintLive();
   boards(); badges(); linkDays();
   if (shownLoc !== F.loc) { shownLoc = F.loc; window.dispatchEvent(new Event('mb-location')); }
 };
@@ -520,13 +556,18 @@ function build() {
 let started = false, busy = false;
 const refresh = async () => {
   if (busy || document.hidden) return; busy = true;
-  try { await load(); if (!document.activeElement?.closest?.('.mbx .bar')) all(); await inboxList(); } catch (e) { console.warn('Motherboard refresh:', e.message); } finally { busy = false; }
+  try { await Promise.all([load(), loadLive()]); if (!document.activeElement?.closest?.('.mbx .bar')) all(); await inboxList(); } catch (e) { console.warn('Motherboard refresh:', e.message); } finally { busy = false; }
+};
+// Lights follow people within 15 seconds; the page only redraws when someone comes or goes.
+const watch = async () => {
+  if (busy || document.hidden) return; const was = JSON.stringify([liveOk, GUESTS, ...LIVE]); await loadLive();
+  if (was !== JSON.stringify([liveOk, GUESTS, ...LIVE]) && !document.activeElement?.closest?.('.mbx .bar')) all();
 };
 async function start() {
   if (started) return; started = true;
-  try { await load(); build(); } catch (e) { started = false; console.error('Motherboard could not start:', e); return; } finally { document.body.classList.remove('mb-wait'); }
+  try { await Promise.all([load(), loadLive()]); build(); } catch (e) { started = false; console.error('Motherboard could not start:', e); return; } finally { document.body.classList.remove('mb-wait'); }
   inboxList().catch(e => IN.list.replaceChildren(H('p', 'note', e.message)));
-  setInterval(refresh, 60000); document.addEventListener('visibilitychange', refresh);
+  setInterval(refresh, 60000); setInterval(watch, 15000); document.addEventListener('visibilitychange', refresh);
 }
 window.addEventListener('prephub-manager-authenticated', start);
 if (typeof managerSession !== 'undefined' && managerSession) start();
