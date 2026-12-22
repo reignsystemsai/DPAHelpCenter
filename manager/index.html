@@ -259,13 +259,13 @@
       <nav class="nav" aria-labelledby="managerWorkspace">
         <div class="nav-group" data-nav-group="helix">
           <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="nav-group-helix">
-            Helix<span class="nav-count nav-group-count" hidden></span><span class="nav-group-chevron" aria-hidden="true"></span>
+            Daisy<span class="nav-count nav-group-count" hidden></span><span class="nav-group-chevron" aria-hidden="true"></span>
           </button>
           <div class="nav-group-links" id="nav-group-helix" hidden>
-            <button class="nav-btn" data-view="ai" data-helux-nav="outbound-q">Helix Outbound (Q)</button>
-            <button class="nav-btn" data-view="ai" data-helux-nav="outbound-uq">Helix Outbound (UQ)</button>
-            <button class="nav-btn" data-view="ai" data-helux-nav="inbound-q">Helix Inbound (Q)</button>
-            <button class="nav-btn" data-view="ai" data-helux-nav="inbound-uq">Helix Inbound (UQ)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="outbound-q">Daisy Outbound (Q)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="outbound-uq">Daisy Outbound (UQ)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="inbound-q">Daisy Inbound (Q)</button>
+            <button class="nav-btn" data-view="ai" data-helux-nav="inbound-uq">Daisy Inbound (UQ)</button>
           </div>
         </div>
         <div class="nav-group" data-nav-group="dashboards">
@@ -1016,8 +1016,8 @@
 </section></section>
 
         <section class="view" id="view-ai">
-          <div class="page-head"><div><div class="eyebrow">Helux Workforce</div><h2 id="heluxPageTitle">Outbound Call Control · Qualified</h2><p>Keep every qualified and unqualified inbound and outbound call queue separate for command and control.</p></div><button class="primary" data-toast="New call-control records will enter through the connected lead routes.">+ ADD CALL RECORD</button></div>
-          <section class="panel"><div class="panel-head"><div><h3 id="heluxBoardTitle">Helux Workforce - Outbound (Q)</h3><small>Five call-control groups, 24 fields, and no subitems.</small></div></div><div class="helux-board" id="heluxBoard"></div></section>
+          <div class="page-head"><div><div class="eyebrow">Daisy</div><h2 id="heluxPageTitle">Outbound Call Control · Qualified</h2><p>Keep every qualified and unqualified inbound and outbound call queue separate for command and control.</p></div><button class="primary" data-toast="New call-control records will enter through the connected lead routes.">+ ADD CALL RECORD</button></div>
+          <section class="panel"><div class="panel-head"><div><h3 id="heluxBoardTitle">Daisy - Outbound (Q)</h3><small>Five call-control groups, 24 fields, and no subitems.</small></div></div><div class="helux-board" id="heluxBoard"></div></section>
         </section>
       </div>
       <dialog id="leadWebinarDialog" class="webinar-video-preview" style="max-width:calc(100% - 30px)" aria-labelledby="leadWebinarTitle">
@@ -1312,7 +1312,7 @@
       webinar:["Webinar Center",""],
       archive:["Archive","New leads with no engagement after 30 days."],scripts:["Scripts","Inbound and outbound scripts, saved versions and call preparation."],
       partners:["Partner Network","Agent profiles, routing, territories and performance."],
-      ai:["Helux Workforce","Outbound call control, callbacks, outcomes, consent, and human handoffs."]
+      ai:["Daisy","Outbound call control, callbacks, outcomes, consent, and human handoffs."]
     };
 
     const stages=[
@@ -1340,10 +1340,10 @@
     let deleteSelectionType="buyers";
     const selectedPrepIds=new Set();
     const heluxBoardConfigs={
-      "outbound-q":{title:"Helux Workforce - Outbound (Q)",page:"Outbound Call Control · Qualified"},
-      "outbound-uq":{title:"Helux Workforce - Outbound (UQ)",page:"Outbound Call Control · Unqualified"},
-      "inbound-q":{title:"Helux Workforce - Inbound (Q)",page:"Inbound Call Control · Qualified"},
-      "inbound-uq":{title:"Helux Workforce - Inbound (UQ)",page:"Inbound Call Control · Unqualified"}
+      "outbound-q":{title:"Daisy - Outbound (Q)",page:"Outbound Call Control · Qualified"},
+      "outbound-uq":{title:"Daisy - Outbound (UQ)",page:"Outbound Call Control · Unqualified"},
+      "inbound-q":{title:"Daisy - Inbound (Q)",page:"Inbound Call Control · Qualified"},
+      "inbound-uq":{title:"Daisy - Inbound (UQ)",page:"Inbound Call Control · Unqualified"}
     };
     const heluxRecords=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,[]]));
     const selectedHeluxIds=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,new Set()]));
