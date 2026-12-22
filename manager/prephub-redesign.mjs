@@ -87,7 +87,7 @@ export function mountPrepRedesign(root, options) {
           <summary>All leads <span>${list.length}</span></summary>${table(list,key,agents)}</details>
       </section>`;
     }).join('')}`;
-    if (options.archiveRoot) {
+    if (options.archiveRoot && !window.mbArchivePage) {
       const archived = summary.groups.archive;
       options.archiveRoot.innerHTML = `<section class="pn phs-archive" aria-label="Archive"><h2>Archive <span>${archived.length}</span></h2>
         <small>New leads with no engagement 30 days after they came in. Uses the PrepHub date range.</small>
