@@ -351,7 +351,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (req.method !== "POST") return reply({ error: "Use POST." }, 405);
   try {
-    const raw = await req.text(); if (raw.length > 4000) throw new Problem(413, "Request is too large.");
+    // Signed-in people can send a voice recording, the phone server sends transcripts, and everyone else gets a small limit.
+    const most = req.headers.get("x-ws-session") || req.headers.get("authorization") ? 8.5e6 : req.headers.get("x-helux-key") ? 4e5 : 4000;
+    if (Number(req.headers.get("content-length") || 0) > most) throw new Problem(413, "Request is too large.");
+    const raw = await req.text(); if (raw.length > most) throw new Problem(413, "Request is too large.");
     return reply(await route(req, JSON.parse(raw || "{}")));
   } catch (e) {
     if (e instanceof Problem) return reply({ error: e.message }, e.status);
