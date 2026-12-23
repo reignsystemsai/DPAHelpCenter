@@ -132,7 +132,7 @@ async function load() {
     Object.entries(m.steps || {}).forEach(([k, v]) => { s[k] = new Date(v); });
     // A report cannot be collected without a pickup and a link, so a later step fills in any earlier one that was never marked.
     ['Payment', 'Report reviewed', 'Report collected', 'Link sent', 'Picked up'].reduce((next, k) => s[k] || (next ? (s[k] = new Date(next - 1)) : null), null);
-    return { id: m.id, wid: m.wid, n: x?.n || cap(m.name), ph: x?.ph || String(m.phone || '').replace(/\D/g, '').slice(-10), city, st, inc: x?.inc || 0, nx: x?.nx, arcAt: x?.arcAt || D(m.archived_at) || null, cr: m.score || x?.cr || 0, notes: m.notes || 0, t: new Date(m.at), s,
+    return { id: m.id, wid: m.wid, n: x?.n || cap(m.name), ph: x?.ph || String(m.phone || '').replace(/\D/g, '').slice(-10), city, st, inc: x?.inc || 0, nx: x?.nx, arcAt: x?.arcAt || D(m.archived_at) || null, cr: m.score || x?.cr || 0, notes: m.notes || 0, t: new Date(m.at), t0: x?.t, s,
       m: [...(cm[m.id] || []), ...[['calls', 'call', true, false], ['answered', 'call', true, true], ['texts', 'sms', true, false], ['replies', 'sms', false, true]].flatMap(([k, ch, out, hit]) => (m[k] || []).map(t => ({ ch, out, hit, auto: false, t: new Date(t) }))),
         // A pickup is proof of a call, even when the call itself was made from a personal phone and never logged.
         ...(s['Picked up'] && !m.answered?.length ? [{ ch: 'call', out: true, hit: true, auto: false, t: new Date(s['Picked up'] - 1) }] : [])].sort((a, b) => a.t - b.t),
@@ -151,6 +151,8 @@ const PAST = () => F.cur === 'Today' || F.cur === 'Yesterday' ? F.cur : 'Past ' 
 const ck = s => String(s || '').toLowerCase().replace(/^debart$/, 'debary').replace(/\bsaint\b/g, 'st').replace(/[^a-z]/g, '');
 const stOf = l => l === 'All states' ? l : l === 'Georgia' || l.startsWith('g:') ? 'Georgia' : 'All Florida';
 const inL = (x, l = F.loc) => l.startsWith('g:') ? x.st === 'GA' && ck(x.city) === ck(l.slice(2)) : l.startsWith('c:') ? x.st === 'FL' && ck(x.city) === ck(l.slice(2)) : l === 'All states' || (l === 'All Florida' ? x.st === 'FL' : x.area === l);
+// New means the day the lead came in. The top of every page, the menus, the badges and the map all use this one rule.
+const born = x => inT(x.t0 || x.t);
 const came = x => inT(x.D ? x.in : x.t), has = (x, k) => x.e[k].some(inT);
 // A person belongs to the chosen days if they came in or did something in them.
 // Archived follows the day someone was archived, not the day they came in: anyone archived before the chosen days is already gone.
@@ -222,9 +224,11 @@ const paintLive = () => {
 const showLive = a => { liveList = a; paintLive(); if (!GLASS.isConnected) document.body.append(GLASS); if (!GLASS.open) GLASS.showModal(); };
 GLASS.onclick = e => { if (e.target === GLASS) GLASS.close(); };
 const liveTag = rows => { const n = onNow(rows); if (!n) return null; const t = H('span', 'nowon tap', lamp(1), n + ' active now'); t.onclick = e => { e.stopPropagation(); showLive(rows); }; return t; };
+// People can be in a section because something happened with them, not because they are new. Say so.
+const older = (rows, did) => { const n = rows.filter(x => !born(x)).length; return n ? (n === rows.length ? '' : n + ' ') + 'came in earlier, ' + did + ' ' + (PER[F.cur] < 2 ? F.cur.toLowerCase() : 'in this time frame') + ' · ' : ''; };
 const group = (id, t, note, rows, k, right, sub) => {
   const mx = TK[k].length - 1, g = H('div', 'card gp' + (sub ? ' sub' : '') + (opened.has(id) ? ' open' : ''));
-  const b = btn('', ring(pct(rows.reduce((q, x) => q + stp(x, k), 0), rows.length * mx)), H('div', '', H('h3', '', t), H('p', '', rows.length + (rows.length === 1 ? ' person' : ' people') + ' · ' + note)), H('div', 'r', liveTag(rows), right || ''), H('span', 'ch', '⌄'));
+  const b = btn('', ring(pct(rows.reduce((q, x) => q + stp(x, k), 0), rows.length * mx)), H('div', '', H('h3', '', t), H('p', '', rows.length + (rows.length === 1 ? ' person' : ' people') + ' · ' + older(rows, rows.length && rows.every(isArc) ? 'archived' : 'active') + note)), H('div', 'r', liveTag(rows), right || ''), H('span', 'ch', '⌄'));
   b.setAttribute('aria-expanded', opened.has(id));
   b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
   const bd = H('div', 'bd', H('div', 'pr hd', ...[k === 'D' ? 'Buyer' : 'Person', 'Tap to call', k === 'D' ? 'Home price' : byIncome(k) ? 'Income' : 'Needs', TK[k][0] + ' → ' + TK[k][mx], 'Last move', 'Next step'].map(q => H('span', '', q))));
@@ -239,7 +243,7 @@ const flow = (t, sub, ss) => {
   ss.forEach(q => r.append(H('div', 'flc' + (q[1] ? '' : ' z'), H('b', '', q[1]), H('small', '', q[0]), H('em', '', q[2] || ''))));
   return H('div', 'card fl', H('h3', '', t, H('span', '', sub)), r);
 };
-const bar = (t, f = () => 1, inWin = came, src = P) => {
+const bar = (t, f = () => 1, inWin = born, src = P) => {
   const s0 = H('select'), s1 = H('select'), s2 = H('select'), state = stOf(F.loc); s0.setAttribute('aria-label', 'State'); s1.setAttribute('aria-label', 'City'); s2.setAttribute('aria-label', 'Time');
   const count = v => src.filter(x => f(x) && inL(x, v) && inWin(x)).length;
   const ad = (g, v, t, n = count(v)) => { const e = H('option', '', n === null ? t : t + ' (' + n + ')'); e.value = v; e.selected = v === F.loc; g.append(e); };
@@ -363,17 +367,17 @@ const first = k => x => x.e[k].length ? new Date(Math.min(...x.e[k])) : null;
 const any = (...k) => x => { const d = k.flatMap(q => x.e[q]); return d.length ? new Date(Math.min(...d)) : null; }, engaged = any('ct', 'lg', 'bk', 'pu', 'rc', 'rv');
 const inW = x => came(x) || Object.keys(x.e).some(k => has(x, k));
 const track = (name, red, all, stops, f, subOf) => {
-  const L = all.filter(x => live(x) || shelved(x)), act = L.filter(x => !isArc(x)), arc = L.filter(shelved).length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, counted); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
+  const L = all.filter(born), act = L.filter(x => !isArc(x)), arc = L.length - act.length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
   const road = roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' at this step', act.some(x => far(x) === i) ? '#D22630' : ''], subOf);
   return H('div', 'card cv-hero', top, road,
     H('div', 'cv-strip', statNow(all), stat('Open', act.length), stat('Archived', arc), stat('Total', act.length + arc), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
     road.stops);
 };
-const START = [['In this time frame', x => x.t], ['Contacted', first('ct')], ['Logged in', first('lg')]];
+const START = [['Came in', x => x.t], ['Contacted', first('ct')], ['Logged in', first('lg')]];
 const ROADS = {
   T: ['TAX', 'TRACK', [...START, ['Returns uploaded', first('up')], ['Taxes done', first('dT')]]],
   R: ['INCOME', 'TRACK', [...START, ['Income + debts', first('dI')], ['Job history', first('dJ')], ['Income done', x => rDone(x) ? new Date(Math.max(x.t, ...x.e.dI, ...x.e.dJ)) : null]]],
-  P: ['PREP', 'HUB', [['In this time frame', x => x.t], ['Took action', engaged], ['Picked up', any('pu', 'rc', 'rv')], ['Report collected', any('rc', 'rv')], ['Report reviewed', first('rv')]]],
+  P: ['PREP', 'HUB', [['Came in', x => x.t], ['Took action', engaged], ['Picked up', any('pu', 'rc', 'rv')], ['Report collected', any('rc', 'rv')], ['Report reviewed', first('rv')]]],
   D: ['DPA', 'TRACK', [['Ready', x => x.in], ['App started', first('ap')], ['App submitted', first('sb')], ['Live call', first('lc')], ['Lender approval', first('la')], ['Agent Connect', first('ac')]]],
 };
 // When did each part of the machine last work? Red means nothing in over a day.
@@ -415,7 +419,7 @@ const daisy = (ch, title, word) => {
   const mine = q => q.ch === ch && (ch === 'call' ? /^daisy/.test(q.key) : q.out ? q.auto : true) && inT(q.t), any = x => on(x) && x.m.some(mine), L = P.filter(x => inL(x) && any(x));
   const got = (x, q) => ch === 'email' || ch === 'call' ? q.hit : x.m.some(z => z.ch === ch && !z.out && z.t > q.t && z.t - q.t < 3 * 864e5);
   const out = L.flatMap(x => x.m.filter(q => mine(q) && q.out).map(q => ({ x, q, ok: got(x, q) }))).sort((a, b) => b.q.t - a.q.t), back = L.reduce((n, x) => n + x.m.filter(q => mine(q) && !q.out).length, 0);
-  const ppl = new Set(out.map(o => o.x.id)), top = bar('', any, any), last = tk ? out[0]?.q.t : PULSE[ch === 'call' ? 'daisy' : ch], [names, fa, fb] = SCORE[ch], na = out.filter(fa).length, nb = out.filter(fb).length;
+  const ppl = new Set(out.map(o => o.x.id)), top = bar('', on, x => inW(x) || x.m.some(q => mine(q) && q.out)), last = tk ? out[0]?.q.t : PULSE[ch === 'call' ? 'daisy' : ch], [names, fa, fb] = SCORE[ch], na = out.filter(fa).length, nb = out.filter(fb).length;
   top.prepend(H('h2', 'cv-wm', tk ? tk[0].toUpperCase() + ' ' : 'DAISY ', H('span', '', title)));
   const card = (id, t, nt, head, rows, n = rows.length) => fold(id, t, n, nt, H('div', 'dz hd', ...head.map(q => H('span', '', q))), ...(rows.length ? rows : [H('p', 'note', 'Nothing in this window.')]));
   const live = last && Date.now() - last < 864e5;
@@ -423,7 +427,7 @@ const daisy = (ch, title, word) => {
   const stops = ch === 'sms' ? [['On this track', base], ['Texted', who(() => 1)], ['Delivered', who(fa)], ['Replied', who(fb)], ['Moved forward', who(o => fb(o) && moved(o.x, o.q.t))]]
     : ch === 'email' ? [['On this track', base], ['Emailed', who(() => 1)], ['Opened', who(fa)], ['Clicked', who(fb)], ['Moved forward', who(o => fb(o) && moved(o.x, o.q.t))]]
     : [['On this track', base], ['Called', who(() => 1)], ['Answered', who(fa)], ['Moved forward', who(o => fa(o) && moved(o.x, o.q.t))]];
-  if (!tk) stops[0][0] = 'Leads';
+  if (!tk) stops[0][0] = 'Active people';
   return [H('div', 'card cv-hero', top, ...circles(stops), H('div', 'cv-strip', stat(word + ' out', out.length), stat('People', ppl.size), stat(names[1], na), stat(names[2], nb), stat(names[3], out.length ? pct(ch === 'sms' ? nb : na, out.length) + '%' : '–')),
     H('p', 'note' + (live || tk ? '' : ' bad'), (tk ? (last ? 'Last one on this track went out ' : 'Nothing has gone out on this track in this window') : live ? 'Working · last one went out ' : 'Quiet · last one went out ') + (last ? ago(last).toLowerCase() + ', ' + tm(last) : tk ? '' : 'never') + (back ? ' · ' + back + ' came in from clients' : ''))),
     tk ? H('div', 'card sp', H('h3', '', 'Messages on this track'), H('div', 'cv-scroll', heads(ch, 'Message'), ...(out.length ? itemize(ch, out) : [H('p', 'note', 'Nothing in this window.')])))
@@ -433,14 +437,14 @@ const daisy = (ch, title, word) => {
 
 // Everything Daisy and the automations did, all three channels on one page.
 const automation = () => {
-  const any = x => x.m.some(q => q.out && q.auto && inT(q.t)), top = bar('', any, any), L = P.filter(inL2), CH = [['call', 'Calls'], ['sms', 'Texts'], ['email', 'Emails']];
+  const any = x => x.m.some(q => q.out && q.auto && inT(q.t)), top = bar('', () => 1, x => inW(x) || any(x)), L = P.filter(inL2), CH = [['call', 'Calls'], ['sms', 'Texts'], ['email', 'Emails']];
   top.prepend(H('h2', 'cv-wm', 'AUTO', H('span', '', 'MATION')));
   const rate = (ch, l) => { const [, f, g] = SCORE[ch]; return l.length ? pct(l.filter(ch === 'sms' ? g : f).length, l.length) : null; };
   const all = CH.flatMap(([ch]) => sentTo(L, ch)), ppl = new Set(all.map(o => o.x.id)), hit = new Set(CH.flatMap(([ch]) => sentTo(L, ch).filter(o => SCORE[ch][ch === 'sms' ? 2 : 1](o)).map(o => o.x.id))).size;
   const cards = CH.map(([ch, t]) => { const l = sentTo(L, ch), n = rate(ch, l), last = PULSE[ch === 'call' ? 'daisy' : ch], b = btn('au', H('div', '', H('strong', '', t), H('em', '', last ? 'last ' + ago(last).toLowerCase() + ', ' + tm(last) : 'never')), H('b', '', l.length), H('small', '', n === null ? 'nothing sent' : n + '% ' + { call: 'answered', sms: 'replied', email: 'opened' }[ch]), H('i', 'mt', (() => { const u = H('u'); u.dataset.w = n || 0; return u; })())); b.onclick = () => document.getElementById('nav-' + { call: 'dcalls', sms: 'dtexts', email: 'demails' }[ch]).click(); return b; });
   const base = P.filter(x => inL(x) && (inW(x) || ppl.has(x.id))), by = f => CH.map(([ch, t]) => [t, new Set(sentTo(L, ch).filter(o => f(ch, o)).map(o => o.x.id)).size]);
   const ok = (ch, o) => SCORE[ch][ch === 'sms' ? 2 : 1](o), fwd = (ch, o) => ok(ch, o) && moved(o.x, o.q.t), set = f => [...new Set(CH.flatMap(([ch]) => sentTo(L, ch).filter(o => f(ch, o)).map(o => o.x)))];
-  const road = circles([['Leads', base], ['Contacted', set(() => 1), by(() => 1)], ['Responded', set(ok), by(ok)], ['Moved forward', set(fwd), by(fwd)]]);
+  const road = circles([['Active people', base], ['Contacted', set(() => 1), by(() => 1)], ['Responded', set(ok), by(ok)], ['Moved forward', set(fwd), by(fwd)]]);
   const line = (t, S) => { const w = CH.map(([ch]) => { const l = sentTo(S, ch), n = rate(ch, l); return H('div', l.length ? '' : 'red', H('strong', '', l.length), n === null ? null : H('em', '', n + '%')); }), p = S.filter(any), h = p.filter(x => CH.some(([ch]) => sentTo([x], ch).some(o => SCORE[ch][ch === 'sms' ? 2 : 1](o)))).length; return H('div', 'dz a', H('strong', '', t), H('div', '', p.length), ...w, H('div', p.length && !h ? 'red' : '', p.length ? pct(h, p.length) + '%' : '–')); };
   return [H('div', 'card cv-hero', top, ...road, H('div', 'cv-strip', stat('Sent out', all.length), stat('People', ppl.size), stat('Responded', hit), stat('Engaged', pct(hit, ppl.size) + '%'), stat('No response', ppl.size - hit)), H('p', 'note', 'Automatic only · responded = answered, replied or opened · moved forward = took a real step after that · live as of ' + tm(asOf))),
     H('div', 'au3', ...cards),
@@ -449,15 +453,15 @@ const automation = () => {
 const inL2 = x => inL(x);
 
 const mirror = () => {
-  const win = x => on(x) || (x.b === 'arch' && x.arcAt < STOP() ? inT(x.arcAt) : inT(x.t) || Object.values(x.s).some(inT)), A = CV.filter(x => inL(x) && win(x)), at = x => x.b === 'arch' && x.arcAt >= STOP() ? 'new' : x.b, of = b => A.filter(x => at(x) === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
-  const clients = L.length - of('arch').length, top = bar('', x => x.b !== 'ready', win, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
-  const stops = [['In this time frame', x => x.t, 'new'], ['Picked up', x => x.s['Picked up'], 'eng'], ['Link sent', x => x.s['Link sent']], ['Report collected', x => x.s['Report collected'], 'proc'], ['Report reviewed', x => x.s['Report reviewed']], ['Closed', x => x.s['Payment'], 'closed'], ['DPA handoff', x => x.s['Payment'] && x.s['DPA ready'], 'handoff']];
-  const road = roadOf(L, stops, (N, i) => { const sg = STAGES.find(q => q[0] === stops[i][2]); return sg ? [sg[1] + ' ' + of(sg[0]).length, sg[2]] : [N ? ' ' : 'Not marked yet']; });
-  const hero = H('div', 'card cv-hero', top, road, H('div', 'cv-strip', statNow(A), stat('Clients', clients), stat('Archived', of('arch').length), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', of('ready').length)),
+  const win = x => on(x) || (x.b === 'arch' && x.arcAt < STOP() ? inT(x.arcAt) : inT(x.t) || Object.values(x.s).some(inT)), A = CV.filter(x => inL(x) && win(x)), at = x => x.b === 'arch' && x.arcAt >= STOP() ? 'new' : x.b, of = b => A.filter(x => at(x) === b), fresh = b => of(b).filter(born), L = CV.filter(x => inL(x) && born(x) && x.b !== 'ready'), cl = fresh('closed').length + fresh('handoff').length;
+  const gone = L.filter(x => at(x) === 'arch').length, clients = L.length - gone, top = bar('', x => x.b !== 'ready', born, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
+  const stops = [['Came in', x => x.t, 'new'], ['Picked up', x => x.s['Picked up'], 'eng'], ['Link sent', x => x.s['Link sent']], ['Report collected', x => x.s['Report collected'], 'proc'], ['Report reviewed', x => x.s['Report reviewed']], ['Closed', x => x.s['Payment'], 'closed'], ['DPA handoff', x => x.s['Payment'] && x.s['DPA ready'], 'handoff']];
+  const road = roadOf(L, stops, (N, i) => { const sg = STAGES.find(q => q[0] === stops[i][2]); return sg ? [sg[1] + ' ' + fresh(sg[0]).length, sg[2]] : [N ? ' ' : 'Not marked yet']; });
+  const hero = H('div', 'card cv-hero', top, road, H('div', 'cv-strip', statNow(A), stat('Clients', clients), stat('Archived', gone), stat('Total leads', L.length), stat('Closings', pct(cl, L.length) + '%'), stat('DPA ready', fresh('ready').length)),
     road.stops);
   const card = ([k, l, c, txt]) => {
     const rows = of(k).sort((a, b) => on(b) - on(a) || b.inc - a.inc || b.t - a.t), id = 'cv' + k, dot = H('i', 'cv-d'); dot.style.background = c;
-    const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), b = btn('', dot, H('div', '', H('h3', '', l, H('span', '', rows.length)), H('p', '', txt), liveTag(rows)), H('span', 'ch', '⌄'));
+    const g = H('div', 'card gp cv' + (opened.has(id) ? ' open' : '')), b = btn('', dot, H('div', '', H('h3', '', l, H('span', '', rows.length)), H('p', '', older(rows, k === 'arch' ? 'archived' : 'active') + txt), liveTag(rows)), H('span', 'ch', '⌄'));
     b.setAttribute('aria-expanded', opened.has(id)); b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
     const bd = H('div', 'bd');
     if (rows.length && k !== 'new' && k !== 'arch') bd.append(H('div', 'cv-t', ...POINTS.map(([, q]) => { const n = rows.filter(x => x.s[q]).length, z = ring(pct(n, rows.length)); z.querySelector('b').textContent = n; return H('div', '', z, H('div', '', H('strong', '', q), H('em', '', n + ' of ' + rows.length))); })));
@@ -512,9 +516,9 @@ const page = {
   review: () => page.dept('R', 'Income', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Income done', 'finished', rDone]]),
   crm() {
-    const a = sel().filter(x => x.D && !isArc(x)), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(a, 'hp'), cl = sum(a.filter(x => /closed/i.test(x.stg || '')), 'hp');
+    const a = sel().filter(x => x.D && !isArc(x)), nw = a.filter(born), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(nw, 'hp'), cl = sum(nw.filter(x => /closed/i.test(x.stg || '')), 'hp');
     return [track(...ROADS.D.slice(0, 2), pool(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),
-      tiles([['Active Buyers', a.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(a, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), messages('D', sel().filter(x => x.D))];
+      tiles([['Active Buyers', nw.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(nw, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), messages('D', sel().filter(x => x.D))];
   },
 };
 
@@ -529,7 +533,7 @@ const boards = () => {
 };
 // Menu badges and the original PREPHUB counters follow the same state, city and days.
 const badges = () => {
-  const a = sel().filter(x => !isArc(x));
+  const a = P.filter(x => inL(x) && born(x) && !isArc(x));
   [['prephub', a.filter(x => !x.D).length], ['crm', a.filter(x => x.D).length]].forEach(([v, n]) => { const b = nav(v)?.querySelector('.nav-count'); if (b && b.textContent !== String(n)) b.textContent = n; });
 };
 let linkedDays = '';
