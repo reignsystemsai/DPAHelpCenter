@@ -48,10 +48,10 @@ async function email(notice: Notice, subject: string, message: string, branded?:
 
 async function textNotice(to: string, message: string) {
   const config = await rpc(admin, "prephub_sms_config");
-  const account = environment("TWILIO_ACCOUNT_SID") || config?.account;
+  const account = config?.account || environment("TWILIO_ACCOUNT_SID"); // same order as the booking alerts that already deliver
   const auth = environment("TWILIO_AUTH_TOKEN");
   const service = environment("TWILIO_MESSAGING_SERVICE_SID") || config?.service;
-  if (!/^AC[a-f0-9]{32}$/i.test(account) || !/^MG[a-f0-9]{32}$/i.test(service) || !auth) return "failed";
+  if (!/^AC[a-f0-9]{32}$/i.test(account) || !/^MG[a-f0-9]{32}$/i.test(service) || !auth) { console.error("Doug booking text not set up"); return "failed"; }
   const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`, {
     method: "POST", signal: AbortSignal.timeout(8000),
     headers: { Authorization: "Basic " + btoa(account + ":" + auth) },
