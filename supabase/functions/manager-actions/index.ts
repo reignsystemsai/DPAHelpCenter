@@ -108,7 +108,7 @@ Deno.serve(async (request) => {
       reply_to: "help@dpahelpcenter.com",
       to: [lead.email],
       subject,
-      html:renderDpaEmail({...publisher,title:subject,bodyHtml:`<p>Hi ${firstName},</p><p>Your homebuyer preparation is waiting in PREPHUB. Log in to review your preparation, organize your documents, and keep your next steps moving.</p><p>Your current preparation score is <strong>${Number(lead.current_readiness_score) || 0}%</strong>. This score supports preparation and is not a loan approval.</p>`,actions:[{label:"Log in to PREPHUB",url:loginUrl}]}),
+      html:renderDpaEmail({...publisher,title:subject,bodyHtml:`<p>Hi ${firstName},</p><p>Your homebuyer preparation is waiting in PREPHUB. Log in to review your preparation, organize your documents, and keep your next steps moving.</p><p>Your current readiness score is <strong>${Number(lead.current_readiness_score) || 0}%</strong>. This score supports preparation and is not a loan approval.</p>`,actions:[{label:"Log in to PREPHUB",url:loginUrl}]}),
       headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl),
       text: `Hi ${lead.first_name || "Homebuyer"},\n\nYour homebuyer preparation is waiting in PREPHUB. Log in to review your preparation, organize your documents, and keep moving.\n\n${loginUrl}`,
       tags: [{ name: "email_type", value: "manager_prep_followup" }],

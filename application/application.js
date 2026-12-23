@@ -133,15 +133,13 @@
     () => {
       const person=draft.borrowers[0];
       fields.append(row(person,contact));
-      // One box, right with their details. It goes away once their agreement is saved.
+      // Homepage leads agreed when they gave their name. Only someone who never saw that form gets this one line, with nothing to check.
       if (!lender && !agreed) {
-        const box = checkbox('I’ve read the ',consent,checked=>{consent=checked;el('next').disabled=el('save').disabled=!checked;});
+        const line = node('p','By continuing, you agree to our ','fine');
         const privacy = node('a','Privacy Policy');
         privacy.href = disclosuresUrl; privacy.target = '_blank'; privacy.rel = 'noopener noreferrer';
-        const words = node('span');
-        words.append(box.lastChild,privacy,document.createTextNode(' and agree to save and submit my application electronically.'));
-        box.append(words);
-        fields.append(box);
+        line.append(privacy,document.createTextNode(' and to apply electronically.'));
+        fields.append(line);
       }
       if (lender) fields.append(row(person,[['ssn',person.ssnOnFile?'Replace Social Security number (saved and masked)':'Social Security number','password']]));
     },
@@ -465,9 +463,9 @@
     qa=result.qa===true;
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
     if (!lender) skippedSteps.add(0).add(10);
-    consent=agreed=result.consented;
+    agreed=result.consented;consent=agreed||!lender;
     jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
-    step=consent && !skippedSteps.has(result.step)?result.step:firstStep();
+    step=agreed && !skippedSteps.has(result.step)?result.step:firstStep();
     if (result.submittedAt) {receipt(result.call);return;}
     if(qa)el('application-offer').hidden=true;
     else showApplicationOffer(result.leadState);

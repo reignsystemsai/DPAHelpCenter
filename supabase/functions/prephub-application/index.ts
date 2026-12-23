@@ -178,8 +178,13 @@ function preparePerson(person: any, previous: any, lender: string) {
 function readyPerson(person:any, lender: string) {
   return clean(person.firstName) && clean(person.lastName) && emailFormat.test(clean(person.email,320)) && (!lender || clean(person.ssn));
 }
-function recordedConsent(previous:any, version:string) {
-  return previous?.consent?.version === version ? previous.consent : {version,acceptedAt:new Date().toISOString()};
+// They already agreed on the homepage form when they gave their name (application_terms), so the application never asks again.
+function homepageTerms(record:any) {
+  const terms = [record.terms, record.returning_terms].find((entry:any) => entry?.version === '2026-12-23' && Number.isFinite(Date.parse(entry.accepted_at)));
+  return terms ? {acceptedAt:new Date(terms.accepted_at).toISOString(),source:'homepage_form',wording:clean(terms.text,300)} : null;
+}
+function recordedConsent(previous:any, version:string, homepage:any = null) {
+  return previous?.consent?.version === version ? previous.consent : {version,...(homepage || {acceptedAt:new Date().toISOString()})};
 }
 
 Deno.serve(async (req: Request) => {
@@ -322,7 +327,7 @@ Deno.serve(async (req: Request) => {
     const access = await db.from('prephub_application_access').select('lead_id').eq('user_id',uid).order('started_at',{ascending:false});
     check(access.error);
     const granted = access.data?.map(row=>row.lead_id).filter(uuid) || [];
-    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price,intake_state:assessment->>state');
+    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price,intake_state:assessment->>state,terms:assessment->application_terms,returning_terms:assessment->latest_booking->application_terms');
     leadQuery = granted.length
       ? leadQuery.or('nurture_track.eq.dpa,id.in.('+granted.join(',')+')')
       : leadQuery.eq('nurture_track','dpa');
@@ -426,7 +431,7 @@ Deno.serve(async (req: Request) => {
       return reply({
         leadId:record.id, leadState, draft, revision:row.data?.revision || 0, submittedAt:row.data?.submitted_at || null,
         step:previous?.step || 0, noticeVersion, coBorrowerToken:invitation?.token, coBorrowerSubmitted:!!invitation?.submitted_at,
-        consented:previous?.consent?.version === noticeVersion, lender, disclosuresUrl:disclosuresUrl.href,
+        consented:previous?.consent?.version === noticeVersion || (!lender && !!homepageTerms(record)), lender, disclosuresUrl:disclosuresUrl.href,
         ...(row.data?.submitted_at ? {call:await dougCall(record.id)} : {}),
       });
     }
@@ -462,7 +467,7 @@ Deno.serve(async (req: Request) => {
       throw new RequestError('Review the consent and required borrower details.',400);
     }
     const payload = {
-      draft, step:body.step, consent:recordedConsent(previous,noticeVersion),
+      draft, step:body.step, consent:recordedConsent(previous,noticeVersion,lender ? null : homepageTerms(record)),
       ...(submit ? {attestedAt:new Date().toISOString(),jointConsent} : {}),
     };
     const ciphertext = await encryptApplication(key, scope, payload);
