@@ -164,6 +164,13 @@ async function route(req: Request, b: Record<string, any>) {
   if (b.action === "send_updates") return await sendUpdates();
   if (b.action === "work_calls") return await workCalls();
   if (String(b.action).startsWith("voice_")) return await voice(req, b);
+  if (b.action === "test_call") { // our own tests: a practice line, or a call to a number on the owner's test list. Never a realtor.
+    if (!same(req.headers.get("x-worker-secret") || "", String((await db.rpc("prephub_autopilot_secret")).data || ""))) throw new Problem(401, "No.");
+    const phone = "+1" + ten(b.phone);
+    if (b.mode !== "loop" && !must(await db.from("dpa_ready_allow").select("value").eq("value", phone).maybeSingle())) throw new Problem(403, "locked");
+    const d = must(await db.from("bdm_calls").insert({ name: String(b.name || "Doug"), phone, client: String(b.client || "Omar"), mode: b.mode === "loop" ? "loop" : "phone", manual: true, status: "dialing", tries: 1, started_at: new Date().toISOString(), result: { owner_test: true, scene: String(b.scene || "").slice(0, 600) } }).select("id").single()) as any;
+    return { id: d.id, ok: await dial(d.id) };
+  }
   if (b.action === "link") { // public: whose link is this, so the form can say who will be kept updated
     const k = must(await db.from("bdm_links").select("slug,first_name").eq("slug", String(b.slug || "").toLowerCase().slice(0, 30)).maybeSingle());
     return k ? { ok: true, slug: k.slug, first: k.first_name } : { ok: false };
