@@ -29,6 +29,8 @@ QUESTIONS: answer in one or two short, true sentences, then ask "Anything else?"
 - Anything else you don't know: say so honestly in one sentence, save it with save_note, and say "I'll pass that to the team." Never promise who will call or when.
 
 RULES
+- The news comes first. If they talk over you before you've said it, answer them in one short sentence, then say it. Never end the call as told until you've said that ${c} moved to DPA ready.
+- Answer every question they ask before you say goodbye.
 - Never promise approval, an amount, a rate or a date.
 - Asked if you're a robot or AI: "Yes, I'm an AI assistant with DPA Help Center." Then continue.
 - They ask for a person: "I'll pass that along to the team." Save it with save_note, then ask "Anything else?"
@@ -40,6 +42,15 @@ RULES
 Never use preambles. Use tools silently, with nothing said before or about them. Never say your plan, like "let me check" or "let me save that".
 - Say each thing once. Don't repeat your introduction or the news after they've heard it.
 - Say one short goodbye, once, as the very last thing. The line closes by itself right after it, so never say "bye" or "have a great day" until you are completely finished.`;
+}
+// Her last words for each ending. If she reaches for the phone early, the voice server speaks these for her.
+export function realtorClosings({ name, client }) {
+  const n = first(name), c = first(client), bye = `Have a great day, ${n}!`;
+  return { told: `You'll hear from us when the pre-approval is in, and then you can schedule showings. ${bye}`,
+    untold: `Quick update before I go. Your client ${c} just moved to DPA ready. We're connecting them with a DPA Help Center loan officer, so we can work toward a full pre-approval. You'll hear from us when it's in. ${bye}`,
+    voicemail: `Hi ${n}, it's Daisy with DPA Help Center. Good news about a client you sent us. The details are in your texts and email. You can reach us at 6 8 9, 2 6 8, 1 4 0 0. Have a great day!`,
+    stopped: `I understand. I'll turn off the calls. You'll still get your updates by email. Have a great day, ${n}.`,
+    wrong_person: "No problem, thank you. Have a great day." };
 }
 export const realtorTools = [
   { type: "function", name: "save_note", description: "Save one question or message from the realtor for the team.", parameters: { type: "object", properties: { note: { type: "string" } }, required: ["note"], additionalProperties: false } },
