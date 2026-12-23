@@ -30,7 +30,7 @@
     ['shortSale','Have you completed a short sale in the past seven years?'],['foreclosure','Has a property been foreclosed on in the past seven years?'],
     ['bankruptcy','Have you declared bankruptcy in the past seven years?'],
   ];
-  let token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, attested = false, busy = false;
+  let token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, agreed = false, attested = false, busy = false;
   let qa = false;
   const fields = el('fields');
   const editor = el('editor');
@@ -123,16 +123,26 @@
   }
   const stepViews = [
     () => {
-      fields.append(node('p',lender ? 'Receiving lender: '+lender : 'Prepared for the DPA Help Center','note'),
-        node('p',lender ? 'This application saves information for the receiving lender’s review. PREPHUB does not pull credit reports.' : 'Your information is saved to your account. When you submit, the DPA Help Center team can review it. PREPHUB does not pull credit reports.'),
-        node('p',lender ? 'Read the lender’s disclosures before entering your information.' : 'Read our Privacy Policy before entering your information.'));
-      const privacy = node('a',lender ? 'Privacy and electronic records notices' : 'DPA Help Center Privacy Policy');
+      fields.append(node('p','Receiving lender: '+lender,'note'),
+        node('p','This application saves information for the receiving lender’s review. PREPHUB does not pull credit reports.'),
+        node('p','Read the lender’s disclosures before entering your information.'));
+      const privacy = node('a','Privacy and electronic records notices');
       privacy.href = disclosuresUrl; privacy.target = '_blank'; privacy.rel = 'noopener noreferrer';
-      fields.append(privacy,checkbox(lender ? 'I have received the current disclosures and consent to use electronic records and signatures.' : 'I have read the Privacy Policy and agree to save and submit my information electronically to the DPA Help Center.',consent,checked=>{consent=checked;el('next').disabled=!checked;}));
+      fields.append(privacy,checkbox('I have received the current disclosures and consent to use electronic records and signatures.',consent,checked=>{consent=checked;el('next').disabled=!checked;}));
     },
     () => {
       const person=draft.borrowers[0];
       fields.append(row(person,contact));
+      // One box, right with their details. It goes away once their agreement is saved.
+      if (!lender && !agreed) {
+        const box = checkbox('I’ve read the ',consent,checked=>{consent=checked;el('next').disabled=el('save').disabled=!checked;});
+        const privacy = node('a','Privacy Policy');
+        privacy.href = disclosuresUrl; privacy.target = '_blank'; privacy.rel = 'noopener noreferrer';
+        const words = node('span');
+        words.append(box.lastChild,privacy,document.createTextNode(' and agree to save and submit my application electronically.'));
+        box.append(words);
+        fields.append(box);
+      }
       if (lender) fields.append(row(person,[['ssn',person.ssnOnFile?'Replace Social Security number (saved and masked)':'Social Security number','password']]));
     },
     () => {
@@ -248,6 +258,7 @@
     return result;
   }
 
+  const firstStep = () => skippedSteps.has(0) ? 1 : 0;
   function render() {
     fields.replaceChildren();
     el('steps').replaceChildren();
@@ -256,14 +267,14 @@
     steps.forEach((name,index)=>{
       if (skippedSteps.has(index)) return;
       const control = button(name,()=>persist(index));
-      control.disabled = !consent && index!==0;
+      control.disabled = !agreed && index!==firstStep();
       if (index===step) control.setAttribute('aria-current','step');
       el('steps').append(control);
     });
-    el('back').disabled = step===0;
+    el('back').disabled = step===firstStep();
     el('save').disabled = !consent;
     el('next').textContent = step===steps.length-1?'Submit application':'Save and continue';
-    el('next').disabled = (!consent && step===0) || (!attested && step===steps.length-1);
+    el('next').disabled = (!consent && step===firstStep()) || (!attested && step===steps.length-1);
     stepViews[step]();
     const strip = el('steps'), here = strip.querySelector?.('[aria-current=step]');
     if (here) strip.scrollLeft = here.offsetLeft - strip.offsetLeft;
@@ -318,7 +329,7 @@
     el('steps').inert = true;
     try {
       const result = await request(submit?'submit':'save',{leadId, draft, step:target,revision,noticeVersion,consent,attested});
-      revision=result.revision;
+      revision=result.revision;agreed=true;
       if (result.submittedAt) {
         if (submit && !coBorrowerOnly) window.DpaGoogleTracking?.event("application_submitted");
         receipt(result.call);return;
@@ -335,7 +346,7 @@
   function nextStep(direction) {
     let target = step+direction;
     while (skippedSteps.has(target)) target+=direction;
-    return Math.min(steps.length-1,Math.max(0,target));
+    return Math.min(steps.length-1,Math.max(firstStep(),target));
   }
   editor.addEventListener('submit',evt=>{evt.preventDefault();persist(nextStep(1),false,step===steps.length-1);});
   el('back').addEventListener('click',()=>persist(nextStep(-1)));
@@ -453,10 +464,10 @@
     const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
     qa=result.qa===true;
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
-    if (!lender) skippedSteps.add(10);
-    consent=result.consented;
+    if (!lender) skippedSteps.add(0).add(10);
+    consent=agreed=result.consented;
     jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
-    step=consent && !skippedSteps.has(result.step)?result.step:0;
+    step=consent && !skippedSteps.has(result.step)?result.step:firstStep();
     if (result.submittedAt) {receipt(result.call);return;}
     if(qa)el('application-offer').hidden=true;
     else showApplicationOffer(result.leadState);
