@@ -272,30 +272,38 @@ const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append
 // Where they went, as a tree. DPA splits in two: lending on the left, realtor on the right with the three people a contract needs. PREPHUB opens into its departments.
 const filled = (x, ...k) => k.some(q => x.wf[q] && !/^(—|-|no|none|pending|not .*|needed|select.*)$/i.test(String(x.wf[q]).trim()));
 const CLOSE = { title: ['titlePhone', 'coordinateTitle', 'titleCommitmentReceived'], home: ['insurancePhone', 'callInsurance', 'insuranceAmount', 'insuranceBinderReceived'], look: ['inspectorPhone', 'callInspector', 'inspectionDate', 'inspectionResults'] };
+let mapKey = '', mapCard = null;
+// The drawing: hexagon chips on straight wires. A red dot with a tail of light runs from the top to the last place people have reached.
+const circuit = tree => {
+  const Y = [70, 222, 374, 526], R1 = [44, 39, 33, 33]; let wires = '', lights = '', chips = '', turn = 0;
+  const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
+  const walk = ([a, b, q, x, lv, go, kids], trail) => {
+    const y = Y[lv], rad = R1[lv], leaf = !kids.length, t = rad + 13;
+    if (lv && q && !kids.some(k => k[2])) { const sec = 2.4 * lv + 1.2; for (let i = 0; i < 2; i++) { const d = 'dur="' + sec.toFixed(1) + 's" begin="-' + ((turn * 1.1 + i * sec / 2) % sec).toFixed(2) + 's" repeatCount="indefinite"', m = '<animateMotion path="' + trail + '" ' + d + '/>';
+      lights += '<path class="tail" pathLength="100" stroke-dasharray="9 100" stroke-dashoffset="9" d="' + trail + '"><animate attributeName="stroke-dashoffset" from="9" to="-91" ' + d + '/></path><circle class="halo" r="9">' + m + '</circle><circle class="run" r="4.5">' + m + '</circle>'; } turn++; }
+    kids.forEach(k => { const kx = k[3], ky = Y[k[4]], m = (y + ky) / 2 + 4, e = kx > x ? 12 : -12, leg = kx === x ? 'V' + ky : 'V' + (m - 12) + 'L' + (x + e) + ' ' + m + 'H' + (kx - e) + 'L' + kx + ' ' + (m + 12) + 'V' + ky, w = '" d="M' + x + ' ' + y + leg + '"/>';
+      wires += '<path class="gl' + w + '<path class="w' + (k[2] ? '' : ' no') + w; walk(k, (trail || 'M' + x + ' ' + y) + leg); });
+    chips += '<g class="nd' + (q ? '' : ' z') + '"' + (go ? ' data-go="' + go + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><polygon class="pad" points="' + hex(x, y, rad + 15) + '"/><polygon class="edge" points="' + hex(x, y, rad + 9) + '"/><polygon class="core" points="' + hex(x, y, rad + 3) + '"/><path class="brk" d="' + [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => 'M' + (x + i * t) + ' ' + (y + j * (t - 11)) + 'V' + (y + j * t) + 'H' + (x + i * (t - 11))).join('') + '"/><text class="q" x="' + x + '" y="' + (y + rad * .28).toFixed(1) + '" font-size="' + (rad * .8).toFixed(1) + '">' + q + '</text>'
+      + (leaf ? '<text class="a m" x="' + x + '" y="' + (y + rad + 38) + '">' + a + '</text>' + (b ? '<text class="b m" x="' + x + '" y="' + (y + rad + 56) + '">' + b + '</text>' : '') : '<text class="a" x="' + (x + rad + 24) + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b" x="' + (x + rad + 24) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
+  };
+  walk(tree, '');
+  return '<svg viewBox="0 0 940 640" role="group" aria-label="Where they went"><defs><linearGradient id="chipNavy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
+};
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
   const lender = x => x.la, realtor = x => x.ac || filled(x, 'realtorName', 'realtorPhone') || w('title')(x) || w('home')(x) || w('look')(x), loan = x => x.ap || x.sb || x.la;
-  const Y = [50, 196, 342, 488], R1 = [46, 41, 35, 35];
   // [name, second line, people, x, level, page, children]
   const tree = ['Leads came in', WIN(), A.length, 470, 0, '', [
     ['DPA Department', '100% ready', d.length, 200, 1, 'crm', [
       ['Loan application', '', n(d, loan), 70, 2, 'crm', [['Lender', 'pre-approval', n(d, lender), 70, 3, 'crm', []]]],
       ['Realtor', '', n(d, realtor), 330, 2, 'crm', [['Title company', '', n(d, w('title')), 196, 3, 'crm', []], ['Home insurance', '', n(d, w('home')), 330, 3, 'crm', []], ['Home inspector', '', n(d, w('look')), 464, 3, 'crm', []]]]]],
     ['PREPHUB', 'under 100%', p.length, 748, 1, 'prephub', [['Credit', '', n(p, x => x.C), 628, 2, 'credit', []], ['Taxes', '', n(p, x => x.T), 748, 2, 'tax', []], ['Income', '', n(p, x => x.R), 868, 2, 'review', []]]]]];
-  let lines = '', runs = '', nodes = '', turn = 0;
-  const walk = ([a, b, q, x, lv, go, kids], path) => {
-    const y = Y[lv], r = R1[lv], below = !kids.length;
-    // A dot runs the whole way from the top to the last place people have reached.
-    if (path && q && !kids.some(k => k[2])) { const s = (2.2 * lv + 1.4).toFixed(1); for (let i = 0; i < 2; i++) runs += '<circle class="run" r="5.5"><animateMotion dur="' + s + 's" begin="-' + ((turn * .9 + i * s / 2) % s).toFixed(2) + 's" repeatCount="indefinite" path="' + path + '"/></circle>'; turn++; }
-    kids.forEach(k => { const ky = Y[k[4]], m = (y + ky) / 2, seg = 'C' + x + ' ' + (m + 14) + ' ' + k[3] + ' ' + (m - 14) + ' ' + k[3] + ' ' + ky; lines += '<path d="M' + x + ' ' + y + seg + '"/>'; walk(k, (path || 'M' + x + ' ' + y) + seg); });
-    nodes += '<g class="nd' + (q ? '' : ' z') + '"' + (go ? ' data-go="' + go + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/><text class="q" x="' + x + '" y="' + (y + r * .29).toFixed(1) + '" font-size="' + (r * .8).toFixed(1) + '">' + q + '</text>'
-      + (below ? '<text class="a m" x="' + x + '" y="' + (y + r + 23) + '">' + a + '</text>' + (b ? '<text class="b m" x="' + x + '" y="' + (y + r + 41) + '">' + b + '</text>' : '') : '<text class="a" x="' + (x + r + 13) + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b" x="' + (x + r + 13) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
-  };
-  walk(tree, '');
-  const box = H('div', 'fun-s'); box.innerHTML = '<svg viewBox="0 0 940 572" role="group" aria-label="Where they went">' + lines + runs + nodes + '</svg>';
+  const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu]);
+  // Nothing moved: keep the same drawing so the lights run on without a jump.
+  if (key === mapKey && mapCard?.closest('.view.active')) return mapCard;
+  mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree);
   box.querySelectorAll('[data-go]').forEach(g => { const go = () => nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
-  const mu = p.filter(x => x.C + x.T + x.R > 1).length;
-  return H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
+  return mapCard = H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
 };
 
 const WIN = () => PAST().toLowerCase();
