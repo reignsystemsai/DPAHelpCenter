@@ -1,6 +1,7 @@
 // Motherboard: Today, Inbox, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
 import FLC from './florida-cities.mjs?v=1';
+import { bookedCalls } from './booked-calls.mjs?v=1';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
 const $ = s => document.querySelector(s), nav = v => $('.nav-btn[data-view=' + v + ']');
@@ -17,7 +18,7 @@ const AR = {
   'Orlando area': /orlando|kissimmee|altamonte|deltona|deba|sanford|apopka|ocoee|winter|clermont|lake mary/,
 };
 const cap = s => String(s || '').trim().replace(/\S+/g, w => w === w.toLowerCase() || w === w.toUpperCase() && w.length > 2 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
-let P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
+let BK = null, P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
 // Who is on right now: signed in to PREPHUB with the page showing, or a known person on the website, seen in the last 45 seconds.
 let LIVE = new Map(), GUESTS = 0, liveOk = false;
 async function loadLive() {
@@ -55,7 +56,8 @@ const oneClient = a => samePerson(a).map(g => {
 });
 
 async function load() {
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF] = await Promise.all([
+  const half = 180 * 864e5; // the calendars can page six months each way
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -66,7 +68,9 @@ async function load() {
     rpc('manager_creditleve_mirror').catch(() => null),
     rpc('manager_daisy_activity').catch(() => null),
     rpc('manager_report_facts').catch(e => { console.warn('Sign-ins unavailable:', e.message); return null; }),
+    rpc('manager_booked_calls', { p_from: new Date(Date.now() - half).toISOString(), p_to: new Date(Date.now() + half).toISOString() }).catch(e => { console.warn('Booked calls unavailable:', e.message); return null; }),
   ]);
+  BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
   TS.forEach(x => { if (x.completed) (ts[x.lead_id] ||= {})[x.task_key] = x.completed_at; });
@@ -476,10 +480,23 @@ const mirror = () => {
     if (!rows.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
     g.append(b, bd); return g;
   };
-  return [hero, ...STAGES.map(card), messages('C', P.filter(x => inL(x) && x.C && !x.D))];
+  return [hero, calendar('credit'), ...STAGES.map(card), messages('C', P.filter(x => inL(x) && x.C && !x.D))];
 };
 
+// The booked-call calendar for one hub. It follows the page's state and city; Day / Week / Month is its own.
+const calendar = hub => {
+  if (!BK) return fold('bk' + hub, 'Booked calls', '–', 'The calendar is not connecting right now.');
+  const c = bookedCalls(hub, BK.calls.filter(q => q.hub === hub && inL(q)), all); return fold('bk' + hub, 'Booked calls', c.count, c.note, c.body);
+};
+const leve = name => { const t = bar('', () => 0); t.querySelectorAll('select').forEach(q => q.remove()); t.prepend(H('h2', 'cv-wm', name, H('span', '', 'LEVE'))); return t; };
+
 const page = {
+  realtorleve() {
+    const l = BK?.realtors || [], head = H('div', 'bc-r hd', ...['Realtor', 'Company', 'Phone', 'Brought in by'].map(q => H('span', '', q)));
+    return [H('div', 'card cv-hero', leve('REALTOR')), calendar('realtor'), fold('rtlist', 'Realtors', l.length, 'everyone who can take a client', H('div', 'bc', H('div', 'bc-w', head,
+      ...l.map(r => { const p = String(r.phone || '').replace(/\D/g, '').slice(-10), a = H('a', '', p.length === 10 ? tel(p) : 'No phone'); if (p.length === 10) a.href = 'tel:+1' + p; return H('div', 'bc-r', H('strong', '', r.name), H('div', '', r.company || '—'), H('div', '', a), H('div', '', r.by + (r.on_hold ? ' · on hold' : ''))); }))))];
+  },
+  mortgageleve: () => [H('div', 'card cv-hero', leve('MORTGAGE'), H('p', 'note', 'Not built yet. Mortgage calls people book still show here.')), calendar('mortgage')],
   home() {
     const A = sel(), L = P.filter(x => inL(x)), n = k => L.filter(x => has(x, k)).length, act = A.filter(x => !isArc(x)), ev = [];
     L.forEach(x => [['bk', 'booked a call'], ['pu', 'picked up'], ['rc', '· report collected'], ['rv', '· report reviewed'], ['pd', 'paid'], ['sb', 'submitted an application'], ['la', 'got lender approval'], ['ac', 'connected with an agent']].forEach(([k, t]) => { const d = x.e[k].filter(inT).sort((a, b) => b - a)[0]; if (d) ev.push([d, x.n + ' ' + t]); }));
@@ -625,6 +642,7 @@ function build() {
   $('#nav-group-dashboards').prepend(home, nav('crm'), bdm);
   const subs = H('div'); subs.id = 'mbSubs'; nav('prephub').after(subs);
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
+  subs.append(mk('realtorleve', 'RealtorLeve', 'RealtorLeve', 'Realtors and the clients booked with them.'), mk('mortgageleve', 'MortgageLeve', 'MortgageLeve', 'Mortgage calls.'));
   subs.after(inbox);
   const dz = $('#nav-group-helix'), group = $('[data-nav-group=helix]'), queues = [...dz.children];
   dz.append(mk('dauto', 'Automation dashboard', 'Automation dashboard', 'Calls, texts and emails together.'));
@@ -640,7 +658,7 @@ function build() {
   $('[data-nav-group=dashboards]').after(group);
   const toggle = group.querySelector('.nav-group-toggle'); if (toggle.getAttribute('aria-expanded') === 'true') toggle.click();
   document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => setTimeout(all, 50)));
-  ['home', 'dauto', 'dcalls', 'dtexts', 'demails'].forEach(v => mount(v));
+  ['home', 'dauto', 'dcalls', 'dtexts', 'demails', 'realtorleve', 'mortgageleve'].forEach(v => mount(v));
   ['prephub', 'credit', 'tax', 'review', 'crm'].forEach(v => mount(v, $('#view-' + v + ' .page-head')));
   ['credit', 'tax', 'review'].forEach(v => { const p = $('#view-' + v + ' .panel'), b = btn('fb', 'Full board ⌄', H('span', '', 'owner, workflow and every column')); p.classList.add('boxed'); b.onclick = () => p.classList.toggle('boxed'); p.before(b); });
   const records = btn('fb', 'Full lead records and DPA handoff steps ⌄'); records.onclick = () => document.body.classList.toggle('phsOpen'); $('#prepCrmBoard').after(records);

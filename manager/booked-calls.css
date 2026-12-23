@@ -1,0 +1,16 @@
+.mbx .bc{padding:4px 0 10px}
+.mbx .bc button{border:0;background:none;color:#021124;font-family:inherit;cursor:pointer}
+.mbx .bc-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mbx .bc-v,.mbx .bc-n{display:flex;gap:2px;padding:4px;border-radius:14px;background:#fff;box-shadow:0 6px 18px rgba(2,17,36,.07)}
+.mbx .bc-v button,.mbx .bc-n button{padding:8px 14px;border-radius:11px;font:700 13.5px Inter,Arial,sans-serif}.mbx .bc-v .on{background:#021124;color:#fff}
+.mbx .bc-s{display:flex;gap:8px 28px;flex-wrap:wrap;margin:14px 0 16px;font-size:13.5px;color:#5A6478}.mbx .bc-s b{font:300 25px/1 Inter,Arial,sans-serif;color:#021124;margin-right:7px}.mbx .bc-s .red,.mbx .bc-s .red b{color:#D22630}
+.mbx .bc-w{overflow-x:auto;scrollbar-width:none;padding:3px}.mbx .bc-w::-webkit-scrollbar{display:none}
+.mbx .bc-g{display:grid;grid-template-columns:repeat(7,minmax(122px,1fr));gap:8px}
+.mbx .bc-d{min-height:104px;padding:10px;border-radius:14px;background:#fff;box-shadow:0 4px 16px rgba(2,17,36,.06)}.mbx .bc-d.now{box-shadow:0 0 0 2px #D22630}.mbx .bc-d.out{opacity:.4}
+.mbx .bc-d .bc-h{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:0 0 8px;font:700 13px Inter,Arial,sans-serif;color:#5A6478}.mbx .bc-h b{font-size:18px;color:#021124}.mbx .now .bc-h b{color:#D22630}
+.mbx .bc-c{margin-bottom:12px;font-size:13px;line-height:1.35}.mbx .bc-c b{display:block}
+.mbx .bc em{display:flex;align-items:baseline;gap:6px;font-style:normal;font-size:12.5px;color:#5A6478}.mbx .bc em i{flex:none;width:7px;height:7px;border-radius:50%}
+.mbx .bc-m{font-size:12px;line-height:1.35;margin-bottom:5px;color:#5A6478}.mbx .bc-m b{color:#021124}
+.mbx .bc .bc-more{padding:0;font:700 12px Inter,Arial,sans-serif;color:#D22630}
+.mbx .bc-l{display:grid;grid-template-columns:84px minmax(150px,1.3fr) 130px minmax(110px,1fr) minmax(170px,1.2fr);gap:14px;align-items:center;min-width:720px;padding:13px 0;border-top:1px solid rgba(2,17,36,.07);font-size:14.5px}.mbx .bc-l a{color:#021124;font-weight:600;text-decoration:none}
+.mbx .bc-r{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:14px;min-width:600px;padding:12px 0;border-top:1px solid rgba(2,17,36,.07);font-size:14px}.mbx .bc-r a{color:#021124;font-weight:600;text-decoration:none}.mbx .bc-r.hd{border:0;font:600 12.5px Inter,Arial,sans-serif;color:#5A6478}
