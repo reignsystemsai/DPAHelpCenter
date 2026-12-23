@@ -3,6 +3,7 @@
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
+import { applications } from './applications.mjs?v=1';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
 const $ = s => document.querySelector(s), nav = v => $('.nav-btn[data-view=' + v + ']');
@@ -668,7 +669,9 @@ function build() {
   inbox.append(IN.badge); IN.badge.hidden = true;
   const bdm = mk('bdm', 'BDM Teams', 'BDM Teams', 'Your BDMs, their agents and every client they sent in.');
   bdm.addEventListener('click', () => { if (BT.isOpen()) BT.close(); });
-  $('#nav-group-dashboards').prepend(home, nav('crm'));
+  const apps = mk('applications', 'Applications', 'Applications', 'Every loan application, strongest first.'), apn = H('span', 'nav-count'); apn.hidden = true; apps.append(apn);
+  const AP = applications({ client: supabaseClient, onCount: n => { apn.textContent = n; apn.hidden = !n; } }); $('#view-applications').append(AP.box); apps.addEventListener('click', AP.show); AP.count();
+  $('#nav-group-dashboards').prepend(home, nav('crm'), apps);
   const subs = H('div'); subs.id = 'mbSubs'; nav('prephub').after(subs);
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
   // LeadLeve sends people to its Leves, the same way PrepHub has its own sections.

@@ -1,37 +1,4 @@
-window.mountPrepHubApplicationReview = function(container, client, leadId) {
-  const panel = document.createElement('section');
-  panel.className = 'drawer-section';
-  const title = document.createElement('h3');
-  title.textContent = 'Application';
-  const status = document.createElement('p');
-  status.setAttribute('role','status');
-  const details = document.createElement('dl');
-  const review = document.createElement('button');
-  review.type = 'button';
-  review.className = 'btn';
-  review.textContent = 'Open submitted application';
-  const lock = document.createElement('div');
-  lock.className = 'two-factor';
-  panel.append(title,review,status,lock,details);
-  container.append(panel);
-
-  async function request(action) {
-    const {data} = await client.auth.getSession();
-    if (!data.session) throw new Error('Sign in to Manager again.');
-    const result = await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-application',{
-      method:'POST',cache:'no-store',credentials:'omit',
-      headers:{'Content-Type':'application/json',apikey:'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk',Authorization:'Bearer '+data.session.access_token},
-      body:JSON.stringify({action,leadId}),
-    });
-    if (!result.ok) {
-      const body=await result.json();
-      const failure = new Error(body.error || 'The application could not be opened.');
-      failure.twoFactor = result.status===403 && /two-factor/i.test(failure.message);
-      throw failure;
-    }
-    return result;
-  }
-
+(()=>{
   // Applications hold Social Security numbers, so opening one takes a 6-digit code from the owner's phone.
   // The first time, this also sets the phone up.
   function make(tag,text,style) {
@@ -40,7 +7,7 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
     if (style) item.style.cssText = style;
     return item;
   }
-  async function unlock() {
+  window.dpaTwoFactor = async function({client,lock,status,done}) {
     const {data,error} = await client.auth.mfa.listFactors();
     if (error) throw error;
     const ready = data.totp.find(factor=>factor.status==='verified');
@@ -85,12 +52,49 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
       go.disabled = false;
       if (checked.error) {status.textContent='That code didn’t work. Try the newest one.';input.select();return;}
       lock.replaceChildren();
-      review.click();
+      done();
     });
     lock.append(form);
     status.textContent = '';
     if (ready) input.focus();
+  };
+})();
+
+window.mountPrepHubApplicationReview = function(container, client, leadId) {
+  const panel = document.createElement('section');
+  panel.className = 'drawer-section';
+  const title = document.createElement('h3');
+  title.textContent = 'Application';
+  const status = document.createElement('p');
+  status.setAttribute('role','status');
+  const details = document.createElement('dl');
+  const review = document.createElement('button');
+  review.type = 'button';
+  review.className = 'btn';
+  review.textContent = 'Open submitted application';
+  const lock = document.createElement('div');
+  lock.className = 'two-factor';
+  panel.append(title,review,status,lock,details);
+  container.append(panel);
+
+  async function request(action) {
+    const {data} = await client.auth.getSession();
+    if (!data.session) throw new Error('Sign in to Manager again.');
+    const result = await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-application',{
+      method:'POST',cache:'no-store',credentials:'omit',
+      headers:{'Content-Type':'application/json',apikey:'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk',Authorization:'Bearer '+data.session.access_token},
+      body:JSON.stringify({action,leadId}),
+    });
+    if (!result.ok) {
+      const body=await result.json();
+      const failure = new Error(body.error || 'The application could not be opened.');
+      failure.twoFactor = result.status===403 && /two-factor/i.test(failure.message);
+      throw failure;
+    }
+    return result;
   }
+
+  const unlock = () => window.dpaTwoFactor({client,lock,status,done:()=>review.click()});
 
   function appendValue(label,value) {
     if (value === '' || value == null) return;

@@ -204,6 +204,37 @@ async function withCoBorrower(draft: any, leadId: string, key: CryptoKey) {
   const own = await decryptApplication(key, 'co:' + data.token + ':' + data.user_id, data.encrypted_payload);
   return { ...draft, borrowers: [draft.borrowers[0], own.draft.borrowers[0]] };
 }
+// The Applications list: only the money lines DTI needs. No SSN, birth date, contact details or personal characteristics.
+function moneyLines(person: any) {
+  const pick = (rows: any, keys: string[]) => (Array.isArray(rows) ? rows : []).map((row: any) => Object.fromEntries(keys.map(name => [name, row[name] ?? ''])));
+  return {
+    jobs: (Array.isArray(person?.employment) ? person.employment : [])
+      .filter((job: any) => job.status !== 'Previous' && !['School','NotWorking'].includes(job.kind))
+      .map((job: any) => ({monthly:job.monthly ?? '', selfEmployed:job.kind === 'SelfEmployed' || job.selfEmployed === 'Yes'})),
+    otherIncome: pick(person?.otherIncome,['monthly']),
+    debts: pick(person?.liabilities,['type','balance','payment']),
+    properties: pick(person?.properties,['expenses','disposition']),
+  };
+}
+async function moneySummaries(key: CryptoKey, uid: string) {
+  const {data, error} = await db.from('prephub_applications').select(metadata+',encrypted_payload').order('updated_at',{ascending:false}).limit(500);
+  check(error);
+  const removed = await db.from('lead_operations').select('lead_id').not('deleted_at','is',null).in('lead_id',(data || []).map((row: any) => row.lead_id));
+  check(removed.error);
+  const gone = new Set((removed.data || []).map((row: any) => row.lead_id)), summaries = [];
+  for (const row of (data || []) as any[]) {
+    if (gone.has(row.lead_id)) continue;
+    try {
+      const saved = await decryptApplication(key, row.lead_id + ':' + row.user_id, row.encrypted_payload);
+      const draft = await withCoBorrower(saved.draft, row.lead_id, key), loan = draft.loan || {};
+      summaries.push({leadId:row.lead_id,step:saved.step ?? 0,people:draft.borrowers.map(moneyLines),
+        loan:{amount:loan.amount ?? '',value:loan.value ?? '',purpose:loan.purpose ?? ''},
+        coBorrowerPending:draft.borrowers.length > 1 && !clean(draft.borrowers[1]?.firstName)});
+    } catch { console.error('application summary unavailable', row.lead_id); }
+  }
+  if (summaries.length) check((await db.from('prephub_application_audit').insert(summaries.map(item => ({lead_id:item.leadId,actor_id:uid,event:'reviewed'})))).error);
+  return summaries;
+}
 function readyPerson(person:any) {
   return clean(person.firstName) && clean(person.lastName) && emailFormat.test(clean(person.email,320)) && /^\d{9}$/.test(person.ssn);
 }
@@ -325,13 +356,14 @@ Deno.serve(async (req: Request) => {
     }
 
 
-    if (['adminReview','adminExport','retryNotification'].includes(body?.action)) {
-      if (!uuid(body.leadId)) throw new RequestError('Choose a lead record.', 400);
+    if (['adminReview','adminExport','retryNotification','adminSummaries'].includes(body?.action)) {
+      if (body.action !== 'adminSummaries' && !uuid(body.leadId)) throw new RequestError('Choose a lead record.', 400);
       const member = await db.from('manager_members').select('role,active').eq('user_id', uid).maybeSingle();
       check(member.error);
       if (!member.data?.active || member.data.role !== 'owner') throw new RequestError('Access denied.', 403);
       const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
       if (claims.aal !== 'aal2') throw new RequestError('Complete two-factor authentication before opening applications.', 403);
+      if (body.action === 'adminSummaries') return reply({applications:await moneySummaries(key, uid)});
       const result = await db.from('prephub_applications').select(metadata+',encrypted_payload')
         .eq('lead_id', body.leadId).not('submitted_at','is',null).maybeSingle();
       check(result.error);
