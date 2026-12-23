@@ -160,8 +160,10 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 .mbx .fun{padding:24px 26px}.mbx .fun h3{font:800 20px Inter,Arial,sans-serif}.mbx .fun-s{overflow-x:auto;scrollbar-width:none;margin-top:14px;border-radius:20px;background:linear-gradient(180deg,#fff,#EEF3FC)}.mbx .fun-s::-webkit-scrollbar{display:none}
 .mbx .fun svg{display:block;width:100%;min-width:800px;height:auto}.mbx .fun path{fill:none}.mbx .fun .gl{stroke:#DFE6F2;stroke-width:6;stroke-linejoin:round}.mbx .fun .w{stroke:#7F92B4;stroke-width:1.2}.mbx .fun .w.no{stroke:#C9D3E4}
 .mbx .fun .run{fill:#D22630}.mbx .fun .halo{fill:#D22630;opacity:.22}.mbx .fun .tail{stroke:#D22630;stroke-width:3;stroke-linecap:round;opacity:.75}
-.mbx .fun .pad{fill:#F8FAFE}.mbx .fun .edge{fill:none;stroke:#021124;stroke-width:1.2}.mbx .fun .core{fill:url(#chipNavy)}.mbx .fun .brk{stroke:#D22630;stroke-width:2}
+.mbx .fun .pad{fill:#F8FAFE}.mbx .fun .edge{fill:none;stroke:#021124;stroke-width:1.2}.mbx .fun .core{fill:var(--navy,#021124)}.mbx .fun .brk{stroke:#D22630;stroke-width:2}
 .mbx .fun .z .core{fill:#fff;stroke:#D22630;stroke-width:1.4}.mbx .fun .z .edge,.mbx .fun .z .brk{stroke:#C9D3E4}.mbx .fun .q{fill:#fff;font-family:Inter,Arial,sans-serif;font-weight:300;text-anchor:middle}.mbx .fun .z .q{fill:#D22630}
 .mbx .fun .a{fill:#021124;font:700 15px Inter,Arial,sans-serif}.mbx .fun .b{fill:#5A6478;font:400 13px Inter,Arial,sans-serif}.mbx .fun .m{text-anchor:middle}
 .mbx .fun [data-go]{cursor:pointer}.mbx .fun [data-go]:focus{outline:none}.mbx .fun [data-go]:focus-visible .edge{stroke:#D22630;stroke-width:3}
 @media(prefers-reduced-motion:reduce){.mbx .fun .run,.mbx .fun .halo,.mbx .fun .tail{display:none}}
+/* Filters always stay on the title's line; the date gives way first. */
+@media(min-width:761px){.mbx .bar{flex-wrap:nowrap}.mbx .bar h2{flex:none;white-space:nowrap}.mbx .bar .dt{flex:1 1 0;min-width:0;font-size:13.5px;line-height:1.25;padding-top:0;text-wrap:balance}.mbx .bar select{flex:none}.mbx .bar select[aria-label=City]{flex:0 1 auto;min-width:96px;text-overflow:ellipsis}}

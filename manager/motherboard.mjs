@@ -26,7 +26,7 @@ async function loadLive() {
 }
 const spot = x => (x.ids || [x.id]).map(i => LIVE.get(i)).find(Boolean), on = x => !!spot(x), onNow = a => a.filter(on).length;
 const lamp = n => H('i', 'lamp' + (n ? ' lit' : ''));
-const F = { loc: 'All Florida', cur: '1 month' };
+const F = { loc: 'All states', cur: '1 month' };
 
 // Someone who filled out the form twice (same email or same phone) is one person: the newest form, the earliest date, every step from both.
 const samePerson = a => {
@@ -274,7 +274,9 @@ const filled = (x, ...k) => k.some(q => x.wf[q] && !/^(—|-|no|none|pending|not
 const CLOSE = { title: ['titlePhone', 'coordinateTitle', 'titleCommitmentReceived'], home: ['insurancePhone', 'callInsurance', 'insuranceAmount', 'insuranceBinderReceived'], look: ['inspectorPhone', 'callInspector', 'inspectionDate', 'inspectionResults'] };
 let mapKey = '', mapCard = null;
 // The drawing: hexagon chips on straight wires. A red dot with a tail of light runs from the top to the last place people have reached.
+let navyN = 0; // each page keeps its own map, so each map needs its own fill id
 const circuit = tree => {
+  const navyId = 'chipNavy' + (++navyN);
   const Y = [70, 222, 374, 526], R1 = [44, 39, 33, 33]; let wires = '', lights = '', chips = '', turn = 0;
   const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
   const walk = ([a, b, q, x, lv, go, kids], trail) => {
@@ -287,7 +289,7 @@ const circuit = tree => {
       + (leaf ? '<text class="a m" x="' + x + '" y="' + (y + rad + 38) + '">' + a + '</text>' + (b ? '<text class="b m" x="' + x + '" y="' + (y + rad + 56) + '">' + b + '</text>' : '') : '<text class="a" x="' + (x + rad + 24) + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b" x="' + (x + rad + 24) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
   };
   walk(tree, '');
-  return '<svg viewBox="0 0 940 640" role="group" aria-label="Where they went"><defs><linearGradient id="chipNavy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
+  return '<svg viewBox="0 0 940 640" style="--navy:url(#' + navyId + ') #021124" role="group" aria-label="Where they went"><defs><linearGradient id="' + navyId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
 };
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
