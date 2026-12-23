@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261223" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261223-steps" defer></script><script src="/assets/home-steps.js?v=20261223" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -619,6 +619,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261223">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -745,7 +746,10 @@ app.innerHTML=`
 <button type="button" class="ga-primary" onclick="dpaOpenGeorgiaMatch()">Learn More</button>
 </section>
 
-<section class="ga-entry-stage" id="gaEntryStage"><div class="ga-entry-toolbar"><button type="button" class="ga-entry-close" aria-label="Close question and browse programs" onclick="dpaCloseGeorgiaMatch()">Close <span aria-hidden="true">×</span></button></div><div class="ga-entry-program" id="gaEntryProgram"></div>
+<div class="fx" id="fx">
+<ol class="fx-road" id="fxRoad"><li><b>1</b><span><em>Your </em>start</span></li><li><b>2</b><span><em>Your </em>details</span></li><li><b>3</b><span><em>Your </em>score</span></li><li><b>4</b><span><em>Your </em>readiness</span></li><i aria-hidden="true"></i></ol>
+<div class="hook" id="hook"><p id="hookText"></p><strong>No credit check</strong></div>
+<section class="ga-entry-stage" id="gaEntryStage"><div class="ga-entry-program" id="gaEntryProgram"></div>
 <div id="screenOne" class="dpa-step-screen show">
 <div class="dpa-question-kicker">Check Your Eligibility</div>
 <div class="dpa-question">Are you a first-time homebuyer?</div>
@@ -764,6 +768,105 @@ app.innerHTML=`
 </div>
 </div>
 </section>
+
+<div id="gaFunnelStage" class="ga-funnel-stage">
+<input type="hidden" id="leadIdField" name="lead_id">
+<input type="hidden" id="leadPayloadField" name="lead_payload">
+<div id="screenTwo" class="dpa-step-screen">
+<div id="buyerContactForm">
+<input type="hidden" name="utm_source" data-lead-attribution>
+<input type="hidden" name="utm_medium" data-lead-attribution>
+<input type="hidden" name="utm_campaign" data-lead-attribution>
+<input type="hidden" name="utm_term" data-lead-attribution>
+<input type="hidden" name="utm_content" data-lead-attribution>
+<input type="hidden" name="gclid" data-lead-attribution>
+<input type="hidden" name="fbclid" data-lead-attribution>
+<input type="hidden" name="referrer" data-lead-attribution>
+<input type="hidden" name="landing_path" data-lead-attribution>
+<div class="fx-two">
+<div id="homePriceEstimate" class="glass">
+<div class="dpa-question-kicker">Home Price Slider</div>
+<div class="dpa-slider-title">How Much Are the Homes You Like?</div>
+<div class="dpa-slider-sub">Move the home price slider to see how much 5% DPA may be able to help you.</div>
+<div id="homePriceDisplay" class="dpa-price">$400,000</div>
+<input id="homePriceSlider" class="dpa-range" type="range" min="200000" max="700000" step="10000" value="400000" oninput="dpaUpdateEstimate(this.value)">
+<div class="dpa-range-labels"><span>$200K</span><span>$700K</span></div>
+
+<div class="dpa-estimate-card">
+<div class="dpa-estimate-label">POTENTIAL DOWN PAYMENT ASSISTANCE</div>
+<div id="dpaEstimate" class="dpa-estimate-num">$20,000</div>
+</div>
+<p class="fine">Could reduce cash needed at closing. May be used toward down payment. Programs vary by lender and county.</p>
+</div>
+<div class="glass">
+<div class="dpa-question-kicker">DPA Help Center</div>
+<div class="dpa-question">Your contact information</div>
+<div class="dpa-fields">
+<input id="firstName" class="dpa-field" type="text" placeholder="First Name" oninput="dpaValidateLead()">
+<input id="lastName" class="dpa-field" type="text" placeholder="Last Name" oninput="dpaValidateLead()">
+<input id="email" class="dpa-field" type="email" placeholder="Email Address" oninput="dpaValidateLead()">
+<input id="phone" class="dpa-field" type="tel" placeholder="Phone Number" aria-label="Phone Number" autocomplete="tel" oninput="dpaValidateLead()">
+</div>
+<div class="fx-ok"><label for="smsOptIn"><input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()"><span><span id="smsDisclosure" data-version="2026-12-01">Yes, call and text me with updates about my readiness and application status</span><small>Message and data rates may apply. Reply STOP to end.</small></span></label></div>
+<button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>YES, I WANT HELP</button>
+<p class="fx-terms">Optional. <button type="button" data-sheet>Terms and privacy</button></p>
+</div>
+</div>
+<p id="repeatBuyerError" role="alert" hidden></p>
+</div>
+<div id="repeatBuyerConfirmation" hidden>
+<h2 id="repeatBuyerTitle" class="dpa-route-title" tabindex="-1">Your details are saved.</h2>
+<p class="dpa-route-copy">The DPA Help Center team can review homebuying options for your location. Contact us if you’d like to discuss your next step.</p>
+<a class="dpa-agent-btn" href="${AGENT_PHONE_URL}">CALL 1-833-302-8953</a>
+</div>
+</div>
+
+<div id="screenThree" class="dpa-step-screen">
+<div class="fx-three">
+<div class="dpa-score-top">
+<div class="dpa-question up">GET UP TO $35K</div>
+<div class="dpa-score-label">DPA PREPARATION SCORE</div>
+<div class="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="t" cx="110" cy="110" r="98"/><circle class="v" cx="110" cy="110" r="98" stroke-dasharray="615.8" stroke-dashoffset="615.8"/><g><circle cx="110" cy="12" r="11"/></g></svg><div id="readinessScore" class="dpa-score-num">0%</div></div>
+<div id="readinessStatus" class="dpa-score-status">Start with credit</div>
+<div class="dpa-score-bar"><div id="readinessFill" class="dpa-score-fill"></div></div>
+</div>
+<div id="premiumQuestionWrap"></div>
+</div>
+</div>
+
+<div id="screenFinal" class="dpa-step-screen">
+<div class="fx-three four">
+<div class="dpa-score-top">
+<div class="dpa-score-label">FINAL PREPARATION SCORE</div>
+<div class="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="t" cx="110" cy="110" r="98"/><circle class="v" cx="110" cy="110" r="98" stroke-dasharray="615.8" stroke-dashoffset="615.8"/><g><circle cx="110" cy="12" r="11"/></g></svg><div id="finalScoreNum" class="dpa-score-num">0%</div></div>
+<div id="finalScoreStatus" class="dpa-score-status">Routing</div>
+<div class="dpa-score-bar"><div id="finalScoreFill" class="dpa-score-fill"></div></div>
+<ul id="areas" hidden></ul>
+</div>
+<div class="fx-end">
+<div id="homeBooking" hidden></div>
+<div id="finalSaving">
+<div class="dpa-question-kicker">Your readiness</div>
+<div id="finalTitle" class="dpa-route-title">Getting your results ready...</div>
+<div id="resultsIntro" class="dpa-route-copy">Please wait. We are sending you to your next step.</div>
+<button type="button" id="retryResultsBtn" class="dpa-final-btn" style="display:none" onclick="dpaSubmitQualification()">TRY AGAIN</button>
+<button type="button" id="beginAppBtn" class="dpa-final-btn" style="display:none" onclick="dpaStartApplication()">BEGIN APPLICATION</button>
+</div>
+</div>
+</div>
+</div>
+
+<div class="dpa-footer">
+<div class="dpa-step" id="stepText">STEP 1 OF 4</div>
+<div class="dpa-progress-dots">
+<div id="dpaDot1" class="dpa-dot active"></div>
+<div id="dpaDot2" class="dpa-dot"></div>
+<div id="dpaDot3" class="dpa-dot"></div>
+<div id="dpaDot4" class="dpa-dot"></div>
+</div>
+</div>
+</div>
+</div>
 
 <section class="ga-programs" id="gaPrograms">
 <div class="ga-program-list">
@@ -786,111 +889,6 @@ app.innerHTML=`
 <p class="ga-disclaimer">Assistance amounts vary by program. Eligibility, lender, location, and funding requirements apply.</p>
 </section>
 
-<div id="gaFunnelStage" class="ga-funnel-stage">
-<input type="hidden" id="leadIdField" name="lead_id">
-<input type="hidden" id="leadPayloadField" name="lead_payload">
-<div id="screenTwo" class="dpa-step-screen">
-<div id="buyerContactForm">
-<input type="hidden" name="utm_source" data-lead-attribution>
-<input type="hidden" name="utm_medium" data-lead-attribution>
-<input type="hidden" name="utm_campaign" data-lead-attribution>
-<input type="hidden" name="utm_term" data-lead-attribution>
-<input type="hidden" name="utm_content" data-lead-attribution>
-<input type="hidden" name="gclid" data-lead-attribution>
-<input type="hidden" name="fbclid" data-lead-attribution>
-<input type="hidden" name="referrer" data-lead-attribution>
-<input type="hidden" name="landing_path" data-lead-attribution>
-<div id="homePriceEstimate">
-<div class="dpa-question-kicker">Home Price Slider</div>
-<div class="dpa-slider-title">How Much Are the Homes You Like?</div>
-<div class="dpa-slider-sub">Move the home price slider to see how much 5% DPA may be able to help you.</div>
-<div id="homePriceDisplay" class="dpa-price">$400,000</div>
-<input id="homePriceSlider" class="dpa-range" type="range" min="200000" max="700000" step="10000" value="400000" oninput="dpaUpdateEstimate(this.value)">
-<div class="dpa-range-labels"><span>$200K</span><span>$700K</span></div>
-
-<div class="dpa-estimate-card">
-<div class="dpa-estimate-label">POTENTIAL DOWN PAYMENT ASSISTANCE</div>
-<div id="dpaEstimate" class="dpa-estimate-num">$20,000</div>
-</div>
-
-<div class="dpa-benefits">
-<div class="dpa-benefit"><span>&#10003;</span> Could reduce cash needed at closing</div>
-<div class="dpa-benefit"><span>&#10003;</span> May be used toward down payment</div>
-<div class="dpa-benefit"><span>&#10003;</span> Programs vary by lender and county</div>
-</div>
-
-</div>
-<div class="dpa-question-kicker">DPA Help Center</div>
-<div class="dpa-question">Your contact information</div>
-<div class="dpa-fields">
-<input id="firstName" class="dpa-field" type="text" placeholder="First Name" oninput="dpaValidateLead()">
-<input id="lastName" class="dpa-field" type="text" placeholder="Last Name" oninput="dpaValidateLead()">
-<input id="email" class="dpa-field" type="email" placeholder="Email Address" oninput="dpaValidateLead()">
-<input id="phone" class="dpa-field" type="tel" placeholder="Phone Number" aria-label="Phone Number" autocomplete="tel" oninput="dpaValidateLead()">
-</div>
-<div class="dpa-sms-consent" id="call-consent">
-<input id="voiceOptIn" type="checkbox" onchange="dpaValidateLead()">
-<label id="voiceDisclosure" data-version="2026-12-01" for="voiceOptIn">I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided.</label>
-</div>
-<div class="dpa-sms-consent" id="sms-consent">
-<input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()" aria-describedby="smsPolicyLinks">
-<div><label id="smsDisclosure" data-version="2026-12-01" for="smsOptIn">I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.</label>
-<span id="smsPolicyLinks"><a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a> | <a href="/sms-terms/" target="_blank" rel="noopener">SMS Terms</a></span></div>
-</div>
-<div class="dpa-sms-consent" id="marketing-email-consent">
-<input id="marketingEmailOptIn" type="checkbox">
-<label for="marketingEmailOptIn">Email me PREPHUB tips, webinar invitations, and reminders from DPA Help Center. I can unsubscribe at any time.</label>
-</div>
-<button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>YES, I WANT HELP</button>
-<p id="repeatBuyerError" role="alert" hidden></p>
-</div>
-<div id="repeatBuyerConfirmation" hidden>
-<h2 id="repeatBuyerTitle" class="dpa-route-title" tabindex="-1">Your details are saved.</h2>
-<p class="dpa-route-copy">The DPA Help Center team can review homebuying options for your location. Contact us if you’d like to discuss your next step.</p>
-<a class="dpa-agent-btn" href="${AGENT_PHONE_URL}">CALL 1-833-302-8953</a>
-</div>
-</div>
-
-<div id="screenThree" class="dpa-step-screen">
-<div class="dpa-question-kicker">Program Preparation Check</div>
-<div class="dpa-question">GET UP TO $35K</div>
-<div class="dpa-score-top">
-<div class="dpa-score-label">DPA PREPARATION SCORE</div>
-<div id="readinessScore" class="dpa-score-num">0%</div>
-<div id="readinessStatus" class="dpa-score-status">Start with credit</div>
-<div class="dpa-score-bar"><div id="readinessFill" class="dpa-score-fill"></div></div>
-</div>
-<div id="premiumQuestionWrap"></div>
-</div>
-
-<div id="screenFinal" class="dpa-step-screen">
-<div id="homeBooking" hidden></div>
-<div id="finalSaving">
-<div class="dpa-question-kicker">Your results</div>
-<div id="finalTitle" class="dpa-route-title">Getting your results ready...</div>
-<div class="dpa-score-top">
-<div class="dpa-score-label">FINAL PREPARATION SCORE</div>
-<div id="finalScoreNum" class="dpa-score-num">0%</div>
-<div id="finalScoreStatus" class="dpa-score-status">Routing</div>
-<div class="dpa-score-bar"><div id="finalScoreFill" class="dpa-score-fill"></div></div>
-</div>
-<div id="resultsIntro" class="dpa-route-copy">Please wait. We are sending you to your next step.</div>
-<button type="button" id="retryResultsBtn" class="dpa-final-btn" style="display:none" onclick="dpaSubmitQualification()">TRY AGAIN</button>
-<button type="button" id="beginAppBtn" class="dpa-final-btn" style="display:none" onclick="dpaStartApplication()">BEGIN APPLICATION</button>
-<a id="agentBtn" class="dpa-agent-btn" style="display:none" href="${AGENT_PHONE_URL}">CALL 1-833-302-8953</a>
-</div>
-</div>
-
-<div class="dpa-footer">
-<div class="dpa-step" id="stepText">STEP 1 OF 4</div>
-<div class="dpa-progress-dots">
-<div id="dpaDot1" class="dpa-dot active"></div>
-<div id="dpaDot2" class="dpa-dot"></div>
-<div id="dpaDot3" class="dpa-dot"></div>
-<div id="dpaDot4" class="dpa-dot"></div>
-</div>
-</div>
-</div>
 <footer class="dpa-legal"><span>The Down Payment Assistance Help Center LLC</span><a href="/privacy/">Privacy Policy</a><a href="/sms-terms/">SMS Terms &amp; Conditions</a><details class="dpa-contact-menu"><summary>Contact</summary><div class="dpa-contact-options"><a href="tel:+18333028953">(833) 302-8953</a><a href="mailto:info@dpahelpcenter.com">info@dpahelpcenter.com</a></div></details><span class="dpa-license" style="flex-basis:100%;grid-column:1/-1;text-align:center">Company NMLS #2927423 · Florida Mortgage Broker License MBR8865 · Equal Housing Opportunity</span></footer>
 </main>`;
 
@@ -1088,7 +1086,7 @@ selected.dataset.state=programState||"";
 selected.classList.toggle("show",Boolean(program));
 dpaResetStateChoice();
 window.dpaGoToStep(1);
-setTimeout(function(){entry.scrollIntoView({behavior:"smooth",block:"start"});},40);
+window.DpaSteps?.show();
 };
 
 function getStableLeadId(){
@@ -1215,7 +1213,7 @@ first_name:leadData.first_name||"",
 last_name:leadData.last_name||"",
 email:leadData.email||"",
 phone:(leadData.phone||"").replace(/\D/g,""),
-voice_consent:{requested:document.getElementById("voiceOptIn")?.checked===true,disclosure_version:document.getElementById("voiceDisclosure").dataset.version,capture_method:"optional_web_checkbox"},
+voice_consent:{requested:document.getElementById("voiceOptIn")?.checked===true,disclosure_version:"2026-12-01",capture_method:"optional_web_checkbox"},
 marketing_email_consent:{opted_in:document.getElementById("marketingEmailOptIn")?.checked===true,version:"2026-12-02",capture_method:"optional_web_checkbox"},
 sms_consent:{opted_in:document.getElementById("smsOptIn")?.checked===true,disclosure_version:document.getElementById("smsDisclosure").dataset.version,disclosure_text:document.getElementById("smsDisclosure")?.textContent||"",source_url:window.location.origin+window.location.pathname,client_submitted_at:new Date().toISOString()},
 readiness_score:Number(leadData.readiness_score)||0,
@@ -1234,7 +1232,8 @@ tax_returns_2yrs:yn(leadData.tax_returns_2yrs),
 route:leadData.route||"",
 results_url:leadData.results_url||"",
 final_submitted:leadData.final_submitted?"Yes":"No",
-final_submitted_at:leadData.final_submitted_at||""
+final_submitted_at:leadData.final_submitted_at||"",
+form_version:"home-steps-2026-12-23"
 };
 }
 
@@ -1377,6 +1376,8 @@ s.style.display="none";
 s.classList.remove("show");
 });
 
+window.DpaSteps?.mark(step,leadData.first_home==="no");
+
 const id=step===1?"screenOne":step===2?"screenTwo":step===3?"screenThree":"screenFinal";
 document.getElementById(id).style.display="block";
 document.getElementById(id).classList.add("show");
@@ -1394,7 +1395,6 @@ if(entry)entry.classList.toggle("active",step===1&&document.getElementById("scre
 const gaStage=document.getElementById("gaFunnelStage");
 if(gaStage){
 gaStage.classList.toggle("active",step>1);
-if(step>1)setTimeout(function(){gaStage.scrollIntoView({behavior:"smooth",block:"start"});},40);
 }
 
 if(step===2){
@@ -1688,7 +1688,7 @@ window.DpaGoogleTracking?.event("results_view");
 await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadData.readiness_score);
 
 // Next step: book the call. 100% ready opens Doug's calendar, under 100% opens Bobby's (the server decides from the saved score).
-if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email})){
+if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,gaps:buildDeficiencyList().map(i=>i.key)})){
 document.getElementById("finalSaving").hidden=true;
 return;
 }
@@ -1697,7 +1697,6 @@ if(leadData.readiness_score===100){
 document.getElementById("finalTitle").textContent="Your preparation plan is saved.";
 document.getElementById("resultsIntro").textContent="Your DPA welcome email includes the workshop and your personal application link.";
 document.getElementById("beginAppBtn").style.display="block";
-document.getElementById("agentBtn").style.display="block";
 }else{
 document.getElementById("finalTitle").textContent="Your preparation plan is saved.";
 const next=new URL(destination,window.location.href);
@@ -1741,5 +1740,6 @@ updateHiddenPayload();
 })();
 </script>
 </div>
+<dialog id="sheet" aria-labelledby="sheetTitle"><h2 id="sheetTitle">Terms and privacy</h2><h3>Calls</h3><p>I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided.</p><h3>Texts</h3><p>I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.</p><h3>Full policies</h3><p><a href="/terms/" target="_blank" rel="noopener">Terms</a> · <a href="/sms-terms/" target="_blank" rel="noopener">SMS Terms</a> · <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a></p><button type="button" data-close>Close</button></dialog>
 </body>
 </html>
