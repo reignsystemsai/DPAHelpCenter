@@ -639,11 +639,14 @@ function build() {
       const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error(j.error || 'Something went wrong.'), { status: r.status }); return j;
     } });
   });
-  $('#nav-group-dashboards').prepend(home, nav('crm'), bdm);
+  $('#nav-group-dashboards').prepend(home, nav('crm'));
   const subs = H('div'); subs.id = 'mbSubs'; nav('prephub').after(subs);
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
-  subs.append(mk('realtorleve', 'RealtorLeve', 'RealtorLeve', 'Realtors and the clients booked with them.'), mk('mortgageleve', 'MortgageLeve', 'MortgageLeve', 'Mortgage calls.'));
-  subs.after(inbox);
+  subs.append(mk('mortgageleve', 'MortgageLeve', 'MortgageLeve', 'Mortgage calls.'));
+  // CreditLeve opens the same live Credit page that sits under PrepHub.
+  const credit = btn('nav-btn', 'CreditLeve'); credit.id = 'nav-creditleve';
+  credit.onclick = () => { nav('credit').click(); nav('credit').classList.remove('active'); credit.classList.add('active'); $('#topTitle').textContent = 'CreditLeve'; $('#topSub').textContent = 'Credit clients, live from CreditLeve.'; };
+  subs.after(bdm, credit, mk('realtorleve', 'RealtorLeve', 'RealtorLeve', 'Realtors and the clients booked with them.'), inbox);
   const dz = $('#nav-group-helix'), group = $('[data-nav-group=helix]'), queues = [...dz.children];
   dz.append(mk('dauto', 'Automation dashboard', 'Automation dashboard', 'Calls, texts and emails together.'));
   const drops = [['dcalls', 'call', 'Calls'], ['dtexts', 'sms', 'Texts'], ['demails', 'email', 'Emails']].map(([id, ch, l]) => {
