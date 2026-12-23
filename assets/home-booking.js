@@ -37,7 +37,12 @@
     if (r.ready) {
       const a = make('a', 'BEGIN APPLICATION', 'dpa-final-btn'); a.href = r.application;
       next.append(make('h3', 'Your next step is your application'), make('p', 'It takes about 5 to 10 minutes. Finish it before your call and we can move faster.'), a);
-    } else next.append(make('h3', 'Your plan is ready too'), make('p', 'Check your inbox for your personal PREPHUB link. Tap it once to open your plan.'));
+    } else {
+      const a = make('a', 'LOG IN TO PREPHUB', 'dpa-final-btn'); a.href = r.prephub || '/prephub/';
+      // The sign-in page fills in the email they just gave us.
+      a.onclick = () => { try { localStorage.setItem('dpa_prephub_email', String(who.email || '').trim().toLowerCase()); } catch { /* they can type it */ } };
+      next.append(make('h3', 'Last step: log in to PREPHUB'), make('p', 'Take a look around and start your preparation plan before your call.'), a);
+    }
     box.replaceChildren(make('div', r.already && !r.completed ? 'You’re already booked' : 'You’re booked', 'dpa-question-kicker'), h, sub, next);
     h.focus({ preventScroll: true }); top(box);
   }

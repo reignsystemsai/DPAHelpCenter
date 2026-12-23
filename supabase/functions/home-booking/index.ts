@@ -65,7 +65,11 @@ Deno.serve(async (request) => {
       if (body.action === "slots") return reply({ ready, score, minutes: 15, slots: (await bobby({ action: "pub_slots" })).slots });
       const booked = await bobby({ action: "ig_book", lead_id: lead.lead_id, email: lead.email, slot,
         sms: lead.assessment?.sms_consent?.opted_in === true });
-      return reply({ ready, booked: booked.starts_at, already: booked.already === true });
+      // Last step after booking: PREPHUB, opened in one tap for a new lead. Everyone else signs in with their email.
+      const { data: entry, error: entryError } = await db.rpc("home_prephub_link", { p_lead: lead.id });
+      if (entryError) console.error("home-booking prephub link", entryError.code);
+      return reply({ ready, booked: booked.starts_at, already: booked.already === true,
+        prephub: entry ? `${site}/prephub/open.html#${encodeURIComponent(entry)}` : `${site}/prephub/` });
     }
 
     const calendar = await doug(lead.id, body.action === "book" ? "book" : "list", slot);
