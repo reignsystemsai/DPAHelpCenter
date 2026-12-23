@@ -10,7 +10,9 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
   review.type = 'button';
   review.className = 'btn';
   review.textContent = 'Open submitted application';
-  panel.append(title,review,status,details);
+  const lock = document.createElement('div');
+  lock.className = 'two-factor';
+  panel.append(title,review,status,lock,details);
   container.append(panel);
 
   async function request(action) {
@@ -23,9 +25,71 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
     });
     if (!result.ok) {
       const body=await result.json();
-      throw new Error(body.error || 'The application could not be opened.');
+      const failure = new Error(body.error || 'The application could not be opened.');
+      failure.twoFactor = result.status===403 && /two-factor/i.test(failure.message);
+      throw failure;
     }
     return result;
+  }
+
+  // Applications hold Social Security numbers, so opening one takes a 6-digit code from the owner's phone.
+  // The first time, this also sets the phone up.
+  function make(tag,text,style) {
+    const item = document.createElement(tag);
+    if (text) item.textContent = text;
+    if (style) item.style.cssText = style;
+    return item;
+  }
+  async function unlock() {
+    const {data,error} = await client.auth.mfa.listFactors();
+    if (error) throw error;
+    const ready = data.totp.find(factor=>factor.status==='verified');
+    let factorId = ready?.id;
+    lock.replaceChildren();
+    if (!ready) {
+      // Clear out a setup that was started and never finished.
+      for (const old of data.all.filter(factor=>factor.factor_type==='totp' && factor.status!=='verified')) await client.auth.mfa.unenroll({factorId:old.id});
+      const setup = await client.auth.mfa.enroll({factorType:'totp',friendlyName:'DPA Manager',issuer:'DPA Help Center Manager'});
+      if (setup.error) throw setup.error;
+      factorId = setup.data.id;
+      const {qr_code:code,secret,uri} = setup.data.totp;
+      const picture = make('img','','display:block;width:190px;height:190px;margin:12px 0;background:#fff');
+      picture.alt = 'Setup code for your authenticator app';
+      picture.src = code;
+      const link = make('a','On this phone? Open your authenticator app','display:inline-block;margin:0 0 10px;color:#021124;font-weight:700');
+      link.href = uri;
+      const copy = make('button','Copy the setup key instead','display:block;margin:0 0 6px');
+      copy.type = 'button'; copy.className = 'secondary';
+      copy.addEventListener('click',async()=>{
+        try {await navigator.clipboard.writeText(secret);copy.textContent='Copied. Paste it into your authenticator app.';}
+        catch {copy.textContent=secret;}
+      });
+      lock.append(make('strong','Set up your phone, one time only'),
+        make('p','Open an authenticator app on your phone, like Google Authenticator. Tap +, then scan this code.'),picture,link,copy);
+    }
+    const form = make('form','','display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:12px 0');
+    const label = make('label',ready?'6-digit code from your authenticator app':'Then type the 6-digit code it shows','display:grid;gap:6px;font-weight:700');
+    const input = make('input','','width:180px;height:48px;padding:0 12px;border:1px solid #cfd4df;border-radius:10px;color:#021124;font-size:22px;letter-spacing:.2em');
+    Object.assign(input,{type:'text',inputMode:'numeric',autocomplete:'one-time-code',maxLength:7,required:true});
+    const go = make('button','Unlock','height:48px;padding:0 22px');
+    go.type = 'submit'; go.className = 'primary';
+    label.append(input);
+    form.append(label,go);
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const code = input.value.replace(/\D/g,'');
+      if (code.length!==6) {status.textContent='Enter all 6 digits.';return;}
+      go.disabled = true;
+      status.textContent = 'Checking…';
+      const checked = await client.auth.mfa.challengeAndVerify({factorId,code});
+      go.disabled = false;
+      if (checked.error) {status.textContent='That code didn’t work. Try the newest one.';input.select();return;}
+      lock.replaceChildren();
+      review.click();
+    });
+    lock.append(form);
+    status.textContent = '';
+    if (ready) input.focus();
   }
 
   function appendValue(label,value) {
@@ -49,6 +113,7 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
     review.disabled=true;
     status.textContent='Opening…';
     details.replaceChildren();
+    lock.replaceChildren();
     try {
       const result=await request('adminReview');
       const record=await result.json();
@@ -72,7 +137,10 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
           const link=document.createElement('a');
           link.href=url;link.download='mortgage-application.xml';link.click();
           setTimeout(()=>URL.revokeObjectURL(url),1000);
-        } catch(error){status.textContent=error.message;}
+        } catch(error){
+          status.textContent=error.message;
+          if (error.twoFactor) await unlock().catch(problem=>{status.textContent='Two-factor could not start: '+problem.message;});
+        }
         finally {exportButton.disabled=false;}
       });
       details.append(exportButton);
@@ -91,13 +159,17 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
         });
         details.append(retry);
       }
-    } catch(error){status.textContent=error.message;}
+    } catch(error){
+      status.textContent=error.message;
+      if (error.twoFactor) await unlock().catch(problem=>{status.textContent='Two-factor could not start: '+problem.message;});
+    }
     finally {review.disabled=false;}
   });
 
   const observer=new MutationObserver(()=>{
     if (!panel.isConnected || panel.closest('[aria-hidden=true]')) {
       status.textContent='';
+      lock.replaceChildren();
       details.replaceChildren();
       observer.disconnect();
     }
