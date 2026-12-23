@@ -119,9 +119,10 @@ async function who(req: Request, b: Record<string, any>): Promise<Who> {
 
 async function saveAgent(team: string, b: Record<string, any>) {
   const slot = Math.floor(Number(b.slot)), name = String(b.name || "").trim().replace(/\s+/g, " ").slice(0, 80), email = String(b.email || "").trim().toLowerCase().slice(0, 160);
-  const phone = ten(b.phone), city = String(b.city || "").trim().slice(0, 40), active = b.active === true;
+  const phone = ten(b.phone), city = String(b.city || "").trim().slice(0, 40), license = String(b.license || "").trim().toUpperCase().slice(0, 20), brokerage = String(b.brokerage || "").trim().replace(/\s+/g, " ").slice(0, 80), active = b.active === true;
   if (!(slot >= 1 && slot <= 5)) throw new Problem(400, "Pick one of the 5 spots.");
   if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !/^[2-9]\d{9}$/.test(phone)) throw new Problem(400, "Add their name, a 10-digit cell and an email.");
+  if (active && (!/^[A-Z0-9][A-Z0-9 .-]{3,}$/.test(license) || !/\d/.test(license) || brokerage.length < 2)) throw new Problem(400, "Add their real estate license number and the brokerage they work for.");
   const prev = must(await db.from("ws_agents").select("id,name,email,active").eq("workspace_id", team).eq("slot", slot).maybeSingle());
   if (prev && prev.email !== email && prev.name.toLowerCase() !== name.toLowerCase()) {
     const { count } = await db.from("bdm_clients").select("lead_id", { count: "exact", head: true }).or(`agent_id.eq.${prev.id},picked_id.eq.${prev.id}`);
@@ -138,10 +139,10 @@ async function saveAgent(team: string, b: Record<string, any>) {
   if (active) must(await db.from("ws_members").upsert({ workspace_id: team, email, role: "member" }, { onConflict: "workspace_id,email" }));
   // Their link never changes once made, so a link in a bio or on a card keeps working.
   let link = must(await db.from("bdm_links").select("slug").eq("agent_id", a.id).maybeSingle()) as any;
-  if (link) must(await db.from("bdm_links").update({ first_name: first(name), city: city || null }).eq("agent_id", a.id));
+  if (link) must(await db.from("bdm_links").update({ first_name: first(name), city: city || null, license: license || null, brokerage: brokerage || null }).eq("agent_id", a.id));
   else {
     for (const slug of slugFor(name)) {
-      const r = await db.from("bdm_links").insert({ slug, workspace_id: team, agent_id: a.id, first_name: first(name), city: city || null });
+      const r = await db.from("bdm_links").insert({ slug, workspace_id: team, agent_id: a.id, first_name: first(name), city: city || null, license: license || null, brokerage: brokerage || null });
       if (!r.error) { link = { slug }; break; }
       if (r.error.code !== "23505") throw r.error;
     }
@@ -201,6 +202,11 @@ async function route(req: Request, b: Record<string, any>) {
   if (b.action === "agent_save") {
     if (me.agent) throw new Problem(403, "Only the BDM can change the team.");
     const r = await saveAgent(me.team, b); return { ...r, board: await board() };
+  }
+  if (b.action === "team_name") {
+    if (me.agent) throw new Problem(403, "Only the BDM can change the team name.");
+    must(await db.from("bdm_links").update({ team_title: String(b.title || "").trim().replace(/\s+/g, " ").slice(0, 40) || null }).eq("workspace_id", me.team).is("agent_id", null));
+    return { board: await board() };
   }
   if (!isId(b.lead)) throw new Problem(400, "Pick a client.");
   const c = must(await db.from("bdm_clients").select("*").eq("lead_id", b.lead).eq("workspace_id", me.team).maybeSingle()) as any;
