@@ -2,11 +2,13 @@
 // RealtorLeve BDM teams: the board, the agent spots, realtor steps, and the automatic updates to realtors.
 // Signed in with the normal LeadLeve session, or with Doug's Manager session (he sees every team).
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { slugFor, updateText } from "./words.mjs";
+import { realtorBrief, realtorTools } from "./daisy.mjs";
+import { CONSENT, slugFor, updateText } from "./words.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
 const ORIGINS = ["https://leadleve.com", "https://www.leadleve.com", "https://www.dpahelpcenter.com", "https://dpahelpcenter.com", "https://dpahelpcenter.onrender.com"];
-const SITE = "https://www.dpahelpcenter.com", LOGIN = "https://leadleve.com/app/?login=1";
+const SITE = "https://www.dpahelpcenter.com", LOGIN = "https://leadleve.com/app/?login=1", VOICE = "https://helux-ai-workforce.onrender.com/api/v1/bdm-realtor";
+const same = (a: string, b: string) => { if (!a || !b) return false; let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; };
 class Problem extends Error { constructor(public status: number, message: string) { super(message); } }
 const must = <T>(r: { data: T; error: any }) => { if (r.error) throw r.error; return r.data; };
 const sha = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -41,14 +43,60 @@ async function sendUpdates() {
   for (const u of list) {
     const m = updateText(u);
     const [s, e] = await Promise.all([
-      sms(u.to.phone, `DPA Help Center\n\n${m.text}\n\nReply STOP to end.`).catch(() => "failed"),
+      !u.to.ok ? "no_permission" : sms(u.to.phone, `DPA Help Center\n\n${m.text}\n\nReply STOP to end.`).catch(() => "failed"),
       mail(u.to.email, m.subject, shell(`<p style="margin-top:22px">${esc(m.text)}</p>${button(LOGIN, "Open RealtorLeve")}`), m.text + `\n\nOpen RealtorLeve: ${LOGIN}`).catch(() => "failed")]);
     await db.from("bdm_updates").update({ status: s === "sent" || e === "sent" ? "sent" : "failed", sms_status: s, email_status: e, sent_at: new Date().toISOString() }).eq("id", u.id);
   }
   return { sent: list.length };
 }
 
-type Who = { team: string; agent: string | null; doug: boolean };
+// Daisy's calls. The phone server asks for the words, runs her tools here, and hands back the transcript.
+async function dial(id: string) {
+  const r = await fetch(VOICE + "/calls", { method: "POST", signal: AbortSignal.timeout(25000), headers: { "Content-Type": "application/json", "x-helux-key": Deno.env.get("HELUX_API_KEY") || "" }, body: JSON.stringify({ call_id: id }) }).catch(() => null);
+  const j = await r?.json().catch(() => ({})) as any;
+  await db.from("bdm_calls").update(r?.ok ? { sid: j?.sid ?? null } : { status: "failed", result: { error: String(j?.error || "Phone server unavailable").slice(0, 200) }, ended_at: new Date().toISOString() }).eq("id", id).eq("status", "dialing");
+  return !!r?.ok;
+}
+async function workCalls() {
+  const ids = (must(await db.rpc("bdm_calls_claim")) as any[]).map((x) => typeof x === "string" ? x : Object.values(x)[0] as string);
+  for (const id of ids) await dial(id);
+  return { dialed: ids.length };
+}
+async function clientName(c: any) {
+  if (c.client || !c.lead_id) return c.client || "your client";
+  return must(await db.from("prephub_leads").select("first_name").eq("id", c.lead_id).single())?.first_name || "your client";
+}
+async function voice(req: Request, b: Record<string, any>) {
+  if (!same(req.headers.get("x-helux-key") || "", Deno.env.get("HELUX_API_KEY") || "")) throw new Problem(401, "No.");
+  const c = must(await db.from("bdm_calls").select("*").eq("id", b.call_id).single()) as any;
+  if (b.action === "voice_context") { // permission is checked again right before the phone rings; an owner test is marked by hand
+    if (c.mode === "phone" && !c.result?.owner_test && !(must(await db.rpc("bdm_person_ok", { p_team: c.workspace_id, p_agent: c.agent_id, p_phone: c.phone })) as any).ok) throw new Problem(403, "locked");
+    return { phone: "+1" + ten(c.phone), name: first(c.name), kind: "realtor", mode: c.mode, instructions: realtorBrief({ name: c.name, client: await clientName(c) }), tools: realtorTools, buyer: c.result?.scene || "" };
+  }
+  const save = (patch: Record<string, unknown>) => db.from("bdm_calls").update({ result: { ...c.result, ...patch } }).eq("id", c.id);
+  if (b.action === "voice_tool") {
+    if (b.name === "save_note") { await save({ notes: [...(c.result?.notes || []), String(b.args?.note || "").slice(0, 400)] }); return { saved: true }; }
+    if (b.name === "stop_calls") {
+      await save({ stopped: true });
+      if (c.mode === "phone" && c.workspace_id && !c.result?.owner_test) {
+        const q = db.from("bdm_consents").select("email").eq("workspace_id", c.workspace_id);
+        const k = must(await (c.agent_id ? q.eq("agent_id", c.agent_id) : q.is("agent_id", null)).order("created_at", { ascending: false }).limit(1).maybeSingle()) as any;
+        must(await db.from("bdm_consents").insert({ workspace_id: c.workspace_id, agent_id: c.agent_id, name: c.name, email: k?.email || "", phone: c.phone, agreed: false, wording: "Asked Daisy to stop calling", details: "Said on a call", source: "call " + c.id }));
+      }
+      return { stopped: true };
+    }
+    if (b.name === "end_call") { await save({ outcome: b.args?.outcome }); return { ended: true }; }
+    return { error: "Unknown tool" };
+  }
+  if (b.action === "voice_end") { // nobody picked up: one more try two hours later, then we leave it to the text and email
+    const again = b.no_answer && c.mode === "phone" && !c.manual && c.tries < 2;
+    await db.from("bdm_calls").update({ status: again ? "queued" : b.status || "done", ...(again ? { due_at: new Date(Date.now() + 2 * 3600e3).toISOString() } : {}), transcript: b.transcript || [], sid: b.sid || c.sid, ended_at: new Date().toISOString() }).eq("id", c.id);
+    return { ok: true };
+  }
+  throw new Problem(400, "Unknown action.");
+}
+
+type Who = { team: string; agent: string | null; doug: boolean; email?: string };
 async function who(req: Request, b: Record<string, any>): Promise<Who> {
   const token = req.headers.get("x-ws-session");
   if (token) {
@@ -58,9 +106,9 @@ async function who(req: Request, b: Record<string, any>): Promise<Who> {
       db.from("ws_members").select("role").eq("workspace_id", s.workspace_id).eq("email", String(s.email).toLowerCase()).maybeSingle(),
       db.from("ws_agents").select("id").eq("workspace_id", s.workspace_id).eq("active", true).eq("email", String(s.email).toLowerCase()).maybeSingle()]);
     if (!must(w)) throw new Problem(403, "This login doesn't have a BDM team.");
-    if (must(m)?.role === "owner") return { team: s.workspace_id, agent: null, doug: false };
+    if (must(m)?.role === "owner") return { team: s.workspace_id, agent: null, doug: false, email: s.email };
     const agent = must(a); if (!must(m) || !agent) throw new Problem(401, "Your access was turned off.");
-    return { team: s.workspace_id, agent: agent.id, doug: false };
+    return { team: s.workspace_id, agent: agent.id, doug: false, email: s.email };
   }
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer /i, "");
   const { data: u } = jwt ? await db.auth.getUser(jwt) : { data: null as any };
@@ -114,6 +162,8 @@ async function saveAgent(team: string, b: Record<string, any>) {
 const STEPS = ["showing_at", "contract_at", "closed_at"];
 async function route(req: Request, b: Record<string, any>) {
   if (b.action === "send_updates") return await sendUpdates();
+  if (b.action === "work_calls") return await workCalls();
+  if (String(b.action).startsWith("voice_")) return await voice(req, b);
   if (b.action === "link") { // public: whose link is this, so the form can say who will be kept updated
     const k = must(await db.from("bdm_links").select("slug,first_name").eq("slug", String(b.slug || "").toLowerCase().slice(0, 30)).maybeSingle());
     return k ? { ok: true, slug: k.slug, first: k.first_name } : { ok: false };
@@ -125,8 +175,22 @@ async function route(req: Request, b: Record<string, any>) {
     me.team = teams!.find((t) => t.id === me.team)?.id || teams![0]?.id || "";
     if (!me.team) return { role: "doug", teams, team: null, agents: [], clients: [] };
   }
-  const board = async () => ({ role: me.doug ? "doug" : me.agent ? "agent" : "bdm", teams, ...(must(await db.rpc("bdm_board", { p_team: me.team, p_agent: me.agent })) as any) });
+  const self = async () => { // the signed-in person and their answer about calls and texts
+    const p = must(me.agent ? await db.from("ws_agents").select("name,phone").eq("id", me.agent).single() : await db.from("ws_workspaces").select("name:owner_name,phone:contact_phone").eq("id", me.team).single()) as any;
+    const k = must(await db.rpc("bdm_person_ok", { p_team: me.team, p_agent: me.agent, p_phone: p.phone || "" })) as any;
+    return { name: p.name, phone: p.phone || "", ok: k.ok, ask: !k.answered };
+  };
+  const board = async () => ({ ...(me.doug ? {} : { me: await self(), consent: CONSENT }), role: me.doug ? "doug" : me.agent ? "agent" : "bdm", teams, ...(must(await db.rpc("bdm_board", { p_team: me.team, p_agent: me.agent })) as any) });
   if (b.action === "board") return await board();
+  if (b.action === "consent") {
+    if (me.doug) throw new Problem(403, "Each person gives their own permission.");
+    const phone = ten(b.phone), p = await self();
+    if (!/^[2-9]\d{9}$/.test(phone)) throw new Problem(400, "Check your cell number. It needs 10 digits.");
+    if (phone !== ten(p.phone)) must(me.agent ? await db.from("ws_agents").update({ phone }).eq("id", me.agent) : await db.from("ws_workspaces").update({ contact_phone: phone }).eq("id", me.team));
+    must(await db.from("bdm_consents").insert({ workspace_id: me.team, agent_id: me.agent, name: p.name, email: me.email, phone, agreed: b.agree === true, wording: CONSENT.wording, details: CONSENT.details,
+      ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null, user_agent: (req.headers.get("user-agent") || "").slice(0, 300) || null }));
+    return await board();
+  }
   if (b.action === "agent_save") {
     if (me.agent) throw new Problem(403, "Only the BDM can change the team.");
     const r = await saveAgent(me.team, b); return { ...r, board: await board() };
@@ -134,6 +198,26 @@ async function route(req: Request, b: Record<string, any>) {
   if (!isId(b.lead)) throw new Problem(400, "Pick a client.");
   const c = must(await db.from("bdm_clients").select("*").eq("lead_id", b.lead).eq("workspace_id", me.team).maybeSingle()) as any;
   if (!c || (me.agent && c.agent_id !== me.agent && c.picked_id !== me.agent)) throw new Problem(404, "Client not found.");
+  if (b.action === "transcript") {
+    if (!me.doug) throw new Problem(403, "Only Doug can read call transcripts.");
+    const list = must(await db.from("bdm_calls").select("id,name,status,manual,result,transcript,started_at,ended_at").eq("lead_id", c.lead_id).order("created_at", { ascending: false }).limit(5));
+    return { calls: list };
+  }
+  if (b.action === "call") { // the manual button: Daisy calls the realtor now
+    if (me.agent) throw new Problem(403, "Only the BDM can start this call.");
+    if (!c.ready_at) throw new Problem(409, "Daisy calls once the client is DPA ready.");
+    const a = c.agent_id ? must(await db.from("ws_agents").select("id,name,phone,active").eq("id", c.agent_id).single()) as any : null, w = must(await db.from("ws_workspaces").select("owner_name,contact_phone").eq("id", me.team).single()) as any;
+    const to = a || { id: null, name: w.owner_name, phone: w.contact_phone, active: true }, k = must(await db.rpc("bdm_person_ok", { p_team: me.team, p_agent: to.id, p_phone: to.phone || "" })) as any;
+    if (!k.calls_on) throw new Problem(409, "Daisy's calls aren't turned on yet.");
+    if (!to.active) throw new Problem(409, `${first(to.name)} is deactivated.`);
+    if (!k.ok) throw new Problem(409, `${first(to.name)} hasn't said yes to calls yet. They're asked at their next login.`);
+    if (!k.hours) throw new Problem(409, "Daisy calls between 9 AM and 8 PM. Try again then.");
+    const { count } = await db.from("bdm_calls").select("id", { count: "exact", head: true }).eq("lead_id", c.lead_id).in("status", ["dialing"]);
+    if (count) throw new Problem(409, "Daisy is already on this call.");
+    const d = must(await db.from("bdm_calls").insert({ lead_id: c.lead_id, workspace_id: me.team, agent_id: to.id, name: to.name, phone: to.phone, manual: true, status: "dialing", tries: 1, started_at: new Date().toISOString() }).select("id").single()) as any;
+    if (!await dial(d.id)) throw new Problem(502, "The call didn't go through. Try again in a minute.");
+    return await board();
+  }
   if (b.action === "pick") {
     if (me.agent) throw new Problem(403, "Only the BDM can pick the agent.");
     if (c.agent_id) throw new Problem(409, "This client already belongs to the agent who sent them.");

@@ -1,4 +1,9 @@
 // The words realtors read, and the names their links get.
+// The permission a BDM or agent gives at their first login. Both lines are saved with their answer, word for word.
+export const CONSENT = {
+  wording: "Yes, I want to be called and receive text messages",
+  details: "From DPA Help Center, about my clients and account. Some calls use Daisy, our AI assistant. Message and data rates may apply. Reply STOP to end texts.",
+};
 const NEEDS = ["credit", "taxes", "income"];
 export function needsText(list) {
   const w = (list || []).map((i) => NEEDS[i]).filter(Boolean);
