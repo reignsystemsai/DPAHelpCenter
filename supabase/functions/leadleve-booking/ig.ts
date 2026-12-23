@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 export function makeIg(d: any) {
-  const { db, HttpError, sign, leadFromToken, book, etYmd, etToUtc, NOTICE_MIN, DAYS_AHEAD, OPEN_START, OPEN_END, SLOT } = d;
+  const { db, HttpError, sign, leadFromToken, book, etYmd, etToUtc, NOTICE_MIN, DAYS_AHEAD, OPEN_START, OPEN_END, SLOT, hideTaken } = d;
 // Public Instagram booking page (/ig-call/): open times without a personal link, and booking right after the
 // page creates the lead through prephub-intake. Only a lead created in the last hour, matched by lead ID + email, can book.
   async function pubSlots() {
@@ -10,7 +10,7 @@ export function makeIg(d: any) {
     let t = etToUtc(ymd, OPEN_START).getTime(); const end = etToUtc(ymd, OPEN_END).getTime();
     for (; t + SLOT * 60000 <= end; t += SLOT * 60000) if (t >= earliest) list.push(new Date(t).toISOString());
   }
-  return { slots: list };
+  return { slots: await hideTaken(list) };
 }
   async function igBook(b: Record<string, any>) {
   const lid = String(b.lead_id || "").slice(0, 100), email = String(b.email || "").trim().toLowerCase();

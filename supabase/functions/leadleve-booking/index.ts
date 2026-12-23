@@ -3,6 +3,7 @@
 import { makeAgents } from "./agents.ts";
 import { makeIg } from "./ig.ts";
 import { blockingBooking } from "./rebook.mjs";
+import { openTimes } from "./taken.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -236,6 +237,27 @@ function memberSlots(m: any, busyList: number[][], from: Date, days: number) {
   return out;
 }
 
+// The command center (Bobby) takes every call no paying member takes. A time he already has is never offered or booked twice.
+async function commandCenter() {
+  const { data } = await db.from("ws_workspaces").select("id,company,owner_name,name").ilike("city", "all cities")
+    .eq("industry", "credit repair").in("billing_status", ["trialing", "active"]).order("created_at").limit(1).maybeSingle();
+  return data;
+}
+async function takenTimes(wsId: string, from: Date, to: Date) {
+  const { data, error } = await db.from("ws_bookings").select("starts_at,ends_at").eq("workspace_id", wsId).neq("status", "canceled")
+    .lt("starts_at", to.toISOString()).gt("ends_at", from.toISOString());
+  if (error) throw error;
+  return (data ?? []).map((x) => [Date.parse(x.starts_at), Date.parse(x.ends_at)]);
+}
+// Hidden only while the command center is the only one taking calls. With paying members, someone else may be free then.
+async function hideTaken(list: string[]) {
+  const { count } = await db.from("ws_workspaces").select("id", { count: "exact", head: true }).eq("book_enabled", true)
+    .in("billing_status", ["trialing", "active"]).not("stripe_customer_id", "is", null);
+  const cc = count ? null : await commandCenter();
+  if (!cc) return list;
+  return openTimes(list, await takenTimes(cc.id, new Date(), new Date(Date.now() + (DAYS_AHEAD + 1) * 864e5)), SLOT);
+}
+
 // Clients can pick any time 9 AM-7 PM Eastern. The round robin then gives the call to the next member free at that time.
 const OPEN_START = "09:00", OPEN_END = "19:00";
 async function slots(b: Record<string, any>) {
@@ -248,7 +270,7 @@ async function slots(b: Record<string, any>) {
     let t = etToUtc(ymd, OPEN_START).getTime(); const end = etToUtc(ymd, OPEN_END).getTime();
     for (; t + SLOT * 60000 <= end; t += SLOT * 60000) if (t >= earliest) list.push(new Date(t).toISOString());
   }
-  return { city: city.city, state: city.state, hub: HUB[industry], slots: list };
+  return { city: city.city, state: city.state, hub: HUB[industry], slots: await hideTaken(list) };
 }
 
 
@@ -329,9 +351,9 @@ async function book(b: Record<string, any>) {
   }
   // Dec 19 2026: every lead gets a call with Bobby. When no paying member takes the booking, it goes to the
   // command center (the "All cities" Credit Leve pilot workspace) at no charge, straight into its CRM and calendar.
-  const { data: cc } = await db.from("ws_workspaces").select("id,company,owner_name,name").ilike("city", "all cities")
-    .eq("industry", "credit repair").in("billing_status", ["trialing", "active"]).order("created_at").limit(1).maybeSingle();
+  const cc = await commandCenter();
   if (cc) {
+    if (!openTimes([start.toISOString()], await takenTimes(cc.id, start, end), SLOT).length) throw new HttpError(409, "That time was just taken. Please pick another.");
     // Reuse the client's card if they're already in the CRM (no duplicates).
     const ten = phone.replace(/\D/g, "").slice(-10);
     const { data: had } = await db.from("ws_leads").select("id").eq("workspace_id", cc.id).or(`email.ilike.${email},phone.ilike.%${ten}`).limit(1);
@@ -592,7 +614,7 @@ Deno.serve(async (req) => {
     else if (a === "send_link") out = await sendLink(b);
     else if (a === "my_link") out = await myLink(req.headers.get("authorization"), b);
     else if (a === "slots") out = await slots(b);
-    else if (a === "pub_slots" || a === "ig_book") { const ig = makeIg({ db, HttpError, sign, leadFromToken, book, etYmd, etToUtc, NOTICE_MIN, DAYS_AHEAD, OPEN_START, OPEN_END, SLOT });
+    else if (a === "pub_slots" || a === "ig_book") { const ig = makeIg({ db, HttpError, sign, leadFromToken, book, etYmd, etToUtc, NOTICE_MIN, DAYS_AHEAD, OPEN_START, OPEN_END, SLOT, hideTaken });
       out = a === "pub_slots" ? await ig.pubSlots() : await ig.igBook(b); }
     else if (a === "book") out = await book(b);
     else if (a === "manage") out = await manage(b);
