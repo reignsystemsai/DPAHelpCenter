@@ -81,7 +81,7 @@
 #dpa-desktop-funnel .fx{width:auto;margin:0 44px 30px;padding:46px 0 54px;border-radius:0;box-shadow:none;background:none;scroll-margin-top:0}
 .fx-road{max-width:none;margin:0 0 50px;border-top:1px solid #CBD3E0;padding-top:16px}
 .fx-road::before{display:none}.fx-road::after{top:-2px;left:0;height:3px;width:calc(75% * var(--p,0));border-radius:0}
-.fx-road i{top:-7px;left:calc(75% * var(--p,0));width:13px;height:13px;box-shadow:none}
+.fx-road i{top:-7px;left:min(calc(75% * var(--p,0)),calc(100% - 13px));width:13px;height:13px;box-shadow:none}
 .fx-road li{justify-items:start;display:flex;gap:10px;font-size:17px;font-weight:500}.fx-road .on{font-weight:600}
 .fx-road b,.fx-road .on b,.fx-road .ok b{width:auto;height:auto;background:none;box-shadow:none;font-size:17px;font-weight:500;color:inherit;border-radius:0}.fx-road .ok{color:var(--n)}
 .fx .glass,.fx .dpa-premium-panel,.fx .dpa-score-top{background:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
