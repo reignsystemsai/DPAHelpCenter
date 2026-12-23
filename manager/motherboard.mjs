@@ -26,7 +26,7 @@ async function loadLive() {
 }
 const spot = x => (x.ids || [x.id]).map(i => LIVE.get(i)).find(Boolean), on = x => !!spot(x), onNow = a => a.filter(on).length;
 const lamp = n => H('i', 'lamp' + (n ? ' lit' : ''));
-const F = { loc: 'All states', cur: '1 month' };
+const F = { loc: 'All states', cur: 'Today' };
 
 // Someone who filled out the form twice (same email or same phone) is one person: the newest form, the earliest date, every step from both.
 const samePerson = a => {
