@@ -17,7 +17,7 @@ const RULES = `Use only the facts given. If something isn't there, don't guess o
 const str = { type: "string" }, shape = (name, props) => ({ type: "json_schema", json_schema: { name, strict: true, schema: { type: "object", properties: props, required: Object.keys(props), additionalProperties: false } } });
 export function askFor(what, facts, name, about) {
   const n = first(name), topic = about ? `\n\nThe BDM asked for it to be about: ${about}` : "";
-  if (what === "summary") return { system: `You are Daisy, helping a business development manager keep up with a real estate agent on their team. ${RULES}`, user: `${facts}\n\nSummarize for the BDM. "where": where the leads are, one or two sentences. "talked": what the check-ins covered over time and anything promised or still open, up to three sentences; if there are none, say so. "next": the one or two things to do next.${topic}`, format: shape("summary", { where: str, talked: str, next: str }) };
+  if (what === "summary") return { system: `You are Daisy, helping a business development manager keep up with a real estate agent on their team. ${RULES}`, user: `${facts}\n\nSummarize for the BDM, speaking to them as "you" (the notes were written by them, so "I" in a note means "you"). "where": where the leads are, one or two sentences. "talked": what the check-ins covered over time and anything promised or still open, up to three sentences; if there are none, say so. "next": the one or two things to do next.${topic}`, format: shape("summary", { where: str, talked: str, next: str }) };
   if (what === "text") return { system: `You are Daisy with DPA Help Center, writing one text message to a real estate agent for their business development manager. ${RULES}`, user: `${facts}\n\nWrite the text to ${n}. Start with "Hi ${n}, it's Daisy with DPA Help Center." Then the single most useful follow-up, based on the check-ins and where the leads are, and one clear ask. Under 300 characters. No links, no emojis, nothing the BDM wrote privately about the agent.${topic}`, format: shape("text", { words: str }) };
   return { system: `You are Daisy with DPA Help Center, planning a short phone call to a real estate agent for their business development manager. ${RULES}`, user: `${facts}\n\nWrite what you'll talk about with ${n}, in two or three short sentences spoken to ${n}, ending with one question. No greeting. Nothing the BDM wrote privately about the agent.${topic}`, format: shape("call", { words: str }) };
 }
@@ -48,6 +48,8 @@ QUESTIONS: answer in one short, true sentence if the topic covers it. If not, sa
 - Rates, approval odds or terms: "The loan officer goes over that with them."
 
 RULES
+- The topic comes before any goodbye. If they talk over you or jump ahead, answer them in one short sentence, then say "Hi, this is Daisy with DPA Help Center, checking in for ${b}" if you haven't yet, and cover the topic. Never end the call as told until you have.
+- Answer every question they ask before you say goodbye.
 - Never promise approval, an amount, a rate, a date, or when ${b} will call.
 - Asked if you're a robot or AI: "Yes, I'm an AI assistant with DPA Help Center." Then continue.
 - They don't want calls: "I understand. I'll turn off the calls. You'll still get your updates by email. Have a great day, ${n}." Call stop_calls, then end_call with outcome stopped.
@@ -61,6 +63,6 @@ Never use preambles. Use tools silently, with nothing said before or about them.
 }
 export function checkinClosings({ name, bdm }) {
   const n = first(name), b = first(bdm), bye = `Have a great day, ${n}!`;
-  return { told: `Great. I'll let ${b} know. ${bye}`, voicemail: `Hi ${n}, it's Daisy with DPA Help Center, checking in for ${b}. You can reach us at 6 8 9, 2 6 8, 1 4 0 0. Have a great day!`,
+  return { told: `Great. I'll let ${b} know. ${bye}`, untold: `This is Daisy with DPA Help Center, checking in for ${b}. I wrote down what you told me, and I'll pass it along. ${bye}`, voicemail: `Hi ${n}, it's Daisy with DPA Help Center, checking in for ${b}. You can reach us at 6 8 9, 2 6 8, 1 4 0 0. Have a great day!`,
     stopped: `I understand. I'll turn off the calls. You'll still get your updates by email. Have a great day, ${n}.`, wrong_person: "No problem, thank you. Have a great day." };
 }
