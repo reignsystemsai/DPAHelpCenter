@@ -93,7 +93,7 @@ export function exportMismo(draft, createdAt) {
         element('CurrentIncomeMonthlyTotalAmount',monthly)+element('EmploymentIncomeIndicator',!!job)+element('IncomeType',type)),seq(earnings.length+1,label)));
       if (job) relate(label,job,'CURRENT_INCOME_ITEM_IsAssociatedWith_EMPLOYER');
     }
-    const employers = list(person.employment).map((job,i) => {
+    const employers = list(person.employment).filter(job => !['School','NotWorking'].includes(job.kind)).map((job,i) => {
       const label = 'EMPLOYER_'+ ++employerCount;
       if (job.status === 'Current') incomeItem('Base',job.monthly,label);
       return tag('EMPLOYER',group('LEGAL_ENTITY',group('LEGAL_ENTITY_DETAIL',element('FullName',job.name)))

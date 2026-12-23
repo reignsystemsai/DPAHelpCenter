@@ -49,7 +49,7 @@ async function audit(leadId: string, uid: string, event: string) {
   check(error);
 }
 
-async function notifyOwner(leadId: string, submittedAt: string) {
+async function notifyOwner(leadId: string, submittedAt: string, coBorrower = false) {
   const key = Deno.env.get('RESEND_API_KEY');
   const owner = Deno.env.get('PREPHUB_APPLICATION_NOTICE_EMAIL') || 'info@dpahelpcenter.com';
   if (!key || !owner || Date.now() - Date.parse(submittedAt) >= 23 * 3600000) return false;
@@ -59,19 +59,28 @@ async function notifyOwner(leadId: string, submittedAt: string) {
       signal: AbortSignal.timeout(4500),
       headers: {
         Authorization: 'Bearer ' + key, 'Content-Type': 'application/json',
-        'Idempotency-Key': 'prephub-application/' + leadId,
+        'Idempotency-Key': 'prephub-application/' + leadId + (coBorrower ? '/co-borrower' : ''),
       },
       body: JSON.stringify({
         from: 'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>', to: [owner],
-        subject: 'PREPHUB application received',
-        text: 'A new application is ready for authorized review. Sign in to the DPA Help Center Manager to review it.',
+        subject: coBorrower ? 'Co-borrower finished their part' : 'PREPHUB application received',
+        text: coBorrower ? 'A co-borrower added their part to a submitted application. Sign in to the DPA Help Center Manager to review it.' : 'A new application is ready for authorized review. Sign in to the DPA Help Center Manager to review it.',
       }),
     });
     if (!response.ok) return false;
+    if (coBorrower) return true;
     const saved = await db.from('prephub_applications').update({notification_sent_at: new Date().toISOString()})
       .eq('lead_id', leadId).is('notification_sent_at', null);
     return !saved.error;
   } catch { return false; }
+}
+
+// What the last screen says about the call: already booked, or the lead's own link to Doug's calendar.
+async function dougCall(leadId: string) {
+  const { data, error } = await db.rpc('doug_ready_calendar', { p_lead: leadId, p_action: 'list', p_slot: null });
+  if (error) console.error('application call status', error.code);
+  if (data?.booking) return { slot: data.booking.slot, completed: data.booking.completed };
+  return data?.token ? { url: 'https://www.dpahelpcenter.com/booking/#' + data.token } : null;
 }
 
 function maskedCopy(payload: any) {
@@ -153,7 +162,7 @@ function revisionAndStep(body: any) {
 }
 function preparePerson(person: any, previous: any, lender: string) {
   if (!lender) delete person.demographics;
-  const ssn = lender ? (person.ssn ? String(person.ssn).replace(/[ -]/g,'') : previous?.ssn || '') : '';
+  const ssn = person.ssn ? String(person.ssn).replace(/[ -]/g,'') : previous?.ssn || '';
   if (ssn && !/^\d{9}$/.test(ssn)) throw new RequestError('Enter a nine-digit Social Security number.',400);
   person.ssn = ssn;
   delete person.ssnOnFile;
@@ -167,11 +176,44 @@ function preparePerson(person: any, previous: any, lender: string) {
     }
   }
 }
-function readyPerson(person:any, lender: string) {
-  return clean(person.firstName) && clean(person.lastName) && emailFormat.test(clean(person.email,320)) && (!lender || clean(person.ssn));
+// Address history has to cover the last 2 years. Mailing addresses don't count.
+function shortHistory(person: any) {
+  return (person.addresses || []).filter((entry: any) => entry.type !== 'Mailing')
+    .reduce((sum: number, entry: any) => sum + (Number(entry.months) || 0), 0) < 24;
 }
-function recordedConsent(previous:any, version:string) {
-  return previous?.consent?.version === version ? previous.consent : {version,acceptedAt:new Date().toISOString()};
+// Same 2 years for work. School, military and time off count, and gaps up to a month are fine.
+function shortWork(person: any) {
+  const day = 86400000, now = Date.now(), from = now - 730 * day;
+  const spans = (person.employment || []).map((entry: any) => [Math.max(from, Date.parse(entry.start)), entry.status === 'Previous' ? Math.min(now, Date.parse(entry.end)) : now])
+    .filter(([start, end]: number[]) => end > start).sort((a: number[], b: number[]) => a[0] - b[0]);
+  let total = 0, reached = from;
+  for (const [start, end] of spans) if (end > reached) { total += end - Math.max(start, reached); reached = end; }
+  return Math.floor(total / day / 30.4) < 23;
+}
+function checkHistory(person: any) {
+  if (shortHistory(person)) throw new RequestError('Address history needs to cover the last 2 years.',400);
+  if (shortWork(person)) throw new RequestError('Job history needs to cover the last 2 years.',400);
+}
+// Someone who used their own link finishes separately, even after the main application is in.
+async function withCoBorrower(draft: any, leadId: string, key: CryptoKey) {
+  if (draft.borrowers.length < 2 || draft.coBorrower === 'together' || clean(draft.borrowers[1]?.firstName)) return draft;
+  const { data, error } = await db.from('prephub_application_coborrowers')
+    .select('token,user_id,encrypted_payload,submitted_at').eq('lead_id', leadId).maybeSingle();
+  check(error);
+  if (!data?.submitted_at || !data.user_id || !data.encrypted_payload) return draft;
+  const own = await decryptApplication(key, 'co:' + data.token + ':' + data.user_id, data.encrypted_payload);
+  return { ...draft, borrowers: [draft.borrowers[0], own.draft.borrowers[0]] };
+}
+function readyPerson(person:any) {
+  return clean(person.firstName) && clean(person.lastName) && emailFormat.test(clean(person.email,320)) && /^\d{9}$/.test(person.ssn);
+}
+// They already agreed on the homepage form when they gave their name (application_terms), so the application never asks again.
+function homepageTerms(record:any) {
+  const terms = [record.terms, record.returning_terms].find((entry:any) => entry?.version === '2026-12-23' && Number.isFinite(Date.parse(entry.accepted_at)));
+  return terms ? {acceptedAt:new Date(terms.accepted_at).toISOString(),source:'homepage_form',wording:clean(terms.text,300)} : null;
+}
+function recordedConsent(previous:any, version:string, homepage:any = null) {
+  return previous?.consent?.version === version ? previous.consent : {version,...(homepage || {acceptedAt:new Date().toISOString()})};
 }
 
 Deno.serve(async (req: Request) => {
@@ -260,7 +302,6 @@ Deno.serve(async (req: Request) => {
           noticeVersion,consented:previous?.consent?.version===noticeVersion,lender,disclosuresUrl:disclosuresUrl.href});
       }
       if (!['save','submit'].includes(body.action)) throw new RequestError('Unknown application request.',400);
-      if (primary.data.submitted_at) throw new RequestError('This application is already complete.',409);
       if (body.consent !== true || body.noticeVersion !== noticeVersion) throw new RequestError('Review and accept the current privacy notice.',400);
       const submit = body.action === 'submit';
       revisionAndStep(body);
@@ -270,7 +311,8 @@ Deno.serve(async (req: Request) => {
       person.email = recipient;
       draft.loan = {};
       preparePerson(person,previous?.draft?.borrowers[0],lender);
-      if (submit && (body.attested !== true || !readyPerson(person, lender))) throw new RequestError('Review your consent and complete your borrower information.',400);
+      if (submit && (body.attested !== true || !readyPerson(person))) throw new RequestError('Review your consent and complete your borrower information.',400);
+      if (submit) checkHistory(person);
       const consent = recordedConsent(previous,noticeVersion);
       const ciphertext = await encryptApplication(key,scope,{draft,step:body.step,consent,...(submit?{attestedAt:new Date().toISOString()}: {})});
       const saved = await db.rpc('save_prephub_coborrower',{
@@ -278,6 +320,7 @@ Deno.serve(async (req: Request) => {
       }).single();
       if (saved.error?.code==='40001') throw new RequestError('The co-borrower information changed. Reload before saving.',409);
       check(saved.error);
+      if (submit && primary.data.submitted_at) await notifyOwner(row.lead_id,saved.data.submitted_at,true);
       return reply({revision:saved.data.revision,submittedAt:saved.data.submitted_at});
     }
 
@@ -300,13 +343,13 @@ Deno.serve(async (req: Request) => {
       const application = await decryptApplication(key, row.lead_id + ':' + row.user_id, row.encrypted_payload);
       if (body.action === 'adminReview') {
         await audit(row.lead_id, uid, 'reviewed');
-        const preview = maskedCopy(application.draft);
+        const preview = maskedCopy(await withCoBorrower(application.draft, row.lead_id, key));
         preview.borrowers = preview.borrowers.map(({ demographics, ...person }: any) => person);
         return reply({draft:preview, submittedAt:row.submitted_at, notified:!!row.notification_sent_at,
-          canExport:!!lender && Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') === 'true'});
+          canExport:Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') !== 'false'});
       }
-      if (!lender || Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') !== 'true') throw new RequestError('LOS export is awaiting validation.', 409);
-      const xml = exportMismo(application.draft, row.submitted_at);
+      if (Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') === 'false') throw new RequestError('The 1003 download is switched off.', 409);
+      const xml = exportMismo(await withCoBorrower(application.draft, row.lead_id, key), row.submitted_at);
       await audit(row.lead_id, uid, 'exported');
       return new Response(xml, {headers:{...headers,'Content-Type':'application/xml; charset=utf-8','Content-Disposition':'attachment; filename="mortgage-application.xml"'}});
     }
@@ -314,7 +357,7 @@ Deno.serve(async (req: Request) => {
     const access = await db.from('prephub_application_access').select('lead_id').eq('user_id',uid).order('started_at',{ascending:false});
     check(access.error);
     const granted = access.data?.map(row=>row.lead_id).filter(uuid) || [];
-    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price,intake_state:assessment->>state');
+    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price,intake_state:assessment->>state,terms:assessment->application_terms,returning_terms:assessment->latest_booking->application_terms');
     leadQuery = granted.length
       ? leadQuery.or('nurture_track.eq.dpa,id.in.('+granted.join(',')+')')
       : leadQuery.eq('nurture_track','dpa');
@@ -382,7 +425,7 @@ Deno.serve(async (req: Request) => {
       let draft;
       if (previous) {
         draft = maskedCopy(previous.draft);
-        if (draft.borrowers.length > 1) draft.borrowers[1] = {email:draft.borrowers[1].email};
+        if (draft.borrowers.length > 1 && draft.coBorrower !== 'together') draft.borrowers[1] = {email:draft.borrowers[1].email};
       }
       else {
         const workbook = await db.from('prephub_credit_workbooks').select('content').eq('lead_id',record.id).eq('user_id',uid).maybeSingle();
@@ -418,7 +461,8 @@ Deno.serve(async (req: Request) => {
       return reply({
         leadId:record.id, leadState, draft, revision:row.data?.revision || 0, submittedAt:row.data?.submitted_at || null,
         step:previous?.step || 0, noticeVersion, coBorrowerToken:invitation?.token, coBorrowerSubmitted:!!invitation?.submitted_at,
-        consented:previous?.consent?.version === noticeVersion, lender, disclosuresUrl:disclosuresUrl.href,
+        consented:previous?.consent?.version === noticeVersion || (!lender && !!homepageTerms(record)), lender, disclosuresUrl:disclosuresUrl.href,
+        ...(row.data?.submitted_at ? {call:await dougCall(record.id)} : {}),
       });
     }
     if (!['save','submit'].includes(body.action)) throw new RequestError('Unknown application request.',400);
@@ -426,34 +470,43 @@ Deno.serve(async (req: Request) => {
     const submit = body.action === 'submit';
     if (row.data?.submitted_at && submit) {
       const notified = !!row.data.notification_sent_at || await notifyOwner(record.id,row.data.submitted_at);
-      return reply({revision:row.data.revision,submittedAt:row.data.submitted_at,notified});
+      return reply({revision:row.data.revision,submittedAt:row.data.submitted_at,notified,call:await dougCall(record.id)});
     }
     const draft = validatedDraft(body.draft);
     revisionAndStep(body);
     const person = draft.borrowers[0];
     preparePerson(person,previous?.draft?.borrowers[0],lender);
     let jointConsent = null;
-    if (draft.borrowers.length === 2) {
+    if (draft.borrowers.length === 2 && draft.coBorrower === 'together') {
+      // Both people are filling it out on this screen.
+      if (invitation) throw new RequestError('Your co-borrower already has a link. Contact the team to change it.',409);
+      const partner = draft.borrowers[1];
+      preparePerson(partner,previous?.draft?.coBorrower === 'together' ? previous.draft.borrowers[1] : null,lender);
+      if (submit) {
+        if (!clean(partner.firstName) || !clean(partner.lastName) || !/^\d{9}$/.test(partner.ssn)) throw new RequestError('Add your co-borrower’s name and Social Security number.',400);
+        if (body.coAttested !== true) throw new RequestError('Your co-borrower needs to check their box.',400);
+        checkHistory(partner);
+        const now = new Date().toISOString();
+        jointConsent = {method:'in_person',consent:{version:noticeVersion,acceptedAt:now},attestedAt:now};
+      }
+    } else if (draft.borrowers.length === 2) {
+      // Their own link. It never holds up the main application.
       const email = clean(draft.borrowers[1].email,320).toLowerCase();
       if (invitation && invitation.recipient !== email) throw new RequestError('The active invitation uses a different email address.',409);
+      draft.coBorrower = 'link';
       draft.borrowers[1] = {email};
-      if (submit) {
-        if (!invitation?.submitted_at || !invitation?.user_id || !invitation?.encrypted_payload) {
-          throw new RequestError('Your co-borrower must submit their separately signed information first.',409);
-        }
+      if (submit && invitation?.submitted_at && invitation.user_id && invitation.encrypted_payload) {
         const coBorrower = await decryptApplication(key,'co:'+invitation.token+':'+invitation.user_id,invitation.encrypted_payload);
-        if (coBorrower.consent?.version !== noticeVersion || !coBorrower.attestedAt) {
-          throw new RequestError('Your co-borrower has not accepted the current privacy notice.',409);
-        }
         draft.borrowers[1] = coBorrower.draft.borrowers[0];
-        jointConsent = {consent:coBorrower.consent,attestedAt:coBorrower.attestedAt};
+        jointConsent = {method:'own_link',consent:coBorrower.consent,attestedAt:coBorrower.attestedAt};
       }
     } else if (invitation) throw new RequestError('Resolve your active co-borrower invitation before switching to an individual application.',409);
-    if (submit && (body.attested !== true || !readyPerson(person, lender))) {
+    if (submit) checkHistory(person);
+    if (submit && (body.attested !== true || !readyPerson(person))) {
       throw new RequestError('Review the consent and required borrower details.',400);
     }
     const payload = {
-      draft, step:body.step, consent:recordedConsent(previous,noticeVersion),
+      draft, step:body.step, consent:recordedConsent(previous,noticeVersion,lender ? null : homepageTerms(record)),
       ...(submit ? {attestedAt:new Date().toISOString(),jointConsent} : {}),
     };
     const ciphertext = await encryptApplication(key, scope, payload);
@@ -466,7 +519,7 @@ Deno.serve(async (req: Request) => {
     const notified = status.submitted_at
       ? !!status.notification_sent_at || await notifyOwner(record.id,status.submitted_at)
       : false;
-    return reply({revision:status.revision,submittedAt:status.submitted_at,notified});
+    return reply({revision:status.revision,submittedAt:status.submitted_at,notified,...(status.submitted_at ? {call:await dougCall(record.id)} : {})});
   } catch(error) {
     if (error instanceof RequestError) return reply({error:error.message},error.status);
     return reply({error:'The application request could not be completed.'},503);
