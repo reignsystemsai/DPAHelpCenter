@@ -4,6 +4,12 @@ const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.classN
 const usd = n => n ? '$' + Math.round(n).toLocaleString('en-US') : '—';
 const tel = p => p.length === 10 ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : 'No phone';
 const at = d => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).format(new Date(d));
+// Someone who filled out a second form gets the newest income, and a note about what changed.
+const told = l => {
+  const a = l.again, income = Number(a?.household_income) || 0, moved = income && income !== l.household_income, low = a?.credit_640_plus === 'No' && l.credit_score >= 640;
+  return { income: income || l.household_income, price: l.home_price, credit: l.credit_score,
+    newer: moved || low ? 'Newer form says ' + [moved && usd(income) + ' a year (first said ' + usd(l.household_income) + ')', low && 'credit is under 640'].filter(Boolean).join(' and ') : '' };
+};
 const isTest = l => /\btest|drtglobal|@example\./i.test([l.first_name, l.last_name, l.email].join(' '));
 const URL_ = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-application', KEY = 'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk';
 
@@ -16,9 +22,9 @@ export function applications({ client, onCount = () => {} }) {
   const pull = async () => {
     const ops = await client.from('lead_operations').select('lead_id,application_submitted_at,archived_at').eq('app_started', true).is('deleted_at', null);
     if (ops.error) throw Error(ops.error.message);
-    const ids = ops.data.map(o => o.lead_id), leads = ids.length ? await client.from('prephub_leads').select('id,first_name,last_name,email,phone,city,credit_score,household_income,home_price,created_at').in('id', ids) : { data: [] };
+    const ids = ops.data.map(o => o.lead_id), leads = ids.length ? await client.from('prephub_leads').select('id,first_name,last_name,email,phone,city,credit_score,household_income,home_price,created_at,again:assessment->latest_booking').in('id', ids) : { data: [] };
     if (leads.error) throw Error(leads.error.message);
-    rows = leads.data.filter(l => !isTest(l)).map(l => { const o = ops.data.find(q => q.lead_id === l.id); return { id: l.id, name: [l.first_name, l.last_name].join(' ').trim() || 'No name', phone: String(l.phone || '').replace(/\D/g, '').slice(-10), city: l.city, came: l.created_at, sent: o.application_submitted_at, arc: !!o.archived_at, lead: { income: l.household_income, price: l.home_price, credit: l.credit_score } }; });
+    rows = leads.data.filter(l => !isTest(l)).map(l => { const o = ops.data.find(q => q.lead_id === l.id); return { id: l.id, name: [l.first_name, l.last_name].join(' ').trim() || 'No name', phone: String(l.phone || '').replace(/\D/g, '').slice(-10), city: l.city, came: l.created_at, sent: o.application_submitted_at, arc: !!o.archived_at, lead: told(l) }; });
     onCount(rows.filter(r => r.sent && !r.arc).length);
   };
   // The debts and income sit in the encrypted application, so they need the same 6-digit code that opens one.
@@ -48,7 +54,7 @@ export function applications({ client, onCount = () => {} }) {
     return d;
   }
   function draw() {
-    const all = rows.map(r => ({ r, s: score({ app: money?.get(r.id) || null, lead: r.lead, submitted: !!r.sent }, set) }));
+    const all = rows.map(r => ({ r, s: score({ app: money?.get(r.id) || null, lead: r.lead, submitted: !!r.sent, unlocked: !!money }, set) }));
     const live = all.filter(q => !q.r.arc), tests = { All: () => true, Submitted: q => q.r.sent, 'Not finished': q => !q.r.sent, [money ? 'Prime candidates' : 'Strong so far']: q => q.s.tone === 'good' };
     const f = tests[filter] ? filter : 'All', shown = (f === 'All' ? all : live.filter(tests[f])).sort((a, b) => a.r.arc - b.r.arc || a.s.rank - b.s.rank || (a.s.dti ?? 999) - (b.s.dti ?? 999));
     hero.replaceChildren(H('div', 'ap-top', H('h2', 'cv-wm', 'APPLI', H('span', '', 'CATIONS')), H('div', 'ap-set', rate, tax)),
@@ -60,7 +66,7 @@ export function applications({ client, onCount = () => {} }) {
       const a = H('a', '', tel(r.phone)); if (r.phone.length === 10) a.href = 'tel:+1' + r.phone;
       const go = button('ap-open', () => { open = open === r.id ? null : r.id; draw(); }, open === r.id ? 'Close' : 'Review'); go.setAttribute('aria-expanded', open === r.id);
       const line = H('div', 'ap-r', H('div', '', H('strong', '', r.name), H('em', '', (r.city || 'No city') + ' · came in ' + at(r.came))), H('div', '', H('span', 'ap-tag ' + s.tone, s.label), r.arc ? H('em', '', 'Archived') : null),
-        H('div', 'ap-dti ' + s.tone, s.dti === null ? '—' : Math.round(s.dti) + '%', s.dti !== null && !s.hasDebts ? H('em', '', 'before debts') : null), H('div', '', usd(s.income), s.income && !s.fromApp ? H('em', '', 'readiness form') : null), H('div', '', money ? (s.hasDebts ? usd(s.owed) : 'None listed') : 'Locked'),
+        H('div', 'ap-dti ' + s.tone, s.dti === null ? '—' : Math.round(s.dti) + '%', s.dti !== null && !s.hasDebts ? H('em', '', 'before debts') : null), H('div', '', usd(s.income), s.income && !s.fromApp ? H('em', '', 'readiness form') : null), H('div', '', money ? (s.hasDebts ? usd(s.owed) : money.has(r.id) ? 'None listed' : 'Not started') : 'Locked'),
         H('div', '', usd(s.house)), H('div', '', s.credit || '—'), H('div', '', usd(s.price)), H('div', '', r.sent ? 'Submitted' : H('span', 'red', 'Not finished'), r.sent ? H('em', '', at(r.sent)) : null), H('div', '', a), H('div', '', go));
       return open === r.id ? [line, detail(r, s)] : [line];
     }), ...(shown.length ? [] : [H('p', 'note', 'No applications here yet.')])),

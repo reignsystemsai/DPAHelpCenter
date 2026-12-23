@@ -15,7 +15,7 @@ export function housing({ price, loan }, { rate, taxIns } = DEFAULTS) {
 }
 
 // app = the money lines from the application (null until unlocked). lead = what they told the readiness form.
-export function score({ app, lead, submitted }, settings = DEFAULTS) {
+export function score({ app, lead, submitted, unlocked = !!app }, settings = DEFAULTS) {
   const people = list(app?.people), check = [];
   const jobs = people.flatMap(p => list(p.jobs)), other = people.flatMap(p => list(p.otherIncome)), debts = people.flatMap(p => list(p.debts)), homes = people.flatMap(p => list(p.properties)).filter(h => h.disposition !== 'Sold');
   const earned = [...jobs, ...other].reduce((n, x) => n + num(x.monthly), 0), formIncome = num(lead?.income) / 12, income = earned || formIncome;
@@ -24,7 +24,7 @@ export function score({ app, lead, submitted }, settings = DEFAULTS) {
   const house = housing({ price, loan }, settings), front = income && house ? house / income * 100 : null, dti = income && house ? (house + owed) / income * 100 : null;
   const mismatch = earned && formIncome && (earned > formIncome * 1.6 || earned < formIncome * .6);
 
-  if (!app) check.push('Unlock to add the debts and income from the application');
+  if (!app) check.push(unlocked ? 'Opened the application but saved nothing yet' : 'Unlock to add the debts and income from the application');
   else {
     if (!hasDebts) check.push('No debts listed. Ask, or confirm on the credit report');
     if (!earned) check.push('No income on the application. Using the readiness form');
@@ -36,11 +36,12 @@ export function score({ app, lead, submitted }, settings = DEFAULTS) {
     if (loan && price && loan > price * 1.03) check.push('Loan amount is higher than the home price');
     if (refi) check.push('This is a refinance, not a purchase');
   }
+  if (lead?.newer) check.push(lead.newer);
   if (!credit) check.push('No credit score yet');
   if (!price && !loan) check.push('No home price or loan amount');
 
   let label, tone;
-  const solid = app && hasDebts && !mismatch && !app.coBorrowerPending && !refi;
+  const solid = app && !lead?.newer && hasDebts && !mismatch && !app.coBorrowerPending && !refi;
   if (dti === null || !credit) [label, tone] = ['Not enough info', 'mute'];
   else if (dti <= RULES.prime && credit >= RULES.credit) [label, tone] = solid ? ['Prime candidate', 'good'] : ['Strong so far', 'good'];
   else if (dti <= RULES.close && credit >= RULES.creditClose) [label, tone] = ['Close', 'near'];
