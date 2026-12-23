@@ -190,6 +190,7 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
       clients.push({ id: 'c' + i, n: F[i % F.length] + ' ' + 'BCDFGHJLMNPRSTVW'[i % 16] + '.', ph: '30555501' + String(i).padStart(2, '0'), a: own ? null : agents[Math.min(2, R() * R() * 4 | 0)].id, r: own && t.length > 3 ? 's' + (i % 3) : null, p, k: p && !g ? (k.length ? k : [0]) : [],
         in: iso(t0), ready: iso(p ? g : t0), call: iso(t[1]), app: iso(t[2]), appr: iso(t[3]), show: iso(t[4]), contract: iso(t[5]), closed: iso(t[6]), told: iso(t0) });
     }
+    clients.sort((x, y) => Date.parse(x.in) - Date.parse(y.in));
     return { ...real, agents: real.role === 'agent' ? agents.slice(0, 1) : agents, clients: real.role === 'agent' ? clients.filter(c => c.a === 's0') : clients, sample: true };
   }
 
