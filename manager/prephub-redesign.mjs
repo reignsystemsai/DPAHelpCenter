@@ -1,7 +1,7 @@
-import { archiveMonths, archiveWhen, createdLabel, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=5';
-import { sectionViews } from './prephub-sections.mjs?v=15';
+import { archiveMonths, archiveWhen, arrivedLabel, sectionEntry, summarizeCohort } from './prephub-sections-model.mjs?v=6';
+import { sectionViews } from './prephub-sections.mjs?v=16';
 import { prepEntry, worstFirst } from './prephub-redesign-model.mjs';
-import { mountTopPriorities } from './prephub-top-priorities.mjs?v=7';
+import { mountTopPriorities } from './prephub-top-priorities.mjs?v=8';
 import { mountAgentDialogs, ownerButton, phoneActions } from './prephub-agent-ui.mjs?v=3';
 
 const sections = [
@@ -94,7 +94,7 @@ export function mountPrepRedesign(root, options) {
         <div class="phs-months">${archiveMonths(archived).map(month=>
           `<div><span>${month.label}</span><b>${month.count}</b></div>`).join('')}</div>
         <div class="tk phs-table"><table><thead><tr><th scope="col">Name</th><th scope="col">Phone</th><th scope="col">Came in</th><th scope="col">Archived</th></tr></thead><tbody>${archived.map(entry=>
-          `<tr><td>${esc(entry.lead.name)}</td><td>${phoneActions(entry.lead.phone,esc)}</td><td>${esc(createdLabel(entry.lead.intakeCreatedAt))}</td><td>${esc(entry.archive)}</td></tr>`).join('')
+          `<tr><td>${esc(entry.lead.name)}</td><td>${phoneActions(entry.lead.phone,esc)}</td><td>${esc(arrivedLabel(entry.lead.intakeCreatedAt))}</td><td>${esc(entry.archive)}</td></tr>`).join('')
           || '<tr><td colspan="4">No archived leads in this date range.</td></tr>'}</tbody></table></div></section>`;
     }
     syncChecks();
