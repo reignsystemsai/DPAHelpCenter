@@ -236,7 +236,7 @@ async function route(req: Request, b: Record<string, any>) {
     const k = must(await db.rpc("bdm_person_ok", { p_team: me.team, p_agent: me.agent, p_phone: p.phone || "" })) as any;
     return { name: p.name, phone: p.phone || "", ok: k.ok, ask: !k.answered };
   };
-  const board = async () => ({ ...(me.doug ? {} : { me: await self(), consent: CONSENT }), role: me.doug ? "doug" : me.agent ? "agent" : "bdm", teams, ...(must(await db.rpc("bdm_board", { p_team: me.team, p_agent: me.agent })) as any), started: must(await db.rpc("bdm_started_list", { p_team: me.team, p_agent: me.agent })) });
+  const board = async () => ({ ...(me.doug ? {} : { me: await self(), consent: CONSENT }), role: me.doug ? "doug" : me.agent ? "agent" : "bdm", teams, ...(must(await db.rpc("bdm_board", { p_team: me.team, p_agent: me.agent })) as any), started: must(await db.rpc("bdm_started_list", { p_team: me.team, p_agent: me.agent })), story: must(await db.rpc("bdm_story", { p_team: me.team, p_agent: me.agent })) });
   if (b.action === "board") {
     if (me.agent) await db.from("bdm_links").update({ seen_at: new Date().toISOString() }).eq("agent_id", me.agent).or(`seen_at.is.null,seen_at.lt.${new Date(Date.now() - 6e5).toISOString()}`);
     return await board();

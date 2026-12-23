@@ -12,15 +12,18 @@ export function bdmTeams({ client, top, inTime, redraw }) {
   };
   let boards = null, error = '', asked = 0, busy = false, live = null;
   const box = H('div', 'bt-one'); box.hidden = true;
+  // Doug's page keeps itself current while it is on screen, like the BDM's own page does.
+  setInterval(() => { if (!document.hidden && box.hidden && boards && box.closest('.view')?.classList.contains('active')) { asked = 0; load(); } }, 15000);
+  let was = '';
   const load = async () => {
     if (busy || Date.now() - asked < 15000) return; busy = true; asked = Date.now();
     try {
       const one = await call('board', {}), teams = one.teams || [];
       boards = await Promise.all(teams.map(t => t.id === one.team?.id ? one : call('board', { team: t.id }))); error = '';
     } catch (e) { error = e.message; } finally { busy = false; }
-    redraw();
+    const is = JSON.stringify(boards) + error; if (is === was) return; was = is; redraw();
   };
-  const close = () => { live?.stop(); live = null; box.replaceChildren(); box.hidden = true; box.previousElementSibling.hidden = false; asked = 0; redraw(); };
+  const close = () => { live?.stop(); live = null; box.replaceChildren(); box.hidden = true; box.previousElementSibling.hidden = false; asked = 0; was = ''; redraw(); };
   const open = async b => {
     if (!window.BdmBoard) await new Promise((ok, no) => { const q = document.createElement('script'); q.src = '/assets/bdm-board.js?v=11'; q.onload = ok; q.onerror = no; document.head.append(q); });
     live?.stop();
