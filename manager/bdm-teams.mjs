@@ -29,11 +29,11 @@ export function bdmTeams({ client, top, inTime, redraw }) {
     // Without a team the server answers with the first one, so the first request always names the BDM that was tapped.
     live = window.BdmBoard.mount(host, { call: (action, body) => call(action, { ...body, team: body?.team || b.team.id }) });
   };
-  const num = (n, t) => H('div', n ? '' : 'z', H('b', '', n), H('small', '', t));
+  const num = (n, t) => H('div', n ? '' : 'z', H('small', '', t), H('b', '', n)), active = b => (b.agents || []).filter(a => a.active).length;
   const card = (b, i) => {
     if (!b) return H('div', 'bt-c open', H('strong', '', 'BDM ' + (i + 1)), H('span', '', 'Open spot'));
-    const C = (b.clients || []).filter(c => inTime(new Date(c.in))), last = (b.clients || []).at(-1), on = (b.agents || []).filter(a => a.active).length;
-    const c = H('button', 'bt-c', H('div', 'bt-w', H('i', '', ini(b.team.name)), H('div', '', H('strong', '', b.team.name), H('span', '', 'BDM ' + (i + 1)))), H('p', '', on + ' of 5 agents active'),
+    const C = (b.clients || []).filter(c => inTime(new Date(c.in))), last = (b.clients || []).at(-1);
+    const c = H('button', 'bt-c', H('div', 'bt-w', H('i', '', ini(b.team.name)), H('div', '', H('strong', '', b.team.name), H('span', '', 'BDM ' + (i + 1)))), H('p', '', active(b) + ' of 5 agents active'),
       H('div', 'bt-n', ...STEPS.map(([t, f]) => num(C.filter(f).length, t))), H('span', '', last ? 'Last lead ' + new Date(last.in).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'No leads yet'), H('em', '', 'Open ›'));
     c.type = 'button'; c.onclick = () => open(b).catch(() => { error = 'That page could not open. Please try again.'; redraw(); }); return c;
   };
@@ -42,13 +42,13 @@ export function bdmTeams({ client, top, inTime, redraw }) {
     page() {
       load();
       if (!boards) return [H('div', 'card', H('p', 'note', error || 'Loading your BDMs…'))];
-      const all = boards.flatMap(b => b.clients || []).filter(c => inTime(new Date(c.in))), n = Math.max(SPOTS, boards.length), lines = H('div', 'bt-l');
-      boards.forEach((b, i) => { const d = H('i'); d.style.setProperty('--x', (i + .5) / n * 100 + '%'); d.style.animationDelay = i * .6 + 's'; lines.append(d); });
-      lines.style.setProperty('--e', 50 / n + '%');
-      const row = H('div', 'bt-r', ...Array.from({ length: n }, (_, i) => card(boards[i], i))); row.style.setProperty('--n', n);
+      const all = boards.flatMap(b => b.clients || []).filter(c => inTime(new Date(c.in))), n = Math.max(SPOTS, Math.ceil(boards.length / SPOTS) * SPOTS), lines = H('div', 'bt-l');
+      boards.slice(0, SPOTS).forEach((b, i) => { const d = H('i'); d.style.setProperty('--x', `calc(${i * 20 + 10}% + ${(i - 2) * 2.4}px)`); d.style.animationDelay = i * .6 + 's'; lines.append(d); });
+      const row = H('div', 'bt-r', ...Array.from({ length: n }, (_, i) => card(boards[i], i)));
       return [H('div', 'card cv-hero bt', top(), error ? H('p', 'note bad', error) : null,
-        H('div', 'bt-top', H('div', 'bt-h' + (all.length ? '' : ' z'), H('b', '', all.length)), H('div', '', H('strong', '', OWNER), H('span', '', boards.length + ' of ' + SPOTS + ' BDMs · ' + all.length + (all.length === 1 ? ' lead' : ' leads') + ' from every team'))),
-        lines, row)];
+        H('div', 'bt-top', H('div', 'bt-h' + (all.length ? '' : ' z'), H('b', '', all.length)), H('div', '', H('strong', '', OWNER), H('span', '', 'Leads coming in from every BDM'))),
+        lines, row),
+        H('div', 'card bt-sum', H('h2', '', 'All BDMs together'), H('div', 'bt-t', num(boards.length + ' of ' + n, 'BDMs'), num(boards.reduce((t, b) => t + active(b), 0), 'Active agents'), ...STEPS.map(([t, f]) => num(all.filter(f).length, t))))];
     },
   };
 }

@@ -501,7 +501,7 @@ const HOME = {
   REALTOR: [['100% ready', x => x.in], ['App submitted', any('sb', 'la', 'ac')], ['Lender approved', any('la', 'ac')], ['With a realtor', first('ac')]],
 };
 
-const BT = bdmTeams({ client: supabaseClient, inTime: inT, redraw: () => all(), top: () => { const t = bar('', () => 0); [...t.querySelectorAll('select')].slice(0, -1).forEach(q => q.remove()); t.prepend(H('h2', 'cv-wm', 'BDM ', H('span', '', 'TEAMS'))); return t; } });
+const BT = bdmTeams({ client: supabaseClient, inTime: inT, redraw: () => all(), top: () => { const t = bar('', () => 0); [...t.querySelectorAll('select')].slice(0, -1).forEach(q => q.remove()); t.prepend(H('h2', 'cv-wm', 'DOUG’S ', H('span', '', 'TEAM'))); return t; } });
 
 const page = {
   bdm: () => BT.isOpen() ? [] : BT.page(),
