@@ -7,16 +7,16 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://fklchtsxahepzfzgcqdp.supabase.co; style-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Application | DPA Help Center</title>
-<link rel="stylesheet" href="/application/application.css?v=20261223-contact">
+<link rel="stylesheet" href="/application/application.css?v=20261223-editorial">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js" integrity="sha384-qafw21c/iciq0VXsi9FzkfoQv5I/V0iqE4lSNcKXPnW9/UTJLnv5CcN4FHxVLnKg" crossorigin="anonymous"></script>
 <script defer src="/prephub/entry-auth.js?v=2"></script>
-<script defer src="/application/application.js?v=8-qa"></script>
+<script defer src="/application/application.js?v=9-editorial"></script>
 <script defer src="/book/go.js"></script>
 </head>
 <body>
-<header><div class="wrap"><strong>DPA HELP <span>CENTER</span></strong><a href="/">DPA Help Center home</a></div></header>
+<header><div class="wrap"><a class="brand" href="/" aria-label="DPA Help Center home"><span><b>DPA HELP CENTER</b><small>Down Payment Assistance</small></span><i></i></a></div></header>
 <main class="wrap">
-  <section class="panel" id="intro">
+  <section id="intro">
     <div id="application-offer" aria-live="polite">
       <h1 id="application-offer-title">Assistance Starts Here</h1>
       <p id="application-offer-qualification" class="qualification" hidden>For those who qualify. Program rules apply.</p>
@@ -44,8 +44,8 @@
     <p id="application-login-status" role="status"></p>
   </section>
   <div class="layout" id="workspace" hidden>
-    <nav class="panel" id="steps" aria-label="Application steps"></nav>
-    <form class="panel" id="editor" autocomplete="off">
+    <nav id="steps" aria-label="Application steps"></nav>
+    <form id="editor" autocomplete="off">
       <p class="kicker" id="progress"></p>
       <h1 id="step-title" tabindex="-1"></h1>
       <div id="fields"></div>
@@ -57,6 +57,7 @@
       <p id="status" role="status" aria-live="polite"></p>
     </form>
   </div>
+  <section class="done" id="done" tabindex="-1" hidden></section>
   <aside class="contact" aria-label="Your DPA Help Center contact">
   <strong>Douglas R. Thompson II</strong>
   <span>Managing Member, DPA Help Center</span>

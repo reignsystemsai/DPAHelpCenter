@@ -74,6 +74,14 @@ async function notifyOwner(leadId: string, submittedAt: string) {
   } catch { return false; }
 }
 
+// What the last screen says about the call: already booked, or the lead's own link to Doug's calendar.
+async function dougCall(leadId: string) {
+  const { data, error } = await db.rpc('doug_ready_calendar', { p_lead: leadId, p_action: 'list', p_slot: null });
+  if (error) console.error('application call status', error.code);
+  if (data?.booking) return { slot: data.booking.slot, completed: data.booking.completed };
+  return data?.token ? { url: 'https://www.dpahelpcenter.com/booking/#' + data.token } : null;
+}
+
 function maskedCopy(payload: any) {
   return {
     ...payload,
@@ -419,6 +427,7 @@ Deno.serve(async (req: Request) => {
         leadId:record.id, leadState, draft, revision:row.data?.revision || 0, submittedAt:row.data?.submitted_at || null,
         step:previous?.step || 0, noticeVersion, coBorrowerToken:invitation?.token, coBorrowerSubmitted:!!invitation?.submitted_at,
         consented:previous?.consent?.version === noticeVersion, lender, disclosuresUrl:disclosuresUrl.href,
+        ...(row.data?.submitted_at ? {call:await dougCall(record.id)} : {}),
       });
     }
     if (!['save','submit'].includes(body.action)) throw new RequestError('Unknown application request.',400);
@@ -426,7 +435,7 @@ Deno.serve(async (req: Request) => {
     const submit = body.action === 'submit';
     if (row.data?.submitted_at && submit) {
       const notified = !!row.data.notification_sent_at || await notifyOwner(record.id,row.data.submitted_at);
-      return reply({revision:row.data.revision,submittedAt:row.data.submitted_at,notified});
+      return reply({revision:row.data.revision,submittedAt:row.data.submitted_at,notified,call:await dougCall(record.id)});
     }
     const draft = validatedDraft(body.draft);
     revisionAndStep(body);
@@ -466,7 +475,7 @@ Deno.serve(async (req: Request) => {
     const notified = status.submitted_at
       ? !!status.notification_sent_at || await notifyOwner(record.id,status.submitted_at)
       : false;
-    return reply({revision:status.revision,submittedAt:status.submitted_at,notified});
+    return reply({revision:status.revision,submittedAt:status.submitted_at,notified,...(status.submitted_at ? {call:await dougCall(record.id)} : {})});
   } catch(error) {
     if (error instanceof RequestError) return reply({error:error.message},error.status);
     return reply({error:'The application request could not be completed.'},503);

@@ -265,6 +265,8 @@
     el('next').textContent = step===steps.length-1?'Submit application':'Save and continue';
     el('next').disabled = (!consent && step===0) || (!attested && step===steps.length-1);
     stepViews[step]();
+    const strip = el('steps'), here = strip.querySelector?.('[aria-current=step]');
+    if (here) strip.scrollLeft = here.offsetLeft - strip.offsetLeft;
     if (qa) {
       fields.querySelectorAll("input, select, textarea, button").forEach(control=>{control.disabled=true;});
       el('save').hidden=true;
@@ -274,15 +276,37 @@
     }
     el('step-title').focus();
   }
-  function receipt() {
+  // The last screen: it says the application is in and what happens next. "call" comes from Doug's calendar.
+  function receipt(call) {
+    const first = coBorrowerOnly ? '' : String(draft?.borrowers?.[0]?.firstName || '').trim();
     editor.reset();
     fields.replaceChildren();
     draft = null;
     el('workspace').hidden = true;
-    el('intro').hidden = false;
-    startForm.hidden=true;resume.hidden=true;el('application-offer').hidden=true;
-    el('opening').textContent = coBorrowerOnly ? 'Your co-borrower information has been submitted. No credit report was pulled.' : 'Your application has been submitted. Your information is ready for review. No credit report was pulled.';
-    if (!coBorrowerOnly && !document.getElementById('book-next')) { const go = document.createElement('a'); go.id = 'book-next'; go.className = 'button'; go.href = '/book/'; go.textContent = 'Next: Book my calls'; go.style.cssText = 'display:inline-flex;margin-top:16px'; el('opening').after(go); }
+    el('intro').hidden = true;
+    const done = el('done');
+    done.hidden = false;
+    if (coBorrowerOnly) {
+      done.replaceChildren(node('p','Submitted','kicker'),node('h1','Your information is in.'),
+        node('p','Your co-borrower can now finish the application. No credit report was pulled.','lead'));
+    } else {
+      const list = node('ol',null,'next'), review = node('li'), talk = node('li');
+      review.append(node('b','We review your application'),node('span','Our team goes over everything you sent.'));
+      if (call?.completed) talk.append(node('b','Your call with Douglas is complete'),node('span','Questions? Reach us anytime using the contact below.'));
+      else if (call?.slot) {
+        const time = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(call.slot));
+        talk.append(node('b','Your call with Douglas'),node('span',time+' ET. You’re already booked.'));
+      } else {
+        const go = node('a','Pick a time','button');
+        go.href = call?.url || '/book/';
+        talk.append(node('b','Book your call with Douglas'),node('span','Go over your application and your next step.'),go);
+      }
+      list.append(review,talk);
+      done.replaceChildren(node('p','Application received','kicker'),node('h1',first ? 'Your application is in, '+first+'.' : 'Your application is in.'),
+        node('p','You did the hard part. No credit report was pulled.','lead'),list);
+    }
+    window.scrollTo(0,0);
+    done.focus({preventScroll:true});
   }
   async function persist(target, exit = false, submit = false, redraw = true) {
     if (qa) { if(!exit&&!submit){step=target;render();} return; }
@@ -297,7 +321,7 @@
       revision=result.revision;
       if (result.submittedAt) {
         if (submit && !coBorrowerOnly) window.DpaGoogleTracking?.event("application_submitted");
-        receipt();return;
+        receipt(result.call);return;
       }
       draft.borrowers.forEach(person=>{
         if (person.ssn) {person.ssnOnFile = true;person.ssn = '';}
@@ -433,13 +457,14 @@
     consent=result.consented;
     jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
     step=consent && !skippedSteps.has(result.step)?result.step:0;
-    if (result.submittedAt) {receipt();return;}
+    if (result.submittedAt) {receipt(result.call);return;}
     if(qa)el('application-offer').hidden=true;
     else showApplicationOffer(result.leadState);
     startForm.hidden=true;resume.hidden=true;
     el('opening').hidden=true;loginStatus.hidden=true;
     el('intro').hidden=coBorrowerOnly;
     el('workspace').hidden=false;
+    document.body?.classList.add('working');
     render();
   })().catch(error=>{
     el('opening').textContent=error.message==='No application is linked to this account yet.'&&!coBorrowerOnly
