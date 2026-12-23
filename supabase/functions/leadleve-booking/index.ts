@@ -255,7 +255,8 @@ async function hideTaken(list: string[]) {
     .in("billing_status", ["trialing", "active"]).not("stripe_customer_id", "is", null);
   const cc = count ? null : await commandCenter();
   if (!cc) return list;
-  return openTimes(list, await takenTimes(cc.id, new Date(), new Date(Date.now() + (DAYS_AHEAD + 1) * 864e5)), SLOT);
+  const off = new Set((await dayRules(cc.id)).blocked), free = list.filter((iso) => !off.has(etYmd(new Date(iso)))); // days off
+  return openTimes(free, await takenTimes(cc.id, new Date(), new Date(Date.now() + (DAYS_AHEAD + 1) * 864e5)), SLOT);
 }
 
 // Clients can pick any time 9 AM-7 PM Eastern. The round robin then gives the call to the next member free at that time.
@@ -353,6 +354,7 @@ async function book(b: Record<string, any>) {
   // command center (the "All cities" Credit Leve pilot workspace) at no charge, straight into its CRM and calendar.
   const cc = await commandCenter();
   if (cc) {
+    if ((await dayRules(cc.id)).blocked.includes(etYmd(start))) throw new HttpError(409, "We're closed that day. Please pick another.");
     if (!openTimes([start.toISOString()], await takenTimes(cc.id, start, end), SLOT).length) throw new HttpError(409, "That time was just taken. Please pick another.");
     // Reuse the client's card if they're already in the CRM (no duplicates).
     const ten = phone.replace(/\D/g, "").slice(-10);
