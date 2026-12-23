@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { realtorBrief, realtorClosings, realtorTools } from "./daisy.mjs";
 import { askFor, checkinBrief, checkinClosings, factSheet, sortVoice } from "./checkins.mjs";
+import { welcomeEmail } from "./welcome.mjs";
 import { CONSENT, slugFor, updateText } from "./words.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -20,10 +21,10 @@ const isId = (s: unknown) => /^[0-9a-f-]{36}$/i.test(String(s ?? ""));
 const shell = (inner: string) => `<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:28px;color:#021124;font-size:16px;line-height:1.5"><div style="font-weight:900;font-size:20px;letter-spacing:-.02em">REALTOR<span style="color:#D22630">LEVE</span></div>${inner}<p style="color:#5A6478;font-size:12px;margin-top:28px">RealtorLeve · DPA Help Center · info@dpahelpcenter.com</p></div>`;
 const button = (href: string, label: string) => `<p style="margin:22px 0"><a href="${href}" style="display:inline-block;background:#021124;color:#fff;padding:13px 24px;border-radius:12px;text-decoration:none;font-weight:700">${label}</a></p>`;
 
-async function mail(to: string, subject: string, html: string, text: string) {
+async function mail(to: string, subject: string, html: string, text: string, from = "RealtorLeve <ready@mail.dpahelpcenter.com>") {
   const key = Deno.env.get("RESEND_API_KEY"); if (!key || !to) return "skipped";
   const r = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(12000), headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: "RealtorLeve <ready@mail.dpahelpcenter.com>", reply_to: "info@dpahelpcenter.com", to: [to], subject, html, text }) }).catch(() => null);
+    body: JSON.stringify({ from, reply_to: "info@dpahelpcenter.com", to: [to], subject, html, text }) }).catch(() => null);
   return r?.ok ? "sent" : "failed";
 }
 async function sms(phone: string, body: string) {
@@ -205,6 +206,14 @@ async function route(req: Request, b: Record<string, any>) {
     if (b.mode !== "loop" && !must(await db.from("dpa_ready_allow").select("value").eq("value", phone).maybeSingle())) throw new Problem(403, "locked");
     const d = must(await db.from("bdm_calls").insert({ name: String(b.name || "Doug"), phone, client: String(b.client || "Omar"), mode: b.mode === "loop" ? "loop" : "phone", manual: true, status: "dialing", tries: 1, started_at: new Date().toISOString(), result: { owner_test: true, scene: String(b.scene || "").slice(0, 600), ...(b.words ? { purpose: "checkin", words: String(b.words).slice(0, 600), bdm: String(b.bdm || "Lawrence") } : {}) } }).select("id").single()) as any;
     return { id: d.id, ok: await dial(d.id) };
+  }
+  if (b.action === "welcome") { // Doug's welcome to a new BDM. Only our own server can send it.
+    if (!same(req.headers.get("x-worker-secret") || "", String((await db.rpc("prephub_autopilot_secret")).data || ""))) throw new Problem(401, "No.");
+    if (!isId(b.team) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(b.to || ""))) throw new Problem(400, "Pick a team and an address.");
+    const w = must(await db.from("ws_workspaces").select("owner_name").eq("id", b.team).eq("industry", "bdm").single()) as any, m = must(await db.from("ws_members").select("email").eq("workspace_id", b.team).eq("role", "owner").limit(1).single()) as any;
+    const e = welcomeEmail({ name: w.owner_name, login: m.email, url: LOGIN, opener: String(b.opener || "I'm glad you're here. Your page is ready.").slice(0, 300) });
+    for (const from of ['"Doug Thompson, DPA Help Center" <info@dpahelpcenter.com>', '"Doug Thompson, DPA Help Center" <ready@mail.dpahelpcenter.com>']) if (await mail(String(b.to), e.subject, e.html, e.text, from) === "sent") return { sent: true, from };
+    throw new Problem(502, "The email didn't go through.");
   }
   if (b.action === "link") { // public: whose link is this, so the form can say who will be kept updated
     const k = must(await db.from("bdm_links").select("slug,first_name").eq("slug", String(b.slug || "").toLowerCase().slice(0, 30)).maybeSingle());
