@@ -1,51 +1,76 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Book your call | DPA Help Center</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--navy:#021124;--red:#D22630;--muted:#52617C;--blue:#0057B8}
-*{box-sizing:border-box}html{overflow-x:hidden}
-body{margin:0;font:16px/1.55 Inter,system-ui,sans-serif;color:var(--navy);background:linear-gradient(180deg,#FBFCFF 0%,#EEF3FF 50%,#F6F8FF 100%);min-height:100vh}
-.wrap{max-width:640px;margin:0 auto;padding:28px 18px 70px}
-.brand{font-weight:900;letter-spacing:-.02em;font-size:clamp(30px,6vw,42px);line-height:1.08}.brand span{color:var(--red)}
-.card{background:rgba(255,255,255,.66);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:26px;padding:26px 24px;margin-top:18px;box-shadow:0 18px 50px rgba(2,17,36,.06)}
-h1{font-size:clamp(30px,6vw,42px);font-weight:900;letter-spacing:-.03em;line-height:1.08;margin:18px 0 6px}
-h2{font-size:22px;font-weight:900;letter-spacing:-.02em;margin:0 0 6px}
-.muted{color:var(--muted)}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--red)}
-.big{font-size:clamp(24px,6vw,30px);font-weight:900;letter-spacing:-.03em;line-height:1.15}
-.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 26px;border:none;border-radius:999px;background:var(--red);color:#fff;font:700 16px Inter;cursor:pointer;box-shadow:0 12px 28px rgba(210,38,48,.28);width:100%}
-.btn:disabled{opacity:.55;cursor:default}.ghost{background:#fff;color:var(--navy);box-shadow:0 6px 18px rgba(2,17,36,.08)}
-.field{width:100%;height:52px;border:none;border-radius:16px;background:#fff;padding:0 16px;font:500 16px Inter;color:var(--navy);box-shadow:0 4px 14px rgba(2,17,36,.05)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stack{display:grid;gap:12px;margin-top:16px}
-.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);line-height:1.5}.chk input{margin-top:3px}
-.days{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}.days::-webkit-scrollbar{display:none}
-.day{flex:0 0 auto;border:none;border-radius:16px;background:#fff;padding:10px 14px;font:600 14px Inter;color:var(--muted);cursor:pointer;text-align:center;line-height:1.3}
-.day.on{background:var(--navy);color:#fff}.day b{display:block;font-size:18px}
-.times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-.time{border:none;border-radius:14px;background:#fff;height:46px;font:600 15px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.05)}
-.time.on{background:var(--red);color:#fff}
-.wk-h{display:flex;align-items:center;justify-content:space-between;margin-top:16px}.wk-h b{font-size:15px}
-.more{border:none;background:rgba(255,255,255,.8);border-radius:999px;padding:8px 14px;font:700 14px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.06)}.more span{color:var(--red);font-size:18px;margin-left:4px}
-.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0 12px}
-.wd,.cd{border:none;border-radius:14px;background:#fff;padding:8px 0;font:600 11px Inter;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.25;min-width:0}
-.wd b,.cd b{font-size:18px;color:var(--navy)}.wd.on,.cd.on{background:var(--navy);color:#fff}.wd.on b,.cd.on b{color:#fff}.wd:disabled,.cd:disabled{opacity:.35;cursor:default}
-.modal{position:fixed;inset:0;background:rgba(2,17,36,.18);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
-.sheet{width:100%;max-width:440px;background:rgba(255,255,255,.72);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.9);border-radius:28px;padding:22px 18px;box-shadow:0 30px 80px rgba(2,17,36,.18)}
-.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.x{border:none;background:#fff;border-radius:50%;width:38px;height:38px;font-size:22px;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.08)}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal span{text-align:center;font:700 11px Inter;color:var(--muted);padding-bottom:4px}
-.parts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}.part{border:none;border-radius:999px;background:#fff;height:44px;font:700 15px Inter;color:var(--navy);cursor:pointer;box-shadow:0 4px 14px rgba(2,17,36,.05)}.part.on{background:var(--navy);color:#fff}.part:disabled{opacity:.35;cursor:default}
-.choice{display:grid;gap:10px;margin-top:14px}.choice button{height:auto;padding:16px 18px;text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;background:#fff;color:var(--navy);box-shadow:0 4px 14px rgba(2,17,36,.06)}
-.choice small{display:block;font-weight:500;color:var(--muted);font-size:13px;margin-top:2px}
-ul.ticks{padding:0;margin:14px 0 0;list-style:none;display:grid;gap:10px}ul.ticks li{display:flex;gap:10px}ul.ticks li:before{content:"✓";color:#fff;background:var(--red);border-radius:50%;width:22px;height:22px;flex:0 0 22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}
-.msg{font-size:14px;margin-top:10px}.urgent{background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(234,241,255,.5));border:1px solid rgba(255,255,255,.9);box-shadow:0 24px 60px rgba(2,17,36,.08),inset 0 1px 0 rgba(255,255,255,.9);color:var(--navy);line-height:1.55}.urgent b{font-size:clamp(20px,5vw,24px);font-weight:900;letter-spacing:-.02em;line-height:1.2;display:block;margin-bottom:4px}.sub{font-size:18px;font-weight:700;line-height:1.45;color:var(--red);margin:0 0 4px}.err{color:var(--red);font-weight:600}
-.done{display:flex;gap:12px;align-items:center;padding:14px 16px;background:#fff;border-radius:16px;margin-top:10px}.done i{font-style:normal;color:#fff;background:var(--navy);border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
-@media(max-width:480px){.times{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr 1fr}}
-html{scroll-behavior:smooth}
-.btn.pill{display:flex;width:fit-content;margin:18px auto 0;height:50px;padding:0 30px}
+:root{--navy:#021124;--red:#D22630;--muted:#565D7A;--line:#CFD4DF}
+*{box-sizing:border-box}html{overflow-x:hidden;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.5 Inter,Arial,sans-serif;color:var(--navy);background:#fff;min-height:100vh}
+button,input{font-family:inherit;color:inherit}button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.wrap{margin:0 auto;padding:18px 20px 48px}
+.brand{display:flex;align-items:flex-start;gap:20px;text-decoration:none;color:var(--navy)}
+.brand b{display:block;font-size:24px;font-weight:800;letter-spacing:-.8px;line-height:1.15;white-space:nowrap}
+.brand b:after{content:"";display:block;width:105px;height:4px;margin:2px 0 0 36px;border-radius:9px;background:var(--red);transform:rotate(-2deg)}
+.brand small{display:block;margin-top:7px;font-size:9px;font-weight:800;letter-spacing:2.6px;text-transform:uppercase;white-space:nowrap}
+.brand i{flex:1;height:1px;margin-top:15px;background:#AEB6C8}
+h1{font-size:clamp(33px,9.2vw,56px);font-weight:500;letter-spacing:-.036em;line-height:1.05;margin:28px 0 12px;text-wrap:balance}
+h2{font-size:clamp(25px,6.6vw,34px);font-weight:500;letter-spacing:-.03em;line-height:1.15;margin:0 0 8px}
+.sub{font-size:clamp(18px,4.8vw,25px);font-weight:600;letter-spacing:-.01em;line-height:1.3;color:var(--red);margin:0;max-width:24em}
+.muted{color:var(--muted)}.eyebrow{font-size:13px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--red)}
+.card{border-top:1px solid var(--line);padding-top:20px;margin-top:22px}
+.big{font-size:clamp(25px,6.8vw,38px);font-weight:500;letter-spacing:-.03em;line-height:1.15}.big span{font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:0 28px;border:0;border-radius:3px;background:var(--red);color:#fff;font-size:17px;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}.btn.pill{margin-top:24px}.ghost{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);margin-top:18px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.wd{display:flex;flex-direction:column;align-items:center;min-width:0;padding:11px 0;border:0;border-radius:0;background:none;font-size:12px;font-weight:500;line-height:1.3;color:var(--muted);cursor:pointer}
+.wd b{font-size:21px;font-weight:500;letter-spacing:-.02em;color:var(--navy)}.wd.on,.wd.on b{background:var(--navy);color:#fff}
+.parts{display:flex;gap:26px;margin-top:12px}
+.part{height:46px;padding:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;font-size:16px;font-weight:500;color:var(--muted);cursor:pointer}
+.part.on{font-weight:600;color:var(--navy);border-bottom-color:var(--red)}.part:disabled{opacity:.35;cursor:default}
+.times{display:grid;grid-template-columns:repeat(2,1fr);gap:0 22px;margin-top:8px}
+.time{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 8px;border:0;border-bottom:1px solid #DDE1E9;border-radius:0;background:none;font-size:17px;font-weight:500;cursor:pointer}
+.time:after{content:"→";color:var(--red)}.time.on{background:var(--navy);color:#fff}.time.on:after{content:"✓";color:#fff}
+.q{margin-top:28px}.q:first-child{margin-top:4px}.q>b{display:block;font-size:19px;font-weight:600;letter-spacing:-.015em;line-height:1.3}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--navy);font-size:16px;font-weight:500;cursor:pointer}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.field{width:100%;height:54px;padding:0 2px;border:0;border-bottom:1px solid #AEB6C8;border-radius:0;background:none;font-size:17px;font-weight:500}
+.field::placeholder{color:var(--muted);opacity:1}.field:focus{outline:0;border-bottom:2px solid var(--navy)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}.stack{display:grid;gap:10px}
+.dpa-range{height:34px;margin:6px 0 0}
+.q .card{margin-top:16px;padding-top:16px}
+.chk{display:flex;gap:12px;align-items:center;min-height:48px;margin-top:6px;font-size:15px;line-height:1.4;color:var(--muted);cursor:pointer}.chk input{flex:0 0 22px;width:22px;height:22px;accent-color:var(--navy)}
+.bar{height:2px;margin:22px 6px 0 0;background:var(--line)}.bar i{display:block;position:relative;height:2px;background:var(--red);transition:width .3s}.bar i:after{content:"";position:absolute;right:-6px;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--red)}
+.bar+.card{border-top:0;margin-top:0}
+.score{font-size:64px;font-weight:700;color:var(--red);line-height:1;letter-spacing:-.04em}
+.ok{display:flex;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid #DDE1E9}.bar+.ok{margin-top:18px}.ok i{flex:0 0 18px;font-style:normal;font-weight:700;color:var(--red)}.ok.no i{color:#8A93A8}
+.err{color:var(--red);font-weight:600;font-size:15px;margin:14px 0 0}
+.back{min-height:48px;margin-top:10px;padding:0;border:0;background:none;color:var(--muted);font-size:15px;font-weight:500;cursor:pointer}
+.foot{margin:36px 0 0;padding-top:18px;border-top:1px solid #E4E7EE;font-size:12px;line-height:1.6;text-align:center}.foot a{display:inline-block;padding:6px 0;color:#1F3B6D}
+.wk-h{display:flex;align-items:center;justify-content:space-between;margin-top:18px}.wk-h b{font-weight:600}.wk-h+.week{margin-top:4px}
+.more{min-height:44px;padding:0;border:0;background:none;font-size:15px;font-weight:600;cursor:pointer}.more span{color:var(--red)}
+.wd small,.cd small{font-size:12px}.wd:disabled,.cd:disabled{opacity:.35;cursor:default}
+.modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(2,17,36,.45)}
+.sheet{width:100%;max-width:440px;max-height:100%;overflow:auto;padding:20px 16px;border-radius:3px;background:#fff}.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.x{width:44px;height:44px;border:0;background:none;font-size:26px;cursor:pointer}
+.cal{display:grid;grid-template-columns:repeat(7,1fr)}.cal span{padding-bottom:6px;text-align:center;font-size:12px;font-weight:600;color:var(--muted)}
+.cd{display:flex;flex-direction:column;align-items:center;min-width:0;padding:8px 0;border:0;border-top:1px solid #DDE1E9;background:none;line-height:1.25;color:var(--muted);cursor:pointer}.cd b{font-size:18px;font-weight:500;color:var(--navy)}.cd.on,.cd.on b{background:var(--navy);color:#fff}
+.choice{margin-top:14px;border-top:1px solid var(--line)}.choice button{display:block;height:auto;padding:16px 4px;border-bottom:1px solid var(--line);border-radius:0;background:#fff;color:var(--navy);text-align:left;font-weight:500}.choice small{display:block;margin-top:2px;font-size:14px;font-weight:400;color:var(--muted)}
+ul.ticks{margin:14px 0 0;padding:0;list-style:none}ul.ticks li{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid #DDE1E9}ul.ticks li b{font-weight:600}ul.ticks li:before{content:"✓";color:var(--red);font-weight:700}
+.urgent>b{display:block;font-size:clamp(23px,6vw,30px);font-weight:500;letter-spacing:-.025em;line-height:1.2}
+.done{display:flex;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid #DDE1E9}.done b{font-weight:600}.done i{font-style:normal;font-weight:700;color:var(--red)}
+.msg{font-size:15px;margin-top:10px}.card>.btn+.btn,.grid2 .btn{margin-top:0}.grid2 .btn{padding:0 10px}
+.hero{display:block;width:100%;height:clamp(210px,56vw,380px);margin:20px 0 0;object-fit:cover;object-position:center 30%}
+summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:18px;font-weight:600;list-style:none}summary::-webkit-details-marker{display:none}summary:after{content:"+";color:var(--red);font-size:24px;font-weight:400}details[open] summary:after{content:"−"}
+@media(hover:hover){.time:not(.on):hover,.wd:not(.on):hover{background:#F5F6F9}.chip:not(.on):hover{border-color:var(--navy)}}
+@media(max-width:350px){.wrap{padding-left:16px;padding-right:16px}.parts{gap:18px}.times{gap:0 14px}.time{font-size:16px;padding:0 4px}}
+@media(min-width:700px){.wrap{max-width:1270px;padding:24px 48px 56px}#app{max-width:760px}h1{margin:44px 0 18px}.times{grid-template-columns:repeat(3,1fr)}.btn.pill{width:auto}.card{margin-top:30px;padding-top:26px}.foot{margin-top:56px}}
+@media(min-width:1000px){#app.pick{display:grid;max-width:none;grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-rows:repeat(2,min-content) 1fr;column-gap:88px;align-items:start;margin-top:44px}#app.pick h1{margin-top:-6px}#app.pick>*{grid-column:1}#app.pick>#bookcard{grid-column:2;grid-row:1/4;margin:0;padding:0;border:0}}
 </style></head><body><div class="wrap">
-<a class="brand" href="/" style="text-decoration:none;color:var(--navy)"><span>DPA</span> HELP CENTER</a>
+<a class="brand" href="/"><span><b>DPA HELP CENTER</b><small>Down Payment Assistance</small></span><i></i></a>
 <div id="app"></div>
-<p class="muted" style="font-size:12px;margin-top:26px;text-align:center"><a href="/privacy/" style="color:inherit">Privacy Policy</a><br><br>The Down Payment Assistance Help Center LLC<br>Company NMLS #2927423 · Florida Mortgage Broker License MBR8865 · Equal Housing Opportunity</p>
+<p class="muted foot"><a href="/privacy/">Privacy Policy</a><br>The Down Payment Assistance Help Center LLC<br>Company NMLS #2927423 · Florida Mortgage Broker License MBR8865 · Equal Housing Opportunity</p>
 </div>
 <script>
 (() => {
@@ -114,9 +139,9 @@ html{scroll-behavior:smooth}
     S.queue = S.track === 'credit' ? ['credit repair'] : S.track === 'prep' ? ['mortgage'] : ['real estate', 'mortgage'];
     const credit = S.track === 'credit' || S.track === 'prep';
     app.innerHTML = credit
-      ? `<h1 style="margin-top:34px">${(S.who?.first || '').trim() ? esc((S.who.first.trim()[0].toUpperCase() + S.who.first.trim().slice(1)).split(' ')[0]) + ', l' : 'L'}et's talk. You're closer than you think 🎉</h1><p class="sub" style="color:var(--navy);font-weight:600">${S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>${offer()}
+      ? `<h1>${(S.who?.first || '').trim() ? esc((S.who.first.trim()[0].toUpperCase() + S.who.first.trim().slice(1)).split(' ')[0]) + ', l' : 'L'}et's talk. You're closer than you think</h1><p class="sub">${S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>${offer()}
         <div class="card" id="bookcard" style="scroll-margin-top:16px"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p><p class="muted" style="margin:6px 0 0;font-weight:600;color:var(--navy)">A DPA Help Center specialist will call you. No cost, no obligation.</p><div id="pk"></div></div>
-        <div class="card urgent"><b>This <span style="color:#D22630">15-minute call</span> could be the difference between renting another year and owning your first home.</b>
+        <div class="card urgent"><b>This <span style="color:var(--red)">15-minute call</span> could be the difference between renting another year and owning your first home.</b>
         <ul class="ticks"><li>Learn about down payment assistance programs</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul><a href="#bookcard" class="btn pill" style="text-decoration:none">Pick my time ↑</a></div>`
       : `<h1>You're ready for the next step.</h1>${offer()}<p class="muted" style="margin-top:16px">Book two short calls to get the details: one with a real estate agent and one with a loan officer.</p>
         <div class="card"><ul class="ticks" style="margin:0"><li><b>Call 1:</b>&nbsp;Real estate agent · 15 minutes</li><li><b>Call 2:</b>&nbsp;Loan officer · 15 minutes</li></ul></div>
