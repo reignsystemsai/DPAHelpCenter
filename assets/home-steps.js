@@ -10,7 +10,8 @@
   window.DpaSteps = {
     show,
     mark(step, repeat) {
-      $('fxRoad').style.setProperty('--p', (step - 1) / 3);
+      $('gaPage').classList.toggle('in-form', step > 1); // the banner is only for the first step
+      $('fxRoad').style.setProperty('--p', step > 3 ? 4 / 3 : (step - 1) / 3);
       [...$('fxRoad').querySelectorAll('li')].forEach((li, i) => {
         li.className = i + 1 < step ? 'ok' : i + 1 === step ? 'on' : '';
         if (i + 1 === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');

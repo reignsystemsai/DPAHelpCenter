@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261223-steps" defer></script><script src="/assets/home-steps.js?v=20261223" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261223-ready" defer></script><script src="/assets/home-steps.js?v=20261223-final" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -619,7 +619,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261223">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261223-final">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -839,7 +839,7 @@ app.innerHTML=`
 <div class="dpa-score-top">
 <div class="dpa-score-label">FINAL PREPARATION SCORE</div>
 <div class="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="t" cx="110" cy="110" r="98"/><circle class="v" cx="110" cy="110" r="98" stroke-dasharray="615.8" stroke-dashoffset="615.8"/><g><circle cx="110" cy="12" r="11"/></g></svg><div id="finalScoreNum" class="dpa-score-num">0%</div></div>
-<div id="finalScoreStatus" class="dpa-score-status">Routing</div>
+<div id="finalScoreStatus" class="dpa-score-status">Saving your plan</div>
 <div class="dpa-score-bar"><div id="finalScoreFill" class="dpa-score-fill"></div></div>
 <ul id="areas" hidden></ul>
 </div>
@@ -848,7 +848,7 @@ app.innerHTML=`
 <div id="finalSaving">
 <div class="dpa-question-kicker">Your readiness</div>
 <div id="finalTitle" class="dpa-route-title">Getting your results ready...</div>
-<div id="resultsIntro" class="dpa-route-copy">Please wait. We are sending you to your next step.</div>
+<div id="resultsIntro" class="dpa-route-copy">This only takes a few seconds.</div>
 <button type="button" id="retryResultsBtn" class="dpa-final-btn" style="display:none" onclick="dpaSubmitQualification()">TRY AGAIN</button>
 <button type="button" id="beginAppBtn" class="dpa-final-btn" style="display:none" onclick="dpaStartApplication()">BEGIN APPLICATION</button>
 </div>
@@ -1665,7 +1665,7 @@ leadData.submission_stage=leadData.readiness_score===100?"Submit Final - Qualifi
 
 document.getElementById("finalScoreNum").textContent=leadData.readiness_score+"%";
 document.getElementById("finalScoreFill").style.width=leadData.readiness_score+"%";
-document.getElementById("finalScoreStatus").textContent=leadData.readiness_score===100?"Strong Match":"Routing";
+document.getElementById("finalScoreStatus").textContent=leadData.readiness_score===100?"Strong Match":leadData.readiness_score===75?"Almost Prepared":"Saving your plan";
 
 updateHiddenPayload();
 
@@ -1708,7 +1708,7 @@ let existingSession;
 try{existingSession=JSON.parse(localStorage.getItem("dpa-prephub-auth-v2")||"null");}catch{}
 const signedIn=existingSession?.user?.email?.toLowerCase()===leadData.email.toLowerCase()&&existingSession.expires_at>Date.now()/1000;
 if(signedIn){
-document.getElementById("finalScoreStatus").textContent="Opening PREPHUB";
+document.getElementById("finalScoreStatus").textContent="Your plan is saved";
 window.location.assign(next.href);
 }else{
 document.getElementById("finalScoreStatus").textContent="Check your email";
