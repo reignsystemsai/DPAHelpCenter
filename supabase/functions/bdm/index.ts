@@ -2,7 +2,7 @@
 // RealtorLeve BDM teams: the board, the agent spots, realtor steps, and the automatic updates to realtors.
 // Signed in with the normal LeadLeve session, or with Doug's Manager session (he sees every team).
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { realtorBrief, realtorTools } from "./daisy.mjs";
+import { realtorBrief, realtorClosings, realtorTools } from "./daisy.mjs";
 import { CONSENT, slugFor, updateText } from "./words.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -71,7 +71,7 @@ async function voice(req: Request, b: Record<string, any>) {
   const c = must(await db.from("bdm_calls").select("*").eq("id", b.call_id).single()) as any;
   if (b.action === "voice_context") { // permission is checked again right before the phone rings; an owner test is marked by hand
     if (c.mode === "phone" && !c.result?.owner_test && !(must(await db.rpc("bdm_person_ok", { p_team: c.workspace_id, p_agent: c.agent_id, p_phone: c.phone })) as any).ok) throw new Problem(403, "locked");
-    return { phone: "+1" + ten(c.phone), name: first(c.name), kind: "realtor", mode: c.mode, instructions: realtorBrief({ name: c.name, client: await clientName(c) }), tools: realtorTools, buyer: c.result?.scene || "" };
+    return { phone: "+1" + ten(c.phone), name: first(c.name), kind: "realtor", mode: c.mode, instructions: realtorBrief({ name: c.name, client: await clientName(c) }), tools: realtorTools, news: "DPA ready", closings: realtorClosings({ name: c.name, client: await clientName(c) }), buyer: c.result?.scene || "" };
   }
   const save = (patch: Record<string, unknown>) => db.from("bdm_calls").update({ result: { ...c.result, ...patch } }).eq("id", c.id);
   if (b.action === "voice_tool") {
