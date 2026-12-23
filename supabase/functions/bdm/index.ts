@@ -250,7 +250,7 @@ async function route(req: Request, b: Record<string, any>) {
     const agents = must(await db.from("ws_agents").select("id,name,phone,active").eq("workspace_id", me.team).eq("active", true).order("slot")) as any[], a = agents.find((x) => x.id === b.agent);
     if (b.action === "voice") {
       if (!agents.length) throw new Problem(409, "Add an agent first.");
-      const text = await hear(String(b.audio || ""), b.mime), k = await think(sortVoice(text, agents, a?.id)), who = a || agents[k.agent - 1];
+      const text = String(b.text || "").trim().slice(0, 1500) || await hear(String(b.audio || ""), b.mime), k = await think(sortVoice(text, agents, a?.id)), who = a || agents[k.agent - 1];
       return { text, agent: who?.id || null, what: k.what, about: String(k.about || "").slice(0, 200) };
     }
     if (!a) throw new Problem(404, "Pick an active agent.");
