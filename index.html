@@ -619,7 +619,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261223-booked2">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261223t-booked2">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -807,7 +807,7 @@ app.innerHTML=`
 <input id="email" class="dpa-field" type="email" placeholder="Email Address" oninput="dpaValidateLead()">
 <input id="phone" class="dpa-field" type="tel" placeholder="Phone Number" aria-label="Phone Number" autocomplete="tel" oninput="dpaValidateLead()">
 </div>
-<div class="fx-ok"><label for="smsOptIn"><input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()"><span><span id="smsDisclosure" data-version="2026-12-01">Yes, call and text me with updates about my readiness and application status</span><small>Message and data rates may apply. Reply STOP to end.</small></span></label></div>
+<div class="fx-ok"><label for="smsOptIn"><input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()"><span><span id="smsDisclosure" data-version="2026-12-01">Yes, call and text me with updates about my readiness and application status</span> <button type="button" class="fx-tl" data-sheet>Terms</button></span></label></div>
 <p class="fx-partner" id="partnerNotice" hidden></p>
 <button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>YES, I WANT HELP</button>
 <p class="fx-terms">By tapping Yes, I want help, you agree to our <button type="button" data-sheet>Terms and Privacy Policy</button>.</p>
