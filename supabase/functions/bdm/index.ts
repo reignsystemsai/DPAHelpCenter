@@ -3,6 +3,7 @@
 // Signed in with the normal LeadLeve session, or with Doug's Manager session (he sees every team).
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { realtorBrief, realtorClosings, realtorTools } from "./daisy.mjs";
+import { askFor, checkinBrief, checkinClosings, factSheet, sortVoice } from "./checkins.mjs";
 import { CONSENT, slugFor, updateText } from "./words.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -66,11 +67,36 @@ async function clientName(c: any) {
   if (c.client || !c.lead_id) return c.client || "your client";
   return must(await db.from("prephub_leads").select("first_name").eq("id", c.lead_id).single())?.first_name || "your client";
 }
+// Check-ins: Daisy reads the notes and where the leads are, then sums up or drafts. The BDM always sees it before anything goes out.
+async function think(q: { system: string; user: string; format: unknown }) {
+  const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", signal: AbortSignal.timeout(30000), headers: { Authorization: `Bearer ${Deno.env.get("OPENAI_API_KEY") || ""}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "gpt-4.1-mini", temperature: 0.3, messages: [{ role: "system", content: q.system }, { role: "user", content: q.user }], response_format: q.format }) }).catch(() => null);
+  if (!r?.ok) { console.error("Daisy check-in", r?.status); throw new Problem(502, "Daisy couldn't do that just now. Try again."); }
+  try { return JSON.parse((await r.json()).choices[0].message.content); } catch { throw new Problem(502, "Daisy couldn't do that just now. Try again."); }
+}
+async function hear(audio: string, mime: string) {
+  if (!audio || audio.length > 8e6) throw new Problem(400, "That recording is too long. Keep it under 2 minutes.");
+  let bytes; try { bytes = Uint8Array.from(atob(audio), (c) => c.charCodeAt(0)); } catch { throw new Problem(400, "That recording didn't come through. Try again."); }
+  if (bytes.length < 1500) throw new Problem(400, "I didn't catch that. Tap the mic and try again.");
+  const type = String(mime || "").split(";")[0], ext = ({ "audio/mp4": "mp4", "audio/webm": "webm", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav" } as Record<string, string>)[type] || "webm", form = new FormData();
+  form.set("file", new Blob([bytes], { type: type || "audio/webm" }), `voice.${ext}`); form.set("model", "gpt-4o-mini-transcribe"); form.set("prompt", "Daisy, RealtorLeve, PrepHub, DPA ready, pre-approved, showings.");
+  const r = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", signal: AbortSignal.timeout(45000), headers: { Authorization: `Bearer ${Deno.env.get("OPENAI_API_KEY") || ""}` }, body: form }).catch(() => null);
+  const text = r?.ok ? String((await r.json()).text || "").trim().slice(0, 1500) : ""; if (!text) throw new Problem(502, "I didn't catch that. Tap the mic and try again."); return text;
+}
+async function factsFor(team: string, a: any, bdm: string) {
+  const [leads, notes, calls] = await Promise.all([db.from("bdm_clients").select("*,prephub_leads(first_name)").eq("workspace_id", team).or(`agent_id.eq.${a.id},picked_id.eq.${a.id}`).order("came_at", { ascending: false }),
+    db.from("bdm_notes").select("note,via,created_at").eq("agent_id", a.id).order("created_at", { ascending: false }).limit(15),
+    db.from("bdm_calls").select("transcript,ended_at").eq("agent_id", a.id).eq("mode", "phone").eq("status", "done").order("created_at", { ascending: false }).limit(2)]);
+  const board = must(await db.rpc("bdm_board", { p_team: team, p_agent: a.id })) as any, needs = new Map(board.clients.map((x: any) => [x.id, x.k]));
+  return factSheet({ agent: a.name, bdm, notes: must(notes), leads: (must(leads) as any[]).filter((l) => needs.has(l.lead_id)).map((l) => ({ ...l, first: l.prephub_leads?.first_name, needs: needs.get(l.lead_id) })),
+    calls: (must(calls) as any[]).filter((c) => c.ended_at).map((c) => ({ at: c.ended_at, lines: (c.transcript || []).filter((t: any) => t.role !== "system").map((t: any) => `${t.role === "daisy" ? "Daisy" : "Agent"}: ${t.text}`).join(" ").slice(0, 1500) })) });
+}
 async function voice(req: Request, b: Record<string, any>) {
   if (!same(req.headers.get("x-helux-key") || "", Deno.env.get("HELUX_API_KEY") || "")) throw new Problem(401, "No.");
   const c = must(await db.from("bdm_calls").select("*").eq("id", b.call_id).single()) as any;
   if (b.action === "voice_context") { // permission is checked again right before the phone rings; an owner test is marked by hand
     if (c.mode === "phone" && !c.result?.owner_test && !(must(await db.rpc("bdm_person_ok", { p_team: c.workspace_id, p_agent: c.agent_id, p_phone: c.phone })) as any).ok) throw new Problem(403, "locked");
+    if (c.result?.purpose === "checkin") return { phone: "+1" + ten(c.phone), name: first(c.name), kind: "realtor", mode: c.mode, instructions: checkinBrief({ name: c.name, words: c.result.words, bdm: c.result.bdm }), tools: realtorTools, closings: checkinClosings({ name: c.name, bdm: c.result.bdm }), buyer: c.result?.scene || "" };
     return { phone: "+1" + ten(c.phone), name: first(c.name), kind: "realtor", mode: c.mode, instructions: realtorBrief({ name: c.name, client: await clientName(c) }), tools: realtorTools, news: "DPA ready", closings: realtorClosings({ name: c.name, client: await clientName(c) }), buyer: c.result?.scene || "" };
   }
   const save = (patch: Record<string, unknown>) => db.from("bdm_calls").update({ result: { ...c.result, ...patch } }).eq("id", c.id);
@@ -91,6 +117,11 @@ async function voice(req: Request, b: Record<string, any>) {
   if (b.action === "voice_end") { // nobody picked up: one more try two hours later, then we leave it to the text and email
     const again = b.no_answer && c.mode === "phone" && !c.manual && c.tries < 2;
     await db.from("bdm_calls").update({ status: again ? "queued" : b.status || "done", ...(again ? { due_at: new Date(Date.now() + 2 * 3600e3).toISOString() } : {}), transcript: b.transcript || [], sid: b.sid || c.sid, ended_at: new Date().toISOString() }).eq("id", c.id);
+    if (c.result?.purpose === "checkin" && c.agent_id && c.mode === "phone" && !c.result.owner_test) { // what came of it goes in the past check-ins
+      const o = c.result?.outcome, saved = (c.result?.notes || []).join(" ");
+      const line = b.no_answer ? "Called. No answer." : o === "voicemail" ? "Called and left a voicemail." : o === "wrong_person" ? "Called. They weren't available." : o === "stopped" ? "Called. They asked not to get calls, so calls and texts are off." : `Talked to them about: ${c.result.words}${saved ? ` They said: ${saved}` : ""}`;
+      await db.from("bdm_notes").insert({ workspace_id: c.workspace_id, agent_id: c.agent_id, agent_name: c.name, note: line.slice(0, 1500), via: "daisy_call", by_doug: c.result.doug === true });
+    }
     return { ok: true };
   }
   throw new Problem(400, "Unknown action.");
@@ -132,6 +163,9 @@ async function saveAgent(team: string, b: Record<string, any>) {
   const used = must(await db.from("ws_members").select("workspace_id,role").eq("email", email)) as any[];
   if (used.some((m) => m.workspace_id !== team || m.role === "owner")) throw new Problem(409, "That email already has a LeadLeve login. Use a different email.");
   const a = must(await db.from("ws_agents").upsert({ workspace_id: team, slot, name, email, phone, active, ...(active && !prev?.active ? { activated_at: new Date().toISOString() } : {}) }, { onConflict: "workspace_id,slot" }).select("id").single()) as any;
+  if (prev && prev.email !== email && prev.name.toLowerCase() !== name.toLowerCase()) {
+    must(await db.from("bdm_notes").update({ agent_id: null }).eq("agent_id", a.id)); must(await db.from("bdm_links").update({ seen_at: null }).eq("agent_id", a.id));
+  }
   for (const old of new Set([prev?.email, active ? null : email].filter((x) => x && (x !== email || !active)) as string[])) {
     must(await db.from("ws_members").delete().eq("workspace_id", team).eq("role", "member").eq("email", old));
     must(await db.from("ws_sessions").delete().eq("workspace_id", team).eq("email", old));
@@ -169,7 +203,7 @@ async function route(req: Request, b: Record<string, any>) {
     if (!same(req.headers.get("x-worker-secret") || "", String((await db.rpc("prephub_autopilot_secret")).data || ""))) throw new Problem(401, "No.");
     const phone = "+1" + ten(b.phone);
     if (b.mode !== "loop" && !must(await db.from("dpa_ready_allow").select("value").eq("value", phone).maybeSingle())) throw new Problem(403, "locked");
-    const d = must(await db.from("bdm_calls").insert({ name: String(b.name || "Doug"), phone, client: String(b.client || "Omar"), mode: b.mode === "loop" ? "loop" : "phone", manual: true, status: "dialing", tries: 1, started_at: new Date().toISOString(), result: { owner_test: true, scene: String(b.scene || "").slice(0, 600) } }).select("id").single()) as any;
+    const d = must(await db.from("bdm_calls").insert({ name: String(b.name || "Doug"), phone, client: String(b.client || "Omar"), mode: b.mode === "loop" ? "loop" : "phone", manual: true, status: "dialing", tries: 1, started_at: new Date().toISOString(), result: { owner_test: true, scene: String(b.scene || "").slice(0, 600), ...(b.words ? { purpose: "checkin", words: String(b.words).slice(0, 600), bdm: String(b.bdm || "Lawrence") } : {}) } }).select("id").single()) as any;
     return { id: d.id, ok: await dial(d.id) };
   }
   if (b.action === "link") { // public: whose link is this, so the form can say who will be kept updated
@@ -189,7 +223,10 @@ async function route(req: Request, b: Record<string, any>) {
     return { name: p.name, phone: p.phone || "", ok: k.ok, ask: !k.answered };
   };
   const board = async () => ({ ...(me.doug ? {} : { me: await self(), consent: CONSENT }), role: me.doug ? "doug" : me.agent ? "agent" : "bdm", teams, ...(must(await db.rpc("bdm_board", { p_team: me.team, p_agent: me.agent })) as any) });
-  if (b.action === "board") return await board();
+  if (b.action === "board") {
+    if (me.agent) await db.from("bdm_links").update({ seen_at: new Date().toISOString() }).eq("agent_id", me.agent).or(`seen_at.is.null,seen_at.lt.${new Date(Date.now() - 6e5).toISOString()}`);
+    return await board();
+  }
   if (b.action === "consent") {
     if (me.doug) throw new Problem(403, "Each person gives their own permission.");
     const phone = ten(b.phone), p = await self();
@@ -206,6 +243,46 @@ async function route(req: Request, b: Record<string, any>) {
   if (b.action === "team_name") {
     if (me.agent) throw new Problem(403, "Only the BDM can change the team name.");
     must(await db.from("bdm_links").update({ team_title: String(b.title || "").trim().replace(/\s+/g, " ").slice(0, 40) || null }).eq("workspace_id", me.team).is("agent_id", null));
+    return { board: await board() };
+  }
+  if (["checkin", "voice", "daisy", "daisy_send"].includes(b.action)) {
+    if (me.agent) throw new Problem(403, "Check-ins are for the BDM.");
+    const agents = must(await db.from("ws_agents").select("id,name,phone,active").eq("workspace_id", me.team).eq("active", true).order("slot")) as any[], a = agents.find((x) => x.id === b.agent);
+    if (b.action === "voice") {
+      if (!agents.length) throw new Problem(409, "Add an agent first.");
+      const text = await hear(String(b.audio || ""), b.mime), k = await think(sortVoice(text, agents, a?.id)), who = a || agents[k.agent - 1];
+      return { text, agent: who?.id || null, what: k.what, about: String(k.about || "").slice(0, 200) };
+    }
+    if (!a) throw new Problem(404, "Pick an active agent.");
+    const log = async (note: string, via: string) => must(await db.from("bdm_notes").insert({ workspace_id: me.team, agent_id: a.id, agent_name: a.name, note, via, by_doug: me.doug }));
+    if (b.action === "checkin") {
+      if (b.remove) { if (!isId(b.remove)) throw new Problem(400, "Pick a check-in."); must(await db.from("bdm_notes").delete().eq("id", b.remove).eq("workspace_id", me.team).eq("agent_id", a.id)); return { board: await board() }; }
+      const note = String(b.note || "").trim().slice(0, 1500); if (!note) throw new Problem(400, "Say or type what you talked about.");
+      await log(note, b.via === "voice" ? "voice" : "typed"); return { board: await board() };
+    }
+    const bdm = (must(await db.from("ws_workspaces").select("owner_name").eq("id", me.team).single()) as any).owner_name;
+    if (b.action === "daisy") {
+      if (!["summary", "text", "call"].includes(b.what)) throw new Problem(400, "Pick what Daisy should do.");
+      const out = await think(askFor(b.what, await factsFor(me.team, a, bdm), a.name, String(b.about || "").slice(0, 200)));
+      return b.what === "summary" ? { summary: [["Where they are", out.where], ["What you've talked about", out.talked], ["What's next", out.next]] } : { words: String(out.words).slice(0, 600) };
+    }
+    // Send: only what the BDM approved on screen, only to an agent who said yes, only in calling hours.
+    const words = String(b.words || "").trim().slice(0, 600), n = first(a.name); if (words.length < 5) throw new Problem(400, "Add what Daisy should say.");
+    const k = must(await db.rpc("bdm_person_ok", { p_team: me.team, p_agent: a.id, p_phone: a.phone || "" })) as any;
+    if (!k.ok) throw new Problem(409, `${n} hasn't said yes to calls and texts yet. They're asked at their next login.`);
+    if (!k.hours) throw new Problem(409, "Daisy reaches out between 9 AM and 8 PM. Try again then.");
+    if (b.what === "text") {
+      const { count } = await db.from("bdm_notes").select("id", { count: "exact", head: true }).eq("agent_id", a.id).eq("via", "daisy_text").eq("note", words).gt("created_at", new Date(Date.now() - 6e5).toISOString());
+      if (count) throw new Problem(409, "That text was just sent.");
+      if (await sms(a.phone, `${words}\n\nReply STOP to end.`) !== "sent") throw new Problem(502, "The text didn't go through. Try again in a minute.");
+      await log(words, "daisy_text"); return { board: await board() };
+    }
+    if (b.what !== "call") throw new Problem(400, "Pick what Daisy should do.");
+    if (!k.calls_on) throw new Problem(409, "Daisy's calls aren't turned on yet. She can send a text.");
+    const { count } = await db.from("bdm_calls").select("id", { count: "exact", head: true }).eq("agent_id", a.id).eq("status", "dialing").gt("started_at", new Date(Date.now() - 6e5).toISOString());
+    if (count) throw new Problem(409, `Daisy is already on a call with ${n}.`);
+    const d = must(await db.from("bdm_calls").insert({ workspace_id: me.team, agent_id: a.id, name: a.name, phone: a.phone, manual: true, status: "dialing", tries: 1, started_at: new Date().toISOString(), result: { purpose: "checkin", words, bdm, doug: me.doug } }).select("id").single()) as any;
+    if (!await dial(d.id)) throw new Problem(502, "The call didn't go through. Try again in a minute.");
     return { board: await board() };
   }
   if (!isId(b.lead)) throw new Problem(400, "Pick a client.");

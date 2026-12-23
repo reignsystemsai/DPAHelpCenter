@@ -1139,7 +1139,9 @@
     const dateTime=value=>value?new Intl.DateTimeFormat("en-US",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",timeZone:"America/New_York",timeZoneName:"short"}).format(new Date(value)):"—";
     const safeHtml=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
     const leadSource=lead=>lead.assessment?.source||"DPA Help Center";
+    let partnerSources={};
     function attributionSource(lead){
+      if(partnerSources[lead.id])return partnerSources[lead.id];
       const fields=lead.assessment||{},source=String(fields.utm_source||"").trim().toLowerCase();
       if(String(fields.gclid||"").trim()||source==="google")return "Google";
       if(source==="instagram"||source==="ig"||["Instagram (website)","Instagram (ManyChat)","Instagram · PREPHUB Live"].includes(fields.source))return "Instagram";
@@ -1199,7 +1201,7 @@
     }
     async function fetchManagerData(){
       const sync=document.getElementById("managerSync");sync.hidden=true;
-      const [journeyResult,journeyTemplatesResult,prepCrmResult,nurtureResult,agentResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult,sectionEvidenceResult]=await Promise.all([
+      const [journeyResult,journeyTemplatesResult,prepCrmResult,nurtureResult,agentResult,leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult,engagementResult,watchTotalsResult,sectionEvidenceResult,partnerResult]=await Promise.all([
         supabaseClient.rpc("manager_prephub_journey_progress"),
         supabaseClient.from("prephub_credit_journey_templates").select("id,day_label,row_code,channel,label,subject,revision"),
         supabaseClient.rpc("manager_prephub_crm_facts"),
@@ -1215,8 +1217,11 @@
         supabaseClient.from("helux_cases").select("*").order("updated_at",{ascending:false}),
         supabaseClient.functions.invoke("manager-prephub-engagement",{body:{}}),
         supabaseClient.rpc("webinar_watch_totals"),
-        supabaseClient.rpc("manager_prephub_numbers")
+        supabaseClient.rpc("manager_prephub_numbers"),
+        supabaseClient.rpc("bdm_lead_sources")
       ]);
+      partnerSources=partnerResult.data||partnerSources;
+      const sourceMenu=document.getElementById("prepLeadSource");[...new Set(Object.values(partnerSources))].sort().forEach(name=>{if(![...sourceMenu.options].some(option=>option.value===name))sourceMenu.add(new Option(name,name))});
       const failed=[leadsResult,operationsResult,membersResult,notesResult,communicationsResult,webinarsResult,registrationsResult,heluxResult].find(result=>result.error);if(failed)throw failed.error;
       managerMembers=membersResult.data||[];liveCommunications=communicationsResult.data||[];heluxCases=heluxResult.data||[];partners.splice(0,partners.length,...managerMembers.map(member=>({id:member.user_id,name:member.display_name||member.email,initials:(member.display_name||member.email).split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase(),role:member.role,territory:"All territories",active:member.active,roundRobin:member.round_robin_enabled,avatar:"",email:member.email})));
       const operationsByLead=new Map((operationsResult.data||[]).map(item=>[item.lead_id,item])),membersById=new Map(managerMembers.map(item=>[item.user_id,item])),notesByLead=new Map(),communicationsByLead=new Map(),callsByLead=new Map();
@@ -1246,7 +1251,7 @@
         const isEngaged=engagement?.engaged||customer.claimedAt||fields?.prep_group==="Engaged Leads"||fields?.workflow_stage==="preparation";
         const group=isDpa?"DPA Transfers":isEngaged?"Engaged Leads":engagementResult.error?"Engagement Unavailable":"New Leads";
         const nurture=milestones.get(lead.id);
-        return {...customer,engagement,group,nurture,leadSource:nurture?.source||(customer.leadSource==="Shared / Direct"?"Unattributed":customer.leadSource),dpaEnteredAt:lead.dpa_entered_at,crmFacts:crmFacts.get(lead.id),
+        return {...customer,engagement,group,nurture,leadSource:partnerSources[lead.id]||nurture?.source||(customer.leadSource==="Shared / Direct"?"Unattributed":customer.leadSource),dpaEnteredAt:lead.dpa_entered_at,crmFacts:crmFacts.get(lead.id),
           prephubAgentId:operationsByLead.get(lead.id)?.prephub_agent_id,crmMove:fields?.crm_move,crmMoveHistory:fields?.crm_move_history,crmTrack:fields?.crm_track,crmPriorityDone:fields?.crm_priority_done,assessment:lead.assessment||{},intakeFocus:(lead.focus_areas||[]).map(area=>String(area).toLowerCase()),
           purging:Boolean(operationsByLead.get(lead.id)?.purging_at)};
       });
@@ -2642,7 +2647,7 @@
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-1"></script>
-<script type="module" src="/manager/motherboard.mjs?v=26"></script>
+<script type="module" src="/manager/motherboard.mjs?v=27"></script>
 
 </body>
 </html>
