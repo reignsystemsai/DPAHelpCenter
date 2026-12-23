@@ -2,6 +2,7 @@
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
+import { bdmTeams } from './bdm-teams.mjs?v=1';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
 const $ = s => document.querySelector(s), nav = v => $('.nav-btn[data-view=' + v + ']');
@@ -500,7 +501,10 @@ const HOME = {
   REALTOR: [['100% ready', x => x.in], ['App submitted', any('sb', 'la', 'ac')], ['Lender approved', any('la', 'ac')], ['With a realtor', first('ac')]],
 };
 
+const BT = bdmTeams({ client: supabaseClient, inTime: inT, redraw: () => all(), top: () => { const t = bar('', () => 0); [...t.querySelectorAll('select')].slice(0, -1).forEach(q => q.remove()); t.prepend(H('h2', 'cv-wm', 'BDM ', H('span', '', 'TEAMS'))); return t; } });
+
 const page = {
+  bdm: () => BT.isOpen() ? [] : BT.page(),
   leadleve() {
     const C = callsIn(), told = c => c.talked || c.done, rung = c => c.called || c.picked || told(c), top = bar('', () => 1); top.prepend(H('h2', 'cv-wm', 'LEAD', H('span', '', 'LEVE')));
     const tax = pool(x => x.T && !x.D).filter(x => !isArc(x)).length, gone = C.filter(c => new Date(c.at) <= new Date());
@@ -661,18 +665,8 @@ function build() {
   };
   const home = mk('home', 'Today', 'Motherboard', 'Every department, one screen.'), inbox = mk('inbox', 'Inbox', 'Inbox', 'Client texts in one place.');
   inbox.append(IN.badge); IN.badge.hidden = true;
-  // BDM teams: the same live page each BDM sees in RealtorLeve, for every team.
-  const bdm = mk('bdm', 'BDM Teams', 'BDM Teams', 'Each BDM, their agents and every client they sent in.'); let bdmPage = null;
-  bdm.addEventListener('click', async () => {
-    const v = $('#view-bdm'); if (bdmPage) return bdmPage.refresh();
-    if (!window.BdmBoard) await new Promise((ok, no) => { const q = document.createElement('script'); q.src = '/assets/bdm-board.js?v=10'; q.onload = ok; q.onerror = no; document.head.append(q); });
-    const box = H('div'); v.replaceChildren(box);
-    bdmPage = window.BdmBoard.mount(box, { call: async (action, body) => {
-      const { data } = await supabaseClient.auth.getSession();
-      const r = await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/bdm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (data.session?.access_token || '') }, body: JSON.stringify({ ...body, action }) });
-      const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error(j.error || 'Something went wrong.'), { status: r.status }); return j;
-    } });
-  });
+  const bdm = mk('bdm', 'BDM Teams', 'BDM Teams', 'Your BDMs, their agents and every client they sent in.');
+  bdm.addEventListener('click', () => { if (BT.isOpen()) BT.close(); });
   $('#nav-group-dashboards').prepend(home, nav('crm'));
   const subs = H('div'); subs.id = 'mbSubs'; nav('prephub').after(subs);
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
@@ -694,7 +688,8 @@ function build() {
   $('[data-nav-group=dashboards]').after(group);
   const toggle = group.querySelector('.nav-group-toggle'); if (toggle.getAttribute('aria-expanded') === 'true') toggle.click();
   document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => setTimeout(all, 50)));
-  ['home', 'dauto', 'dcalls', 'dtexts', 'demails', 'leadleve', ...LEVES.map(q => q[0])].forEach(v => mount(v));
+  ['home', 'dauto', 'dcalls', 'dtexts', 'demails', 'bdm', 'leadleve', ...LEVES.map(q => q[0])].forEach(v => mount(v));
+  $('#view-bdm').append(BT.box);
   ['prephub', 'credit', 'tax', 'review', 'crm'].forEach(v => mount(v, $('#view-' + v + ' .page-head')));
   ['credit', 'tax', 'review'].forEach(v => { const p = $('#view-' + v + ' .panel'), b = btn('fb', 'Full board ⌄', H('span', '', 'owner, workflow and every column')); p.classList.add('boxed'); b.onclick = () => p.classList.toggle('boxed'); p.before(b); });
   const records = btn('fb', 'Full lead records and DPA handoff steps ⌄'); records.onclick = () => document.body.classList.toggle('phsOpen'); $('#prepCrmBoard').after(records);
