@@ -14,12 +14,13 @@
   if (!coBorrowerOnly) window.DpaGoogleTracking?.event("begin_application");
   const skippedSteps = new Set(coBorrowerOnly?[2,7]:[]);
   let jointInvitation, jointSubmitted = false;
-  const steps = ['Privacy and electronic records','Borrower','Co-borrower','Address history','Employment and income','Assets and liabilities','Real estate owned','Loan and property','Declarations','Military service','Optional demographic information','Review and submit'];
+  const steps = ['Privacy and electronic records','Borrower','Co-borrower','Address history','Employment and income','Assets and liabilities','Real estate owned','Loan and property','A few quick questions','Military service','Optional demographic information','Review and submit'];
   const yesNo = ['Yes','No'];
   const states = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
   const occupancy = [['PrimaryResidence','Primary residence'],['SecondHome','Second home'],['Investment','Investment property']];
   const address = [['street','Street address'],['unit','Unit'],['city','City'],['state','State',states],['postal','ZIP code']];
   const contact = [['firstName','Legal first name'],['middleName','Middle name'],['lastName','Legal last name'],['suffix','Suffix'],['email','Email','email'],['phone','Phone','tel'],['birthDate','Date of birth','date'],['maritalStatus','Marital status',['Married','Separated','Unmarried']],['dependents','Number of dependents','integer']];
+  const citizenship = [['USCitizen','U.S. citizen'],['PermanentResidentAlien','Permanent resident'],['NonPermanentResidentAlien','Non-permanent resident']];
   const questions = [
     ['occupy','Will you occupy the property as your primary residence?'],['priorOwnership','Have you owned a property in the past three years?'],
     ['sellerRelationship','Do you have a family or business relationship with the seller?'],['borrowedFunds','Are you borrowing any funds for this transaction that you have not disclosed?'],
@@ -194,6 +195,27 @@
     box.append(meter);
     if (person.addresses.length < 16) box.append(button('Add previous address',()=>{person.addresses.push({type:'Former'});redraw();}));
   }
+  // Tap answers instead of dropdowns.
+  function taps(box,title,options) {
+    const set = node('fieldset',null,'taps');
+    set.append(node('legend',title));
+    const list = node('div');
+    options.forEach(([label,on,pick])=>{
+      const option = button(label,()=>{pick();redraw();});
+      option.setAttribute('aria-pressed',String(on));
+      list.append(option);
+    });
+    set.append(list);
+    box.append(set);
+  }
+  function anyOf(box,record,title,items) {
+    const none = items.every(([key])=>record[key]==='No');
+    taps(box,title,[...items.map(([key,label])=>[label,record[key]==='Yes',()=>{
+      const on = record[key]==='Yes';
+      items.forEach(([other])=>{if (record[other]!=='Yes') record[other]='No';});
+      record[key] = on?'No':'Yes';
+    }]),['None of these',none,()=>items.forEach(([key])=>{record[key]='No';})]]);
+  }
   function voluntaryChoices(box,demo,key,title,values) {
     const item = group(title);
     const refusal = key+'Declined';
@@ -315,7 +337,16 @@
     () => fields.append(row(draft.loan,[['purpose','Loan purpose',[['Purchase','Purchase'],['Refinance','Refinance']]],['amount','Loan amount requested','money'],['value','Estimated property value','money'],['occupancy','Intended occupancy',occupancy],['units','Units','integer'],...address])),
     () => applyForEach((box,p)=>{
       p.declarations ||= {};
-      box.append(row(p.declarations,[['citizenship','Citizenship or residency',[['USCitizen','U.S. citizen'],['PermanentResidentAlien','Permanent resident'],['NonPermanentResidentAlien','Non-permanent resident']]],...questions.map(([key,label])=>[key,label,yesNo])]));
+      const d = p.declarations;
+      // A receiving lender gets the full list. Until then: four quick taps, and the rest is covered on the call.
+      if (lender) {
+        box.append(row(d,[['citizenship','Citizenship or residency',citizenship],...questions.map(([key,label])=>[key,label,yesNo])]));
+        return;
+      }
+      taps(box,'Citizenship or residency',citizenship.map(([value,label])=>[label,d.citizenship===value,()=>{d.citizenship=value;}]));
+      taps(box,'Have you owned a home in the past 3 years?',yesNo.map(value=>[value,d.priorOwnership===value,()=>{d.priorOwnership=value;}]));
+      anyOf(box,d,'Any of these in the past 7 years?',[['bankruptcy','Bankruptcy'],['foreclosure','Foreclosure'],['shortSale','Short sale'],['deedInLieu','Deed in lieu of foreclosure']]);
+      anyOf(box,d,'Any of these right now?',[['judgments','A judgment against you'],['delinquency','Behind on a federal debt'],['lawsuit','A lawsuit']]);
     }),
     () => applyForEach((box,p)=>box.append(row(p,[['militaryServed','Have you or your deceased spouse served in the U.S. Armed Forces?',yesNo],['militaryStatus','Service status',[['ActiveDuty','Active duty'],['Veteran','Veteran'],['ReserveNationalGuard','Reserve or National Guard'],['SurvivingSpouse','Surviving spouse']]]] ))),
     () => {
