@@ -1,7 +1,4 @@
 {
-  "functions": [
-    "prephub-intake",
-    "prephub-sms"
-  ],
-  "migrations": []
+  "functions": ["bdm", "prephub-intake"],
+  "migrations": ["supabase/migrations/20261223100000_bdm_realtorleve.sql"]
 }
