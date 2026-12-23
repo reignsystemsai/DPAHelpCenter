@@ -34,9 +34,9 @@ export function bdmTeams({ client, top, inTime, redraw }) {
   const quit = b => (b.started || []).filter(c => inTime(new Date(c.in))).length; // gave their details on the link, never finished
   // One BDM, drawn with the same circle, label and panel every other page in the Manager uses.
   const spot = (b, i) => {
-    if (!b) return H('div', 'cv-s bt-s free', H('b', 'cv-n', i + 1), H('strong', '', 'BDM ' + (i + 1)), H('em', '', 'Open spot'), H('div', 'cv-x', ...['Didn’t finish', ...STEPS.map(q => q[0])].map(t => H('div', 'cv-l', H('span', '', t), H('b', '', '–'), H('i', 'mt', H('u'))))));
+    if (!b) return H('div', 'cv-s bt-s free', H('b', 'cv-n', i + 1), H('strong', '', 'BDM ' + (i + 1)), H('em', '', 'Open spot'), H('div', 'cv-x', ...['Leads', 'Didn’t finish', ...STEPS.slice(1).map(q => q[0])].map(t => H('div', 'cv-l', H('span', '', t), H('b', '', '–'), H('i', 'mt', H('u'))))));
     const C = (b.clients || []).filter(c => inTime(new Date(c.in)));
-    const e = H('button', 'cv-s bt-s', H('b', 'cv-n', ini(b.team.name)), H('strong', '', b.team.name), H('em', '', active(b) + ' of 5 agents active'), H('div', 'cv-x', line('Didn’t finish', quit(b), C.length + quit(b)), ...STEPS.map(([t, f]) => line(t, C.filter(f).length, C.length)), H('span', 'bt-go', 'Open ›')));
+    const e = H('button', 'cv-s bt-s', H('b', 'cv-n', ini(b.team.name)), H('strong', '', b.team.name), H('em', '', active(b) + ' of 5 agents active'), H('div', 'cv-x', ...STEPS.flatMap(([t, f], n) => [line(t, C.filter(f).length, C.length), n ? null : line('Didn’t finish', quit(b), C.length + quit(b))]), H('span', 'bt-go', 'Open ›')));
     e.type = 'button'; e.setAttribute('aria-label', 'Open ' + b.team.name); e.onclick = () => open(b).catch(() => { error = 'That page could not open. Please try again.'; redraw(); }); return e;
   };
   // Soft curves from Doug to each spot, with a light running to every BDM who is in place.
