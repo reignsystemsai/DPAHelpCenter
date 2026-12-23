@@ -190,3 +190,4 @@
 .fx .dpa-score-top,.fx .dpa-premium-panel,.fx .dpa-estimate-card,.fx .dpa-select-card{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 /* Less empty space above the programs on phones. */
 @media(max-width:820px){#dpa-desktop-funnel #gaPage .fx{margin-bottom:0;padding-bottom:12px}#dpa-desktop-funnel #gaPage .ga-programs{padding-top:22px}}
+#dpa-desktop-funnel .fx-ok .fx-tl{display:inline;width:auto;min-height:0;margin:0;padding:6px 4px;border:0;background:none;box-shadow:none;color:var(--s);font:inherit;font-size:15px;font-weight:400;text-decoration:underline;cursor:pointer}
