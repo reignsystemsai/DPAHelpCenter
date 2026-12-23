@@ -146,6 +146,18 @@ async function route(req: Request, b: Record<string, any>) {
     must(await db.rpc("bdm_refresh", { p_lead: c.lead_id }));
     return await board();
   }
+  if (b.action === "approve") { // the same mark the Manager makes on a client's record; it starts the handoff to the realtor
+    if (!me.doug) throw new Problem(403, "Only the loan officer can mark a pre-approval.");
+    const key = `manager-agent-contact:${c.lead_id}:19`;
+    if (b.undo) {
+      if (c.showing_at) throw new Problem(409, "Showings already started.");
+      must(await db.from("prephub_workflow_events").delete().eq("event_key", key));
+      must(await db.from("bdm_updates").delete().eq("lead_id", c.lead_id).in("kind", ["approved", "picked"]));
+      must(await db.from("bdm_clients").update({ picked_id: null }).eq("lead_id", c.lead_id));
+    } else if (!c.approved_at) must(await db.from("prephub_workflow_events").upsert({ lead_id: c.lead_id, event_key: key, event_type: "manager_lender_preapproval", data: { source: "bdm_board" } }, { onConflict: "event_key", ignoreDuplicates: true }));
+    must(await db.rpc("bdm_refresh", { p_lead: c.lead_id }));
+    return await board();
+  }
   if (b.action === "step") { // the realtor marks showings, contract and closing, in order; undo takes back the last one
     const done = STEPS.filter((k) => c[k]).length;
     if (!c.approved_at) throw new Problem(409, "They need a pre-approval first.");

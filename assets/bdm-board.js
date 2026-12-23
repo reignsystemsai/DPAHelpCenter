@@ -225,7 +225,8 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
       el.innerHTML = `<svg viewBox="0 0 ${W} ${h1}" role="group" aria-label="Where clients are">${GR}${w}${l}${h}</svg>`;
     }
     const needs = c => c.p.map(i => K[i].toLowerCase()).join(', ');
-    function next(c) {
+    function next(c) { const n = next0(c); return board.role !== 'doug' ? n : c.s >= 0 && c.s < 3 ? n + `<button class="mk" data-ok="${c.id}">Pre-approved ✓</button>` : c.s === 3 ? n + `<button class="un" data-nok="${c.id}">Undo</button>` : n; }
+    function next0(c) {
       const s = c.s, av = agentView(), late = s === 3 && !(c.own && c.r === null) && now - c.last > 2 * D, mk = MARK[s];
       if (s < 0) return needs(c) ? 'Working on ' + needs(c) : 'Getting ready';
       if (c.own && s === 3 && !av) return !T.some(a => a.active) && c.r === null ? '<span class="late">Add an agent</span>' : `<select class="pk${c.r === null ? '' : ' set'}" data-pk="${c.id}" aria-label="Pick an agent for ${esc(c.n)}"><option value="">${c.r === null ? 'Assigning…' : 'With ' + esc(first(A[c.r].n))}</option>${T.filter(a => a.active && a.i !== c.r).map(a => `<option value="${a.id}">${esc(a.n)}</option>`).join('')}</select>${c.r === null ? '' : step1(c, mk)}`;
@@ -310,6 +311,7 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
       if ((v = d('ct')) !== undefined) { ct = ct === +v ? null : +v; return kids(); }
       if ((v = d('on')) !== undefined || (v = d('off')) !== undefined) { const a = T[+v], on = !!g('[data-on]'); if (on === !!a.active) return; if (!on && !board.sample && !confirm(`Deactivate ${a.n}? Their login turns off right away. Their clients and link stay on this team, and their updates come to you.`)) return; return act('agent_save', { slot: a.slot, name: a.n, email: a.email, phone: a.phone, city: a.city, active: on }, on ? `${first(a.n)} is active. Login email sent.` : `${first(a.n)} is deactivated.`); }
       if ((v = d('mark'))) return act('step', { lead: v, step: g('[data-mark]').dataset.step }, 'Marked. The page is updated.');
+      if ((v = d('ok'))) return act('approve', { lead: v }, 'Pre-approved. The realtor is being notified.'); if ((v = d('nok'))) return act('approve', { lead: v, undo: true }, 'Undone.');
       if ((v = d('undo'))) return act('step', { lead: v, undo: true }, 'Undone.');
       if (g('.af,.ct,a,select')) return;
       const kid = g('[data-a]'); if (kid) { const a = +kid.dataset.a; sel = sel === a ? null : a; show = 8; draw(); root.querySelector(`[data-rev="${a}"]`)?.focus({ preventScroll: true }); return; }
