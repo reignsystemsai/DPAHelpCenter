@@ -317,7 +317,25 @@
       p.declarations ||= {};
       box.append(row(p.declarations,[['citizenship','Citizenship or residency',[['USCitizen','U.S. citizen'],['PermanentResidentAlien','Permanent resident'],['NonPermanentResidentAlien','Non-permanent resident']]],...questions.map(([key,label])=>[key,label,yesNo])]));
     }),
-    () => applyForEach((box,p)=>box.append(row(p,[['militaryServed','Have you or your deceased spouse served in the U.S. Armed Forces?',yesNo],['militaryStatus','Service status',[['ActiveDuty','Active duty'],['Veteran','Veteran'],['ReserveNationalGuard','Reserve or National Guard'],['SurvivingSpouse','Surviving spouse']]]] ))),
+    () => {
+      // "No" moves on by itself. Continue also works without an answer.
+      applyForEach((box,p)=>{
+        const list = node('div',null,'pick');
+        [['No','No, I didn’t serve','Skip to the next step.'],['Yes','Yes, I served','Or my late spouse did.']].forEach(([value,label,detail])=>{
+          const option = button('',()=>{
+            p.militaryServed = value;
+            if (value==='No') delete p.militaryStatus;
+            if (value==='No' && !together()) persist(nextStep(1)); else redraw();
+          });
+          option.append(node('b',label));
+          if (value==='Yes' || !together()) option.append(node('span',detail));
+          option.setAttribute('aria-pressed',String(p.militaryServed===value));
+          list.append(option);
+        });
+        box.append(list);
+        if (p.militaryServed==='Yes') box.append(row(p,[['militaryStatus','Service status',[['ActiveDuty','Active duty'],['Veteran','Veteran'],['ReserveNationalGuard','Reserve or National Guard'],['SurvivingSpouse','Surviving spouse']]]]));
+      });
+    },
     () => {
       fields.append(node('p','Federal law calls for collection of ethnicity, race and sex information to help ensure fair treatment of applicants and monitor compliance with fair lending and home mortgage disclosure laws.'),
         node('p','You may choose whether to provide this information. You may select more than one ethnicity and more than one race. Federal law prohibits discrimination based on this information or on your decision about providing it.'),
