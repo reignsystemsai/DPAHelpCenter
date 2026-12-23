@@ -11,3 +11,6 @@
 #application-resume form{max-width:340px;margin-top:12px}
 #application-resume form button{margin-top:8px}
 .license{margin:28px auto 32px;max-width:640px;padding:0 20px;text-align:center;font-size:12px;line-height:1.6;color:#52617C}
+
+.contact{display:grid;gap:3px;max-width:720px;margin:20px auto 0;padding:20px clamp(17px,3vw,32px);border-radius:14px;background:#fff;color:#52617C;font-size:15px}
+.contact strong{color:var(--navy);font-size:18px}

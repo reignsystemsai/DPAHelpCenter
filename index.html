@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261223" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -864,6 +864,8 @@ app.innerHTML=`
 </div>
 
 <div id="screenFinal" class="dpa-step-screen">
+<div id="homeBooking" hidden></div>
+<div id="finalSaving">
 <div class="dpa-question-kicker">Your results</div>
 <div id="finalTitle" class="dpa-route-title">Getting your results ready...</div>
 <div class="dpa-score-top">
@@ -876,6 +878,7 @@ app.innerHTML=`
 <button type="button" id="retryResultsBtn" class="dpa-final-btn" style="display:none" onclick="dpaSubmitQualification()">TRY AGAIN</button>
 <button type="button" id="beginAppBtn" class="dpa-final-btn" style="display:none" onclick="dpaStartApplication()">BEGIN APPLICATION</button>
 <a id="agentBtn" class="dpa-agent-btn" style="display:none" href="${AGENT_PHONE_URL}">CALL 1-833-302-8953</a>
+</div>
 </div>
 
 <div class="dpa-footer">
@@ -1683,6 +1686,12 @@ return;
 
 window.DpaGoogleTracking?.event("results_view");
 await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadData.readiness_score);
+
+// Next step: book the call. 100% ready opens Doug's calendar, under 100% opens Bobby's (the server decides from the saved score).
+if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email})){
+document.getElementById("finalSaving").hidden=true;
+return;
+}
 
 if(leadData.readiness_score===100){
 document.getElementById("finalTitle").textContent="Your preparation plan is saved.";
