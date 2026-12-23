@@ -1,6 +1,7 @@
 -- RealtorLeve BDM teams: one business development manager, up to 5 agents, a personal link for each,
 -- every client tagged to whoever sent them, and an automatic update to that realtor when the client moves.
 -- A team is a ws_workspaces row with industry 'bdm', so the LeadLeve login works for it unchanged.
+-- Released with the bdm function (Dec 23 2026).
 create table if not exists public.bdm_links (
   slug text primary key check (slug ~ '^[a-z0-9]{2,30}$'),
   workspace_id uuid not null references public.ws_workspaces(id) on delete cascade,

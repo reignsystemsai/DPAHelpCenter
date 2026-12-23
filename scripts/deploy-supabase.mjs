@@ -7,6 +7,7 @@ const project = 'fklchtsxahepzfzgcqdp';
 const branch = 'refs/heads/release/network-manager-live';
 const approvedFunctions = new Set([
   'leadleve-booking',
+  'bdm',
   'home-booking',
   'daisy-practice',
   'dpa-google-ads-report',
