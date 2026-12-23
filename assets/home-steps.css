@@ -113,6 +113,7 @@
 .fx .dpa-estimate-label{color:var(--n)!important}.fx .dpa-estimate-num{color:var(--r)!important;font-size:60px!important;font-weight:500!important;letter-spacing:-.05em!important}
 .fx .fine{font-size:16px}.fx .dpa-fields{gap:6px 28px!important;margin-bottom:28px!important}
 .fx-ok{margin-bottom:28px}.fx-ok label{align-items:flex-start;font-size:18px;font-weight:500;line-height:1.35}.fx-ok small{font-size:15px;font-weight:400;margin-top:4px}
+.fx-partner{margin:-10px 0 26px;font-size:16px;line-height:1.4;color:var(--s)}
 .fx-terms{text-align:left;font-size:16px}.fx-terms button{font-weight:500}
 /* 3 + 4 */
 .fx-three{gap:0;grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr)}
