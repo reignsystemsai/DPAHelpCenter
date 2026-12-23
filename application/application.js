@@ -30,7 +30,8 @@
     ['shortSale','Have you completed a short sale in the past seven years?'],['foreclosure','Has a property been foreclosed on in the past seven years?'],
     ['bankruptcy','Have you declared bankruptcy in the past seven years?'],
   ];
-  let token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, agreed = false, attested = false, busy = false;
+  let token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, agreed = false, attested = false, coAttested = false, busy = false;
+  const ready = () => attested && (!together() || coAttested);
   let qa = false;
   const fields = el('fields');
   const editor = el('editor');
@@ -94,11 +95,104 @@
     });
     if (current.length < 16) box.append(button('Add '+title.toLowerCase(),()=>{current.push({...seed});render();}));
   }
+  // Together means both people fill it out here. With a link, the co-borrower does their part on their own.
+  const together = () => draft.coBorrower === 'together' && draft.borrowers.length > 1;
+  const nameOf = (person,fallback) => String(person?.firstName || '').trim() || fallback;
   function applyForEach(renderPerson) {
-    draft.borrowers.slice(0,1).forEach((person,index)=>{
-      const box = group(index ? 'Co-borrower' : 'Borrower');
-      renderPerson(box,person); fields.append(box);
+    draft.borrowers.slice(0,together() ? 2 : 1).forEach((person,index)=>{
+      const box = group(together() ? nameOf(person,index ? 'Co-borrower' : 'Borrower') : 'Borrower');
+      renderPerson(box,person,index); fields.append(box);
     });
+  }
+  // Address history has to cover 2 years.
+  const historyMonths = 24;
+  const monthsCovered = person => (person.addresses || []).filter(entry=>entry.type!=='Mailing').reduce((sum,entry)=>sum+(Number(entry.months)||0),0);
+  const span = total => [[Math.floor(total/12),'year'],[total%12,'month']].filter(([n])=>n).map(([n,word])=>n+' '+word+(n===1?'':'s')).join(' ') || '0 months';
+  const people = () => draft.borrowers.slice(0,together() ? 2 : 1);
+  const shortHistory = () => people().some(person=>monthsCovered(person) < historyMonths);
+  // Job history covers the same 2 years. School, military and time off count, so everyone can finish. Gaps up to a month are fine.
+  const kinds = [['Job','Job'],['SelfEmployed','Self-employed'],['Military','Military'],['School','School'],['NotWorking','Not working or retired']];
+  const kindOf = entry => entry.kind || (entry.selfEmployed === 'Yes' ? 'SelfEmployed' : 'Job');
+  function workMonths(person) {
+    const day = 86400000, now = Date.now(), from = now-730*day;
+    const spans = (person.employment || []).map(entry=>[Math.max(from,Date.parse(entry.start)),entry.status==='Previous'?Math.min(now,Date.parse(entry.end)):now])
+      .filter(([start,end])=>end>start).sort((a,b)=>a[0]-b[0]);
+    let total = 0, reached = from;
+    for (const [start,end] of spans) if (end>reached) {total += end-Math.max(start,reached);reached=end;}
+    return Math.min(historyMonths,Math.floor(total/day/30.4));
+  }
+  const workDone = person => workMonths(person) >= historyMonths-1;
+  const shortWork = () => people().some(person=>!workDone(person));
+  // Redraw without jumping back to the top.
+  function redraw() { const y = window.scrollY; render(); window.scrollTo(0,y); }
+  function jobHistory(box,person) {
+    person.employment ||= [];
+    if (!person.employment.length) person.employment.push({status:'Current'});
+    const meter = node('p',null,'meter');
+    const measure = () => {
+      const done = workDone(person), total = workMonths(person);
+      meter.classList.toggle('ok',done);
+      meter.textContent = done ? '✓ 2 years covered' : 'We need 2 years. So far: '+span(total)+'.'+(total ? ' Add what you did before.' : '');
+    };
+    person.employment.forEach((entry,index)=>{
+      const kind = kindOf(entry), previous = entry.status === 'Previous', works = !['School','NotWorking'].includes(kind);
+      entry.kind = kind; entry.selfEmployed = kind==='SelfEmployed'?'Yes':'No';
+      const item = group(!previous ? (index ? 'Also right now' : 'What you do now') : 'Before that');
+      const type = field(entry,['kind','Type',kinds]);
+      type.querySelector('select').addEventListener('change',redraw);
+      const options = [];
+      if (works) options.push(['name',kind==='SelfEmployed'?'Business name':kind==='Military'?'Branch':'Employer'],['position',kind==='Military'?'Rank or role':'Position']);
+      if (works && kind!=='Military') options.push(['street',kind==='SelfEmployed'?'Business address':'Employer address'],['phone',kind==='SelfEmployed'?'Business phone':'Employer phone','tel']);
+      if (kind==='School') options.push(['name','School']);
+      options.push(['start','Start date','date']);
+      if (previous) options.push(['end','End date','date']);
+      if (works && !previous) options.push(['monthly','Monthly income before taxes','money']);
+      const details = row(entry,options);
+      details.prepend(type);
+      details.querySelectorAll('input[type=date]').forEach(input=>input.addEventListener('input',measure));
+      item.append(details);
+      if (index) item.append(button('Remove',()=>{person.employment.splice(index,1);redraw();}));
+      box.append(item);
+    });
+    measure();
+    box.append(meter);
+    if (person.employment.length < 16) {
+      const more = node('div',null,'more');
+      more.append(button('Add what you did before',()=>{person.employment.push({status:'Previous'});redraw();}),
+        button('Add another current job',()=>{person.employment.push({status:'Current'});redraw();}));
+      box.append(more);
+    }
+  }
+  function addressHistory(box,person) {
+    person.addresses ||= [];
+    if (!person.addresses.length) person.addresses.push({type:'Current'});
+    const meter = node('p',null,'meter');
+    const measure = () => {
+      const total = monthsCovered(person), done = total >= historyMonths;
+      meter.classList.toggle('ok',done);
+      meter.textContent = done ? '✓ 2 years covered' : 'We need 2 years. So far: '+span(total)+'.'+(total ? ' Add where you lived before.' : '');
+    };
+    person.addresses.forEach((entry,index)=>{
+      const item = group(index ? 'Previous address'+(person.addresses.length>2?' '+index:'') : 'Where you live now');
+      const time = node('div',null,'row time');
+      const parts = {years:'',left:''};
+      if (entry.months !== undefined && entry.months !== '') { parts.years = Math.floor(Number(entry.months)/12); parts.left = Number(entry.months)%12; }
+      const count = option => {
+        const wrapper = field(parts,option);
+        wrapper.querySelector('input').addEventListener('input',()=>{
+          entry.months = parts.years === '' && parts.left === '' ? '' : String((Number(parts.years)||0)*12+(Number(parts.left)||0));
+          measure();
+        });
+        return wrapper;
+      };
+      time.append(count(['years','Years there','integer']),count(['left','Months there','integer']));
+      item.append(row(entry,[...address,['basis','Housing',['Own','Rent','LivingRentFree'].map(value=>[value,value==='LivingRentFree'?'Living rent free':value])]]),time);
+      if (index) item.append(button('Remove',()=>{person.addresses.splice(index,1);redraw();}));
+      box.append(item);
+    });
+    measure();
+    box.append(meter);
+    if (person.addresses.length < 16) box.append(button('Add previous address',()=>{person.addresses.push({type:'Former'});redraw();}));
   }
   function voluntaryChoices(box,demo,key,title,values) {
     const item = group(title);
@@ -120,6 +214,17 @@
       render();
     }));
     box.append(item);
+  }
+  function invitationLink() {
+    const url = new URL('/application/','https://www.dpahelpcenter.com');
+    url.searchParams.set('coBorrower',jointInvitation);
+    const share = document.createElement('input');
+    share.type='url';share.value=url.href;share.readOnly=true;share.setAttribute('aria-label','Co-borrower link');
+    const copy = button('Copy link',async()=>{
+      try {await navigator.clipboard.writeText(url.href);copy.textContent='Copied';}
+      catch {share.select();}
+    });
+    return [share,copy];
   }
   const stepViews = [
     () => {
@@ -144,53 +249,61 @@
       if (lender) fields.append(row(person,[['ssn',person.ssnOnFile?'Replace Social Security number (saved and masked)':'Social Security number','password']]));
     },
     () => {
-      const joint = draft.borrowers.length > 1;
-      fields.append(node('p','Your co-borrower signs in separately to submit their information. You can see their completion status here.'),
-        checkbox('I intend to apply jointly',joint,checked=>{
-          if (jointInvitation) {render();return;}
-          if (checked) draft.borrowers.push({});
-          else draft.borrowers.splice(1);
-          render();
-        }));
-      if (!joint) return;
-      const holder=draft.borrowers[1];
-      const email=row(holder,[['email','Co-borrower’s email address','email']]);
+      const choice = draft.borrowers.length < 2 ? 'none' : together() ? 'together' : 'link';
+      const list = node('div',null,'pick');
+      [['none','Just me','I’m applying on my own.'],['together','We’re together now','Fill it out side by side, right here.'],
+        ['link','They’ll do their part later','Send them a link. You can still finish and submit yours.']].forEach(([value,label,detail])=>{
+        const option = button('',()=>choose(value));
+        option.append(node('b',label),node('span',detail));
+        option.setAttribute('aria-pressed',String(choice===value));
+        list.append(option);
+      });
+      fields.append(list);
+      async function choose(value) {
+        if (value === choice || busy) return;
+        // A link that was made but not used yet goes away when they pick something else.
+        if (jointInvitation) {
+          try {await request('cancelCoBorrower',{leadId});jointInvitation=undefined;jointSubmitted=false;}
+          catch(error){status.textContent=error.message;return;}
+        }
+        const email = draft.borrowers[1]?.email || '';
+        draft.borrowers.splice(1);
+        draft.coBorrower = value;
+        if (value !== 'none') draft.borrowers.push(email ? {email} : {});
+        status.textContent = '';
+        render();
+      }
+      if (choice === 'none') return;
+      const holder = draft.borrowers[1];
+      if (choice === 'together') {
+        const box = group('Co-borrower');
+        box.append(row(holder,contact));
+        if (lender) box.append(row(holder,[['ssn',holder.ssnOnFile?'Replace Social Security number (saved and masked)':'Social Security number','password']]));
+        fields.append(box);
+        return;
+      }
+      const email = row(holder,[['email','Co-borrower’s email address','email']]);
       fields.append(email);
       if (jointInvitation) {
         email.querySelector('input').readOnly=true;
-        const url = new URL('/application/',location.origin);
-        url.searchParams.set('coBorrower',jointInvitation);
-        const share = document.createElement('input');
-        share.type='url';share.value=url.href;share.readOnly=true;share.setAttribute('aria-label','Co-borrower invitation link');
-        const copy = button('Copy invitation link',async()=>{
-          try {await navigator.clipboard.writeText(url.href);status.textContent='Invitation link copied.';}
-          catch {share.select();status.textContent='Copy the selected link to share it.';}
-        });
-        fields.append(node('p',jointSubmitted?'Co-borrower information submitted.':'Share this link with your co-borrower. It will only open for their verified email.'),share,copy);
-        if (!jointSubmitted) fields.append(button('Cancel invitation',async event=>{
-          const control=event.currentTarget;
-          control.disabled=true;
-          try {await request('cancelCoBorrower',{leadId});jointInvitation=undefined;render();}
-          catch(error){status.textContent=error.message;}
-          finally{control.disabled=false;}
-        }));
-      } else fields.append(button('Create co-borrower invitation',async event=>{
+        fields.append(node('p',jointSubmitted?'Their part is done.':'Send this to your co-borrower. It opens only for their email.'));
+        if (!jointSubmitted) fields.append(...invitationLink());
+      } else fields.append(button('Get their link',async event=>{
         const control = event.currentTarget;
         control.disabled=true;
         try {
           await persist(step,false,false,false);
           const result = await request('inviteCoBorrower',{leadId});
           jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
+          status.textContent='';
           render();
         } catch(error){status.textContent=error.message;}
         finally{control.disabled=false;}
       }));
     },
-    () => applyForEach((box,p)=>repeat(box,p,'addresses','Residence',[
-      ['type','Residence type',['Current','Former','Mailing']],...address,['months','Months at address','integer'],['basis','Housing',['Own','Rent','LivingRentFree']],
-    ], {type:(p.addresses||[]).length?'Former':'Current'})),
+    () => applyForEach(addressHistory),
     () => applyForEach((box,p)=>{
-      repeat(box,p,'employment','Employment record',[['status','Status',['Current','Previous']],['name','Employer or business'],['position','Position'],['street','Employer address'],['phone','Employer phone','tel'],['start','Start date','date'],['end','End date','date'],['selfEmployed','Self-employed?',yesNo],['monthly','Gross monthly base income','money']],{status:(p.employment||[]).length?'Previous':'Current'});
+      jobHistory(box,p);
       box.append(node('p','Include alimony, child support, or separate maintenance only if you want it considered.'));
       repeat(box,p,'otherIncome','Other income',[['type','Income source',[['SocialSecurity','Social Security'],['Pension','Pension'],['MilitaryEntitlements','Military entitlements'],['Alimony','Alimony'],['ChildSupport','Child support'],['Other','Other']]],['monthly','Monthly income','money']]);
     }),
@@ -240,8 +353,9 @@
     () => {
       fields.append(node('p','Use the section list to review your entries before submission. SSNs remain masked outside the entry fields.'),
         node('p',lender ? 'Receiving lender: '+lender : 'Prepared for the DPA Help Center','note'),
-        node('p','Borrower: '+[draft.borrowers[0].firstName,draft.borrowers[0].lastName].filter(Boolean).join(' ')),
-        checkbox('I certify that the information is accurate to the best of my knowledge and intend to submit it for review.',attested,checked=>{attested=checked;el('next').disabled=!checked;}));
+        node('p',(together()?'Borrowers: ':'Borrower: ')+draft.borrowers.slice(0,together()?2:1).map(person=>[person.firstName,person.lastName].filter(Boolean).join(' ')).filter(Boolean).join(' and ')),
+        checkbox((together()?nameOf(draft.borrowers[0],'Borrower')+': ':'')+'I certify that the information is accurate to the best of my knowledge and intend to submit it for review.',attested,checked=>{attested=checked;el('next').disabled=!ready();}));
+      if (together()) fields.append(checkbox(nameOf(draft.borrowers[1],'Co-borrower')+': I’m applying jointly, my information is accurate, and I agree to the Privacy Policy and to apply electronically.',coAttested,checked=>{coAttested=checked;el('next').disabled=!ready();}));
     },
   ];
 
@@ -272,7 +386,7 @@
     el('back').disabled = step===firstStep();
     el('save').disabled = !consent;
     el('next').textContent = step===steps.length-1?'Submit application':'Save and continue';
-    el('next').disabled = (!consent && step===firstStep()) || (!attested && step===steps.length-1);
+    el('next').disabled = (!consent && step===firstStep()) || (!ready() && step===steps.length-1);
     stepViews[step]();
     const strip = el('steps'), here = strip.querySelector?.('[aria-current=step]');
     if (here) strip.scrollLeft = here.offsetLeft - strip.offsetLeft;
@@ -287,6 +401,7 @@
   }
   // The last screen: it says the application is in and what happens next. "call" comes from Doug's calendar.
   function receipt(call) {
+    const waiting = !coBorrowerOnly && draft?.coBorrower === 'link' && jointInvitation && !jointSubmitted;
     const first = coBorrowerOnly ? '' : String(draft?.borrowers?.[0]?.firstName || '').trim();
     editor.reset();
     fields.replaceChildren();
@@ -297,7 +412,7 @@
     done.hidden = false;
     if (coBorrowerOnly) {
       done.replaceChildren(node('p','Submitted','kicker'),node('h1','Your information is in.'),
-        node('p','Your co-borrower can now finish the application. No credit report was pulled.','lead'));
+        node('p','It’s now with the application you’re on together. No credit report was pulled.','lead'));
     } else {
       const list = node('ol',null,'next'), review = node('li'), talk = node('li');
       review.append(node('b','We review your application'),node('span','Our team goes over everything you sent.'));
@@ -309,6 +424,11 @@
         const go = node('a','Pick a time','button');
         go.href = call?.url || '/book/';
         talk.append(node('b','Book your call with Douglas'),node('span','Go over your application and your next step.'),go);
+      }
+      if (waiting) {
+        const partner = node('li');
+        partner.append(node('b','Your co-borrower’s part'),node('span','Send them this link. It opens only for their email.'),...invitationLink());
+        list.append(partner);
       }
       list.append(review,talk);
       done.replaceChildren(node('p','Application received','kicker'),node('h1',first ? 'Your application is in, '+first+'.' : 'Your application is in.'),
@@ -326,7 +446,7 @@
     editor.inert = true;
     el('steps').inert = true;
     try {
-      const result = await request(submit?'submit':'save',{leadId, draft, step:target,revision,noticeVersion,consent,attested});
+      const result = await request(submit?'submit':'save',{leadId, draft, step:target,revision,noticeVersion,consent,attested,coAttested});
       revision=result.revision;agreed=true;
       if (result.submittedAt) {
         if (submit && !coBorrowerOnly) window.DpaGoogleTracking?.event("application_submitted");
@@ -346,7 +466,18 @@
     while (skippedSteps.has(target)) target+=direction;
     return Math.min(steps.length-1,Math.max(firstStep(),target));
   }
-  editor.addEventListener('submit',evt=>{evt.preventDefault();persist(nextStep(1),false,step===steps.length-1);});
+  editor.addEventListener('submit',evt=>{
+    evt.preventDefault();
+    const last = step===steps.length-1;
+    const short = qa ? 0 : (step===3 || last) && shortHistory() ? 3 : (step===4 || last) && shortWork() ? 4 : 0;
+    if (short) {
+      if (last) {step=short;render();}
+      status.textContent = short===3 ? 'Address history needs to cover the last 2 years. Add where you lived before.'
+        : 'Job history needs to cover the last 2 years. Add what you did before.';
+      return;
+    }
+    persist(nextStep(1),false,last);
+  });
   el('back').addEventListener('click',()=>persist(nextStep(-1)));
   el('save').addEventListener('click',()=>persist(step,true));
   window.addEventListener('pagehide',()=>{if (draft) {draft=null;fields.replaceChildren();} });
