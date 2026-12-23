@@ -73,6 +73,3 @@ button:disabled{opacity:.45;cursor:default}
 .time{grid-template-columns:1fr 1fr}.meter{margin:0 0 16px;color:var(--red);font-weight:600}.meter.ok{color:var(--navy)}
 #editor #fields>fieldset+fieldset{padding-top:26px;border-top:2px solid var(--navy)}
 .more{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}
-/* tap answers */
-.taps>legend{font-size:20px!important;font-weight:500!important;line-height:1.3}
-.taps>div{display:flex;flex-wrap:wrap;gap:10px}.taps button{border-color:#AEB6C8;padding:0 18px}.taps button[aria-pressed=true]{border-color:var(--navy);background:var(--navy);color:#fff}
