@@ -32,7 +32,7 @@ export function bookedCalls(hub, calls, redraw) {
   const today = dayKey(new Date()), s = S[hub] ||= { view: 'Week', at: null }, at = s.at || today, days = spanOf(s.view, at), inMonth = d => s.view !== 'Month' || d.slice(0, 7) === at.slice(0, 7);
   const by = new Map(days.map(d => [d, []])); calls.forEach(c => { by.get(dayKey(new Date(c.at)))?.push(c); });
   const shown = days.filter(inMonth).flatMap(d => by.get(d)), booked = shown.filter(c => c.kind === 'booked'), of = t => booked.filter(c => statusOf(c)[0] === t).length;
-  const who = new Map(); booked.forEach(c => who.set(c.agent || 'No name', (who.get(c.agent || 'No name') || 0) + 1));
+  const who = new Map(), backs = shown.filter(c => c.kind === 'callback').length; booked.forEach(c => who.set(c.agent || 'No name', (who.get(c.agent || 'No name') || 0) + 1));
   const go = (view, k) => { s.view = view; s.at = k === today ? null : k; redraw(); };
   const button = (c, t, f) => { const b = H('button', c, t); b.type = 'button'; b.onclick = f; return b; };
   const step = n => { if (s.view !== 'Month') return add(at, n * (s.view === 'Week' ? 7 : 1)); const d = noon(at.slice(0, 8) + '01'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
@@ -49,10 +49,10 @@ export function bookedCalls(hub, calls, redraw) {
   };
   const line = c => { const p = String(c.phone || '').replace(/\D/g, '').slice(-10), a = H('a', '', p.length === 10 ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : 'No phone'); if (p.length === 10) a.href = 'tel:+1' + p;
     return H('div', 'bc-l', H('div', '', clock(new Date(c.at))), H('strong', '', c.name || 'No name'), H('div', '', a), H('div', '', c.city || '—'), dot(c)); };
-  const body = s.view === 'Day' ? H('div', 'bc-day', ...(by.get(at).length ? by.get(at).map(line) : [H('p', 'note', 'No calls this day.')])) : H('div', 'bc-g', ...days.map(cell));
+  const body = s.view === 'Day' ? H('div', 'bc-day', ...(by.get(at).length ? by.get(at).map(line) : [H('p', 'note', 'No calls this day.')])) : H('div', 'bc-g' + (s.view === 'Week' ? ' wk' : ''), ...days.map(cell));
   const people = [...who].sort((a, b) => b[1] - a[1]).map(q => q.join(' ')).join(', ');
   // The page wraps this in its own closed section, so the count and the names show before it is opened.
   return { count: booked.length, note: title + (people ? ' · ' + people : ''), body: H('div', 'bc', H('div', 'bc-top', H('div', 'bc-v', ...['Day', 'Week', 'Month'].map(v => button(v === s.view ? 'on' : '', v, () => go(v, at)))), H('div', 'bc-n', back, button('bc-a', 'Today', () => go(s.view, today)), on)),
-    H('div', 'bc-s', tile(of('Coming up') + of('Due now'), 'coming up'), tile(of('Talked'), 'talked'), tile(of('Marked picked up'), 'marked picked up, no connected call logged'), tile(of('Called, no answer'), 'called, no answer'), tile(of('No call logged'), 'no call logged', 1), tile(shown.filter(c => c.kind === 'callback').length, 'callbacks'), tile(shown.filter(c => c.kind === 'unassigned').length, 'no one assigned', 1)),
+    H('div', 'bc-s', tile(of('Coming up') + of('Due now'), 'coming up'), tile(of('Talked'), 'talked'), tile(of('Marked picked up'), 'marked picked up, no connected call logged'), tile(of('Called, no answer'), 'called, no answer'), tile(of('No call logged'), 'no call logged', 1), tile(backs, backs === 1 ? 'callback' : 'callbacks'), tile(shown.filter(c => c.kind === 'unassigned').length, 'no one assigned', 1)),
     H('div', 'bc-w', body)) };
 }

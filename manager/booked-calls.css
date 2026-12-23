@@ -14,3 +14,4 @@
 .mbx .bc .bc-more{padding:0;font:700 12px Inter,Arial,sans-serif;color:#D22630}
 .mbx .bc-l{display:grid;grid-template-columns:84px minmax(150px,1.3fr) 130px minmax(110px,1fr) minmax(170px,1.2fr);gap:14px;align-items:center;min-width:720px;padding:13px 0;border-top:1px solid rgba(2,17,36,.07);font-size:14.5px}.mbx .bc-l a{color:#021124;font-weight:600;text-decoration:none}
 .mbx .bc-r{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:14px;min-width:600px;padding:12px 0;border-top:1px solid rgba(2,17,36,.07);font-size:14px}.mbx .bc-r a{color:#021124;font-weight:600;text-decoration:none}.mbx .bc-r.hd{border:0;font:600 12.5px Inter,Arial,sans-serif;color:#5A6478}
+@media(max-width:760px){.mbx .bc-g.wk{grid-template-columns:1fr}.mbx .bc-g.wk .bc-d{min-height:0}.mbx .bc-g.wk .bc-h{justify-content:flex-start;gap:8px}}
