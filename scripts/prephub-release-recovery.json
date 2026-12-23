@@ -1,4 +1,4 @@
 {
-  "functions": [],
-  "migrations": []
+  "functions": ["home-booking", "manager-actions", "prephub-application"],
+  "migrations": ["supabase/migrations/20261223121000_coborrower_after_submit.sql"]
 }
