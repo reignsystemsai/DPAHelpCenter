@@ -1,7 +1,4 @@
 {
-  "functions": [
-    "prephub-intake",
-    "prephub-sms"
-  ],
+  "functions": [],
   "migrations": []
 }

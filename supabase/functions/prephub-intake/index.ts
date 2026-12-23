@@ -537,6 +537,11 @@ Deno.serve(async (req: Request) => {
         .upsert(tasks, { onConflict: "lead_id,task_key" });
       if (taskError) throw taskError;
     }
+    // Came through a realtor's personal link: tag the client to them. A problem here never blocks the saved lead.
+    if (payload.partner_ref) {
+      const { error: tagError } = await supabase.rpc("bdm_tag", { p_lead: lead.id, p_ref: clean(payload.partner_ref, 30), p_notice: clean(payload.partner_notice, 300) || null });
+      if (tagError) console.error("Realtor link tag failed", tagError.code);
+    }
 
     // The durable request is saved before third-party sync/email and survives
     // a browser navigation. The worker cron also picks up any pending request.

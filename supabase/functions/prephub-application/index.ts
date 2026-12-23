@@ -346,9 +346,9 @@ Deno.serve(async (req: Request) => {
         const preview = maskedCopy(await withCoBorrower(application.draft, row.lead_id, key));
         preview.borrowers = preview.borrowers.map(({ demographics, ...person }: any) => person);
         return reply({draft:preview, submittedAt:row.submitted_at, notified:!!row.notification_sent_at,
-          canExport:Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') === 'true'});
+          canExport:Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') !== 'false'});
       }
-      if (Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') !== 'true') throw new RequestError('LOS export is awaiting validation.', 409);
+      if (Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') === 'false') throw new RequestError('The 1003 download is switched off.', 409);
       const xml = exportMismo(await withCoBorrower(application.draft, row.lead_id, key), row.submitted_at);
       await audit(row.lead_id, uid, 'exported');
       return new Response(xml, {headers:{...headers,'Content-Type':'application/xml; charset=utf-8','Content-Disposition':'attachment; filename="mortgage-application.xml"'}});
