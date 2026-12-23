@@ -1,3 +1,4 @@
+// Released Dec 23 2026 with migration 20261223100000.
 // RealtorLeve BDM teams: the board, the agent spots, realtor steps, and the automatic updates to realtors.
 // Signed in with the normal LeadLeve session, or with Doug's Manager session (he sees every team).
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
