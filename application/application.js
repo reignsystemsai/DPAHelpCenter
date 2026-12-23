@@ -108,6 +108,18 @@
   const historyMonths = 24;
   const monthsCovered = person => (person.addresses || []).filter(entry=>entry.type!=='Mailing').reduce((sum,entry)=>sum+(Number(entry.months)||0),0);
   const span = total => [[Math.floor(total/12),'year'],[total%12,'month']].filter(([n])=>n).map(([n,word])=>n+' '+word+(n===1?'':'s')).join(' ') || '0 months';
+  // The 1003 needs it. It is encrypted, and never shown again once saved.
+  const digits = value => String(value || '').replace(/\D/g,'');
+  const missingSsn = person => !person.ssnOnFile && digits(person.ssn).length !== 9;
+  function ssnField(person) {
+    const box = node('div',null,'ssn');
+    const line = field(person,['ssn',person.ssnOnFile ? 'Social Security number (saved)' : 'Social Security number','password']);
+    const input = line.querySelector('input');
+    input.autocomplete = 'off';
+    if (person.ssnOnFile) input.placeholder = '•••-••-••••';
+    box.append(line,node('p','Encrypted and kept private.','fine'));
+    return box;
+  }
   const people = () => draft.borrowers.slice(0,together() ? 2 : 1);
   const shortHistory = () => people().some(person=>monthsCovered(person) < historyMonths);
   // Job history covers the same 2 years. School, military and time off count, so everyone can finish. Gaps up to a month are fine.
@@ -237,7 +249,7 @@
     },
     () => {
       const person=draft.borrowers[0];
-      fields.append(row(person,contact));
+      fields.append(row(person,contact),ssnField(person));
       // Homepage leads agreed when they gave their name. Only someone who never saw that form gets this one line, with nothing to check.
       if (!lender && !agreed) {
         const line = node('p','By continuing, you agree to our ','fine');
@@ -246,7 +258,6 @@
         line.append(privacy,document.createTextNode(' and to apply electronically.'));
         fields.append(line);
       }
-      if (lender) fields.append(row(person,[['ssn',person.ssnOnFile?'Replace Social Security number (saved and masked)':'Social Security number','password']]));
     },
     () => {
       const choice = draft.borrowers.length < 2 ? 'none' : together() ? 'together' : 'link';
@@ -277,8 +288,7 @@
       const holder = draft.borrowers[1];
       if (choice === 'together') {
         const box = group('Co-borrower');
-        box.append(row(holder,contact));
-        if (lender) box.append(row(holder,[['ssn',holder.ssnOnFile?'Replace Social Security number (saved and masked)':'Social Security number','password']]));
+        box.append(row(holder,contact),ssnField(holder));
         fields.append(box);
         return;
       }
@@ -369,8 +379,8 @@
       });
     },
     () => {
-      fields.append(node('p','Use the section list to review your entries before submission. SSNs remain masked outside the entry fields.'),
-        node('p',lender ? 'Receiving lender: '+lender : 'Prepared for the DPA Help Center','note'),
+      fields.append(node('p','Tap any step at the top to check it before you submit.'),
+        ...(lender ? [node('p','Receiving lender: '+lender,'note')] : []),
         node('p',(together()?'Borrowers: ':'Borrower: ')+draft.borrowers.slice(0,together()?2:1).map(person=>[person.firstName,person.lastName].filter(Boolean).join(' ')).filter(Boolean).join(' and ')),
         checkbox((together()?nameOf(draft.borrowers[0],'Borrower')+': ':'')+'I certify that the information is accurate to the best of my knowledge and intend to submit it for review.',attested,checked=>{attested=checked;el('next').disabled=!ready();}));
       if (together()) fields.append(checkbox(nameOf(draft.borrowers[1],'Co-borrower')+': I’m applying jointly, my information is accurate, and I agree to the Privacy Policy and to apply electronically.',coAttested,checked=>{coAttested=checked;el('next').disabled=!ready();}));
@@ -487,6 +497,12 @@
   editor.addEventListener('submit',evt=>{
     evt.preventDefault();
     const last = step===steps.length-1;
+    const noSsn = qa || !last ? -1 : people().findIndex(missingSsn);
+    if (noSsn >= 0) {
+      step = noSsn+1; render();
+      status.textContent = 'Add the Social Security number to submit.';
+      return;
+    }
     const short = qa ? 0 : (step===3 || last) && shortHistory() ? 3 : (step===4 || last) && shortWork() ? 4 : 0;
     if (short) {
       if (last) {step=short;render();}

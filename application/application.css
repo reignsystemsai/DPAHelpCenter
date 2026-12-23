@@ -73,3 +73,4 @@ button:disabled{opacity:.45;cursor:default}
 .time{grid-template-columns:1fr 1fr}.meter{margin:0 0 16px;color:var(--red);font-weight:600}.meter.ok{color:var(--navy)}
 #editor #fields>fieldset+fieldset{padding-top:26px;border-top:2px solid var(--navy)}
 .more{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}
+.ssn{margin:0 0 22px}.ssn .field{margin:0}#fields .ssn .fine{margin:8px 0 0;color:var(--muted);font-size:15px}

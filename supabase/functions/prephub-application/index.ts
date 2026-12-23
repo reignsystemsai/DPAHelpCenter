@@ -162,7 +162,7 @@ function revisionAndStep(body: any) {
 }
 function preparePerson(person: any, previous: any, lender: string) {
   if (!lender) delete person.demographics;
-  const ssn = lender ? (person.ssn ? String(person.ssn).replace(/[ -]/g,'') : previous?.ssn || '') : '';
+  const ssn = person.ssn ? String(person.ssn).replace(/[ -]/g,'') : previous?.ssn || '';
   if (ssn && !/^\d{9}$/.test(ssn)) throw new RequestError('Enter a nine-digit Social Security number.',400);
   person.ssn = ssn;
   delete person.ssnOnFile;
@@ -204,8 +204,8 @@ async function withCoBorrower(draft: any, leadId: string, key: CryptoKey) {
   const own = await decryptApplication(key, 'co:' + data.token + ':' + data.user_id, data.encrypted_payload);
   return { ...draft, borrowers: [draft.borrowers[0], own.draft.borrowers[0]] };
 }
-function readyPerson(person:any, lender: string) {
-  return clean(person.firstName) && clean(person.lastName) && emailFormat.test(clean(person.email,320)) && (!lender || clean(person.ssn));
+function readyPerson(person:any) {
+  return clean(person.firstName) && clean(person.lastName) && emailFormat.test(clean(person.email,320)) && /^\d{9}$/.test(person.ssn);
 }
 // They already agreed on the homepage form when they gave their name (application_terms), so the application never asks again.
 function homepageTerms(record:any) {
@@ -311,7 +311,7 @@ Deno.serve(async (req: Request) => {
       person.email = recipient;
       draft.loan = {};
       preparePerson(person,previous?.draft?.borrowers[0],lender);
-      if (submit && (body.attested !== true || !readyPerson(person, lender))) throw new RequestError('Review your consent and complete your borrower information.',400);
+      if (submit && (body.attested !== true || !readyPerson(person))) throw new RequestError('Review your consent and complete your borrower information.',400);
       if (submit) checkHistory(person);
       const consent = recordedConsent(previous,noticeVersion);
       const ciphertext = await encryptApplication(key,scope,{draft,step:body.step,consent,...(submit?{attestedAt:new Date().toISOString()}: {})});
@@ -346,9 +346,9 @@ Deno.serve(async (req: Request) => {
         const preview = maskedCopy(await withCoBorrower(application.draft, row.lead_id, key));
         preview.borrowers = preview.borrowers.map(({ demographics, ...person }: any) => person);
         return reply({draft:preview, submittedAt:row.submitted_at, notified:!!row.notification_sent_at,
-          canExport:!!lender && Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') === 'true'});
+          canExport:Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') === 'true'});
       }
-      if (!lender || Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') !== 'true') throw new RequestError('LOS export is awaiting validation.', 409);
+      if (Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') !== 'true') throw new RequestError('LOS export is awaiting validation.', 409);
       const xml = exportMismo(await withCoBorrower(application.draft, row.lead_id, key), row.submitted_at);
       await audit(row.lead_id, uid, 'exported');
       return new Response(xml, {headers:{...headers,'Content-Type':'application/xml; charset=utf-8','Content-Disposition':'attachment; filename="mortgage-application.xml"'}});
@@ -483,7 +483,7 @@ Deno.serve(async (req: Request) => {
       const partner = draft.borrowers[1];
       preparePerson(partner,previous?.draft?.coBorrower === 'together' ? previous.draft.borrowers[1] : null,lender);
       if (submit) {
-        if (!clean(partner.firstName) || !clean(partner.lastName) || (lender && !clean(partner.ssn))) throw new RequestError('Add your co-borrower’s name.',400);
+        if (!clean(partner.firstName) || !clean(partner.lastName) || !/^\d{9}$/.test(partner.ssn)) throw new RequestError('Add your co-borrower’s name and Social Security number.',400);
         if (body.coAttested !== true) throw new RequestError('Your co-borrower needs to check their box.',400);
         checkHistory(partner);
         const now = new Date().toISOString();
@@ -502,7 +502,7 @@ Deno.serve(async (req: Request) => {
       }
     } else if (invitation) throw new RequestError('Resolve your active co-borrower invitation before switching to an individual application.',409);
     if (submit) checkHistory(person);
-    if (submit && (body.attested !== true || !readyPerson(person, lender))) {
+    if (submit && (body.attested !== true || !readyPerson(person))) {
       throw new RequestError('Review the consent and required borrower details.',400);
     }
     const payload = {
