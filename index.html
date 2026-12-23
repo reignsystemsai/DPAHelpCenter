@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261223-prephub" defer></script><script src="/assets/home-steps.js?v=20261223-final" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261223-prephub" defer></script><script src="/assets/home-steps.js?v=20261223-final" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -1505,6 +1505,7 @@ document.getElementById("leadNextBtn").disabled=true;
 document.getElementById("leadNextBtn").textContent="SAVED";
 
 updateHiddenPayload();
+window.DpaPartner?.started?.({name:`${leadData.first_name} ${leadData.last_name}`,email:leadData.email,phone:leadData.phone,may_contact:document.getElementById("smsOptIn")?.checked===true});
 
 setTimeout(()=>dpaGoToStep(3),300);
 };
