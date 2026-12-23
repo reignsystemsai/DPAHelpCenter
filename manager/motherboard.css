@@ -165,3 +165,5 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 .mbx .fun .a{fill:#021124;font:700 15px Inter,Arial,sans-serif}.mbx .fun .b{fill:#5A6478;font:400 13px Inter,Arial,sans-serif}.mbx .fun .m{text-anchor:middle}
 .mbx .fun [data-go]{cursor:pointer}.mbx .fun [data-go]:focus{outline:none}.mbx .fun [data-go]:focus-visible .edge{stroke:#D22630;stroke-width:3}
 @media(prefers-reduced-motion:reduce){.mbx .fun .run,.mbx .fun .halo,.mbx .fun .tail{display:none}}
+/* Filters always stay on the title's line; the date gives way first. */
+@media(min-width:761px){.mbx .bar{flex-wrap:nowrap}.mbx .bar h2{flex:none;white-space:nowrap}.mbx .bar .dt{flex:1 1 0;min-width:0;font-size:13.5px;line-height:1.25;padding-top:0}.mbx .bar select{flex:none}.mbx .bar select[aria-label=City]{flex:0 1 auto;min-width:96px;text-overflow:ellipsis}}
