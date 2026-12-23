@@ -37,3 +37,8 @@
 .apx .ap-full{margin-top:14px}
 .apx .ap-foot{margin:16px 0 0;max-width:900px}
 @media(max-width:760px){.apx .ap-tiles,.apx .ap-cols{grid-template-columns:1fr 1fr}.apx .ap-cols{grid-template-columns:1fr}.apx .ap-more{width:calc(100vw - 90px)}.apx .ap-list,.apx .ap-hero,.apx .ap-gate{padding-left:18px;padding-right:18px}}
+.apx .ap-full h3{display:none}
+.apx .ap-full button{border:0;border-radius:999px;background:#021124;color:#fff;font:700 14px Inter,Arial,sans-serif;padding:12px 22px;cursor:pointer;margin:0 10px 8px 0}
+.apx .ap-full dl{display:grid;grid-template-columns:minmax(150px,280px) 1fr;gap:8px 18px;font-size:14.5px;margin:12px 0}
+.apx .ap-full dt{color:#5A6478}
+.apx .ap-full dd{margin:0;font-weight:600;overflow-wrap:anywhere}
