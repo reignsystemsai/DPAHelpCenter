@@ -1,4 +1,4 @@
-import { actions, createdLabel, handoffDone, handoffSteps, meter, percent } from './prephub-sections-model.mjs?v=5';
+import { actions, arrivedLabel, createdLabel, handoffDone, handoffSteps, meter, percent } from './prephub-sections-model.mjs?v=6';
 import { contactNumber, phoneActions } from './prephub-agent-ui.mjs?v=3';
 
 const letters = {credit:'C',income:'I',employment:'J',taxes:'T'};
@@ -189,7 +189,7 @@ export function sectionViews(esc, crm) {
     const today = days === null ? null : days;
     const title = esc(lead.name);
     const fields = [
-      ['Came in',createdLabel(lead.intakeCreatedAt)],['Days in system',days===null?'Unknown':`${days} of 30 days`],
+      ['Came in',arrivedLabel(lead.intakeCreatedAt)],['Days in system',days===null?'Unknown':`${days} of 30 days`],
       ['Credit score',creditText(lead.creditScore)],['Readiness',`${percent(entry.score)} · ${trackCount} ${trackCount===1?'track':'tracks'}`],['Status',status(entry)]
     ];
     const pos = day => `${day/30*100}%`;

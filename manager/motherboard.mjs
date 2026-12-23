@@ -170,6 +170,7 @@ const ago = d => { const n = days(d); return n <= 0 ? 'Today' : n === 1 ? 'Yeste
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const M = n => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n ? '$' + Math.round(n / 1e3) + 'K' : '$0';
 const tm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const arrived = d => (days(d) < 2 ? ago(d).toLowerCase() : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + ', ' + tm(d);
 const when = d => { const n = -days(d); return (n === 0 ? 'today' : n === 1 ? 'tomorrow' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })) + ', ' + tm(d); };
 const stale = x => (Date.now() - x.last) / 864e5 > 3;
 const next = (x, k) => {
@@ -193,7 +194,7 @@ const ring = p => {
 // Credit and Income work the strongest files first: highest household income at the top.
 const HIGH = 70000, byIncome = k => k === 'C' || k === 'R';
 const row = (x, k) => {
-  const nm = H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', spot(x)) : null, H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase()));
+  const nm = H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', spot(x)) : null, H('em', '', (x.city || 'No city') + ' · came in ' + arrived(x.t)));
   const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph;
   let need;
   if (k === 'D') need = H('div', '', x.hp ? M(x.hp) : 'No price', H('br'), H('em', '', x.cr ? 'Credit ' + x.cr : ''));
@@ -221,7 +222,7 @@ const paintLive = () => {
   const seen = new Set(), a = liveList.filter(on).map(x => P.find(q => q.ids.includes(x.id)) || x).filter(x => !seen.has(x.id) && seen.add(x.id)), shut = btn('lx', '✕'); shut.setAttribute('aria-label', 'Close'); shut.onclick = () => GLASS.close();
   GLASS.replaceChildren(H('div', 'mbx', H('header', '', lamp(a.length), H('h3', '', a.length + ' active now'), shut),
     ...(a.length ? a.map(x => {
-      const who = btn('lw', H('strong', '', x.n), H('em', 'at', spot(x)), H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase() + (x.e ? ' · next: ' + next(x, x.D ? 'D' : 'P')[0] : ''))); who.onclick = () => jump(x);
+      const who = btn('lw', H('strong', '', x.n), H('em', 'at', spot(x)), H('em', '', (x.city || 'No city') + ' · came in ' + arrived(x.t) + (x.e ? ' · next: ' + next(x, x.D ? 'D' : 'P')[0] : ''))); who.onclick = () => jump(x);
       const call = H('a', 'lc', x.ph ? 'Call ' + tel(x.ph) : 'No phone'); if (x.ph) call.href = 'tel:+1' + x.ph;
       return H('div', 'lp', who, call);
     }) : [H('p', 'note', liveOk ? 'Nobody is on right now.' : 'Live status is not connecting right now.')])));

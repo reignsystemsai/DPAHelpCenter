@@ -1,3 +1,5 @@
+import { arrivedLabel } from './prephub-sections-model.mjs?v=6';
+
 const presets = new Map([
   ['today','Today'], ['week','This week'], ['30','Last 30 days'], ['12months','Last 12 months'], ['custom','Custom range']
 ]);
@@ -178,7 +180,7 @@ export function mountTopPriorities(root,{ escape:esc, onRangeChange, sectionInfo
       return `<div class="tp-row">
         <span class="tp-rank">${String(index+1).padStart(2,'0')}</span>
         <div class="tp-person"><button class="tp-name" type="button" data-open="${esc(entry.lead.id)}">${esc(entry.lead.name)}</button>
-          ${phoneActions(entry.lead.phone,esc)}<span class="tp-meta" title="${esc(meta)}"><i style="--color:${section.color}" aria-hidden="true"></i><span>${esc(meta)}</span></span></div>
+          ${phoneActions(entry.lead.phone,esc)}<span class="tp-meta" title="${esc(meta)}"><i style="--color:${section.color}" aria-hidden="true"></i><span>${esc(meta)}</span></span><span class="tp-meta">Came in ${esc(arrivedLabel(entry.lead.intakeCreatedAt))}</span></div>
         <div class="tp-detail"><b>${entry.stalledDays?`${entry.stalledDays}d`:'—'}</b><small>${entry.stalledDays?'Stalled':'No touch yet'}</small></div>
         <div class="tp-detail tp-message"><small>Next</small><span title="${esc(next)}">${esc(next)}</span></div>
         <div class="tp-actions">${button('open','Open')}${button('move','Move')}${button('done','Done')}</div>

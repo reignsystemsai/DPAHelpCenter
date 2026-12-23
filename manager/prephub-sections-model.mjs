@@ -25,6 +25,8 @@ const easternDay = value => {
   return value && Number.isFinite(+at) ? eastern.format(at) : '';
 };
 const midnight = value => Date.parse(value + 'T00:00:00Z');
+const arrivalLabel = new Intl.DateTimeFormat('en-US', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZone:'America/New_York' });
+export const arrivedLabel = value => easternDay(value) ? arrivalLabel.format(new Date(value)) : 'Unknown';
 export const createdLabel = value => easternDay(value) ? dateLabel.format(new Date(value)) : 'Unknown';
 export const daysSince = (value, now) => {
   const start = midnight(easternDay(value));
