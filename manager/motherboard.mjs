@@ -614,7 +614,7 @@ function build() {
   const bdm = mk('bdm', 'BDM Teams', 'BDM Teams', 'Each BDM, their agents and every client they sent in.'); let bdmPage = null;
   bdm.addEventListener('click', async () => {
     const v = $('#view-bdm'); if (bdmPage) return bdmPage.refresh();
-    if (!window.BdmBoard) await new Promise((ok, no) => { const q = document.createElement('script'); q.src = '/assets/bdm-board.js?v=2'; q.onload = ok; q.onerror = no; document.head.append(q); });
+    if (!window.BdmBoard) await new Promise((ok, no) => { const q = document.createElement('script'); q.src = '/assets/bdm-board.js?v=3'; q.onload = ok; q.onerror = no; document.head.append(q); });
     const box = H('div'); v.replaceChildren(box);
     bdmPage = window.BdmBoard.mount(box, { call: async (action, body) => {
       const { data } = await supabaseClient.auth.getSession();
