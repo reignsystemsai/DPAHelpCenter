@@ -184,7 +184,7 @@
 .fx .four .ring{grid-row:1/3;grid-column:1;width:60px;height:60px;margin:0 0 0 3px}.fx .four .ring .v{stroke-width:9}.fx .four .ring .t{stroke-width:5}.fx .four .ring g circle{r:15px}.fx .four .ring svg{margin:0}
 .fx .four .dpa-score-num{left:0!important;font-size:18px!important;letter-spacing:-.03em!important}
 .fx .four .dpa-score-label{grid-column:2;grid-row:1;align-self:end;margin:0 0 2px!important;font-size:13px!important}.fx .four .dpa-score-status{grid-column:2;grid-row:2;align-self:start;font-size:17px!important}
-.fx .four>.fx-end{padding-top:16px!important}.fx .four #homeBooking>.dpa-question-kicker{display:none}
+.fx .four>.fx-end{padding-top:16px!important}.fx .four #homeBooking:has(.cal)>.dpa-question-kicker{display:none}
 .fx .big.go{font-size:30px;line-height:1.1;margin-bottom:8px}.fx .four .sub{font-size:17px;line-height:1.4}.fx .four .cal{margin-top:16px;padding-top:14px}}
 .fx .dpa-score-top,.fx .dpa-premium-panel,.fx .dpa-estimate-card,.fx .dpa-select-card{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 /* Less empty space above the programs on phones. */
