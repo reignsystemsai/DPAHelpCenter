@@ -156,3 +156,12 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 .liveBox .lc{flex:none;padding:13px 18px;border-radius:99px;background:#021124;color:#fff;font:700 14px Inter,Arial,sans-serif;text-decoration:none;white-space:nowrap}.liveBox .lc:not([href]){background:#C9D1DF}
 .mbx .found{outline:2px solid #D22630;outline-offset:2px;border-radius:10px}
 @media(max-width:560px){.liveBox .lp{flex-direction:column;align-items:stretch}.liveBox .lc{text-align:center}}
+/* Where they went: circuit map. */
+.mbx .fun{padding:24px 26px}.mbx .fun h3{font:800 20px Inter,Arial,sans-serif}.mbx .fun-s{overflow-x:auto;scrollbar-width:none;margin-top:14px;border-radius:20px;background:linear-gradient(180deg,#fff,#EEF3FC)}.mbx .fun-s::-webkit-scrollbar{display:none}
+.mbx .fun svg{display:block;width:100%;min-width:800px;height:auto}.mbx .fun path{fill:none}.mbx .fun .gl{stroke:#DFE6F2;stroke-width:6;stroke-linejoin:round}.mbx .fun .w{stroke:#7F92B4;stroke-width:1.2}.mbx .fun .w.no{stroke:#C9D3E4}
+.mbx .fun .run{fill:#D22630}.mbx .fun .halo{fill:#D22630;opacity:.22}.mbx .fun .tail{stroke:#D22630;stroke-width:3;stroke-linecap:round;opacity:.75}
+.mbx .fun .pad{fill:#F8FAFE}.mbx .fun .edge{fill:none;stroke:#021124;stroke-width:1.2}.mbx .fun .core{fill:url(#chipNavy)}.mbx .fun .brk{stroke:#D22630;stroke-width:2}
+.mbx .fun .z .core{fill:#fff;stroke:#D22630;stroke-width:1.4}.mbx .fun .z .edge,.mbx .fun .z .brk{stroke:#C9D3E4}.mbx .fun .q{fill:#fff;font-family:Inter,Arial,sans-serif;font-weight:300;text-anchor:middle}.mbx .fun .z .q{fill:#D22630}
+.mbx .fun .a{fill:#021124;font:700 15px Inter,Arial,sans-serif}.mbx .fun .b{fill:#5A6478;font:400 13px Inter,Arial,sans-serif}.mbx .fun .m{text-anchor:middle}
+.mbx .fun [data-go]{cursor:pointer}.mbx .fun [data-go]:focus{outline:none}.mbx .fun [data-go]:focus-visible .edge{stroke:#D22630;stroke-width:3}
+@media(prefers-reduced-motion:reduce){.mbx .fun .run,.mbx .fun .halo,.mbx .fun .tail{display:none}}

@@ -1,4 +1,4 @@
-// Motherboard: Today, Inbox, and the live PREPHUB / Credit / Taxes / Review / DPA panels that sit above the existing boards.
+// Motherboard: Today, Inbox, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
 import FLC from './florida-cities.mjs?v=1';
 
@@ -17,7 +17,7 @@ const AR = {
   'Orlando area': /orlando|kissimmee|altamonte|deltona|deba|sanford|apopka|ocoee|winter|clermont|lake mary/,
 };
 const cap = s => String(s || '').trim().replace(/\S+/g, w => w === w.toLowerCase() || w === w.toUpperCase() && w.length > 2 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
-let FIRST = new Date(0), P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
+let P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
 // Who is on right now: signed in to PREPHUB with the page showing, or a known person on the website, seen in the last 45 seconds.
 let LIVE = new Map(), GUESTS = 0, liveOk = false;
 async function loadLive() {
@@ -26,7 +26,7 @@ async function loadLive() {
 }
 const spot = x => (x.ids || [x.id]).map(i => LIVE.get(i)).find(Boolean), on = x => !!spot(x), onNow = a => a.filter(on).length;
 const lamp = n => H('i', 'lamp' + (n ? ' lit' : ''));
-const F = { loc: 'All Florida', cur: '30 days' };
+const F = { loc: 'All Florida', cur: '1 month' };
 
 // Someone who filled out the form twice (same email or same phone) is one person: the newest form, the earliest date, every step from both.
 const samePerson = a => {
@@ -57,7 +57,7 @@ const oneClient = a => samePerson(a).map(g => {
 async function load() {
   const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
-    get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage'),
+    get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
     get('preparation_tasks', 'lead_id,task_key,completed,completed_at'),
     rpc('manager_motherboard_activity').catch(e => { console.warn('CreditLeve activity unavailable:', e.message); return null; }),
@@ -88,7 +88,9 @@ async function load() {
   (AC || []).forEach(a => CL[a.id] = { ...a, bks: a.bks || (a.bk ? [a.bk] : []), txs: a.txs || (a.tx ? Array(a.tn || 1).fill(a.tx) : []) });
   const L = (...v) => v.flat().filter(Boolean).map(q => q instanceof Date ? q : new Date(/^\d{4}-\d\d-\d\d$/.test(q) ? q + 'T12:00:00' : q));
   asOf = new Date(); mid = new Date(); mid.setHours(0, 0, 0, 0);
-  PER = { 'Today': 0, '7 days': 6, '30 days': 29, 'This month': mid.getDate() - 1, '12 months': 364 };
+  const back = (m, d) => { const q = new Date(mid); q.setMonth(q.getMonth() - m); q.setDate(q.getDate() - d); return Math.round((mid - q) / 864e5); };
+  // How many days back each choice starts. Months are real calendar months.
+  PER = { 'Today': 0, 'Yesterday': 1, '1 week': 6, '2 weeks': 13, '1 month': back(1, 0), '3 months': back(3, 0), '6 months': back(6, 0), '12 months': back(12, 0) };
   // No state and no zip on the form (Instagram leads): use the state CreditLeve has for them.
   const crmState = {}, crmArc = {}, own = new Set(); (MR || []).forEach(m => { if (m.id && m.st) crmState[m.id] = m.st; if (m.id && m.sec === 'archive' && m.archived_at) crmArc[m.id] = m.archived_at; });
   P = LD.filter(l => {
@@ -113,7 +115,7 @@ async function load() {
       id: l.id, n: cap(l.first_name) + ' ' + cap(l.last_name), em: (l.email || '').toLowerCase(), ph: String(l.phone || '').replace(/\D/g, '').slice(-10), st, city,
       area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '',
       t: new Date(l.created_at), arc: !!o.archived_at, arcAt: L(o.archived_at, o.archived_at && crmArc[l.id]).sort((q, w) => q - w)[0] || null, C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
-      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, nx: D(c.nx), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
+      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
     };
     Object.keys(e).forEach(q => x[q] = e[q].length > 0);
     x.R = x.I || x.J; x.D = l.nurture_track === 'dpa' || (x.ap && !(x.C || x.R || x.T)); x.ok = x.ct;
@@ -123,7 +125,7 @@ async function load() {
   });
   P = onePerson(P);
   P.forEach(x => { if (!x.nx) { const m = P.find(y => y !== x && y.em && y.em === x.em && y.nx); if (m) x.nx = m.nx; } });
-  P.forEach(x => beat('leads', x.t)); FIRST = P.length ? new Date(Math.min(...P.map(x => x.t))) : new Date(0);
+  P.forEach(x => beat('leads', x.t));
   const byId = new Map(P.flatMap(x => x.ids.map(i => [i, x])));
   CV = MR && MR.filter(m => !/^test\b/i.test(m.name || '') && !own.has(m.id)).map(m => {
     const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x ? x.st : m.st || '';
@@ -141,14 +143,19 @@ async function load() {
   (CV || []).forEach(c => { const x = byId.get(c.id); if (x) x.m = c.m; c.m.forEach(q => { if (q.out && !q.auto && q.ch !== 'email') beat('hand', q.t); }); Object.values(c.s).forEach(d => beat('hand', d)); });
 }
 
-const inT = d => d && d >= new Date(+mid - PER[F.cur] * 864e5);
+const FROM = () => { const d = new Date(mid); d.setDate(d.getDate() - PER[F.cur]); return d; };
+// Every choice runs through right now except Yesterday, which stops at midnight.
+const STOP = () => F.cur === 'Yesterday' ? mid : new Date(8e15);
+const inT = d => d && d >= FROM() && d < STOP();
+const PAST = () => F.cur === 'Today' || F.cur === 'Yesterday' ? F.cur : 'Past ' + F.cur.replace(/^1 /, '');
 const ck = s => String(s || '').toLowerCase().replace(/^debart$/, 'debary').replace(/\bsaint\b/g, 'st').replace(/[^a-z]/g, '');
 const stOf = l => l === 'All states' ? l : l === 'Georgia' || l.startsWith('g:') ? 'Georgia' : 'All Florida';
 const inL = (x, l = F.loc) => l.startsWith('g:') ? x.st === 'GA' && ck(x.city) === ck(l.slice(2)) : l.startsWith('c:') ? x.st === 'FL' && ck(x.city) === ck(l.slice(2)) : l === 'All states' || (l === 'All Florida' ? x.st === 'FL' : x.area === l);
 const came = x => inT(x.D ? x.in : x.t), has = (x, k) => x.e[k].some(inT);
 // A person belongs to the chosen days if they came in or did something in them.
 // Archived follows the day someone was archived, not the day they came in: anyone archived before the chosen days is already gone.
-const shelved = x => x.arc && inT(x.arcAt), live = x => !x.arc && inW(x), counted = x => live(x) || shelved(x) || on(x);
+// Someone archived after the chosen days was still open during them.
+const isArc = x => x.arc && x.arcAt < STOP(), shelved = x => x.arc && inT(x.arcAt), live = x => !isArc(x) && inW(x), counted = x => live(x) || shelved(x) || on(x);
 const pool = f => P.filter(x => inL(x) && f(x) && counted(x));
 const sel = () => P.filter(x => inL(x) && (came(x) || Object.keys(x.e).some(k => has(x, k))));
 const days = d => { const e = new Date(d); e.setHours(0, 0, 0, 0); return Math.round((mid - e) / 864e5); };
@@ -163,7 +170,7 @@ const next = (x, k) => {
   if (k === 'D') return x.ac ? ['Under contract next', 0] : x.la ? ['Agent Connect', 1] : x.lc ? ['Get lender approval', 1] : x.sb ? ['Live call about the application', 1] : x.ap ? ['Call, help finish application', 1] : ['Call, start application', 1];
   if (!x.ok) return [x.bk ? 'Rebook the call' : 'First live call', 1];
   const c = x.pd ? ['Work the file', 0] : x.rv ? ['Close the sale', 0] : x.rc ? ['Review credit report', 0] : ['Collect credit report', 0];
-  const t = x.dT ? ['Taxes done', 0] : ['Get tax returns uploaded', 0], r = x.I && !x.dI ? ['Go over income and debts', 0] : x.J && !x.dJ ? ['Go over work history', 0] : ['Review done', 0];
+  const t = x.dT ? ['Taxes done', 0] : ['Get tax returns uploaded', 0], r = x.I && !x.dI ? ['Go over income and debts', 0] : x.J && !x.dJ ? ['Go over work history', 0] : ['Income done', 0];
   return k === 'C' ? c : k === 'T' ? t : k === 'R' ? r : x.C ? c : x.R ? r : x.T ? t : ['Finish the readiness form', 0];
 };
 const TK = { C: ['Came in', 'Picked up', 'Report collected', 'Report reviewed', 'Paid'], T: ['Came in', 'Contacted', 'Taxes done'], R: ['Came in', 'Contacted', 'Income + job history done'], P: ['Came in', 'Contacted', 'Working in PREPHUB', '100% ready'], D: ['Ready', 'App started', 'App submitted', 'Live call', 'Lender approval', 'Agent Connect'] };
@@ -176,7 +183,7 @@ const ring = p => {
   if (!p) r.querySelector('.z').style.stroke = 'transparent';
   r.dataset.o = 188.5 * (1 - p / 100); r.append(H('b', '', p + '%')); return r;
 };
-// Credit and Review work the strongest files first: highest household income at the top.
+// Credit and Income work the strongest files first: highest household income at the top.
 const HIGH = 70000, byIncome = k => k === 'C' || k === 'R';
 const row = (x, k) => {
   const nm = H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', spot(x)) : null, H('em', '', (x.city || 'No city') + ' · came in ' + ago(x.t).toLowerCase()));
@@ -249,7 +256,7 @@ const bar = (t, f = () => 1, inWin = came, src = P) => {
   const g2 = og('Areas'); [...Object.keys(AR), 'Other Florida'].forEach(n => ad(g2, n, n));
   const g3 = og('All other Florida cities'); FLC.forEach(n => { if (!hs.has(n)) ad(g3, 'c:' + n, n, null); });
   }
-  Object.keys(PER).forEach(o => { const e = H('option', '', o === '12 months' && FIRST > new Date(+mid - PER[o] * 864e5) ? 'All, since ' + FIRST.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : o); e.value = o; e.selected = o === F.cur; s2.append(e); });
+  Object.keys(PER).forEach(o => { const e = H('option', '', o); e.value = o; e.selected = o === F.cur; s2.append(e); });
   s0.onchange = () => { F.loc = s0.value; all(); };
   s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); };
   return H('div', 'bar', t ? H('h2', '', t) : null, H('span', 'dt', mid.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), s0, state === 'All states' ? null : s1, s2);
@@ -262,22 +269,44 @@ const note = f => {
   return n;
 };
 const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append(H('div', '', H('b', '', v), H('small', '', l)))); return t; };
+// Where they went, as a tree. DPA splits in two: lending on the left, realtor on the right with the three people a contract needs. PREPHUB opens into its departments.
+const filled = (x, ...k) => k.some(q => x.wf[q] && !/^(—|-|no|none|pending|not .*|needed|select.*)$/i.test(String(x.wf[q]).trim()));
+const CLOSE = { title: ['titlePhone', 'coordinateTitle', 'titleCommitmentReceived'], home: ['insurancePhone', 'callInsurance', 'insuranceAmount', 'insuranceBinderReceived'], look: ['inspectorPhone', 'callInspector', 'inspectionDate', 'inspectionResults'] };
+let mapKey = '', mapCard = null;
+// The drawing: hexagon chips on straight wires. A red dot with a tail of light runs from the top to the last place people have reached.
+const circuit = tree => {
+  const Y = [70, 222, 374, 526], R1 = [44, 39, 33, 33]; let wires = '', lights = '', chips = '', turn = 0;
+  const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
+  const walk = ([a, b, q, x, lv, go, kids], trail) => {
+    const y = Y[lv], rad = R1[lv], leaf = !kids.length, t = rad + 13;
+    if (lv && q && !kids.some(k => k[2])) { const sec = 2.4 * lv + 1.2; for (let i = 0; i < 2; i++) { const d = 'dur="' + sec.toFixed(1) + 's" begin="-' + ((turn * 1.1 + i * sec / 2) % sec).toFixed(2) + 's" repeatCount="indefinite"', m = '<animateMotion path="' + trail + '" ' + d + '/>';
+      lights += '<path class="tail" pathLength="100" stroke-dasharray="9 100" stroke-dashoffset="9" d="' + trail + '"><animate attributeName="stroke-dashoffset" from="9" to="-91" ' + d + '/></path><circle class="halo" r="9">' + m + '</circle><circle class="run" r="4.5">' + m + '</circle>'; } turn++; }
+    kids.forEach(k => { const kx = k[3], ky = Y[k[4]], m = (y + ky) / 2 + 4, e = kx > x ? 12 : -12, leg = kx === x ? 'V' + ky : 'V' + (m - 12) + 'L' + (x + e) + ' ' + m + 'H' + (kx - e) + 'L' + kx + ' ' + (m + 12) + 'V' + ky, w = '" d="M' + x + ' ' + y + leg + '"/>';
+      wires += '<path class="gl' + w + '<path class="w' + (k[2] ? '' : ' no') + w; walk(k, (trail || 'M' + x + ' ' + y) + leg); });
+    chips += '<g class="nd' + (q ? '' : ' z') + '"' + (go ? ' data-go="' + go + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><polygon class="pad" points="' + hex(x, y, rad + 15) + '"/><polygon class="edge" points="' + hex(x, y, rad + 9) + '"/><polygon class="core" points="' + hex(x, y, rad + 3) + '"/><path class="brk" d="' + [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => 'M' + (x + i * t) + ' ' + (y + j * (t - 11)) + 'V' + (y + j * t) + 'H' + (x + i * (t - 11))).join('') + '"/><text class="q" x="' + x + '" y="' + (y + rad * .28).toFixed(1) + '" font-size="' + (rad * .8).toFixed(1) + '">' + q + '</text>'
+      + (leaf ? '<text class="a m" x="' + x + '" y="' + (y + rad + 38) + '">' + a + '</text>' + (b ? '<text class="b m" x="' + x + '" y="' + (y + rad + 56) + '">' + b + '</text>' : '') : '<text class="a" x="' + (x + rad + 24) + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b" x="' + (x + rad + 24) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
+  };
+  walk(tree, '');
+  return '<svg viewBox="0 0 940 640" role="group" aria-label="Where they went"><defs><linearGradient id="chipNavy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
+};
 const split = () => {
-  const A = P.filter(x => inL(x) && inT(x.t)), p = A.filter(x => !x.D), pn = p.length, mu = p.filter(x => x.C + x.T + x.R > 1).length, no = p.filter(x => !x.C && !x.T && !x.R).length;
-  const ln = ys => { const d = H('div'); d.innerHTML = '<svg viewBox="0 0 56 210" preserveAspectRatio="none" aria-hidden="true">' + ys.map((y, i) => { const q = 'M0 105 C28 105 28 ' + y + ' 56 ' + y; return '<path d="' + q + '"/><circle r="4"><animateMotion dur="2.6s" begin="' + i * .7 + 's" repeatCount="indefinite" path="' + q + '"/></circle>'; }).join('') + '</svg>'; return d; };
-  const n = (a, b, q) => H('div', 'spn', H('b', '', a), H('strong', '', b), H('em', '', q));
-  const m = H('div', '', n(A.length - pn, 'DPA Department', '100% ready'), n(pn, 'PREPHUB', 'has something to fix')); m.style.cssText = 'display:grid;gap:44px';
-  const k = H('div', 'spc');
-  [['Credit', 'C', 'credit'], ['Taxes', 'T', 'tax'], ['Review', 'R', 'review']].forEach(([t, q, v]) => {
-    const a = p.filter(x => x[q]), u = H('u'); u.dataset.w = pct(a.length, pn);
-    const b = btn('', H('b', '', a.length), H('div', '', H('strong', '', t), H('em', '', pct(a.length, pn) + '% of PREPHUB · ' + a.filter(x => !x.arc).length + ' open' + (onNow(a) ? ' · ' + onNow(a) + ' active now' : '')), H('i', 'mt', u)));
-    b.onclick = () => nav(v).click(); k.append(b);
-  });
-  if (no) k.append(H('em', '', no + ' never finished the form, so no department yet.'));
-  return H('div', 'card sp', H('h3', '', 'Where they went'), H('p', 'note', mu ? mu + ' need more than one department, so the three add up to more than PREPHUB.' : 'The website sorts everyone by what they need.'), H('div', 'spt', n(A.length, 'Leads came in', 'from your website'), ln([52, 158]), m, ln([35, 105, 175]), k));
+  const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
+  const lender = x => x.la, realtor = x => x.ac || filled(x, 'realtorName', 'realtorPhone') || w('title')(x) || w('home')(x) || w('look')(x), loan = x => x.ap || x.sb || x.la;
+  // [name, second line, people, x, level, page, children]
+  const tree = ['Leads came in', WIN(), A.length, 470, 0, '', [
+    ['DPA Department', '100% ready', d.length, 200, 1, 'crm', [
+      ['Loan application', '', n(d, loan), 70, 2, 'crm', [['Lender', 'pre-approval', n(d, lender), 70, 3, 'crm', []]]],
+      ['Realtor', '', n(d, realtor), 330, 2, 'crm', [['Title company', '', n(d, w('title')), 196, 3, 'crm', []], ['Home insurance', '', n(d, w('home')), 330, 3, 'crm', []], ['Home inspector', '', n(d, w('look')), 464, 3, 'crm', []]]]]],
+    ['PREPHUB', 'under 100%', p.length, 748, 1, 'prephub', [['Credit', '', n(p, x => x.C), 628, 2, 'credit', []], ['Taxes', '', n(p, x => x.T), 748, 2, 'tax', []], ['Income', '', n(p, x => x.R), 868, 2, 'review', []]]]]];
+  const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu]);
+  // Nothing moved: keep the same drawing so the lights run on without a jump.
+  if (key === mapKey && mapCard?.closest('.view.active')) return mapCard;
+  mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree);
+  box.querySelectorAll('[data-go]').forEach(g => { const go = () => nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+  return mapCard = H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
 };
 
-const WIN = () => F.cur === 'Today' ? 'today' : F.cur === 'This month' ? 'this month' : 'last ' + F.cur;
+const WIN = () => PAST().toLowerCase();
 
 // Credit mirrors CreditLeve CRM 2: same stages, points and people. Read-only here; Bobby works it in CreditLeve.
 const STAGES = [
@@ -322,25 +351,27 @@ const roadOf = (L, stops, chipOf, subOf) => {
     const line = (t, ch) => { const n = M2.filter(([, m]) => m.some(q => q.ch === ch && q.out)).length, u = H('u'); u.dataset.w = pct(n, N); const e = H('div', 'cv-l' + (N && !n ? ' no' : ''), H('span', '', t), H('b', '', N ? n + '/' + N : '–'), H('i', 'mt', u)); e.title = t + ': ' + n + ' of ' + N + ' people contacted at this stop'; return e; };
     const eng = M2.filter(([x, m]) => m.some(q => q.hit)).length, auto = M2.reduce((q, [, m]) => q + m.filter(z => z.auto).length, 0), hand = M2.reduce((q, [, m]) => q + m.filter(z => z.out && !z.auto).length, 0);
     const [ct, col] = chipOf(N, i), chip = H('div', 'cv-c' + (col ? '' : ' mute'), col ? H('i') : null, ct); if (col) chip.firstChild.style.background = col;
-    road.append(H('div', 'cv-s' + (N ? '' : ' z'), H('b', 'cv-n', N), H('strong', '', l), H('em', '', i ? pct(N, L.length) + '% made it' : 'everyone starts here'), subOf ? H('em', '', subOf(M2.map(q => q[0]))) : null, chip,
+    road.append(H('div', 'cv-s' + (N ? '' : ' z'), H('b', 'cv-n', N), H('strong', '', l), H('em', '', i ? pct(N, L.length) + '% made it' : 'everyone starts here'), subOf ? H('em', '', subOf(M2.map(q => q[0]), i)) : null, chip,
       H('div', 'cv-x', line('Call', 'call'), line('Text', 'sms'), line('Email', 'email'), H('div', 'cv-e' + (N && !eng ? ' no' : ''), H('b', '', N ? pct(eng, N) + '%' : '–'), ' engaged'), H('div', 'cv-a', N ? auto + ' automatic · ' + hand + ' by hand' : 'nobody here yet'))));
   });
   const out = H('div', '', H('div', 'cv-scroll', road)); out.stops = stuck(stops.map(q => q[0]), stops.map(q => L.filter(q[1]).length)); return out; // the stop line sits under the tiles
 };
 const first = k => x => x.e[k].length ? new Date(Math.min(...x.e[k])) : null;
+// Each step holds everyone who got at least that far, so the numbers only ever go down.
+const any = (...k) => x => { const d = k.flatMap(q => x.e[q]); return d.length ? new Date(Math.min(...d)) : null; }, engaged = any('ct', 'lg', 'bk', 'pu', 'rc', 'rv');
 const inW = x => came(x) || Object.keys(x.e).some(k => has(x, k));
-const track = (name, red, L, stops, f, subOf) => {
-  const act = L.filter(x => !x.arc), arc = L.filter(shelved).length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, counted); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
+const track = (name, red, all, stops, f, subOf) => {
+  const L = all.filter(x => live(x) || shelved(x)), act = L.filter(x => !isArc(x)), arc = L.filter(shelved).length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f, counted); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
   const road = roadOf(L, stops, (N, i) => [act.filter(x => far(x) === i).length + ' at this step', act.some(x => far(x) === i) ? '#D22630' : ''], subOf);
   return H('div', 'card cv-hero', top, road,
-    H('div', 'cv-strip', statNow(L), stat('Open', act.length), stat('Archived', arc), stat('Total', act.length + arc), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
+    H('div', 'cv-strip', statNow(all), stat('Open', act.length), stat('Archived', arc), stat('Total', act.length + arc), stat('Stalled', act.filter(stale).length), stat('Finished', pct(L.filter(stops[stops.length - 1][1]).length, L.length) + '%')),
     road.stops);
 };
 const START = [['In this time frame', x => x.t], ['Contacted', first('ct')], ['Logged in', first('lg')]];
 const ROADS = {
   T: ['TAX', 'TRACK', [...START, ['Returns uploaded', first('up')], ['Taxes done', first('dT')]]],
-  R: ['REVIEW', 'TRACK', [...START, ['Income + debts', first('dI')], ['Job history', first('dJ')], ['Review done', x => rDone(x) ? new Date(Math.max(x.t, ...x.e.dI, ...x.e.dJ)) : null]]],
-  P: ['PREP', 'HUB', [['In this time frame', x => x.t], ['Booked a call', first('bk')], ['Picked up', first('pu')], ['Logged in', first('lg')], ['Report collected', first('rc')], ['Report reviewed', first('rv')]]],
+  R: ['INCOME', 'TRACK', [...START, ['Income + debts', first('dI')], ['Job history', first('dJ')], ['Income done', x => rDone(x) ? new Date(Math.max(x.t, ...x.e.dI, ...x.e.dJ)) : null]]],
+  P: ['PREP', 'HUB', [['In this time frame', x => x.t], ['Took action', engaged], ['Picked up', any('pu', 'rc', 'rv')], ['Report collected', any('rc', 'rv')], ['Report reviewed', first('rv')]]],
   D: ['DPA', 'TRACK', [['Ready', x => x.in], ['App started', first('ap')], ['App submitted', first('sb')], ['Live call', first('lc')], ['Lender approval', first('la')], ['Agent Connect', first('ac')]]],
 };
 // When did each part of the machine last work? Red means nothing in over a day.
@@ -416,7 +447,7 @@ const automation = () => {
 const inL2 = x => inL(x);
 
 const mirror = () => {
-  const win = x => on(x) || (x.b === 'arch' ? inT(x.arcAt) : inT(x.t) || Object.values(x.s).some(inT)), A = CV.filter(x => inL(x) && win(x)), of = b => A.filter(x => x.b === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
+  const win = x => on(x) || (x.b === 'arch' && x.arcAt < STOP() ? inT(x.arcAt) : inT(x.t) || Object.values(x.s).some(inT)), A = CV.filter(x => inL(x) && win(x)), at = x => x.b === 'arch' && x.arcAt >= STOP() ? 'new' : x.b, of = b => A.filter(x => at(x) === b), L = A.filter(x => x.b !== 'ready'), cl = of('closed').length + of('handoff').length;
   const clients = L.length - of('arch').length, top = bar('', x => x.b !== 'ready', win, CV); top.prepend(H('h2', 'cv-wm', 'CREDIT', H('span', '', 'LEVE')));
   const stops = [['In this time frame', x => x.t, 'new'], ['Picked up', x => x.s['Picked up'], 'eng'], ['Link sent', x => x.s['Link sent']], ['Report collected', x => x.s['Report collected'], 'proc'], ['Report reviewed', x => x.s['Report reviewed']], ['Closed', x => x.s['Payment'], 'closed'], ['DPA handoff', x => x.s['Payment'] && x.s['DPA ready'], 'handoff']];
   const road = roadOf(L, stops, (N, i) => { const sg = STAGES.find(q => q[0] === stops[i][2]); return sg ? [sg[1] + ' ' + of(sg[0]).length, sg[2]] : [N ? ' ' : 'Not marked yet']; });
@@ -444,40 +475,42 @@ const mirror = () => {
 
 const page = {
   home() {
-    const A = sel(), L = P.filter(x => inL(x)), n = k => L.filter(x => has(x, k)).length, act = A.filter(x => !x.arc), ev = [];
+    const A = sel(), L = P.filter(x => inL(x)), n = k => L.filter(x => has(x, k)).length, act = A.filter(x => !isArc(x)), ev = [];
     L.forEach(x => [['bk', 'booked a call'], ['pu', 'picked up'], ['rc', '· report collected'], ['rv', '· report reviewed'], ['pd', 'paid'], ['sb', 'submitted an application'], ['la', 'got lender approval'], ['ac', 'connected with an agent']].forEach(([k, t]) => { const d = x.e[k].filter(inT).sort((a, b) => b - a)[0]; if (d) ev.push([d, x.n + ' ' + t]); }));
     ev.sort((a, b) => b[0] - a[0]);
     const m = H('div', 'card mv', H('h3', '', 'What moved'));
     ev.slice(0, 12).forEach(e => m.append(H('div', '', H('time', '', ago(e[0]) === 'Today' ? tm(e[0]) : e[0].toLocaleDateString([], { month: 'short', day: 'numeric' })), H('span', '', e[1]))));
     if (!ev.length) m.append(H('p', 'note', 'Nothing moved in this window.'));
     const g = (t, nt, f, k, s) => group('h' + t, t, nt, act.filter(f), k, st(act.filter(f)), s);
-    return [pulse(), bar(F.cur === 'Today' || F.cur === 'This month' ? F.cur : 'Last ' + F.cur, () => 1, x => inT(x.t)), note(() => 1),
+    return [pulse(), bar(PAST(), () => 1, x => inT(x.t)), note(() => 1),
       tiles([['New leads', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
       split(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
-      g('Review', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
+      g('Income', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
   },
   prephub() {
-    const A = pool(x => !x.D), a = A.filter(x => !x.arc);
-    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], x => !x.D), split(),
-      group('p1', 'New / Not Engaged', 'no live call or login yet', a.filter(x => !x.ok), 'P', st(a.filter(x => !x.ok))),
-      group('p2', 'Engaged / Preparation', 'picked up or logged in', a.filter(x => x.ok), 'P', st(a.filter(x => x.ok))),
-      group('p3', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), 'P'), messages('P', A)];
+    // The PREPHUB total is everyone who came in; the sections below add back up to it.
+    const A = pool(() => 1), a = A.filter(x => !isArc(x)), pre = a.filter(x => !x.D), cold = pre.filter(x => !engaged(x)), warm = pre.filter(engaged), ready = a.filter(x => x.D);
+    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], () => 1, (q, i) => i === 1 ? q.filter(x => x.lg).length + ' logged in · ' + q.filter(x => x.bk).length + ' booked' : '\u00a0'), split(),
+      group('p1', 'New / Not Engaged', 'no login, booking or call yet', cold, 'P', st(cold)),
+      group('p2', 'Engaged / Preparation', 'logged in, booked or picked up', warm, 'P', st(warm)),
+      group('p4', 'DPA Ready', '100% ready, with the DPA Department', ready, 'D', st(ready)),
+      group('p3', 'Archived', 'quiet, kept for later', A.filter(isArc), 'P'), messages('P', A)];
   },
   dept(k, title, goal, extra, gs) {
-    const A = pool(x => x[k] && !x.D), a = A.filter(x => !x.arc);
+    const A = pool(x => x[k] && !x.D), a = A.filter(x => !isArc(x));
     return [...(ROADS[k] ? [track(...ROADS[k].slice(0, 2), A, ROADS[k][2], x => x[k] && !x.D)] : [bar('', x => x[k] && !x.D), note(x => x[k] && !x.D),
       flow('The ' + title + ' track', goal, [['Came into ' + title, A.filter(came).length, WIN()], ...extra.map(([t, q]) => [t, A.filter(x => has(x, q)).length, WIN()]), ['Open', a.length, 'not archived']])]),
-      ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(x => x.arc), k), messages(k, A)];
+      ...gs.map(([t, nt, f], i) => group(k + i, t, nt, a.filter(f), k, st(a.filter(f)))), group(k + 'z', 'Archived', 'quiet, kept for later', A.filter(isArc), k), messages(k, A)];
   },
   dauto: automation, dcalls: () => daisy('call', 'CALLS', 'Calls'), dtexts: () => daisy('sms', 'TEXTS', 'Texts'), demails: () => daisy('email', 'EMAILS', 'Emails'),
   credit: () => CV ? mirror() : page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.pu && !x.rc], ['Collect the credit report', 'picked up, no report yet', x => x.pu && !x.rc], ['Review the report', 'report is in', x => x.rc && !x.pd], ['Paid', 'being worked', x => x.rc && x.pd]]),
   tax: () => page.dept('T', 'Taxes', 'goal: last 2 returns filed and uploaded', [['Contacted', 'ct'], ['Taxes done', 'dT']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !x.dT], ['Get the returns uploaded', 'contacted, not finished', x => x.ok && !x.dT], ['Taxes done', 'finished', x => x.dT]]),
-  review: () => page.dept('R', 'Review', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
-    [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Review done', 'finished', rDone]]),
+  review: () => page.dept('R', 'Income', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
+    [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Income done', 'finished', rDone]]),
   crm() {
-    const a = sel().filter(x => x.D && !x.arc), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(a, 'hp'), cl = sum(a.filter(x => /closed/i.test(x.stg || '')), 'hp');
+    const a = sel().filter(x => x.D && !isArc(x)), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(a, 'hp'), cl = sum(a.filter(x => /closed/i.test(x.stg || '')), 'hp');
     return [track(...ROADS.D.slice(0, 2), pool(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),
       tiles([['Active Buyers', a.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(a, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), messages('D', sel().filter(x => x.D))];
   },
@@ -494,7 +527,7 @@ const boards = () => {
 };
 // Menu badges and the original PREPHUB counters follow the same state, city and days.
 const badges = () => {
-  const a = sel().filter(x => !x.arc);
+  const a = sel().filter(x => !isArc(x));
   [['prephub', a.filter(x => !x.D).length], ['crm', a.filter(x => x.D).length]].forEach(([v, n]) => { const b = nav(v)?.querySelector('.nav-count'); if (b && b.textContent !== String(n)) b.textContent = n; });
 };
 let linkedDays = '';
@@ -502,8 +535,8 @@ const linkDays = () => {
   const root = $('#prepCrmBoard'), key = F.cur + +mid; if (linkedDays === key || !root?.querySelector('[data-period]')) return;
   linkedDays = key;
   const y = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const preset = { 'Today': 'today', '30 days': '30', '12 months': '12months' }[F.cur] || 'custom';
-  root.querySelector('[data-from]').value = y(new Date(+mid - PER[F.cur] * 864e5)); root.querySelector('[data-through]').value = y(new Date());
+  const preset = { 'Today': 'today' }[F.cur] || 'custom';
+  root.querySelector('[data-from]').value = y(FROM()); root.querySelector('[data-through]').value = y(F.cur === 'Yesterday' ? FROM() : new Date());
   root.querySelector('[data-period="' + preset + '"]').click();
 };
 window.mbInLocation = id => { const x = P.find(q => q.ids.includes(id)); return x ? inL(x) : F.loc === 'All states'; };
@@ -610,11 +643,17 @@ const watch = async () => {
   if (busy || document.hidden) return; const was = JSON.stringify([liveOk, GUESTS, ...LIVE]); await loadLive();
   if (was !== JSON.stringify([liveOk, GUESTS, ...LIVE]) && !document.activeElement?.closest?.('.mbx .bar')) all();
 };
+// Every 5 seconds: has anything about any lead changed? If so, reload the numbers right away.
+let stamp = null, asking = false;
+const live5 = async () => {
+  if (asking || busy || document.hidden) return; asking = true;
+  try { const now = await rpc('manager_change_stamp').catch(() => 'every ' + Math.floor(Date.now() / 15000)), first = stamp === null, moved = now !== stamp; stamp = now; if (moved && !first) await refresh(); } finally { asking = false; }
+};
 async function start() {
   if (started) return; started = true;
   try { await Promise.all([load(), loadLive()]); build(); } catch (e) { started = false; console.error('Motherboard could not start:', e); return; } finally { document.body.classList.remove('mb-wait'); }
   inboxList().catch(e => IN.list.replaceChildren(H('p', 'note', e.message)));
-  setInterval(refresh, 60000); setInterval(watch, 15000); document.addEventListener('visibilitychange', refresh);
+  setInterval(refresh, 60000); setInterval(watch, 15000); setInterval(live5, 5000); live5(); document.addEventListener('visibilitychange', refresh);
 }
 window.addEventListener('prephub-manager-authenticated', start);
 if (typeof managerSession !== 'undefined' && managerSession) start();
