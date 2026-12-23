@@ -486,17 +486,51 @@ const mirror = () => {
 // The booked-call calendar for one hub. It follows the page's state and city; Day / Week / Month is its own.
 const calendar = hub => {
   if (!BK) return fold('bk' + hub, 'Booked calls', '–', 'The calendar is not connecting right now.');
-  const c = bookedCalls(hub, BK.calls.filter(q => q.hub === hub && inL(q)), all); return fold('bk' + hub, 'Booked calls', c.count, c.note, c.body);
+  const c = bookedCalls(hub, BK.calls.filter(q => (!hub || q.hub === hub) && inL(q)), all); return fold('bk' + hub, 'Booked calls', c.count, c.note, c.body);
 };
-const leve = name => { const t = bar('', () => 0); t.querySelectorAll('select').forEach(q => q.remove()); t.prepend(H('h2', 'cv-wm', name, H('span', '', 'LEVE'))); return t; };
+// LeadLeve and the Leves under it: [page, name, calendar hub, what it is].
+const LEVES = [['creditleve', 'CreditLeve', 'credit', 'Credit clients, live from CreditLeve.'], ['realtorleve', 'RealtorLeve', 'realtor', 'Approved buyers and the realtors who take them.'],
+  ['mortgageleve', 'MortgageLeve', 'mortgage', 'Applications, from started to lender approval.'], ['taxleve', 'TaxLeve', null, 'Tax returns, from missing to done.']];
+// Calls in the chosen days, through the end of today. What comes after today is "coming up".
+const tonight = () => new Date(+mid + 864e5), callsIn = hub => (BK?.calls || []).filter(c => inL(c) && c.kind !== 'callback' && (!hub || c.hub === hub) && new Date(c.at) >= FROM() && new Date(c.at) < (F.cur === 'Yesterday' ? mid : tonight()));
+const callsNext = hub => (BK?.calls || []).filter(c => inL(c) && c.kind !== 'callback' && (!hub || c.hub === hub) && new Date(c.at) > new Date()).length;
+// Later steps count for the earlier ones, so the numbers only ever go down.
+const HOME = {
+  MORTGAGE: [['100% ready', x => x.in], ['App started', any('ap', 'sb', 'la', 'ac')], ['App submitted', any('sb', 'la', 'ac')], ['Lender approved', any('la', 'ac')], ['With a realtor', first('ac')]],
+  REALTOR: [['100% ready', x => x.in], ['App submitted', any('sb', 'la', 'ac')], ['Lender approved', any('la', 'ac')], ['With a realtor', first('ac')]],
+};
 
 const page = {
+  leadleve() {
+    const C = callsIn(), told = c => c.talked || c.done, rung = c => c.called || c.picked || told(c), top = bar('', () => 1); top.prepend(H('h2', 'cv-wm', 'LEAD', H('span', '', 'LEVE')));
+    const tax = pool(x => x.T && !x.D).filter(x => !isArc(x)).length, gone = C.filter(c => new Date(c.at) <= new Date());
+    const cards = LEVES.map(([id, name, hub, sub]) => {
+      const n = hub ? callsIn(hub).length : tax, up = hub ? callsNext(hub) : 0, b = btn('au', H('div', '', H('strong', '', name), H('em', '', sub)), H('b', '', n), H('small', '', hub ? (n === 1 ? 'call' : 'calls') + ' ' + WIN() + (up ? ' · ' + up + ' coming up' : '') : n === 1 ? 'person open' : 'people open'));
+      b.onclick = () => document.getElementById('nav-' + id).click(); return b;
+    });
+    return [H('div', 'card cv-hero', top, ...(BK ? circles([['Calls booked', C], ['Has an agent', C.filter(c => c.kind === 'booked')], ['Called', C.filter(c => c.kind === 'booked' && rung(c))], ['Talked', C.filter(c => c.kind === 'booked' && told(c))]]) : [H('p', 'note', 'The calendar is not connecting right now.')]),
+      H('div', 'cv-strip', stat('Coming up', callsNext()), stat('No one assigned', C.filter(c => c.kind === 'unassigned').length), stat('No call logged', gone.filter(c => c.kind === 'booked' && !rung(c)).length), stat('Realtors', (BK?.realtors || []).length))),
+      H('div', 'au3 au4', ...cards), calendar(null)];
+  },
+  creditleve: () => page.credit(),
+  mortgageleve() {
+    const A = pool(x => x.D), a = A.filter(x => !isArc(x)), g = (id, t, nt, f) => group('mg' + id, t, nt, a.filter(f), 'D', st(a.filter(f)));
+    return [track('MORTGAGE', 'LEVE', A, HOME.MORTGAGE, x => x.D, q => M(q.reduce((n, x) => n + x.hp, 0)) + ' in homes'), calendar('mortgage'),
+      g(1, 'Needs to start', '100% ready, no application yet', x => !x.ap && !x.sb && !x.la && !x.ac), g(2, 'Finish the application', 'started, not submitted', x => x.ap && !x.sb && !x.la && !x.ac),
+      g(3, 'Waiting on the lender', 'submitted, no approval yet', x => x.sb && !x.la && !x.ac), g(4, 'Lender approved', 'ready for RealtorLeve', x => x.la || x.ac), group('mg5', 'Archived', 'quiet, kept for later', A.filter(isArc), 'D')];
+  },
   realtorleve() {
-    const l = BK?.realtors || [], head = H('div', 'bc-r hd', ...['Realtor', 'Company', 'Phone', 'Brought in by'].map(q => H('span', '', q)));
-    return [H('div', 'card cv-hero', leve('REALTOR')), calendar('realtor'), fold('rtlist', 'Realtors', l.length, 'everyone who can take a client', H('div', 'bc', H('div', 'bc-w', head,
+    const l = BK?.realtors || [], head = H('div', 'bc-r hd', ...['Realtor', 'Company', 'Phone', 'Brought in by'].map(q => H('span', '', q))), A = pool(x => x.D), a = A.filter(x => !isArc(x)), g = (id, t, nt, f) => group('rg' + id, t, nt, a.filter(f), 'D', st(a.filter(f)));
+    return [track('REALTOR', 'LEVE', A, HOME.REALTOR, x => x.D, q => M(q.reduce((n, x) => n + x.hp, 0)) + ' in homes'), calendar('realtor'),
+      g(1, 'Needs a realtor', 'lender approved, not connected yet', x => x.la && !x.ac), g(2, 'With a realtor', 'connected', x => x.ac), g(3, 'On the way', 'not lender approved yet', x => !x.la && !x.ac),
+      fold('rtlist', 'Realtors', l.length, 'everyone who can take a client', H('div', 'bc', H('div', 'bc-w', head,
       ...l.map(r => { const p = String(r.phone || '').replace(/\D/g, '').slice(-10), a = H('a', '', p.length === 10 ? tel(p) : 'No phone'); if (p.length === 10) a.href = 'tel:+1' + p; return H('div', 'bc-r', H('strong', '', r.name), H('div', '', r.company || '—'), H('div', '', a), H('div', '', r.by + (r.on_hold ? ' · on hold' : ''))); }))))];
   },
-  mortgageleve: () => [H('div', 'card cv-hero', leve('MORTGAGE'), H('p', 'note', 'Not built yet. Mortgage calls people book still show here.')), calendar('mortgage')],
+  taxleve() {
+    const A = pool(x => x.T && !x.D), a = A.filter(x => !isArc(x)), g = (id, t, nt, f) => group('tg' + id, t, nt, a.filter(f), 'T', st(a.filter(f)));
+    return [track('TAX', 'LEVE', A, ROADS.T[2], x => x.T && !x.D), g(1, 'Needs a live call', 'nobody has reached them yet', x => !x.ok && !x.up && !x.dT), g(2, 'Get the returns uploaded', 'contacted, nothing uploaded', x => x.ok && !x.up && !x.dT),
+      g(3, 'Finish the taxes', 'returns are in', x => x.up && !x.dT), g(4, 'Taxes done', 'finished', x => x.dT), group('tg5', 'Archived', 'quiet, kept for later', A.filter(isArc), 'T'), messages('T', A)];
+  },
   home() {
     const A = sel(), L = P.filter(x => inL(x)), n = k => L.filter(x => has(x, k)).length, act = A.filter(x => !isArc(x)), ev = [];
     L.forEach(x => [['bk', 'booked a call'], ['pu', 'picked up'], ['rc', '· report collected'], ['rv', '· report reviewed'], ['pd', 'paid'], ['sb', 'submitted an application'], ['la', 'got lender approval'], ['ac', 'connected with an agent']].forEach(([k, t]) => { const d = x.e[k].filter(inT).sort((a, b) => b - a)[0]; if (d) ev.push([d, x.n + ' ' + t]); }));
@@ -642,11 +676,10 @@ function build() {
   $('#nav-group-dashboards').prepend(home, nav('crm'));
   const subs = H('div'); subs.id = 'mbSubs'; nav('prephub').after(subs);
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
-  subs.append(mk('mortgageleve', 'MortgageLeve', 'MortgageLeve', 'Mortgage calls.'));
-  // CreditLeve opens the same live Credit page that sits under PrepHub.
-  const credit = btn('nav-btn', 'CreditLeve'); credit.id = 'nav-creditleve';
-  credit.onclick = () => { nav('credit').click(); nav('credit').classList.remove('active'); credit.classList.add('active'); $('#topTitle').textContent = 'CreditLeve'; $('#topSub').textContent = 'Credit clients, live from CreditLeve.'; };
-  subs.after(bdm, credit, mk('realtorleve', 'RealtorLeve', 'RealtorLeve', 'Realtors and the clients booked with them.'), inbox);
+  // LeadLeve sends people to its Leves, the same way PrepHub has its own sections.
+  const lead = mk('leadleve', 'LeadLeve', 'LeadLeve', 'Booked calls, and which Leve they went to.'), leves = H('div'); leves.id = 'mbLeves';
+  leves.append(...LEVES.map(([id, name, , sub]) => mk(id, name, name, sub)));
+  subs.after(bdm, lead, leves, inbox);
   const dz = $('#nav-group-helix'), group = $('[data-nav-group=helix]'), queues = [...dz.children];
   dz.append(mk('dauto', 'Automation dashboard', 'Automation dashboard', 'Calls, texts and emails together.'));
   const drops = [['dcalls', 'call', 'Calls'], ['dtexts', 'sms', 'Texts'], ['demails', 'email', 'Emails']].map(([id, ch, l]) => {
@@ -661,7 +694,7 @@ function build() {
   $('[data-nav-group=dashboards]').after(group);
   const toggle = group.querySelector('.nav-group-toggle'); if (toggle.getAttribute('aria-expanded') === 'true') toggle.click();
   document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => setTimeout(all, 50)));
-  ['home', 'dauto', 'dcalls', 'dtexts', 'demails', 'realtorleve', 'mortgageleve'].forEach(v => mount(v));
+  ['home', 'dauto', 'dcalls', 'dtexts', 'demails', 'leadleve', ...LEVES.map(q => q[0])].forEach(v => mount(v));
   ['prephub', 'credit', 'tax', 'review', 'crm'].forEach(v => mount(v, $('#view-' + v + ' .page-head')));
   ['credit', 'tax', 'review'].forEach(v => { const p = $('#view-' + v + ' .panel'), b = btn('fb', 'Full board ⌄', H('span', '', 'owner, workflow and every column')); p.classList.add('boxed'); b.onclick = () => p.classList.toggle('boxed'); p.before(b); });
   const records = btn('fb', 'Full lead records and DPA handoff steps ⌄'); records.onclick = () => document.body.classList.toggle('phsOpen'); $('#prepCrmBoard').after(records);
