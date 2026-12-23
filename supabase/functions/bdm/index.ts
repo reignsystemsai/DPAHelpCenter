@@ -219,6 +219,11 @@ async function route(req: Request, b: Record<string, any>) {
     const k = must(await db.from("bdm_links").select("slug,first_name").eq("slug", String(b.slug || "").toLowerCase().slice(0, 30)).maybeSingle());
     return k ? { ok: true, slug: k.slug, first: k.first_name } : { ok: false };
   }
+  if (b.action === "started") { // public: they gave their details on someone's link and moved on to the score questions. Shown, never messaged.
+    const t = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+    must(await db.rpc("bdm_start", { p_slug: t(b.slug, 30), p_name: t(b.name, 120), p_email: t(b.email, 200), p_phone: t(b.phone, 30), p_may: b.may_contact === true }));
+    return { ok: true };
+  }
   const me = await who(req, b);
   let teams: any[] | undefined;
   if (me.doug) {
@@ -231,7 +236,7 @@ async function route(req: Request, b: Record<string, any>) {
     const k = must(await db.rpc("bdm_person_ok", { p_team: me.team, p_agent: me.agent, p_phone: p.phone || "" })) as any;
     return { name: p.name, phone: p.phone || "", ok: k.ok, ask: !k.answered };
   };
-  const board = async () => ({ ...(me.doug ? {} : { me: await self(), consent: CONSENT }), role: me.doug ? "doug" : me.agent ? "agent" : "bdm", teams, ...(must(await db.rpc("bdm_board", { p_team: me.team, p_agent: me.agent })) as any) });
+  const board = async () => ({ ...(me.doug ? {} : { me: await self(), consent: CONSENT }), role: me.doug ? "doug" : me.agent ? "agent" : "bdm", teams, ...(must(await db.rpc("bdm_board", { p_team: me.team, p_agent: me.agent })) as any), started: must(await db.rpc("bdm_started_list", { p_team: me.team, p_agent: me.agent })) });
   if (b.action === "board") {
     if (me.agent) await db.from("bdm_links").update({ seen_at: new Date().toISOString() }).eq("agent_id", me.agent).or(`seen_at.is.null,seen_at.lt.${new Date(Date.now() - 6e5).toISOString()}`);
     return await board();

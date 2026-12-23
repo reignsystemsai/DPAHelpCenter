@@ -209,7 +209,7 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>${CSS}</style><div id="wrap"><div id="shell"><nav id="side" aria-label="Menu"></nav><div id="main"><div id="page"><p class="load">Loading…</p></div></div></div><nav id="bar" aria-label="Menu"></nav></div><div id="say" role="status"></div>`;
     const $ = i => root.getElementById(i), key = 'bdm_tour_v2';
-    let board, real, A = [], T = [], C = [], B, sel = null, step = null, show = 8, fresh = null, bf = 0, range = 0, now = Date.now(), form = null, ct = null, busy = false, dead = false, timer, tourAt = -1, rk = '', wk = '', drawn = false, view = 'home', sig = '', wasSm = false;
+    let board, real, A = [], T = [], C = [], U = [], B, sel = null, step = null, show = 8, fresh = null, bf = 0, range = 0, now = Date.now(), form = null, ct = null, busy = false, dead = false, timer, tourAt = -1, rk = '', wk = '', drawn = false, view = 'home', sig = '', wasSm = false;
     let smp = false; const SK = 'bdm_sample_v1'; try { smp = localStorage.getItem(SK) === '1'; } catch { /* starts off */ }
     const agentView = () => board.role === 'agent', st = c => c.s, side = c => c.s < 0 ? 'P' : c.s < 3 ? 'L' : c.s < 6 ? 'R' : 'C';
     const inS = (c, s) => s === null || (typeof s !== 'string' ? c.s === s : s[0] === 'G' ? c.s >= +s[1] : s[0] === 'K' ? c.s < 0 && c.p.includes(+s[1]) : side(c) === s);
@@ -225,6 +225,7 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
         const q = [c.ready, c.call, c.app, c.appr, c.show, c.contract, c.closed].map(ms); let s = -1; q.forEach((v, i) => { if (v) s = i; });
         return { id: c.id, smp: c.smp, n: c.n, ph: c.ph, a: at(c.a), r: c.r ? at(c.r) : null, own: !c.a, was: c.p, p: c.k, s, q, t0: ms(c.in), last: Math.max(ms(c.in), ...q), d: c.daisy, told: ms(c.told) };
       });
+      U = (b.started || []).map(c => ({ id: c.id, n: c.n, ph: c.ph, a: at(c.a), t0: ms(c.in), ok: c.ok })); // gave their details, never tapped for their results
       fresh = quiet && before.size ? C.find(c => !before.has(c.id)) || null : null; now = Date.now();
     }
     function buckets() {
@@ -354,9 +355,15 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
       return (late ? `<span class="late">${av ? 'Call them today' : 'Nudge ' + esc(first(A[c.r ?? c.a].n))}</span>` : mk ? '' : `<span>${NEXT[s]}</span>`) + daisyBit(c) + (mk ? step1(c, mk) : '') + (s > 3 ? `<button class="un" data-undo="${c.id}">Undo</button>` : '');
     }
     const step1 = (c, mk) => `<button class="mk" data-mark="${c.id}" data-step="${mk[0]}">${mk[1]} ✓</button>`;
+    const notDone = () => U.filter(c => c.t0 >= B[0][0] && c.t0 < B.at(-1)[1] && (sel === null || c.a === sel)).reverse();
     function list() {
-      let x = inR(B).slice().reverse(); $('tabs').innerHTML = [['Leads in', null], ['PrepHub', 'P'], ['Loan officer booked', 'G1'], ['Application submitted', 'G2'], ['Pre-approved', 'G3'], ['Showings', 'G4'], ['Under contract', 'G5'], ['Closed', 'G6']].map(([s, i]) => `<button data-s="${i}" aria-pressed="${step === i}">${s} ${x.filter(c => inS(c, i)).length}</button>`).join('');
+      const un0 = notDone(); let x = inR(B).slice().reverse(); $('tabs').innerHTML = [['Leads in', null], ['PrepHub', 'P'], ['Loan officer booked', 'G1'], ['Application submitted', 'G2'], ['Pre-approved', 'G3'], ['Showings', 'G4'], ['Under contract', 'G5'], ['Closed', 'G6'], ['Didn’t finish', 'N']].map(([s, i]) => `<button data-s="${i}" aria-pressed="${step === i}">${s} ${i === 'N' ? un0.length : x.filter(c => inS(c, i)).length}</button>`).join('');
       x = x.filter(c => inS(c, step)); $('listH').textContent = agentView() ? 'Your leads' : sel === null ? 'All leads' : first(A[sel].n) + '’s leads'; $('listN').innerHTML = RANGES[range][0] + (sel === null || agentView() ? '' : ' · <button class="un" data-all>Show everyone</button>');
+      if (step === 'N') {
+        const av = agentView(), nx = c => `<td><div class="nx">${now - c.t0 < 9e5 ? 'Filling it out now' : c.ok ? 'OK to call or text' : 'Didn’t OK calls or texts'}</div></td>`;
+        $('rows').innerHTML = un0.slice(0, show).map(c => `<tr><td>${esc(c.n)}</td>${av || wasSm ? nx(c) : ''}<td>${digits(c.ph).length === 10 ? `<a href="tel:+1${digits(c.ph)}">${esc(tel(c.ph))}</a>` : 'No phone'}</td>${av ? '' : `<td>${esc(short(A[c.a].n))}</td>`}<td>${full(c.t0)}</td><td>Started, didn’t finish</td><td>${full(c.t0)}</td><td>${Math.max(1, Math.ceil((now - c.t0) / D))}</td>${av || wasSm ? '' : nx(c)}</tr>`).join('') || '<tr><td colspan="8" class="none">Everyone who started has finished.</td></tr>';
+        $('more').hidden = un0.length <= show; return;
+      }
       const av = agentView(), nx = c => `<td><div class="nx">${next(c)}</div></td>`; $('rows').innerHTML = x.slice(0, show).map(c => `<tr class="${c === fresh ? 'new' : ''}"><td>${esc(c.n)}${c.smp ? '<small class="sg">Sample</small>' : ''}</td>${av || wasSm ? nx(c) : ''}<td>${digits(c.ph).length === 10 ? `<a href="tel:+1${digits(c.ph)}">${esc(tel(c.ph))}</a>` : 'No phone'}</td>${av ? '' : `<td>${esc(short(A[c.a].n))}</td>`}<td>${full(c.t0)}</td><td><div class="st">${S.map((_, i) => `<i class="${i < c.s ? 'd' : i === c.s ? 'h' : ''}"></i>`).join('')}<span>${c.s < 0 ? 'PrepHub' : c.s === 3 && c.own && c.r === null ? 'Pre-approved' : S[c.s]}</span></div></td><td>${full(c.last)}</td><td>${Math.max(1, Math.ceil((now - c.t0) / D))}</td>${av || wasSm ? '' : nx(c)}</tr>`).join('') || `<tr><td colspan="8" class="none">${C.length ? 'Nobody here in this time.' : 'No leads yet. They show here the moment someone uses a link.'}</td></tr>`; $('more').hidden = x.length <= show;
     }
     function top() {
@@ -455,6 +462,7 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
       if (un.length && !av) q.push([`${pl(un.length, 'lead')} without an agent`, names(un), 's', 3, 1]);
       if (!av) { const z = T.filter(a => !a.empty && a.active && !C.some(c => (c.r ?? c.a) === a.i && c.s === 3 && now - c.last > 2 * D) && health(a)[0] === 2); if (z.length) q.push([z.length === 1 ? `Check in with ${first(z[0].n)}` : `Check in with ${z.length} agents`, health(z[0])[1][0], 'view', 'talk']); }
       const old = C.filter(c => c.s < 0 && now - c.t0 > 14 * D); if (old.length) q.push([`${pl(old.length, 'lead')} in PrepHub over 2 weeks`, names(old) + '. See what they need.', 'view', 'prep']);
+      const nf = notDone().filter(c => now - c.t0 >= 9e5); if (nf.length) q.push([`${nf.length} started, didn’t finish`, names(nf) + '. They left before their results.', 's', 'N']);
       const day = C.filter(c => sod(c.t0) === sod(now)); if (day.length) q.push([`${pl(day.length, 'new lead')} today`, names(day), 's', 'null']);
       if (!av && !T.some(a => a.active && !a.smp)) q.unshift(['Add the first agent', 'They get a login and their own link by email.', 'new', T.find(a => a.empty || a.smp)?.i ?? 0]);
       if (!av && !C.length) q.push(['Read Start here', 'What a BDM does and how a lead moves.', 'view', 'start']);
@@ -479,13 +487,13 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
     const pick = q => { step = q === 'null' ? null : isNaN(q) ? q : +q; show = 8; if (view === 'clients') return list(); go('clients'); };
     async function act(action, body, done) {
       if (board.sample) { say('This is the sample. It works the same on your real clients.'); return; } if (body.lead && C.find(c => c.id === body.lead)?.smp) { say('This is a sample lead. It works the same on real ones.'); return; } if (busy) return; busy = true;
-      try { const r = await call(action, { team: board.team.id, ...body }); real = r.board || r; take(real); sig = JSON.stringify(real.clients) + JSON.stringify(real.agents); draw(); if (done) say(typeof done === 'function' ? done(r) : done); return true; } catch (e) { say(e.message, true); draw(); return e.message; } finally { busy = false; }
+      try { const r = await call(action, { team: board.team.id, ...body }); real = r.board || r; take(real); sig = JSON.stringify(real.clients) + JSON.stringify(real.agents) + JSON.stringify(real.started); draw(); if (done) say(typeof done === 'function' ? done(r) : done); return true; } catch (e) { say(e.message, true); draw(); return e.message; } finally { busy = false; }
     }
     async function refresh(team) {
       if (dead || busy || tourAt >= 0 || (document.hidden && drawn && !team)) return;
       try { const r = await call('board', { team: team || board?.team?.id }); if (dead || busy || tourAt >= 0) return; real = r;
         if (!r.team) { $('page').innerHTML = '<p class="load">No BDM teams yet.</p>'; return; }
-        const now1 = JSON.stringify(r.clients) + JSON.stringify(r.agents), typing = root.activeElement?.matches?.('input,select,textarea');
+        const now1 = JSON.stringify(r.clients) + JSON.stringify(r.agents) + JSON.stringify(r.started), typing = root.activeElement?.matches?.('input,select,textarea');
         if (drawn && !team && (typing || (now1 === sig && Date.now() - now < 6e4))) return; const start = !drawn; take(r, drawn && !team); if (team) { drawn = false; sel = step = null; } sig = now1; draw(); fresh = null; if (start) { if (r.me?.ask) askConsent(); else firstTour(); }
       } catch (e) { if (!drawn) $('page').innerHTML = `<p class="load">${esc(e.message)}</p>`; if (e.status === 401 && signOut) signOut(true); }
     }
