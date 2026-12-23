@@ -24,7 +24,7 @@ async function rpc(client: typeof admin, name: string, args: Record<string, unkn
 
 type Notice = {
   lead_id: string; token: string; kind: string; email: string; phone: string;
-  can_send: boolean; method: "video" | "phone"; slot: string;
+  can_send: boolean; method: "video" | "phone"; slot: string; name?: string | null;
 };
 
 function bookingLink(token: string) {
@@ -38,7 +38,7 @@ async function email(notice: Notice, subject: string, message: string, branded?:
     method: "POST", signal: AbortSignal.timeout(8000),
     headers: {
       Authorization: "Bearer " + key, "Content-Type": "application/json",
-      "Idempotency-Key": "doug-booking/" + notice.lead_id + "/" + notice.kind,
+      "Idempotency-Key": "doug-booking/" + notice.lead_id + "/" + notice.kind + (notice.kind !== "invite" && notice.slot ? "/" + Date.parse(notice.slot) : ""),
     },
     body: JSON.stringify({ from: defaultSender, to: [notice.email], subject, text: message,
       ...(branded?{html:branded.html,headers:dpaUnsubscribeHeaders(branded.unsubscribe)}:{}) }),
@@ -82,7 +82,7 @@ async function sendNotice(notice: Notice) {
   const method = notice.method === "video" ? "Video call" : "Phone call";
   if (notice.kind === "owner_confirmation") {
     const enabled = await rpc(admin, "prephub_audit_owner_sms_allowed");
-    return enabled ? await textNotice(ownerPhone, `DPA Help Center: Live call booked for ${time} by ${method}. ${website}/manager/#doug-booking`) : "suppressed";
+    return enabled ? await textNotice(ownerPhone, `DPA Help Center: New call on your calendar.\n\n${notice.name || "Client"}\n${prettyPhone(notice.phone)}\n${time}\n${method}\n\n${website}/manager/#doug-booking`) : "suppressed";
   }
   const leadMethod = notice.method === "video" ? "video call" : "phone call";
   const body = `DPA Help Center: Your ${leadMethod} with Doug is confirmed for ${time}. ${link}`;
@@ -90,6 +90,23 @@ async function sendNotice(notice: Notice) {
     return await textNotice(notice.phone, body + " Reply STOP to opt out.");
   }
   return await email(notice, "Your call with Doug is confirmed", body);
+}
+
+const prettyPhone = (phone: string) => String(phone || "").replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
+
+// 15 minutes before a call on Doug's calendar: the client (if they opted in to texts) and Doug. Claimed once per call.
+async function reminders() {
+  const due = await rpc(admin, "doug_booking_reminder_claim") as Notice[];
+  await Promise.all(due.map(async call => {
+    const time = easternTime.format(new Date(call.slot)) + " ET", kind = call.method === "video" ? "video call" : "phone call";
+    const work: Promise<unknown>[] = [];
+    if (await rpc(admin, "doug_booking_sms_allowed", { p_lead: call.lead_id, p_phone: call.phone }))
+      work.push(textNotice(call.phone, `DPA Help Center: Reminder, your ${kind} with Doug starts in about 15 minutes. ${time}${call.method === "video" ? " " + bookingLink(call.token) : ""} Reply STOP to opt out.`));
+    if (await rpc(admin, "prephub_audit_owner_sms_allowed"))
+      work.push(textNotice(ownerPhone, `DPA Help Center: Call in 15 minutes.\n\n${call.name || "Client"}\n${prettyPhone(call.phone)}\n${time}\n${kind}`));
+    for (const result of await Promise.allSettled(work)) if (result.status === "rejected") console.error("Doug call reminder failed");
+  }));
+  return due.length;
 }
 
 type InviteText = Pick<Notice,"lead_id"|"token"|"phone"|"can_send"> & {
@@ -126,6 +143,7 @@ async function dispatch() {
   }));
   const invites=await rpc(admin,"doug_booking_invite_text_claim") as InviteText[];
   await Promise.all(invites.map(sendInviteText));
+  await reminders().catch(() => console.error("Doug call reminders unavailable"));
   return { processed: jobs.length, invite_texts_processed: invites.length };
 }
 
