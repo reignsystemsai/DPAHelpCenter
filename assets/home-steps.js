@@ -10,6 +10,7 @@
   window.DpaSteps = {
     show,
     mark(step, repeat) {
+      $('gaPage').classList.toggle('in-form', step > 1); // the banner is only for the first step
       $('fxRoad').style.setProperty('--p', (step - 1) / 3);
       [...$('fxRoad').querySelectorAll('li')].forEach((li, i) => {
         li.className = i + 1 < step ? 'ok' : i + 1 === step ? 'on' : '';

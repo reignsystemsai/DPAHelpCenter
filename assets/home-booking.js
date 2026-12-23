@@ -96,13 +96,14 @@
       busy = false; draw();
     };
     const gaps = AREAS.filter(([k]) => (who.gaps || []).includes(k)).map((a) => a[1]);
-    const h = heading(`You’re ${first.score}% ready.`), head = make('div', '', 'hd'), nav = make('div'), cal = make('div', '', 'cal');
+    const h = heading(first.ready ? `You’re ${first.score}% ready.` : `You’re ${first.score}% ready, and we’re here to help you get to 100%.`), head = make('div', '', 'hd'), nav = make('div'), cal = make('div', '', 'cal');
     nav.append(back, more); head.append(make('h3', first.ready ? 'Book your DPA ready call' : `Book your free ${first.minutes}-minute call`), nav);
+    if (!first.ready) h.classList.add('go');
     const fine = make('p', 'By tapping Book my call, you agree to our ', 'fine'), terms = make('a', 'Terms');
     terms.href = '/terms/'; terms.target = '_blank'; terms.rel = 'noopener'; fine.append(terms, '. Times are Eastern.');
     cal.append(head, strip, parts, times, note, go, fine);
     box.replaceChildren(make('div', 'Your readiness', 'dpa-question-kicker'), h, make('p', first.ready ? 'You did the hard part. Pick a time for your next step toward your home.'
-      : `Regardless of your readiness score, we want to help you get to 100% ready. ${gaps.length ? named(gaps) + (gaps.length > 1 || gaps[0] === 'Taxes' ? ' are' : ' is') + ' all that’s left. ' : ''}Pick a time and we’ll go over it with you. We’ll work with you until you’re ready.`, 'sub'), cal);
+      : `${gaps.length ? named(gaps) + (gaps.length > 1 || gaps[0] === 'Taxes' ? ' are' : ' is') + ' all that’s left. ' : ''}Pick a time and we’ll go over it with you.`, 'sub'), cal);
     load(first.slots);
   }
 
