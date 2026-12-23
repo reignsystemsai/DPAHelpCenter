@@ -593,7 +593,7 @@
     const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
     qa=result.qa===true;
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
-    if (!lender) skippedSteps.add(0).add(10);
+    if (!lender) skippedSteps.add(0).add(8).add(10); // privacy is on the homepage form; declarations come later
     agreed=result.consented;consent=agreed||!lender;
     jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
     step=agreed && !skippedSteps.has(result.step)?result.step:firstStep();
