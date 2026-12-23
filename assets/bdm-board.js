@@ -183,9 +183,9 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
     const agents = [['Nina Cole', 'Miami'], ['Andre Watts', 'Orlando'], ['Sofia Marin', 'Tampa']].map(([name, city], i) => ({ id: 's' + i, slot: i + 1, name, city, email: first(name).toLowerCase() + '@example.com', phone: '305555010' + i, active: true, slug: first(name).toLowerCase(), license: 'SL000010' + i, brokerage: ['Harbor Realty', 'Lakeside Homes', 'Bayview Realty'][i], since: iso(now - 40 * D), seen: iso(now - [.1, 2, 1][i] * D), notes: [[{ id: 'n1', t: 'Doing great. Wants more flyers for her open houses.', at: iso(now - 2 * D), via: 'voice' }, { id: 'n4', t: 'Said one buyer is nervous about closing costs. I told her we cover that on the loan officer call.', at: iso(now - 6 * D) }, { id: 'n5', t: 'First check-in. Went over her link and how leads come in.', at: iso(now - 13 * D), via: 'voice' }], [{ id: 'n2', t: 'Talked about calling buyers the same day they’re pre-approved.', at: iso(now - 5 * D) }], [{ id: 'n3', t: 'Two buyers coming this week. No problems.', at: iso(now - D) }]][i] }));
     const odds = [.74, .62, .7, .8, .6, .85], gap = [.4, 2, 2, 1, 6, 10], clients = [];
     for (let i = 0; i < 96; i++) {
-      const t0 = now - R() * 29 * D, p = R() < .5, t = [t0]; let at = t0, go = true, g = 0;
-      if (p) { g = at + (4 + R() * 20) * D; go = R() < .45 && g < now; if (go) at = g; else g = 0; }
-      for (let s = 0; go && s < 6; s++) { const n = at + gap[s] * D * (.25 + R() * 1.4); if (R() > odds[s] || n > now) break; t.push(n); at = n; }
+      const day = i < 24, d0 = sod(now), t0 = day ? d0 + R() * (now - d0) * .55 : now - (1 + R() * 28) * D, p = R() < .5, t = [t0]; let at = t0, go = true, g = 0;
+      if (p) { g = at + (4 + R() * 20) * D; go = !day && R() < .45 && g < now; if (go) at = g; else g = 0; }
+      for (let s = 0; go && s < 6; s++) { const n = day ? at + (now - at) * .35 * R() : at + gap[s] * D * (.25 + R() * 1.4); if (R() > odds[s] || n > now) break; t.push(n); at = n; }
       const own = R() < .16, k = [0, 1, 2].filter(() => R() < .5);
       clients.push({ id: 'c' + i, n: F[i % F.length] + ' ' + 'BCDFGHJLMNPRSTVW'[i % 16] + '.', ph: '30555501' + String(i).padStart(2, '0'), a: own ? null : agents[Math.min(2, R() * R() * 4 | 0)].id, r: own && t.length > 3 ? 's' + (i % 3) : null, p, k: p && !g ? (k.length ? k : [0]) : [],
         in: iso(t0), ready: iso(p ? g : t0), call: iso(t[1]), app: iso(t[2]), appr: iso(t[3]), show: iso(t[4]), contract: iso(t[5]), closed: iso(t[6]), told: iso(t0) });
@@ -211,7 +211,7 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
     const Z = () => isSm() ? .9 : .76; const W0 = () => root.querySelector('#page').clientWidth, isSm = () => W0() <= 760;
 
     function take(b, quiet) {
-      board = !b.sample && smp && b.role !== 'agent' && !b.clients.length ? mix(b) : b; b = board; if (b.mixed && !drawn && !range) range = 4; const slots = FIVE.map(i => b.agents.find(a => a.slot === i + 1) || null);
+      board = !b.sample && smp && b.role !== 'agent' && !b.clients.length ? mix(b) : b; b = board; const slots = FIVE.map(i => b.agents.find(a => a.slot === i + 1) || null);
       T = slots.map((a, i) => a ? { ...a, i, n: a.name } : { i, n: '', empty: true });
       A = [...T, { i: ME, n: b.team?.name || 'BDM', slug: b.team?.slug }];
       const at = id => { const f = T.find(a => a.id === id); return f ? f.i : ME; }, before = new Set(C.map(c => c.id));
@@ -508,7 +508,7 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
     const tkey = () => key + board.role + ':' + (board.me?.name || '');
     const seen = () => { try { return localStorage.getItem(tkey()); } catch { return '1'; } };
     function firstTour() { if (board.role !== 'doug' && !seen()) startTour(); }
-    function startTour() { real = real || board; tourAt = 0; view = 'home'; sel = step = form = ct = null; opn = 0; hist = false; dz = null; show = 8; range = 4; take(sample(real)); drawn = false; draw(); paintTour(); }
+    function startTour() { real = real || board; tourAt = 0; view = 'home'; sel = step = form = ct = null; opn = 0; hist = false; dz = null; show = 8; range = 0; take(sample(real)); drawn = false; draw(); paintTour(); }
     function endTour() { try { localStorage.setItem(tkey(), '1'); } catch { /* it just shows again next time */ } tourAt = -1; root.querySelector('.tr')?.remove(); smp = false; range = 0; try { localStorage.setItem(SK, '0'); } catch { /* fine */ } take(real); view = 'home'; opn = dz = null; sel = step = null; drawn = false; draw(); host.scrollIntoView({ block: 'start' }); }
     function paintTour() {
       const all = STEPS(), [id, h, p] = all[tourAt]; root.querySelectorAll('.lit').forEach(e => e.classList.remove('lit')); const vw = { boss: 'home', lk: 'link', mine: 'link', brief: 'prep', clients: 'clients', talk: 'talk' }[id] || 'team'; if (vw !== view) go(vw, true); const el = id === 'boss' ? $('kp') : id === 'lk' || id === 'mine' ? $('mine') : id === 'talk' ? $('ckl') : $(id); el.classList.add('lit');
@@ -522,7 +522,7 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}button,select{font:inherit;color:inherit;cur
       if ((v = d('tr'))) { if (v === 'end' || (v === '1' && tourAt === STEPS().length - 1)) endTour(); else { tourAt += +v; paintTour(); } return; }
       if ((v = d('copy'))) { const b = g('[data-copy]'), o = b.textContent; navigator.clipboard?.writeText(v).catch(() => {}); b.textContent = 'Copied'; setTimeout(() => b.textContent = o, 1500); return; }
       if (g('[data-tour]')) return startTour(); if (g('[data-out]')) return signOut(); if (g('[data-cs]')) return askConsent(); if (g('[data-rn]')) return teamForm(); if (g('[data-qd]')) return saveQr(); if ((v = d('mic')) !== undefined) return mic(v === 'all' ? v : +v); if ((v = d('op')) !== undefined) { opn = opn === +v ? null : +v; dz = null; hist = false; return talk(); } if (g('[data-hs]')) { hist = !hist; return talk(); } if ((v = d('dg'))) return daisy(+d('di'), v); if (g('[data-dx]')) { dz = null; return talk(); } if ((v = d('ds')) !== undefined) return sendDaisy(+v);
-      if ((v = d('nx'))) { const a = T[+d('na')]; return a.smp ? say('This is a sample agent. It works the same on real ones.') : act('checkin', { agent: a.id, remove: v }, 'Removed.'); } if (g('[data-smp]')) { smp = !smp; try { localStorage.setItem(SK, smp ? '1' : '0'); } catch { /* this visit only */ } sel = step = null; range = smp ? 4 : 0; take(real); drawn = false; draw(); return root.querySelector('[data-smp]')?.focus({ preventScroll: true }); }
+      if ((v = d('nx'))) { const a = T[+d('na')]; return a.smp ? say('This is a sample agent. It works the same on real ones.') : act('checkin', { agent: a.id, remove: v }, 'Removed.'); } if (g('[data-smp]')) { smp = !smp; try { localStorage.setItem(SK, smp ? '1' : '0'); } catch { /* this visit only */ } sel = step = null; range = 0; take(real); drawn = false; draw(); return root.querySelector('[data-smp]')?.focus({ preventScroll: true }); }
       if ((v = d('view'))) { if (v === 'clients') step = null; return go(v); }
       if ((v = d('ag')) !== undefined) { sel = +v; return go('team'); }
       if ((v = d('new')) !== undefined) { return agentForm(+v); }
