@@ -10,7 +10,7 @@ body.mb-on{background:linear-gradient(180deg,#FBFCFF,#EEF3FF 50%,#F6F8FF) fixed!
 .mb-on .sidebar .nav-count{background:#D22630!important;color:#fff!important;border:0!important}
 .mb-on .side-card{background:#fff!important;box-shadow:0 8px 24px rgba(2,17,36,.12)!important}
 .mb-on .topbar{background:rgba(255,255,255,.75)!important}
-#mbSubs,.mbDrop{margin:0 0 4px 14px;padding-left:8px;border-left:2px solid rgba(210,38,48,.35)!important}
+#mbSubs,#mbLeves,.mbDrop{margin:0 0 4px 14px;padding-left:8px;border-left:2px solid rgba(210,38,48,.35)!important}
 .view.mbv{display:none}.view.mbv.active{display:block}
 .mbx{color:#021124;font-family:Inter,Arial,sans-serif}.mbx *{box-sizing:border-box}.mbx h2,.mbx h3{color:#021124;margin:0}
 .mbx .card{background:rgba(255,255,255,.84);border-radius:22px;box-shadow:0 12px 34px rgba(2,17,36,.07);margin-bottom:16px}
@@ -167,3 +167,19 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 @media(prefers-reduced-motion:reduce){.mbx .fun .run,.mbx .fun .halo,.mbx .fun .tail{display:none}}
 /* Filters always stay on the title's line; the date gives way first. */
 @media(min-width:761px){.mbx .bar{flex-wrap:nowrap}.mbx .bar h2{flex:none;white-space:nowrap}.mbx .bar .dt{flex:1 1 0;min-width:0;font-size:13.5px;line-height:1.25;padding-top:0;text-wrap:balance}.mbx .bar select{flex:none}.mbx .bar select[aria-label=City]{flex:0 1 auto;min-width:96px;text-overflow:ellipsis}}
+
+.mbx .au3.au4{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:1100px){.mbx .au3.au4{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.mbx .au3.au4{grid-template-columns:1fr}}
+
+/* BDM Teams: Doug on top, his BDMs under him. Circles, labels, panels and tiles are the shared .cv-* pieces. */
+.mbx .bt-me .cv-n{width:84px;height:84px;font-size:34px}.mbx .bt-me>strong{font-size:17px;letter-spacing:-.02em}.mbx .bt-me>em{font-size:12.5px}
+.mbx .bt-w{height:74px;margin:10px 0 8px}.mbx .bt-w svg{display:block}
+.mbx .bt-r{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 8px}
+.mbx .bt-s{padding:0;border:0;background:none;color:#021124;font:400 14px Inter,Arial,sans-serif}.mbx .bt-s .cv-n{font:700 21px/1 Inter,Arial,sans-serif;letter-spacing:-.02em;transition:box-shadow .2s}.mbx .bt-s>strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mbx .bt-s .cv-x{margin-top:14px;transition:background .2s,box-shadow .2s}
+.mbx .bt-s.free .cv-n{background:#fff;color:#A9B4C8;font-weight:300;font-size:25px;box-shadow:0 0 0 6px #FCFDFF,inset 0 0 0 2px #DFE6F2}.mbx .bt-s.free>strong{color:#5A6478}.mbx .bt-s.free .cv-x{opacity:.5}
+.mbx button.bt-s{cursor:pointer}.mbx button.bt-s:hover .cv-x{background:#fff;box-shadow:0 12px 30px rgba(36,54,97,.13)}.mbx button.bt-s:hover .cv-n{box-shadow:0 0 0 6px #FCFDFF,0 12px 26px rgba(2,17,36,.28)}
+.mbx .bt-go{display:block;padding-top:2px;font-weight:700;font-size:12.5px;color:#D22630}.mbx .bt-s.free .cv-x{padding-bottom:29px}.mbx .bt .cv-strip{margin:20px 0 12px}
+.bt-back{height:44px;margin:0 0 -8px 10px;padding:0 12px;border:0;background:none;color:#D22630;font:700 14px Inter,Arial,sans-serif;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.bt-d{display:none}}
+@media(max-width:760px){.mbx .bt-w{display:none}.mbx .bt-r{grid-template-columns:1fr 1fr;margin-top:26px}.mbx button.bt-s{grid-column:1/-1}.mbx .bt-s.free .cv-x{display:none}.bt-back{margin-left:0}}
+/* Phone menu: a page's sub-pages sit on their own rows right under it, two across */
+@media(max-width:760px){.mb-on .sidebar #mbSubs:not([hidden]),.mb-on .sidebar #mbLeves:not([hidden]){grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.mb-on .sidebar .nav-btn:has(+#mbSubs),.mb-on .sidebar .nav-btn:has(+#mbLeves){grid-column:1/-1}}
