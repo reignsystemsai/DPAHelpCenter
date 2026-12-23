@@ -1,6 +1,6 @@
 import {creditBooking,creditEmail,creditHandoff,creditTemplate} from "../_shared/prephub-credit-delivery.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
-import { deliveryWindow, localZone } from "../prephub-sms/policy.mjs";
+import { SMS_SENDER_PHONE, deliveryWindow, localZone } from "../prephub-sms/policy.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { AccessToken, TrackSource } from "npm:livekit-server-sdk@2.20.1";
 
@@ -55,9 +55,12 @@ async function textNotice(to: string, message: string) {
   const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`, {
     method: "POST", signal: AbortSignal.timeout(8000),
     headers: { Authorization: "Basic " + btoa(account + ":" + auth) },
-    body: new URLSearchParams({ To: to, MessagingServiceSid: service, Body: message }),
+    body: new URLSearchParams({ To: to, From: SMS_SENDER_PHONE, MessagingServiceSid: service, Body: message }),
   });
-  if (!response.ok) return response.status >= 500 ? "uncertain" : "failed";
+  if (!response.ok) {
+    console.error("Doug booking text refused", response.status, (await response.json().catch(() => ({}))).code);
+    return response.status >= 500 ? "uncertain" : "failed";
+  }
   const receipt = await response.json();
   return receipt.to === to && /^SM[a-f0-9]{32}$/i.test(receipt.sid) ? "accepted" : "uncertain";
 }
@@ -87,7 +90,8 @@ async function sendNotice(notice: Notice) {
   const leadMethod = notice.method === "video" ? "video call" : "phone call";
   const body = `DPA Help Center: Your ${leadMethod} with Doug is confirmed for ${time}. ${link}`;
   if (await rpc(admin, "doug_booking_sms_allowed", { p_lead: notice.lead_id, p_phone: notice.phone })) {
-    return await textNotice(notice.phone, body + " Reply STOP to opt out.");
+    const sent = await textNotice(notice.phone, body + " Reply STOP to opt out.");
+    if (sent !== "failed") return sent;
   }
   return await email(notice, "Your call with Doug is confirmed", body);
 }
