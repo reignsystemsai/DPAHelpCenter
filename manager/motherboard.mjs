@@ -610,7 +610,19 @@ function build() {
   };
   const home = mk('home', 'Today', 'Motherboard', 'Every department, one screen.'), inbox = mk('inbox', 'Inbox', 'Inbox', 'Client texts in one place.');
   inbox.append(IN.badge); IN.badge.hidden = true;
-  $('#nav-group-dashboards').prepend(home, nav('crm'));
+  // BDM teams: the same live page each BDM sees in RealtorLeve, for every team.
+  const bdm = mk('bdm', 'BDM Teams', 'BDM Teams', 'Each BDM, their agents and every client they sent in.'); let bdmPage = null;
+  bdm.addEventListener('click', async () => {
+    const v = $('#view-bdm'); if (bdmPage) return bdmPage.refresh();
+    if (!window.BdmBoard) await new Promise((ok, no) => { const q = document.createElement('script'); q.src = '/assets/bdm-board.js?v=1'; q.onload = ok; q.onerror = no; document.head.append(q); });
+    const box = H('div'); v.replaceChildren(box);
+    bdmPage = window.BdmBoard.mount(box, { call: async (action, body) => {
+      const { data } = await supabaseClient.auth.getSession();
+      const r = await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/bdm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (data.session?.access_token || '') }, body: JSON.stringify({ ...body, action }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error(j.error || 'Something went wrong.'), { status: r.status }); return j;
+    } });
+  });
+  $('#nav-group-dashboards').prepend(home, nav('crm'), bdm);
   const subs = H('div'); subs.id = 'mbSubs'; nav('prephub').after(subs);
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
   subs.after(inbox);
