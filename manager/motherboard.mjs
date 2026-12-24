@@ -279,39 +279,53 @@ const note = f => {
   return n;
 };
 const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append(H('div', '', H('b', '', v), H('small', '', l)))); return t; };
-// Where they went, as a tree. DPA splits in two: lending on the left, realtor on the right with the three people a contract needs. PREPHUB opens into its departments.
+// Where they went, as a tree. After the lender's pre-approval DPA splits in two: the lender's own work on the left, the realtor on the right with the three people a contract needs. PREPHUB opens into its departments.
 const filled = (x, ...k) => k.some(q => x.wf[q] && !/^(—|-|no|none|pending|not .*|needed|select.*)$/i.test(String(x.wf[q]).trim()));
 const CLOSE = { title: ['titlePhone', 'coordinateTitle', 'titleCommitmentReceived'], home: ['insurancePhone', 'callInsurance', 'insuranceAmount', 'insuranceBinderReceived'], look: ['inspectorPhone', 'callInspector', 'inspectionDate', 'inspectionResults'] };
 let mapKey = '', mapCard = null;
 // The drawing: hexagon chips on straight wires. A red dot with a tail of light runs from the top to the last place people have reached.
+// The lender's pre-approval is the handoff: the realtor is assigned there while the lender keeps working, and both sides meet again at clear to close.
+// Where each chip sits, [x, y, size], on a computer and on a phone. On a phone PREPHUB comes last, reached by a wire down the side.
+const SPOTS = {
+  wide: { 'Leads came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], Lender: [250, 484, 39], Appraisal: [120, 628, 33], Realtor: [590, 628, 33], Underwriting: [120, 758, 33], 'Title company': [440, 758, 33], 'Home insurance': [590, 758, 33], 'Home inspector': [740, 758, 33], 'Clear to close': [360, 930, 39], Closed: [360, 1062, 33], box: [940, 1130] },
+  tall: { 'Leads came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Appraisal: [42, 566, 24], Realtor: [204, 566, 24], Underwriting: [46, 690, 24], 'Title company': [126, 690, 24], 'Home insurance': [204, 690, 24], 'Home inspector': [286, 690, 24], 'Clear to close': [122, 852, 32], Closed: [122, 972, 24], PREPHUB: [180, 1140, 32], Credit: [70, 1268, 24], Taxes: [180, 1268, 24], Income: [290, 1268, 24], box: [360, 1336] },
+};
+const UNDER = ['Credit', 'Taxes', 'Income', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
+const JOIN = ['Title company', 'Home insurance', 'Home inspector']; // these also lead to clear to close
 let navyN = 0; // each page keeps its own map, so each map needs its own fill id
-// On a phone the same tree is drawn upright: DPA and its people first, then PREPHUB below, reached by a wire down the side.
-const PHONE = { 'Leads came in': [180, 56], 'DPA Department': [122, 190], 'Loan application': [41, 318], Realtor: [204, 318], Lender: [41, 446], 'Title company': [123, 446], 'Home insurance': [205, 446], 'Home inspector': [287, 446], PREPHUB: [180, 640], Credit: [70, 768], Taxes: [180, 768], Income: [290, 768] };
 const circuit = (tree, phone) => {
-  const navyId = 'chipNavy' + (++navyN);
-  const Y = [70, 222, 374, 526], R1 = phone ? [36, 32, 24, 24] : [44, 39, 33, 33], at = (a, x, lv) => phone ? PHONE[a] : [x, Y[lv]]; let wires = '', lights = '', chips = '', turn = 0;
+  const spot = SPOTS[phone ? 'tall' : 'wide'], navyId = 'chipNavy' + (++navyN), num = {}; let wires = '', lights = '', chips = '', turn = 0;
   const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
-  const walk = ([a, b, q, x0, lv, go, kids], trail) => {
-    const [x, y] = at(a, x0, lv), rad = R1[lv], leaf = !kids.length, two = phone && lv > 1 ? a.split(' ') : [a], t = rad + (phone ? 11 : 13);
-    if (lv && q && !kids.some(k => k[2])) { const sec = 2.4 * lv + 1.2; for (let i = 0; i < 2; i++) { const d = 'dur="' + sec.toFixed(1) + 's" begin="-' + ((turn * 1.1 + i * sec / 2) % sec).toFixed(2) + 's" repeatCount="indefinite"', m = '<animateMotion path="' + trail + '" ' + d + '/>';
+  const wire = (d, on) => { wires += '<path class="gl" d="' + d + '"/><path class="w' + (on ? '' : ' no') + '" d="' + d + '"/>'; };
+  const leg = (x, y, kx, ky, m) => { const e = kx > x ? 12 : -12; return kx === x ? 'V' + ky : 'V' + (m - 12) + 'L' + (x + e) + ' ' + m + 'H' + (kx - e) + 'L' + kx + ' ' + (m + 12) + 'V' + ky; };
+  const meet = spot['Clear to close'], bend = meet[1] - meet[2] - 32;
+  const walk = ([a, b, q, go, kids], trail, deep) => {
+    const [x, y, rad] = spot[a], under = UNDER.includes(a), t = rad + (phone ? 11 : 13), two = phone && under ? a.split(' ') : [a]; num[a] = q;
+    if (deep && q && !kids.some(k => k[2])) { const sec = 2.4 * deep + 1.2; for (let i = 0; i < 2; i++) { const d = 'dur="' + sec.toFixed(1) + 's" begin="-' + ((turn * 1.1 + i * sec / 2) % sec).toFixed(2) + 's" repeatCount="indefinite"', m = '<animateMotion path="' + trail + '" ' + d + '/>';
       lights += '<path class="tail" pathLength="100" stroke-dasharray="9 100" stroke-dashoffset="9" d="' + trail + '"><animate attributeName="stroke-dashoffset" from="9" to="-91" ' + d + '/></path><circle class="halo" r="9">' + m + '</circle><circle class="run" r="4.5">' + m + '</circle>'; } turn++; }
-    kids.forEach(k => { const [kx, ky] = at(k[0], k[3], k[4]), side = phone && k[0] === 'PREPHUB', m = side ? 127 : (y + ky) / 2 + 4, e = kx > x ? 12 : -12, leg = side ? 'V115L192 127H334L346 139V558L334 570H192L180 582V' + ky : kx === x ? 'V' + ky : 'V' + (m - 12) + 'L' + (x + e) + ' ' + m + 'H' + (kx - e) + 'L' + kx + ' ' + (m + 12) + 'V' + ky, w = '" d="M' + x + ' ' + y + leg + '"/>';
-      wires += '<path class="gl' + w + '<path class="w' + (k[2] ? '' : ' no') + w; walk(k, (trail || 'M' + x + ' ' + y) + leg); });
+    kids.forEach(k => { const [kx, ky] = spot[k[0]], m = k[0] === 'Clear to close' ? bend : (y + ky) / 2 + 4;
+      const path = phone && k[0] === 'PREPHUB' ? 'V115L192 127H334L346 139V' + (ky - 82) + 'L334 ' + (ky - 70) + 'H192L180 ' + (ky - 58) + 'V' + ky : leg(x, y, kx, ky, m);
+      wire('M' + x + ' ' + y + path, k[2]); walk(k, (trail || 'M' + x + ' ' + y) + path, deep + 1); });
+    const side = x + rad + (phone ? 18 : 24), low = y + rad + (phone ? 27 : 38);
     chips += '<g class="nd' + (q ? '' : ' z') + '"' + (go ? ' data-go="' + go + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><polygon class="pad" points="' + hex(x, y, rad + 15) + '"/><polygon class="edge" points="' + hex(x, y, rad + 9) + '"/><polygon class="core" points="' + hex(x, y, rad + 3) + '"/><path class="brk" d="' + [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => 'M' + (x + i * t) + ' ' + (y + j * (t - 11)) + 'V' + (y + j * t) + 'H' + (x + i * (t - 11))).join('') + '"/><text class="q" x="' + x + '" y="' + (y + rad * .28).toFixed(1) + '" font-size="' + (rad * .8).toFixed(1) + '">' + q + '</text>'
-      + (leaf ? two.map((w, i) => '<text class="a m" x="' + x + '" y="' + (y + rad + (phone ? 27 : 38) + i * 15) + '">' + w + '</text>').join('') + (b ? '<text class="b m" x="' + x + '" y="' + (y + rad + (phone ? 42 : 56)) + '">' + b + '</text>' : '') : two.map((w, i) => '<text class="a" x="' + (x + rad + (phone ? 18 : 24)) + '" y="' + (y + (b ? -1 : 5 - (two.length - 1) * 8) + i * 16) + '">' + w + '</text>').join('') + (b ? '<text class="b" x="' + (x + rad + (phone ? 18 : 24)) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
+      + (under ? (!JOIN.includes(a) && !kids.length ? '' : '<rect class="lb" x="' + (x - (phone ? 38 : 62)) + '" y="' + (low - 15) + '" width="' + (phone ? 76 : 124) + '" height="' + (phone && two.length > 1 ? 36 : 21) + '" rx="8"/>') + two.map((w, i) => '<text class="a m" x="' + x + '" y="' + (low + i * 15) + '">' + w + '</text>').join('')
+        : '<text class="a" x="' + side + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b' + (/waiting/.test(b) ? ' hot' : '') + '" x="' + side + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
   };
-  walk(tree, '');
-  return '<svg class="' + (phone ? 'fun-p' : 'fun-w') + '" viewBox="' + (phone ? '0 0 360 836' : '0 0 940 640') + '" style="--navy:url(#' + navyId + ') #021124" role="group" aria-label="Where they went"><defs><linearGradient id="' + navyId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
+  walk(tree, '', 0);
+  JOIN.forEach(a => { const [x, y] = spot[a]; wire('M' + x + ' ' + y + leg(x, y, meet[0], meet[1], bend), num[a] && num['Clear to close']); });
+  return '<svg class="' + (phone ? 'fun-p' : 'fun-w') + '" viewBox="0 0 ' + spot.box.join(' ') + '" style="--navy:url(#' + navyId + ') #021124" role="group" aria-label="Where they went"><defs><linearGradient id="' + navyId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
 };
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
   const lender = x => x.la, realtor = x => x.ac || filled(x, 'realtorName', 'realtorPhone') || w('title')(x) || w('home')(x) || w('look')(x), loan = x => x.ap || x.sb || x.la;
-  // [name, second line, people, x, level, page, children]
-  const tree = ['Leads came in', WIN(), A.length, 470, 0, '', [
-    ['DPA Department', '100% ready', d.length, 200, 1, 'crm', [
-      ['Loan application', '', n(d, loan), 70, 2, 'crm', [['Lender', 'pre-approval', n(d, lender), 70, 3, 'crm', []]]],
-      ['Realtor', '', n(d, realtor), 330, 2, 'crm', [['Title company', '', n(d, w('title')), 196, 3, 'crm', []], ['Home insurance', '', n(d, w('home')), 330, 3, 'crm', []], ['Home inspector', '', n(d, w('look')), 464, 3, 'crm', []]]]]],
-    ['PREPHUB', 'under 100%', p.length, 748, 1, 'prephub', [['Credit', '', n(p, x => x.C), 628, 2, 'credit', []], ['Taxes', '', n(p, x => x.T), 748, 2, 'tax', []], ['Income', '', n(p, x => x.R), 868, 2, 'review', []]]]]];
+  const wait = n(d, x => lender(x) && !realtor(x)), clear = x => /^(clear to close|closed date)$/i.test(x.stg || '') || /^yes$/i.test(x.wf.clearToClose || ''), done = x => /^closed date$/i.test(x.stg || '') || /^(funded|closed)$/i.test(x.wf.fundingStatus || '');
+  const under = x => /^(underwriting|conditional approval|approved)$/i.test(x.wf.loanStatus || '') || clear(x), price = x => /^(ordered|scheduled|completed|waived)$/i.test(x.wf.appraisalStatus || '') || under(x);
+  // [name, second line, people, page, children]
+  const tree = ['Leads came in', WIN(), A.length, '', [
+    ['DPA Department', '100% ready', d.length, 'crm', [['Loan application', '', n(d, loan), 'crm', [['Lender', 'pre-approval', n(d, lender), 'crm', [
+      ['Appraisal', 'lender side', n(d, price), 'crm', [['Underwriting', '', n(d, under), 'crm', [['Clear to close', 'both sides done', n(d, clear), 'crm', [['Closed', '', n(d, done), 'crm', []]]]]]]],
+      ['Realtor', wait ? wait + ' waiting for one' : 'assigned at approval', n(d, realtor), 'crm', [['Title company', '', n(d, w('title')), 'crm', []], ['Home insurance', '', n(d, w('home')), 'crm', []], ['Home inspector', '', n(d, w('look')), 'crm', []]]]]]]]]],
+    ['PREPHUB', 'under 100%', p.length, 'prephub', [['Credit', '', n(p, x => x.C), 'credit', []], ['Taxes', '', n(p, x => x.T), 'tax', []], ['Income', '', n(p, x => x.R), 'review', []]]]]];
   const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu]);
   // Nothing moved: keep the same drawing so the lights run on without a jump.
   if (key === mapKey && mapCard?.closest('.view.active')) return mapCard;

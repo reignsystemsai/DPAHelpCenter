@@ -62,7 +62,7 @@ const dress = (board, group) => {
 };
 for (const id of ['kanbanBoard', 'creditBoard', 'taxBoard', 'reviewBoard']) {
   const board = document.getElementById(id); if (!board) continue;
-  board.classList.add('bd');
+  board.classList.add('ldb');
   const all = () => [...board.children].forEach(g => { dress(board, g); tally(g); });
   new MutationObserver(all).observe(board, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); all();
 }

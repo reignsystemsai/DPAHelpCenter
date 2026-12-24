@@ -1,55 +1,55 @@
 /* Lead boards: cards, switch, road and soft fields, the same pieces as the Track pages. */
-.mb-on #view-crm .bd,.mb-on .bd.bd{overflow:visible!important;padding:0!important;background:none!important;border:0!important}
-.mb-on .bd.bd>:is(.crm-group,.credit-group){width:100%!important;min-width:0!important;max-width:100%;margin:0 0 16px!important;border:0!important;border-radius:22px!important;background:rgba(255,255,255,.9)!important;box-shadow:0 12px 34px rgba(2,17,36,.07)!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none}
-.bd.bd>*::-webkit-scrollbar,.bd .stage-workflow::-webkit-scrollbar{display:none!important}
-.bd .bd-was{display:none!important}
-.mb-on main .bd.bd :is(.crm-group-title,.credit-group-title){position:sticky!important;left:0;z-index:5;display:flex!important;flex-wrap:wrap;align-items:center;gap:10px 16px;width:auto!important;min-width:0!important;max-width:100%!important;padding:18px 24px!important;background:none!important}
-.bd .bd-name{display:flex;align-items:baseline;gap:12px;flex:1;min-width:0;min-height:38px;padding:0;border:0;background:none;text-align:left;cursor:pointer}
-.mb-on main .bd.bd .bd-name strong{font:800 21px/1.3 Inter,Arial,sans-serif!important;letter-spacing:-.02em;color:#021124!important}
-.mb-on main .bd.bd .bd-n{font:300 23px Inter,Arial,sans-serif!important;color:#5A6478!important}
-.bd .bd-sw{display:flex;gap:4px;padding:4px;border-radius:16px;background:#EEF2FB}
-.mb-on main .bd.bd .bd-sw button{min-height:36px;padding:0 15px;border:0;border-radius:12px;background:none;color:#5A6478!important;font:700 13px Inter,Arial,sans-serif!important;cursor:pointer}
-.mb-on main .bd.bd .bd-sw button.on{background:#021124;color:#fff!important}
-.bd .bd-ch{flex:none;width:9px;height:9px;margin:-4px 4px 0 2px;border:solid #D22630;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
-.bd :has(>.bd-name[aria-expanded=true]) .bd-ch{transform:rotate(225deg);margin-top:5px}
-.bd .collapsed .bd-road{display:none}
+.mb-on #view-crm .ldb,.mb-on .ldb.ldb{overflow:visible!important;padding:0!important;background:none!important;border:0!important}
+.mb-on .ldb.ldb>:is(.crm-group,.credit-group){width:100%!important;min-width:0!important;max-width:100%;margin:0 0 16px!important;border:0!important;border-radius:22px!important;background:rgba(255,255,255,.9)!important;box-shadow:0 12px 34px rgba(2,17,36,.07)!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none}
+.ldb.ldb>*::-webkit-scrollbar,.ldb .stage-workflow::-webkit-scrollbar{display:none!important}
+.ldb .bd-was{display:none!important}
+.mb-on main .ldb.ldb :is(.crm-group-title,.credit-group-title){position:sticky!important;left:0;z-index:5;display:flex!important;flex-wrap:wrap;align-items:center;gap:10px 16px;width:auto!important;min-width:0!important;max-width:100%!important;padding:18px 24px!important;background:none!important}
+.ldb .bd-name{display:flex;align-items:baseline;gap:12px;flex:1;min-width:0;min-height:38px;padding:0;border:0;background:none;text-align:left;cursor:pointer}
+.mb-on main .ldb.ldb .bd-name strong{font:800 21px/1.3 Inter,Arial,sans-serif!important;letter-spacing:-.02em;color:#021124!important}
+.mb-on main .ldb.ldb .bd-n{font:300 23px Inter,Arial,sans-serif!important;color:#5A6478!important}
+.ldb .bd-sw{display:flex;gap:4px;padding:4px;border-radius:16px;background:#EEF2FB}
+.mb-on main .ldb.ldb .bd-sw button{min-height:36px;padding:0 15px;border:0;border-radius:12px;background:none;color:#5A6478!important;font:700 13px Inter,Arial,sans-serif!important;cursor:pointer}
+.mb-on main .ldb.ldb .bd-sw button.on{background:#021124;color:#fff!important}
+.ldb .bd-ch{flex:none;width:9px;height:9px;margin:-4px 4px 0 2px;border:solid #D22630;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.ldb :has(>.bd-name[aria-expanded=true]) .bd-ch{transform:rotate(225deg);margin-top:5px}
+.ldb .collapsed .bd-road{display:none}
 
 /* The road of stops */
-.bd .bd-road{position:sticky;left:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:8px 18px 20px}
-.bd .bd-road button{position:relative;display:block;padding:0 4px;border:0;background:none;color:#021124;text-align:center;cursor:pointer}
-.bd .bd-road button+button::before{content:"";position:absolute;top:28px;left:calc(-50% + 38px);right:calc(50% + 38px);height:4px;border-radius:4px;background:#DFE6F2}
-.bd .bd-road b{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 10px;border-radius:50%;background:#021124;color:#fff;font:300 25px/1 Inter,Arial,sans-serif;transition:box-shadow .2s}
-.bd .bd-road .z b{background:#fff;color:#D22630;box-shadow:inset 0 0 0 2px #D22630}
-.bd .bd-road strong{display:block;font:700 14px Inter,Arial,sans-serif;color:#5A6478}.bd .bd-road em{display:block;margin-top:2px;font:500 12px Inter,Arial,sans-serif;color:#7A8498}
-.bd .bd-road [aria-pressed=true] strong{color:#021124}.bd .bd-road [aria-pressed=true]::after{content:"";display:block;width:34px;height:4px;margin:9px auto 0;border-radius:4px;background:#D22630}
-.bd button:focus-visible{outline:2px solid #D22630;outline-offset:2px}
+.ldb .bd-road{position:sticky;left:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:8px 18px 20px}
+.ldb .bd-road button{position:relative;display:block;padding:0 4px;border:0;background:none;color:#021124;text-align:center;cursor:pointer}
+.ldb .bd-road button+button::before{content:"";position:absolute;top:28px;left:calc(-50% + 38px);right:calc(50% + 38px);height:4px;border-radius:4px;background:#DFE6F2}
+.ldb .bd-road b{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 10px;border-radius:50%;background:#021124;color:#fff;font:300 25px/1 Inter,Arial,sans-serif;transition:box-shadow .2s}
+.ldb .bd-road .z b{background:#fff;color:#D22630;box-shadow:inset 0 0 0 2px #D22630}
+.ldb .bd-road strong{display:block;font:700 14px Inter,Arial,sans-serif;color:#5A6478}.ldb .bd-road em{display:block;margin-top:2px;font:500 12px Inter,Arial,sans-serif;color:#7A8498}
+.ldb .bd-road [aria-pressed=true] strong{color:#021124}.ldb .bd-road [aria-pressed=true]::after{content:"";display:block;width:34px;height:4px;margin:9px auto 0;border-radius:4px;background:#D22630}
+.ldb button:focus-visible{outline:2px solid #D22630;outline-offset:2px}
 
 /* Rows */
-.mb-on .bd.bd .stage-workflow{width:100%!important;max-width:100%!important;padding:0!important;border:0!important;background:none!important;overflow-x:auto!important;scrollbar-width:none}
-.mb-on .bd.bd .workflow-grid{grid-template-columns:46px 230px;grid-auto-flow:column;grid-auto-columns:184px;min-width:100%;width:max-content}
-.mb-on .bd.bd .workflow-grid>[hidden]{display:none!important}
-.mb-on main .bd.bd :is(.crm-grid,.workflow-grid,.credit-grid)>*{display:flex;align-items:center;min-height:58px;padding:8px 10px!important;border:0!important;font:500 13.5px Inter,Arial,sans-serif!important;color:#021124}
-.mb-on main .bd.bd :is(.crm-head,.workflow-grid-head,.credit-grid-head){background:none!important;border:0!important}
-.mb-on main .bd.bd :is(.crm-head,.workflow-grid-head,.credit-grid-head)>*{min-height:38px;padding:4px 10px!important;font:600 12.5px Inter,Arial,sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:#5A6478!important;background:none!important}
-.mb-on main .bd.bd :is(.crm-row,.credit-grid-row){border:0!important;border-top:1px solid rgba(2,17,36,.07)!important;background:none!important;box-shadow:none!important}
-.mb-on main .bd.bd :is(.crm-select-cell,.crm-name,.credit-name){position:sticky;z-index:2;background:#fff!important}
-.mb-on main .bd.bd .crm-select-cell{left:0;padding:0 0 0 14px!important}.mb-on main .bd.bd :is(.crm-name,.credit-name),.mb-on main .bd.bd :is(.crm-head,.workflow-grid-head,.credit-grid-head)>:nth-child(2){position:sticky;left:46px;z-index:2;background:#fff!important}
-.mb-on main .bd.bd :is(.crm-name,.credit-name),.mb-on main .bd.bd :is(.crm-name,.credit-name)>span{font-weight:700!important;font-size:15px!important;color:#021124!important}
-.mb-on main .bd.bd :is(.crm-row,.credit-grid-row):hover>*{background:#F5F8FF!important}
-.mb-on main .bd.bd :is(.crm-row,.credit-grid-row).selected>*{background:#EEF3FF!important}
-.mb-on main .bd.bd .stage-dot{width:9px;height:9px;min-width:9px;flex:0 0 9px;margin-right:10px;background:#D22630;box-shadow:0 0 0 4px rgba(210,38,48,.1)}
-.mb-on main .bd.bd .grab-handle{margin-right:9px;font-size:14px!important;color:#C3CCDC!important}
-.mb-on main .bd.bd input[type=checkbox]{width:17px!important;height:17px!important;min-width:17px;flex:0 0 17px;accent-color:#021124}
-.mb-on main .bd.bd :is(.crm-status,.credit-fico,.prep-cell-status){min-width:0;padding:6px 12px;border-radius:99px;background:#EEF1F6;color:#5A6478;font:700 12px Inter,Arial,sans-serif}
-.mb-on main .bd.bd .crm-status.yes{background:#021124;color:#fff}.mb-on main .bd.bd :is(.crm-status.score,.credit-fico){background:none;padding:0;color:#021124;font:300 21px Inter,Arial,sans-serif}
-.mb-on main .bd.bd .owner-assign{font:600 13px Inter,Arial,sans-serif;color:#021124}.mb-on main .bd.bd .owner-avatar{width:28px;height:28px;background:#021124;font-size:10px}.mb-on main .bd.bd .owner-avatar.unassigned{background:#fff;border:1.5px dashed #D22630;color:#D22630;font-size:15px}
-.mb-on main .bd.bd :is(.workflow-field,.credit-status){width:100%;height:40px;border:0!important;border-radius:12px;background-color:#F3F6FF;color:#021124;padding:0 12px;font:600 13px Inter,Arial,sans-serif;outline:0}
-.mb-on main .bd.bd select:is(.workflow-field,.credit-status){appearance:none;-webkit-appearance:none;padding-right:28px;text-overflow:ellipsis;cursor:pointer;background:#F3F6FF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' fill='none' stroke='%23D22630' stroke-width='2'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 11px center}
-.mb-on main .bd.bd .workflow-field:focus{box-shadow:0 0 0 2px rgba(210,38,48,.35)}.mb-on main .bd.bd .workflow-field::placeholder{color:#9AA5B8;font-weight:500}
-.mb-on main .bd.bd .contract-pull{width:40px;height:40px;border-radius:12px;background:#021124;color:#fff;font-size:15px}
-.mb-on main .bd.bd .workflow-daisy{min-height:40px;border-radius:12px;background:none;box-shadow:inset 0 0 0 1.5px #D22630;color:#D22630;font:700 12.5px Inter,Arial,sans-serif;text-transform:lowercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mb-on main .bd.bd .workflow-daisy::first-letter{text-transform:uppercase}
-.mb-on main .bd.bd :is(.workflow-empty,.crm-empty){position:sticky;left:0;border:0;background:none;padding:8px 24px 24px;text-align:left;font:500 14px Inter,Arial,sans-serif;color:#5A6478}
-.mb-on .bd.bd .drag-over{outline:2px solid #D22630;outline-offset:-2px}
+.mb-on .ldb.ldb .stage-workflow{width:100%!important;max-width:100%!important;padding:0!important;border:0!important;background:none!important;overflow-x:auto!important;scrollbar-width:none}
+.mb-on .ldb.ldb .workflow-grid{grid-template-columns:46px 230px;grid-auto-flow:column;grid-auto-columns:184px;min-width:100%;width:max-content}
+.mb-on .ldb.ldb .workflow-grid>[hidden]{display:none!important}
+.mb-on main .ldb.ldb :is(.crm-grid,.workflow-grid,.credit-grid)>*{display:flex;align-items:center;min-height:58px;padding:8px 10px!important;border:0!important;font:500 13.5px Inter,Arial,sans-serif!important;color:#021124}
+.mb-on main .ldb.ldb :is(.crm-head,.workflow-grid-head,.credit-grid-head){background:none!important;border:0!important}
+.mb-on main .ldb.ldb :is(.crm-head,.workflow-grid-head,.credit-grid-head)>*{min-height:38px;padding:4px 10px!important;font:600 12.5px Inter,Arial,sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:#5A6478!important;background:none!important}
+.mb-on main .ldb.ldb :is(.crm-row,.credit-grid-row){border:0!important;border-top:1px solid rgba(2,17,36,.07)!important;background:none!important;box-shadow:none!important}
+.mb-on main .ldb.ldb :is(.crm-select-cell,.crm-name,.credit-name){position:sticky;z-index:2;background:#fff!important}
+.mb-on main .ldb.ldb .crm-select-cell{left:0;padding:0 0 0 14px!important}.mb-on main .ldb.ldb :is(.crm-name,.credit-name),.mb-on main .ldb.ldb :is(.crm-head,.workflow-grid-head,.credit-grid-head)>:nth-child(2){position:sticky;left:46px;z-index:2;background:#fff!important}
+.mb-on main .ldb.ldb :is(.crm-name,.credit-name),.mb-on main .ldb.ldb :is(.crm-name,.credit-name)>span{font-weight:700!important;font-size:15px!important;color:#021124!important}
+.mb-on main .ldb.ldb :is(.crm-row,.credit-grid-row):hover>*{background:#F5F8FF!important}
+.mb-on main .ldb.ldb :is(.crm-row,.credit-grid-row).selected>*{background:#EEF3FF!important}
+.mb-on main .ldb.ldb .stage-dot{width:9px;height:9px;min-width:9px;flex:0 0 9px;margin-right:10px;background:#D22630;box-shadow:0 0 0 4px rgba(210,38,48,.1)}
+.mb-on main .ldb.ldb .grab-handle{margin-right:9px;font-size:14px!important;color:#C3CCDC!important}
+.mb-on main .ldb.ldb input[type=checkbox]{width:17px!important;height:17px!important;min-width:17px;flex:0 0 17px;accent-color:#021124}
+.mb-on main .ldb.ldb :is(.crm-status,.credit-fico,.prep-cell-status){min-width:0;padding:6px 12px;border-radius:99px;background:#EEF1F6;color:#5A6478;font:700 12px Inter,Arial,sans-serif}
+.mb-on main .ldb.ldb .crm-status.yes{background:#021124;color:#fff}.mb-on main .ldb.ldb :is(.crm-status.score,.credit-fico){background:none;padding:0;color:#021124;font:300 21px Inter,Arial,sans-serif}
+.mb-on main .ldb.ldb .owner-assign{font:600 13px Inter,Arial,sans-serif;color:#021124}.mb-on main .ldb.ldb .owner-avatar{width:28px;height:28px;background:#021124;font-size:10px}.mb-on main .ldb.ldb .owner-avatar.unassigned{background:#fff;border:1.5px dashed #D22630;color:#D22630;font-size:15px}
+.mb-on main .ldb.ldb :is(.workflow-field,.credit-status){width:100%;height:40px;border:0!important;border-radius:12px;background-color:#F3F6FF;color:#021124;padding:0 12px;font:600 13px Inter,Arial,sans-serif;outline:0}
+.mb-on main .ldb.ldb select:is(.workflow-field,.credit-status){appearance:none;-webkit-appearance:none;padding-right:28px;text-overflow:ellipsis;cursor:pointer;background:#F3F6FF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' fill='none' stroke='%23D22630' stroke-width='2'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 11px center}
+.mb-on main .ldb.ldb .workflow-field:focus{box-shadow:0 0 0 2px rgba(210,38,48,.35)}.mb-on main .ldb.ldb .workflow-field::placeholder{color:#9AA5B8;font-weight:500}
+.mb-on main .ldb.ldb .contract-pull{width:40px;height:40px;border-radius:12px;background:#021124;color:#fff;font-size:15px}
+.mb-on main .ldb.ldb .workflow-daisy{min-height:40px;border-radius:12px;background:none;box-shadow:inset 0 0 0 1.5px #D22630;color:#D22630;font:700 12.5px Inter,Arial,sans-serif;text-transform:lowercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mb-on main .ldb.ldb .workflow-daisy::first-letter{text-transform:uppercase}
+.mb-on main .ldb.ldb :is(.workflow-empty,.crm-empty){position:sticky;left:0;border:0;background:none;padding:8px 24px 24px;text-align:left;font:500 14px Inter,Arial,sans-serif;color:#5A6478}
+.mb-on .ldb.ldb .drag-over{outline:2px solid #D22630;outline-offset:-2px}
 
 /* Top button, forecast and the bar that appears when leads are ticked */
 .mb-on #view-crm .page-head .primary{white-space:nowrap}
@@ -63,10 +63,10 @@
 .mb-on #monthPanel .carry-note{padding:0 24px 20px;font:500 12.5px Inter,Arial,sans-serif}
 .mb-on .batch-bar{border:0;border-radius:20px;padding:10px 14px;background:rgba(255,255,255,.88)}.mb-on .batch-bar :is(.batch-count,.batch-action,.batch-move,.batch-month){font:700 13px Inter,Arial,sans-serif}
 @media(max-width:760px){
-  .mb-on main .bd.bd :is(.crm-group-title,.credit-group-title){padding:16px 18px!important}
-  .bd .bd-name{flex:1 1 60%}.bd .bd-ch{order:1}.bd .bd-sw{order:2;width:100%}.mb-on main .bd.bd .bd-sw button{flex:1;padding:0 6px;min-height:42px}
-  .bd .bd-road{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 0;padding:6px 10px 18px}.bd .bd-road button::before{display:none}.bd .bd-road b{width:52px;height:52px;font-size:22px}.bd .bd-road strong{font-size:12.5px}.bd .bd-road em{font-size:11px}
-  .mb-on .bd.bd .workflow-grid{grid-template-columns:42px 170px;grid-auto-columns:172px}.mb-on main .bd.bd .crm-name .grab-handle{display:none}
-  .mb-on main .bd.bd :is(.crm-name,.credit-name),.mb-on main .bd.bd :is(.crm-head,.workflow-grid-head,.credit-grid-head)>:nth-child(2){left:42px}
-  .mb-on main .bd.bd :is(.workflow-field,.credit-status){font-size:16px!important}
+  .mb-on main .ldb.ldb :is(.crm-group-title,.credit-group-title){padding:16px 18px!important}
+  .ldb .bd-name{flex:1 1 60%}.ldb .bd-ch{order:1}.ldb .bd-sw{order:2;width:100%}.mb-on main .ldb.ldb .bd-sw button{flex:1;padding:0 6px;min-height:42px}
+  .ldb .bd-road{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 0;padding:6px 10px 18px}.ldb .bd-road button::before{display:none}.ldb .bd-road b{width:52px;height:52px;font-size:22px}.ldb .bd-road strong{font-size:12.5px}.ldb .bd-road em{font-size:11px}
+  .mb-on .ldb.ldb .workflow-grid{grid-template-columns:42px 170px;grid-auto-columns:172px}.mb-on main .ldb.ldb .crm-name .grab-handle{display:none}
+  .mb-on main .ldb.ldb :is(.crm-name,.credit-name),.mb-on main .ldb.ldb :is(.crm-head,.workflow-grid-head,.credit-grid-head)>:nth-child(2){left:42px}
+  .mb-on main .ldb.ldb :is(.workflow-field,.credit-status){font-size:16px!important}
 }
