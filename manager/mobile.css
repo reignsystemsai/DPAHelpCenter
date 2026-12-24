@@ -31,7 +31,7 @@
   .mbx .bar select{padding:12px 30px 12px 13px;background-position:right 12px center;font-size:15.5px!important;letter-spacing:-.02em;text-overflow:ellipsis}
 
   /* Roads run top to bottom: circle on the left, its numbers beside it, the red dot travels down */
-  .mbx .cv-scroll{overflow:visible;padding:6px 0 0}
+  .mbx .cv-scroll{scrollbar-width:none}.mbx .cv-scroll:has(>.cv-r){overflow:visible;padding:6px 0 0}
   .mbx .cv-r{display:block;min-width:0}
   .mbx .cv-r:before{display:none}
   .mbx .cv-s:not(:last-child):before{content:"";position:absolute;left:30px;top:32px;bottom:-32px;width:4px;background:#DFE6F2}
@@ -67,8 +67,13 @@
   :is(.crm-board,.credit-board,.helux-board,.table-wrap,.pd-table-scroll,.webinar-library,.month-strip){scrollbar-width:none;-webkit-overflow-scrolling:touch}
   :is(.crm-board,.credit-board,.helux-board,.table-wrap,.pd-table-scroll,.webinar-library)::-webkit-scrollbar{display:none}
 
-  .prep-daily-menu .prep-daily-popover{position:fixed!important;inset:auto 14px 14px 14px!important;width:auto!important;max-height:80dvh;overflow:auto;z-index:60}
+  .prep-daily-menu[open]{flex:1 1 100%}.prep-daily-menu .prep-daily-popover{position:static!important;width:auto!important;margin-top:10px}
   .prep-daily-popover *{max-width:100%}
+  /* Nothing on a phone reads smaller than this */
+  .eyebrow{font-size:11px!important}.page-head p,.panel-head p,.content .muted{font-size:13px!important;line-height:1.45}
+  .content :is(.primary,.secondary){font-size:13px!important;min-height:44px}
+  .content :is(.pill,.tab,.stat-label,.stat small,.panel small){font-size:11px!important}
+  #askDaisyStatus{font-size:9px!important}
   dialog{max-width:calc(100vw - 20px)}
 }
 @keyframes mbdotdown{0%{top:27px;opacity:0}8%,90%{opacity:1}100%{top:calc(var(--to) - 50%/var(--n,7) + 27px);opacity:0}}
