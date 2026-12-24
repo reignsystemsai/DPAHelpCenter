@@ -1,13 +1,13 @@
-// The goals on each track, and how many people reached each one. A person counts at a goal once they reach it or any later one.
+// The goals on each track, and how many people reached each one. Only a step someone really took is counted as reached.
 const first = (...k) => x => { const d = k.flatMap(q => x.e[q] || []); return d.length ? new Date(Math.min(...d)) : null; };
 const ready = x => x.D ? x.in : null;
-// at: the date someone reached the goal. need: skip people this goal doesn't apply to. No "at" means nothing records it yet.
+// at: the date someone reached the goal. need: skip people this goal doesn't apply to. open: people can go on without it. No "at" means nothing records it yet.
 export const GOALS = {
   start: { who: () => true, list: [{ n: 'Call booked', at: first('bk') }, { n: 'Call completed', at: first('lc', 'pu') }] },
   credit: { who: x => x.C, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Credit path chosen' }, { n: 'Report uploaded', at: first('rc') }, { n: 'Report reviewed', at: first('rv') }, { n: 'Credit done', at: x => x.dC?.length ? new Date(Math.min(...x.dC)) : null }, { n: 'DPA Ready', at: ready }] },
   tax: { who: x => x.T, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Returns uploaded', at: first('up') }, { n: 'Taxes done', at: first('dT') }, { n: 'DPA Ready', at: ready }] },
   income: { who: x => x.R, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Income + debts', at: first('dI'), need: x => x.I }, { n: 'Job history', at: first('dJ'), need: x => x.J }, { n: 'DPA Ready', at: ready }] },
-  dpa: { who: x => x.D, list: [{ n: 'Call booked', at: first('bk') }, { n: 'Application started', at: first('ap') }, { n: 'Application submitted', at: first('sb') }, { n: 'Pre-approved', at: first('la') }, { n: 'Realtor meetup', at: first('ac') }] }
+  dpa: { who: x => x.D, list: [{ n: 'Call booked', at: first('bk'), open: true }, { n: 'Application started', at: first('ap') }, { n: 'Application submitted', at: first('sb') }, { n: 'Pre-approved', at: first('la') }, { n: 'Realtor meetup', at: first('ac') }] }
 };
 const DAY = 864e5;
 // The choices in the menu, in days back from today. Months are real calendar months.
@@ -25,23 +25,26 @@ export function score(track, people, from = 0, to = Date.now()) {
     const start = +(track === 'dpa' ? x.in : x.t), dates = list.map(g => +(g.at?.(x) || Infinity));
     // Their own steps and replies. A text we sent is not them moving.
     const did = [start, ...Object.values(x.e).flat(), ...(x.dC || []), ...x.m.filter(q => !q.out).map(q => q.t)].map(Number).filter(d => d < to);
-    // Reaching a later goal means the earlier ones are behind them too.
-    return { x, start, hit: list.map((g, i) => Math.max(start, Math.min(...dates.slice(i)))), gone: x.arc ? +(x.arcAt || x.last) : Infinity, last: Math.max(...did) };
+    // own: the day they took this step. hit: the day it was behind them, which a later step also does.
+    return { x, start, own: dates.map(q => Math.max(start, q)), hit: list.map((g, i) => Math.max(start, Math.min(...dates.slice(i)))), gone: x.arc ? +(x.arcAt || x.last) : Infinity, last: Math.max(...did) };
   });
+  let ahead = 0; // still at a goal people can go on without, so they could be taking this step too
   const out = list.map((g, i) => {
     if (!g.at) return { n: g.n, uncounted: true };
-    let reached = 0, waiting = 0, stalled = 0, archived = 0, helped = 0; const sent = { call: 0, sms: 0, email: 0 };
-    for (const { x, start, hit, gone, last } of spots) {
+    let reached = 0, skipped = 0, waiting = 0, stalled = 0, archived = 0, helped = 0; const sent = { call: 0, sms: 0, email: 0 };
+    for (const { x, start, own, hit, gone, last } of spots) {
       if (g.need && !g.need(x)) continue;
       let p = i - 1; while (p >= 0 && (!list[p].at || list[p].need && !list[p].need(x))) p--;
       const came = p < 0 ? start : hit[p], left = Math.min(hit[i], Math.max(gone, came));
+      if (own[i] >= from && own[i] < to && own[i] > hit[i]) { reached++; tot.add(x); continue; } // took this step after a later one
       if (came >= to || left < from || (hit[i] === Infinity && gone < from)) continue; // not at this goal in these days
       tot.add(x);
       const ours = x.m.filter(q => q.out && q.t >= came && q.t < Math.min(left, to));
       ours.forEach(q => { if (q.t >= from) sent[q.ch]++; });
-      if (hit[i] < to) { reached++; if (ours.length) helped++; } else if (gone < to) archived++; else { waiting++; if (to - last > DAY) stalled++; }
+      if (own[i] < to && own[i] === hit[i]) { reached++; if (ours.length) helped++; } else if (hit[i] < to) skipped++; else if (gone < to) archived++; else { waiting++; if (to - last > DAY) stalled++; }
     }
-    return { n: g.n, reached, of: reached + waiting + archived, waiting, stalled, archived, sent, helped };
+    const of = reached + waiting + archived + ahead; ahead = g.open ? waiting + archived : 0;
+    return { n: g.n, reached, of, skipped, waiting, stalled, archived, sent, helped };
   });
   const worst = out.filter(g => !g.uncounted && g.stalled).sort((a, b) => b.stalled - a.stalled || b.waiting - a.waiting)[0] || null;
   return { total: tot.size, goals: out, worst };

@@ -15,9 +15,9 @@ test('counts who reached each goal, who stalled, and what was sent on the way', 
   assert.deepEqual([s.goals[0].reached, s.goals[0].of, s.goals[0].waiting, s.goals[0].stalled, s.goals[0].sent.sms, s.goals[0].helped], [1, 4, 2, 1, 2, 1]);
   assert.deepEqual([s.goals[1].reached, s.goals[1].of, s.goals[1].stalled], [0, 1, 1]);
 });
-test('a later goal fills in the earlier ones, and an uncounted goal never looks like a stall', () => {
+test('a skipped goal is never counted as reached, and an uncounted goal never looks like a stall', () => {
   const s = score('credit', [person({ C: true }, { rc: [d(20)] }), person({ C: true }, { lg: [d(90)] })], 0, NOW);
-  assert.equal(s.goals[0].reached, 2); assert.equal(s.goals[1].uncounted, true); assert.deepEqual([s.goals[2].reached, s.goals[2].of, s.goals[2].waiting], [1, 2, 1]);
+  assert.deepEqual([s.goals[0].reached, s.goals[0].skipped, s.goals[0].waiting], [1, 1, 0]); assert.equal(s.goals[1].uncounted, true); assert.deepEqual([s.goals[2].reached, s.goals[2].of, s.goals[2].waiting], [1, 2, 1]);
 });
 test('income people skip the half they do not need', () => {
   const s = score('income', [person({ R: true, J: true }, { lg: [d(50)] })], 0, NOW);
@@ -40,4 +40,10 @@ test('a text from us does not hide a stall', () => assert.equal(score('credit', 
 test('the menu covers today through 12 months', () => {
   assert.deepEqual(SPANS.map(q => q[1]), ['Today', 'Yesterday', '7 days', '14 days', '30 days', '90 days', '6 months', '12 months']);
   const t = range('0', NOW), y = range('1', NOW); assert.equal(y[1], t[0]); assert.equal(t[1], NOW); assert.ok(range('89', NOW)[0] < Date.parse('2026-10-01')); assert.ok(range('12m', NOW)[0] < Date.parse('2026-01-01'));
+});
+test('DPA Ready counts only real bookings, and everyone who is ready can start an application', () => {
+  const b = (e, o) => person({ D: true, ...o }, e), s = score('dpa', [b({ ap: [d(90)] }), b({ ap: [d(90)], sb: [d(80)], bk: [d(10)] }), b({ bk: [d(95)], ap: [d(90)] }), b()], 0, NOW);
+  assert.deepEqual([s.goals[0].reached, s.goals[0].skipped, s.goals[0].waiting, s.goals[0].of], [2, 1, 1, 3]);
+  assert.deepEqual([s.goals[1].reached, s.goals[1].of], [3, 4]);
+  assert.deepEqual([s.goals[2].reached, s.goals[2].of, s.goals[2].waiting], [1, 3, 2]);
 });
