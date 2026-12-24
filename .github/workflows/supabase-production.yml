@@ -43,6 +43,8 @@ jobs:
         run: node --test test/dpa-email-brand.test.mjs test/dpa-ready-journey-sms.test.mjs test/prephub-owner-ready-alert.test.mjs test/prephub-plan-sms.test.mjs supabase/functions/prephub-autopilot/policy.test.mjs
       - name: Check SMS destination validation
         run: node --test test/prephub-sms-destination.test.mjs
+      - name: Check Daisy call results reach the lead record
+        run: node --test test/daisy-call-result.test.mjs
       - name: Check the deployment runner
         run: node --check scripts/deploy-supabase.mjs
 
