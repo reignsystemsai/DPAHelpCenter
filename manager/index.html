@@ -1189,7 +1189,7 @@
       }
     }
     let prepSectionEvidence=new Map(),prepSectionEvidenceReady=false;
-    let managerDataRequest, managerDataPending;
+    let managerDataRequest, managerDataPending, managerDataChanged=false, managerDataLoadedAt=0;
     function loadManagerData(){
       if(managerDataRequest){
         managerDataPending ??= managerDataRequest.catch(()=>{}).then(()=>{
@@ -1198,7 +1198,7 @@
         });
         return managerDataPending;
       }
-      managerDataRequest=fetchManagerData().finally(()=>{managerDataRequest=undefined;});
+      managerDataChanged=false;managerDataLoadedAt=Date.now();managerDataRequest=fetchManagerData().finally(()=>{managerDataRequest=undefined;});
       return managerDataRequest;
     }
     async function fetchManagerData(){
@@ -2617,13 +2617,21 @@
     document.getElementById("managerResendCode").addEventListener("click",sendManagerCode);
     managerCode.addEventListener("input",event=>{event.target.value=event.target.value.replace(/\D/g,"").slice(0,6)});
     document.getElementById("managerLoginForm").addEventListener("submit",async event=>{event.preventDefault();const code=managerCode.value.trim();managerAuthMessage.classList.remove("success");if(!/^\d{6}$/.test(code)){managerAuthMessage.textContent="Enter the six-digit code from your email.";managerCode.focus();return}managerAuthMessage.textContent="Checking your code…";const {data,error}=await supabaseClient.functions.invoke("manager-login",{body:{action:"verify_code",email:managerEmail.value.trim(),code}});if(error||data?.error||!data?.token_hash){managerAuthMessage.textContent=await managerCodeError(data,error,"That code could not be verified.");managerCode.select();return}const verified=await supabaseClient.auth.verifyOtp({token_hash:data.token_hash,type:"email"});if(verified.error||!verified.data.session){managerAuthMessage.textContent=verified.error?.message||"That code could not be verified.";return}try{await authorizeManager(verified.data.session)}catch(authError){managerAuthMessage.textContent=authError.message||"Network Manager access could not be opened."}});
-    function refreshManagerLive(){if(managerSession)void loadManagerData().catch(console.error);}
+    // Reload the full data set only after something changed (at most every 15 seconds),
+    // plus one catch-up every 2 minutes for the tables the change check does not cover.
+    function refreshManagerLive(){managerDataChanged=true;}
+    function refreshManagerIfDue(){
+      if(!managerSession||document.hidden||managerDataRequest)return;
+      const age=Date.now()-managerDataLoadedAt;
+      if((managerDataChanged&&age>=15000)||age>=120000)void loadManagerData().catch(error=>{managerDataChanged=true;console.error(error)});
+    }
+    window.addEventListener("manager-data-changed",refreshManagerLive);
     supabaseClient.channel("network-manager-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"manager_prephub_activity"},refreshManagerLive).on("postgres_changes",{event:"*",schema:"public",table:"prephub_leads"},refreshManagerLive).on("postgres_changes",{event:"*",schema:"public",table:"lead_operations"},refreshManagerLive).on("postgres_changes",{event:"*",schema:"public",table:"lead_communications"},refreshManagerLive).on("postgres_changes",{event:"*",schema:"public",table:"helux_cases"},refreshManagerLive).on("postgres_changes",{event:"*",schema:"public",table:"webinars"},refreshManagerLive).subscribe();
     renderKanban();updateMetrics();renderMonths();renderPrep();renderCredit();renderTax();renderReview();renderHelux();syncWebinarForm();renderWebinarLibrary();bindToasts();bootstrapManager();
     window.addEventListener("prephub-manager-authenticated",refreshLiveCounters);
     document.addEventListener("visibilitychange",refreshLiveCounters);
-    window.setInterval(refreshLiveCounters,3000);
-    window.setInterval(refreshManagerLive,10000);
+    window.setInterval(refreshLiveCounters,15000);
+    window.setInterval(refreshManagerIfDue,1000);
   </script>
 <script src="/manager/live-call.js?v=20261216-brand"></script>
 <script src="/manager/daisy.js?v=20261216-brand"></script>
@@ -2652,7 +2660,7 @@
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-1"></script>
-<script type="module" src="/manager/motherboard.mjs?v=36"></script>
+<script type="module" src="/manager/motherboard.mjs?v=20261224-light"></script>
 <script type="module" src="/manager/mobile.mjs?v=1"></script>
 <script type="module" src="/manager/house.mjs?v=1"></script>
 <script type="module" src="/manager/boards.mjs?v=1"></script>
