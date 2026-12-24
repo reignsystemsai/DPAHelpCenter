@@ -3,27 +3,13 @@ const numbers = new Intl.NumberFormat("en-US");
 const sections = new Map();
 const animations = new WeakMap();
 const histories = new WeakMap();
-const storageKey = "dpa-manager-sections-v1";
-
-try {
-  for (const [key, open] of Object.entries(JSON.parse(localStorage.getItem(storageKey) || "{}"))) {
-    sections.set(key, open === true);
-  }
-} catch {
-  // The controls still work when browser storage is unavailable.
-}
 
 export function initSection(section) {
   const key = section.dataset.digitalSection;
   section.open = sections.get(key) === true;
   section.addEventListener("toggle", () => {
     if (section.open === (sections.get(key) === true)) return;
-    sections.set(key, section.open);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(sections)));
-    } catch {
-      // Keep the current session's preference in memory.
-    }
+    sections.set(key, section.open); // open sections last for this visit; every visit starts with them closed
   });
 }
 
