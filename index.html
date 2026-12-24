@@ -298,7 +298,6 @@ border:3px solid #fff;
 .dpa-premium-warn{color:#D22630!important}
 
 .dpa-select-grid{display:grid;gap:8px;margin-top:10px}
-.dpa-tax-years{grid-template-columns:repeat(3,1fr)}.dpa-tax-years .dpa-select-card{text-align:center;padding:16px 8px}.dpa-tax-years .dpa-select-title{font-size:18px}.dpa-tax-other{grid-template-columns:1fr 1fr}.dpa-tax-other .dpa-select-card{text-align:center}
 .dpa-select-card{width:100%;border-radius:16px;padding:12px;text-align:left;color:#021124;cursor:pointer;transition:.22s ease}
 .dpa-select-card.active{background:#021124!important;color:#fff!important;border-color:#021124!important;box-shadow:0 12px 28px rgba(2,17,36,.22)!important}
 .dpa-select-card.active .dpa-select-title,.dpa-select-card.active .dpa-select-copy{color:#fff!important}
@@ -1569,10 +1568,8 @@ wrap.innerHTML=`
 <div class="dpa-premium-mini">${q.mini}</div>
 <div class="dpa-premium-title">Which tax returns do you have?</div>
 <div class="dpa-premium-explain">Tap every year you’ve filed.</div>
-<div class="dpa-select-grid dpa-tax-years">
+<div class="dpa-select-grid">
 ${dpaTaxYears().offered.map(y=>`<button type="button" class="dpa-select-card" aria-pressed="false" data-tax-year="${y}" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">${y}</div></button>`).join("")}
-</div>
-<div class="dpa-select-grid dpa-tax-other">
 <button type="button" class="dpa-select-card" aria-pressed="false" data-tax-other="not_filed_recently" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">None of these</div></button>
 <button type="button" class="dpa-select-card" aria-pressed="false" data-tax-other="not_sure" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">Not sure</div></button>
 </div>

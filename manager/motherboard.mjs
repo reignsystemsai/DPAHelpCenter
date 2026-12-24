@@ -145,7 +145,9 @@ async function load() {
       b: m.sec === 'dpa' ? 'ready' : s['Payment'] ? (s['DPA ready'] ? 'handoff' : 'closed') : s['Report collected'] ? 'proc' : s['Picked up'] ? 'eng' : m.sec === 'archive' ? 'arch' : 'new' };
   });
   if (CV) CV = oneClient(CV);
+  P.forEach(x => { x.dC = L(x.ids.map(i => ts[i]?.credit)); });
   (CV || []).forEach(c => { const x = byId.get(c.id); if (x) x.m = c.m; c.m.forEach(q => { if (q.out && !q.auto && q.ch !== 'email') beat('hand', q.t); }); Object.values(c.s).forEach(d => beat('hand', d)); });
+  window.mbPeople = () => P; window.dispatchEvent(new Event('mb-people')); // the Call journey counts its goals from the same people
 }
 
 const FROM = () => { const d = new Date(mid); d.setDate(d.getDate() - PER[F.cur]); return d; };
