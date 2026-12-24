@@ -1,6 +1,6 @@
 // The call journey: each track top to bottom, and the call Daisy makes wherever someone stalls.
-import { JOURNEY, RHYTHM, RULES } from './call-journey-scripts.mjs?v=2';
-import { GOALS, SPANS, range, score, callList } from './call-journey-goals.mjs?v=2';
+import { JOURNEY, RHYTHM, RULES } from './call-journey-scripts.mjs?v=3';
+import { GOALS, SPANS, range, score, callList } from './call-journey-goals.mjs?v=3';
 const H = (tag, cls, ...kids) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...kids.filter(k => k != null)); return el; };
 const KEY = 'dpa-call-journey-draft';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -40,13 +40,14 @@ beat.append(row(beat, H('strong', '', 'The rhythm'), H('em', '', 'How fast and h
     H('ol', '', ...r.steps.map(([t, what]) => H('li', /call/i.test(what) ? 'c' : '', H('i'), H('b', '', what), H('span', '', t)))))),
     H('ul', '', ...RULES.map(x => H('li', '', x)))));
 root.append(beat);
-const shown = [];
+const shown = [], subs = H('div', 'cj-subs'); // every track sits under New lead
 for (const t of JOURNEY) {
   const card = H('div', 'cj-t');
   const stall = H('small', '', t.calls.length + ' calls'), goals = H('ol', 'cj-goals', ...GOALS[t.id].list.map((g, i) => H('li', '', H('i', '', i + 1), H('strong', '', g.n))));
   card.append(row(card, H('strong', '', t.name), H('em', '', t.note), stall), H('div', 'cj-road', goals), H('ol', 'cj-road', ...t.calls.map(c => call(c, t.id))));
-  root.append(card); shown.push({ t, card, stall, goals });
+  (t.id === 'start' ? root : subs).append(card); shown.push({ t, card, stall, goals });
 }
+root.append(subs);
 const some = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 const days = ms => { const d = Math.floor(ms / 864e5); return d < 1 ? 'Less than a day' : some(d, 'day'); };
 const phone = ph => { if (!ph) return ''; const a = H('a', '', '(' + ph.slice(0, 3) + ') ' + ph.slice(3, 6) + '-' + ph.slice(6)); a.href = 'tel:+1' + ph; return a; };

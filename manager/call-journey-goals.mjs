@@ -66,7 +66,7 @@ const HERE = {
 };
 // The one track we work someone on first: DPA Ready, then their first call, then credit, taxes, income.
 export const mainTrack = x => x.D ? 'dpa' : !spoke(x) && !has(x, 'lg', 'rc') ? 'start' : x.C && !x.dC?.length ? 'credit' : x.T && !has(x, 'dT') ? 'tax' : x.R && !(((!x.I) || has(x, 'dI')) && (!x.J || has(x, 'dJ'))) ? 'income' : x.C ? 'credit' : x.T ? 'tax' : 'income';
-const NAMES = { start: 'Before a track', credit: 'Credit', tax: 'Taxes', income: 'Income', dpa: 'DPA Ready' };
+const NAMES = { start: 'New lead', credit: 'Credit', tax: 'Taxes', income: 'Income', dpa: 'DPA Ready' };
 // When the current spot began: the day they finished the last step, or the day they came in.
 const since = (track, x) => { const l = GOALS[track].list, d = l.map(g => g.at?.(x)).filter(Boolean).map(Number), s = +(track === 'dpa' ? x.in : x.t); return Math.max(s, ...d, track === 'dpa' && x.ask && !has(x, 'ap') ? +x.ask : 0); };
 const HOURS = t => /^Day (\d+)/.test(t) ? +t.slice(4) * 24 : /hour/.test(t) ? parseInt(t) : /Monthly/.test(t) ? Infinity : t === 'Same day' ? 4 : 0;

@@ -3,7 +3,7 @@
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
-import { SPANS, range } from './call-journey-goals.mjs?v=2';
+import { SPANS, range } from './call-journey-goals.mjs?v=3';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
 const $ = s => document.querySelector(s), nav = v => $('.nav-btn[data-view=' + v + ']');
@@ -741,7 +741,7 @@ const watch = async () => {
 let stamp = null, asking = false;
 const live5 = async () => {
   if (asking || busy || document.hidden) return; asking = true;
-  try { const now = await rpc('manager_change_stamp').catch(() => 'every ' + Math.floor(Date.now() / 15000)), first = stamp === null, moved = now !== stamp; stamp = now; if (moved && !first) await refresh(); } finally { asking = false; }
+  try { const now = await rpc('manager_change_stamp').catch(() => 'every ' + Math.floor(Date.now() / 15000)), first = stamp === null, moved = now !== stamp; stamp = now; if (moved && !first) { window.dispatchEvent(new Event('manager-data-changed')); await refresh(); } } finally { asking = false; }
 };
 async function start() {
   if (started) return; started = true;

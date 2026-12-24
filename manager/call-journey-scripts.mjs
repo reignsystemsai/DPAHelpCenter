@@ -10,7 +10,7 @@ export const RHYTHM = [
 ];
 export const RULES = ['One call a day per person, except the first day, when a new lead gets two.', 'Someone on two tracks is worked on one track at a time.', 'Calls run 10am to 7pm their time, seven days a week, holidays off. After hours, the text goes out right away and the call is first thing.', 'If a person on our team is already working with them, Daisy stays out of it.'];
 export const JOURNEY = [
-  { id: 'start', name: 'Before a track', note: 'Everyone starts here', calls: [
+  { id: 'start', name: 'New lead', note: 'Everyone starts here', calls: [
     { id: 'S1', g: 1, stop: 'Came in, did not book', when: 'Within 5 minutes of coming in', pace: 'new', goal: 'Book the call', next: 'Call booked',
       say: HI + 'You started your readiness check with us, and the next step is a quick call to go over your results. Would today or tomorrow work better for you?',
       hear: [['Picks a time', 'Perfect. I’ll text you the link so you can lock in that time.'], ['“What is this about?”', 'You asked about help with your down payment / closing costs. For those who qualify, programs in Florida go up to $35,000.'], ['“I’m busy”', 'No problem. What day is better? I’ll text you the link.']],
