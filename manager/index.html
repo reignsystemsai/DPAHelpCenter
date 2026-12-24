@@ -406,7 +406,7 @@
             <div class="crm-board" id="kanbanBoard"></div>
           </section>
 
-          <section class="panel month-panel" id="monthPanel"><div class="panel-head"><div><h3><button class="forecast-toggle" id="forecastToggle" type="button" aria-expanded="true" aria-label="Collapse 12-month closing forecast">⌄</button>12-Month Closing Forecast</h3><small>Move selected leads into or out of a projected closing month without changing their original intake month.</small></div></div><div class="month-strip" id="monthStrip"></div><div class="carry-note">The intake record stays permanent. Only the projected closing month changes.</div></section>
+          <section class="panel month-panel collapsed" id="monthPanel"><div class="panel-head"><div><h3><button class="forecast-toggle" id="forecastToggle" type="button" aria-expanded="false" aria-label="Expand 12-month closing forecast">⌄</button>12-Month Closing Forecast</h3><small>Move selected leads into or out of a projected closing month without changing their original intake month.</small></div></div><div class="month-strip" id="monthStrip"></div><div class="carry-note">The intake record stays permanent. Only the projected closing month changes.</div></section>
         </section>
 
         <section class="view" id="view-credit">
@@ -1333,7 +1333,7 @@
     let assignmentBuyerIds=[];
     const selectedBuyerIds=new Set();
     const kanban=document.getElementById("kanbanBoard");
-    const collapsedStages=new Set();
+    const collapsedStages=new Set(["New Leads","Under Contract","Clear to Close","Closed Date"]);
     const workflowStages=new Set();
     let creditWorkflowOpen=false;
     let creditCollapsed=false;
@@ -2646,6 +2646,7 @@
 <script type="module" src="/manager/doug-calendar.mjs?v=4"></script>
 <link rel="stylesheet" href="/manager/referral-agreements.css?v=2">
 <link rel="stylesheet" href="/manager/house.css?v=1">
+<link rel="stylesheet" href="/manager/boards.css?v=1">
 <link rel="stylesheet" href="/manager/mobile.css?v=1">
 <script type="module" src="/manager/referral-agreements.mjs?v=2"></script>
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
@@ -2654,6 +2655,7 @@
 <script type="module" src="/manager/motherboard.mjs?v=36"></script>
 <script type="module" src="/manager/mobile.mjs?v=1"></script>
 <script type="module" src="/manager/house.mjs?v=1"></script>
+<script type="module" src="/manager/boards.mjs?v=1"></script>
 
 </body>
 </html>
