@@ -1,5 +1,5 @@
 /* Phone layout for the Manager. Everything here is phone only; the desktop never reads it. */
-.m-menu,.mbx .fun-p{display:none}
+.m-menu,.mbx .fun svg.fun-p{display:none}
 @media(max-width:760px){
   html,body{overflow-x:clip}
   .content{padding:14px 14px 40px!important}
