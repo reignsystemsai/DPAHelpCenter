@@ -1570,8 +1570,7 @@ wrap.innerHTML=`
 <div class="dpa-premium-explain">Tap every year you’ve filed.</div>
 <div class="dpa-select-grid">
 ${dpaTaxYears().offered.map(y=>`<button type="button" class="dpa-select-card" aria-pressed="false" data-tax-year="${y}" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">${y}</div></button>`).join("")}
-<button type="button" class="dpa-select-card" aria-pressed="false" data-tax-other="not_filed_recently" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">None of these</div></button>
-<button type="button" class="dpa-select-card" aria-pressed="false" data-tax-other="not_sure" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">Not sure</div></button>
+<button type="button" class="dpa-select-card" aria-pressed="false" data-tax-other="not_filed_recently" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">Didn’t file</div></button>
 </div>
 <button type="button" id="taxesNextBtn" class="dpa-submit" onclick="dpaSubmitQualification()" disabled>GET MY RESULTS</button>
 </div>`;
@@ -1633,11 +1632,11 @@ leadData.submission_stage="Employment History Selected";
 dpaUpdateScore();
 };
 
-// The last three tax years. The two a lender needs are the last two that were due (April 15), so this moves forward on its own.
+// The two years a lender needs are the last two that were due (April 15). The form shows those and the one coming up, and moves forward on its own.
 function dpaTaxYears(now=new Date()){
 const [y,m,d]=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(now).split("-").map(Number);
 const last=y-(m>4||m===4&&d>15?1:2);
-return {offered:[y-1,y-2,y-3],needed:[last,last-1]};
+return {offered:[last-1,last,last+1],needed:[last,last-1],early:y>last+1};
 }
 
 window.dpaSelectTaxes=function(btn){
@@ -1647,10 +1646,10 @@ if(b===btn)b.classList.toggle("active",on);
 else if(other||b.dataset.taxOther)b.classList.remove("active");
 b.setAttribute("aria-pressed",b.classList.contains("active"));
 });
-const {offered,needed}=dpaTaxYears(),picked=cards.filter(b=>b.classList.contains("active")),filed=picked.map(b=>Number(b.dataset.taxYear)).filter(Boolean);
-const has=years=>years.every(y=>filed.includes(y)),pass=has(needed)||has(offered.slice(0,2)),choice=picked[0]?.dataset.taxOther;
+const {offered,needed,early}=dpaTaxYears(),picked=cards.filter(b=>b.classList.contains("active")),filed=picked.map(b=>Number(b.dataset.taxYear)).filter(Boolean);
+const has=years=>years.every(y=>filed.includes(y)),pass=has(needed)||early&&has(offered.slice(1)),choice=picked[0]?.dataset.taxOther;
 leadData.taxes_answered=picked.length>0;
-leadData.tax_years_asked=picked.length&&choice!=="not_sure"?offered:[];
+leadData.tax_years_asked=picked.length?offered:[];
 leadData.tax_years_filed=filed;
 leadData.tax_return_history=picked.length?choice||(pass?"filed_2_years":"filed_1_year"):"";
 leadData.tax_returns_2yrs=picked.length?pass:null;

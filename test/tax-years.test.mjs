@@ -17,7 +17,7 @@ test('website, PREPHUB and Daisy agree on the two years a lender needs, through 
 });
 function choose(now, ...taps) {
   const card = d => { const c = new Set(); return { dataset: d, setAttribute() {}, classList: { contains: x => c.has(x), toggle: (x, on) => on ? c.add(x) : c.delete(x), remove: x => c.delete(x) } }; };
-  const cards = [...site(now).offered.map(y => card({ taxYear: String(y) })), card({ taxOther: 'not_filed_recently' }), card({ taxOther: 'not_sure' })];
+  const cards = [...site(now).offered.map(y => card({ taxYear: String(y) })), card({ taxOther: 'not_filed_recently' })];
   const lead = {}, next = { classList: { toggle() {} } }, win = {};
   const body = html.match(/window\.dpaSelectTaxes=function[\s\S]*?\n};\n/)[0];
   new Function('window', 'document', 'leadData', 'dpaTaxYears', 'dpaUpdateScore', body)(win, { querySelectorAll: () => cards, getElementById: () => next }, lead, () => site(now), () => {});
@@ -27,14 +27,15 @@ function choose(now, ...taps) {
 test('only the needed years earn the tax points', () => {
   assert.equal(choose(NOW, 2025, 2024).tax_returns_2yrs, true);
   assert.equal(choose(NOW, 2025, 2024).tax_return_history, 'filed_2_years');
-  const one = choose(NOW, 2024, 2023); assert.equal(one.tax_returns_2yrs, false); assert.equal(one.tax_return_history, 'filed_1_year'); assert.deepEqual(one.tax_years_filed, [2024, 2023]);
+  const one = choose(NOW, 2024, 2026); assert.equal(one.tax_returns_2yrs, false); assert.equal(one.tax_return_history, 'filed_1_year'); assert.deepEqual(one.tax_years_filed, [2024, 2026]);
+  assert.equal(choose(NOW, 2025, 2026).tax_returns_2yrs, false); // 2026 can't be filed until 2027
   assert.equal(choose(new Date('2027-02-10T15:00:00Z'), 2026, 2025).tax_returns_2yrs, true);
   assert.equal(choose(new Date('2027-05-01T15:00:00Z'), 2025, 2024).tax_returns_2yrs, false);
 });
-test('None and Not sure clear the years, and un-tapping everything blocks the button', () => {
+test('The form shows 2024, 2025 and 2026, and Didn’t file clears them, and un-tapping everything blocks the button', () => {
   const none = choose(NOW, 2025, 'not_filed_recently'); assert.deepEqual([none.tax_years_filed, none.tax_return_history, none.tax_returns_2yrs], [[], 'not_filed_recently', false]);
-  assert.deepEqual(choose(NOW, 'not_sure').tax_years_asked, []);
-  assert.equal(choose(NOW, 'not_sure', 2025).tax_return_history, 'filed_1_year');
+  assert.deepEqual(none.tax_years_asked, [2024, 2025, 2026]);
+  assert.equal(choose(NOW, 'not_filed_recently', 2025).tax_return_history, 'filed_1_year');
   assert.equal(choose(NOW, 2025, 2025).disabled, true);
 });
 test('PREPHUB shows the website answer until they choose for themselves', () => {
