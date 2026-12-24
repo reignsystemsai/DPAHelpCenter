@@ -1122,6 +1122,8 @@ credit_score:680,
 household_income:90000,
 employment_history:"",
 tax_return_history:"",
+tax_years_asked:[],
+tax_years_filed:[],
 credit_answered:false,
 income_answered:false,
 employment_answered:false,
@@ -1223,6 +1225,8 @@ credit_score:Number(leadData.credit_score)||0,
 household_income:Number(leadData.household_income)||0,
 employment_history:leadData.employment_history||"",
 tax_return_history:leadData.tax_return_history||"",
+tax_years_asked:leadData.tax_years_asked,
+tax_years_filed:leadData.tax_years_filed,
 credit_answered:leadData.credit_answered?"Yes":"No",
 income_answered:leadData.income_answered?"Yes":"No",
 employment_answered:leadData.employment_answered?"Yes":"No",
@@ -1236,7 +1240,7 @@ results_url:leadData.results_url||"",
 final_submitted:leadData.final_submitted?"Yes":"No",
 final_submitted_at:leadData.final_submitted_at||"",
 application_terms:leadData.application_terms,
-form_version:"home-steps-2026-12-23"
+form_version:"home-steps-2026-12-24"
 };
 }
 
@@ -1422,6 +1426,8 @@ leadData.job_history_2yrs=null;
 leadData.tax_returns_2yrs=null;
 leadData.employment_history="";
 leadData.tax_return_history="";
+leadData.tax_years_asked=[];
+leadData.tax_years_filed=[];
 leadData.readiness_score=0;
 leadData.route="";
 leadData.results_url="";
@@ -1560,12 +1566,11 @@ if(q.type==="taxes"){
 wrap.innerHTML=`
 <div class="dpa-premium-panel">
 <div class="dpa-premium-mini">${q.mini}</div>
-<div class="dpa-premium-title">Choose your tax return history.</div>
+<div class="dpa-premium-title">Which tax returns do you have?</div>
+<div class="dpa-premium-explain">Tap every year you’ve filed.</div>
 <div class="dpa-select-grid">
-<button type="button" class="dpa-select-card" onclick="dpaSelectTaxes(this,'filed_2_years',true)"><div class="dpa-select-title">Filed taxes for the last 2 years</div></button>
-<button type="button" class="dpa-select-card" onclick="dpaSelectTaxes(this,'filed_1_year',false)"><div class="dpa-select-title">Only filed 1 year</div></button>
-<button type="button" class="dpa-select-card" onclick="dpaSelectTaxes(this,'not_filed_recently',false)"><div class="dpa-select-title">Have not filed recently</div></button>
-<button type="button" class="dpa-select-card" onclick="dpaSelectTaxes(this,'not_sure',false)"><div class="dpa-select-title">Not sure</div></button>
+${dpaTaxYears().offered.map(y=>`<button type="button" class="dpa-select-card" aria-pressed="false" data-tax-year="${y}" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">${y}</div></button>`).join("")}
+<button type="button" class="dpa-select-card" aria-pressed="false" data-tax-other="not_filed_recently" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">Didn’t file</div></button>
 </div>
 <button type="button" id="taxesNextBtn" class="dpa-submit" onclick="dpaSubmitQualification()" disabled>GET MY RESULTS</button>
 </div>`;
@@ -1627,17 +1632,31 @@ leadData.submission_stage="Employment History Selected";
 dpaUpdateScore();
 };
 
-window.dpaSelectTaxes=function(btn,value,pass){
-leadData.taxes_answered=true;
-leadData.tax_return_history=value;
-leadData.tax_returns_2yrs=pass;
+// The two years a lender needs are the last two that were due (April 15). The form shows those and the one coming up, and moves forward on its own.
+function dpaTaxYears(now=new Date()){
+const [y,m,d]=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(now).split("-").map(Number);
+const last=y-(m>4||m===4&&d>15?1:2);
+return {offered:[last-1,last,last+1],needed:[last,last-1],early:y>last+1};
+}
 
-document.querySelectorAll("#premiumQuestionWrap .dpa-select-card").forEach(b=>b.classList.remove("active"));
-btn.classList.add("active");
+window.dpaSelectTaxes=function(btn){
+const cards=[...document.querySelectorAll("#premiumQuestionWrap .dpa-select-card")],on=!btn.classList.contains("active"),other=btn.dataset.taxOther;
+cards.forEach(b=>{
+if(b===btn)b.classList.toggle("active",on);
+else if(other||b.dataset.taxOther)b.classList.remove("active");
+b.setAttribute("aria-pressed",b.classList.contains("active"));
+});
+const {offered,needed,early}=dpaTaxYears(),picked=cards.filter(b=>b.classList.contains("active")),filed=picked.map(b=>Number(b.dataset.taxYear)).filter(Boolean);
+const has=years=>years.every(y=>filed.includes(y)),pass=has(needed)||early&&has(offered.slice(1)),choice=picked[0]?.dataset.taxOther;
+leadData.taxes_answered=picked.length>0;
+leadData.tax_years_asked=picked.length?offered:[];
+leadData.tax_years_filed=filed;
+leadData.tax_return_history=picked.length?choice||(pass?"filed_2_years":"filed_1_year"):"";
+leadData.tax_returns_2yrs=picked.length?pass:null;
 
 const next=document.getElementById("taxesNextBtn");
-next.disabled=false;
-next.classList.add("ready");
+next.disabled=!picked.length;
+next.classList.toggle("ready",picked.length>0);
 
 leadData.submission_stage="Tax Return History Selected";
 dpaUpdateScore();

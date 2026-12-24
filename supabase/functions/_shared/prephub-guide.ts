@@ -1,4 +1,7 @@
-export function recentTaxYears(now=Date.now()){const year=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(now));return [year-1,year-2];}
+// A year counts once its return was due (April 15), the same way lenders count it.
+export function recentTaxYears(now:number|Date=Date.now()){const [y,m,d]=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(now).split('-').map(Number),last=y-(m>4||m===4&&d>15?1:2);return [last,last-1];}
+// The years they tapped on the website form, for Daisy to read before she calls.
+export function intakeTaxYears(assessment:any,now:number|Date=Date.now()){const list=(k:string)=>(Array.isArray(assessment?.[k])?assessment[k]:[]).map(Number).filter((y:number)=>y>2000&&y<2100).slice(0,4),asked=list('tax_years_asked'),filed=list('tax_years_filed');return asked.length?{filed,missing:recentTaxYears(now).filter(y=>asked.includes(y)&&!filed.includes(y))}:null;}
 // Page identifiers and navigation labels are allowlisted; never capture input values.
 export const pages:Record<string,{label:string,heading?:string,steps:string[]}>= {
  overview:{label:'My Prep Hub',steps:['Choose the tab for the current preparation area.']},
