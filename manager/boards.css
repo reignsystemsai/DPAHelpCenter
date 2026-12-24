@@ -10,7 +10,8 @@
 .ldb .bd-sw{display:flex;gap:4px;padding:4px;border-radius:16px;background:#EEF2FB}
 .mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb .bd-sw button{min-height:36px;padding:0 15px;border:0;border-radius:12px;background:none;color:#5A6478!important;font:700 13px Inter,Arial,sans-serif!important;cursor:pointer}
 .mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb .bd-sw button.on{background:#021124;color:#fff!important}
-.ldb .bd-ch{flex:none;width:9px;height:9px;margin:-4px 4px 0 2px;border:solid #D22630;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.ldb .bd-ch{flex:none;width:9px;height:9px;margin:-4px 4px 0 2px;border:solid #D22630;border-width:0 2px 2px 0;transform:rotate(45deg);cursor:pointer}
+.ldb :is(.crm-group-title,.credit-group-title){cursor:pointer}
 .ldb :has(>.bd-name[aria-expanded=true]) .bd-ch{transform:rotate(225deg);margin-top:5px}
 .ldb .collapsed .bd-road{display:none}
 

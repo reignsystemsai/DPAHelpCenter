@@ -36,6 +36,7 @@ const dress = (board, group) => {
   const mark = () => head.setAttribute('aria-expanded', !shut());
   head.onclick = () => { if (fresh().classList.contains('workflow-mode') && !shut()) { hit('.workflow-toggle'); } hit('.crm-collapse,.credit-collapse'); mark(); };
   mark(); title.prepend(head);
+  title.addEventListener('click', e => { if (!e.target.closest('button')) head.click(); }); // the arrow and the empty part of the row work too
   if (flip) {
     const label = flip.textContent.replace(/[⌄›]/g, '').trim(), sw = el('div', 'bd-sw');
     [['Leads', false], [label, true]].forEach(([t, on]) => { const b = el('button', on === flow ? 'on' : '', t); b.type = 'button'; b.setAttribute('aria-pressed', on === flow); b.onclick = () => { if (on !== flow) hit('.workflow-toggle'); if (shut() && on === flow) { hit('.crm-collapse,.credit-collapse'); mark(); } }; sw.append(b); });
