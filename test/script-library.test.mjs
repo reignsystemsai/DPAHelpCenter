@@ -24,7 +24,7 @@ test('automatic calls without wording do not stop the Scripts page', async () =>
 });
 test('new call wording is saved once and known calls cost no lookups', async () => {
   const content = { opening: 'Hi', objective: 'Say hi' };
-  const c = client({ daisy_crm_actions: [call('new', { content }), call('old', { content }), call('linked', { content, script_id: 's1' })], daisy_call_scripts: [{ id: 's1', source_action_id: null }, { id: 's2', source_action_id: 'old' }] });
+  const c = client({ daisy_crm_actions: [call('new', { content, recipient: { name: 'Sam Lee' } }), call('old', { content }), call('linked', { content, script_id: 's1' })], daisy_call_scripts: [{ id: 's1', source_action_id: null }, { id: 's2', source_action_id: 'old' }] });
   await libraryAction(c, owner, { action: 'script_library' }, () => {});
   assert.equal(c.t.daisy_call_scripts.length, 3);
   const before = c.asked.length;
