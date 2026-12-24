@@ -16,14 +16,23 @@ const nice = t => NAMES[t] || (/_/.test(t) ? t.replace(/_/g, ' ').replace(/ (\w)
 const el = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; e.append(...k.filter(x => x != null)); return e; };
 const at = new Map(), slid = new Map();
 
+// Counts follow the state, city and days picked at the top: hidden rows are not counted.
+const put = (e, v) => { if (e && e.textContent !== String(v)) e.textContent = v; };
+const tally = group => {
+  put(group.querySelector('.bd-n'), group.querySelectorAll('.group-body>.crm-row:not(.mbhide),:scope>.credit-grid-row:not(.mbhide)').length);
+  group.querySelectorAll('.bd-road>button').forEach((b, n) => {
+    const [, , , field, ok] = STOPS[n], c = [...group.querySelectorAll('.crm-row:not(.mbhide) select[data-workflow-field="' + field + '"]')].filter(s => ok.includes(s.value)).length;
+    put(b.querySelector('b'), c); if (b.classList.contains('z') === !!c) b.classList.toggle('z', !c);
+  });
+};
 const dress = (board, group) => {
   const title = group.querySelector('.crm-group-title,.credit-group-title'), fold = group.querySelector('.crm-collapse,.credit-collapse'), flip = title?.querySelector('.workflow-toggle');
   if (!title || !fold || title.querySelector('.bd-n')) return;
   const i = [...board.children].indexOf(group), key = board.id + i, flow = group.classList.contains('workflow-mode'), shut = () => group.classList.contains('collapsed');
   const fresh = () => board.children[i], hit = q => fresh().querySelector(q)?.click();
-  const name = fold.textContent.replace(/[⌄›]/g, '').trim(), rows = group.querySelectorAll('.group-body>.crm-row,:scope>.credit-grid-row').length || group.querySelectorAll('.stage-workflow .crm-row,.credit-grid-row').length;
+  const name = fold.textContent.replace(/[⌄›]/g, '').trim();
   fold.classList.add('bd-was'); flip?.classList.add('bd-was');
-  const head = el('button', 'bd-name', el('strong', '', name), el('span', 'bd-n', String(rows))); head.type = 'button';
+  const head = el('button', 'bd-name', el('strong', '', name), el('span', 'bd-n')); head.type = 'button';
   const mark = () => head.setAttribute('aria-expanded', !shut());
   head.onclick = () => { if (fresh().classList.contains('workflow-mode') && !shut()) { hit('.workflow-toggle'); } hit('.crm-collapse,.credit-collapse'); mark(); };
   mark(); title.prepend(head);
@@ -43,9 +52,8 @@ const dress = (board, group) => {
       at.set(key, n); road.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-pressed', j === n));
       box.querySelectorAll('.workflow-grid').forEach(r => [...r.children].forEach((c, j) => { if (j > 1) c.hidden = j - 1 !== LAST && !STOPS[n][2].includes(j - 1); }));
     };
-    STOPS.forEach(([t, done, , field, ok], n) => {
-      const c = [...box.querySelectorAll('select[data-workflow-field="' + field + '"]')].filter(s => ok.includes(s.value)).length;
-      const b = el('button', c ? '' : 'z', el('b', '', String(c)), el('strong', '', t), el('em', '', done)); b.type = 'button';
+    STOPS.forEach(([t, done], n) => {
+      const b = el('button', 'z', el('b'), el('strong', '', t), el('em', '', done)); b.type = 'button';
       b.onclick = () => { pick(n); box.scrollLeft = 0; }; road.append(b);
     });
     box.before(road); pick(at.get(key) || 0);
@@ -55,6 +63,6 @@ const dress = (board, group) => {
 for (const id of ['kanbanBoard', 'creditBoard', 'taxBoard', 'reviewBoard']) {
   const board = document.getElementById(id); if (!board) continue;
   board.classList.add('bd');
-  const all = () => [...board.children].forEach(g => dress(board, g));
-  new MutationObserver(all).observe(board, { childList: true }); all();
+  const all = () => [...board.children].forEach(g => { dress(board, g); tally(g); });
+  new MutationObserver(all).observe(board, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); all();
 }
