@@ -1,6 +1,6 @@
 // The call journey: each track top to bottom, and the call Daisy makes wherever someone stalls.
 import { JOURNEY, RHYTHM, RULES } from './call-journey-scripts.mjs';
-import { GOALS, score } from './call-journey-goals.mjs';
+import { GOALS, SPANS, range, score } from './call-journey-goals.mjs';
 const H = (tag, cls, ...kids) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...kids.filter(k => k != null)); return el; };
 const KEY = 'dpa-call-journey-draft';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -29,8 +29,8 @@ const call = (c, track) => {
       H('div', 'cj-s', note, undo)));
   li.querySelector('.cj-n').style.fontStyle = 'normal'; li.dataset.goal = c.g; mark(); return li;
 };
-const span = H('select', 'cj-when', ...[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['', 'Everyone']].map(([v, t]) => { const o = H('option', '', t); o.value = v; return o; }));
-span.value = '30'; span.setAttribute('aria-label', 'Who to count, by the day they came in'); span.onchange = () => count();
+const span = H('select', 'cj-when', ...SPANS.map(([v, t]) => { const o = H('option', '', t); o.value = v; return o; }));
+span.value = '29'; span.setAttribute('aria-label', 'Which days to show'); span.onchange = () => count();
 const root = H('section', 'cj', H('div', 'cj-h', H('h3', '', 'Call journey'), H('em', '', 'The goals on each track, and the call for each place someone can stall'), span));
 const beat = H('div', 'cj-t');
 beat.append(row(beat, H('strong', '', 'The rhythm'), H('em', '', 'How fast and how often we reach out'), H('small', '', RHYTHM.length + ' speeds')),
@@ -48,13 +48,13 @@ for (const t of JOURNEY) {
 const some = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 function count() {
   const people = window.mbPeople?.(); if (!people) return;
-  const since = span.value ? Date.now() - span.value * 864e5 : 0;
+  const [from, to] = range(span.value);
   for (const { t, card, stall, goals } of shown) {
-    const s = score(t.id, people, since);
+    const s = score(t.id, people, from, to);
     goals.replaceChildren(...s.goals.map((g, i) => {
       const li = H('li', g === s.worst ? 'red' : '', H('i', '', i + 1), H('strong', '', g.n));
       if (g.uncounted) li.append(H('em', '', 'Not counted yet'));
-      else li.append(H('b', '', g.reached), H('em', '', 'of ' + g.of + (g.of ? ' · ' + Math.round(g.reached / g.of * 100) + '%' : '')), H('u', '', g.stalled ? g.stalled + ' stalled' : g.waiting ? g.waiting + ' on the way' : 'No one waiting'),
+      else li.append(H('b', '', g.reached), H('em', '', 'of ' + g.of + (g.of ? ' · ' + Math.round(g.reached / g.of * 100) + '%' : '')), H('u', '', g.stalled ? g.stalled + ' stalled' : g.waiting ? g.waiting + ' on the way' : 'No one waiting'), g.archived ? H('span', '', g.archived + ' archived here') : '',
         H('span', '', some(g.sent.call, 'call') + ', ' + some(g.sent.sms, 'text') + ', ' + some(g.sent.email, 'email')), H('span', '', g.helped + ' got there after we reached out'));
       return li;
     }));
