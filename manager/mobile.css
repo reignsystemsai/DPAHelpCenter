@@ -44,6 +44,10 @@
   .mbx .cv-s .cv-x .cv-l{margin:0;font-size:12px;letter-spacing:-.02em}
   .mbx .cv-s .cv-x>:not(.cv-l){grid-column:1/-1;margin:0;padding:0;min-height:0}
   .mbx .cv-s:last-child{padding-bottom:4px}
+  .mbx .cv-r.big{display:block;min-width:0;max-width:none;grid-template-columns:none}
+  .mbx .cv-r.big:before{display:none}.mbx .cv-r.big .dot{left:27px;top:0}
+  .mbx .cv-r.big .cv-s{padding:0 0 20px 80px}.mbx .cv-r.big .cv-s>.cv-n{width:64px;height:64px;margin:0;font-size:24px}
+  .mbx .cv-r.big .cv-s>strong{margin-top:0;font-size:16px}.mbx .cv-r.big .cv-x{width:auto;max-width:none;margin:8px 0 0}
   .mbx .bt .cv-s{padding:0;text-align:center;min-height:0}.mbx .bt .cv-s:before{display:none}.mbx .bt .cv-s>.cv-n{position:relative;margin:0 auto}.mbx .bt .cv-c{justify-content:center}
 
   /* Point tiles sit two across; people lists keep their rows and slide sideways with the name held in place */
