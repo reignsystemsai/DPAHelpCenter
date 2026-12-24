@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const root=document.getElementById('homebuyer-credit-staging'),q=s=>root.querySelector(s),client=window.PrepHubAccount;
-const taxesScript=document.createElement('script');taxesScript.src='/prephub/taxes.js?v=20261105-tax-heading';const taxesReady=new Promise((resolve,reject)=>{taxesScript.onload=resolve;taxesScript.onerror=()=>reject(Error('Taxes could not load. Refresh to retry.'));});document.head.append(taxesScript);
+const taxesScript=document.createElement('script');taxesScript.src='/prephub/taxes.js?v=20261224-tax-years';const taxesReady=new Promise((resolve,reject)=>{taxesScript.onload=resolve;taxesScript.onerror=()=>reject(Error('Taxes could not load. Refresh to retry.'));});document.head.append(taxesScript);
 const params=new URLSearchParams(location.search),mapping={credit:'credit',dti:'income',job:'employment',taxes:'taxes'},paths={credit:'credit',dti:'income',employment:'employment',taxes:'taxes'};
 const applicationReturn=params.get('return_to')==='application';
 const requested=params.get('view')||paths[location.pathname.split('/').filter(Boolean)[0]]||null;
@@ -85,6 +85,7 @@ async function refresh(){
  if(entry){entry.hidden=profile.nurture_track!=='dpa';entry.href=application.href;}
  q('#prep-account-name').textContent=profile.first_name?profile.first_name+'’s PREPHUB':'My PREPHUB';q('#prep-account-status').textContent='Account connected · Save your work as you prepare.';
  window.PrepHubReadinessBaseline=window.PrepHubPreparation.baseline(profile);window.PrepHubIntakeCredit=profile.credit_score;
+ const taxYears=k=>(Array.isArray(profile.assessment?.[k])?profile.assessment[k]:[]).map(Number);window.PrepHubIntakeTaxes={asked:taxYears('tax_years_asked'),filed:taxYears('tax_years_filed')};window.PrepHubTaxes?.refresh();
  window.dispatchEvent(new Event('prephub-assessment-loaded'));
 
 }

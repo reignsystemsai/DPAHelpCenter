@@ -21,7 +21,7 @@ const call = c => {
   undo.onclick = () => { for (const b of boxes) { delete draft[b.id]; b.el.textContent = b.text; } keep(); note.textContent = 'Back to the original wording.'; mark(); };
   const fact = (k, v) => H('div', '', H('span', '', k), v);
   li.append(H('i', 'cj-n', c.id), row(li, H('span', '', H('strong', '', c.stop), H('em', '', c.when)), H('small', '', c.from ? 'From your credit journey' : 'New')),
-    H('div', 'cj-d', H('div', 'cj-f', fact('Goal', c.goal), fact('Moves them to', c.next), fact('Rhythm', PACE[c.pace].name)),
+    H('div', 'cj-d', H('div', 'cj-f', fact('Gets them to', c.goal), fact('Next step', c.next), fact('Rhythm', PACE[c.pace].name)),
       H('div', '', H('span', 'cj-l', 'Daisy says'), box(c.id + '.say', c.say, c.stop + ': Daisy says')),
       H('div', '', H('span', 'cj-l', 'If they say'), ...c.hear.map(([k, v], i) => H('div', 'cj-r', H('b', '', k), box(c.id + '.' + i, v, c.stop + ': reply to ' + k)))),
       H('div', '', H('span', 'cj-l', 'Voicemail'), box(c.id + '.vm', c.vm.replace(/\s+/g, ' '), c.stop + ': voicemail')),

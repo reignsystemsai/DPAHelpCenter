@@ -1,4 +1,5 @@
 import {preparationAreas} from './preparation-areas.ts';
+import {recentTaxYears as taxYears} from './prephub-guide.ts';
 export {preparationAreas} from './preparation-areas.ts';
 import {buildPreparationPlan,loadPreparationEvidence,genericPreparationTitle} from './preparation-plan.ts';
 const text=(v:any,n=5000)=>String(v??'').trim().slice(0,n);
@@ -48,7 +49,7 @@ export function templateContent(content:any,recipient:any):Record<string,any>{
  const replace=(value:string)=>{let out=value;for(const [key,raw] of pairs){const escaped=String(raw).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');out=out.replace(new RegExp('(?<![\\w])'+escaped+'(?![\\w-])',key==='first_name'?'g':'gi'),()=>'{'+key+'}');}return out;};
  return Object.fromEntries(Object.entries(content).map(([key,value])=>[key,typeof value==='string'?replace(value):Array.isArray(value)?value.map(v=>typeof v==='string'?replace(v):v):value]));
 }
-export function recentTaxYears(now=new Date()){const year=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(now));return {recent_tax_year:year-1,previous_tax_year:year-2};}
+export function recentTaxYears(now=new Date()){const [recent,previous]=taxYears(now);return {recent_tax_year:recent,previous_tax_year:previous};}
 export function personalizeScript(content:any,lead:any):Record<string,any>{const values:any={...recentTaxYears(),first_name:lead.first_name,client_name:`${lead.first_name} ${lead.last_name}`,lead_id:lead.lead_id,phone:lead.phone,email:lead.email};const replace=(v:string)=>v.replace(/\{(first_name|client_name|lead_id|phone|email|recent_tax_year|previous_tax_year)\}/g,(_,key)=>String(values[key]||''));return Object.fromEntries(Object.entries(content).map(([key,v])=>[key,typeof v==='string'?replace(v):Array.isArray(v)?v.map(x=>typeof x==='string'?replace(x):x):v]));}
 export async function archiveCallDraft(client:any,member:any,action:any,category='General'){
  owner(member);if(action.kind!=='call')return null;if(action.payload?.script_id){const linked=check(await client.from('daisy_call_scripts').select('*').eq('id',action.payload.script_id).maybeSingle());if(linked)return linked;}const existing=check(await client.from('daisy_call_scripts').select('*').eq('source_action_id',action.id).maybeSingle());if(existing)return existing;
