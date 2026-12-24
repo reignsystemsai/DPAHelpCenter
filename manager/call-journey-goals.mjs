@@ -1,13 +1,14 @@
 // The goals on each track, and how many people reached each one. Only a step someone really took is counted as reached.
 const first = (...k) => x => { const d = k.flatMap(q => x.e[q] || []); return d.length ? new Date(Math.min(...d)) : null; };
 const ready = x => x.D ? x.in : null;
-// at: the date someone reached the goal. need: skip people this goal doesn't apply to. open: people can go on without it. No "at" means nothing records it yet.
+// at: the date someone reached the goal. need: skip people this goal doesn't apply to. all: everyone on the track is here. also: a smaller step to show on the way. No "at" means nothing records it yet.
 export const GOALS = {
   start: { who: () => true, list: [{ n: 'Call booked', at: first('bk') }, { n: 'Call completed', at: first('lc', 'pu') }] },
   credit: { who: x => x.C, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Credit path chosen' }, { n: 'Report uploaded', at: first('rc') }, { n: 'Report reviewed', at: first('rv') }, { n: 'Credit done', at: x => x.dC?.length ? new Date(Math.min(...x.dC)) : null }, { n: 'DPA Ready', at: ready }] },
   tax: { who: x => x.T, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Returns uploaded', at: first('up') }, { n: 'Taxes done', at: first('dT') }, { n: 'DPA Ready', at: ready }] },
   income: { who: x => x.R, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Income + debts', at: first('dI'), need: x => x.I }, { n: 'Job history', at: first('dJ'), need: x => x.J }, { n: 'DPA Ready', at: ready }] },
-  dpa: { who: x => x.D, list: [{ n: 'Call booked', at: first('bk'), open: true }, { n: 'Application started', at: first('ap') }, { n: 'Application submitted', at: first('sb') }, { n: 'Pre-approved', at: first('la') }, { n: 'Realtor meetup', at: first('ac') }] }
+  // DPA Ready means they met every mark: credit, income, job history and taxes. No booked call is part of it.
+  dpa: { who: x => x.F, list: [{ n: 'DPA Ready', at: x => x.in, all: true }, { n: 'Application started', at: first('ap') }, { n: 'Pre-approved', at: first('la'), also: ['submitted', first('sb')] }, { n: 'Realtor booked', at: x => x.rB?.length ? new Date(Math.min(...x.rB)) : null }, { n: 'Met the realtor', at: first('ac') }] }
 };
 const DAY = 864e5;
 // The choices in the menu, in days back from today. Months are real calendar months.
@@ -28,7 +29,6 @@ export function score(track, people, from = 0, to = Date.now()) {
     // own: the day they took this step. hit: the day it was behind them, which a later step also does.
     return { x, start, own: dates.map(q => Math.max(start, q)), hit: list.map((g, i) => Math.max(start, Math.min(...dates.slice(i)))), gone: x.arc ? +(x.arcAt || x.last) : Infinity, last: Math.max(...did) };
   });
-  let ahead = 0; // still at a goal people can go on without, so they could be taking this step too
   const out = list.map((g, i) => {
     if (!g.at) return { n: g.n, uncounted: true };
     let reached = 0, skipped = 0, waiting = 0, stalled = 0, archived = 0, helped = 0; const sent = { call: 0, sms: 0, email: 0 };
@@ -43,8 +43,8 @@ export function score(track, people, from = 0, to = Date.now()) {
       ours.forEach(q => { if (q.t >= from) sent[q.ch]++; });
       if (own[i] < to && own[i] === hit[i]) { reached++; if (ours.length) helped++; } else if (hit[i] < to) skipped++; else if (gone < to) archived++; else { waiting++; if (to - last > DAY) stalled++; }
     }
-    const of = reached + waiting + archived + ahead; ahead = g.open ? waiting + archived : 0;
-    return { n: g.n, reached, of, skipped, waiting, stalled, archived, sent, helped };
+    const also = g.also && [spots.filter(s => { const q = g.also[1](s.x); return q && +q >= from && +q < to; }).length, g.also[0]];
+    return { n: g.n, all: g.all, also, reached, of: reached + waiting + archived, skipped, waiting, stalled, archived, sent, helped };
   });
   const worst = out.filter(g => !g.uncounted && g.stalled).sort((a, b) => b.stalled - a.stalled || b.waiting - a.waiting)[0] || null;
   return { total: tot.size, goals: out, worst };
