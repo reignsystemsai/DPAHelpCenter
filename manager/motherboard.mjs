@@ -285,21 +285,23 @@ const CLOSE = { title: ['titlePhone', 'coordinateTitle', 'titleCommitmentReceive
 let mapKey = '', mapCard = null;
 // The drawing: hexagon chips on straight wires. A red dot with a tail of light runs from the top to the last place people have reached.
 let navyN = 0; // each page keeps its own map, so each map needs its own fill id
-const circuit = tree => {
+// On a phone the same tree is drawn upright: DPA and its people first, then PREPHUB below, reached by a wire down the side.
+const PHONE = { 'Leads came in': [180, 56], 'DPA Department': [122, 190], 'Loan application': [41, 318], Realtor: [204, 318], Lender: [41, 446], 'Title company': [123, 446], 'Home insurance': [205, 446], 'Home inspector': [287, 446], PREPHUB: [180, 640], Credit: [70, 768], Taxes: [180, 768], Income: [290, 768] };
+const circuit = (tree, phone) => {
   const navyId = 'chipNavy' + (++navyN);
-  const Y = [70, 222, 374, 526], R1 = [44, 39, 33, 33]; let wires = '', lights = '', chips = '', turn = 0;
+  const Y = [70, 222, 374, 526], R1 = phone ? [36, 32, 24, 24] : [44, 39, 33, 33], at = (a, x, lv) => phone ? PHONE[a] : [x, Y[lv]]; let wires = '', lights = '', chips = '', turn = 0;
   const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
-  const walk = ([a, b, q, x, lv, go, kids], trail) => {
-    const y = Y[lv], rad = R1[lv], leaf = !kids.length, t = rad + 13;
+  const walk = ([a, b, q, x0, lv, go, kids], trail) => {
+    const [x, y] = at(a, x0, lv), rad = R1[lv], leaf = !kids.length, two = phone && lv > 1 ? a.split(' ') : [a], t = rad + (phone ? 11 : 13);
     if (lv && q && !kids.some(k => k[2])) { const sec = 2.4 * lv + 1.2; for (let i = 0; i < 2; i++) { const d = 'dur="' + sec.toFixed(1) + 's" begin="-' + ((turn * 1.1 + i * sec / 2) % sec).toFixed(2) + 's" repeatCount="indefinite"', m = '<animateMotion path="' + trail + '" ' + d + '/>';
       lights += '<path class="tail" pathLength="100" stroke-dasharray="9 100" stroke-dashoffset="9" d="' + trail + '"><animate attributeName="stroke-dashoffset" from="9" to="-91" ' + d + '/></path><circle class="halo" r="9">' + m + '</circle><circle class="run" r="4.5">' + m + '</circle>'; } turn++; }
-    kids.forEach(k => { const kx = k[3], ky = Y[k[4]], m = (y + ky) / 2 + 4, e = kx > x ? 12 : -12, leg = kx === x ? 'V' + ky : 'V' + (m - 12) + 'L' + (x + e) + ' ' + m + 'H' + (kx - e) + 'L' + kx + ' ' + (m + 12) + 'V' + ky, w = '" d="M' + x + ' ' + y + leg + '"/>';
+    kids.forEach(k => { const [kx, ky] = at(k[0], k[3], k[4]), side = phone && k[0] === 'PREPHUB', m = side ? 125 : (y + ky) / 2 + 4, e = kx > x ? 12 : -12, leg = side ? 'V113L192 125H334L346 137V558L334 570H192L180 582V' + ky : kx === x ? 'V' + ky : 'V' + (m - 12) + 'L' + (x + e) + ' ' + m + 'H' + (kx - e) + 'L' + kx + ' ' + (m + 12) + 'V' + ky, w = '" d="M' + x + ' ' + y + leg + '"/>';
       wires += '<path class="gl' + w + '<path class="w' + (k[2] ? '' : ' no') + w; walk(k, (trail || 'M' + x + ' ' + y) + leg); });
     chips += '<g class="nd' + (q ? '' : ' z') + '"' + (go ? ' data-go="' + go + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><polygon class="pad" points="' + hex(x, y, rad + 15) + '"/><polygon class="edge" points="' + hex(x, y, rad + 9) + '"/><polygon class="core" points="' + hex(x, y, rad + 3) + '"/><path class="brk" d="' + [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => 'M' + (x + i * t) + ' ' + (y + j * (t - 11)) + 'V' + (y + j * t) + 'H' + (x + i * (t - 11))).join('') + '"/><text class="q" x="' + x + '" y="' + (y + rad * .28).toFixed(1) + '" font-size="' + (rad * .8).toFixed(1) + '">' + q + '</text>'
-      + (leaf ? '<text class="a m" x="' + x + '" y="' + (y + rad + 38) + '">' + a + '</text>' + (b ? '<text class="b m" x="' + x + '" y="' + (y + rad + 56) + '">' + b + '</text>' : '') : '<text class="a" x="' + (x + rad + 24) + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b" x="' + (x + rad + 24) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
+      + (leaf ? two.map((w, i) => '<text class="a m" x="' + x + '" y="' + (y + rad + (phone ? 27 : 38) + i * 15) + '">' + w + '</text>').join('') + (b ? '<text class="b m" x="' + x + '" y="' + (y + rad + (phone ? 42 : 56)) + '">' + b + '</text>' : '') : two.map((w, i) => '<text class="a" x="' + (x + rad + (phone ? 18 : 24)) + '" y="' + (y + (b ? -1 : 5 - (two.length - 1) * 8) + i * 16) + '">' + w + '</text>').join('') + (b ? '<text class="b" x="' + (x + rad + (phone ? 18 : 24)) + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
   };
   walk(tree, '');
-  return '<svg viewBox="0 0 940 640" style="--navy:url(#' + navyId + ') #021124" role="group" aria-label="Where they went"><defs><linearGradient id="' + navyId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
+  return '<svg class="' + (phone ? 'fun-p' : 'fun-w') + '" viewBox="' + (phone ? '0 0 360 836' : '0 0 940 640') + '" style="--navy:url(#' + navyId + ') #021124" role="group" aria-label="Where they went"><defs><linearGradient id="' + navyId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
 };
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
@@ -313,7 +315,7 @@ const split = () => {
   const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu]);
   // Nothing moved: keep the same drawing so the lights run on without a jump.
   if (key === mapKey && mapCard?.closest('.view.active')) return mapCard;
-  mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree);
+  mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree) + circuit(tree, true);
   box.querySelectorAll('[data-go]').forEach(g => { const go = () => nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   return mapCard = H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
 };
