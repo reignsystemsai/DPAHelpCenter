@@ -54,8 +54,8 @@ function count() {
     goals.replaceChildren(...s.goals.map((g, i) => {
       const li = H('li', g === s.worst ? 'red' : '', H('i', '', i + 1), H('strong', '', g.n));
       if (g.uncounted) li.append(H('em', '', 'Not counted yet'));
-      else if (g.all) li.append(H('b', '', g.reached), H('em', '', 'met every mark'));
-      else li.append(H('b', '', g.reached), H('em', '', 'of ' + g.of + (g.of ? ' · ' + Math.round(g.reached / g.of * 100) + '%' : '')), H('u', '', g.stalled ? g.stalled + ' stalled' : g.waiting ? g.waiting + ' on the way' : 'No one waiting'), g.also?.[0] ? H('span', '', g.also.join(' ')) : '', g.archived ? H('span', '', g.archived + ' archived here') : '', g.skipped ? H('span', '', g.skipped + ' went on without it') : '',
+      else if (g.all) li.append(H('b', '', g.reached), H('em', '', 'in the DPA Department'));
+      else li.append(H('b', '', g.reached), H('em', '', 'of ' + g.of + (g.of ? ' · ' + Math.round(g.reached / g.of * 100) + '%' : '')), H('u', '', g.yet && g.waiting ? g.waiting + ' ' + g.yet : g.stalled ? g.stalled + ' stalled' : g.waiting ? g.waiting + ' on the way' : 'No one waiting'), g.yet && g.stalled ? H('span', '', g.stalled + ' stalled') : '', g.also?.[0] ? H('span', '', g.also.join(' ')) : '', g.archived ? H('span', '', g.archived + ' archived here') : '', g.skipped ? H('span', '', g.skipped + ' went on without it') : '',
         H('span', '', some(g.sent.call, 'call') + ', ' + some(g.sent.sms, 'text') + ', ' + some(g.sent.email, 'email')), H('span', '', g.helped + ' got there after we reached out'));
       return li;
     }));

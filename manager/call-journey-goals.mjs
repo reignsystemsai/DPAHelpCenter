@@ -1,14 +1,14 @@
 // The goals on each track, and how many people reached each one. Only a step someone really took is counted as reached.
 const first = (...k) => x => { const d = k.flatMap(q => x.e[q] || []); return d.length ? new Date(Math.min(...d)) : null; };
 const ready = x => x.D ? x.in : null;
-// at: the date someone reached the goal. need: skip people this goal doesn't apply to. all: everyone on the track is here. also: a smaller step to show on the way. No "at" means nothing records it yet.
+// at: the date someone reached the goal. need: skip people this goal doesn't apply to. all: everyone on the track is here. also: a smaller step to show on the way. yet: how to say who is still here. No "at" means nothing records it yet.
 export const GOALS = {
   start: { who: () => true, list: [{ n: 'Call booked', at: first('bk') }, { n: 'Call completed', at: first('lc', 'pu') }] },
   credit: { who: x => x.C, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Credit path chosen' }, { n: 'Report uploaded', at: first('rc') }, { n: 'Report reviewed', at: first('rv') }, { n: 'Credit done', at: x => x.dC?.length ? new Date(Math.min(...x.dC)) : null }, { n: 'DPA Ready', at: ready }] },
   tax: { who: x => x.T, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Returns uploaded', at: first('up') }, { n: 'Taxes done', at: first('dT') }, { n: 'DPA Ready', at: ready }] },
   income: { who: x => x.R, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Income + debts', at: first('dI'), need: x => x.I }, { n: 'Job history', at: first('dJ'), need: x => x.J }, { n: 'DPA Ready', at: ready }] },
-  // DPA Ready means they met every mark: credit, income, job history and taxes. No booked call is part of it.
-  dpa: { who: x => x.F, list: [{ n: 'DPA Ready', at: x => x.in, all: true }, { n: 'Application started', at: first('ap') }, { n: 'Pre-approved', at: first('la'), also: ['submitted', first('sb')] }, { n: 'Realtor booked', at: x => x.rB?.length ? new Date(Math.min(...x.rB)) : null }, { n: 'Met the realtor', at: first('ac') }] }
+  // The same people as the DPA Department page (x.D), so the two always match. No booked call is part of it.
+  dpa: { who: x => x.D, list: [{ n: 'DPA Ready', at: x => x.in, all: true }, { n: 'Application started', at: first('ap'), yet: 'not started yet' }, { n: 'Pre-approved', at: first('la'), yet: 'not pre-approved yet', also: ['submitted', first('sb')] }, { n: 'Realtor booked', at: x => x.rB?.length ? new Date(Math.min(...x.rB)) : null }, { n: 'Met the realtor', at: first('ac') }] }
 };
 const DAY = 864e5;
 // The choices in the menu, in days back from today. Months are real calendar months.
@@ -44,7 +44,7 @@ export function score(track, people, from = 0, to = Date.now()) {
       if (own[i] < to && own[i] === hit[i]) { reached++; if (ours.length) helped++; } else if (hit[i] < to) skipped++; else if (gone < to) archived++; else { waiting++; if (to - last > DAY) stalled++; }
     }
     const also = g.also && [spots.filter(s => { const q = g.also[1](s.x); return q && +q >= from && +q < to; }).length, g.also[0]];
-    return { n: g.n, all: g.all, also, reached, of: reached + waiting + archived, skipped, waiting, stalled, archived, sent, helped };
+    return { n: g.n, all: g.all, yet: g.yet, also, reached, of: reached + waiting + archived, skipped, waiting, stalled, archived, sent, helped };
   });
   const worst = out.filter(g => !g.uncounted && g.stalled).sort((a, b) => b.stalled - a.stalled || b.waiting - a.waiting)[0] || null;
   return { total: tot.size, goals: out, worst };

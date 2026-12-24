@@ -146,10 +146,10 @@ async function load() {
   });
   if (CV) CV = oneClient(CV);
   P.forEach(x => { x.dC = L(x.ids.map(i => ts[i]?.credit)); });
-  // F: met every mark (credit, income, job history, taxes). rB: booked with a realtor, on the day of the meeting, or now when it is still ahead.
-  const full = new Set(LD.filter(l => l.nurture_track === 'dpa').map(l => l.id)), rb = {};
+  // rB: booked with a realtor, on the day of the meeting, or now when it is still ahead.
+  const rb = {};
   (BK?.calls || []).forEach(c => { const ph = String(c.phone || '').replace(/\D/g, '').slice(-10); if (c.hub === 'realtor' && c.kind === 'booked' && ph.length === 10) (rb[ph] ||= []).push(new Date(Math.min(new Date(c.at), asOf))); });
-  P.forEach(x => { x.F = x.ids.some(i => full.has(i)); x.rB = rb[x.ph] || []; });
+  P.forEach(x => { x.rB = rb[x.ph] || []; });
   (CV || []).forEach(c => { const x = byId.get(c.id); if (x) x.m = c.m; c.m.forEach(q => { if (q.out && !q.auto && q.ch !== 'email') beat('hand', q.t); }); Object.values(c.s).forEach(d => beat('hand', d)); });
   window.mbPeople = () => P; window.dispatchEvent(new Event('mb-people')); // the Call journey counts its goals from the same people
 }

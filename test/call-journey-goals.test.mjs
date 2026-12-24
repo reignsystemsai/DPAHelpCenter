@@ -41,9 +41,9 @@ test('the menu covers today through 12 months', () => {
   assert.deepEqual(SPANS.map(q => q[1]), ['Today', 'Yesterday', '7 days', '14 days', '30 days', '90 days', '6 months', '12 months']);
   const t = range('0', NOW), y = range('1', NOW); assert.equal(y[1], t[0]); assert.equal(t[1], NOW); assert.ok(range('89', NOW)[0] < Date.parse('2026-10-01')); assert.ok(range('12m', NOW)[0] < Date.parse('2026-01-01'));
 });
-test('DPA Ready starts with everyone who met every mark, then application, pre-approval, realtor booked, realtor met', () => {
+test('DPA Ready is everyone in the DPA Department, then application, pre-approval, realtor booked, realtor met', () => {
   assert.deepEqual(GOALS.dpa.list.map(g => g.n), ['DPA Ready', 'Application started', 'Pre-approved', 'Realtor booked', 'Met the realtor']);
-  const b = (e, o) => person({ D: true, F: true, ...o }, e), s = score('dpa', [b(), b({ ap: [d(90)] }), b({ ap: [d(90)], sb: [d(80)] }), b({ ap: [d(90)], sb: [d(80)], la: [d(50)] }, { rB: [d(9)] }), b({ ap: [d(90)] }, { F: false })], 0, NOW);
+  const b = (e, o) => person({ D: true, ...o }, e), s = score('dpa', [b(), b({ ap: [d(90)] }), b({ ap: [d(90)], sb: [d(80)] }), b({ ap: [d(90)], sb: [d(80)], la: [d(50)] }, { rB: [d(9)] }), b({ ap: [d(90)] }, { D: false })], 0, NOW);
   assert.deepEqual(s.goals.map(g => [g.reached, g.of]), [[4, 4], [3, 4], [1, 3], [1, 1], [0, 1]]);
   assert.deepEqual(s.goals[2].also, [2, 'submitted']);
 });
