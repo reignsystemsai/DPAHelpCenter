@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GOALS, SPANS, range, score } from '../manager/call-journey-goals.mjs';
+import { readFileSync } from 'node:fs';
+import { GOALS, SPANS, range, score, callList } from '../manager/call-journey-goals.mjs';
 import { JOURNEY, RHYTHM } from '../manager/call-journey-scripts.mjs';
 const NOW = Date.parse('2026-12-24T12:00:00Z'), d = h => new Date(NOW - h * 36e5);
 const person = (o = {}, e = {}) => ({ t: d(100), in: d(100), last: d(100), arc: false, m: [], ...o, e: { bk: [], pu: [], rc: [], rv: [], lg: [], ap: [], sb: [], lc: [], la: [], ac: [], up: [], dT: [], dI: [], dJ: [], ...e } });
@@ -15,9 +16,11 @@ test('counts who reached each goal, who stalled, and what was sent on the way', 
   assert.deepEqual([s.goals[0].reached, s.goals[0].of, s.goals[0].waiting, s.goals[0].stalled, s.goals[0].sent.sms, s.goals[0].helped], [1, 4, 2, 1, 2, 1]);
   assert.deepEqual([s.goals[1].reached, s.goals[1].of, s.goals[1].stalled], [0, 1, 1]);
 });
-test('a skipped goal is never counted as reached, and an uncounted goal never looks like a stall', () => {
-  const s = score('credit', [person({ C: true }, { rc: [d(20)] }), person({ C: true }, { lg: [d(90)] })], 0, NOW);
-  assert.deepEqual([s.goals[0].reached, s.goals[0].skipped, s.goals[0].waiting], [1, 1, 0]); assert.equal(s.goals[1].uncounted, true); assert.deepEqual([s.goals[2].reached, s.goals[2].of, s.goals[2].waiting], [1, 2, 1]);
+test('a skipped goal is never counted as reached, and the credit path is counted', () => {
+  const s = score('credit', [person({ C: true }, { rc: [d(20)] }), person({ C: true }, { lg: [d(90)] }), person({ C: true }, { lg: [d(90)], pa: [d(80)] })], 0, NOW);
+  assert.deepEqual([s.goals[0].reached, s.goals[0].skipped, s.goals[0].waiting], [2, 1, 0]);
+  assert.deepEqual([s.goals[1].reached, s.goals[1].skipped, s.goals[1].waiting], [1, 1, 1]);
+  assert.deepEqual([s.goals[2].reached, s.goals[2].of, s.goals[2].waiting], [1, 2, 1]);
 });
 test('income people skip the half they do not need', () => {
   const s = score('income', [person({ R: true, J: true }, { lg: [d(50)] })], 0, NOW);
@@ -44,6 +47,32 @@ test('the menu covers today through 12 months', () => {
 test('DPA Ready is everyone in the DPA Department, then application, pre-approval, realtor booked, realtor met', () => {
   assert.deepEqual(GOALS.dpa.list.map(g => g.n), ['DPA Ready', 'Application started', 'Pre-approved', 'Realtor booked', 'Met the realtor']);
   const b = (e, o) => person({ D: true, ...o }, e), s = score('dpa', [b(), b({ ap: [d(90)] }), b({ ap: [d(90)], sb: [d(80)] }), b({ ap: [d(90)], sb: [d(80)], la: [d(50)] }, { rB: [d(9)] }), b({ ap: [d(90)] }, { D: false })], 0, NOW);
-  assert.deepEqual(s.goals.map(g => [g.reached, g.of]), [[4, 4], [3, 4], [1, 3], [1, 1], [0, 1]]);
+  assert.equal(s.goals[0].reached, 4); assert.deepEqual(s.goals.slice(1).map(g => [g.reached, g.of]), [[3, 4], [1, 3], [1, 1], [0, 1]]);
   assert.deepEqual(s.goals[2].also, [2, 'submitted']);
+});
+const at = (track, p) => { const j = JOURNEY.find(t => t.id === track), l = callList(track, j.calls, RHYTHM, p, NOW); return Object.fromEntries(Object.entries(l).filter(q => q[1].length).map(([k, v]) => [k, v.length])); };
+test('every open person sits at one call per track, and archived people at none', () => {
+  const e = [{}, { lg: [d(90)] }, { lg: [d(90)], pa: [d(80)] }, { lg: [d(90)], rc: [d(70)] }, { rc: [d(70)], rv: [d(60)] }];
+  assert.deepEqual(at('credit', [...e.map(q => person({ C: true }, q)), person({ C: true, arc: true, arcAt: d(2) })]), { C1: 1, C2: 1, C3: 1, C4: 1, C5: 1 });
+  assert.deepEqual(at('tax', [person({ T: true }), person({ T: true }, { lg: [d(90)] }), person({ T: true }, { lg: [d(90)], up: [d(5)] }), person({ T: true }, { dT: [d(5)] })]), { T1: 1, T2: 1, T3: 1, T6: 1 });
+  assert.deepEqual(at('income', [person({ R: true, I: true }), person({ R: true, I: true }, { lg: [d(90)] }), person({ R: true, I: true, J: true }, { dI: [d(5)] }), person({ R: true, I: true }, { dI: [d(5)] })]), { I1: 1, I2: 1, I3: 1, I5: 1 });
+  const D = (q, o) => person({ D: true, ...o }, q);
+  assert.deepEqual(at('dpa', [D({}), D({}, { ask: d(9) }), D({ ap: [d(9)] }), D({ sb: [d(9)] }), D({ la: [d(9)] }), D({ la: [d(9)] }, { rB: [d(3)] }), D({ ac: [d(1)] })]), { D1: 1, D2: 1, D3: 1, D4: 1, D5: 1, D6: 1 });
+  assert.deepEqual(at('start', [person(), person({ t: d(999), in: d(999) }), person({}, { bk: [d(9)] }), person({}, { bk: [d(9)], pu: [d(5)] }), D({})]), { S1: 1, S2: 1, S3: 1 });
+});
+test('what is due follows the rhythm, one track at a time, and never a text after STOP', () => {
+  const j = JOURNEY.find(t => t.id === 'dpa').calls, one = (o, e) => callList('dpa', j, RHYTHM, [person({ D: true, ...o }, e)], NOW);
+  assert.deepEqual(one({}, { ap: [d(80)] }).D3[0].due, ['call', 'sms', 'email']);
+  assert.deepEqual(one({ stop: d(9) }, { ap: [d(80)] }).D3[0].due, ['call', 'email']);
+  assert.equal(one({ m: [{ ch: 'sms', out: false, t: d(12) }] }, { ap: [d(80)] }).D3[0].waiting, true);
+  const c = JOURNEY.find(t => t.id === 'income').calls, both = callList('income', c, RHYTHM, [person({ R: true, I: true, C: true }, { lg: [d(80)] })], NOW).I2[0];
+  assert.deepEqual([both.first, both.main, both.due], [false, 'Credit', []]);
+});
+test('every page uses the same list of days', () => {
+  const m = readFileSync('manager/motherboard.mjs', 'utf8');
+  assert.match(m, /PER = Object\.fromEntries\(SPANS/); assert.doesNotMatch(m, /'1 week'|'2 weeks'|'1 month'/);
+});
+test('a finished PREPHUB section completes its task, and only when the client did it', () => {
+  const q = readFileSync('supabase/migrations/20261224100000_prephub_sections_count.sql', 'utf8');
+  assert.match(q, /'sections', k\.section\] = '25'/); assert.match(q, /'assessed', k\.section\] = 'true'/); assert.match(q, /after insert or update of content on public\.prephub_credit_workbooks/);
 });

@@ -3,6 +3,7 @@
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
+import { SPANS, range } from './call-journey-goals.mjs?v=2';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
 const $ = s => document.querySelector(s), nav = v => $('.nav-btn[data-view=' + v + ']');
@@ -45,7 +46,7 @@ const byTime = m => m.sort((a, b) => a.t - b.t);
 const onePerson = a => samePerson(a).map(g => {
   g.sort((x, y) => x.arc - y.arc || y.t - x.t); const x = g[0]; x.ids = g.map(q => q.id); if (g.length === 1) return x;
   Object.keys(x.e).forEach(k => { x.e[k] = g.flatMap(q => q.e[k]); x[k] = x.e[k].length > 0; }); x.ok = x.ct;
-  g.slice(1).forEach(q => ['st', 'area', 'city', 'ph', 'hp', 'd', 'cr', 'inc', 'nx'].forEach(k => { x[k] ||= q[k]; }));
+  g.slice(1).forEach(q => ['st', 'area', 'city', 'ph', 'hp', 'd', 'cr', 'inc', 'nx', 'stop', 'ask'].forEach(k => { x[k] ||= q[k]; }));
   x.m = byTime(g.flatMap(q => q.m)); x.tx = g.flatMap(q => q.tx); x.t = new Date(Math.min(...g.map(q => q.t))); if (!x.D) x.in = x.t; x.last = new Date(Math.max(...g.map(q => q.last)));
   if (x.arc) x.arcAt = new Date(Math.max(...g.map(q => q.arcAt)));
   return x;
@@ -58,7 +59,7 @@ const oneClient = a => samePerson(a).map(g => {
 
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -70,6 +71,7 @@ async function load() {
     rpc('manager_daisy_activity').catch(() => null),
     rpc('manager_report_facts').catch(e => { console.warn('Sign-ins unavailable:', e.message); return null; }),
     rpc('manager_booked_calls', { p_from: new Date(Date.now() - half).toISOString(), p_to: new Date(Date.now() + half).toISOString() }).catch(e => { console.warn('Booked calls unavailable:', e.message); return null; }),
+    rpc('manager_journey_facts').catch(e => { console.warn('Journey steps unavailable:', e.message); return null; }),
   ]);
   BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
@@ -93,9 +95,9 @@ async function load() {
   (AC || []).forEach(a => CL[a.id] = { ...a, bks: a.bks || (a.bk ? [a.bk] : []), txs: a.txs || (a.tx ? Array(a.tn || 1).fill(a.tx) : []) });
   const L = (...v) => v.flat().filter(Boolean).map(q => q instanceof Date ? q : new Date(/^\d{4}-\d\d-\d\d$/.test(q) ? q + 'T12:00:00' : q));
   asOf = new Date(); mid = new Date(); mid.setHours(0, 0, 0, 0);
-  const back = (m, d) => { const q = new Date(mid); q.setMonth(q.getMonth() - m); q.setDate(q.getDate() - d); return Math.round((mid - q) / 864e5); };
   // How many days back each choice starts. Months are real calendar months.
-  PER = { 'Today': 0, 'Yesterday': 1, '1 week': 6, '2 weeks': 13, '1 month': back(1, 0), '3 months': back(3, 0), '6 months': back(6, 0), '12 months': back(12, 0) };
+  // The Call journey uses the same list, so every page means the same days.
+  PER = Object.fromEntries(SPANS.map(([v, t]) => [t, Math.round((mid - range(v, +asOf)[0]) / 864e5)]));
   // No state and no zip on the form (Instagram leads): use the state CreditLeve has for them.
   const crmState = {}, crmArc = {}, own = new Set(); (MR || []).forEach(m => { if (m.id && m.st) crmState[m.id] = m.st; if (m.id && m.sec === 'archive' && m.archived_at) crmArc[m.id] = m.archived_at; });
   P = LD.filter(l => {
@@ -106,12 +108,12 @@ async function load() {
   }).map(l => {
     const o = op[l.id] || {}, a = au[l.id] || {}, c = CL[l.id] || {}, k = ts[l.id] || {}, f = l.focus_areas || [], z = String(l.zip || '');
     const st = l.nurture_state || l.assessment?.state || (/^(30|31|398|399)/.test(z) ? 'GA' : /^3[2-4]/.test(z) ? 'FL' : z ? '' : crmState[l.id] || '');
-    const city = cap(l.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), did = (...n) => n.flatMap(q => nu[l.id]?.[q]?.days || []);
+    const city = cap(l.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), did = (...n) => n.flatMap(q => nu[l.id]?.[q]?.days || []), j = JF?.people?.[l.id] || {};
     // Every step keeps the dates it happened, so each number can follow the chosen days.
     const e = {
-      bk: L(c.bks, did(13)), pu: L(c.pu), rc: L(c.rc), rv: L(c.rv), pd: L(c.pd), lg: L(l.claimed_at, a.login_or_claim_at, a.last_prephub_visit_at, did(9), RF?.signins?.[l.id]),
+      bk: L(c.bks, did(13)), pu: L(c.pu), rc: L(c.rc, j.report), rv: L(c.rv, j.review), pa: L(j.path), pd: L(c.pd), lg: L(l.claimed_at, a.login_or_claim_at, a.last_prephub_visit_at, did(9), RF?.signins?.[l.id]),
       ap: L(did(16)), sb: L(o.application_submitted_at), lc: L(did(14, 17)), la: L(did(19)), ac: L(did(18)), rp: L(did(3, 4, 5, 6, 7)),
-      up: L(up[l.id]), dT: L(k.taxes), dI: L(k.dti), dJ: L(k.job),
+      up: L(up[l.id]), dT: L(k.taxes || j.taxes), dI: L(k.dti || j.income), dJ: L(k.job || j.job),
     };
     if (!e.ap.length && o.app_started) e.ap = L(o.application_submitted_at || o.updated_at);
     if (!e.la.length && o.preapproval_received) e.la = L(o.updated_at);
@@ -120,7 +122,7 @@ async function load() {
       id: l.id, n: cap(l.first_name) + ' ' + cap(l.last_name), em: (l.email || '').toLowerCase(), ph: String(l.phone || '').replace(/\D/g, '').slice(-10), st, city,
       area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '',
       t: new Date(l.created_at), arc: !!o.archived_at, arcAt: L(o.archived_at, o.archived_at && crmArc[l.id]).sort((q, w) => q - w)[0] || null, C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
-      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
+      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), stop: j.stop === 'STOP' ? D(j.stop_at) : null, ask: D(j.asked), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
     };
     Object.keys(e).forEach(q => x[q] = e[q].length > 0);
     x.R = x.I || x.J; x.D = l.nurture_track === 'dpa' || (x.ap && !(x.C || x.R || x.T)); x.ok = x.ct;
@@ -145,12 +147,14 @@ async function load() {
       b: m.sec === 'dpa' ? 'ready' : s['Payment'] ? (s['DPA ready'] ? 'handoff' : 'closed') : s['Report collected'] ? 'proc' : s['Picked up'] ? 'eng' : m.sec === 'archive' ? 'arch' : 'new' };
   });
   if (CV) CV = oneClient(CV);
-  P.forEach(x => { x.dC = L(x.ids.map(i => ts[i]?.credit)); });
+  P.forEach(x => { x.dC = L(x.ids.map(i => ts[i]?.credit || JF?.people?.[i]?.credit)); });
   // rB: booked with a realtor, on the day of the meeting, or now when it is still ahead.
   const rb = {};
   (BK?.calls || []).forEach(c => { const ph = String(c.phone || '').replace(/\D/g, '').slice(-10); if (c.hub === 'realtor' && c.kind === 'booked' && ph.length === 10) (rb[ph] ||= []).push(new Date(Math.min(new Date(c.at), asOf))); });
   P.forEach(x => { x.rB = rb[x.ph] || []; });
   (CV || []).forEach(c => { const x = byId.get(c.id); if (x) x.m = c.m; c.m.forEach(q => { if (q.out && !q.auto && q.ch !== 'email') beat('hand', q.t); }); Object.values(c.s).forEach(d => beat('hand', d)); });
+  window.mbAsked = () => (JF?.asked || []).map(a => ({ ...a, ph: String(a.ph || '').replace(/\D/g, '').slice(-10), t: new Date(a.t) }));
+  window.mbDays = v => { if (v && v !== F.cur) { F.cur = v; all(); } return F.cur; };
   window.mbPeople = () => P; window.dispatchEvent(new Event('mb-people')); // the Call journey counts its goals from the same people
 }
 
@@ -274,7 +278,7 @@ const bar = (t, f = () => 1, inWin = born, src = P) => {
   }
   Object.keys(PER).forEach(o => { const e = H('option', '', o); e.value = o; e.selected = o === F.cur; s2.append(e); });
   s0.onchange = () => { F.loc = s0.value; all(); };
-  s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); };
+  s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); window.dispatchEvent(new Event('mb-people')); };
   return H('div', 'bar', t ? H('h2', '', t) : null, H('span', 'dt', mid.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), s0, state === 'All states' ? null : s1, s2);
 };
 const note = f => {

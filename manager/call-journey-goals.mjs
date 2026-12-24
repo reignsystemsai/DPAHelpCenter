@@ -3,8 +3,8 @@ const first = (...k) => x => { const d = k.flatMap(q => x.e[q] || []); return d.
 const ready = x => x.D ? x.in : null;
 // at: the date someone reached the goal. need: skip people this goal doesn't apply to. all: everyone on the track is here. also: a smaller step to show on the way. yet: how to say who is still here. No "at" means nothing records it yet.
 export const GOALS = {
-  start: { who: () => true, list: [{ n: 'Call booked', at: first('bk') }, { n: 'Call completed', at: first('lc', 'pu') }] },
-  credit: { who: x => x.C, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Credit path chosen' }, { n: 'Report uploaded', at: first('rc') }, { n: 'Report reviewed', at: first('rv') }, { n: 'Credit done', at: x => x.dC?.length ? new Date(Math.min(...x.dC)) : null }, { n: 'DPA Ready', at: ready }] },
+  start: { who: x => !x.D || x.e.bk.length, list: [{ n: 'Call booked', at: first('bk') }, { n: 'Call completed', at: first('lc', 'pu') }] },
+  credit: { who: x => x.C, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Credit path chosen', at: first('pa') }, { n: 'Report uploaded', at: first('rc') }, { n: 'Report reviewed', at: first('rv') }, { n: 'Credit done', at: x => x.dC?.length ? new Date(Math.min(...x.dC)) : null }, { n: 'DPA Ready', at: ready }] },
   tax: { who: x => x.T, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Returns uploaded', at: first('up') }, { n: 'Taxes done', at: first('dT') }, { n: 'DPA Ready', at: ready }] },
   income: { who: x => x.R, list: [{ n: 'Logged in', at: first('lg') }, { n: 'Income + debts', at: first('dI'), need: x => x.I }, { n: 'Job history', at: first('dJ'), need: x => x.J }, { n: 'DPA Ready', at: ready }] },
   // The same people as the DPA Department page (x.D), so the two always match. No booked call is part of it.
@@ -31,6 +31,8 @@ export function score(track, people, from = 0, to = Date.now()) {
   });
   const out = list.map((g, i) => {
     if (!g.at) return { n: g.n, uncounted: true };
+    // Everyone on the track during these days, and how many of them are new in it.
+    if (g.all) { const in_ = spots.filter(s => s.start < to && s.gone >= from); in_.forEach(s => tot.add(s.x)); return { n: g.n, all: true, reached: in_.length, fresh: in_.filter(s => s.start >= from).length, stalled: 0 }; }
     let reached = 0, skipped = 0, waiting = 0, stalled = 0, archived = 0, helped = 0; const sent = { call: 0, sms: 0, email: 0 };
     for (const { x, start, own, hit, gone, last } of spots) {
       if (g.need && !g.need(x)) continue;
@@ -44,8 +46,42 @@ export function score(track, people, from = 0, to = Date.now()) {
       if (own[i] < to && own[i] === hit[i]) { reached++; if (ours.length) helped++; } else if (hit[i] < to) skipped++; else if (gone < to) archived++; else { waiting++; if (to - last > DAY) stalled++; }
     }
     const also = g.also && [spots.filter(s => { const q = g.also[1](s.x); return q && +q >= from && +q < to; }).length, g.also[0]];
-    return { n: g.n, all: g.all, yet: g.yet, also, reached, of: reached + waiting + archived, skipped, waiting, stalled, archived, sent, helped };
+    return { n: g.n, yet: g.yet, also, reached, of: reached + waiting + archived, skipped, waiting, stalled, archived, sent, helped };
   });
   const worst = out.filter(g => !g.uncounted && g.stalled).sort((a, b) => b.stalled - a.stalled || b.waiting - a.waiting)[0] || null;
   return { total: tot.size, goals: out, worst };
+}
+
+// Who each call is for right now. One person sits at one call per track, and is worked on one track at a time.
+const has = (x, ...k) => k.some(q => x.e[q]?.length), spoke = x => has(x, 'lc', 'pu');
+export const missed = x => has(x, 'bk') && !spoke(x) && !x.nx;
+const quiet = (x, now, days) => now - lastMove(x) > days * DAY;
+export const lastMove = x => Math.max(+x.in, +x.t, ...Object.values(x.e).flat().map(Number), ...(x.dC || []).map(Number), ...x.m.filter(q => !q.out).map(q => +q.t));
+const HERE = {
+  start: (x, now) => x.D && !missed(x) || spoke(x) || has(x, 'lg', 'rc') && !has(x, 'bk') ? null : has(x, 'bk') ? 'S2' : now - x.t < 14 * DAY ? 'S1' : 'S3',
+  credit: (x, now) => x.D ? null : x.dC?.length ? 'C7' : has(x, 'rv') ? 'C5' : has(x, 'rc') ? 'C4' : has(x, 'pa') ? 'C3' : has(x, 'lg') ? 'C2' : 'C1',
+  tax: (x, now) => x.D ? null : has(x, 'dT') ? 'T6' : has(x, 'up') ? quiet(x, now, 7) ? 'T5' : 'T3' : has(x, 'lg') ? 'T2' : 'T1',
+  income: (x, now) => { if (x.D) return null; const i = !x.I || has(x, 'dI'), j = !x.J || has(x, 'dJ'); return i && j ? 'I5' : i ? quiet(x, now, 7) ? 'I4' : 'I3' : has(x, 'lg') ? 'I2' : 'I1'; },
+  dpa: x => has(x, 'ac') ? null : x.rB?.length ? 'D6' : has(x, 'la') ? 'D5' : has(x, 'sb') ? 'D4' : has(x, 'ap') ? 'D3' : x.ask ? 'D2' : 'D1'
+};
+// The one track we work someone on first: DPA Ready, then their first call, then credit, taxes, income.
+export const mainTrack = x => x.D ? 'dpa' : !spoke(x) && !has(x, 'lg', 'rc') ? 'start' : x.C && !x.dC?.length ? 'credit' : x.T && !has(x, 'dT') ? 'tax' : x.R && !(((!x.I) || has(x, 'dI')) && (!x.J || has(x, 'dJ'))) ? 'income' : x.C ? 'credit' : x.T ? 'tax' : 'income';
+const NAMES = { start: 'Before a track', credit: 'Credit', tax: 'Taxes', income: 'Income', dpa: 'DPA Ready' };
+// When the current spot began: the day they finished the last step, or the day they came in.
+const since = (track, x) => { const l = GOALS[track].list, d = l.map(g => g.at?.(x)).filter(Boolean).map(Number), s = +(track === 'dpa' ? x.in : x.t); return Math.max(s, ...d, track === 'dpa' && x.ask && !has(x, 'ap') ? +x.ask : 0); };
+const HOURS = t => /^Day (\d+)/.test(t) ? +t.slice(4) * 24 : /hour/.test(t) ? parseInt(t) : /Monthly/.test(t) ? Infinity : t === 'Same day' ? 4 : 0;
+export function callList(track, calls, rhythm, people, now = Date.now()) {
+  const out = Object.fromEntries(calls.map(c => [c.id, []])), pace = Object.fromEntries(calls.map(c => [c.id, rhythm.find(r => r.id === c.pace)]));
+  for (const x of people) {
+    if (x.arc || !GOALS[track].who(x)) continue;
+    const id = HERE[track](x, now); if (!id || !out[id]) continue;
+    const from = since(track, x), sent = { call: 0, sms: 0, email: 0 }, want = { call: 0, sms: 0, email: 0 };
+    x.m.filter(q => q.out && q.t >= from).forEach(q => sent[q.ch]++);
+    pace[id].steps.forEach(([t, what]) => { if ((now - from) / 36e5 >= HOURS(t)) want[/call/i.test(what) ? 'call' : /text/i.test(what) ? 'sms' : 'email']++; });
+    const main = mainTrack(x), first = main === track, ours = x.m.filter(q => q.out).map(q => +q.t), theirs = x.m.filter(q => !q.out).map(q => +q.t);
+    out[id].push({ x, from, sent, first, main: NAMES[main], waiting: theirs.length > 0 && Math.max(...theirs) > Math.max(0, ...ours) && !x.stop, missed: missed(x),
+      due: first ? ['call', 'sms', 'email'].filter(k => want[k] > sent[k] && !(k === 'sms' && x.stop) && !(k === 'call' && x.nx)) : [], last: ours.length ? Math.max(...ours) : null });
+  }
+  Object.values(out).forEach(a => a.sort((p, q) => q.first - p.first || q.waiting - p.waiting || q.due.includes('call') - p.due.includes('call') || q.from - p.from));
+  return out;
 }
