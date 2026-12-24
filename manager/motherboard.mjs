@@ -694,8 +694,8 @@ function build() {
   ['home', 'dauto', 'dcalls', 'dtexts', 'demails', 'bdm', 'leadleve', ...LEVES.map(q => q[0])].forEach(v => mount(v));
   $('#view-bdm').append(BT.box);
   ['prephub', 'credit', 'tax', 'review', 'crm'].forEach(v => mount(v, $('#view-' + v + ' .page-head')));
-  ['credit', 'tax', 'review'].forEach(v => { const p = $('#view-' + v + ' .panel'), b = btn('fb', 'Full board ⌄', H('span', '', 'owner, workflow and every column')); p.classList.add('boxed'); b.onclick = () => p.classList.toggle('boxed'); p.before(b); });
-  const records = btn('fb', 'Full lead records and DPA handoff steps ⌄'); records.onclick = () => document.body.classList.toggle('phsOpen'); $('#prepCrmBoard').after(records);
+  ['credit', 'tax', 'review'].forEach(v => { const p = $('#view-' + v + ' .panel'), b = btn('fb', 'Full board', H('span', '', 'owner, workflow and every column')); p.classList.add('boxed'); b.onclick = () => p.classList.toggle('boxed'); p.before(b); });
+  const records = btn('fb', 'Full lead records and DPA handoff steps'); records.onclick = () => document.body.classList.toggle('phsOpen'); $('#prepCrmBoard').after(records);
   IN.pane.append(H('h3', '', 'Pick a conversation'), H('p', 'note', 'Texts only for now. Email to info@ and douglas@ still goes to your Gmail.'));
   $('#view-inbox').append(H('div', 'mbx', H('div', 'ix', IN.list, IN.pane)));
   let bt; new MutationObserver(() => { clearTimeout(bt); bt = setTimeout(() => { boards(); badges(); }, 150); }).observe($('.content'), { childList: true, subtree: true });
