@@ -731,7 +731,7 @@ const watch = async () => {
 let stamp = null, asking = false;
 const live5 = async () => {
   if (asking || busy || document.hidden) return; asking = true;
-  try { const now = await rpc('manager_change_stamp').catch(() => 'every ' + Math.floor(Date.now() / 15000)), first = stamp === null, moved = now !== stamp; stamp = now; if (moved && !first) await refresh(); } finally { asking = false; }
+  try { const now = await rpc('manager_change_stamp').catch(() => 'every ' + Math.floor(Date.now() / 15000)), first = stamp === null, moved = now !== stamp; stamp = now; if (moved && !first) { window.dispatchEvent(new Event('manager-data-changed')); await refresh(); } } finally { asking = false; }
 };
 async function start() {
   if (started) return; started = true;
