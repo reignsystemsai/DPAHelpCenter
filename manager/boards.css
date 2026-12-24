@@ -71,7 +71,7 @@
   .mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb :is(.crm-group-title,.credit-group-title){padding:16px 18px!important}
   .ldb .bd-name{flex:1 1 60%}.ldb .bd-ch{order:1}.ldb .bd-sw{order:2;width:100%}.mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb .bd-sw button{flex:1;padding:0 6px;min-height:42px}
   .ldb .bd-road{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 0;padding:6px 10px 18px}.ldb .bd-road button::before{display:none}.ldb .bd-road b{width:52px;height:52px;font-size:22px}.ldb .bd-road strong{font-size:12.5px}.ldb .bd-road em{font-size:11px}
-  .mb-on .ldb.ldb .workflow-grid{grid-template-columns:42px 170px;grid-auto-columns:172px}.mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb .crm-name .grab-handle{display:none}
+  .mb-on .ldb.ldb .workflow-grid{grid-template-columns:42px 190px;grid-auto-columns:172px}.mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb .crm-name .grab-handle{display:none}
   .mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb :is(.crm-name,.credit-name),.mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb :is(.crm-head,.workflow-grid-head,.credit-grid-head)>:nth-child(2){left:42px}
   .mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb :is(.workflow-field,.credit-status){font-size:16px!important}
 }

@@ -288,7 +288,7 @@ let mapKey = '', mapCard = null;
 // Where each chip sits, [x, y, size], on a computer and on a phone. On a phone PREPHUB comes last, reached by a wire down the side.
 const SPOTS = {
   wide: { 'Leads came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], Lender: [250, 484, 39], Appraisal: [120, 628, 33], Realtor: [590, 628, 33], Underwriting: [120, 758, 33], 'Title company': [440, 758, 33], 'Home insurance': [590, 758, 33], 'Home inspector': [740, 758, 33], 'Clear to close': [360, 930, 39], Closed: [360, 1062, 33], box: [940, 1130] },
-  tall: { 'Leads came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Appraisal: [42, 566, 24], Realtor: [204, 566, 24], Underwriting: [46, 690, 24], 'Title company': [126, 690, 24], 'Home insurance': [204, 690, 24], 'Home inspector': [286, 690, 24], 'Clear to close': [122, 852, 32], Closed: [122, 972, 24], PREPHUB: [180, 1140, 32], Credit: [70, 1268, 24], Taxes: [180, 1268, 24], Income: [290, 1268, 24], box: [360, 1336] },
+  tall: { 'Leads came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Appraisal: [46, 566, 24], Realtor: [204, 566, 24], Underwriting: [46, 690, 24], 'Title company': [122, 690, 24], 'Home insurance': [204, 690, 24], 'Home inspector': [286, 690, 24], 'Clear to close': [122, 852, 32], Closed: [122, 972, 24], PREPHUB: [180, 1140, 32], Credit: [70, 1268, 24], Taxes: [180, 1268, 24], Income: [290, 1268, 24], box: [360, 1336] },
 };
 const UNDER = ['Credit', 'Taxes', 'Income', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
 const JOIN = ['Title company', 'Home insurance', 'Home inspector']; // these also lead to clear to close
@@ -324,7 +324,7 @@ const split = () => {
   const tree = ['Leads came in', WIN(), A.length, '', [
     ['DPA Department', '100% ready', d.length, 'crm', [['Loan application', '', n(d, loan), 'crm', [['Lender', 'pre-approval', n(d, lender), 'crm', [
       ['Appraisal', 'lender side', n(d, price), 'crm', [['Underwriting', '', n(d, under), 'crm', [['Clear to close', 'both sides done', n(d, clear), 'crm', [['Closed', '', n(d, done), 'crm', []]]]]]]],
-      ['Realtor', wait ? wait + ' waiting for one' : 'assigned at approval', n(d, realtor), 'crm', [['Title company', '', n(d, w('title')), 'crm', []], ['Home insurance', '', n(d, w('home')), 'crm', []], ['Home inspector', '', n(d, w('look')), 'crm', []]]]]]]]]],
+      ['Realtor', wait ? wait + ' waiting' : 'after approval', n(d, realtor), 'crm', [['Title company', '', n(d, w('title')), 'crm', []], ['Home insurance', '', n(d, w('home')), 'crm', []], ['Home inspector', '', n(d, w('look')), 'crm', []]]]]]]]]],
     ['PREPHUB', 'under 100%', p.length, 'prephub', [['Credit', '', n(p, x => x.C), 'credit', []], ['Taxes', '', n(p, x => x.T), 'tax', []], ['Income', '', n(p, x => x.R), 'review', []]]]]];
   const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu]);
   // Nothing moved: keep the same drawing so the lights run on without a jump.
