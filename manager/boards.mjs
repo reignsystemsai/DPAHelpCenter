@@ -4,7 +4,7 @@
 const STOPS = [
   ['Getting started', 'app started', [1, 2, 3, 4, 5, 10, 11, 12], 'appStarted', ['Yes']],
   ['Lender', 'preapproved', [6, 7, 8, 9, 30, 31, 32], 'preapprovalReceived', ['Yes']],
-  ['Showings', 'showing done', [13, 14, 15, 22, 23], 'showingStatus', ['Complete']],
+  ['Realtor', 'assigned', [22, 23, 13, 14, 15], 'realtorName'],
   ['Contract', 'contract in', [16, 17, 18, 19, 20, 21], 'executedContractReceived', ['Yes']],
   ['Inspection', 'passed', [24, 25, 26, 27, 28, 29], 'inspectionResults', ['Passed']],
   ['Insurance + title', 'title in', [33, 34, 35, 36, 37, 38, 39, 40], 'titleCommitmentReceived', ['Received', 'Cleared']],
@@ -21,7 +21,7 @@ const put = (e, v) => { if (e && e.textContent !== String(v)) e.textContent = v;
 const tally = group => {
   put(group.querySelector('.bd-n'), group.querySelectorAll('.group-body>.crm-row:not(.mbhide),:scope>.credit-grid-row:not(.mbhide)').length);
   group.querySelectorAll('.bd-road>button').forEach((b, n) => {
-    const [, , , field, ok] = STOPS[n], c = [...group.querySelectorAll('.crm-row:not(.mbhide) select[data-workflow-field="' + field + '"]')].filter(s => ok.includes(s.value)).length;
+    const [, , , field, ok] = STOPS[n], c = [...group.querySelectorAll('.crm-row:not(.mbhide) [data-workflow-field="' + field + '"]')].filter(s => ok ? ok.includes(s.value) : s.value.trim()).length;
     put(b.querySelector('b'), c); if (b.classList.contains('z') === !!c) b.classList.toggle('z', !c);
   });
 };
@@ -50,7 +50,7 @@ const dress = (board, group) => {
     const road = el('div', 'bd-road');
     const pick = n => {
       at.set(key, n); road.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-pressed', j === n));
-      box.querySelectorAll('.workflow-grid').forEach(r => [...r.children].forEach((c, j) => { if (j > 1) c.hidden = j - 1 !== LAST && !STOPS[n][2].includes(j - 1); }));
+      box.querySelectorAll('.workflow-grid').forEach(r => [...r.children].forEach((c, j) => { if (j < 2) return; const o = STOPS[n][2].indexOf(j - 1); c.hidden = j - 1 !== LAST && o < 0; c.style.order = o < 0 ? 99 : o + 1; }));
     };
     STOPS.forEach(([t, done], n) => {
       const b = el('button', 'z', el('b'), el('strong', '', t), el('em', '', done)); b.type = 'button';
