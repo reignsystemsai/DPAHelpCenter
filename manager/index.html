@@ -193,7 +193,7 @@
   <link rel="stylesheet" href="/manager/prephub-call-tracker.css?v=3">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
   <link rel="stylesheet" href="/manager/prephub-sections.css?v=20261216-phone1">
-  <link rel="stylesheet" href="/manager/motherboard.css?v=16">
+  <link rel="stylesheet" href="/manager/motherboard.css?v=17">
   <link rel="stylesheet" href="/manager/booked-calls.css?v=1">
   <link rel="manifest" href="/manager/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/manager/prephub-icon-192.png">
@@ -406,7 +406,7 @@
             <div class="crm-board" id="kanbanBoard"></div>
           </section>
 
-          <section class="panel month-panel" id="monthPanel"><div class="panel-head"><div><h3><button class="forecast-toggle" id="forecastToggle" type="button" aria-expanded="true" aria-label="Collapse 12-month closing forecast">⌄</button>12-Month Closing Forecast</h3><small>Move selected leads into or out of a projected closing month without changing their original intake month.</small></div></div><div class="month-strip" id="monthStrip"></div><div class="carry-note">The intake record stays permanent. Only the projected closing month changes.</div></section>
+          <section class="panel month-panel collapsed" id="monthPanel"><div class="panel-head"><div><h3><button class="forecast-toggle" id="forecastToggle" type="button" aria-expanded="false" aria-label="Expand 12-month closing forecast">⌄</button>12-Month Closing Forecast</h3><small>Move selected leads into or out of a projected closing month without changing their original intake month.</small></div></div><div class="month-strip" id="monthStrip"></div><div class="carry-note">The intake record stays permanent. Only the projected closing month changes.</div></section>
         </section>
 
         <section class="view" id="view-credit">
@@ -1333,7 +1333,7 @@
     let assignmentBuyerIds=[];
     const selectedBuyerIds=new Set();
     const kanban=document.getElementById("kanbanBoard");
-    const collapsedStages=new Set();
+    const collapsedStages=new Set(["New Leads","Under Contract","Clear to Close","Closed Date"]);
     const workflowStages=new Set();
     let creditWorkflowOpen=false;
     let creditCollapsed=false;
@@ -1354,7 +1354,7 @@
     };
     const heluxRecords=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,[]]));
     const selectedHeluxIds=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,new Set()]));
-    const collapsedHeluxGroups=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,new Set()]));
+    const collapsedHeluxGroups=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,new Set(["Completed","New Leads","Callbacks","Agent Needed","Do Not Call"])]));
     let activeHeluxBoard="outbound-q";
     const prepBoard=document.getElementById("prepBoard");
     const prepCrmBoard=document.getElementById("prepCrmBoard");
@@ -1429,7 +1429,7 @@
         <div>${workflowSelect(b,"contractStatus",["Pending","Ready to send","Sent","Received"])}</div>
         <div>${workflowInput(b,"earnestMoneyDueDate","Earnest money due","date")}</div>
         <div>${workflowSelect(b,"earnestMoney",["Not confirmed","Instructions sent","Deposited","Confirmed by title"])}</div>
-        <div>${workflowInput(b,"realtorName","Realtor name")}</div>
+        <div>${workflowInput(b,"realtorName",`Goes to ${safeHtml(partnerSources[b.dbId]||"Doug")}`)}</div>
         <div>${workflowInput(b,"realtorPhone","Realtor phone")}</div>
         <div>${workflowInput(b,"inspectorPhone","Inspector phone")}</div>
         <div>${workflowSelect(b,"callInspector",["—","Ready","Called","Confirmed"])}</div>
@@ -1555,7 +1555,7 @@
       kanban.querySelectorAll(".crm-collapse").forEach(button=>button.addEventListener("click",()=>{const group=button.closest(".crm-group"),stage=group.dataset.stage;if(workflowStages.has(stage)){workflowStages.delete(stage);collapsedStages.delete(stage);renderKanban();return}const isCollapsed=group.classList.toggle("collapsed");button.setAttribute("aria-expanded",String(!isCollapsed));isCollapsed?collapsedStages.add(stage):collapsedStages.delete(stage)}));
       kanban.querySelectorAll(".workflow-toggle").forEach(button=>button.addEventListener("click",()=>{const stage=button.dataset.workflowStage;workflowStages.has(stage)?workflowStages.delete(stage):workflowStages.add(stage);collapsedStages.delete(stage);renderKanban()}));
       kanban.querySelectorAll("[data-open-buyer]").forEach(button=>button.addEventListener("click",()=>openBuyer(button.dataset.openBuyer)));
-      kanban.querySelectorAll("[data-workflow-field]").forEach(input=>{input.addEventListener("click",e=>e.stopPropagation());input.addEventListener("change",async()=>{const b=buyers.find(x=>x.id===Number(input.dataset.buyer));if(!b)return;const field=input.dataset.workflowField,value=input.value.trim()||"—";b[field]=value;b.transactionWorkflow={...(b.transactionWorkflow||{}),[field]:value};await updateLeadOperation(b,{transaction_workflow:b.transactionWorkflow});renderKanban();showToast(`${b.name}'s transaction information was saved live.`)})});
+      kanban.querySelectorAll("[data-workflow-field]").forEach(input=>{input.addEventListener("click",e=>e.stopPropagation());input.addEventListener("change",async()=>{const b=buyers.find(x=>x.id===Number(input.dataset.buyer));if(!b)return;const field=input.dataset.workflowField,value=input.value.trim()||"—";b[field]=value;b.transactionWorkflow={...(b.transactionWorkflow||{}),[field]:value};const approval=field==="preapprovalReceived";await updateLeadOperation(b,{transaction_workflow:b.transactionWorkflow,...(approval?{preapproval_received:value==="Yes"}:{})});if(approval){const {data:saved}=await supabaseClient.from("lead_operations").select("transaction_workflow").eq("lead_id",b.dbId).maybeSingle();if(saved?.transaction_workflow){b.transactionWorkflow=saved.transaction_workflow;b.realtorName=saved.transaction_workflow.realtorName||"—";b.realtorPhone=saved.transaction_workflow.realtorPhone||"—"}}renderKanban();showToast(`${b.name}'s transaction information was saved live.`)})});
       kanban.querySelectorAll("[data-pull-contract]").forEach(button=>button.addEventListener("click",e=>{e.stopPropagation();const b=buyers.find(x=>x.id===Number(button.dataset.pullContract));if(b.uploadedContractAddress){b.propertyAddress=b.uploadedContractAddress;renderKanban();showToast(`Property address pulled from ${b.name}'s PrepHub contract.`)}else showToast(`No property address was found in ${b.name}'s uploaded PrepHub documents yet.`)}));
       kanban.querySelectorAll("[data-run-daisy]").forEach(button=>button.addEventListener("click",e=>{e.stopPropagation();const b=buyers.find(x=>x.id===Number(button.dataset.runDaisy)),task=daisyNextTask(b);showToast(`${task} is Daisy's next task for ${b.name}. Live calls and emails will connect after workflow approval.`)}));
       kanban.querySelectorAll(".lead-check").forEach(check=>{check.addEventListener("click",e=>e.stopPropagation());check.addEventListener("change",()=>{const id=Number(check.dataset.buyer);check.checked?selectedBuyerIds.add(id):selectedBuyerIds.delete(id);renderKanban()})});
@@ -2645,11 +2645,17 @@
 <link rel="stylesheet" href="/manager/doug-calendar.css?v=3">
 <script type="module" src="/manager/doug-calendar.mjs?v=4"></script>
 <link rel="stylesheet" href="/manager/referral-agreements.css?v=2">
+<link rel="stylesheet" href="/manager/house.css?v=1">
+<link rel="stylesheet" href="/manager/boards.css?v=1">
+<link rel="stylesheet" href="/manager/mobile.css?v=1">
 <script type="module" src="/manager/referral-agreements.mjs?v=2"></script>
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-1"></script>
-<script type="module" src="/manager/motherboard.mjs?v=35"></script>
+<script type="module" src="/manager/motherboard.mjs?v=36"></script>
+<script type="module" src="/manager/mobile.mjs?v=1"></script>
+<script type="module" src="/manager/house.mjs?v=1"></script>
+<script type="module" src="/manager/boards.mjs?v=1"></script>
 
 </body>
 </html>

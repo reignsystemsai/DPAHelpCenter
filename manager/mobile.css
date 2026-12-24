@@ -1,0 +1,79 @@
+/* Phone layout for the Manager. Everything here is phone only; the desktop never reads it. */
+.m-menu,.mbx .fun svg.fun-p{display:none}
+@media(max-width:760px){
+  html,body{overflow-x:clip}
+  .content{padding:14px 14px 40px!important}
+  /* iPhones zoom the whole page when a field's text is under 16px */
+  input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important;max-width:100%}
+
+  /* Top bar with a Menu button. The menu opens full screen and closes when a page is picked. */
+  .app{padding-top:58px}
+  .app.app>.sidebar.sidebar{position:fixed!important;inset:0 0 auto 0;height:58px!important;min-height:0!important;padding:0 14px!important;overflow:hidden;display:block!important;background:#fff!important;box-shadow:0 6px 22px rgba(2,17,36,.07)!important;z-index:30!important}
+  .app.app>.sidebar.sidebar .brand{height:58px;display:flex;flex-direction:column;justify-content:center;padding:0!important}
+  .app.app>.sidebar.sidebar .brand strong{font-size:18px}.app>.sidebar .brand small{margin-top:3px}
+  .app.app>.sidebar.sidebar .nav-label{display:none}
+  .m-menu{position:absolute;right:10px;top:7px;display:inline-flex;align-items:center;gap:9px;height:44px;padding:0 14px;border:0;border-radius:99px;background:#F3F6FF;color:#021124;font:700 14px Inter,Arial,sans-serif;cursor:pointer}
+  .m-menu i{width:16px;height:10px;background:linear-gradient(#D22630 0 0) top/100% 2px no-repeat,linear-gradient(#D22630 0 0) bottom/100% 2px no-repeat}
+  .m-open .m-menu i{height:2px}
+  .m-open{overflow:hidden}
+  .m-open .app.app>.sidebar.sidebar{height:100dvh!important;display:flex!important;flex-direction:column;background:linear-gradient(180deg,#fff,#EEF3FF)!important}
+  .m-open .app.app>.sidebar.sidebar .brand{flex:none}
+  .m-open .app.app>.sidebar.sidebar .nav{flex:1;min-height:0;max-height:none!important;padding:6px 0 40px;align-content:start;scrollbar-width:none}
+  .app.app>.sidebar.sidebar .nav-group-links{grid-template-columns:minmax(0,1fr)!important}
+  .app.app>.sidebar.sidebar .nav-btn{font-size:16px!important;min-height:46px!important}
+  .app.app>.sidebar.sidebar .nav-group-toggle{font-size:12.5px;min-height:48px}
+  .mb-on .sidebar #mbSubs:not([hidden]),.mb-on .sidebar #mbLeves:not([hidden]){grid-template-columns:minmax(0,1fr)!important}
+
+  /* Page title row */
+  .topbar,.topbar:has(.manager-panel-actions){position:static!important;height:auto!important;min-height:0!important;padding:10px 14px!important;flex-wrap:wrap;gap:0 10px!important}
+  .topbar .top-title{flex:1;min-width:0}.topbar .top-title h1{font-size:20px}
+  .topbar .manager-panel-actions{order:4;flex:1 1 100%}.topbar .manager-panel-trigger{margin-top:10px}.topbar .ask-daisy{flex:none;margin-left:auto}.topbar .top-title h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mbx .bar select{padding:12px 30px 12px 13px;background-position:right 12px center;font-size:15.5px!important;letter-spacing:-.02em;text-overflow:ellipsis}
+
+  /* Roads run top to bottom: circle on the left, its numbers beside it, the red dot travels down */
+  .mbx .cv-scroll{scrollbar-width:none}.mbx .cv-scroll:has(>.cv-r){overflow:visible;padding:6px 0 0}
+  .mbx .cv-r{display:block;min-width:0}
+  .mbx .cv-r:before{display:none}
+  .mbx .cv-s:not(:last-child):before{content:"";position:absolute;left:30px;top:32px;bottom:-32px;width:4px;background:#DFE6F2}
+  .mbx .cv-r .dot{display:block;left:27px;top:0;animation-name:mbdotdown}
+  .mbx .cv-s{padding:0 0 20px 80px;min-height:92px;text-align:left}
+  .mbx .cv-s>.cv-n{position:absolute;left:0;top:0;width:64px;height:64px;margin:0;font-size:26px}
+  .mbx .cv-s>strong{margin-top:0;padding-top:3px;font-size:16px}.mbx .cv-s>em{font-size:13px}
+  .mbx .cv-c{justify-content:flex-start;height:auto;margin:4px 0 8px;white-space:normal;font-size:13px}
+  .mbx .cv-s .cv-x{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 11px;padding:11px 12px}
+  .mbx .cv-s .cv-x .cv-l{margin:0;font-size:12px;letter-spacing:-.02em}
+  .mbx .cv-s .cv-x>:not(.cv-l){grid-column:1/-1;margin:0;padding:0;min-height:0}
+  .mbx .cv-s:last-child{padding-bottom:4px}
+  .mbx .cv-r.big{display:block;min-width:0;max-width:none;grid-template-columns:none}
+  .mbx .cv-r.big:before{display:none}.mbx .cv-r.big .dot{left:27px;top:0}
+  .mbx .cv-r.big .cv-s{padding:0 0 20px 80px}.mbx .cv-r.big .cv-s>.cv-n{width:64px;height:64px;margin:0;font-size:24px}
+  .mbx .cv-r.big .cv-s>strong{margin-top:0;font-size:16px}.mbx .cv-r.big .cv-x{width:auto;max-width:none;margin:8px 0 0}
+  .mbx .bt .cv-s{padding:0;text-align:center;min-height:0}.mbx .bt .cv-s:before{display:none}.mbx .bt .cv-s>.cv-n{position:relative;margin:0 auto}.mbx .bt .cv-c{justify-content:center}
+
+  /* Point tiles sit two across; people lists keep their rows and slide sideways with the name held in place */
+  .mbx .cv-t{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;position:sticky;left:0}
+  .mbx .cv-t>div{padding:10px}
+  .mbx .gp .bd,.mbx .gp.cv .bd{scrollbar-width:none;-webkit-overflow-scrolling:touch}.mbx .gp .bd::-webkit-scrollbar{display:none}
+  .mbx :is(.pr,.cvr)>:first-child{position:sticky;left:0;z-index:3;align-self:stretch;display:flex;flex-direction:column;justify-content:center;background:#fff;box-shadow:12px 0 12px -10px rgba(2,17,36,.1)}
+
+  /* Where they went: its own upright drawing */
+  .mbx .fun{padding:20px 12px}.mbx .fun h3,.mbx .fun .note{padding-left:8px}
+  .mbx .fun-s>.fun-w{display:none}.mbx .fun-s{overflow:visible}
+  .mbx .fun svg.fun-p{display:block;min-width:0}
+  .mbx .fun-p .a{font-size:13.5px}.mbx .fun-p .b{font-size:12px}
+
+  /* Lead boards: group names stay whole, rows still slide sideways */
+  .mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) :is(.crm-group-title,.credit-group-title){width:auto!important;min-width:0!important;max-width:calc(100vw - 30px);display:flex!important;flex-wrap:wrap;gap:6px 16px;position:sticky;left:0;padding:16px!important}
+  :is(.crm-board,.credit-board,.helux-board,.table-wrap,.pd-table-scroll,.webinar-library,.month-strip){scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  :is(.crm-board,.credit-board,.helux-board,.table-wrap,.pd-table-scroll,.webinar-library)::-webkit-scrollbar{display:none}
+
+  .prep-daily-menu[open]{flex:1 1 100%}.prep-daily-menu .prep-daily-popover{position:static!important;width:auto!important;margin-top:10px}
+  .prep-daily-popover *{max-width:100%}
+  /* Nothing on a phone reads smaller than this */
+  .eyebrow{font-size:11px!important}.page-head p,.panel-head p,.content .muted{font-size:13px!important;line-height:1.45}
+  .content :is(.primary,.secondary){font-size:13px!important;min-height:44px}
+  .content :is(.pill,.tab,.stat-label,.stat small,.panel small){font-size:11px!important}
+  #askDaisyStatus{font-size:9px!important}
+  dialog{max-width:calc(100vw - 20px)}
+}
+@keyframes mbdotdown{0%{top:27px;opacity:0}8%,90%{opacity:1}100%{top:calc(var(--to) - 50%/var(--n,7) + 27px);opacity:0}}
