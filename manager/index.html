@@ -1354,7 +1354,7 @@
     };
     const heluxRecords=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,[]]));
     const selectedHeluxIds=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,new Set()]));
-    const collapsedHeluxGroups=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,new Set()]));
+    const collapsedHeluxGroups=Object.fromEntries(Object.keys(heluxBoardConfigs).map(key=>[key,new Set(["Completed","New Leads","Callbacks","Agent Needed","Do Not Call"])]));
     let activeHeluxBoard="outbound-q";
     const prepBoard=document.getElementById("prepBoard");
     const prepCrmBoard=document.getElementById("prepCrmBoard");
