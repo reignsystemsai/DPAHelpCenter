@@ -619,7 +619,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261223t-booked2">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261226-switch">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -807,7 +807,7 @@ app.innerHTML=`
 <input id="email" class="dpa-field" type="email" placeholder="Email Address" oninput="dpaValidateLead()">
 <input id="phone" class="dpa-field" type="tel" placeholder="Phone Number" aria-label="Phone Number" autocomplete="tel" oninput="dpaValidateLead()">
 </div>
-<div class="fx-ok"><label for="smsOptIn"><input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()"><span><span id="smsDisclosure" data-version="2026-12-01">Yes, call and text me with updates about my readiness and application status</span> <button type="button" class="fx-tl" data-sheet>Terms</button></span></label></div>
+<div class="fx-ok"><label for="smsOptIn"><input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()"><span><span id="smsDisclosure" data-version="2026-12-01">Yes, you and Daisy, your AI assistant, can call and text me to help me finish and get ready to buy</span> <button type="button" class="fx-tl" data-sheet>Terms</button></span></label></div>
 <p class="fx-partner" id="partnerNotice" hidden></p>
 <button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>YES, I WANT HELP</button>
 <p class="fx-terms">By tapping Yes, I want help, you agree to our <button type="button" data-sheet>Terms and Privacy Policy</button>.</p>
@@ -1241,7 +1241,7 @@ results_url:leadData.results_url||"",
 final_submitted:leadData.final_submitted?"Yes":"No",
 final_submitted_at:leadData.final_submitted_at||"",
 application_terms:leadData.application_terms,
-form_version:"home-steps-2026-12-26"
+form_version:"home-steps-2026-12-27"
 };
 }
 
@@ -1254,7 +1254,7 @@ document.getElementById("leadPayloadField").value=JSON.stringify(makePayload());
 function dpaSaveStart(step){
 try{
 fetch(SUPABASE_URL+"/rest/v1/rpc/form_start",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY},
-body:JSON.stringify({p:{lead_id:leadData.lead_id,first_name:leadData.first_name,last_name:leadData.last_name,email:leadData.email,phone:leadData.phone,city:leadData.city,zip:leadData.zip,home_price:Number(leadData.home_price)||0,may_contact:document.getElementById("smsOptIn")?.checked===true,step:step==="employment"?"job":step,agreed_text:leadData.application_terms?.text||"",agreed_version:leadData.application_terms?.version||"",source:new URLSearchParams(location.search).get("utm_source")||""}})}).catch(()=>{});
+body:JSON.stringify({p:{lead_id:leadData.lead_id,first_name:leadData.first_name,last_name:leadData.last_name,email:leadData.email,phone:leadData.phone,city:leadData.city,zip:leadData.zip,home_price:Number(leadData.home_price)||0,may_contact:document.getElementById("smsOptIn")?.checked===true,contact_wording:document.getElementById("smsDisclosure")?.textContent||"",state:leadData.state,step:step==="employment"?"job":step,agreed_text:leadData.application_terms?.text||"",agreed_version:leadData.application_terms?.version||"",source:new URLSearchParams(location.search).get("utm_source")||""}})}).catch(()=>{});
 }catch{/* the form carries on */}
 }
 
@@ -1526,6 +1526,30 @@ window.DpaPartner?.started?.({name:`${leadData.first_name} ${leadData.last_name}
 
 setTimeout(()=>dpaGoToStep(3),300);
 };
+
+// A reminder's button brings them back to their own form. Finish my results opens the questions; Turn on calls and texts opens the switch.
+(async()=>{
+const q=new URLSearchParams(location.search),token=q.get("finish"),texts=q.get("texts")==="1";
+if(!token)return;
+history.replaceState(null,"",location.pathname);
+try{
+const r=await fetch(SUPABASE_URL+"/functions/v1/form-finish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"resume",token})});
+const f=r.ok?(await r.json()).form:null;
+dpaOpenGeorgiaMatch();
+if(!f)return;
+Object.assign(leadData,{lead_id:f.lead_id,first_home:"yes",city:f.city||"",state:f.state||"",zip:f.zip||""});
+document.getElementById("leadIdField").value=f.lead_id;
+for(const [id,v] of [["firstName",f.first_name],["lastName",f.last_name],["email",f.email],["phone",f.phone]])document.getElementById(id).value=v||"";
+document.getElementById("smsOptIn").checked=f.may_contact===true;
+if(f.home_price){document.getElementById("homePriceSlider").value=f.home_price;dpaUpdateEstimate(f.home_price);}
+dpaGoToStep(2);
+if(texts||!f.agreed_text)return document.querySelector(".fx-ok").scrollIntoView({block:"center"});
+dpaSaveLeadAndContinue();
+// They agreed when they first tapped the button, so that time and those words are what we keep.
+leadData.application_terms={version:f.agreed_version,accepted_at:f.agreed_at,text:f.agreed_text};
+updateHiddenPayload();
+}catch{/* the home page still works */}
+})();
 
 function dpaRenderQuestion(){
 const q=questions[qIndex];
