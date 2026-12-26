@@ -97,6 +97,7 @@ var gsmBasic = new Set(Array.from(`@\xA3$\xA5\xE8\xE9\xF9\xEC\xF2\xC7
 var gsmExtended = new Set(Array.from("^{}\\[~]|\u20AC\f"));
 
 // manager/event-track.mjs?v=1
+var TOPICS = { "2026-12-29": "the programs that can help with your down payment / closing costs", "2027-01-26": "credit, and what really moves your score", "2027-02-23": "income and debts, and how much home fits your budget", "2027-03-30": "tax returns and job history, and how to get your file ready", "2027-04-27": "what\u2019s open right now in Florida and Georgia" };
 var EVENT = [
   {
     id: "after",
@@ -298,6 +299,10 @@ var TRACKS = [
   { id: "ready", name: "DPA ready", who: "100% ready, until they apply", people: (x) => x.D, steps: () => [text("dpa_start", "When they reach 100%"), ...[["ready", "When they reach 100%"], ["unwatched", "24 hours, workshop not watched"], ["watched", "After they watch the workshop"], ["day2", "Day 2 of an open application"], ["day5", "Day 5 of an open application"], ["submitted", "When they submit"]].map(([k, when]) => ({ when, ch: "email", subject: DPA_READINESS_STAGES[k].label, body: DPA_READINESS_STAGES[k].preheader + "\n\nThe full email is built for each person, with their own links.", sent: new RegExp("dpa_journey_" + { ready: "ready", unwatched: "workshop_unwatched_24h", watched: "workshop_watched", day2: "application_open_2d", day5: "application_open_5d", submitted: "application_submitted" }[k]) })), text("dpa_resume", "Day 3 of an unfinished application")] },
   { id: "event", name: "PREPHUB Live", who: "Everyone, every month, until they buy", people: () => true, event: true }
 ];
+var next = Object.keys(TOPICS).filter((d) => Date.parse(d + "T23:59:00-05:00") > Date.now()).sort();
+var long = (d) => d ? (/* @__PURE__ */ new Date(d + "T12:00:00")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "the last Tuesday of the month";
+var SAMPLE = { first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", prephub_link: "[their link]", application_link: "[their link]", score: "75", section: "their next step" };
+var fill = (v) => String(v || "").replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 var month = Date.now() - 30 * 864e5;
 function nurture({ people, client, redraw }) {
   let open = null, credit = null, asked = false;
@@ -312,12 +317,12 @@ function nurture({ people, client, redraw }) {
   const stepsOf = (t) => t.credit ? creditSteps() : t.event ? EVENT : t.steps();
   const count = (s, ch) => s.filter((q) => q.ch === ch).length;
   const node = (s, live = true) => {
-    const n = sent(s), b = H("button", "nt-n nt-" + s.ch), words = H("div", "nt-w", s.body || "");
+    const n = sent(s), b = H("button", "nt-n nt-" + s.ch), words = H("div", "nt-w", fill(s.body));
     b.type = "button";
     b.setAttribute("aria-expanded", "false");
     words.hidden = true;
     if (s.buttons) words.append(H("div", "nt-b", s.buttons.map(([t]) => H("span", "", t))));
-    b.append(H("span", "nt-c", NAME[s.ch] + (s.about ? " \xB7 " + s.about : "")), H("strong", "", s.ch === "text" && s.about ? s.about : s.ch === "text" ? s.title || "Text message" : s.subject), H("em", "", !live ? "Tap to read" : n == null ? "Tap to read" : n ? n + " sent in the last 30 days" : "None sent in the last 30 days"), words);
+    b.append(H("span", "nt-c", NAME[s.ch] + (s.about ? " \xB7 " + s.about : "")), H("strong", "", s.ch === "text" && s.about ? s.about : s.ch === "text" ? s.title || "Text message" : fill(s.subject)), H("em", "", !live ? "Tap to read" : n == null ? "Tap to read" : n ? n + " sent in the last 30 days" : "None sent in the last 30 days"), words);
     b.onclick = () => {
       words.hidden = !words.hidden;
       b.setAttribute("aria-expanded", !words.hidden);
