@@ -1,8 +1,8 @@
-// manager/dpa-state-offer.mjs
+// ../../dpahelpcenter/manager/dpa-state-offer.mjs
 var florida = new Set("239 305 321 324 352 386 407 448 561 645 656 689 727 728 754 772 786 813 850 863 904 941 954".split(" "));
 var georgia = new Set("229 404 470 478 678 706 762 770 912 943".split(" "));
 
-// manager/nurture-templates.mjs?v=5
+// ../../dpahelpcenter/manager/nurture-templates.mjs?v=5
 var highlight = (id) => "https://www.instagram.com/stories/highlights/" + id + "/";
 var PREPHUB = highlight("17928578454446765");
 var FL = highlight("18122212864960887");
@@ -37,7 +37,7 @@ var templates = {
   application: ["You started your application", "Pick up where you left off and stay connected.", "I\u2019m glad you\u2019re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
 
-// manager/prephub-sms-plan.mjs
+// ../../dpahelpcenter/manager/prephub-sms-plan.mjs
 var host = "https://www.dpahelpcenter.com";
 var smsLinks = {
   prephub: host + "/prephub/",
@@ -65,7 +65,7 @@ var smsSteps = [
 ];
 var byKey = new Map(smsSteps.map((step) => [step[0], step[3]]));
 
-// manager/credit-journey-model.mjs
+// ../../dpahelpcenter/manager/credit-journey-model.mjs
 var rows = {
   All: "Welcome",
   N: "Never logged in",
@@ -82,7 +82,7 @@ var rows = {
   Handoff: "100% handoff"
 };
 
-// manager/dpa-readiness-templates.mjs
+// ../../dpahelpcenter/manager/dpa-readiness-templates.mjs
 var editorialSubline = "You\u2019re closer than you think. Here\u2019s your next step.";
 var DPA_READINESS_STAGES = Object.freeze({
   ready: { label: "100% reached", preheader: editorialSubline },
@@ -96,7 +96,7 @@ var gsmBasic = new Set(Array.from(`@\xA3$\xA5\xE8\xE9\xF9\xEC\xF2\xC7
 \xD8\xF8\r\xC5\xE5\u0394_\u03A6\u0393\u039B\u03A9\u03A0\u03A8\u03A3\u0398\u039E\xC6\xE6\xDF\xC9 !"#\xA4%&'()*+,-./0123456789:;<=>?\xA1ABCDEFGHIJKLMNOPQRSTUVWXYZ\xC4\xD6\xD1\xDC\xA7\xBFabcdefghijklmnopqrstuvwxyz\xE4\xF6\xF1\xFC\xE0`));
 var gsmExtended = new Set(Array.from("^{}\\[~]|\u20AC\f"));
 
-// manager/event-track.mjs?v=2
+// ../../dpahelpcenter/manager/event-track.mjs?v=3
 var TOPICS = { "2026-12-29": "the programs that can help with your down payment / closing costs", "2027-01-26": "credit, and what really moves your score", "2027-02-23": "income and debts, and how much home fits your budget", "2027-03-30": "tax returns and job history, and how to get your file ready", "2027-04-27": "what\u2019s open right now in Florida and Georgia" };
 var EVENT = [
   {
@@ -156,9 +156,9 @@ var EVENT = [
     side: "in",
     ch: "email",
     about: "Share your wins",
-    subject: "Got a win? I want to hear it",
-    body: "Hi {first},\n\nYou\u2019re signed up for {date}. Before I teach anything, we celebrate what people got done.\n\nIt doesn\u2019t have to be big. If you opened a letter you\u2019d been putting off, that counts.\n\nSend me yours. I\u2019ll only share it if you say it\u2019s okay, and only with your first name.",
-    buttons: [["Share my win", "win"]]
+    subject: "Got a win? Bring it to PREPHUB Live",
+    body: "Hi {first},\n\nYou\u2019re signed up for {date}. Before I teach anything, we celebrate what people got done.\n\nIt doesn\u2019t have to be big. If you opened a letter you\u2019d been putting off, that counts.\n\nBring yours and share it with everybody that night. Somebody there may need to hear it.",
+    buttons: [["Invite a friend", "friend"]]
   },
   {
     id: "question",
@@ -202,9 +202,9 @@ var EVENT = [
     when: "5 days before \xB7 Thu afternoon",
     side: "in",
     ch: "call",
-    about: "Check in and collect a win",
-    subject: "Daisy asks how it\u2019s going",
-    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. You\u2019re on the list for Tuesday at 7. Doug likes to celebrate what people got done. Did you finish anything this month, big or small?\u201D\n\nIf they share one: \u201CI love that. Can Doug share it Tuesday with just your first name?\u201D"
+    about: "Make sure they\u2019re coming",
+    subject: "Daisy confirms they\u2019re coming",
+    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. You\u2019re on the list for PREPHUB Live Tuesday at 7 Eastern. Are you still able to make it?\u201D\n\nIf yes: \u201CGreat. Bring a question for Doug. We start by sharing wins, so if you got something done this month, share it with everybody that night.\u201D"
   },
   {
     id: "tomorrowout",
@@ -279,7 +279,7 @@ var EVENT = [
 ];
 var PROGRAMS = { FL: "state programs like Florida Hometown Heroes and the Florida bond program, county programs, and lender programs", GA: "Georgia Dream, local programs and lender programs" };
 
-// manager/nurture-tracks.mjs
+// ../../dpahelpcenter/manager/nurture-tracks.mjs
 var H = (t, c, ...k) => {
   const e = document.createElement(t);
   if (c) e.className = c;
@@ -468,11 +468,7 @@ function nurture({ people, client, redraw }) {
       d.ontoggle = () => shown[d.open ? "add" : "delete"](id);
       return d;
     };
-    const ok = ev.wins.filter((w) => w.ok), quiet = ev.wins.filter((w) => !w.ok);
-    return [
-      list("signed", "Signed up for " + long(ev.event), ev.signed.length + (ev.signed.length === 1 ? " person" : " people"), ev.signed.map((p) => row2(H("strong", "", p.n), ph(p.ph), H("span", "", p.q ? "Asks: " + p.q : "No question yet"))), "Nobody yet."),
-      list("wins", "Wins to read out loud", ok.length + " okay to share", [...ok.map((w) => row2(H("strong", "", w.n), H("span", "", w.w))), ...quiet.map((w) => row2(H("strong", "", "Keep private"), H("span", "", w.w)))], "None yet. They come from the Share my win page and from Daisy\u2019s calls.")
-    ];
+    return [list("signed", "Signed up for " + long(ev.event), ev.signed.length + (ev.signed.length === 1 ? " person" : " people"), ev.signed.map((p) => row2(H("strong", "", p.n), ph(p.ph), H("span", "", p.q ? "Asks: " + p.q : "No question yet"))), "Nobody yet.")];
   };
   const inside = (t) => {
     where = t.id;
@@ -509,7 +505,7 @@ function nurture({ people, client, redraw }) {
   } };
 }
 
-// ../../../tmp/entry.mjs
+// ../../../../tmp/entry.mjs
 async function preview(css) {
   const c = window.supabaseClient ?? supabaseClient, get = async (t, s, f = (q) => q) => {
     let o2 = [], n = 0;
