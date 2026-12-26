@@ -4,10 +4,9 @@
 <label class="c"><input type="checkbox" id="s"><span>Doug can share this live with my first name</span></label>
 <button>SHARE MY WIN</button><p role="status" id="m"></p></form></section>
 <section id="done" hidden><h1>That’s a win.</h1><p id="t"></p><a class="btn n" href="/invite/">Invite a friend</a></section></main><script>
-const k=new URLSearchParams(location.search).get("k")||"",$=i=>document.getElementById(i);
-.onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;.textContent="";
-try{const r=await fetch("https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-live-sequence?action=win",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({k,win: 09:02:28 up 5 min,  0 user,  load average: 0.00, 0.00, 0.00
-USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU  WHAT.value,share:.checked})}),j=await r.json();
-if(!r.ok)throw Error(j.error);.textContent=.checked?"Thank you for letting Doug share it. See you Tuesday at 7 PM Eastern.":"We’ll keep it between us. See you Tuesday at 7 PM Eastern.";.hidden=true;.hidden=false;}
-catch(x){.textContent=x.message||"That didn’t save. Please try again.";b.disabled=false;}};
+const k=new URLSearchParams(location.search).get("k")||"",G=i=>document.getElementById(i);
+G("f").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;G("m").textContent="";
+try{const r=await fetch("https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-live-sequence?action=win",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({k,win:G("w").value,share:G("s").checked})}),j=await r.json();
+if(!r.ok)throw Error(j.error);G("t").textContent=G("s").checked?"Thank you for letting Doug share it. We’ll see you at PREPHUB Live.":"We’ll keep it between us. We’ll see you at PREPHUB Live.";G("ask").hidden=true;G("done").hidden=false;}
+catch(x){G("m").textContent=x.message||"That didn’t save. Please try again.";b.disabled=false;}};
 </script></body></html>

@@ -28,7 +28,7 @@ const SAMPLE = { first: 'Maria', first_name: 'Maria', date: long(next[0]), next:
 const fill = v => String(v || '').replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 const month = Date.now() - 30 * 864e5;
 export function nurture({ people, client, redraw }) {
-  let open = null, credit = null, asked = false, ev = null, evAt = 0;
+  const openTracks = new Set(); let lane = 'out', credit = null, asked = false, ev = null, evAt = 0;
   const L = () => people().filter(x => !x.arc), sent = s => s.sent ? L().concat(people().filter(x => x.arc)).reduce((n, x) => n + x.m.filter(q => q.out && +q.t > month && s.sent.test(q.key)).length, 0) : null;
   const load = async () => { asked = true; const { data, error } = await client.from('prephub_credit_journey_templates').select('*').order('position'); credit = error ? [] : data; redraw(); };
   const loadEvent = async () => { evAt = Date.now(); const { data, error } = await client.rpc('manager_event_track'); if (!error) { ev = data; redraw(); } };
@@ -47,8 +47,9 @@ export function nurture({ people, client, redraw }) {
   const stepsOf = t => t.credit ? creditSteps() : t.event ? EVENT.filter(s => !s.once) : t.steps();
   const count = (s, ch) => s.filter(q => q.ch === ch).length;
   const shown = new Set();
+  let where = '';
   const node = raw => {
-    const event = 'side' in raw, s = event ? said(raw) : raw, n = event ? (ev ? ev.sent[s.id] || 0 : null) : sent(s), id = (open || '') + (s.id || s.when + s.subject), b = H('button', 'nt-t'), words = H('div', 'nt-w', fill(s.body)), box = H('div', 'nt-n', b, words);
+    const event = 'side' in raw, s = event ? said(raw) : raw, n = event ? (ev ? ev.sent[s.id] || 0 : null) : sent(s), id = where + (s.id || s.when + s.subject), b = H('button', 'nt-t'), words = H('div', 'nt-w', fill(s.body)), box = H('div', 'nt-n', b, words);
     b.type = 'button'; const show = on => { words.hidden = !on; b.setAttribute('aria-expanded', on); shown[on ? 'add' : 'delete'](id); }; show(shown.has(id));
     if (s.buttons) words.append(H('div', 'nt-b', s.buttons.map(([t]) => H('span', '', t))));
     if (event && s.ch !== 'call') { const e = H('button', 'nt-x', 'Edit the words'); e.type = 'button'; e.onclick = () => editor(s, words); words.append(e); }
@@ -58,41 +59,48 @@ export function nurture({ people, client, redraw }) {
   };
   const arrow = () => H('div', 'nt-a', '↓');
   const flow = (steps, live) => { const out = []; let last = null; steps.forEach(s => { if (s.when !== last) { if (last !== null) out.push(arrow()); out.push(H('div', 'nt-d', s.when)); last = s.when; } out.push(node(s)); }); return H('div', 'nt-one', out); };
+  // On a phone these two are buttons that show one side at a time. On a computer both sides show and these are the headings.
+  const tabs = () => { const box = H('div', 'nt-g nt-h'), pick = k => { lane = k; box.closest('.nt-ev').dataset.lane = k; [...box.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); };
+    [['out', 'Not signed up yet'], ['in', 'Signed up']].forEach(([k, t]) => { const b = H('button', '', t); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-pressed', k === lane); b.onclick = () => pick(k); box.append(b); }); return box; };
   const eventFlow = () => {
     const STEPS = EVENT.filter(s => !s.once || s.once === ev?.event), days = [...new Set(STEPS.filter(s => !s.once).map(s => s.when))], once = STEPS.filter(s => s.once), out = once.length ? [H('div', 'nt-d', once[0].when), H('div', 'nt-one', once.map(s => node(s))), arrow()] : []; let split = false;
     days.forEach((d, i) => {
-      const S = STEPS.filter(s => s.when === d), lane = k => H('div', '', S.filter(s => s.side === k).length ? S.filter(s => s.side === k).map(s => node(s)) : H('p', 'nt-q', 'Nothing here'));
+      const S = STEPS.filter(s => s.when === d), side = k => H('div', 'nt-' + k, S.filter(s => s.side === k).length ? S.filter(s => s.side === k).map(s => node(s)) : H('p', 'nt-q', 'Nothing here'));
       if (i) out.push(arrow());
-      if (!split && S[0].side !== 'all') { split = true; out.push(H('div', 'nt-g nt-h', H('b', '', 'Not signed up yet'), H('b', '', 'Signed up'))); }
-      out.push(H('div', 'nt-d', d), S[0].side === 'all' ? H('div', 'nt-one', node(S[0])) : H('div', 'nt-g', lane('out'), lane('in')));
+      if (!split && S[0].side !== 'all') { split = true; out.push(tabs()); }
+      out.push(H('div', 'nt-d', d), S[0].side === 'all' ? H('div', 'nt-one', node(S[0])) : H('div', 'nt-g', side('out'), side('in')));
     });
-    return H('div', '', H('p', 'nt-s', 'When someone signs up, they move to the right side.'), out, arrow(), H('div', 'nt-k', H('strong', '', 'PREPHUB Live · 7 PM Eastern'), H('span', '', 'Wins, motivation, teaching, questions')), arrow(), H('div', 'nt-k nt-l', H('strong', '', 'Back to the top next month'), H('span', '', 'They stay on this track until they buy. Then we invite them back to tell their story.')));
+    const w = H('div', 'nt-ev', H('p', 'nt-s', 'When someone signs up, they move to the Signed up side.'), out, arrow(), H('div', 'nt-k', H('strong', '', 'PREPHUB Live · 7 PM Eastern'), H('span', '', 'Wins, motivation, teaching, questions')), arrow(), H('div', 'nt-k nt-l', H('strong', '', 'Back to the top next month'), H('span', '', 'They stay on this track until they buy. Then we invite them back to tell their story.')));
+    w.dataset.lane = lane; return w;
   };
   // Who is coming, and the wins to read out loud.
   const board = () => {
     if (!ev) return [];
     const row = (...k) => H('div', 'nt-r', ...k), ph = p => { const d = String(p || '').replace(/\D/g, '').slice(-10), a = H('a', '', d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : 'No phone'); if (d.length === 10) a.href = 'tel:+1' + d; return a; };
-    const list = (id, name, note, rows, empty) => { const d = H('details', 'card nt-p', H('summary', '', H('strong', '', name + ' '), H('span', '', note)), rows.length ? H('div', 'nt-rows', rows) : H('p', 'nt-s', empty)); d.open = shown.has(id); d.ontoggle = () => shown[d.open ? 'add' : 'delete'](id); return d; };
+    const list = (id, name, note, rows, empty) => { const d = H('details', 'nt-p', H('summary', '', H('strong', '', name + ' '), H('span', '', note)), rows.length ? H('div', 'nt-rows', rows) : H('p', 'nt-s', empty)); d.open = shown.has(id); d.ontoggle = () => shown[d.open ? 'add' : 'delete'](id); return d; };
     const ok = ev.wins.filter(w => w.ok), quiet = ev.wins.filter(w => !w.ok);
     return [list('signed', 'Signed up for ' + long(ev.event), ev.signed.length + (ev.signed.length === 1 ? ' person' : ' people'), ev.signed.map(p => row(H('strong', '', p.n), ph(p.ph), H('span', '', p.q ? 'Asks: ' + p.q : 'No question yet'))), 'Nobody yet.'),
       list('wins', 'Wins to read out loud', ok.length + ' okay to share', [...ok.map(w => row(H('strong', '', w.n), H('span', '', w.w))), ...quiet.map(w => row(H('strong', '', 'Keep private'), H('span', '', w.w)))], 'None yet. They come from the Share my win page and from Daisy’s calls.')];
   };
-  const card = t => {
-    const s = stepsOf(t), b = H('button', 'nt-card'), n = L().filter(t.people).length; b.type = 'button';
-    b.append(H('h3', '', t.name), H('p', '', t.who), H('div', 'nt-m', [['email', 'emails'], ['text', 'texts'], ['call', 'calls']].map(([c, w]) => H('span', '', H('b', '', t.credit && !credit ? '–' : count(s, c)), w))), H('div', 'nt-f', H('span', '', n + (n === 1 ? ' person' : ' people') + ' on it now'), t.event ? H('i', 'nt-new', ev ? ev.signed.length + ' signed up' : '') : t.thin ? H('i', '', 'Only a few steps') : null));
-    b.onclick = () => { open = t.id; redraw(); scrollTo(0, 0); }; return b;
+  const inside = t => {
+    where = t.id;
+    if (t.event) return [...board(), eventFlow()];
+    if (!t.credit) return [flow(t.steps())];
+    if (!credit) return [H('p', 'nt-s', 'Loading…')];
+    const all = creditSteps();
+    return Object.entries(PATHS).map(([k, name]) => { const q = all.filter(z => z.path === k); if (!q.length) return null; const d = H('details', 'nt-p', H('summary', '', H('strong', '', name), H('span', '', q.length + (q.length === 1 ? ' step' : ' steps'))), flow(q)); d.open = shown.has('path' + k); d.ontoggle = () => shown[d.open ? 'add' : 'delete']('path' + k); return d; }).filter(Boolean);
   };
-  return { close: () => { open = null; }, page() {
+  // One full-width row for each track. Tap it and it drops down.
+  const row = t => {
+    const s = stepsOf(t), on = openTracks.has(t.id), n = L().filter(t.people).length, b = H('button', 'nt-row'), body = H('div', 'nt-in2'), box = H('div', 'card nt-track' + (on ? ' open' : ''), b, body); b.type = 'button'; b.setAttribute('aria-expanded', on);
+    const num = (c, w) => H('span', '', H('b', '', t.credit && !credit ? '–' : count(s, c)), ' ' + w), tag = t.event && ev ? ev.signed.length + ' signed up' : t.thin ? 'Only a few steps' : '';
+    b.append(H('div', 'nt-name', H('strong', '', t.name), H('span', '', t.who)), H('div', 'nt-m', num('email', 'emails'), num('text', 'texts'), num('call', 'calls')), H('div', 'nt-f', H('span', '', n + (n === 1 ? ' person' : ' people')), tag ? H('i', '', tag) : null), H('span', 'nt-v', '⌄'));
+    if (on) body.append(...inside(t));
+    b.onclick = () => { openTracks[on ? 'delete' : 'add'](t.id); redraw(); }; return box;
+  };
+  return { close: () => openTracks.clear(), page() {
     if (!asked) void load();
     if (Date.now() - evAt > 60000) void loadEvent();
-    const t = TRACKS.find(q => q.id === open);
-    if (!t) return [H('div', 'card nt-top', H('h2', 'cv-wm', 'NURTURE ', H('span', '', 'TRACKS')), H('p', 'nt-s', 'Tap a track to see every step. Tap a step to read the words.')), H('div', 'nt-cards', TRACKS.map(card))];
-    const back = H('button', 'nt-back', '‹ All tracks'); back.type = 'button'; back.onclick = () => { open = null; redraw(); scrollTo(0, 0); };
-    const head = H('div', 'card nt-top', back, H('h2', 'cv-wm', t.name), H('p', 'nt-s', t.who + ' · ' + L().filter(t.people).length + ' on it now'));
-    if (t.event) return [head, ...board(), eventFlow()];
-    if (!t.credit) return [head, flow(t.steps(), true)];
-    if (!credit) return [head, H('p', 'nt-s', 'Loading…')];
-    const all = creditSteps();
-    return [head, ...Object.entries(PATHS).map(([k, name]) => { const s = all.filter(q => q.path === k); if (!s.length) return null; const d = H('details', 'card nt-p', H('summary', '', H('strong', '', name), H('span', '', s.length + (s.length === 1 ? ' step' : ' steps'))), flow(s, true)); return d; }).filter(Boolean)];
+    return [H('div', 'card nt-top', H('h2', 'cv-wm', 'NURTURE ', H('span', '', 'TRACKS')), H('p', 'nt-s', 'Tap a track to open it. Tap a step to read the words.')), ...TRACKS.map(row)];
   } };
 }
