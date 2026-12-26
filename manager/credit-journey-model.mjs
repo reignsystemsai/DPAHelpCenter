@@ -1,7 +1,7 @@
 export const days = ['Day 0', 'Day 0 +3h', 'Day 2', 'Day 3', 'Day 5', 'Day 7', 'Day 10',
   'Day 14', 'Day 21', 'Day 30', 'Day 45', 'Day 60', 'Later/Monthly', '100%'];
 export const rows = {
-  All: 'Welcome', N: 'Never logged in', D: 'Logged in · hasn’t picked a path',
+  D: 'Logged in · hasn’t picked a path',
   A: 'Picked a plan', A2: 'Picked a plan · went quiet', B: 'Has their own plan',
   C: 'Doing it free · moving fast', C2: 'Doing it free · stopped on a step',
   Q: 'Asks a question', S: 'Switches paths', O: 'Opt-outs & no pickup',

@@ -7,6 +7,7 @@ import { prephubEntry } from "./prephub-entry.ts";
 import { application } from "./dpa-journey.ts";
 import { resolveDpaOfferState } from "../../../manager/dpa-state-offer.mjs";
 import { planCreditJourney } from "./credit-journey-plan.mjs";
+import { bookingLink } from "./booking-link.ts";
 
 const site = "https://www.dpahelpcenter.com";
 export async function creditRpc(db:any, name:string, args:Record<string,unknown> = {}) {
@@ -43,7 +44,7 @@ async function videoFor(db:any, job:any, slot:string) {
 
 export async function renderCreditDelivery(db:any, job:any, track:any = null) {
   const t=await template(db,job.template_id);
-  const needsEntry=t.buttons.some((button:any)=>/\{\{(?:credit|plan)_url\}\}|\{\{credit_action:/.test(button.url));
+  const needsEntry=t.buttons.some((button:any)=>/\{\{(?:credit|plan|income)_url\}\}|\{\{credit_action:/.test(button.url));
   const needsApp=t.buttons.some((button:any)=>button.url==="{{application_url}}");
   const needsBooking=t.buttons.some((button:any)=>button.url==="{{booking_url}}");
   const choices=new Map<string,Promise<string>>();
@@ -73,6 +74,8 @@ export async function renderCreditDelivery(db:any, job:any, track:any = null) {
     chosen_plan:job.context?.chosen_plan||"your credit plan",check_back_date:job.context?.check_back_date||"the date you chose",
     plan_url:needsEntry?await entry("overview"):"",credit_url:needsEntry?await entry("credit"):"",
     application_url:app&&track?track.link(app):app,booking_url:booking,
+    // Their own page on the credit team's calendar.
+    call_url:t.buttons.some((button:any)=>button.url==="{{call_url}}")?await bookingLink(job.lead_id):"",
   };
   const state=t.state_variant||resolveDpaOfferState({assessment:job.assessment,zip:job.zip,nurture_state:job.state});
   const fill=(value:string)=>mergeCreditCopy(value,values,state);
@@ -133,9 +136,13 @@ export async function creditTextCopy(db:any, job:any, suppliedLink?: string) {
   const [action]=actions;
   if (!action) return body;
   if (actions.length !== 1) throw Error("Credit SMS requires one preview link");
-  const {data,error}=suppliedLink ? {data:suppliedLink,error:null} : await db.rpc("prephub_sms_root_mint",{p_destination:action.url,p_lead:job.lead_id,p_template:job.template_id});
-  if (error || typeof data !== "string") throw Error("Credit SMS short link unavailable");
-  const footer="Questions? Just reply — we answer fast. Reply STOP to opt out.";
+  // Every link is theirs alone: one tap opens their booking page, or signs them in on the right step.
+  let data=suppliedLink||action.url;
+  if (!suppliedLink && action.kind==="call") {
+    const issued=await db.rpc("dpa_book_short_issue",{p_lead:job.lead_id,p_token:new URL(action.url).searchParams.get("t")||""});
+    if (!issued.error && /^[A-HJ-NP-Z2-9]{6}$/.test(String(issued.data))) data="dpahelpcenter.com/call?"+issued.data;
+  }
+  const footer="Questions? Just reply. We answer fast. Reply STOP to opt out.";
   const hasFooter=body.endsWith(footer);
   const copy=hasFooter ? body.slice(0,-footer.length).trimEnd() : body;
   return [copy,data,...(hasFooter ? [footer] : [])].join("\n\n");

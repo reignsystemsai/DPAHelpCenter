@@ -118,6 +118,9 @@ export function templateKey(step) {
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
 // Before the first login: one button that signs them in and opens their next step. Day 5 also carries the short video.
 export const startButton = (key, section) => ({ "day-2": ["See my next step", nextPage(section)], "day-5": ["Open my plan", "overview"], "day-14": ["Open my plan", nextPage(section)], "day-21": ["Add my pay stub", "documents"], "day-30": ["Pick up where I left off", nextPage(section)] })[key] || null;
+// People whose next step is credit also get the way to the credit team, no login needed.
+export const creditCall = ["Want help with your credit? A 640 score could open the door to up to $35,000 toward your down payment / closing costs, if you qualify. Book a free 15-minute call and our credit team will show you what’s holding your score back.", "Book my credit call"];
+export const offersCreditCall = (key, section) => section === "credit" && ["day-2", "day-14", "day-30"].includes(key);
 // Income and tax emails open right on the page they talk about, already signed in.
 export const incomeButton = (key, section) => key.startsWith("taxes-") ? ["Open my tax page", "taxes"] : !key.startsWith("income-") ? null : key.startsWith("income-job") || key === "income-month" && section === "job" ? ["Open my work history", "employment"] : ["Open my calculator", "income"];
 // Tax emails that offer help carry a second button. It opens the tax page with the request ready to send.
@@ -169,6 +172,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     bodyHtml:`
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
     ${income ? `<div>${dpaEmailButton(income[0],at(context.login,income[1]))}${taxHelpButton(key) ? dpaEmailButton(taxHelpButton(key),at(context.login,"taxes",true),{secondary:true}) : ""}</div>` : ""}
+    ${offersCreditCall(key, context.sectionKey) && httpsUrl(context.callUrl) ? `<p>${esc(creditCall[0])}</p><div>${dpaEmailButton(creditCall[1],context.callUrl,{secondary:true})}</div>` : ""}
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
     ${main ? `<div>${dpaEmailButton(key === "dpa-welcome" ? offer.headline : (reminder ? "Join the PREPHUB live room" : "Watch the video"),
       key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}</div>` : ""}

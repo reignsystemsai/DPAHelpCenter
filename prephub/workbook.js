@@ -221,7 +221,7 @@ function renderDisputeFindings(){
    const first=selected[0];state.dispute_bureau=first.bureau.split(', ')[0];state.dispute_item=first.title;state.dispute_reason=first.reason.trim();state.dispute_evidence='';state.dispute_confirm=false;state.dispute_draft='';
    ['dispute_bureau','dispute_item','dispute_reason','dispute_evidence','dispute_confirm','dispute_draft','dispute_requests'].forEach(k=>dirty.add(k));
    await save();for(const [id,key] of Object.entries(pathwayFields))q('#'+id).value=state[key]||'';q('#wb-dispute-confirm').checked=false;
-   const plan=q('[data-plan="self"]');q('#cp-plan-options').hidden=false;plan.closest('.cp-plan').scrollIntoView({behavior:'smooth',block:'center'});plan.focus();status.textContent='Your selected items and reasons are saved. Continue with the Instant Credit Prep Plan.';
+   status.textContent='Your selected items and reasons are saved. Want help sending them? Book a free credit call.';q('#cp-plan-options')?.scrollIntoView({behavior:'smooth',block:'center'});
   });}catch(error){status.textContent=error.message||'Your selections could not be saved. Please try again.';}finally{prepare.disabled=false;}
  });host.append(prepare,status);
 }
@@ -473,7 +473,7 @@ accountReady.then(()=>{authSettled=true;syncSessionControls();if(session)load().
 
 // Keep the shared credit-request interface consistent on older department-page copies.
 (function setupPlanRequestUI(){
- const legacy=!q('[data-plan-note]');
+ const legacy=!!q('[data-plan]')&&!q('[data-plan-note]');
  q('#cp-profile-request')?.remove();
  if(!legacy)return;
  const style=document.createElement('style');

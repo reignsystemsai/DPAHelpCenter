@@ -37,7 +37,7 @@ export function spaceText(value) {
   for (const block of body.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)) {
     // Lines somebody already laid out stay the way they are.
     if (block.includes("\n")) { parts.push(block); continue; }
-    if (/^https?:\S+$/.test(block) && parts.length && !/https?:/.test(parts.at(-1))) { parts[parts.length - 1] += "\n" + block; continue; }
+    if (/^(?:https?:\/\/|(?:[a-z0-9-]+\.)*dpahelpcenter\.com\/)\S+$/i.test(block) && parts.length && !parts.at(-1).includes("\n")) { parts[parts.length - 1] += "\n" + block; continue; }
     const hi = parts.length ? null : GREETING.exec(block);
     if (hi) { parts.push(hi[1]); parts.push(...paragraph(hi[2].toUpperCase() + block.slice(hi[0].length))); }
     else parts.push(...paragraph(block));
