@@ -1,3 +1,270 @@
+// ../../../tmp/tpl.mjs
+var call = { label: "Book my credit call", url: "{{call_url}}" };
+var go = (label, url = "{{credit_url}}") => ({ label, url });
+var F = "\nQuestions? Just reply. We answer fast. Reply STOP to opt out.";
+var T = [
+  ["d-day-0-3h-text", "D", "Day 0 +3h", "text", "Right after they log in", "", "", "Good to see you in PREPHUB, {{first_name}}. Step 1 is getting your three credit reports. It takes about 5 minutes:" + F, [go("Start step 1")]],
+  [
+    "d-day-2-email",
+    "D",
+    "Day 2",
+    "email",
+    "2 quiet days",
+    "Your credit could be worth up to $35,000",
+    "Here\u2019s the score to aim for.",
+    "{{first_name}}, you\u2019re **{{readiness_score}}% ready**, and credit is what\u2019s left.\n\nHere\u2019s why it matters so much. Florida Hometown Heroes gives up to $35,000 toward your down payment / closing costs if you qualify. To get it, you need a credit score of **at least 640**.\n\nSo this isn\u2019t just about a better score. It could be the difference between getting that help and coming up with the money yourself.\n\n**Want help with it?**\nBook a free 15-minute call with our credit team. They\u2019ll look at where you are, what\u2019s pulling your score down, and what it would take to fix it. If you want them to do the work for you, that\u2019s a paid service, and you\u2019ll know the cost before you decide.\n\n**Want to do it yourself?**\nPREPHUB walks you through it for free, one step at a time.",
+    [call, go("Get my three reports")]
+  ],
+  ["d-day-5-text", "D", "Day 5", "text", "5 quiet days", "", "", "Hi {{first_name}}, a 640 credit score could open the door to up to $35,000 toward your home if you qualify. Want help getting there? Reply CREDIT and we'll call you, or pick a time:" + F, [call]],
+  ["d-day-7-call", "D", "Day 7", "call", "7 quiet days", "", "", "Hi {{first_name}}, this is Daisy, the AI assistant at DPA Help Center. Credit is the last big piece before your down payment help. Would you like a free call with our credit team, or are you working on it yourself?", [], ["Wants the call \u2014 Text their booking link", "Doing it myself \u2014 Offer step 1, the three reports", "Not now \u2014 Ask when to check back", "Voicemail \u2014 Short message + booking link by text"]],
+  [
+    "d-day-10-email",
+    "D",
+    "Day 10",
+    "email",
+    "10 quiet days",
+    "What\u2019s really moving your credit score",
+    "Five things, in plain English.",
+    "Your score can feel like a mystery. It mostly comes down to a few things, {{first_name}}.\n\n**1. Paying on time.** This is the biggest one. A payment more than 30 days late can stay on your report for seven years. If you\u2019re behind on something, get caught up on that first.\n\n**2. How much of your cards you use.** Try to stay under 30% of your limit. On a card with a $1,000 limit, that means owing less than $300. Lower is even better.\n\n**3. Mistakes.** Look for accounts that aren\u2019t yours, wrong balances, and the same debt listed twice. You can dispute those for free, and the credit bureaus usually have 30 days to look into it.\n\n**4. New credit.** Now isn\u2019t the time to finance a car or open a store card. Wait until you have your keys.\n\n**5. Old collections.** Talk to us before you pay one. Paying it doesn\u2019t always raise your score, and you may need that cash for your house.\n\nNot sure which one is hurting you? That\u2019s what the call is for.",
+    [call, go("Get my three reports")]
+  ],
+  [
+    "d-day-14-email",
+    "D",
+    "Day 14",
+    "email",
+    "14 quiet days",
+    "Your credit cards count twice",
+    "Once in your score, and again in how much house you can buy.",
+    "Lenders look at more than your score, {{first_name}}. They also add up what you pay every month.\n\nIt\u2019s called debt to income. They take your monthly bills, like car notes, credit cards and student loans, add your new house payment, and compare that to what you make before taxes.\n\n**Here\u2019s an example.** Say you make $4,000 a month. You pay $600 on your bills, and the house would be $1,400. That\u2019s $2,000, or 50%. Hometown Heroes stops at 50%.\n\nSo paying down one card can help you twice. It can help your score, and it frees up room for the house.\n\nPut your numbers in the calculator and see where you stand. It takes a couple of minutes. If you\u2019re 1099, use your profit after write-offs. An estimate is fine.",
+    [go("Open my calculator", "{{income_url}}"), call]
+  ],
+  [
+    "d-day-21-email",
+    "D",
+    "Day 21",
+    "email",
+    "21 quiet days",
+    "Is it worth paying for credit help?",
+    "An honest answer.",
+    "Let\u2019s talk about it straight, {{first_name}}.\n\nYou can fix your credit yourself, for free. If you have one or two small things on your report and the time to stay on top of them, PREPHUB will show you how.\n\n**People usually get help when:**\nThey have several collections or charge-offs.\nThere are accounts on their report that aren\u2019t theirs.\nThey tried before and got stuck.\nThey just don\u2019t have the time.\n\nIf that\u2019s you, look at what\u2019s on the other side. A 640 score could open the door to up to $35,000 toward your down payment / closing costs, if you qualify. Next to that, getting help can be well worth it.\n\nThe call is free. You\u2019ll hear what they\u2019d work on, what it costs and how long it could take. Then you decide.\n\nNobody can promise you a score, and be careful with anybody who does. What we can do is show you what\u2019s in the way and work on it with you.",
+    [call, go("I\u2019ll keep going myself")]
+  ],
+  [
+    "d-day-30-email",
+    "D",
+    "Day 30",
+    "email",
+    "30 quiet days",
+    "The money won\u2019t wait on your credit",
+    "The last round was gone in about six months.",
+    "The last round of Florida Hometown Heroes had $50 million for down payment / closing costs. It was gone in about six months.\n\nCredit takes time too. A dispute alone can take 30 days. So if you wait for the next round to open before you start, you could miss it.\n\n{{first_name}}, the best time to start was last month. The next best time is today.\n\nTake 15 minutes with our credit team. You\u2019ll leave knowing what to fix first and how long it could take. If you\u2019d rather do it on your own, start with your three reports.",
+    [call, go("Get my three reports")]
+  ],
+  ["d-day-30-text", "D", "Day 30", "text", "33 quiet days", "", "", "{{first_name}}, the last Hometown Heroes round had $50 million. It was gone in about six months. Let's get your credit moving before the next one. Reply CREDIT and we'll call you, or pick a time:" + F, [call]],
+  [
+    "d-later-monthly-email",
+    "D",
+    "Later/Monthly",
+    "email",
+    "Every month they stay quiet",
+    "Where\u2019s your credit score today?",
+    "A quick check-in.",
+    "It\u2019s been a little while, {{first_name}}. Take a minute and check your score.\n\n**If it\u2019s 640 or higher,** put it in PREPHUB. That could finish your credit section and move you to your next step.\n\n**If it\u2019s close,** paying down a card before the statement closes could help.\n\n**If it hasn\u2019t moved,** something on your report is probably holding it back. Book a free call and we\u2019ll look at it with you.",
+    [go("Update my score"), call]
+  ],
+  [
+    "c-day-2-email",
+    "C",
+    "Day 2",
+    "email",
+    "When they pick \u201Cdo it myself\u201D",
+    "Step 1: your three credit reports",
+    "Free, and it won\u2019t hurt your score.",
+    "{{first_name}}, you\u2019re doing it yourself. Good. Here\u2019s how to start.\n\n**Get all three reports.** Equifax, Experian and TransUnion don\u2019t always have the same things on them, and a mortgage lender looks at all three.\n\n**Get them for free.** AnnualCreditReport.com is the official site. You don\u2019t need a card, and checking your own credit doesn\u2019t lower your score.\n\n**Save each one as a PDF,** then upload it to PREPHUB. We\u2019ll read them with you and show you what to look at first.\n\nIf you look at them and think \u201Cthis is too much,\u201D that\u2019s okay. Book a call and we\u2019ll go through them together.",
+    [go("Upload my reports"), call]
+  ],
+  [
+    "c-day-3-email",
+    "C",
+    "Day 3",
+    "email",
+    "When all three reports are in",
+    "Your reports are in. Now let\u2019s read them",
+    "Your free analysis is ready.",
+    "Nice work, {{first_name}}. A lot of people never get this far.\n\nYour free analysis is ready. It goes through your reports and points out what could be hurting you with a lender, like late payments, collections, high card balances and things that don\u2019t look right.\n\nOpen it and look at the first item. You don\u2019t have to fix everything today. You just need to know where to start.",
+    [go("See my free credit analysis")]
+  ],
+  [
+    "c-day-5-email",
+    "C",
+    "Day 5",
+    "email",
+    "When they finish the analysis",
+    "Here\u2019s what to fix first",
+    "Start with what\u2019s wrong, then what you owe.",
+    "Now you know what\u2019s on there, {{first_name}}. Go in this order.\n\n**1. Things that are wrong.** An account that isn\u2019t yours, a balance that\u2019s off, or a debt listed twice. Dispute those first. PREPHUB helps you write the letters.\n\n**2. Anything past due.** Get caught up, even if it\u2019s a small one.\n\n**3. Your card balances.** Get them under 30% of the limit, starting with the card closest to maxed out.\n\n**4. Old collections.** Ask us before you pay.\n\nIf your list is long, you don\u2019t have to do it alone. Our credit team can take it from here. The first call is free.",
+    [go("Start my disputes"), call]
+  ],
+  [
+    "c-day-7-email",
+    "C",
+    "Day 7",
+    "email",
+    "When their disputes go out",
+    "Your disputes are out. What happens now",
+    "The bureaus usually have 30 days.",
+    "Good job, {{first_name}}. That was the hard part.\n\nThe credit bureaus usually have 30 days to look into it and write you back. **While you wait:**\nKeep copies of everything you sent.\nPay every bill on time, even if it\u2019s just the minimum.\nDon\u2019t open new credit or finance anything.\nKeep bringing your card balances down.\n\nWhen the answers come in, log them in PREPHUB so you can see what changed. If they say no and you know it\u2019s wrong, call us. There may be more you can do.",
+    [go("Track my progress"), call]
+  ],
+  ["c-day-5-text", "C", "Day 5", "text", "Two steps in one day", "", "", "Two steps in one day, {{first_name}}. That's how it's done. Next up is your disputes, about 10 minutes:" + F, [go("Start my disputes")]],
+  ["c-day-45-text", "C", "Day 45", "text", "30 days after their disputes", "", "", "{{first_name}}, it's been 30 days since you sent your disputes. Pull fresh reports and see what changed:" + F, [go("Track my progress")]],
+  [
+    "c2-day-3-email",
+    "C2",
+    "Day 3",
+    "email",
+    "Reports in, analysis not opened",
+    "Your reports are in. Don\u2019t stop now",
+    "The next step takes about two minutes.",
+    "{{first_name}}, you got all three reports in. The next part is the one that helps you most, and we already did the reading.\n\nYour free analysis is waiting. It shows you what a lender may ask about and what to fix first.\n\nIt takes about two minutes to look at.",
+    [go("See my free credit analysis")]
+  ],
+  ["c2-day-5-text", "C2", "Day 5", "text", "Analysis still not opened", "", "", "{{first_name}}, your free credit analysis is ready. It shows you what to fix first:" + F, [go("See my analysis")]],
+  [
+    "c2-day-7-email",
+    "C2",
+    "Day 7",
+    "email",
+    "Analysis still not opened",
+    "You\u2019re one look away from knowing",
+    "See what\u2019s holding your score back.",
+    "{{first_name}}, your three reports are already in PREPHUB. All that\u2019s left is to look at what they say.\n\nSome people are nervous to open it. That\u2019s normal. But what\u2019s on there is on there either way, and once you see it, you can do something about it.\n\nIf you\u2019d rather have somebody go through it with you, book a free call. They\u2019ll walk you through it.",
+    [go("See what to fix first"), call]
+  ],
+  ["c2-day-10-call", "C2", "Day 10", "call", "Still stopped", "", "", "Hi {{first_name}}, this is Daisy, the AI assistant at DPA Help Center. I saw your credit reports are in. Want me to set you up with a free call so our credit team can go over them with you?", [], ["Yes \u2014 Text their booking link", "Doing it myself \u2014 Text the analysis link", "Voicemail \u2014 Short message + booking link by text"]],
+  [
+    "c2-fix-email",
+    "C2",
+    "Day 3",
+    "email",
+    "Saw the analysis, nothing fixed yet",
+    "You know what\u2019s wrong. Let\u2019s fix one thing",
+    "Pick the easiest one and start there.",
+    "{{first_name}}, you\u2019ve seen what\u2019s on your reports. Knowing is good. Fixing is what moves your score.\n\nDon\u2019t try to do it all. **Pick one:**\nSomething is wrong on your report? Send that dispute.\nA card is close to the limit? Put your next extra dollars there.\nBehind on a bill? Call them and get caught up.\n\nIf your reports are clean and it\u2019s mostly card balances, you may not need a dispute at all.\n\nLooking at a long list? This is where a lot of people hand it to our credit team. The first call is free, and you\u2019ll know the cost before you decide.",
+    [call, go("Start my disputes")]
+  ],
+  ["c2-fix-text", "C2", "Day 10", "text", "Still nothing fixed", "", "", "{{first_name}}, your credit list is still waiting. Want us to take it off your hands? Reply CREDIT and we'll call you, or pick a time:" + F, [call]],
+  [
+    "c2-day-21-email",
+    "C2",
+    "Day 21",
+    "email",
+    "Still stopped after three weeks",
+    "Want us to take it from here?",
+    "You already did the first part.",
+    "{{first_name}}, you already did what most people don\u2019t. You pulled your reports and put them in one place.\n\nIf life got busy, let our credit team pick it up. They already have a head start because your reports are in.\n\n**On the call, they\u2019ll tell you:**\nWhat\u2019s hurting your score the most.\nWhat can be disputed and what can\u2019t.\nWhat it costs if you want them to do it.\nAbout how long it could take.\n\nIt\u2019s 15 minutes and it\u2019s free. Remember what you\u2019re working toward: up to $35,000 toward your down payment / closing costs, if you qualify.",
+    [call, go("I\u2019ll keep going myself")]
+  ],
+  ["c2-day-30-text", "C2", "Day 30", "text", "Still stopped after a month", "", "", "{{first_name}}, the last Hometown Heroes round had $50 million, gone in about six months. Your reports are already in. Let's finish before the next one. Reply CREDIT and we'll call you, or pick a time:" + F, [call]],
+  [
+    "c2-later-monthly-email",
+    "C2",
+    "Later/Monthly",
+    "email",
+    "Every month they stay quiet",
+    "Your credit reports are getting old",
+    "Lenders want to see what\u2019s there now.",
+    "{{first_name}}, the reports you uploaded are at least a couple of months old, and things may have changed since then.\n\nPull fresh ones and add them to PREPHUB, so you\u2019re working on what\u2019s really there today.\n\nOr skip the homework. Book a free call and our credit team will go over it with you.",
+    [go("Upload my new reports"), call]
+  ],
+  [
+    "a-day-2-email",
+    "A",
+    "Day 2",
+    "email",
+    "When they ask for a plan on the site",
+    "You did it. Your request is in",
+    "Pick a time so you don\u2019t have to wait.",
+    "That\u2019s a big step toward your first home, {{first_name}}. We got your **{{chosen_plan}}** request.\n\nOur credit team will reach out to you. If you don\u2019t want to wait, pick a time now.\n\n**Have these ready if you can:** your three credit reports, and a list of anything you already know is wrong.",
+    [call, go("Open my next PREPHUB step")]
+  ],
+  ["a-day-21-text", "A", "Day 21", "text", "When it\u2019s going well", "", "", "{{first_name}}, your credit is moving. Anything new on your report? Log it in PREPHUB so we can see your progress:" + F, [go("Track my progress")]],
+  ["a2-day-14-text", "A2", "Day 14", "text", "14 quiet days", "", "", "{{first_name}}, your credit plan is still here. Want to talk it over? Reply CREDIT and we'll call you, or pick a time:" + F, [call]],
+  ["a2-day-30-call", "A2", "Day 30", "call", "30 quiet days", "", "", "Hi {{first_name}}, this is Daisy, the AI assistant at DPA Help Center. I'm calling about your credit plan. Would you like to get it started, or talk with our credit team first? The last Hometown Heroes round was gone in about six months, so I want you ready.", [], ["Start it \u2014 Text their booking link", "Talk first \u2014 Text their booking link", "Doing it myself \u2014 Text the free steps", "Voicemail \u2014 Short message + booking link by text"]],
+  [
+    "a2-later-monthly-email",
+    "A2",
+    "Later/Monthly",
+    "email",
+    "Every month they stay quiet",
+    "Still want help with your credit?",
+    "Pick a time and we\u2019ll get it moving.",
+    "{{first_name}}, you asked about credit help a while back, and we don\u2019t want to leave you hanging.\n\nIf you still want it, book a call and we\u2019ll pick up where you left off. If you changed your mind, that\u2019s okay too. PREPHUB\u2019s free steps are there whenever you want them.",
+    [call, go("Start step 1")]
+  ],
+  ["b-day-2-text", "B", "Day 2", "text", "When they already have their own plan", "", "", "Got it, {{first_name}}. Glad you're already working on it. We'll check back around {{check_back_date}}. Your plan stays saved in PREPHUB:" + F, [go("My PREPHUB plan")]],
+  [
+    "b-later-monthly-email",
+    "B",
+    "Later/Monthly",
+    "email",
+    "7 days before their date",
+    "Almost time. How\u2019s your credit looking?",
+    "You told us it would be done about now.",
+    "{{first_name}}, you told us your credit would be ready around **{{check_back_date}}**.\n\nPull fresh reports and upload them to PREPHUB. Your free analysis will show you what changed.\n\n**At 640 or higher?** Put your score in and move to your next step.\n\n**Not there yet?** Book a free call. A second set of eyes might catch something.",
+    [go("Upload my new reports"), call]
+  ],
+  [
+    "s-any-day-email",
+    "S",
+    "Any day",
+    "email",
+    "Doing it themselves, then wants help",
+    "Let\u2019s get you some help",
+    "Everything you did is saved.",
+    "Good call, {{first_name}}. Everything you\u2019ve already done is saved, so nobody is starting over.\n\nPick a time and our credit team will go over your reports with you. You\u2019ll know the cost before you decide anything.",
+    [call]
+  ],
+  [
+    "s-any-day-email-2",
+    "S",
+    "Any day",
+    "email",
+    "Has their own plan, says \u201Cnot yet\u201D twice",
+    "Want a second opinion on your credit?",
+    "It\u2019s free to ask.",
+    "{{first_name}}, credit work often takes longer than people think. If yours is dragging, let\u2019s find out why.\n\nBook a free call. We\u2019ll look at what\u2019s been done and what\u2019s left. You can stay with your own plan, let us help, or use PREPHUB\u2019s free steps.",
+    [call, go("Start step 1")]
+  ],
+  [
+    "s-any-day-email-3",
+    "S",
+    "Any day",
+    "email",
+    "Had a plan, now doing it themselves",
+    "Doing it yourself? Start here",
+    "Your three reports come first.",
+    "No problem, {{first_name}}. PREPHUB\u2019s steps are free.\n\nStart with your three credit reports, then open your free analysis to see what to fix first. If you ever want help, the call is always there.",
+    [go("Start step 1"), call]
+  ],
+  [
+    "s-any-day-email-4",
+    "S",
+    "Any day",
+    "email",
+    "\u201CI didn\u2019t choose a plan\u201D",
+    "Let\u2019s sort out your credit plan",
+    "Two ways to go.",
+    "Thanks for telling us, {{first_name}}. Nothing is charged.\n\nYou can talk it over with our credit team for free, or do it yourself in PREPHUB. Either way, the goal is a score of at least 640.",
+    [call, go("Start step 1")]
+  ],
+  ["o-any-day-text-2", "O", "Any day", "text", "Daisy called and got no answer", "", "", "Sorry I missed you, {{first_name}}. It's Daisy, the AI assistant at DPA Help Center. I was calling about your credit. Pick a time that works for you:" + F, [call]],
+  ["o-any-day-email", "O", "Any day", "email", "Can\u2019t text them: two-week check-in", "Anything new on your credit?", "A quick two-week check-in.", "{{first_name}}, is there anything new on your credit reports? Log it in PREPHUB so you can see your progress.\n\nIf something came back that you don\u2019t understand, book a call and we\u2019ll go over it.", [go("Track my progress"), call]],
+  ["r-any-day-email", "R", "Any day", "email", "When they come back", "Welcome back. You didn\u2019t lose anything", "Pick up where you left off.", "Good to see you, {{first_name}}. Everything you did is still saved.\n\nOpen PREPHUB to keep going, or book a call if you want somebody to help you figure out what\u2019s next.", [go("Pick up where I left off"), call]]
+];
+var rowsOut = T.map(([id, row_code, day_label, channel, label, subject, preview2, body, buttons2, branches]) => ({ id, row_code, day_label, channel, label, subject, preview: preview2, body, buttons: buttons2, branches: branches || [] }));
+
 // manager/dpa-state-offer.mjs
 var stateCodes = { fl: "FL", florida: "FL", ga: "GA", georgia: "GA" };
 var florida = new Set("239 305 321 324 352 386 407 448 561 645 656 689 727 728 754 772 786 813 850 863 904 941 954".split(" "));
@@ -245,7 +512,7 @@ function spaceText(value) {
       parts.push(block);
       continue;
     }
-    if (/^https?:\S+$/.test(block) && parts.length && !/https?:/.test(parts.at(-1))) {
+    if (/^(?:https?:\/\/|(?:[a-z0-9-]+\.)*dpahelpcenter\.com\/)\S+$/i.test(block) && parts.length && !parts.at(-1).includes("\n")) {
       parts[parts.length - 1] += "\n" + block;
       continue;
     }
@@ -292,10 +559,8 @@ var taxSmsSteps = [
 ];
 var byKey = new Map([...smsSteps, ...taxSmsSteps].map((step) => [step[0], step[3]]));
 
-// manager/credit-journey-model.mjs
+// manager/credit-journey-model.mjs?v=2
 var rows = {
-  All: "Welcome",
-  N: "Never logged in",
   D: "Logged in \xB7 hasn\u2019t picked a path",
   A: "Picked a plan",
   A2: "Picked a plan \xB7 went quiet",
@@ -559,13 +824,13 @@ var text = (k, when) => {
   const s = [...smsSteps, ...taxSmsSteps].find((q) => q[0] === k);
   return { when: when || s[2], ch: "text", subject: "Text", body: "DPA Help Center: " + s[3] + " Reply STOP to opt out.", sent: new RegExp("^prephub_sms_" + k.replace("tax_", "") + "$") };
 };
-var call = (when, subject, body) => ({ when, ch: "call", subject, body });
+var call2 = (when, subject, body) => ({ when, ch: "call", subject, body });
 var section = (area, tool, tx = tool === "taxes" ? "tax_" : "") => [
   mail("engaged", "When this is their next step", new RegExp("engaged-start-" + tool)),
   text(tx + "step_7", "7 quiet days"),
-  call("7 quiet days", "Daisy checks in", "She asks what\u2019s holding them up on " + area + " and helps them take the next step."),
+  call2("7 quiet days", "Daisy checks in", "She asks what\u2019s holding them up on " + area + " and helps them take the next step."),
   text(tx + "step_14", "14 quiet days"),
-  call("14 quiet days", "Daisy checks in again", "A second try if they still haven\u2019t moved on " + area + "."),
+  call2("14 quiet days", "Daisy checks in again", "A second try if they still haven\u2019t moved on " + area + "."),
   text(tx + "step_30", "30 quiet days"),
   mail("completed", "When they finish it", /autopilot_completed/)
 ];
@@ -581,15 +846,15 @@ var first = (k, when) => mail(k, when, new RegExp("autopilot_" + k + "$"), { but
 var starting = () => [
   { when: "Right after signup", ch: "text", subject: "Text", body: firstText("Maria", 75, "FL", "[their booking page]"), sent: /^prephub_sms_welcome$/ },
   { when: "Right after signup", ch: "email", subject: "Maria, your 75% PREPHUB plan is ready", body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [["Book your call"]] },
-  call("Right after signup", "Daisy\u2019s welcome call", "She welcomes them, tells them about PREPHUB and offers the link."),
+  call2("Right after signup", "Daisy\u2019s welcome call", "She welcomes them, tells them about PREPHUB and offers the link."),
   text("missed"),
   text("login_2", "Day 2, if they haven\u2019t logged in"),
   first("day-2", "Day 2"),
-  call("Day 3", "Daisy calls", "Second try, at a different time of day."),
+  call2("Day 3", "Daisy calls", "Second try, at a different time of day."),
   text("login_4", "Day 4, if they haven\u2019t logged in"),
   first("day-5", "Day 5"),
   text("login_7", "Day 7, if they haven\u2019t logged in"),
-  call("Day 10", "Daisy calls", "Third try."),
+  call2("Day 10", "Daisy calls", "Third try."),
   first("day-14", "Day 14"),
   text("login_14", "Day 14, last login reminder"),
   first("day-21", "Day 21"),
@@ -598,7 +863,7 @@ var starting = () => [
 ];
 var TRACKS = [
   { id: "start", name: "Getting started", who: "New people, until they log in", people: (x) => !x.D && !x.lg, steps: () => starting() },
-  { id: "credit", name: "Credit", who: "Credit is what they need to work on", people: (x) => x.C && !x.D, credit: true },
+  { id: "credit", name: "Credit", who: "Logged in, and credit is what they need to work on", people: (x) => x.C && !x.D && x.lg, credit: true },
   { id: "taxes", name: "Taxes", who: "Missing one or both tax returns", people: (x) => x.T && !x.D, steps: () => taxes() },
   { id: "income", name: "Income", who: "Income, debts and job history", people: (x) => (x.I || x.J) && !x.D, steps: () => income() },
   { id: "ready", name: "DPA ready", who: "100% ready, until they apply", people: (x) => x.D, steps: () => [text("dpa_start", "When they reach 100%"), ...[["ready", "When they reach 100%"], ["unwatched", "24 hours, workshop not watched"], ["watched", "After they watch the workshop"], ["day2", "Day 2 of an open application"], ["day5", "Day 5 of an open application"], ["submitted", "When they submit"]].map(([k, when]) => ({ when, ch: "email", subject: DPA_READINESS_STAGES[k].label, body: DPA_READINESS_STAGES[k].preheader + "\n\nThe full email is built for each person, with their own links.", sent: new RegExp("dpa_journey_" + { ready: "ready", unwatched: "workshop_unwatched_24h", watched: "workshop_watched", day2: "application_open_2d", day5: "application_open_5d", submitted: "application_submitted" }[k]) })), text("dpa_resume", "Day 3 of an unfinished application")] },
@@ -606,7 +871,7 @@ var TRACKS = [
 ];
 var next = Object.keys(TOPICS).filter((d) => Date.parse(d + "T23:59:00-05:00") > Date.now()).sort();
 var long = (d) => d ? (/* @__PURE__ */ new Date(d + "T12:00:00")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "the last Tuesday of the month";
-var SAMPLE = { first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", tax_link: "[their tax page]", tax_help_link: "[one tap for help]", application_link: "[their link]", score: "75", section: "their next step", next: "your credit", next_step: "your credit", standing: "Your readiness score is 75%.", score_line: "your readiness score is 75%", step_link: "[their link]" };
+var SAMPLE = { chosen_plan: "Credit Review + Plan", check_back_date: "January 30", readiness_score: "75", first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", tax_link: "[their tax page]", tax_help_link: "[one tap for help]", application_link: "[their link]", score: "75", section: "their next step", next: "your credit", next_step: "your credit", standing: "Your readiness score is 75%.", score_line: "your readiness score is 75%", step_link: "[their link]" };
 var fill = (v) => String(v || "").replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 var month = Date.now() - 30 * 864e5;
 function nurture({ people, client, redraw }) {
@@ -675,7 +940,7 @@ function nurture({ people, client, redraw }) {
     words.after(box);
     body.focus();
   };
-  const creditSteps = () => (credit || []).filter((q) => q.channel !== "note" && q.state_variant !== "GA").map((q) => ({ path: q.row_code, when: q.day_label === "Any day" ? q.label : q.day_label.replace("Day 0 +3h", "3 hours after").replace("Later/Monthly", "Every month"), title: q.label, ch: q.channel, subject: q.subject || (q.channel === "call" ? "Daisy calls" : "Text"), body: q.body, sent: q.day_label && q.row_code ? new RegExp("prephub_credit_" + q.id + "$", "i") : null }));
+  const creditSteps = () => (credit || []).filter((q) => q.channel !== "note" && rows[q.row_code] && q.state_variant !== "GA").map((q) => ({ path: q.row_code, when: q.day_label === "Any day" ? q.label : q.day_label.replace("Day 0 +3h", "3 hours after").replace("Later/Monthly", "Every month"), title: q.label, ch: q.channel, ...q.id === "a-day-3-text" ? { about: "Only when you have a credit partner" } : {}, subject: q.subject || (q.channel === "call" ? "Daisy calls" : "Text"), body: String(q.body || "").replace(/\*\*/g, ""), ...q.channel === "email" ? { buttons: (q.buttons || []).map((z) => [z.label]) } : {}, sent: q.day_label && q.row_code ? new RegExp("prephub_credit_" + q.id + "$", "i") : null }));
   const stepsOf = (t) => t.credit ? creditSteps() : t.event ? EVENT.filter((s) => !s.once) : t.steps();
   const count = (s, ch) => s.filter((q) => q.ch === ch).length;
   const shown = /* @__PURE__ */ new Set();
@@ -767,14 +1032,19 @@ function nurture({ people, client, redraw }) {
     if (!t.credit) return [.../^(taxes|income)$/.test(t.id) ? [H("div", "nt-k", H("strong", "", "Working on it? We leave them alone."), H("span", "", "Opening PREPHUB, finishing a step, or texting or calling us back starts the count over.")), arrow()] : [], flow(t.steps())];
     if (!credit) return [H("p", "nt-s", "Loading\u2026")];
     const all = creditSteps();
-    return Object.entries(rows).map(([k, name]) => {
-      const q = all.filter((z) => z.path === k);
-      if (!q.length) return null;
-      const d = H("details", "nt-p", H("summary", "", H("strong", "", name), H("span", "", q.length + (q.length === 1 ? " step" : " steps"))), flow(q));
-      d.open = shown.has("path" + k);
-      d.ontoggle = () => shown[d.open ? "add" : "delete"]("path" + k);
-      return d;
-    }).filter(Boolean);
+    const note = (t2, w) => H("div", "nt-k", H("strong", "", t2), H("span", "", w));
+    return [
+      note("Nobody gets all of these.", "Each person only gets the set that fits where they are. Someone who goes quiet gets about 5 emails and 3 texts in their first month, and never more than 3 in a week."),
+      note("Working on it, or call booked? We leave them alone.", "Opening PREPHUB, finishing a step, answering us, or booking a call with the credit team starts the count over. Once they are a credit repair client, it stops."),
+      ...Object.entries(rows).map(([k, name]) => {
+        const q = all.filter((z) => z.path === k);
+        if (!q.length) return null;
+        const d = H("details", "nt-p", H("summary", "", H("strong", "", name), H("span", "", q.length + (q.length === 1 ? " step" : " steps"))), flow(q));
+        d.open = shown.has("path" + k);
+        d.ontoggle = () => shown[d.open ? "add" : "delete"]("path" + k);
+        return d;
+      }).filter(Boolean)
+    ];
   };
   const row = (t) => {
     const s = stepsOf(t), on = openTracks.has(t.id), n = L().filter(t.people).length, b = H("button", "nt-row"), body = H("div", "nt-in2"), box = H("div", "card nt-track" + (on ? " open" : ""), b, body);
@@ -835,7 +1105,14 @@ async function preview(css) {
   let N2;
   const draw = () => box.replaceChildren(...N2.page());
   const reg = await c.from("webinar_registrations").select("first_name,phone,tracking,created_at").eq("source", "prephub-live").eq("session_at", "2026-12-30T00:00:00+00:00");
-  const client = { from: (...k) => c.from(...k), rpc: async (n, k) => n === "manager_event_track" ? { data: { event: "2026-12-29", on: false, signed: (reg.data || []).map((r) => ({ n: r.first_name, ph: r.phone, q: r.tracking?.question })), wins: [], sent: {}, edits: {} } } : { error: { message: "This is a preview. Editing works once it is live." } } };
+  const creditRows = async () => {
+    const { data, error } = await c.from("prephub_credit_journey_templates").select("*").order("position");
+    if (error) return { data, error };
+    const m2 = new Map(data.map((q) => [q.id, q]));
+    rowsOut.forEach((q, i) => m2.set(q.id, { position: 900 + i, state_variant: null, ...m2.get(q.id) || {}, ...q }));
+    return { data: [...m2.values()].map((q) => ({ ...q, body: String(q.body || "").replace("Just reply \u2014 we answer fast", "Just reply. We answer fast") })).sort((x, y) => x.position - y.position), error: null };
+  };
+  const client = { from: (...k) => k[0] === "prephub_credit_journey_templates" ? { select: () => ({ order: creditRows }) } : c.from(...k), rpc: async (n, k) => n === "manager_event_track" ? { data: { event: "2026-12-29", on: false, signed: (reg.data || []).map((r) => ({ n: r.first_name, ph: r.phone, q: r.tracking?.question })), wins: [], sent: {}, edits: {} } } : { error: { message: "This is a preview. Editing works once it is live." } } };
   N2 = nurture({ people: () => P, client, redraw: draw });
   draw();
   window.ntDraw = draw;
