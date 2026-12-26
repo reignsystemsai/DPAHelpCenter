@@ -78,7 +78,7 @@ async function load() {
     rpc('manager_form_started').catch(e => { console.warn('Unfinished forms unavailable:', e.message); return null; }),
     rpc('manager_tax_help').catch(e => { console.warn('Tax help requests unavailable:', e.message); return null; }),
   ]);
-  UNDONE = FS;
+  UNDONE = FS; REFS = TH;
   BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
@@ -128,7 +128,7 @@ async function load() {
       id: l.id, n: cap(l.first_name) + ' ' + cap(l.last_name), em: (l.email || '').toLowerCase(), ph: String(l.phone || '').replace(/\D/g, '').slice(-10), st, city,
       area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '',
       t: new Date(l.created_at), arc: !!o.archived_at, arcAt: L(o.archived_at, o.archived_at && crmArc[l.id]).sort((q, w) => q - w)[0] || null, C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
-      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), stop: j.stop === 'STOP' ? D(j.stop_at) : null, ask: D(j.asked), th: D(TH?.[l.id]), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
+      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), stop: j.stop === 'STOP' ? D(j.stop_at) : null, ask: D(j.asked), th: D(TH?.asked?.[l.id]), ref: (TH?.sent || []).filter(q => q.id === l.id), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
     };
     Object.keys(e).forEach(q => x[q] = e[q].length > 0);
     x.R = x.I || x.J; x.D = l.nurture_track === 'dpa' || (x.ap && !(x.C || x.R || x.T)); x.ok = x.ct;
@@ -299,10 +299,10 @@ let mapKey = '', mapCard = null;
 // The lender's pre-approval is the handoff: the realtor is assigned there while the lender keeps working, and both sides meet again at clear to close.
 // Where each chip sits, [x, y, size], on a computer and on a phone. On a phone PREPHUB comes last, reached by a wire down the side.
 const SPOTS = {
-  wide: { 'Leads came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], Lender: [250, 484, 39], Appraisal: [120, 628, 33], Realtor: [590, 628, 33], Underwriting: [120, 758, 33], 'Title company': [440, 758, 33], 'Home insurance': [590, 758, 33], 'Home inspector': [740, 758, 33], 'Clear to close': [360, 930, 39], Closed: [360, 1062, 33], box: [940, 1130] },
-  tall: { 'Leads came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Appraisal: [46, 566, 24], Realtor: [204, 566, 24], Underwriting: [46, 690, 24], 'Title company': [122, 690, 24], 'Home insurance': [204, 690, 24], 'Home inspector': [286, 690, 24], 'Clear to close': [122, 852, 32], Closed: [122, 972, 24], PREPHUB: [180, 1140, 32], Credit: [70, 1268, 24], Taxes: [180, 1268, 24], Income: [290, 1268, 24], box: [360, 1336] },
+  wide: { 'Leads came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 468, 26], 'Tax pro': [748, 468, 26], Lender: [250, 484, 39], Appraisal: [120, 628, 33], Realtor: [590, 628, 33], Underwriting: [120, 758, 33], 'Title company': [440, 758, 33], 'Home insurance': [590, 758, 33], 'Home inspector': [740, 758, 33], 'Clear to close': [360, 930, 39], Closed: [360, 1062, 33], box: [940, 1130] },
+  tall: { 'Leads came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Appraisal: [46, 566, 24], Realtor: [204, 566, 24], Underwriting: [46, 690, 24], 'Title company': [122, 690, 24], 'Home insurance': [204, 690, 24], 'Home inspector': [286, 690, 24], 'Clear to close': [122, 852, 32], Closed: [122, 972, 24], PREPHUB: [180, 1140, 32], Credit: [70, 1268, 24], Taxes: [180, 1268, 24], Income: [290, 1268, 24], 'Credit repair': [70, 1392, 22], 'Tax pro': [180, 1392, 22], box: [360, 1484] },
 };
-const UNDER = ['Credit', 'Taxes', 'Income', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
+const UNDER = ['Credit repair', 'Tax pro', 'Credit', 'Taxes', 'Income', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
 const JOIN = ['Title company', 'Home insurance', 'Home inspector']; // these also lead to clear to close
 let navyN = 0; // each page keeps its own map, so each map needs its own fill id
 const circuit = (tree, phone) => {
@@ -320,7 +320,7 @@ const circuit = (tree, phone) => {
       wire('M' + x + ' ' + y + path, k[2]); walk(k, (trail || 'M' + x + ' ' + y) + path, deep + 1); });
     const side = x + rad + (phone ? 18 : 24), low = y + rad + (phone ? 27 : 38);
     chips += '<g class="nd' + (q ? '' : ' z') + '"' + (go ? ' data-go="' + go + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><polygon class="pad" points="' + hex(x, y, rad + 15) + '"/><polygon class="edge" points="' + hex(x, y, rad + 9) + '"/><polygon class="core" points="' + hex(x, y, rad + 3) + '"/><path class="brk" d="' + [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => 'M' + (x + i * t) + ' ' + (y + j * (t - 11)) + 'V' + (y + j * t) + 'H' + (x + i * (t - 11))).join('') + '"/><text class="q" x="' + x + '" y="' + (y + rad * .28).toFixed(1) + '" font-size="' + (rad * .8).toFixed(1) + '">' + q + '</text>'
-      + (under ? (!JOIN.includes(a) && !kids.length ? '' : '<rect class="lb" x="' + (x - (phone ? 31 : 62)) + '" y="' + (low - 15) + '" width="' + (phone ? 62 : 124) + '" height="' + (phone && two.length > 1 ? 36 : 21) + '" rx="8"/>') + two.map((w, i) => '<text class="a m" x="' + x + '" y="' + (low + i * 15) + '">' + w + '</text>').join('')
+      + (under ? (!JOIN.includes(a) && !kids.length ? '' : '<rect class="lb" x="' + (x - (phone ? 31 : 62)) + '" y="' + (low - 15) + '" width="' + (phone ? 62 : 124) + '" height="' + (phone && two.length > 1 ? 36 : 21) + '" rx="8"/>') + two.map((w, i) => '<text class="a m" x="' + x + '" y="' + (low + i * 15) + '">' + w + '</text>').join('') + (b ? '<text class="b m' + (/didn/.test(b) ? ' hot' : '') + '" x="' + x + '" y="' + (low + two.length * 15 + 1) + '">' + esc(b) + '</text>' : '')
         : '<text class="a" x="' + side + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b' + (/waiting/.test(b) ? ' hot' : '') + '" x="' + side + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
   };
   walk(tree, '', 0);
@@ -332,12 +332,14 @@ const split = () => {
   const lender = x => x.la, realtor = x => x.ac || filled(x, 'realtorName', 'realtorPhone') || w('title')(x) || w('home')(x) || w('look')(x), loan = x => x.ap || x.sb || x.la;
   const wait = n(d, x => lender(x) && !realtor(x)), clear = x => /^(clear to close|closed date)$/i.test(x.stg || '') || /^yes$/i.test(x.wf.clearToClose || ''), done = x => /^closed date$/i.test(x.stg || '') || /^(funded|closed)$/i.test(x.wf.fundingStatus || '');
   const under = x => /^(underwriting|conditional approval|approved)$/i.test(x.wf.loanStatus || '') || clear(x), price = x => /^(ordered|scheduled|completed|waived)$/i.test(x.wf.appraisalStatus || '') || under(x);
+  // The person each referral goes to sits right under the section it came from.
+  const got = k => x => x.ref.some(q => q.kind === k && q.status === 'sent'), lost = k => n(p, x => x.ref.some(q => q.kind === k && ['failed', 'uncertain'].includes(q.status))), who = k => lost(k) ? lost(k) + ' didn’t go' : REFS?.partners?.[k] || 'open spot';
   // [name, second line, people, page, children]
   const tree = ['Leads came in', WIN(), A.length, '', [
     ['DPA Department', '100% ready', d.length, 'crm', [['Loan application', '', n(d, loan), 'crm', [['Lender', 'pre-approval', n(d, lender), 'crm', [
       ['Appraisal', 'lender side', n(d, price), 'crm', [['Underwriting', '', n(d, under), 'crm', [['Clear to close', 'both sides done', n(d, clear), 'crm', [['Closed', '', n(d, done), 'crm', []]]]]]]],
       ['Realtor', wait ? wait + ' waiting' : 'after approval', n(d, realtor), 'crm', [['Title company', '', n(d, w('title')), 'crm', []], ['Home insurance', '', n(d, w('home')), 'crm', []], ['Home inspector', '', n(d, w('look')), 'crm', []]]]]]]]]],
-    ['PREPHUB', 'under 100%', p.length, 'prephub', [['Credit', '', n(p, x => x.C), 'credit', []], ['Taxes', '', n(p, x => x.T), 'tax', []], ['Income', '', n(p, x => x.R), 'review', []]]]]];
+    ['PREPHUB', 'under 100%', p.length, 'prephub', [['Credit', '', n(p, x => x.C), 'credit', [['Credit repair', who('credit'), n(p, got('credit')), 'credit', []]]], ['Taxes', '', n(p, x => x.T), 'tax', [['Tax pro', who('tax'), n(p, got('tax')), 'tax', []]]], ['Income', '', n(p, x => x.R), 'review', []]]]]];
   const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu]);
   // Nothing moved: keep the same drawing so the lights run on without a jump.
   if (key === mapKey && mapCard?.closest('.view.active')) return mapCard;
@@ -347,6 +349,16 @@ const split = () => {
 };
 
 const WIN = () => PAST().toLowerCase();
+const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// Who was sent to which partner, and whether it got there.
+const referrals = only => {
+  const all = (REFS?.sent || []).filter(q => !only || q.kind === only).map(q => ({ ...q, x: P.find(x => x.id === q.id), at: new Date(q.at) })).filter(q => q.x), box = H('div', 'card rf', H('h3', '', 'Referrals')), sum = H('div', 'rf-s');
+  [['tax', 'Tax clients'], ['credit', 'Credit repair clients']].filter(([k]) => !only || k === only).forEach(([k, t]) => { const g = all.filter(q => q.kind === k && q.status === 'sent'), nw = g.filter(q => inT(q.at)).length, name = REFS?.partners?.[k];
+    sum.append(H('div', '', H('b', '', g.length), H('strong', '', t + ' sent'), H('span', '', name ? 'to ' + name : 'Nobody has this spot yet'), H('small', '', nw + ' ' + WIN()))); });
+  const word = q => q.status === 'sent' ? 'Sent' : ['failed', 'uncertain'].includes(q.status) ? 'Didn’t go' : 'Going out';
+  box.append(sum, all.length ? H('div', 'rf-l', ...all.slice(0, 25).map(q => { const w = H('em', q.status === 'sent' ? '' : 'no', word(q)); return H('div', '', H('strong', '', q.x.n), H('span', '', (q.kind === 'tax' ? 'Taxes' : 'Credit repair') + ' → ' + (q.partner || 'partner')), w, H('time', '', q.at.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + tm(q.at))); })) : H('p', 'note', 'Nobody has been sent yet. The first one shows here the moment it goes out.'));
+  return box;
+};
 
 // Credit mirrors CreditLeve CRM 2: same stages, points and people. Read-only here; Bobby works it in CreditLeve.
 const STAGES = [
@@ -514,7 +526,7 @@ const mirror = () => {
 };
 
 // Gave their details on the home form, left before their results. Not leads yet, so they are in no count above.
-let UNDONE = null;
+let UNDONE = null, REFS = null;
 const unfinished = () => UNDONE ? fold('undone', 'Started, didn’t finish', UNDONE.length, 'gave their contact info, left before their results', formStarted(UNDONE, ago)) : fold('undone', 'Started, didn’t finish', '–', 'This list is not connecting right now.');
 
 // The booked-call calendar for one hub. It follows the page's state and city; Day / Week / Month is its own.
@@ -568,7 +580,7 @@ const page = {
   },
   taxleve() {
     const A = pool(x => x.T && !x.D), a = A.filter(x => !isArc(x)), g = (id, t, nt, f) => group('tg' + id, t, nt, a.filter(f), 'T', st(a.filter(f)));
-    return [track('TAX', 'LEVE', A, ROADS.T[2], x => x.T && !x.D), g(0, 'Asked for help filing', 'they tapped Help me file my taxes', x => x.th && !x.dT), g(1, 'Needs a live call', 'nobody has reached them yet', x => !x.th && !x.ok && !x.up && !x.dT), g(2, 'Get the returns uploaded', 'contacted, nothing uploaded', x => !x.th && x.ok && !x.up && !x.dT),
+    return [track('TAX', 'LEVE', A, ROADS.T[2], x => x.T && !x.D), referrals('tax'), g(0, 'Asked for help filing', 'they tapped Help me file my taxes', x => x.th && !x.dT), g(1, 'Needs a live call', 'nobody has reached them yet', x => !x.th && !x.ok && !x.up && !x.dT), g(2, 'Get the returns uploaded', 'contacted, nothing uploaded', x => !x.th && x.ok && !x.up && !x.dT),
       g(3, 'Finish the taxes', 'returns are in', x => !x.th && x.up && !x.dT), g(4, 'Taxes done', 'finished', x => x.dT), group('tg5', 'Archived', 'quiet, kept for later', A.filter(isArc), 'T'), messages('T', A)];
   },
   home() {
@@ -581,7 +593,7 @@ const page = {
     const g = (t, nt, f, k, s) => group('h' + t, t, nt, act.filter(f), k, st(act.filter(f)), s);
     return [pulse(), bar(PAST(), () => 1, x => inT(x.t)), note(() => 1),
       tiles([['New leads', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
-      split(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
+      split(), referrals(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
       g('Income', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
   },
   prephub() {
@@ -602,8 +614,8 @@ const page = {
   dauto: automation, dcalls: () => daisy('call', 'CALLS', 'Calls'), dtexts: () => daisy('sms', 'TEXTS', 'Texts'), demails: () => daisy('email', 'EMAILS', 'Emails'),
   credit: () => CV ? mirror() : page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.pu && !x.rc], ['Collect the credit report', 'picked up, no report yet', x => x.pu && !x.rc], ['Review the report', 'report is in', x => x.rc && !x.pd], ['Paid', 'being worked', x => x.rc && x.pd]]),
-  tax: () => page.dept('T', 'Taxes', 'goal: last 2 returns filed and uploaded', [['Contacted', 'ct'], ['Taxes done', 'dT']],
-    [['Asked for help filing', 'they tapped Help me file my taxes', x => x.th && !x.dT], ['Needs a live call', 'nobody has reached them yet', x => !x.th && !x.ok && !x.dT], ['Get the returns uploaded', 'contacted, not finished', x => !x.th && x.ok && !x.dT], ['Taxes done', 'finished', x => x.dT]]),
+  tax: () => { const all = page.dept('T', 'Taxes', 'goal: last 2 returns filed and uploaded', [['Contacted', 'ct'], ['Taxes done', 'dT']],
+    [['Asked for help filing', 'they tapped Help me file my taxes', x => x.th && !x.dT], ['Needs a live call', 'nobody has reached them yet', x => !x.th && !x.ok && !x.dT], ['Get the returns uploaded', 'contacted, not finished', x => !x.th && x.ok && !x.dT], ['Taxes done', 'finished', x => x.dT]]); all.splice(1, 0, referrals('tax')); return all; },
   review: () => page.dept('R', 'Income', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Income done', 'finished', rDone]]),
   crm() {
