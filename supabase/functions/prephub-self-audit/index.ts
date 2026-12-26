@@ -1,3 +1,4 @@
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import {ownerReadyAlert,suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {renderDpaAuditEmail} from "../../../manager/dpa-email-brand.mjs";
@@ -88,7 +89,7 @@ async function ownerDelivery(job:any){
   const response=await fetch("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json",{method:"POST",
     headers:{Authorization:"Basic "+btoa(account+":"+token)},
     body:new URLSearchParams({To:ownerPhone,From:SMS_SENDER_PHONE,MessagingServiceSid:service,
-      Body:"DPA Help Center: "+(readyAlert?.sms??content.slice(0,halfHour?580:270))+" Reply STOP to opt out."}),
+      Body:spaceText("DPA Help Center: "+(readyAlert?.sms??content.slice(0,halfHour?580:270))+" Reply STOP to opt out.")}),
     signal:AbortSignal.timeout(8500)});
   const result=await response.json();
   if(!response.ok||!/^SM[0-9a-f]{32}$/i.test(result.sid||""))

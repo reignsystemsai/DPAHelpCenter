@@ -1,3 +1,4 @@
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { RoomServiceClient } from "npm:livekit-server-sdk@2.20.1";
 import { signedOptOut } from "../_shared/webinar-email.ts";
@@ -60,7 +61,7 @@ async function sendText(job: any, body: string) {
   if(!sid||!tk||!job.test&&!await rpc("event_text_ok",{p_delivery:job.id}))return null;
   return await fetch("https://api.twilio.com/2010-04-01/Accounts/"+sid+"/Messages.json",{method:"POST",signal:AbortSignal.timeout(8000),
     headers:{Authorization:"Basic "+btoa(sid+":"+tk),"Content-Type":"application/x-www-form-urlencoded"},
-    body:new URLSearchParams({To:job.phone,From:"+16892681400",...(svc?{MessagingServiceSid:svc}:{}),Body:body})});
+    body:new URLSearchParams({To:job.phone,From:"+16892681400",...(svc?{MessagingServiceSid:svc}:{}),Body:spaceText(body)})});
 }
 async function deliver(job: any) {
   const step=EVENT.find(s=>s.id===job.piece); if(!step)return ["held",null];

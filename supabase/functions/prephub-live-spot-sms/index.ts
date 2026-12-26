@@ -1,3 +1,4 @@
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { reminderText } from "./copy.mjs";
 
@@ -50,7 +51,7 @@ async function send(job: Job, twilio: Provider) {
       headers: twilio.headers,
       signal: AbortSignal.timeout(7500),
       body: new URLSearchParams({
-        From: sender, To: job.phone, MessagingServiceSid: twilio.service, Body: reminderText({...job,link}),
+        From: sender, To: job.phone, MessagingServiceSid: twilio.service, Body: spaceText(reminderText({...job,link})),
       }),
     });
     const receipt = await response.json();

@@ -1,6 +1,7 @@
 // Released Dec 23 2026 with migration 20261223100000.
 // RealtorLeve BDM teams: the board, the agent spots, realtor steps, and the automatic updates to realtors.
 // Signed in with the normal LeadLeve session, or with Doug's Manager session (he sees every team).
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { realtorBrief, realtorClosings, realtorTools } from "./daisy.mjs";
 import { askFor, checkinBrief, checkinClosings, factSheet, sortVoice } from "./checkins.mjs";
@@ -36,7 +37,7 @@ async function sms(phone: string, body: string) {
   if (!sid || !tk) return "not_configured";
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, { method: "POST", signal: AbortSignal.timeout(12000),
     headers: { Authorization: "Basic " + btoa(`${sid}:${tk}`), "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ To: "+1" + to, From: "+16892681400", ...(svc ? { MessagingServiceSid: svc } : {}), Body: body }) }).catch(() => null);
+    body: new URLSearchParams({ To: "+1" + to, From: "+16892681400", ...(svc ? { MessagingServiceSid: svc } : {}), Body: spaceText(body) }) }).catch(() => null);
   return r?.ok ? "sent" : "failed";
 }
 

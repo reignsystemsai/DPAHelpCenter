@@ -1,3 +1,4 @@
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import {creditBooking,creditEmail,creditHandoff,creditTemplate} from "../_shared/prephub-credit-delivery.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import { SMS_SENDER_PHONE, deliveryWindow, localZone } from "../prephub-sms/policy.mjs";
@@ -55,7 +56,7 @@ async function textNotice(to: string, message: string) {
   const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`, {
     method: "POST", signal: AbortSignal.timeout(8000),
     headers: { Authorization: "Basic " + btoa(account + ":" + auth) },
-    body: new URLSearchParams({ To: to, From: SMS_SENDER_PHONE, MessagingServiceSid: service, Body: message }),
+    body: new URLSearchParams({ To: to, From: SMS_SENDER_PHONE, MessagingServiceSid: service, Body: spaceText(message) }),
   });
   if (!response.ok) {
     console.error("Doug booking text refused", response.status, (await response.json().catch(() => ({}))).code);
