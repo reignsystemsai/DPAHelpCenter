@@ -1,6 +1,6 @@
 // Drawings for the opening screen and made-up homes, and real listing photos when a home has them.
-import { useState } from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G as Group, Path, Rect } from 'react-native-svg';
 import type { Home } from './api';
 import { N, R } from './ui';
@@ -14,6 +14,15 @@ const Drawn = ({ look, small }: { look: number; small?: boolean }) => look === 1
 export const Face = ({ uri, size = 168 }: { uri?: string | null; size?: number }) => uri ? <Image source={{ uri }} accessibilityLabel="Realtor" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#DCE7F6' }} /> : <Svg width={size} height={size} viewBox="0 0 168 168" accessibilityLabel="Your realtor's photo goes here"><Defs><ClipPath id="f"><Circle cx={84} cy={84} r={84} /></ClipPath></Defs><Group clipPath="url(#f)"><Rect width={168} height={168} fill="#DCE7F6" /><Circle cx={84} cy={66} r={30} fill="#33466B" /><Path d="M24 172c0-44 30-64 60-64s60 20 60 64Z" fill={N} /></Group></Svg>;
 // The recognition stamp every realtor on the team carries.
 export const Stamp = () => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 2, borderColor: R, borderRadius: 22, paddingLeft: 6, paddingRight: 16, height: 42, alignSelf: 'center' }}><Svg width={30} height={30} viewBox="0 0 40 40"><Path d="m20 1 5 4.200 6.500-.8 2 6.200 5.700 3.200L37 20l2.200 6.200-5.700 3.200-2 6.200-6.500-.8L20 39l-5-4.200-6.500.8-2-6.200-5.700-3.200L3 20 .8 13.800l5.700-3.200 2-6.200 6.500.8Z" fill={R} /><Path d="m12.500 20.500 5 5 10-11" stroke="#fff" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg><Text style={{ fontSize: 16, fontWeight: '700', color: R }}>DPA specialist</Text></View>;
+// The top of the opening screen: the newest homes straight from the MLS feed, one after another. Made-up homes stand in until the feed is on.
+export function Newest({ homes, see }: { homes: Home[]; see: (h: Home) => void }) {
+  const [w, setW] = useState(0), [at, setAt] = useState(0), box = useRef<ScrollView>(null), held = useRef(false);
+  useEffect(() => { if (!w || homes.length < 2) return; const t = setInterval(() => { if (!held.current) setAt((i) => { const n = (i + 1) % homes.length; box.current?.scrollTo({ x: n * w, animated: true }); return n; }); }, 4500); return () => clearInterval(t); }, [w, homes.length]);
+  if (!homes.length) return <Street />;
+  return <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: 300, backgroundColor: '#E6EAF1' }}>{!!w && <ScrollView ref={box} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onTouchStart={() => { held.current = true; }} onMomentumScrollEnd={(e) => { setAt(Math.round(e.nativeEvent.contentOffset.x / w)); held.current = false; }}>{homes.map((h, i) => <Pressable key={h.id} accessibilityRole="button" accessibilityLabel={`See ${h.address}, ${h.city}`} onPress={() => see(h)} style={{ width: w, height: 300 }}>
+    {h.sample ? <Drawn look={(Number(h.id.slice(1)) - 1) % 3} /> : Math.abs(i - at) < 3 && <Image source={{ uri: h.photos[0] }} accessibilityIgnoresInvertColors style={{ width: w, height: 300 }} />}
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(2,17,36,0.84)', paddingHorizontal: 24, paddingVertical: 10 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5 }}>${h.price.toLocaleString('en-US')}</Text><Text numberOfLines={1} style={{ color: '#fff', fontSize: 16, flexShrink: 1 }}>{[h.beds && `${h.beds} bed`, h.city].filter(Boolean).join(', ')}</Text></View><Text numberOfLines={1} style={{ color: '#CBDAF0', fontSize: 13 }}>{h.sample ? 'Sample home' : `Listed by ${h.brokerage}`}</Text></View></Pressable>)}</ScrollView>}</View>;
+}
 export function Pic({ h, small }: { h: Home; small?: boolean }) {
   const [w, setW] = useState(0), [at, setAt] = useState(0);
   if (h.sample) return <Drawn small={small} look={(Number(h.id.slice(1)) - 1) % 3} />;
