@@ -1249,6 +1249,15 @@ function updateHiddenPayload(){
 document.getElementById("leadPayloadField").value=JSON.stringify(makePayload());
 }
 
+// Keeps their contact info from the moment they tap YES, I WANT HELP, so someone who leaves partway is not lost.
+// It runs in the background and never holds up the form. Finishing the form is still what makes them a lead.
+function dpaSaveStart(step){
+try{
+fetch(SUPABASE_URL+"/rest/v1/rpc/form_start",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY},
+body:JSON.stringify({p:{lead_id:leadData.lead_id,first_name:leadData.first_name,last_name:leadData.last_name,email:leadData.email,phone:leadData.phone,city:leadData.city,zip:leadData.zip,home_price:Number(leadData.home_price)||0,may_contact:document.getElementById("smsOptIn")?.checked===true,step:step==="employment"?"job":step,agreed_text:leadData.application_terms?.text||"",agreed_version:leadData.application_terms?.version||"",source:new URLSearchParams(location.search).get("utm_source")||""}})}).catch(()=>{});
+}catch{/* the form carries on */}
+}
+
 async function sendPrepHubIntake(t){
 leadData.submit_type=t;
 const p=makePayload();
@@ -1512,6 +1521,7 @@ document.getElementById("leadNextBtn").disabled=true;
 document.getElementById("leadNextBtn").textContent="SAVED";
 
 updateHiddenPayload();
+dpaSaveStart("credit");
 window.DpaPartner?.started?.({name:`${leadData.first_name} ${leadData.last_name}`,email:leadData.email,phone:leadData.phone,may_contact:document.getElementById("smsOptIn")?.checked===true});
 
 setTimeout(()=>dpaGoToStep(3),300);
@@ -1671,6 +1681,7 @@ dpaUpdateScore();
 if(qIndex<questions.length-1){
 qIndex++;
 dpaRenderQuestion();
+dpaSaveStart(questions[qIndex].type);
 }else{
 dpaSubmitQualification();
 }

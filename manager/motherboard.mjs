@@ -2,6 +2,7 @@
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
+import { formStarted } from './form-started.mjs?v=1';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
 
@@ -59,7 +60,7 @@ const oneClient = a => samePerson(a).map(g => {
 
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -72,7 +73,9 @@ async function load() {
     rpc('manager_report_facts').catch(e => { console.warn('Sign-ins unavailable:', e.message); return null; }),
     rpc('manager_booked_calls', { p_from: new Date(Date.now() - half).toISOString(), p_to: new Date(Date.now() + half).toISOString() }).catch(e => { console.warn('Booked calls unavailable:', e.message); return null; }),
     rpc('manager_journey_facts').catch(e => { console.warn('Journey steps unavailable:', e.message); return null; }),
+    rpc('manager_form_started').catch(e => { console.warn('Unfinished forms unavailable:', e.message); return null; }),
   ]);
+  UNDONE = FS;
   BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
@@ -511,6 +514,10 @@ const mirror = () => {
   return [hero, calendar('credit'), ...STAGES.map(card), messages('C', P.filter(x => inL(x) && x.C && !x.D))];
 };
 
+// Gave their details on the home form, left before their results. Not leads yet, so they are in no count above.
+let UNDONE = null;
+const unfinished = () => UNDONE ? fold('undone', 'Started, didn’t finish', UNDONE.length, 'gave their contact info, left before their results', formStarted(UNDONE, ago)) : fold('undone', 'Started, didn’t finish', '–', 'This list is not connecting right now.');
+
 // The booked-call calendar for one hub. It follows the page's state and city; Day / Week / Month is its own.
 const calendar = hub => {
   if (!BK) return fold('bk' + hub, 'Booked calls', '–', 'The calendar is not connecting right now.');
@@ -578,7 +585,7 @@ const page = {
   prephub() {
     // The PREPHUB total is everyone who came in; the sections below add back up to it.
     const A = pool(() => 1), a = A.filter(x => !isArc(x)), pre = a.filter(x => !x.D), cold = pre.filter(x => !engaged(x)), warm = pre.filter(engaged), ready = a.filter(x => x.D);
-    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], () => 1, (q, i) => i === 1 ? q.filter(x => x.lg).length + ' logged in · ' + q.filter(x => x.bk).length + ' booked' : '\u00a0'), split(),
+    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], () => 1, (q, i) => i === 1 ? q.filter(x => x.lg).length + ' logged in · ' + q.filter(x => x.bk).length + ' booked' : '\u00a0'), split(), unfinished(),
       group('p1', 'New / Not Engaged', 'no login, booking or call yet', cold, 'P', st(cold)),
       group('p2', 'Engaged / Preparation', 'logged in, booked or picked up', warm, 'P', st(warm)),
       group('p4', 'DPA Ready', '100% ready, with the DPA Department', ready, 'D', st(ready)),
