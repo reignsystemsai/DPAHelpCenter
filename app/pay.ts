@@ -12,10 +12,11 @@ export function monthly(h: Home, down: number, rate: number, m: Mine = {}) {
   const p = { loan: r ? (loan * r) / (1 - (1 + r) ** -n) : loan / n, taxes: m.taxes ?? (h.price * taxRate(h)) / 12, cover: m.cover ?? (h.price * coverRate(h)) / 12, pmi: m.pmi === false ? 0 : pmi, hoa: m.hoa ?? h.hoa ?? 0 };
   return { ...p, could: pmi, total: p.loan + p.taxes + p.cover + p.pmi + p.hoa, borrow: loan };
 }
-// A common rule of thumb: about 31% of income for the home, and 43% for the home plus other debts. A guide, never an approval.
-export function afford(income: number, debts: number, rate: number) {
-  const pay = Math.max(0, Math.floor(Math.min((income / 12) * 0.31, (income / 12) * 0.43 - debts) / 50) * 50), one = monthly({ price: 1e5, state: 'FL', kind: 'House', hoa: 0 } as Home, DOWN, rate).total / 1e5;
-  return { pay, price: Math.round(pay / one / 5000) * 5000 };
+// Two common rules of thumb: 28% of income for the home and 36% with all debts is comfortable; 31% and 43% is about the most. A guide, never an approval.
+export type Level = 'easy' | 'most';
+export function afford(income: number, debts: number, rate: number, level: Level) {
+  const [home, all] = level === 'easy' ? [0.28, 0.36] : [0.31, 0.43], pay = Math.max(0, Math.floor(Math.min((income / 12) * home, (income / 12) * all - debts) / 25) * 25), one = monthly({ price: 1e5, state: 'FL', kind: 'House', hoa: 0 } as Home, DOWN, rate).total / 1e5;
+  return { pay, price: Math.round(pay / one / 1000) * 1000 };
 }
 export const listed = (h: Home) => (h.listed_on ? Math.max(0, Math.round((Date.now() - Date.parse(h.listed_on + 'T12:00:00Z')) / 864e5)) : null);
 export const nextOpen = (h: Home) => h.opens?.find((o) => Date.parse(o.to) > Date.now());
