@@ -97,7 +97,21 @@ var gsmBasic = new Set(Array.from(`@\xA3$\xA5\xE8\xE9\xF9\xEC\xF2\xC7
 var gsmExtended = new Set(Array.from("^{}\\[~]|\u20AC\f"));
 
 // manager/event-track.mjs?v=3
-var TOPICS = { "2026-12-29": "the programs that can help with your down payment / closing costs", "2027-01-26": "credit, and what really moves your score", "2027-02-23": "income and debts, and how much home fits your budget", "2027-03-30": "tax returns and job history, and how to get your file ready", "2027-04-27": "what\u2019s open right now in Florida and Georgia" };
+var TOPICS = {
+  "2026-12-29": "the programs that can help with your down payment / closing costs",
+  "2027-01-26": "credit, and what really moves your score",
+  "2027-02-23": "income and debts, and how much home fits your budget",
+  "2027-03-30": "tax returns and job history, and how to get your file ready",
+  "2027-04-27": "what\u2019s open right now in Florida and Georgia",
+  "2027-05-25": "the programs that can help with your down payment / closing costs",
+  "2027-06-29": "credit, and what really moves your score",
+  "2027-07-27": "income and debts, and how much home fits your budget",
+  "2027-08-31": "tax returns and job history, and how to get your file ready",
+  "2027-09-28": "what\u2019s open right now in Florida and Georgia",
+  "2027-10-26": "the programs that can help with your down payment / closing costs",
+  "2027-11-30": "credit, and what really moves your score",
+  "2027-12-28": "income and debts, and how much home fits your budget"
+};
 var EVENT = [
   {
     id: "lateinvite",
@@ -113,15 +127,27 @@ var EVENT = [
     buttons: [["Save my spot", "register"]]
   },
   {
+    id: "came",
+    days: 1,
+    at: "10:00",
+    when: "The day after \xB7 Wed 10 AM",
+    side: "came",
+    ch: "email",
+    about: "If they came",
+    subject: "Thank you for coming, {first}",
+    body: "Hi {first},\n\nIt was good to have you with us last night.\n\nPick one thing you heard and get it done this week. Then come back and tell us how it went. The next PREPHUB Live is {next} at 7 PM Eastern.\n\nWe do this every month, and you can keep coming until you have your keys. Know somebody who\u2019s thinking about buying? Bring them with you.",
+    buttons: [["Save my spot", "register"], ["Invite a friend", "friend"]]
+  },
+  {
     id: "after",
     days: 1,
     at: "10:00",
     when: "The day after \xB7 Wed 10 AM",
-    side: "all",
+    side: "missed",
     ch: "email",
-    about: "Keep going",
+    about: "If they didn\u2019t come",
     subject: "Let\u2019s keep going, {first}",
-    body: "Last night was PREPHUB Live, our monthly get-together for people working toward their first home.\n\nWherever you are on the journey, stay on it. We do this every month, and you can keep coming until you have your keys. The next one is {next} at 7 PM Eastern.\n\nKnow somebody who\u2019s thinking about buying? Bring them with you.",
+    body: "Hi {first},\n\nLast night was PREPHUB Live, our monthly get-together for people working toward their first home. If you couldn\u2019t make it, there\u2019s another one coming.\n\nWherever you are on the journey, stay on it. We do this every month, and you can keep coming until you have your keys. The next one is {next} at 7 PM Eastern.\n\nKnow somebody who\u2019s thinking about buying? Bring them with you.",
     buttons: [["Save my spot", "register"], ["Invite a friend", "friend"]]
   },
   {
@@ -193,7 +219,7 @@ var EVENT = [
     ch: "call",
     about: "Reminder",
     subject: "Daisy reminds them it\u2019s coming",
-    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. Just a quick reminder that PREPHUB Live is Tuesday night at 7 Eastern. It\u2019s free and it\u2019s online. If you\u2019ve been working hard, have your win ready to share. Bring your question, and bring a friend who\u2019s thinking about buying. It\u2019s a community of first-time home buyers, and we\u2019d love to have you there.\u201D\n\nIf they say they want to come, she saves their spot."
+    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. Quick reminder, PREPHUB Live is Tuesday night at 7 Eastern. Bring your wins, your questions, and a friend. It\u2019s a whole community of first-time home buyers, and we\u2019d love to see you there.\u201D\n\nIf they say they want to come, she saves their spot.\n\nThen she asks: \u201CIs there anything you\u2019d like me to pass along to Doug before I let you go?\u201D She listens, says it back, and saves it for you.\n\nThen she ends the call: \u201CThank you for your time, {first}. It was a pleasure speaking with you. Have a nice day. Goodbye.\u201D"
   },
   {
     id: "callin",
@@ -204,7 +230,7 @@ var EVENT = [
     ch: "call",
     about: "Reminder",
     subject: "Daisy reminds them it\u2019s coming",
-    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. Just a quick reminder that PREPHUB Live is Tuesday night at 7 Eastern, and you\u2019re on the list. If you\u2019ve been working hard, have your win ready to share. Bring your question, and bring a friend who\u2019s thinking about buying. You\u2019re part of a community of first-time home buyers, and we\u2019ll see you there.\u201D"
+    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. Quick reminder, PREPHUB Live is Tuesday night at 7 Eastern, and you\u2019re on the list. Bring your wins, your questions, and a friend. It\u2019s a whole community of first-time home buyers, and we\u2019d love to see you there.\u201D\n\nThen she asks: \u201CIs there anything you\u2019d like me to pass along to Doug before I let you go?\u201D She listens, says it back, and saves it for you.\n\nThen she ends the call: \u201CThank you for your time, {first}. It was a pleasure speaking with you. Have a nice day. Goodbye.\u201D"
   },
   {
     id: "tomorrowout",
@@ -217,6 +243,17 @@ var EVENT = [
     subject: "Tomorrow at 7: come as you are",
     body: "Hi {first},\n\nPREPHUB Live is tomorrow at 7 PM Eastern. You don\u2019t need a perfect score or all your paperwork. You just need to show up.\n\nIt\u2019s one hour, it\u2019s free, and you can join from your phone.",
     buttons: [["Save my spot", "register"]]
+  },
+  {
+    id: "spotSms",
+    days: -1,
+    at: "10:00",
+    when: "The day before \xB7 Mon 10 AM",
+    side: "out",
+    ch: "text",
+    about: "Save your spot",
+    subject: "Text",
+    body: "Hi {first}, it\u2019s Doug with DPA Help Center. PREPHUB Live is tomorrow at 7 PM ET. It\u2019s free and online. Save your spot: {join} Reply STOP to opt out."
   },
   {
     id: "tomorrowin",
@@ -445,13 +482,13 @@ function nurture({ people, client, redraw }) {
     days.forEach((d, i) => {
       const S = STEPS.filter((s) => s.when === d), side = (k) => H("div", "nt-" + k, S.filter((s) => s.side === k).length ? S.filter((s) => s.side === k).map((s) => node(s)) : H("p", "nt-q", "Nothing here"));
       if (i) out.push(arrow());
-      if (!split && S[0].side !== "all") {
+      if (!split && /^(in|out)$/.test(S[0].side)) {
         split = true;
         out.push(tabs());
       }
-      out.push(H("div", "nt-d", d), S[0].side === "all" ? H("div", "nt-one", node(S[0])) : H("div", "nt-g", side("out"), side("in")));
+      out.push(H("div", "nt-d", d), !/^(in|out)$/.test(S[0].side) ? H("div", "nt-one", S.map((s) => node(s))) : H("div", "nt-g", side("out"), side("in")));
     });
-    const w = H("div", "nt-ev", H("p", "nt-s", "When someone signs up, they move to the Signed up side."), out, arrow(), H("div", "nt-k", H("strong", "", "PREPHUB Live \xB7 7 PM Eastern"), H("span", "", "Wins, motivation, teaching, questions")), arrow(), H("div", "nt-k nt-l", H("strong", "", "Back to the top next month"), H("span", "", "They stay on this track until they buy. Then we invite them back to tell their story.")));
+    const w = H("div", "nt-ev", H("p", "nt-s", "When someone signs up, they move to the Signed up side."), out, arrow(), H("div", "nt-k", H("strong", "", "PREPHUB Live \xB7 7 PM Eastern"), H("span", "", "Wins, motivation, teaching, questions")), arrow(), H("div", "nt-k nt-l", H("strong", "", "Back to the top next month"), H("span", "", "They stay on this track until they buy.")));
     w.dataset.lane = lane;
     return w;
   };
