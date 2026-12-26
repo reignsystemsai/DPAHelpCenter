@@ -323,13 +323,18 @@ Deno.serve(async (req) => {
     const sample = preview; // the preview never touches real homes, clients or realtors
 
     if (b.action === "search") {
-      let q = db.from("ft_homes").select(HOME).eq("sample", sample).eq("status", "Active").order("modified_at", { ascending: false }).limit(100);
-      const place = String(b.place || "").split(",")[0].trim().slice(0, 60);
-      if (/^\d{5}$/.test(place)) q = q.eq("zip", place); else if (place) { const w = place.replace(/[%_\\,()."]/g, " ").trim(); q = q.or(`city.ilike."${w}%",address.ilike."%${w}%"`); }
-      const st = String(b.place || "").split(",")[1]?.trim().slice(0, 2).toUpperCase(); if (/^[A-Z]{2}$/.test(st || "")) q = q.eq("state", st);
+      const by = ({ cheapest: ["price", true], biggest: ["sqft", false], added: ["added_at", false] } as any)[b.sort] || ["modified_at", false];
+      let q = db.from("ft_homes").select(HOME).eq("sample", sample).eq("status", "Active").order(by[0], { ascending: by[1], nullsFirst: false }).limit(100);
+      const places = (Array.isArray(b.places) ? b.places : String(b.place || "").split(/\s+or\s+/i)).slice(0, 12).map((p: any) => String(p).slice(0, 80)), or: string[] = [];
+      for (const p of places) { const name = p.split(",")[0].trim(); if (/^\d{5}$/.test(name)) or.push(`zip.eq.${name}`); else if (name) { const w = name.replace(/[%_\\,()."]/g, " ").trim(); if (w) or.push(`city.ilike."${w}%"`, `address.ilike."%${w}%"`); } }
+      if (or.length) q = q.or(or.join(","));
+      const st = places.length === 1 ? places[0].split(",")[1]?.trim().slice(0, 2).toUpperCase() : ""; if (/^[A-Z]{2}$/.test(st || "")) q = q.eq("state", st);
       const feeds = sample ? [] : take(await db.from("ft_feeds").select("id,name,disclaimer,logo_url,synced_at").eq("visible", true)); if (!sample) q = q.in("feed_id", feeds.map((f: any) => f.id));
       if (Number(b.max) > 0) q = q.lte("price", Number(b.max));
       if (Number(b.beds) > 0) q = q.gte("beds", Number(b.beds));
+      if (Number(b.min) > 0) q = q.gte("price", Number(b.min)); if (Number(b.baths) > 0) q = q.gte("baths", Number(b.baths)); if (Number(b.sqft) > 0) q = q.gte("sqft", Number(b.sqft));
+      for (const w of (Array.isArray(b.words) ? b.words : []).slice(0, 4)) { const x = String(w).replace(/[%_\\,()."*]/g, " ").trim().slice(0, 40); if (x) q = q.ilike("about", `%${x}%`); }
+      if (Date.parse(b.since) > 0) q = q.gt("added_at", new Date(b.since).toISOString());
       return reply({ homes: take(await q), feeds: feeds.map((f: any) => ({ id: f.id, name: f.name, note: f.disclaimer, logo: f.logo_url, on: f.synced_at && when(f.synced_at) })) });
     }
     if (b.action === "unlock") {

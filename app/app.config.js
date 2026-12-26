@@ -8,5 +8,5 @@ module.exports = {
   web: { output: 'single', bundler: 'metro' },
   ...(process.env.PREVIEW ? { experiments: { baseUrl: '/m' } } : {}),
   extra: { eas: { projectId } },
-  plugins: [['expo-image-picker', { photosPermission: 'Pick a profile photo so buyers know who is meeting them.', cameraPermission: false, microphonePermission: false }], ['expo-splash-screen', { image: './assets/icon.png', imageWidth: 160, resizeMode: 'contain', backgroundColor: '#021124' }]],
+  plugins: [['expo-image-picker', { photosPermission: 'Pick a profile photo so buyers know who is meeting them.', cameraPermission: false, microphonePermission: 'Talk to Daisy to find homes without typing.' }], ['expo-audio', { microphonePermission: 'Talk to Daisy to find homes without typing.' }], ['expo-splash-screen', { image: './assets/icon.png', imageWidth: 160, resizeMode: 'contain', backgroundColor: '#021124' }]],
 };
