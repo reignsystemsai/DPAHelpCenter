@@ -1,6 +1,6 @@
 // PrepHub > Nurture tracks: every track in one place. Tap a track to see each step, tap a step to read the exact words.
 // The words come from the same files and tables that send them, so this page can't drift from what people really get.
-import { templates, taxHelpButton, startButton } from './nurture-templates.mjs?v=12';
+import { templates, taxHelpButton, startButton, creditCall, offersCreditCall } from './nurture-templates.mjs?v=13';
 import { firstText } from './first-text.mjs?v=1';
 import { renderWelcomeV2 } from './dpa-welcome-v2.mjs?v=2';
 import { helpText, partnerText } from './tax-help-words.mjs?v=2';
@@ -26,7 +26,7 @@ const income = () => helped('income and debts', '(dti|job)', 'income', [['dti', 
 const taxes = () => [...helped('taxes', 'taxes', 'taxes', [['copy', 'If they filed and need their copy'], ['file', 'If they haven’t filed both years']], 'Open my tax page'), mail('taxes-season', 'Once a year, in late January', /taxes-season-/, { buttons: buttons('taxes-season', 'Open my tax page') }), { when: 'The moment they tap Help me file my taxes', ch: 'text', subject: 'Text', about: 'To the client', body: helpText({ first: '{first_name}' }) }, { when: 'The moment they tap Help me file my taxes', ch: 'text', subject: 'Text', about: 'To your tax professional', body: partnerText({ name: 'Maria Lopez', phone: '3055550100' }) }];
 // Getting started: the welcome text and email shown here are the ones that really go out at signup.
 const welcomeEmail = () => renderWelcomeV2({ firstName: 'Maria', score: 75, state: 'FL', nextStep: 'credit', bookUrl: 'https://www.dpahelpcenter.com/', unsubscribeUrl: 'https://www.dpahelpcenter.com/' }).text.split('\n\n').filter(l => !/^Unsubscribe/.test(l)).map(l => l.replace(/: https:\S+$/, ' [their booking page]')).join('\n\n');
-const first = (k, when) => mail(k, when, new RegExp('autopilot_' + k + '$'), { buttons: [...(k === 'day-5' ? [['Watch the video']] : []), startButton(k, 'credit')] });
+const first = (k, when) => mail(k, when, new RegExp('autopilot_' + k + '$'), { ...(offersCreditCall(k, 'credit') ? { body: templates[k][2] + '\n\nIf credit is their next step, it also says:\n' + creditCall[0] } : {}), buttons: [...(k === 'day-5' ? [['Watch the video']] : []), startButton(k, 'credit'), ...(offersCreditCall(k, 'credit') ? [[creditCall[1]]] : [])] });
 const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text', body: firstText('Maria', 75, 'FL', '[their booking page]'), sent: /^prephub_sms_welcome$/ },
   { when: 'Right after signup', ch: 'email', subject: 'Maria, your 75% PREPHUB plan is ready', body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [['Book your call']] },
   call('Right after signup', 'Daisy’s welcome call', 'She welcomes them, tells them about PREPHUB and offers the link.'), text('missed'), text('login_2', 'Day 2, if they haven’t logged in'), first('day-2', 'Day 2'),
