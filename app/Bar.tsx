@@ -12,7 +12,7 @@ const ART: Record<string, string> = {
   'My DPA': 'M12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17ZM14.800 9.300c-.5-1-1.500-1.500-2.800-1.500-1.600 0-2.700.8-2.700 2 0 2.900 5.600 1.400 5.600 4.300 0 1.300-1.200 2.100-2.900 2.100-1.500 0-2.600-.6-3-1.700M12 6.200v11.600',
   Steps: 'M3.500 6.500 5.200 8.200 8.200 4.800M3.500 16.500l1.700 1.700 3-3.400M12 6.500h8.500M12 16.500h8.500', Book: 'M4 6h16v14H4ZM4 10.500h16M8.500 3.500V7.500M15.500 3.500V7.500', Docs: 'M6 3.500h8l4.500 4.500V20.500H6ZM13.500 3.500V8.500H18.500M9 12.500h6M9 16h6',
 };
-const Glass = ({ children, style }: { children: ReactNode; style: object }) => <View style={[b.lift, style]}><BlurView intensity={Platform.OS === 'web' ? 34 : 46} tint="light" style={[StyleSheet.absoluteFill, b.glass]} />{children}</View>;
+const Glass = ({ children, style }: { children: ReactNode; style: object }) => <View style={[b.lift, style]}><BlurView intensity={Platform.OS === 'web' ? 34 : 46} tint="light" style={[StyleSheet.absoluteFill, b.glass]} /><View style={[StyleSheet.absoluteFill, b.frost]} />{children}</View>;
 const Icon = ({ n, c }: { n: string; c: string }) => ART[n] ? <Svg width={23} height={23} viewBox="0 0 24 24"><Path d={ART[n]} stroke={c} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg> : null;
 
 export default function Bar({ items, home, locked }: { items: [string, () => void, boolean][]; home: () => void; locked: boolean }) {
@@ -26,7 +26,7 @@ export default function Bar({ items, home, locked }: { items: [string, () => voi
 const b = StyleSheet.create({
   wrap: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', gap: 8 },
   lift: { height: 66, borderRadius: 33, shadowColor: N, shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
-  glass: { borderRadius: 33, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.74)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)' },
+  glass: { borderRadius: 33, overflow: 'hidden' }, frost: { borderRadius: 33, backgroundColor: 'rgba(255,255,255,0.66)', borderWidth: 1, borderColor: '#fff' },
   home: { width: 66 }, bar: { flex: 1 }, tap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 }, t: { fontSize: 11, fontWeight: '600', color: N },
   lock: { position: 'absolute', right: -9, top: -5, transform: [{ scale: 0.8 }] },
 });
