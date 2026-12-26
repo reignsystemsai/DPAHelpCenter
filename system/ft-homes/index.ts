@@ -155,10 +155,10 @@ async function ask(id: string) { const s = await showing(id); await tellPro(s.ft
 
 // ---- Documents: one set for the buyer, the lender and the realtor. IDs and money papers stay with the lender and only show here as a count.
 async function docs(c: any) {
-  const f = take(await db.from("ft_documents").select("id,kind,label,filename,saved_at").eq("client_id", c.id).not("saved_at", "is", null).order("saved_at", { ascending: false })), lender: any = { identity: 0, pay: 0, bank: 0, tax: 0 };
+  const f = take(await db.from("ft_documents").select("id,kind,label,filename,saved_at,lender_at").eq("client_id", c.id).not("saved_at", "is", null).order("saved_at", { ascending: false })), lender: any = { identity: 0, pay: 0, bank: 0, tax: 0 };
   if (c.lead_id) for (const d of take(await db.from("prephub_documents").select("category").eq("lead_id", c.lead_id).eq("state", "saved"))) { const k = d.category === "w2" ? "pay" : d.category; if (k in lender) lender[k]++; }
-  const other = f.filter((x: any) => x.kind === "other").map((x: any) => ({ kind: "other:" + x.id, name: x.label, shared: c.shared.includes("other:" + x.id), file: x.filename, on: fmt(x.saved_at, { month: "short", day: "numeric" }) })).sort((x: any, y: any) => x.name.localeCompare(y.name));
-  return { files: [...Object.entries(DOCS).map(([kind, name]) => { const x = kind === "buyer_agreement" ? c.signed_at && { filename: "Signed", saved_at: c.signed_at } : f.find((y: any) => y.kind === kind); return { kind, name, shared: c.shared.includes(kind), file: x ? x.filename : null, on: x ? fmt(x.saved_at, { month: "short", day: "numeric" }) : null }; }), ...other], lender };
+  const other = f.filter((x: any) => x.kind === "other").map((x: any) => ({ kind: "other:" + x.id, name: x.label, shared: c.shared.includes("other:" + x.id), lender: !!x.lender_at, file: x.filename, on: fmt(x.saved_at, { month: "short", day: "numeric" }) })).sort((x: any, y: any) => x.name.localeCompare(y.name));
+  return { files: [...Object.entries(DOCS).map(([kind, name]) => { const x = kind === "buyer_agreement" ? c.signed_at && { filename: "Signed", saved_at: c.signed_at } : f.find((y: any) => y.kind === kind); return { kind, name, shared: c.shared.includes(kind), lender: !!(x as any)?.lender_at, file: x ? x.filename : null, on: x ? fmt(x.saved_at, { month: "short", day: "numeric" }) : null }; }), ...other], lender };
 }
 // "other:<id>" is one paper the buyer named. It has to be theirs.
 const otherId = (k: unknown) => /^other:([0-9a-f-]{36})$/.exec(String(k))?.[1] || null;
@@ -181,7 +181,8 @@ async function docDone(c: any, id: string) {
   const u = await db.storage.from(BUCKET).createSignedUrl(f.path, 60); if (u.error) return false;
   const r = await fetch(u.data.signedUrl, { headers: { Range: "bytes=0-7" } }), h = new Uint8Array((await r.arrayBuffer()).slice(0, 8)), is = h[0] === 37 && h[1] === 80 && h[2] === 68 ? "application/pdf" : h[0] === 137 && h[1] === 80 ? "image/png" : h[0] === 255 && h[1] === 216 ? "image/jpeg" : "";
   if (is !== f.mime) { await db.storage.from(BUCKET).remove([f.path]); await db.from("ft_documents").delete().eq("id", f.id); return false; }
-  take(await db.from("ft_documents").update({ saved_at: new Date().toISOString() }).eq("id", f.id)); return true;
+  const was = f.kind === "purchase_contract" ? take(await db.from("ft_documents").select("lender_at").eq("client_id", c.id).eq("kind", f.kind).not("saved_at", "is", null).order("saved_at", { ascending: false }).limit(1))[0] : null, now = new Date().toISOString(); // a new contract goes where the last one went
+  take(await db.from("ft_documents").update({ saved_at: now, ...(was?.lender_at ? { lender_at: now } : {}) }).eq("id", f.id)); return true;
 }
 
 // ---- The buyer's whole team, in plain roles. The engines behind loans and credit are never named.
@@ -354,7 +355,7 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
   if (a.role !== "owner") return reply({ error: "Only the owner can do that." }, 403);
   const desk = async () => { const s = take(await db.from("ft_settings").select("*").single()), feeds = take(await db.from("ft_feeds").select("id,name,state,provider,dataset,active,visible,disclaimer,loading_since,loaded_at,synced_at,error").order("name"));
     for (const f of feeds) f.homes = (await db.from("ft_homes").select("id", { count: "exact", head: true }).eq("feed_id", f.id).eq("status", "Active")).count;
-    const people = take(await db.from("ft_agents").select("id,role,first_name,last_name,company,phone,license,website,cities,active,shows,source,photo_url").eq("sample", false).order("created_at")), buyers = take(await db.from("ft_clients").select("id,first_name,phone,city,code_expires_at,signed_at,own_pay,asked_terms,ft_agents(first_name)").eq("sample", false).order("created_at", { ascending: false }).limit(200));
+    const people = take(await db.from("ft_agents").select("id,role,first_name,last_name,company,phone,license,website,cities,active,shows,source,photo_url").eq("sample", false).order("created_at")), buyers = take(await db.from("ft_clients").select("id,first_name,phone,city,code_expires_at,signed_at,own_pay,asked_terms,ft_agents(first_name)").eq("sample", false).order("created_at", { ascending: false }).limit(200)), sent = buyers.length ? take(await db.from("ft_documents").select("id,client_id,kind,label,saved_at").in("client_id", buyers.map((x: any) => x.id)).not("lender_at", "is", null).not("saved_at", "is", null).order("saved_at", { ascending: false })) : []; buyers.forEach((x: any) => { const l = sent.filter((y: any) => y.client_id === x.id); x.papers = l.filter((y: any, i: number) => y.kind === "other" || l.findIndex((z: any) => z.kind === y.kind) === i).map((y: any) => ({ id: y.id, name: y.label || "Purchase contract" })); });
     const todo = [[feeds.some((f: any) => f.visible), "Home feed on"], [people.some((p: any) => p.active && (p.role === "agent" || p.shows)), "At least one realtor"], [!!(s.agreement_text && s.agreement_pay), "Buyer agreement added"]].map(([ok, t]) => ({ ok, t }));
     const scores = take(await db.rpc("ft_scores")), reviews = take(await db.from("ft_ratings").select("agent_id,buyer,stars,on_time,helpful,again,comment,created_at,ft_agents!inner(sample)").eq("ft_agents.sample", false).order("created_at", { ascending: false }).limit(300));
     return { live: s.live, scores, reviews, todo, wires: take(await db.rpc("ft_wires")), agreement: { text: s.agreement_text, pay: s.agreement_pay }, feeds, people, buyers }; };
@@ -374,6 +375,7 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
   }
   if (b.action === "pro_find") { const q = String(b.q || "").trim().replace(/[%_\\,()."]/g, " ").trim(), d = q.replace(/\D/g, ""); if (q.length < 3) return reply({ leads: [] }); return reply({ leads: take(await db.from("prephub_leads").select("id,first_name,last_name,phone,city").or(d.length >= 7 ? `phone.ilike."%${d.slice(-7, -4)}%${d.slice(-4)}%"` : `first_name.ilike."${q}%",last_name.ilike."${q}%",email.ilike."${q}%"`).order("created_at", { ascending: false }).limit(12)) }); }
   if (b.action === "pro_issue") { const r = await issue(String(b.lead || ""), Date.parse(b.expires || "")); return r ? reply({ ...r, desk: await desk() }) : reply({ error: "Needs a buyer with a phone number and the day the pre-approval ends." }, 400); }
+  if (b.action === "pro_paper") { const f = take(await db.from("ft_documents").select("path").eq("id", String(b.id)).not("lender_at", "is", null).maybeSingle()); return f ? reply({ url: take(await db.storage.from(BUCKET).createSignedUrl(f.path, 120)).signedUrl }) : reply({ error: "The buyer took that one back." }, 404); }
   if (b.action === "pro_letter" || b.action === "pro_letter_done") { const c = take(await db.from("ft_clients").select("*").eq("id", String(b.client)).maybeSingle()); if (!c) return lost(); if (b.action === "pro_letter") { const r: any = await docReserve(c, { ...b, kind: "pre_approval" }, "lender"); return reply(r, r.error ? 400 : 200); } return (await docDone(c, String(b.id || ""))) ? reply({ ok: true }) : reply({ error: "That file didn't come through. Try it again." }, 400); }
   if (b.action === "pro_feed") {
     const f = b.feed || {}, id = String(f.id || f.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30), key = String(f.key || "").trim(), old = take(await db.from("ft_feeds").select("*").eq("id", id).maybeSingle());
@@ -423,6 +425,11 @@ Deno.serve(async (req) => {
     const office = await pros(b, reply, preview, review); if (office) return office;
 
     // The same documents, for a buyer signed in on the loan side.
+    // What buyers sent their lender, for the loan team in their own workspace.
+    if (b.action === "loan_papers") {
+      const l = take(await db.rpc("ft_loan_papers", { p_token: String(b.session || "") })); if (!l) return reply({ error: "Log in again." }, 401); if (!b.id) return reply({ papers: l });
+      const p = l.find((x: any) => x.id === b.id), f = p && take(await db.from("ft_documents").select("path").eq("id", p.id).single()); return f ? reply({ url: take(await db.storage.from(BUCKET).createSignedUrl(f.path, 120)).signedUrl }) : reply({ error: "The buyer took that one back." }, 404);
+    }
     if (["loan_docs", "loan_share", "loan_view"].includes(b.action)) {
       const { data: u } = await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer /, "")); if (!u?.user) return reply({ error: "Sign in first." }, 401);
       const ids = take(await db.from("prephub_leads").select("id").eq("user_id", u.user.id)).map((x: any) => x.id), k = ids.length ? take(await db.from("ft_clients").select("*").in("lead_id", ids).order("created_at", { ascending: false }).limit(1))[0] : null;
@@ -505,6 +512,10 @@ Deno.serve(async (req) => {
       take(await db.from("ft_clients").update({ shared: c.shared }).eq("id", c.id)); return reply(await docs(c));
     }
     if (b.action === "doc_view") { const v = await docView(c, b.kind); return v ? reply(v) : reply({ error: "Nothing is there yet." }, 404); }
+    if (b.action === "lend") { // to the lender, one paper at a time
+      const q = db.from("ft_documents").select("id").eq("client_id", c.id).not("saved_at", "is", null), f = b.kind === "purchase_contract" || otherId(b.kind) ? take(await (otherId(b.kind) ? q.eq("id", otherId(b.kind)).eq("kind", "other") : q.eq("kind", b.kind)).order("saved_at", { ascending: false }).limit(1))[0] : null;
+      if (!f) return reply({ error: "Add that document first." }, 400); take(await db.from("ft_documents").update({ lender_at: b.on ? new Date().toISOString() : null }).eq("id", f.id)); return reply(await docs(c));
+    }
     if (b.action === "doc_remove") { // only the papers they named themselves
       const id = otherId(b.kind), f = id && take(await db.from("ft_documents").select("id,path").eq("client_id", c.id).eq("id", id).eq("kind", "other").maybeSingle()); if (!f) return reply(await docs(c));
       const r = await db.storage.from(BUCKET).remove([f.path]); if (r.error) throw Error(r.error.message); take(await db.from("ft_documents").delete().eq("id", f.id));
