@@ -297,6 +297,7 @@
             <button class="nav-btn" data-view="worklists">Worklists</button>
             <button class="nav-btn" data-view="lead-desk">Lead Desk</button>
             <button class="nav-btn" data-view="partners">Partners</button>
+            <button class="nav-btn" data-view="buyer-agreements">Buyer Agreements</button>
             <button class="nav-btn" data-view="referral-agreements">Referral Agreements</button>
             <button class="nav-btn" data-view="scripts">Scripts</button>
             <button class="nav-btn" data-view="build-board">Build Board</button>
@@ -447,6 +448,7 @@
 
         <section class="view" id="view-calendar"><div id="dougCalendar"></div></section>
         <section class="view" id="view-referral-agreements"><div id="referralAgreements"></div></section>
+        <section class="view" id="view-buyer-agreements"><div id="buyerAgreements"></div></section>
         <section class="view" id="view-prephub">
           <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
           <div id="prepCrmBoard"></div>
@@ -1305,7 +1307,7 @@
 
     const titles={
       calendar:["Calendar","Calls 2–4 PM · Showings 5–8 PM · Classes and webinars blocked."],
-      "referral-agreements":["Referral Agreements","Every La Rosa Realty Referral Agreement signed in RealtorLeve."],"build-board":["Build Board","GitHub work cards by worker"],
+      "buyer-agreements":["Buyer Agreements","Every agreement buyers sign on FT Homebuyers."],"referral-agreements":["Referral Agreements","Every La Rosa Realty Referral Agreement signed in RealtorLeve."],"build-board":["Build Board","GitHub work cards by worker"],
       crm:["DPA Department","Qualified buyers moving from readiness to closing."],
       credit:["Credit Department","Credit readiness, bureau work, disputes and PrepHub routing."],
       tax:["Tax Department","Tax-filing readiness, active work and PrepHub return routing."],
@@ -2655,11 +2657,12 @@
 <link rel="stylesheet" href="/manager/doug-calendar.css?v=3">
 <script type="module" src="/manager/doug-calendar.mjs?v=4"></script>
 <link rel="stylesheet" href="/manager/referral-agreements.css?v=2">
-<link rel="stylesheet" href="/manager/house.css?v=1">
+<link rel="stylesheet" href="/manager/house.css?v=2">
 <link rel="stylesheet" href="/manager/boards.css?v=1">
 <link rel="stylesheet" href="/manager/call-journey.css?v=3">
 <link rel="stylesheet" href="/manager/mobile.css?v=2">
 <script type="module" src="/manager/referral-agreements.mjs?v=2"></script>
+<script type="module" src="/manager/buyer-agreements.mjs?v=1"></script>
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-2"></script>
