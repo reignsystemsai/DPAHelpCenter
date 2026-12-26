@@ -249,11 +249,11 @@ async function issue(lead: string, until: number, again = false) { // again: the
   const code = newCode(), had = take(await db.from("ft_clients").select("id").eq("lead_id", l.id).limit(1));
   const row: any = { lead_id: l.id, first_name: l.first_name, phone: ten(l.phone), city: l.city || null, code_hash: await codeHash(l.phone, code), code_expires_at: new Date(until).toISOString(), tries: 0, token_hash: null };
   if (again && had.length) { delete row.token_hash; delete row.tries; }
-  const msg = again ? `${l.first_name}, here is your new pre-approval code: ${code}\n\nIt replaces your last one. Open the app, tap Book and enter it.` : "";
+  const msg = again ? `${l.first_name}, here is your new pre-approval code: ${code}\n\nIt replaces your last one. Go to fthomebuyers.com or open the app, tap Book and enter it.` : "";
   if (again) { const sent = await text(l.phone, msg + STOP); if (sent !== "sent") return { code: "", sent }; } // the old code keeps working unless the new one went out
   take(had.length ? await db.from("ft_clients").update(row).eq("id", had[0].id) : await db.from("ft_clients").insert(row));
   if (again) return { code, sent: "sent" };
-  const sent = await tell({ ...row, sample: false }, `Congratulations, ${l.first_name}! You're pre-approved.\n\nYour code: ${code}\n\nOpen the app, tap Book and enter it to see homes in person.`);
+  const sent = await tell({ ...row, sample: false }, `Congratulations, ${l.first_name}! You're pre-approved.\n\nYour code: ${code}\n\nGo to fthomebuyers.com or open the First-Time Homebuyers app, tap Book and enter it to see homes in person.`);
   return { code, sent };
 }
 
