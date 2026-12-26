@@ -1,43 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DPA_READINESS_REEL_URL, renderDpaReadinessEmail } from "../manager/dpa-readiness-templates.mjs";
+import { READY_LETTERS, renderDpaReadinessEmail, renderCompactDpaReadinessSms, dpaReadinessSmsSegments } from "../manager/dpa-readiness-templates.mjs";
+import { spaceText } from "../manager/text-spacing.mjs";
+import { TRACKS } from "../manager/nurture-tracks.mjs";
 import { deliveryWindow, localZone } from "../supabase/functions/prephub-sms/policy.mjs";
-
-const workshopUrl = "https://www.dpahelpcenter.com/workshop/";
-const applicationUrl = "https://www.dpahelpcenter.com/application/?ref=test";
-const unsubscribeUrl = "https://www.dpahelpcenter.com/unsubscribe/";
-const publisher = { address: "Example address, Cheyenne, WY", unsubscribeUrl };
-const followups = {
-  watched: [applicationUrl],
-  unwatched: [workshopUrl, DPA_READINESS_REEL_URL],
-  day2: [applicationUrl, workshopUrl],
-  day5: [applicationUrl, workshopUrl, DPA_READINESS_REEL_URL],
-  submitted: []
-};
-
-for (const [stage, links] of Object.entries(followups)) {
-  test(`${stage} has the approved actions and state headline`, () => {
-    for (const [state, headline] of [[
-      "GA", "Down payment assistance starts here"
-    ], ["FL", "Get up to $35,000"], [null, "Down payment assistance starts here"]]) {
-      const email = renderDpaReadinessEmail(stage, { ...publisher, state, workshopUrl, applicationUrl });
-      assert.ok(email.html.includes(headline));
-      assert.ok(email.text.includes(headline));
-      assert.match(email.html, /PREPHUB/);
-      assert.match(email.html, /DPA HELP CENTER/);
-      assert.ok(email.html.includes(publisher.address));
-      assert.ok(email.html.includes(`href="${unsubscribeUrl}">Unsubscribe`));
-      assert.deepEqual(email.ctas.map(([, url]) => url), links);
-      if (state === "FL") assert.match(email.html, /For those who qualify/);
-      else assert.doesNotMatch(email.html, /\$[\d,]+/);
-      if (links.includes(DPA_READINESS_REEL_URL)) assert.match(email.body, /comment STARTED/);
-    }
-  });
-}
-
+const links = { workshopUrl: "https://www.dpahelpcenter.com/v", applicationUrl: "https://www.dpahelpcenter.com/application/?ref=t", bookUrl: "https://www.dpahelpcenter.com/book/?t=1" };
+const publisher = { address: "Example address, Cheyenne, WY", unsubscribeUrl: "https://www.dpahelpcenter.com/unsubscribe/", firstName: "Maria" };
+for (const [stage, letter] of Object.entries(READY_LETTERS)) test(`${stage} reads like a letter from Doug`, () => {
+  for (const state of ["FL", null]) {
+    const e = renderDpaReadinessEmail(stage, { ...publisher, ...links, state });
+    assert.match(e.html, /Hi Maria,/); assert.match(e.html, /Doug Thompson/); assert.match(e.html, /Equal Housing Opportunity/);
+    assert.ok(e.html.includes(publisher.address) && e.html.includes(`href="${publisher.unsubscribeUrl}"`));
+    assert.deepEqual(e.ctas.map(([l]) => l), letter.buttons);
+    assert.match(e.html, /Book my call/);
+    assert.doesNotMatch(e.subject + e.text, /[—⏰👀🏡]|\{|undefined|STARTED|Reel|Georgia|payment and closing/);
+    if (state !== "FL") assert.doesNotMatch(e.text, /\$|Hometown/);
+  }
+  const plain = renderDpaReadinessEmail(stage, { ...publisher, ...links, firstName: "" });
+  assert.match(plain.text, /^Hi,/); assert.doesNotMatch(plain.subject, /^,|\{/);
+  if (!letter.text) return assert.throws(() => renderCompactDpaReadinessSms(stage, { bookUrl: "x" }));
+  const sms = spaceText(renderCompactDpaReadinessSms(stage, { firstName: "Christopher", bookUrl: "dpahelpcenter.com/35k?ABC234" }));
+  assert.match(sms, /^Hi Christopher,\n\n/); assert.match(sms, /Doug/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 2, sms); assert.equal(dpaReadinessSmsSegments(sms).encoding, "GSM-7");
+});
+test("an email never goes out without an address and a way to unsubscribe", () => { assert.throws(() => renderDpaReadinessEmail("ready", { ...links, address: "", unsubscribeUrl: publisher.unsubscribeUrl })); });
+test("the Manager shows every letter and text word for word", () => { const s = TRACKS.find(t => t.id === "ready").steps(); assert.equal(s.filter(q => q.ch === "email").length, 12); assert.equal(s.filter(q => q.ch === "text").length, 8); });
 test("quiet hours preserve the delivery window in each Florida time zone", () => {
-  const openingEastern = Date.parse("2026-12-07T14:00:00Z");
-  const openingCentral = Date.parse("2026-12-07T15:00:00Z");
+  const openingEastern = Date.parse("2026-12-07T14:00:00Z"), openingCentral = Date.parse("2026-12-07T15:00:00Z");
   assert.equal(deliveryWindow(openingEastern, localZone({ state: "GA" })), openingEastern);
   assert.equal(deliveryWindow(openingEastern, localZone({ state: "FL", zip: "32501" })), openingCentral);
   assert.equal(deliveryWindow(openingEastern, "Florida/Conservative"), openingCentral);

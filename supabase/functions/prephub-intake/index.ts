@@ -7,6 +7,7 @@ import {renderDpaAccessEmail,renderDpaEmail,escapeDpaEmail} from "../../../manag
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {renderDpaReadinessEmail} from "../../../manager/dpa-readiness-templates.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
+import {application} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {enqueueIntakeCall,runIntakeCalls} from '../_shared/automatic-intake-calls.ts';
 import {intakeConsent,intakePhone} from '../_shared/intake-call-policy.ts';
@@ -198,15 +199,13 @@ async function dpaWelcomeWebinar(db:any, leadId:string) {
     : destination;
 }
 
-async function renderDpaIntakeWelcome(db:any, lead:any, email:string,_tracking?:Awaited<ReturnType<typeof emailActivity>>) {
-  // Welcome v2 (Dec 19 2026): one goal, book the call. Every link opens the lead's booking page.
+async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:Awaited<ReturnType<typeof emailActivity>>) {
+  // 100% ready: a letter from Doug. The same words as the "ready" step in the DPA ready track.
   const publisher=await dpaEmailPublisher(db,email);
-  const state=resolveDpaOfferState(lead);
-  const amount=state==="FL"?"$35,000":"";
-  const first=clean(lead.first_name,60)||"";
-  const subject=amount?`${first?first+", y":"Y"}ou could get up to ${amount} toward your down payment / closing costs`:`${first?first+", y":"Y"}ou're 100% ready. Let's find your program`;
-  const v2=renderWelcomeV2({firstName:first,score:100,state,bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject});
-  return {subject,html:v2.html,text:v2.text,secureEntry:false};
+  const url=await application(db,lead.id).catch(()=>"");
+  const letter=renderDpaReadinessEmail("ready",{...publisher,firstName:clean(lead.first_name,60)||"",state:resolveDpaOfferState(lead),
+    bookUrl:await bookingLink(lead.id),applicationUrl:url&&tracking?tracking.link(url):url});
+  return {subject:letter.subject,html:letter.html,text:letter.text,secureEntry:Boolean(url)};
 }
 
 // First email for leads who are not 100% ready: "Let's talk" + book a free 15-minute call, with their state's offer.

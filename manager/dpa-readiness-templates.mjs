@@ -1,145 +1,117 @@
-import {dpaStateOffer,readyJourneySms,neutralDpaHeadline} from "./dpa-state-offer.mjs";
-import { renderDpaEmail } from "./dpa-email-brand.mjs";
+// The 100% ready track. These are Doug's best people, so every email here is a letter from Doug, not a flyer:
+// a plain page, one thing to do, and a question they can answer. A reply stops the track until Doug has answered it.
+import { dpaStateOffer } from "./dpa-state-offer.mjs";
 
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
+const APPLY = "Start my application", FINISH = "Finish my application", CALL = "Book my call", VIDEO = "Watch the video";
+const PHOTO = "https://www.dpahelpcenter.com/webinar/prephub-live/doug.jpg";
+const OFFICE = "689-268-1400";
 
-const assistanceAction = "Get my assistance";
-const editorialSubline = "You’re closer than you think. Here’s your next step.";
-const editorialQualification = "For those who qualify, program rules apply.";
-
-export const DPA_READINESS_STAGES = Object.freeze({
-  ready:   { label: "100% reached", preheader: editorialSubline },
-  watched: { label: "Workshop watched", preheader: "Open your personal application to get started." },
-  unwatched: { label: "Workshop not watched", preheader: "Get my assistance and watch Reel 03." },
-  day2: { label: "Application reminder · Day 2", preheader: "Pick up your application where you left off." },
-  day5: { label: "Application reminder · Day 5", preheader: "Return to your application and watch Reel 03." },
-  submitted: { label: "Application submitted", preheader: "Doug will reach out about next steps." }
+// subject, letter, buttons (first one is the main one), and the text that follows it. {money} is filled in for Florida only.
+export const READY_LETTERS = Object.freeze({
+  ready: { label: "They reach 100%", when: "Right away", subject: "{first}, you’re ready",
+    body: "You made it to 100%. From what you told us, your credit, your income, your taxes and your work history are where they need to be.\n\nA lot of people work for months to get where you are right now.\n\n{money}So let’s get you moving. Pick a time and we’ll go over it together on the phone. If you’d rather get a head start, you can begin your application now.\n\nHave a question first? Just reply to this email.",
+    buttons: [CALL, APPLY],
+    text: "Hi {first}, it's Doug with DPA Help Center. You're at 100%, so you're ready for the next step. Want to go over it together? Pick a time that works for you: {book} Reply STOP to opt out." },
+  unwatched: { label: "No call, no application", when: "The next day", subject: "Before you apply",
+    body: "I have a short video for people who are right where you are, ready to buy and wondering what comes next. Give it a couple of minutes before you apply.\n\nThen, if you’d rather talk it through, pick a time and ask me anything. That’s what the call is for.",
+    buttons: [VIDEO, CALL] },
+  watched: { label: "They watched the video", when: "After they watch it", subject: "What questions do you have?",
+    body: "Thanks for watching the video.\n\nWhat questions did it bring up for you? Reply and tell me, or pick a time and we’ll talk it through.\n\nIf you’re good to go, start your application. It helps to have your last two tax returns, your recent pay stubs and your bank statements close by.",
+    buttons: [APPLY, CALL] },
+  start4: { label: "Still no application", when: "Day 4", subject: "What’s holding you up?",
+    body: "You’re ready to apply, but I haven’t seen an application from you yet. What’s holding you up?\n\nIf it’s because you haven’t found a house, that’s okay. You don’t need one picked out to apply. Applying first shows you what you can afford, so you know where to look.\n\nIf it’s something else, reply and tell me. There’s usually a way to work through it.",
+    buttons: [APPLY, CALL],
+    text: "Hi {first}, Doug here. I haven't seen your application yet. Is something holding you up? Text me back and let me know." },
+  start10: { label: "Still no application", when: "Day 10", subject: "Let’s do it together",
+    body: "If the application feels like a lot, let’s do it together.\n\nPick a time and have your pay stubs and tax returns close by. We’ll go through it on the phone, one question at a time.",
+    buttons: [CALL, APPLY],
+    text: "Hi {first}, Doug here. If the application feels like a lot, we can do it together on the phone. Pick a time: {book}" },
+  start21: { label: "Still no application", when: "Day 21", subject: "The money doesn’t wait",
+    body: "{runsout}You already did the hard part. I don’t want you to miss it because of an application.\n\nStart it today, or pick a time and we’ll get it done together.",
+    buttons: [APPLY, CALL] },
+  day2: { label: "Opened it, didn’t finish", when: "2 days after they open it", subject: "Did you get stuck on something?",
+    body: "You opened your application, but I haven’t received it yet. Did you get stuck on something?\n\nIf a question stopped you, reply and tell me which one. I’ll help you with it.\n\nIf you just ran out of time, you can pick it back up here.",
+    buttons: [FINISH, CALL],
+    text: "Hi {first}, Doug here. You opened your application but I haven't received it yet. Did you get stuck on something? Text me back and I'll help." },
+  day5: { label: "Opened it, didn’t finish", when: "Day 5", subject: "Want to finish it together?",
+    body: "Your application is still open. Want to finish it together?\n\nPick a time and we’ll go through what’s left on the phone. If you’d rather do it yourself, it’s right here waiting for you.",
+    buttons: [CALL, FINISH],
+    text: "Hi {first}, Doug here. Your application is still open. Want to finish it together on the phone? Pick a time: {book}" },
+  day10: { label: "Opened it, didn’t finish", when: "Day 10", subject: "Is it the paperwork?",
+    body: "When an application stops halfway, it’s usually the paperwork. So here’s what to pull together:\n\nYour last two tax returns. Your last 30 days of pay stubs. Your last two months of bank statements. A photo ID.\n\nMissing one of those? Reply and tell me which one, and we’ll figure it out.",
+    buttons: [FINISH, CALL],
+    text: "Hi {first}, Doug here. Is it the paperwork that's holding up your application? Tell me what you're missing and we'll figure it out." },
+  day21: { label: "Opened it, didn’t finish", when: "Day 21", subject: "The money doesn’t wait",
+    body: "{runsout}You’re already at 100% and your application is started. Let’s not leave it there.\n\nFinish it today, or pick a time and we’ll get it done together.",
+    buttons: [FINISH, CALL] },
+  month: { label: "Checking in", when: "Once a month, until they apply", subject: "Are you still looking to buy?",
+    body: "I’m checking in to see where things stand. Are you still looking to buy a home?\n\nIf something changed, like your job, your income or your timing, reply and tell me. We’ll update your plan around it.\n\nIf now isn’t the time, tell me when I should check back. And if you’re ready, pick a time and let’s talk.",
+    buttons: [CALL, APPLY],
+    text: "Hi {first}, it's Doug with DPA Help Center. Are you still looking to buy a home? If your timing changed, just text me back and let me know. Reply STOP to opt out." },
+  submitted: { label: "They apply", when: "Right away", subject: "I got your application",
+    body: "Your application came through. Thank you.\n\nI’ll look it over and reach out to you about what comes next.\n\nUntil we talk, please don’t open new credit, finance a car or change jobs. Any of those can change your numbers. If one of them is about to happen, tell me first.",
+    buttons: [CALL],
+    text: "Hi {first}, it's Doug. I got your application, thank you. I'll look it over and reach out about what comes next. Until then, please don't open any new credit." }
 });
+export const DPA_READINESS_STAGES = Object.freeze(Object.fromEntries(Object.entries(READY_LETTERS).map(([k, l]) => [k, { label: l.label, preheader: l.body.split("\n\n")[0].replace(/\{\w+\}/g, "") || l.subject }])));
 
-const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
-
-function cleanName(value) {
-  return String(value || "there").replace(/\s+/g, " ").trim() || "there";
-}
-
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const cleanName = value => { const n = String(value || "").replace(/\s+/g, " ").trim(); return /^[\p{L}\p{M}’' -]{1,40}$/u.test(n) ? n : ""; };
 function safeUrl(value) {
-  if (typeof value !== "string" || !value) return "";
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
-  } catch {
-    return "";
-  }
+  try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? url.href : ""; } catch { return ""; }
 }
-
-function destinations(context) {
-  return {
-    workshop: safeUrl(context.workshopUrl),
-    application: safeUrl(context.applicationUrl),
-    reel: safeUrl(context.reelUrl ?? DPA_READINESS_REEL_URL),
-    unsubscribe: safeUrl(context.unsubscribeUrl)
+function stageOf(stage) {
+  if (!Object.hasOwn(READY_LETTERS, stage)) throw new RangeError(`Unknown DPA readiness stage: ${stage}`);
+  return READY_LETTERS[stage];
+}
+export function letterWords(stage, { firstName, state } = {}) {
+  const letter = stageOf(stage), first = cleanName(firstName), offer = dpaStateOffer(state);
+  const words = {
+    money: offer.amount ? `In Florida, you could get up to ${offer.amount} toward your down payment / closing costs through ${offer.program}. That’s for those who qualify, and program rules apply.\n\n` : "",
+    runsout: offer.amount ? "The last round of Hometown Heroes money was gone in about six months. When it runs out, everybody waits for the next one.\n\n" : "Down payment help is limited. When it runs out, everybody waits for the next round.\n\n"
   };
-}
-
-function stageCopy(stage, firstName, links, offer) {
-  const workshop = [assistanceAction, links.workshop];
-  const start = ["Start my application", links.application];
-  const resume = ["Resume my application", links.application];
-  const reel = ["Reel 03 · Watch. Work. Win.", links.reel];
-
-  switch (stage) {
-    case "ready":
-      return {
-        subject: offer.amount
-          ? `${firstName}, you could get up to ${offer.amount} toward your down payment / closing costs`
-          : neutralDpaHeadline,
-        body: "You’ve reached 100% PREPHUB readiness.",
-        actions: [workshop, start]
-      };
-    case "watched":
-      return {
-        subject: "You watched it - now start your application.",
-        body: "You watched it - now start your application.",
-        actions: [start]
-      };
-    case "unwatched":
-      return {
-        subject: "Your assistance video is ready",
-        body: "Select Get my assistance to watch the video, then check out Reel 03 and comment STARTED when you begin.",
-        actions: [workshop, reel]
-      };
-    case "day2":
-      return {
-        subject: "⏰ Ready to pick up your application?",
-        body: "Hey, just following up - it's been 2 days and we haven't seen your application yet. Pick up where you left off:",
-        actions: [resume, workshop]
-      };
-    case "day5":
-      return {
-        subject: "⏰ One more reminder about your application",
-        body: "Pick up where you left off with your application. Watch Reel 03 and comment STARTED when you begin.",
-        actions: [resume, workshop, reel]
-      };
-    case "submitted":
-      return {
-        subject: "🏡 We received your application",
-        body: "Doug will reach out about next steps.",
-        actions: []
-      };
-    default:
-      throw new RangeError(`Unknown DPA readiness stage: ${stage}`);
-  }
+  const fill = t => t.replace(/\{(\w+)\}/g, (_, k) => words[k] ?? "");
+  const subject = first ? letter.subject.replace("{first}", first) : letter.subject.replace("{first}, y", "Y");
+  return { subject, greeting: first ? `Hi ${first},` : "Hi,", paragraphs: fill(letter.body).split("\n\n").filter(Boolean), buttons: letter.buttons };
 }
 
 export function renderDpaReadinessEmail(stage, context = {}) {
-  const firstName = cleanName(context.firstName);
-  const links = destinations(context);
-  const offer = dpaStateOffer(context.state);
-  const { subject, body, actions } = stageCopy(stage, firstName, links, offer);
-  const preheader = DPA_READINESS_STAGES[stage].preheader;
-  const ctas = actions.filter(([, url]) => url);
-  const brand = context.business || "DPA Help Center";
-  const followup = stage !== "ready";
-  const headline = followup ? offer.headline : "";
-  const qualification = followup ? offer.qualifier : [offer.program, editorialQualification].filter(Boolean).join(". ");
-  const html = renderDpaEmail({
-    title:headline||subject,preheader,eyebrow:followup?"PREPHUB":"DPA READINESS",business:brand,address:context.address,
-    unsubscribeUrl:links.unsubscribe,nmls:context.nmls,
-    bodyHtml:(followup ? `<h2>${escapeHtml(subject)}</h2>` : `<p style="font-size:20px;font-weight:700">${editorialSubline}</p>`)+
-      (qualification ? `<p style="font-size:12px">${qualification}</p>` : "")+
-      `<p>${escapeHtml(body)}</p>`,
-    closing:"Douglas Thompson",
-    actions:ctas.map(([label,url])=>({label,url}))
-  });
-  const plainText = [
-    headline || subject,
-    followup ? subject : editorialSubline,
-    body,
-    qualification,
-    ...ctas.map(([label, url]) => `${label}: ${url}`),
-    "Douglas Thompson · DPA Help Center",
-    `${brand} · NMLS #2927423 · Equal Housing Opportunity`,
-    context.address,
-    links.unsubscribe ? `Unsubscribe: ${links.unsubscribe}` : ""
-  ].filter(Boolean).join("\n\n");
-  return { subject, preheader, body, html, text: plainText, ctas };
+  const { subject, greeting, paragraphs, buttons } = letterWords(stage, context);
+  const unsubscribe = safeUrl(context.unsubscribeUrl);
+  if (!context.address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
+  const links = { [APPLY]: safeUrl(context.applicationUrl), [FINISH]: safeUrl(context.applicationUrl), [CALL]: safeUrl(context.bookUrl), [VIDEO]: safeUrl(context.workshopUrl) };
+  const ctas = buttons.map(label => [label, links[label]]).filter(([, url]) => url);
+  const brand = context.business || "DPA Help Center", nmls = context.nmls || "1577487";
+  const preheader = paragraphs[0];
+  const site = "https://www.dpahelpcenter.com", font = "font-family:Inter,Arial,sans-serif";
+  const button = ([label, url], i) => i === 0
+    ? `<a href="${esc(url)}" style="display:inline-block;margin:0 18px 12px 0;background:#D22630;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:16px;padding:14px 24px;border-radius:6px">${esc(label)}</a>`
+    : `<a href="${esc(url)}" style="display:inline-block;margin:0 0 12px;padding:14px 0;color:#021124;font-weight:700;font-size:16px;text-decoration:underline">${esc(label)}</a>`;
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:#FFFFFF">
+<div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
+<div style="max-width:560px;margin:0 auto;padding:28px 22px;box-sizing:border-box;${font};font-size:17px;line-height:1.6;color:#021124">
+<p style="margin:0 0 18px">${esc(greeting)}</p>
+${paragraphs.map(p => `<p style="margin:0 0 18px">${esc(p)}</p>`).join("\n")}
+${ctas.length ? `<div style="margin:26px 0 14px">${ctas.map(button).join("")}</div>` : ""}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:10px"><tr>
+<td style="padding-right:14px;vertical-align:middle"><img src="${PHOTO}" width="56" height="56" alt="Doug Thompson" style="display:block;width:56px;height:56px;border-radius:28px;object-fit:cover"></td>
+<td style="vertical-align:middle;${font};font-size:15px;line-height:1.45;color:#021124"><strong>Doug Thompson</strong><br>DPA Help Center<br>Text me: ${OFFICE}</td></tr></table>
+<p style="margin:34px 0 0;font-size:12px;line-height:1.6;color:#5B6A8E">${esc(brand)} · NMLS #${esc(nmls)} · Equal Housing Opportunity<br>${esc(context.address)} · <a href="${esc(unsubscribe)}" style="color:#5B6A8E">Unsubscribe</a> · <a href="${site}/privacy/" style="color:#5B6A8E">Privacy</a></p>
+</div></body></html>`;
+  const text = [greeting, ...paragraphs, ...ctas.map(([label, url]) => `${label}: ${url}`), `Doug Thompson\nDPA Help Center\nText me: ${OFFICE}`,
+    `${brand} · NMLS #${nmls} · Equal Housing Opportunity`, context.address, `Unsubscribe: ${unsubscribe}`].join("\n\n");
+  return { subject, preheader, body: paragraphs.join("\n\n"), html, text, ctas };
 }
 
-export function renderDpaReadinessSms(stage, context = {}) {
-  const links = destinations(context);
-  const firstName = cleanName(context.firstName);
-  const link = (caption, destination) => destination && `${caption} ${destination}`;
-  const copy = {
-    ready: [`${firstName}, you’re 100% ready.`, link(assistanceAction, links.workshop), link("Start my application", links.application)],
-    watched: ["You watched it - now start your application.", links.application],
-    unwatched: ["👀", link(assistanceAction, links.workshop), link("Comment STARTED", links.reel)],
-    day2: ["⏰ Day 2.", link("Resume", links.application), link(assistanceAction, links.workshop)],
-    day5: ["⏰ Day 5.", link("Resume", links.application), link("Comment STARTED", links.reel)],
-    submitted: ["🏡 Application received. Doug will reach out about next steps."]
-  };
-  if (!Object.hasOwn(copy, stage)) throw new RangeError(`Unknown DPA readiness stage: ${stage}`);
-  return `DPA Help Center: ${copy[stage].filter(Boolean).join(" ")} Reply STOP to opt out.`;
+export const hasReadyText = stage => Boolean(stageOf(stage).text);
+export function renderCompactDpaReadinessSms(stage, { firstName, bookUrl = "" } = {}) {
+  const words = stageOf(stage).text;
+  if (!words) throw Error("No text goes with this DPA readiness milestone");
+  if (words.includes("{book}") && !bookUrl) throw Error("DPA booking link unavailable");
+  const first = cleanName(firstName);
+  return words.replace("Hi {first},", first ? `Hi ${first},` : "Hi,").replace("{book}", bookUrl);
 }
 
 const gsmBasic = new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));
@@ -151,24 +123,4 @@ export function dpaReadinessSmsSegments(body) {
   const units = unicode ? body.length : chars.reduce((count, char) => count + (gsmExtended.has(char) ? 2 : 1), 0);
   const limit = unicode ? 70 : 160;
   return { encoding: unicode ? "UCS-2" : "GSM-7", units, segments: units <= limit ? 1 : Math.ceil(units / (unicode ? 67 : 153)) };
-}
-
-
-const journeySmsCopy = {
-  watched:"You watched it. Start your application.",
-  unwatched:"Get my assistance + Reel 03: Comment STARTED.",
-  day2:"⏰ 2 days: Resume your application.",
-  day5:"⏰ Day 5: Resume or comment STARTED.",
-  submitted:"🏡 Application received. Doug will reach out about next steps.",
-};
-
-export function renderCompactDpaReadinessSms(stage, {state, link = ""} = {}) {
-  if (stage === "ready") {
-    if (!link) throw Error("DPA journey link unavailable");
-    return readyJourneySms(state,link);
-  }
-  if (!Object.hasOwn(journeySmsCopy,stage)) throw Error("Unknown DPA readiness milestone");
-  if (stage !== "submitted" && !link) throw Error("DPA journey link unavailable");
-  return "DPA Help Center: " + journeySmsCopy[stage] +
-    (stage === "submitted" ? "" : " " + link) + " Reply STOP to opt out.";
 }

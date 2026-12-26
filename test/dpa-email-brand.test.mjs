@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {renderDpaAccessEmail,renderDpaAuditEmail,renderDpaEmail} from '../manager/dpa-email-brand.mjs';
-import {renderDpaReadinessEmail,DPA_READINESS_STAGES} from '../manager/dpa-readiness-templates.mjs';
+import {renderDpaReadinessEmail} from '../manager/dpa-readiness-templates.mjs';
 import {preparationEmailHtml,preparationEmailText} from '../manager/prephub-plan-email.mjs';
 import {renderNurtureEmail,templates} from '../manager/nurture-templates.mjs';
 import {prephubPlanSms,resolveDpaOfferState} from "../manager/dpa-state-offer.mjs";
@@ -18,9 +18,6 @@ const branded = html => {
 };
 
 test('readiness, intake, all access variants, and consent share the publisher shell', () => {
-  for (const stage of Object.keys(DPA_READINESS_STAGES)) {
-    branded(renderDpaReadinessEmail(stage,{...publisher,firstName:'Alex',workshopUrl:accessUrl,applicationUrl:accessUrl}).html);
-  }
   branded(preparationEmailHtml('Alex',75,['taxes'],accessUrl,publisher));
   for (const kind of ['prephub','application','application-code','workbook-code']) {
     branded(renderDpaAccessEmail(kind,{...publisher,code:'123456'}));
@@ -79,23 +76,13 @@ test('intake plan and welcome retain the deployed offer and qualification by sta
       branded(html);
       assert.ok(html.includes(headline),headline);
     }
-    branded(welcome.html);
-    const subject = state === "FL"
-      ? "Alex, you could get "+headline.slice(4).toLowerCase()+" toward your down payment / closing costs"
-      : "Down payment assistance starts here";
-    assert.equal(welcome.subject,subject);
-    assert.equal(welcome.text.split("\n\n")[0],subject);
-    assert.ok(welcome.html.includes(subject));
-    if(state==="FL") assert.match(welcome.html,/Florida Hometown Heroes/);
-    if(state!=="FL") assert.doesNotMatch(welcome.html,/Georgia Dream|12,500/);
-    assert.deepEqual(welcome.ctas.map(([label])=>label),["Get my assistance","Start my application"]);
-    assert.doesNotMatch(welcome.html+welcome.subject+welcome.text,/✅|🎉|🎊|◆|●|Doug Thompson/);
-    assert.match(welcome.html,/Douglas Thompson/);
-    assert.match(welcome.html,/You’re closer than you think. Here’s your next step./);
+    // The 100% welcome is a letter from Doug now. The offer still shows in Florida only.
+    assert.equal(welcome.subject,"Alex, you’re ready");
+    assert.equal(/\$35,000[^<]*Florida Hometown Heroes[^<]*program rules apply/.test(welcome.html),state==="FL");
+    assert.match(welcome.html,/Equal Housing Opportunity/);
     const text = prephubPlanSms({firstName:"Alex",score:75,section:"taxes",state,url:accessUrl});
     assert.ok(text.includes(headline));
     assert.equal(text.includes("For those who qualify, program rules apply."),state === "FL");
-    if (state === "FL") assert.match(welcome.html,/For those who qualify, program rules apply/);
   }
 });
 
@@ -123,7 +110,6 @@ test("each offer-bearing message shows only its resolved state or a neutral offe
       ...["welcome","welcome-back","dpa-welcome","ready","manychat-welcome"].map(key=>renderNurtureEmail(key,{
         ...publisher,first:"Douglas",state,stage:"new",unsubscribe:unsubscribeUrl
       }).html),
-      renderDpaReadinessEmail("ready",{...publisher,state,firstName:"Douglas",workshopUrl:accessUrl,applicationUrl:accessUrl}).html,
       prephubPlanSms({firstName:"Douglas",score:50,section:"taxes",state,url:accessUrl}),
       renderLivePiece("28d",{event:Date.UTC(2026,11,30),state,unsubscribe:unsubscribeUrl}).html,
     ];

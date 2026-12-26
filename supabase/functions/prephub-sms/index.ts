@@ -194,7 +194,8 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
     return {sent:false,state:"canceled"};
   }
   const credit = context.credit_journey === true || context.credit_qa_text === true;
-  let outgoing=credit ? body : /^DPA Help Center:/i.test(body)?body.replace(/^DPA Help Center:/i,"DPA Help Center:"):"DPA Help Center: "+body;
+  // Texts to 100% ready people are written as Doug and already say who he is.
+  let outgoing=credit||context.dpa_journey===true ? body : /^DPA Help Center:/i.test(body)?body.replace(/^DPA Help Center:/i,"DPA Help Center:"):"DPA Help Center: "+body;
   if(!credit&&job.kind!=="owner_forward"&&!job.is_test){
     for(const [path,destination] of [["prephub","prephub"],["application","application"]]){
       const url="https://www.dpahelpcenter.com/"+path+"/";
@@ -661,6 +662,8 @@ Deno.serve(async req=>{
           await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"DPA milestone eligibility changed"});
         }else if(final.hold_until||!(
           await rpc("prephub_owner_cohort_journey_cap_exempt",{p_lead:job.context.lead_id,p_channel:"sms",p_job:job.id})
+          // The first hello and "I got your application" go out right behind their email. Everything else keeps its day apart.
+          ||["ready","application_submitted"].includes(job.context.step)
           ||await rpc("prephub_engagement_sms_touch",{p_job:job.id})
         )){
           await rpc("prephub_sms_defer",{p_id:job.id,p_due:final.hold_until||new Date(now+60*60000).toISOString(),p_reason:"DPA milestone contact spacing"});

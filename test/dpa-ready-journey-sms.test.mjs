@@ -1,71 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { makeJourneySms } from "../supabase/functions/_shared/dpa-journey.ts";
-import { dpaReadinessSmsSegments } from "../manager/dpa-readiness-templates.mjs";
-
-const destinations = {
-  prephub_autopilot_webinar_link: "workshop-token",
-  prephub_issue_entry_link: "application-token",
-  prephub_issue_application_ref: "application-ref",
-  prephub_mint_journey_link: "abcdefghijklmnopqrstuvwxyz".slice(0, 22),
-};
-const compact = "https://dpahelpcenter.com/j/#" + destinations.prephub_mint_journey_link;
-
-test("ready journey uses approved FL, GA, and unknown headlines within two segments", async () => {
-  for (const [assessment, offer] of [
-    [{state:"FL",zip:"32801"}, "Get up to $35,000 for those who qualify, program rules apply."],
-    [{state:"GA",zip:"30303"}, "Down payment assistance starts here."],
-    [{zip:"10001"}, "Down payment assistance starts here."],
-  ]) {
-    const db = {
-      async rpc(name, args) {
-        if (name === "prephub_mint_journey_link") {
-          assert.deepEqual(args.p_actions, [
-            {action:"workshop",url:"https://www.dpahelpcenter.com/prephub/video.html#workshop-id"},
-            {action:"application",url:"https://www.dpahelpcenter.com/application/?ref=application-ref#entry=application-token"},
-          ]);
-        }
-        return {data:destinations[name]};
-      },
-      from(table) {
-        const chain = {
-          upsert: () => chain, select: () => chain, eq: () => chain,
-          single: async () => ({data:table === "prephub_leads" ? {assessment} : {id:"workshop-id"}}),
-        };
-        return chain;
-      },
-    };
-    const body = await makeJourneySms(db,{step:"ready",lead_id:"demo",workshop_id:"workshop"});
-    assert.equal(body,"DPA Help Center: 100% ready. " +
-      offer + " Get my assistance: " + compact + " Reply STOP to opt out.");
-    assert.ok(dpaReadinessSmsSegments(body).segments <= 2);
+import { readFileSync } from "node:fs";
+globalThis.Deno ??= { env: { get: () => "test-key" } };
+const { makeJourneySms, makeJourneyEmail, stages, stageFor } = await import("../supabase/functions/_shared/dpa-journey.ts");
+const { READY_LETTERS } = await import("../manager/dpa-readiness-templates.mjs");
+const lead = "11111111-2222-3333-4444-555555555555";
+const db = assessment => ({
+  async rpc(name) { return { data: { dpa_book_short_issue: "ABC234", prephub_autopilot_webinar_link: "room", prephub_issue_entry_link: "entry", prephub_issue_application_ref: "ref" }[name] ?? null }; },
+  from(table) { const c = { upsert: () => c, select: () => c, eq: () => c, maybeSingle: async () => ({ data: null }), single: async () => ({ data: table === "prephub_leads" ? { assessment } : { id: "video" } }) }; return c; },
+});
+const steps = [...Object.keys(stages).filter(s => s !== "ready"), "check_in_2027_01"];
+test("every step sends its own letter with working links", async () => {
+  for (const step of steps) {
+    const e = await makeJourneyEmail(db({ state: "FL" }), { step, lead_id: lead, first_name: "Maria", workshop_id: "w" }, { business: "DPA", address: "x", unsubscribeUrl: "https://a.b/u", state: "FL" }, null);
+    assert.deepEqual(e.ctas.map(([l]) => l), READY_LETTERS[stageFor(step)].buttons, step); assert.match(e.html, /\/book\/\?t=/);
   }
 });
-
-
-test("each milestone renders its approved caption and only the intended link actions", async () => {
-  const stages = [
-    ["workshop_watched", "You watched it. Start your application.", ["application"]],
-    ["workshop_unwatched_24h", "Get my assistance + Reel 03: Comment STARTED.", ["workshop","reel"]],
-    ["application_open_2d", "⏰ 2 days: Resume your application.", ["workshop","application"]],
-    ["application_open_5d", "⏰ Day 5: Resume or comment STARTED.", ["workshop","application","reel"]],
-    ["application_submitted", "🏡 Application received. Doug will reach out about next steps.", []],
-  ];
-  for (const [step, caption, expectedActions] of stages) {
-    let actualActions = [];
-    const db = {
-      async rpc(name, args) {
-        if (name === "prephub_mint_journey_link") actualActions = args.p_actions.map(action => action.action);
-        return {data:destinations[name]};
-      },
-      from() {
-        const chain = {upsert: () => chain, select: () => chain, single: async () => ({data:{id:"workshop-id"}})};
-        return chain;
-      },
-    };
-    const body = await makeJourneySms(db,{step,lead_id:"demo",workshop_id:"workshop"});
-    assert.equal(body,"DPA Help Center: "+caption+(expectedActions.length?" "+compact:"")+" Reply STOP to opt out.");
-    assert.deepEqual(actualActions,expectedActions);
-    assert.ok(dpaReadinessSmsSegments(body).segments <= 2);
+test("texts are in Doug's words, with his calendar when they need it", async () => {
+  for (const step of steps.filter(s => READY_LETTERS[stageFor(s)].text)) {
+    const t = await makeJourneySms(db({ state: "FL" }), { step, lead_id: lead, first_name: "Maria" });
+    assert.match(t, /^Hi Maria, /); if (READY_LETTERS[stageFor(step)].text.includes("{book}")) assert.ok(t.includes("dpahelpcenter.com/35k?ABC234"));
   }
+  await assert.rejects(makeJourneySms(db({}), { step: "made_up", lead_id: lead }));
+});
+test("the database and the words agree on every step and every text", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/20261227060000_ready_letters.sql", import.meta.url), "utf8"), texts = /select p_step in \(([^)]+)\)/.exec(sql)[1];
+  for (const [step, stage] of Object.entries(stages)) { assert.ok(sql.includes(`'${step}'`), step); assert.equal(texts.includes(`'${step}'`), Boolean(READY_LETTERS[stage].text), step); }
 });

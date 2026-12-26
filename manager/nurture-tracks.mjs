@@ -7,7 +7,7 @@ import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=4';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
-import { DPA_READINESS_STAGES } from './dpa-readiness-templates.mjs';
+import { READY_LETTERS, letterWords, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=2';
 import { EVENT, TOPICS, PROGRAMS } from './event-track.mjs?v=4';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
@@ -34,12 +34,17 @@ const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text
   call('Right after signup', 'Daisy’s welcome call', 'She welcomes them, tells them about PREPHUB and offers the link.'), text('missed'), text('login_2', 'Day 2, if they haven’t logged in'), first('day-2', 'Day 2'),
   call('Day 3', 'Daisy calls', 'Second try, at a different time of day.'), text('login_4', 'Day 4, if they haven’t logged in'), first('day-5', 'Day 5'), text('login_7', 'Day 7, if they haven’t logged in'),
   call('Day 10', 'Daisy calls', 'Third try.'), first('day-14', 'Day 14'), text('login_14', 'Day 14, last login reminder'), first('day-21', 'Day 21'), first('day-30', 'Day 30'), mail('monthly', 'Every month after that', /autopilot_month-email/)];
+// DPA ready: letters from Doug. The words are the ones that send. Two paths, by what they do with the application.
+const JOURNEY = { ready: 'ready', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', start4: 'application_start_4d', start10: 'application_start_10d', start21: 'application_start_21d', day2: 'application_open_2d', day5: 'application_open_5d', day10: 'application_open_10d', day21: 'application_open_21d', month: 'check_in_', submitted: 'application_submitted' };
+const letters = () => Object.entries(READY_LETTERS).flatMap(([k, l]) => { const w = letterWords(k, { firstName: 'Maria', state: 'FL' }), sent = new RegExp((k === 'ready' ? 'intake_dpa_welcome$|' : '') + 'dpa_journey_' + JOURNEY[k]), when = l.label + ' · ' + l.when;
+  return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, 'Doug Thompson\nDPA Help Center'].join('\n\n'), sent, one: true, buttons: w.buttons.map(b => [b]) },
+    ...(l.text ? [{ when: ['ready', 'submitted'].includes(k) ? when : l.label + ' · a day after that email', ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms(k, { firstName: 'Maria', bookUrl: '[their booking page]' }), sent, one: true }] : [])]; });
 export const TRACKS = [
   { id: 'start', name: 'Getting started', who: 'New people, until they log in', people: x => !x.D && !x.lg, steps: () => starting() },
   { id: 'credit', name: 'Credit', who: 'Logged in, and credit is what they need to work on', people: x => x.C && !x.D && x.lg, credit: true },
   { id: 'taxes', name: 'Taxes', who: 'Missing one or both tax returns', people: x => x.T && !x.D, steps: () => taxes() },
   { id: 'income', name: 'Income', who: 'Income, debts and job history', people: x => (x.I || x.J) && !x.D, steps: () => income() },
-  { id: 'ready', name: 'DPA ready', who: '100% ready, until they apply', people: x => x.D, steps: () => [text('dpa_start', 'When they reach 100%'), ...[['ready', 'When they reach 100%'], ['unwatched', '24 hours, workshop not watched'], ['watched', 'After they watch the workshop'], ['day2', 'Day 2 of an open application'], ['day5', 'Day 5 of an open application'], ['submitted', 'When they submit']].map(([k, when]) => ({ when, ch: 'email', subject: DPA_READINESS_STAGES[k].label, body: DPA_READINESS_STAGES[k].preheader + '\n\nThe full email is built for each person, with their own links.', sent: new RegExp('dpa_journey_' + { ready: 'ready', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', day2: 'application_open_2d', day5: 'application_open_5d', submitted: 'application_submitted' }[k]) })), text('dpa_resume', 'Day 3 of an unfinished application')] },
+  { id: 'ready', name: 'DPA ready', who: '100% ready, until they apply', people: x => x.D, steps: () => letters() },
   { id: 'event', name: 'PREPHUB Live', who: 'Everyone, every month, until they buy', people: () => true, event: true },
 ];
 // Sample name, date and topic, so each message reads the way a person will see it.
@@ -49,7 +54,7 @@ const fill = v => String(v || '').replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMP
 const month = Date.now() - 30 * 864e5;
 export function nurture({ people, client, redraw }) {
   const openTracks = new Set(); let lane = 'out', credit = null, asked = false, ev = null, evAt = 0;
-  const L = () => people().filter(x => !x.arc), sent = s => s.sent ? L().concat(people().filter(x => x.arc)).reduce((n, x) => n + x.m.filter(q => q.out && +q.t > month && s.sent.test(q.key)).length, 0) : null;
+  const L = () => people().filter(x => !x.arc), sent = s => s.sent ? L().concat(people().filter(x => x.arc)).reduce((n, x) => n + x.m.filter(q => q.out && +q.t > month && s.sent.test(q.key) && (!s.one || (q.ch === 'email') === (s.ch === 'email'))).length, 0) : null;
   const load = async () => { asked = true; const { data, error } = await client.from('prephub_credit_journey_templates').select('*').order('position'); credit = error ? [] : data; redraw(); };
   const loadEvent = async () => { evAt = Date.now(); const { data, error } = await client.rpc('manager_event_track'); if (!error) { ev = data; redraw(); } };
   // The words after any edit saved here.
@@ -103,6 +108,7 @@ export function nurture({ people, client, redraw }) {
   const inside = t => {
     where = t.id;
     if (t.event) return [...board(), eventFlow()];
+    if (t.id === 'ready') return [...[['These come from you.', 'Every email is a plain letter with your name and photo. Texts say it’s you.'], ['When they answer, you take over.', 'A text or email back stops everything, and their reply goes straight to your phone.'], ['Call on your calendar? It stays quiet.', 'Nothing goes out until after the call. Then the count starts over.']].map(([h, w]) => H('div', 'nt-k', H('strong', '', h), H('span', '', w))), arrow(), flow(t.steps())];
     if (!t.credit) return [...(/^(taxes|income)$/.test(t.id) ? [H('div', 'nt-k', H('strong', '', 'Working on it? We leave them alone.'), H('span', '', 'Opening PREPHUB, finishing a step, or texting or calling us back starts the count over.')), H('div', 'nt-k', H('strong', '', '640+ credit and $70K+ income? They get your calendar.'), H('span', '', 'Every email here adds “' + strongCall[0] + '” with a Book my call button.')), arrow()] : []), flow(t.steps())];
     if (!credit) return [H('p', 'nt-s', 'Loading…')];
     const all = creditSteps();
