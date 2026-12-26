@@ -84,3 +84,28 @@ body[data-role="host"] #whiteboard { touch-action:none; cursor:crosshair; }
 }
 
 .offline-watch-link.prep-hub-watch-link { display:inline-block; background:white; border:2px solid #d22630; color:#021124; }
+
+.live-messages a { color:#bb2130; font-weight:700; }
+
+/* Host chat stays in view next to the slides, or along the bottom of a phone. */
+body[data-role="host"] .chat-dock { position:fixed; z-index:6; margin:0; border:0; padding:16px 18px; box-shadow:0 10px 40px #02112433; }
+body[data-role="host"] .chat-dock .live-messages { height:calc(100dvh - 210px); max-height:none; list-style:none; margin:0; padding:0; }
+body[data-role="host"] .chat-dock li { font-size:1.15rem; line-height:1.4; margin:0; padding:10px 0; border-top:1px solid #e8eff9; }
+body[data-role="host"] .chat-dock li > button { min-height:30px; margin:6px 10px 0 0; padding:2px 0; border:0; background:none; color:#4a5977; font-size:.85rem; }
+body[data-role="host"] .chat-dock #message-form { flex-wrap:nowrap; margin-top:10px; }
+body[data-role="host"] .chat-dock #message { flex:1; min-width:0; }
+body[data-role="host"] .chat-dock #message-form button { flex:none; }
+.live-controls .chat-words { margin-top:10px; }
+.live-controls .chat-words summary { font-size:.9rem; font-weight:600; margin:0; }
+@media (min-width:1100px) {
+  body[data-role="host"] .chat-dock { top:16px; right:16px; width:380px; }
+  body[data-role="host"]:has(#interactions:not([hidden])) main { width:auto; max-width:1100px; margin-left:auto; margin-right:auto; }
+  body[data-role="host"]:has(#interactions:not([hidden])) { padding:0 412px 0 16px; }
+}
+@media (max-width:1099px) {
+  body[data-role="host"] .chat-dock { left:8px; right:8px; bottom:8px; padding:12px 14px; }
+  body[data-role="host"] .chat-dock .live-messages { height:calc(40dvh - 120px); }
+  body[data-role="host"] .chat-dock .chat-words { display:none; }
+  body[data-role="host"]:has(#interactions:not([hidden])) { padding-bottom:42dvh; }
+  body[data-role="host"]:has(#interactions:not([hidden]) .chat-dock[open]) .sl-nav { bottom:calc(40dvh + 12px); }
+}
