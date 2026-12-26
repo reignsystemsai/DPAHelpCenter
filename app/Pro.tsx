@@ -9,7 +9,7 @@ import Map from './Map';
 import { Move, Num } from './Trips';
 import { Board, Problem, call, face, mapsTo, route } from './api';
 import { money } from './lead';
-import { Btn, Field, H, L, N, R, W, open, s } from './ui';
+import { Btn, Field, H, L, N, Phone, R, W, open, s } from './ui';
 
 export const PRO_TABS = ['Showings', 'Calendar', 'Documents', 'Inbox'] as const, PART_TABS = ['Clients', 'Inbox'] as const;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], HOURS = [['Off', '', ''], ['Mornings, 9 to 12', '09:00', '12:00'], ['Afternoons, 12 to 5', '12:00', '17:00'], ['Evenings, 5 to 8', '17:00', '20:00'], ['10 AM to 6 PM', '10:00', '18:00'], ['All day, 9 to 8', '09:00', '20:00']];
@@ -24,7 +24,7 @@ export default function ProSide({ tab, setTab, role, leave, preview, top }: { ta
   const enter = async () => { setErr(''); setBusy(true); try { if (!sent) { await call('pro_code', { phone: ph }); setSent(true); } else { const r = await call<{ token: string }>('pro_login', { phone: ph, code }); keep(r.token); await run('pro_board', {}, r.token); } } catch (e) { setErr((e as Error).message); } setBusy(false); };
   if (tok === null) return <View />;
   if (!tok || (!b && !busy && !err)) return <><View style={{ backgroundColor: N, padding: 24, gap: 4 }}><Logo navy height={36} /></View><View style={s.col}><H>Sign in</H><Text style={s.mut}>For our realtors, home insurance, title, inspection, credit and tax professionals.</Text>
-    {sent ? <><Field label="Code from your text" v={code} on={setCode} autoCapitalize="characters" textContentType="oneTimeCode" autoCorrect={false} />{preview && <Text style={s.small}>In this preview, the code is SAMPLE.</Text>}</> : <Field label="Mobile number" v={ph} on={setPh} keyboardType="phone-pad" textContentType="telephoneNumber" />}
+    {sent ? <><Field label="Code from your text" v={code} on={setCode} autoCapitalize="characters" textContentType="oneTimeCode" autoCorrect={false} />{preview && <Text style={s.small}>In this preview, the code is SAMPLE.</Text>}</> : <Phone v={ph} on={setPh} />}
     {!!err && <Text accessibilityRole="alert" style={s.err}>{err}</Text>}<Btn off={busy} t={sent ? 'Sign in' : 'Text me a code'} on={enter} />{sent && <Pressable accessibilityRole="button" onPress={() => { setSent(false); setCode(''); setErr(''); }} style={s.link2}><Text style={s.a}>Use a different number</Text></Pressable>}
     <View style={{ height: 12 }} /><Text style={s.mut}>Buying your first home?</Text><Btn dark t="Switch to buying a home" on={leave} /></View></>;
   if (!b) return <View style={s.col}><Text style={s.p}>{err || 'Loading'}</Text>{!!err && <Btn t="Try again" on={() => run('pro_board')} />}</View>;
