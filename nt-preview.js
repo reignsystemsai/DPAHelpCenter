@@ -286,7 +286,7 @@ var PAGES = { credit: "credit", dti: "income", income: "income", job: "employmen
 var nextWords = (key) => WORDS[key] || "your checklist";
 var nextPage = (key) => PAGES[key] || "overview";
 
-// manager/nurture-templates.mjs?v=12
+// manager/nurture-templates.mjs?v=13
 var highlight = (id) => "https://www.instagram.com/stories/highlights/" + id + "/";
 var PREPHUB = highlight("17928578454446765");
 var FL = highlight("18122212864960887");
@@ -335,6 +335,8 @@ var templates = {
   application: ["You started your application", "Pick up where you left off and stay connected.", "I\u2019m glad you\u2019re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
 var startButton = (key, section2) => ({ "day-2": ["See my next step", nextPage(section2)], "day-5": ["Open my plan", "overview"], "day-14": ["Open my plan", nextPage(section2)], "day-21": ["Add my pay stub", "documents"], "day-30": ["Pick up where I left off", nextPage(section2)] })[key] || null;
+var creditCall = ["Want help with your credit? A 640 score could open the door to up to $35,000 toward your down payment / closing costs, if you qualify. Book a free 15-minute call and our credit team will show you what\u2019s holding your score back.", "Book my credit call"];
+var offersCreditCall = (key, section2) => section2 === "credit" && ["day-2", "day-14", "day-30"].includes(key);
 var taxHelpButton = (key) => /^taxes-(?:copy-3|file-|month|season)/.test(key) ? "Help me file my taxes" : null;
 
 // manager/first-text.mjs?v=1
@@ -842,7 +844,7 @@ var helped = (area, tool, id, two, button) => {
 var income = () => helped("income and debts", "(dti|job)", "income", [["dti", "If it\u2019s their income and debts"], ["job", "If it\u2019s their work history", "Open my work history"]], "Open my calculator");
 var taxes = () => [...helped("taxes", "taxes", "taxes", [["copy", "If they filed and need their copy"], ["file", "If they haven\u2019t filed both years"]], "Open my tax page"), mail("taxes-season", "Once a year, in late January", /taxes-season-/, { buttons: buttons("taxes-season", "Open my tax page") }), { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To the client", body: helpText({ first: "{first_name}" }) }, { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To your tax professional", body: partnerText({ name: "Maria Lopez", phone: "3055550100" }) }];
 var welcomeEmail = () => renderWelcomeV2({ firstName: "Maria", score: 75, state: "FL", nextStep: "credit", bookUrl: "https://www.dpahelpcenter.com/", unsubscribeUrl: "https://www.dpahelpcenter.com/" }).text.split("\n\n").filter((l) => !/^Unsubscribe/.test(l)).map((l) => l.replace(/: https:\S+$/, " [their booking page]")).join("\n\n");
-var first = (k, when) => mail(k, when, new RegExp("autopilot_" + k + "$"), { buttons: [...k === "day-5" ? [["Watch the video"]] : [], startButton(k, "credit")] });
+var first = (k, when) => mail(k, when, new RegExp("autopilot_" + k + "$"), { ...offersCreditCall(k, "credit") ? { body: templates[k][2] + "\n\nIf credit is their next step, it also says:\n" + creditCall[0] } : {}, buttons: [...k === "day-5" ? [["Watch the video"]] : [], startButton(k, "credit"), ...offersCreditCall(k, "credit") ? [[creditCall[1]]] : []] });
 var starting = () => [
   { when: "Right after signup", ch: "text", subject: "Text", body: firstText("Maria", 75, "FL", "[their booking page]"), sent: /^prephub_sms_welcome$/ },
   { when: "Right after signup", ch: "email", subject: "Maria, your 75% PREPHUB plan is ready", body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [["Book your call"]] },
