@@ -33,7 +33,7 @@ main>*{grid-area:1/1}iframe{border:0;background:#fff;border-radius:24px;box-shad
     { g: 'The buyer', t: 'Opening the app', d: 'First-time homebuyers only. They tap the red button to start. Realtors have their own way in.', q: '' },
     { g: 'The buyer', t: 'Finding a home', d: 'The map and the list together, with price, beds and a heart to save favorites. Once your MLS feed is on, real homes fill this in.', q: '', go: () => tap(first) },
     { g: 'The buyer', t: 'Asking Daisy', d: 'They say what they want and Daisy finds it. She only talks about homes, this site and buying a first home. Try her.', q: 'daisy' },
-    { g: 'The buyer', t: 'One home up close', d: 'Price, details and how much down payment help they could get, with Book a showing right there.', q: '', go: async () => { await tap(first); await tap(/\$385,000/); await show(/^\$385,000$/); } },
+    { g: 'The buyer', t: 'One home up close', d: 'Price, details and how much down payment help they could get. Book a showing stays locked until they have their code.', q: '', go: async () => { await tap(first); await tap(/\$385,000/); await show(/^\$385,000$/); } },
     { g: 'The buyer', t: 'Checking their down payment help', d: 'A few quick questions, then their readiness score. DPA Help Center does the work behind it.', q: '', go: async () => { await tap(first); await tap(/^My DPA/); } },
     { g: 'The buyer', t: 'Ten steps to the keys', d: 'From getting ready to closing. Each step opens up and shows the right professional to help.', q: '', go: async () => { await tap(first); await tap(/^Steps/); } },
     { g: 'Showings', t: 'The pre-approval code', d: 'Looking is free. Booking opens with the code their loan officer texts them, so your realtors only meet approved buyers.', q: 'book' },
