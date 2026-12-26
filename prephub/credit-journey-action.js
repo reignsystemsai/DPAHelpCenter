@@ -38,6 +38,9 @@
       if (document.body.classList.contains('prep-locked')) return;
       const chosen = document.querySelector('[data-plan="'+plan+'"]')?.closest('.cp-plan');
       const options = document.querySelector('#cp-plan-options');
+      // A plan link from an older message lands on the credit call.
+      if (!chosen && options && document.querySelector('[data-panel=credit]')?.hidden) window.PrepHubView?.show('credit');
+      if (!chosen && options?.getClientRects().length) { observer.disconnect(); localStorage.removeItem(planStorageKey); options.scrollIntoView({block:'center'}); return; }
       if (!chosen || !options) return;
       if (document.querySelector('[data-panel=credit]')?.hidden) window.PrepHubView?.show('credit');
       options.hidden = false;
