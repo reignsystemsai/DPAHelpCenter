@@ -58,7 +58,7 @@ export function eventClosings({ name, side, when }) {
     stopped: `I understand. I'll take you off our list. Have a great day, ${n}.`, wrong_person: "No problem, thank you. Have a great day." };
 }
 const tool = (name, description, properties = {}) => ({ type: "function", name, description, parameters: { type: "object", properties, required: Object.keys(properties), additionalProperties: false } });
-const note = tool("save_note", "Save one question or message for the team.", { note: { type: "string" } }), stop = tool("stop_calls", "They asked not to be called. Turns off calls and texts to them.");
+const note = tool("save_note", "Save one question or message for the team.", { note: { type: "string", description: "The message for the team." }, say_back: { type: "string", description: "One short spoken sentence to them, in the language of the call, repeating what you will pass along. Example: Got it. I'll let Doug know you paid off a card and want to know when to pull your credit." } }), stop = tool("stop_calls", "They asked not to be called. Turns off calls and texts to them.");
 const end = (list) => tool("end_call", "Hang up, only after your goodbye has been said. Never call this while anything they asked is unanswered, and never before you have said who you are and why you called.", { outcome: { type: "string", enum: list } });
 export const eventTools = (side) => side === "out"
   ? [tool("save_spot", "Save their spot for PREPHUB Live. Only after they clearly say yes, and after you have answered anything they asked."), note, stop, end(["signed_up", "reminded", "voicemail", "wrong_person", "stopped"])]
