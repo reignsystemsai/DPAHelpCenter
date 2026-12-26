@@ -1,7 +1,8 @@
 // PrepHub > Nurture tracks: every track in one place. Tap a track to see each step, tap a step to read the exact words.
 // The words come from the same files and tables that send them, so this page can't drift from what people really get.
 import { templates, taxHelpButton } from './nurture-templates.mjs?v=11';
-import { helpText, partnerText } from './tax-help-words.mjs?v=1';
+import { helpText, partnerText } from './tax-help-words.mjs?v=2';
+import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps } from './prephub-sms-plan.mjs?v=2';
 import { rows as PATHS } from './credit-journey-model.mjs';
 import { DPA_READINESS_STAGES } from './dpa-readiness-templates.mjs';
@@ -56,7 +57,7 @@ export function nurture({ people, client, redraw }) {
   const shown = new Set();
   let where = '';
   const node = raw => {
-    const event = 'side' in raw, s = event ? said(raw) : raw, n = event ? (ev ? ev.sent[s.id] || 0 : null) : sent(s), id = where + (s.id || s.when + s.subject), b = H('button', 'nt-t'), words = H('div', 'nt-w', fill(s.body)), box = H('div', 'nt-n', b, words);
+    const event = 'side' in raw, s = event ? said(raw) : raw, n = event ? (ev ? ev.sent[s.id] || 0 : null) : sent(s), id = where + (s.id || s.when + s.subject), b = H('button', 'nt-t'), words = H('div', 'nt-w', s.ch === 'text' ? spaceText(fill(s.body)).replace(/(\[[^\]]*link\])/g, '\n$1').replace(/\n\n(\[)/g, '\n$1') : fill(s.body)), box = H('div', 'nt-n', b, words);
     b.type = 'button'; const show = on => { words.hidden = !on; b.setAttribute('aria-expanded', on); shown[on ? 'add' : 'delete'](id); }; show(shown.has(id));
     if (s.buttons) words.append(H('div', 'nt-b', s.buttons.map(([t]) => H('span', '', t))));
     if (event && s.ch !== 'call') { const e = H('button', 'nt-x', 'Edit the words'); e.type = 'button'; e.onclick = () => editor(s, words); words.append(e); }

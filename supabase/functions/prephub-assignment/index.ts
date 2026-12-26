@@ -1,3 +1,4 @@
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -42,7 +43,7 @@ Deno.serve(async req => {
     const sent = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
       method:"POST",
       headers:{Authorization:`Basic ${btoa(account+":"+authToken)}`},
-      body:new URLSearchParams({From:sender,To:job.phone,Body:job.body}),
+      body:new URLSearchParams({From:sender,To:job.phone,Body:spaceText(job.body)}),
       signal:AbortSignal.timeout(8000)
     });
     if (sent.ok) {
