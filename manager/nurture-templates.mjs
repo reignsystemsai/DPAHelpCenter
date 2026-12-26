@@ -62,6 +62,8 @@ export const templates = {
   "welcome-back": ["Your PREPHUB plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PREPHUB. Your plan is ready for you whenever you have time to pick it up."],
   engaged: ["Here’s your next step in PREPHUB", "Use the tools in your next section to keep moving.", "Your PREPHUB score is {{score}}%. Open {{section}} and work on the first item that’s still waiting. Watch the video if you’d like me to walk you through it."],
   // Income track. "dti" is income and debts, "job" is work history. Sent only while that is still their next step.
+  "income-dti-start": ["Next up: your income and debts", "This is how you find out what you can afford.", "Your next step in PREPHUB is your income and debts.\n\nIt’s one of the first things a lender will ask about, and it tells you how much house fits your budget.\n\nOpen your calculator and put in what you make before taxes and what you pay on your debts each month. An estimate is fine. If you’re 1099, use your profit after write-offs.\n\nBuying with somebody? Add their income too. Two incomes can change your numbers fast."],
+  "income-job-start": ["Next up: your work history", "Start with the job you have today.", "Your next step in PREPHUB is your work history.\n\nLenders usually want to see two years of it. That can be one job, a few jobs, or your own business.\n\nStart with the job you have today and the month you started. Then add the one before it. If you’re 1099, pick “1099 / Self-Employed.”\n\nIt takes a few minutes, and you only have to do it once."],
   "income-dti-3": ["Let’s look at your income and debts", "The calculator in PREPHUB does the math for you.", "A lender looks at two things together: what you make each month before taxes, and what you already pay on your debts each month.\n\nThere’s a calculator in PREPHUB that does the math for you. Put in your income and your monthly payments: car, credit cards, student loans. Use the minimum payment for each card. An estimate is fine to start.\n\nIf you’re 1099 or work for yourself, pick “1099 / Self-Employed” and use your profit for the year, after your business write-offs. That’s closer to what a lender looks at than the total you were paid.\n\nYou’ll see your debt-to-income number right away, so you’ll know if this is what you need to work on."],
   "income-dti-10": ["One payment can make a difference", "Less going out each month leaves more room for a house payment.", "When less of your income goes to debt every month, there’s more room for a house payment.\n\nTry this. Open your calculator and pick the debt you could pay off first. Take it out and watch your number change. Then put it back until it’s really paid off.\n\nAnd while you’re getting ready, try not to finance a car or open a new card. If you’re thinking about it, reply and ask us first."],
   "income-dti-21": ["$50 million, gone in about six months", "That’s how fast the last Hometown Heroes round went.", "The last round of Florida Hometown Heroes opened in August 2025 with $50 million for down payment / closing costs. By February it was all spoken for. That’s about six months.\n\nMore than 3,000 families got that help. When the money runs out, everybody else waits for the next round.\n\nSo now is the time to get started. Open your calculator and put in your income and your debts. If you’re 1099, use your profit after write-offs. An estimate is fine.\n\nNot sure which program fits you? That’s our job. Your job is to be ready."],
@@ -109,6 +111,8 @@ export function templateKey(step) {
   if (live) return "webinar-live-"+live[1];
   if (step.startsWith("month-email-")) return "monthly";
   if (step.startsWith("completed-")) return "completed";
+  const starts = /^engaged-.+-(dti|job)-\d+$/.exec(step);
+  if (starts) return "income-"+starts[1]+"-start";
   if (step.startsWith("engaged-")) return "engaged";
   const income = /^(?:income-(?:(?:dti|job)-(?:3|10|21)|month)|taxes-(?:(?:copy|file)-(?:3|10|21)|month|season))(?=-|$)/.exec(step);
   if (income) return income[0];
@@ -121,6 +125,10 @@ export const startButton = (key, section) => ({ "day-2": ["See my next step", ne
 // People whose next step is credit also get the way to the credit team, no login needed.
 export const creditCall = ["Want help with your credit? A 640 score could open the door to up to $35,000 toward your down payment / closing costs, if you qualify. Book a free 15-minute call and our credit team will show you what’s holding your score back.", "Book my credit call"];
 export const offersCreditCall = (key, section) => section === "credit" && ["day-2", "day-14", "day-30"].includes(key);
+// 640+ credit and $70K or more, but not at 100% yet: they get Doug's own calendar on every income, tax and getting started email.
+export const strongBuyer = lead => Number(lead?.credit_score) >= 640 && Number(lead?.household_income) >= 70000;
+export const strongCall = ["From what you told us, your credit and your income are in good shape. You may be closer than you think. Book a free call with me and we’ll go over what’s left.", "Book my call"];
+export const callOffer = (key, section, strong) => strong && /^(?:income-|taxes-|day-(?:2|14|30)$)/.test(key) ? strongCall : offersCreditCall(key, section) ? creditCall : null;
 // Income and tax emails open right on the page they talk about, already signed in.
 export const incomeButton = (key, section) => key.startsWith("taxes-") ? ["Open my tax page", "taxes"] : !key.startsWith("income-") ? null : key.startsWith("income-job") || key === "income-month" && section === "job" ? ["Open my work history", "employment"] : ["Open my calculator", "income"];
 // Tax emails that offer help carry a second button. It opens the tax page with the request ready to send.
@@ -161,6 +169,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     <p><strong>Real buyers, real results</strong><br>${action(...testimonial)}<br>
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
   const reminder = key.startsWith("webinar-live-"), start = startButton(key, context.sectionKey), income = start || incomeButton(key, context.sectionKey);
+  const offer1 = callOffer(key, context.sectionKey, context.strong);
   const main = (!start || key === "day-5") && (key === "dpa-welcome" || httpsUrl(context.video));
 
   const comment = dpa
@@ -172,7 +181,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     bodyHtml:`
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
     ${income ? `<div>${dpaEmailButton(income[0],at(context.login,income[1]))}${taxHelpButton(key) ? dpaEmailButton(taxHelpButton(key),at(context.login,"taxes",true),{secondary:true}) : ""}</div>` : ""}
-    ${offersCreditCall(key, context.sectionKey) && httpsUrl(context.callUrl) ? `<p>${esc(creditCall[0])}</p><div>${dpaEmailButton(creditCall[1],context.callUrl,{secondary:true})}</div>` : ""}
+    ${offer1 && httpsUrl(context.callUrl) ? `<p>${esc(offer1[0])}</p><div>${dpaEmailButton(offer1[1],context.callUrl,{secondary:true})}</div>` : ""}
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
     ${main ? `<div>${dpaEmailButton(key === "dpa-welcome" ? offer.headline : (reminder ? "Join the PREPHUB live room" : "Watch the video"),
       key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}</div>` : ""}
