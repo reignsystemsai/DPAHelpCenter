@@ -1,0 +1,438 @@
+// manager/dpa-state-offer.mjs
+var florida = new Set("239 305 321 324 352 386 407 448 561 645 656 689 727 728 754 772 786 813 850 863 904 941 954".split(" "));
+var georgia = new Set("229 404 470 478 678 706 762 770 912 943".split(" "));
+
+// manager/nurture-templates.mjs?v=5
+var highlight = (id) => "https://www.instagram.com/stories/highlights/" + id + "/";
+var PREPHUB = highlight("17928578454446765");
+var FL = highlight("18122212864960887");
+var GA = highlight("18142789264523778");
+var TESTIMONIES = highlight("18056056084730321");
+var REEL_01_URL = "https://www.instagram.com/reel/Dgbp_4iRogS/";
+var reel01Intro = "Haven\u2019t watched my first video yet?";
+var reel01Disclosure = "For those who qualify, program rules apply.";
+var reel01EmailHtml = `<p>${reel01Intro} <a href="${REEL_01_URL}">Watch it here.</a><br><small>${reel01Disclosure}</small></p>`;
+var reel01EmailText = `${reel01Intro} Watch it here: ${REEL_01_URL}
+${reel01Disclosure}`;
+var documentList = "photo ID, last 30 days of pay stubs, last 2 years of W-2s, last 2 years of tax returns, and last 2 months of bank statements";
+var TRUST = highlight("18022468886254249");
+var templates = {
+  "manychat-welcome": ["Welcome to the DPA Help Center", "Here are your next steps after our Instagram conversation.", "I\u2019m Douglas Thompson. Thanks for connecting with me on Instagram. When you\u2019re ready, use the button below to open your application. If you\u2019re still getting ready to buy, you can use PREPHUB to work through your next steps."],
+  welcome: ["Welcome to PREPHUB", "Watch my two-minute video and see where to start.", "I\u2019m Douglas Thompson. I made a short video to show you how PREPHUB works. Watch it, then log in and find your first step. If you\u2019re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
+  "day-2": ["Got two minutes for your homebuying plan?", "Here\u2019s the short PREPHUB video I sent.", "If you haven\u2019t had a chance to watch the video, here it is again. It shows where to find your plan and what to do first. Start with one item you can get done today."],
+  "day-5": ["I\u2019ll show you where to start in PREPHUB", "Find your first task and see how to work through it.", `Open your plan, look for the first unfinished section, and use the tools there. When you\u2019re ready, upload your ${documentList} in My Documents.`],
+  "day-14": ["One step closer to buying a home", "Open your plan and pick one task for this week.", "I know life gets busy. Give yourself a few minutes this week to open PREPHUB and pick one thing you can finish. My short video will help you get started again."],
+  "day-21": ["Your documents have a home in PREPHUB", "Start with one document you already have.", `Open My Documents and start with one item you already have handy. Here\u2019s what to upload: ${documentList}. You can come back for the rest. If a task is holding you up, tap Get help with my plan and tell my team where you\u2019re stuck.`],
+  "day-30": ["Still planning to buy? I\u2019m here to help", "Your PREPHUB plan is there when you\u2019re ready.", "If buying is still on your list, open your plan and see what\u2019s next. Watch the video for a quick refresher, or tap Get help with my plan if you want my team to walk through it with you."],
+  monthly: ["How\u2019s your homebuying plan coming along?", "Take a fresh look at your next step in PREPHUB.", "A lot can change in a month. If your income, savings, or timeline changed, take a look at your plan and update anything that\u2019s new. I\u2019ve included a short video to help you get back into it."],
+  "welcome-back": ["Your PREPHUB plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PREPHUB. Your plan is ready for you whenever you have time to pick it up."],
+  engaged: ["Here\u2019s your next step in PREPHUB", "Use the tools in your next section to keep moving.", "Your PREPHUB score is {{score}}%. Open {{section}} and work on the first item that\u2019s still waiting. Watch the video if you\u2019d like me to walk you through it."],
+  completed: ["You moved up in PREPHUB", "See your updated score and the next section to work on.", "You finished a section. Your PREPHUB score is now {{score}}%. Take a minute to look at {{section}}, then pick the next item you can finish."],
+  "almost-ready": ["You\u2019re almost there", "See what happens when you reach 100% in PREPHUB.", "You\u2019ve put real work into your plan. Watch my video to see what happens at 100%, then go back to PREPHUB and finish the last few items."],
+  "webinar-live-7d": ["I\u2019m going live next week", "Join my monthly live PREPHUB webinar.", "I\u2019ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
+  "webinar-live-1d": ["See you tomorrow in the PREPHUB live room", "Bring your questions to my live webinar.", "Our monthly live PREPHUB webinar is tomorrow, {{webinarDate}}. I\u2019ll answer questions and help you plan your next step."],
+  "webinar-live-1h": ["I\u2019m going live in one hour", "Open the PREPHUB live room to join me.", "I go live at {{webinarDate}}. Come as you are, bring a question, and I\u2019ll help you work through the next step."],
+  "dpa-welcome": ["Welcome to the DPA Help Center", "See what comes next with DPA and watch my video about down payment assistance.", "I\u2019m Douglas Thompson. You\u2019re ready for the next step with the DPA Help Center. Use the button below when you\u2019re ready to open your application."],
+  ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you\u2019re ready, sign in to start or resume your application. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
+  application: ["You started your application", "Pick up where you left off and stay connected.", "I\u2019m glad you\u2019re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
+};
+
+// manager/prephub-sms-plan.mjs
+var host = "https://www.dpahelpcenter.com";
+var smsLinks = {
+  prephub: host + "/prephub/",
+  application: host + "/application/",
+  registration: host + "/webinar/prephub-live/"
+};
+var smsSteps = [
+  ["welcome", "new", "Right after signup", "Hi {first_name}, welcome to PREPHUB. Your plan is ready here: {prephub_link}"],
+  ["missed", "new", "10 minutes after Daisy gets no answer or voicemail", "Hi {first_name}, Daisy from Doug's team just tried you. Your PREPHUB plan is waiting: {prephub_link}. Call 1-833-302-8953 or text back anytime."],
+  ["login_2", "new", "Day 2 \xB7 only before first login", "Hi {first_name}, your PREPHUB preparation checklist has a step waiting. Log in to continue: {prephub_link}"],
+  ["login_4", "new", "Day 4 \xB7 only before first login", "Hi {first_name}, your next step is in PREPHUB. Log in to pick up your plan: {prephub_link}"],
+  ["login_7", "new", "Day 7 \xB7 only before first login", "Hi {first_name}, ready to work on your homebuyer checklist? Open your PREPHUB plan here: {prephub_link}"],
+  ["login_14", "new", "Day 14 \xB7 last login reminder", "Hi {first_name}, your PREPHUB checklist is here when you're ready. Log in to see your next step: {prephub_link}"],
+  ...[7, 14, 30].map((day) => ["step_" + day, "engaged", "Day " + day + " on the same step", "Hi {first_name}, you're {score}% ready. Your next step is {section}. Pick up where you left off: {prephub_link}"]),
+  ["ready", "ready", "When a PREPHUB lead reaches 100%", "Hi {first_name}, you're 100% ready! Doug's team will reach out to start your application."],
+  ["dpa_start", "ready", "Signup at 100% or entry to the DPA track", "Hi {first_name}, you're ready. Start your application here: {application_link}"],
+  ["dpa_resume", "applied", "Application saved and unfinished after 3 days", "Hi {first_name}, your application is saved. Finish it here: {application_link}"],
+  ["callback", "callback", "After a callback from the verified voice number is scheduled", "Hi {first_name}, you asked for a callback. Doug's team will call you {day_time} from 689-268-1400."],
+  ["transfer", "callback", "Transfer did not connect and a same-day Doug callback is assigned", "Hi {first_name}, sorry we missed each other. Doug will call you back today."],
+  ["live_registered", "live", "At registration", "You're registered for PREPHUB Live with Doug, Tue {date} at 7 PM ET. Link: {live_link}"],
+  ["live_day", "live", "Day before", "PREPHUB Live with Doug is tomorrow at 7 PM ET. Bring your questions: {live_link}"],
+  ["live_hour", "live", "1 hour before", "PREPHUB Live starts in 1 hour (7 PM ET): {live_link}"],
+  ["live_start", "live", "At start", "We're live now! Join here: {live_link}"],
+  ["live_replay", "live", "Next day if they didn\u2019t attend and a replay is available", "Missed PREPHUB Live? Watch the replay: {replay_link}"]
+];
+var byKey = new Map(smsSteps.map((step) => [step[0], step[3]]));
+
+// manager/credit-journey-model.mjs
+var rows = {
+  All: "Welcome",
+  N: "Never logged in",
+  D: "Logged in \xB7 hasn\u2019t picked a path",
+  A: "Picked a plan",
+  A2: "Picked a plan \xB7 went quiet",
+  B: "Has their own plan",
+  C: "Doing it free \xB7 moving fast",
+  C2: "Doing it free \xB7 stopped on a step",
+  Q: "Asks a question",
+  S: "Switches paths",
+  O: "Opt-outs & no pickup",
+  R: "Comes back",
+  Handoff: "100% handoff"
+};
+
+// manager/dpa-readiness-templates.mjs
+var editorialSubline = "You\u2019re closer than you think. Here\u2019s your next step.";
+var DPA_READINESS_STAGES = Object.freeze({
+  ready: { label: "100% reached", preheader: editorialSubline },
+  watched: { label: "Workshop watched", preheader: "Open your personal application to get started." },
+  unwatched: { label: "Workshop not watched", preheader: "Get my assistance and watch Reel 03." },
+  day2: { label: "Application reminder \xB7 Day 2", preheader: "Pick up your application where you left off." },
+  day5: { label: "Application reminder \xB7 Day 5", preheader: "Return to your application and watch Reel 03." },
+  submitted: { label: "Application submitted", preheader: "Doug will reach out about next steps." }
+});
+var gsmBasic = new Set(Array.from(`@\xA3$\xA5\xE8\xE9\xF9\xEC\xF2\xC7
+\xD8\xF8\r\xC5\xE5\u0394_\u03A6\u0393\u039B\u03A9\u03A0\u03A8\u03A3\u0398\u039E\xC6\xE6\xDF\xC9 !"#\xA4%&'()*+,-./0123456789:;<=>?\xA1ABCDEFGHIJKLMNOPQRSTUVWXYZ\xC4\xD6\xD1\xDC\xA7\xBFabcdefghijklmnopqrstuvwxyz\xE4\xF6\xF1\xFC\xE0`));
+var gsmExtended = new Set(Array.from("^{}\\[~]|\u20AC\f"));
+
+// manager/event-track.mjs?v=1
+var EVENT = [
+  {
+    id: "after",
+    days: 1,
+    at: "10:00",
+    when: "The day after \xB7 Wed 10 AM",
+    side: "all",
+    ch: "email",
+    about: "Keep going",
+    subject: "Let\u2019s keep going, {first}",
+    body: "Last night was PREPHUB Live, our monthly get-together for people working toward their first home.\n\nWherever you are on the journey, stay on it. We do this every month, and you can keep coming until you have your keys. The next one is {next} at 7 PM Eastern.\n\nKnow somebody who\u2019s thinking about buying? Bring them with you.",
+    buttons: [["Save my spot", "register"], ["Invite a friend", "friend"]]
+  },
+  {
+    id: "onething",
+    days: -21,
+    at: "10:00",
+    when: "3 weeks before \xB7 Tue 10 AM",
+    side: "all",
+    ch: "email",
+    about: "Hold yourself accountable",
+    subject: "{first}, what\u2019s your one thing this month?",
+    body: "Getting ready to buy a home can feel like a lot. So pick one thing.\n\nPay one card down. Find one tax return. Upload one pay stub. Open your plan, choose it, and finish it before {date}.\n\nThen come tell us about it. It\u2019s easier to get something done when people are waiting to hear how it went.",
+    buttons: [["Pick my one thing", "prephub"], ["Save my spot", "register"]]
+  },
+  {
+    id: "community",
+    days: -14,
+    at: "10:00",
+    when: "2 weeks before \xB7 Tue 10 AM",
+    side: "out",
+    ch: "email",
+    about: "Join the community",
+    subject: "You don\u2019t have to figure this out by yourself",
+    body: "Hi {first},\n\nOnce a month, people who are working toward their first home get together with me online. Some are just getting started. Some are almost there.\n\nOn {date} I\u2019m teaching {topic}. You can ask your questions in the chat and hear from people doing the same thing you are.\n\nCome for the answers. Stay for the people.",
+    buttons: [["Save my spot", "register"]]
+  },
+  {
+    id: "win",
+    days: -14,
+    at: "10:00",
+    when: "2 weeks before \xB7 Tue 10 AM",
+    side: "in",
+    ch: "email",
+    about: "Share your wins",
+    subject: "Got a win? I want to hear it",
+    body: "Hi {first},\n\nYou\u2019re signed up for {date}. Before I teach anything, we celebrate what people got done.\n\nIt doesn\u2019t have to be big. If you opened a letter you\u2019d been putting off, that counts.\n\nSend me yours. I\u2019ll only share it if you say it\u2019s okay, and only with your first name.",
+    buttons: [["Share my win", "win"]]
+  },
+  {
+    id: "question",
+    days: -7,
+    at: "10:00",
+    when: "1 week before \xB7 Tue 10 AM",
+    side: "out",
+    ch: "email",
+    about: "Get your questions answered",
+    subject: "What\u2019s your biggest question about buying a home?",
+    body: "Hi {first},\n\nNext Tuesday at 7 PM Eastern, I\u2019m answering questions live.\n\nCan I buy with my score? What if I didn\u2019t file last year? Do I have to pay the help back? Bring the one that\u2019s been on your mind.\n\nThere\u2019s a place to write it when you save your spot, so I can get to it that night.",
+    buttons: [["Save my spot", "register"]]
+  },
+  {
+    id: "friend",
+    days: -7,
+    at: "10:00",
+    when: "1 week before \xB7 Tue 10 AM",
+    side: "in",
+    ch: "email",
+    about: "Bring a friend",
+    subject: "Who do you know that\u2019s still renting?",
+    body: "Hi {first},\n\nYou probably know somebody who\u2019s thinking about buying a home and doesn\u2019t know where to start.\n\nBring them next Tuesday. It\u2019s free, and it helps to have somebody doing this with you.\n\nTap below and you\u2019ll get a link you can text them yourself.",
+    buttons: [["Invite a friend", "friend"]]
+  },
+  {
+    id: "callout",
+    days: -5,
+    at: "13:00",
+    when: "5 days before \xB7 Thu afternoon",
+    side: "out",
+    ch: "call",
+    about: "A personal invite",
+    subject: "Daisy invites them and can save their spot",
+    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. Doug\u2019s going live Tuesday night at 7 for people working on buying their first home. You can ask him questions, and it\u2019s a good group. Want me to save you a spot?\u201D"
+  },
+  {
+    id: "callin",
+    days: -5,
+    at: "13:00",
+    when: "5 days before \xB7 Thu afternoon",
+    side: "in",
+    ch: "call",
+    about: "Check in and collect a win",
+    subject: "Daisy asks how it\u2019s going",
+    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. You\u2019re on the list for Tuesday at 7. Doug likes to celebrate what people got done. Did you finish anything this month, big or small?\u201D\n\nIf they share one: \u201CI love that. Can Doug share it Tuesday with just your first name?\u201D"
+  },
+  {
+    id: "tomorrowout",
+    days: -1,
+    at: "10:00",
+    when: "The day before \xB7 Mon 10 AM",
+    side: "out",
+    ch: "email",
+    about: "Come as you are",
+    subject: "Tomorrow at 7: come as you are",
+    body: "Hi {first},\n\nPREPHUB Live is tomorrow at 7 PM Eastern. You don\u2019t need a perfect score or all your paperwork. You just need to show up.\n\nIt\u2019s one hour, it\u2019s free, and you can join from your phone.",
+    buttons: [["Save my spot", "register"]]
+  },
+  {
+    id: "tomorrowin",
+    days: -1,
+    at: "10:00",
+    when: "The day before \xB7 Mon 10 AM",
+    side: "in",
+    ch: "email",
+    about: "See you tomorrow",
+    subject: "Tomorrow at 7: your link is inside",
+    body: "Hi {first},\n\nI\u2019ll see you tomorrow at 7 PM Eastern. Bring one win and one question.\n\nKeep this email so your link is easy to find.",
+    buttons: [["Join PREPHUB Live", "join"], ["Invite a friend", "friend"]]
+  },
+  {
+    id: "tomorrowtext",
+    days: -1,
+    at: "10:00",
+    when: "The day before \xB7 Mon 10 AM",
+    side: "in",
+    ch: "text",
+    about: "See you tomorrow",
+    subject: "Text",
+    body: "Hi {first}, it\u2019s Doug with DPA Help Center. PREPHUB Live is tomorrow at 7 PM ET. Bring a win or a question. Join here: {join} Reply STOP to opt out."
+  },
+  {
+    id: "todayout",
+    days: 0,
+    at: "09:00",
+    when: "Event day \xB7 Tue 9 AM",
+    side: "out",
+    ch: "email",
+    about: "There\u2019s still time",
+    subject: "Tonight at 7 PM Eastern",
+    body: "Hi {first},\n\nWe\u2019re live tonight at 7 PM Eastern. We\u2019ll share some wins, I\u2019ll teach {topic}, and then I\u2019ll take your questions.\n\nThere\u2019s still time to save your spot.",
+    buttons: [["Save my spot", "register"]]
+  },
+  {
+    id: "todayin",
+    days: 0,
+    at: "09:00",
+    when: "Event day \xB7 Tue 9 AM",
+    side: "in",
+    ch: "email",
+    about: "Tonight\u2019s the night",
+    subject: "Tonight at 7 PM Eastern: here\u2019s your link",
+    body: "Hi {first},\n\nTonight\u2019s the night. The room opens at 6:50, and we start right at 7 PM Eastern.\n\nHave your win and your question ready. I\u2019ll see you there.",
+    buttons: [["Join PREPHUB Live", "join"]]
+  },
+  {
+    id: "hourtext",
+    days: 0,
+    at: "18:00",
+    when: "Event day \xB7 Tue 6 PM",
+    side: "in",
+    ch: "text",
+    about: "One hour to go",
+    subject: "Text",
+    body: "{first}, PREPHUB Live starts in 1 hour. Tap to join: {join} Reply STOP to opt out."
+  }
+];
+
+// manager/nurture-tracks.mjs
+var H = (t, c, ...k) => {
+  const e = document.createElement(t);
+  if (c) e.className = c;
+  k.flat().forEach((x) => x != null && e.append(x));
+  return e;
+};
+var NAME = { email: "Email", text: "Text", call: "Daisy calls", note: "Note" };
+var mail = (k, when, sent, extra = {}) => {
+  const [subject, , body] = templates[k];
+  return { when, ch: "email", subject, body, sent, ...extra };
+};
+var text = (k, when) => {
+  const s = smsSteps.find((q) => q[0] === k);
+  return { when: when || s[2], ch: "text", subject: "Text", body: "DPA Help Center: " + s[3] + " Reply STOP to opt out.", sent: new RegExp("^prephub_sms_" + k + "$") };
+};
+var call = (when, subject, body) => ({ when, ch: "call", subject, body });
+var section = (area, tool) => [
+  mail("engaged", "When this is their next step", new RegExp("engaged-start-" + tool)),
+  text("step_7", "Day 7 on the same step"),
+  call("7 days with no activity", "Daisy checks in", "She asks what\u2019s holding them up on " + area + " and helps them take the next step."),
+  text("step_14", "Day 14 on the same step"),
+  call("14 days with no activity", "Daisy checks in again", "A second try if they still haven\u2019t moved on " + area + "."),
+  text("step_30", "Day 30 on the same step"),
+  mail("completed", "When they finish it", /autopilot_completed/)
+];
+var TRACKS = [
+  { id: "start", name: "Getting started", who: "New people, until they log in", people: (x) => !x.D && !x.lg, steps: () => [text("welcome"), mail("welcome", "Right after signup", /autopilot_welcome$|intake_(welcome|lets_talk)/), call("Right after signup", "Daisy\u2019s welcome call", "She welcomes them, tells them about PREPHUB and offers the link."), text("missed"), text("login_2", "Day 2, if they haven\u2019t logged in"), mail("day-2", "Day 2", /autopilot_day-2$/), call("Day 3", "Daisy calls", "Second try, at a different time of day."), text("login_4", "Day 4, if they haven\u2019t logged in"), mail("day-5", "Day 5", /autopilot_day-5$/), text("login_7", "Day 7, if they haven\u2019t logged in"), call("Day 10", "Daisy calls", "Third try."), mail("day-14", "Day 14", /autopilot_day-14$/), text("login_14", "Day 14, last login reminder"), mail("day-21", "Day 21", /autopilot_day-21$/), mail("day-30", "Day 30", /autopilot_day-30$/), mail("monthly", "Every month after that", /autopilot_month-email/)] },
+  { id: "credit", name: "Credit", who: "Credit is what they need to work on", people: (x) => x.C && !x.D, credit: true },
+  { id: "taxes", name: "Taxes", who: "Missing one or both tax returns", people: (x) => x.T && !x.D, thin: true, steps: () => section("taxes", "taxes") },
+  { id: "income", name: "Income", who: "Income, debts and job history", people: (x) => (x.I || x.J) && !x.D, thin: true, steps: () => section("income and debts", "(dti|job)") },
+  { id: "ready", name: "DPA ready", who: "100% ready, until they apply", people: (x) => x.D, steps: () => [text("dpa_start", "When they reach 100%"), ...[["ready", "When they reach 100%"], ["unwatched", "24 hours, workshop not watched"], ["watched", "After they watch the workshop"], ["day2", "Day 2 of an open application"], ["day5", "Day 5 of an open application"], ["submitted", "When they submit"]].map(([k, when]) => ({ when, ch: "email", subject: DPA_READINESS_STAGES[k].label, body: DPA_READINESS_STAGES[k].preheader + "\n\nThe full email is built for each person, with their own links.", sent: new RegExp("dpa_journey_" + { ready: "ready", unwatched: "workshop_unwatched_24h", watched: "workshop_watched", day2: "application_open_2d", day5: "application_open_5d", submitted: "application_submitted" }[k]) })), text("dpa_resume", "Day 3 of an unfinished application")] },
+  { id: "event", name: "PREPHUB Live", who: "Everyone, every month, until they buy", people: () => true, event: true }
+];
+var month = Date.now() - 30 * 864e5;
+function nurture({ people, client, redraw }) {
+  let open = null, credit = null, asked = false;
+  const L = () => people().filter((x) => !x.arc), sent = (s) => s.sent ? L().concat(people().filter((x) => x.arc)).reduce((n, x) => n + x.m.filter((q) => q.out && +q.t > month && s.sent.test(q.key)).length, 0) : null;
+  const load = async () => {
+    asked = true;
+    const { data, error } = await client.from("prephub_credit_journey_templates").select("*").order("position");
+    credit = error ? [] : data;
+    redraw();
+  };
+  const creditSteps = () => (credit || []).filter((q) => q.channel !== "note").map((q) => ({ path: q.row_code, when: q.day_label === "Any day" ? q.label : q.day_label.replace("Day 0 +3h", "3 hours after").replace("Later/Monthly", "Every month"), title: q.label, ch: q.channel, subject: q.subject || (q.channel === "call" ? "Daisy calls" : "Text"), body: q.body, sent: q.day_label && q.row_code ? new RegExp("prephub_credit_" + q.id + "$", "i") : null }));
+  const stepsOf = (t) => t.credit ? creditSteps() : t.event ? EVENT : t.steps();
+  const count = (s, ch) => s.filter((q) => q.ch === ch).length;
+  const node = (s, live = true) => {
+    const n = sent(s), b = H("button", "nt-n nt-" + s.ch), words = H("div", "nt-w", s.body || "");
+    b.type = "button";
+    b.setAttribute("aria-expanded", "false");
+    words.hidden = true;
+    if (s.buttons) words.append(H("div", "nt-b", s.buttons.map(([t]) => H("span", "", t))));
+    b.append(H("span", "nt-c", NAME[s.ch] + (s.about ? " \xB7 " + s.about : "")), H("strong", "", s.ch === "text" && s.about ? s.about : s.ch === "text" ? s.title || "Text message" : s.subject), H("em", "", !live ? "Tap to read" : n == null ? "Tap to read" : n ? n + " sent in the last 30 days" : "None sent in the last 30 days"), words);
+    b.onclick = () => {
+      words.hidden = !words.hidden;
+      b.setAttribute("aria-expanded", !words.hidden);
+    };
+    return b;
+  };
+  const arrow = () => H("div", "nt-a", "\u2193");
+  const flow = (steps, live) => {
+    const out = [];
+    let last = null;
+    steps.forEach((s) => {
+      if (s.when !== last) {
+        if (last !== null) out.push(arrow());
+        out.push(H("div", "nt-d", s.when));
+        last = s.when;
+      }
+      out.push(node(s, live));
+    });
+    return H("div", "nt-one", out);
+  };
+  const eventFlow = () => {
+    const days = [...new Map(EVENT.map((s) => [s.days + s.when, s.when])).values()], out = [];
+    let split = false;
+    days.forEach((d, i) => {
+      const S = EVENT.filter((s) => s.when === d), lane = (k) => H("div", "", S.filter((s) => s.side === k).length ? S.filter((s) => s.side === k).map((s) => node(s, false)) : H("p", "nt-q", "Nothing here"));
+      if (i) out.push(arrow());
+      if (!split && S[0].side !== "all") {
+        split = true;
+        out.push(H("div", "nt-g nt-h", H("b", "", "Not signed up yet"), H("b", "", "Signed up")));
+      }
+      out.push(H("div", "nt-d", d), S[0].side === "all" ? H("div", "nt-one", node(S[0], false)) : H("div", "nt-g", lane("out"), lane("in")));
+    });
+    return H("div", "", H("p", "nt-s", "When someone signs up, they move to the right side."), out, arrow(), H("div", "nt-k", H("strong", "", "PREPHUB Live \xB7 7 PM Eastern"), H("span", "", "Wins, motivation, teaching, questions")), arrow(), H("div", "nt-k nt-l", H("strong", "", "Back to the top next month"), H("span", "", "They stay on this track until they buy. Then we invite them back to tell their story.")));
+  };
+  const card = (t) => {
+    const s = stepsOf(t), b = H("button", "nt-card"), n = L().filter(t.people).length;
+    b.type = "button";
+    b.append(H("h3", "", t.name), H("p", "", t.who), H("div", "nt-m", [["email", "emails"], ["text", "texts"], ["call", "calls"]].map(([c, w]) => H("span", "", H("b", "", t.credit && !credit ? "\u2013" : count(s, c)), w))), H("div", "nt-f", H("span", "", n + (n === 1 ? " person" : " people") + " on it now"), t.event ? H("i", "nt-new", "New, not live yet") : t.thin ? H("i", "", "Only a few steps") : null));
+    b.onclick = () => {
+      open = t.id;
+      redraw();
+      scrollTo(0, 0);
+    };
+    return b;
+  };
+  return { close: () => {
+    open = null;
+  }, page() {
+    if (!asked) void load();
+    const t = TRACKS.find((q) => q.id === open);
+    if (!t) return [H("div", "card nt-top", H("h2", "cv-wm", "NURTURE ", H("span", "", "TRACKS")), H("p", "nt-s", "Tap a track to see every step. Tap a step to read the words.")), H("div", "nt-cards", TRACKS.map(card))];
+    const back = H("button", "nt-back", "\u2039 All tracks");
+    back.type = "button";
+    back.onclick = () => {
+      open = null;
+      redraw();
+      scrollTo(0, 0);
+    };
+    const head = H("div", "card nt-top", back, H("h2", "cv-wm", t.name), H("p", "nt-s", t.who + " \xB7 " + L().filter(t.people).length + " on it now"));
+    if (t.event) return [head, eventFlow()];
+    if (!t.credit) return [head, flow(t.steps(), true)];
+    if (!credit) return [head, H("p", "nt-s", "Loading\u2026")];
+    const all = creditSteps();
+    return [head, ...Object.entries(rows).map(([k, name]) => {
+      const s = all.filter((q) => q.path === k);
+      if (!s.length) return null;
+      const d = H("details", "card nt-p", H("summary", "", H("strong", "", name), H("span", "", s.length + (s.length === 1 ? " step" : " steps"))), flow(s, true));
+      return d;
+    }).filter(Boolean)];
+  } };
+}
+
+// ../../../tmp/entry.mjs
+async function preview(css) {
+  const c = window.supabaseClient ?? supabaseClient, get = async (t, s, f = (q) => q) => {
+    let o2 = [], n = 0;
+    for (; ; ) {
+      const { data, error } = await f(c.from(t).select(s)).range(n, n + 999);
+      if (error) throw error;
+      o2 = o2.concat(data);
+      if (data.length < 1e3) return o2;
+      n += 1e3;
+    }
+  };
+  const [l, o, m] = await Promise.all([get("prephub_leads", "id,email,first_name,focus_areas,nurture_track,current_readiness_score,claimed_at,assessment"), get("lead_operations", "lead_id,archived_at,deleted_at"), get("lead_communications", "lead_id,channel,direction,occurred_at,template_key", (q) => q.eq("direction", "outbound"))]);
+  const op = Object.fromEntries(o.map((q) => [q.lead_id, q])), cm = {};
+  m.forEach((q) => (cm[q.lead_id] ||= []).push({ key: q.template_key || "", out: true, t: new Date(q.occurred_at) }));
+  const P = l.filter((q) => !/drtglobal/i.test(q.email || "") && !q.assessment?.test_cohort && q.assessment?.is_test !== true && !op[q.id]?.deleted_at).map((q) => {
+    const f = q.focus_areas || [];
+    return { arc: !!op[q.id]?.archived_at, D: q.nurture_track === "dpa", C: f.includes("credit"), I: f.includes("dti"), J: f.some((z) => /^(job|employment)/.test(z)), T: f.some((z) => /^tax/.test(z)), lg: q.claimed_at, m: cm[q.id] || [] };
+  });
+  document.getElementById("ntPrev")?.remove();
+  document.getElementById("ntCss")?.remove();
+  const st = document.createElement("style");
+  st.id = "ntCss";
+  st.textContent = css;
+  document.head.append(st);
+  document.querySelectorAll(".view.active,.nav-btn.active").forEach((q) => q.classList.remove("active"));
+  const v = document.createElement("section");
+  v.id = "ntPrev";
+  v.className = "view mbv active";
+  const box = document.createElement("div");
+  box.className = "mbx";
+  v.append(box);
+  document.querySelector(".content").append(v);
+  document.querySelector("#topTitle").textContent = "Nurture tracks";
+  document.querySelector("#topSub").textContent = "Preview. Not live yet.";
+  document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => v.remove(), { once: true }));
+  let N;
+  const draw = () => box.replaceChildren(...N.page());
+  N = nurture({ people: () => P, client: c, redraw: draw });
+  draw();
+  window.ntDraw = draw;
+  return P.length;
+}
+export {
+  preview
+};
