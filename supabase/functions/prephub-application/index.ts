@@ -209,7 +209,7 @@ function readyPerson(person:any) {
 }
 // They already agreed on the homepage form when they gave their name (application_terms), so the application never asks again.
 function homepageTerms(record:any) {
-  const terms = [record.terms, record.returning_terms].find((entry:any) => entry?.version === '2026-12-23' && Number.isFinite(Date.parse(entry.accepted_at)));
+  const terms = [record.terms, record.returning_terms].find((entry:any) => /^20\d\d-\d\d-\d\d$/.test(entry?.version || '') && entry.version >= '2026-12-23' && Number.isFinite(Date.parse(entry.accepted_at)));
   return terms ? {acceptedAt:new Date(terms.accepted_at).toISOString(),source:'homepage_form',wording:clean(terms.text,300)} : null;
 }
 function recordedConsent(previous:any, version:string, homepage:any = null) {

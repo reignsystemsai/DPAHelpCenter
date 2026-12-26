@@ -1,9 +1,10 @@
-// Motherboard: Today, Inbox, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
+// Motherboard: Today, Texts, Emails, Instagram, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
 import { nurture } from './nurture-tracks.mjs?v=5';
+import { inboxes } from './inboxes.mjs?v=1';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
 
@@ -668,6 +669,7 @@ const mask = v => String(v || '').split('\n').map(l => {
   return /^\d{4}$/.test(t) || /^\d{3}-?\d{2}-?\d{4}$/.test(t) || /^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(t) || (!/[\s@]/.test(t) && t.length > 5 && /[a-z]/i.test(t) && /\d/.test(t) && !/\.\w{2,}/.test(t)) ? null : l;
 });
 const IN = { list: H('div', 'ixl'), pane: H('div', 'card'), badge: H('span', 'nav-count'), open: null };
+const MAIL = inboxes({ H, btn, rpc, ago, tm, mask });
 async function inboxList() {
   const q = await rpc('prephub_sms_manager_inbox', { p_lead: null }), th = q?.threads || [], un = th.filter(t => t.unread).length;
   IN.badge.textContent = un; IN.badge.hidden = !un;
@@ -697,7 +699,7 @@ function build() {
     b.onclick = () => { document.querySelectorAll('.view.active,.nav-btn.active').forEach(q => q.classList.remove('active')); v.classList.add('active'); b.classList.add('active'); $('#topTitle').textContent = title; $('#topSub').textContent = sub; window.scrollTo(0, 0); all(); };
     return b;
   };
-  const home = mk('home', 'Today', 'Motherboard', 'Every department, one screen.'), inbox = mk('inbox', 'Inbox', 'Inbox', 'Client texts in one place.');
+  const home = mk('home', 'Today', 'Motherboard', 'Every department, one screen.'), inbox = mk('inbox', 'Texts', 'Texts', 'Client texts only.');
   inbox.append(IN.badge); IN.badge.hidden = true;
   const bdm = mk('bdm', 'BDM Teams', 'BDM Teams', 'Your BDMs, their agents and every client they sent in.');
   bdm.addEventListener('click', () => { if (BT.isOpen()) BT.close(); });
@@ -708,7 +710,7 @@ function build() {
   // LeadLeve sends people to its Leves, the same way PrepHub has its own sections.
   const lead = mk('leadleve', 'LeadLeve', 'LeadLeve', 'Booked calls, and which Leve they went to.'), leves = H('div'); leves.id = 'mbLeves';
   leves.append(...LEVES.map(([id, name, , sub]) => mk(id, name, name, sub)));
-  subs.after(bdm, lead, leves, inbox);
+  subs.after(bdm, lead, leves, ...MAIL.build(mk, inbox));
   const dz = $('#nav-group-helix'), group = $('[data-nav-group=helix]'), queues = [...dz.children];
   dz.append(mk('dauto', 'Automation dashboard', 'Automation dashboard', 'Calls, texts and emails together.'));
   const drops = [['dcalls', 'call', 'Calls'], ['dtexts', 'sms', 'Texts'], ['demails', 'email', 'Emails']].map(([id, ch, l]) => {
@@ -728,7 +730,7 @@ function build() {
   ['prephub', 'credit', 'tax', 'review', 'crm'].forEach(v => mount(v, $('#view-' + v + ' .page-head')));
   ['credit', 'tax', 'review'].forEach(v => { const p = $('#view-' + v + ' .panel'), b = btn('fb', 'Full board', H('span', '', 'owner, workflow and every column')); p.classList.add('boxed'); b.onclick = () => p.classList.toggle('boxed'); p.before(b); });
   const records = btn('fb', 'Full lead records and DPA handoff steps'); records.onclick = () => document.body.classList.toggle('phsOpen'); $('#prepCrmBoard').after(records);
-  IN.pane.append(H('h3', '', 'Pick a conversation'), H('p', 'note', 'Texts only for now. Email to info@ and douglas@ still goes to your Gmail.'));
+  IN.pane.append(H('h3', '', 'Pick a conversation'), H('p', 'note', 'Client texts show here. Emails and Instagram have their own pages.'));
   $('#view-inbox').append(H('div', 'mbx', H('div', 'ix', IN.list, IN.pane)));
   let bt; new MutationObserver(() => { clearTimeout(bt); bt = setTimeout(() => { boards(); badges(); }, 150); }).observe($('.content'), { childList: true, subtree: true });
   ['prephub', 'crm'].forEach(v => new MutationObserver(badges).observe(nav(v), { childList: true, subtree: true, characterData: true }));
@@ -738,7 +740,7 @@ function build() {
 let started = false, busy = false;
 const refresh = async () => {
   if (busy || document.hidden) return; busy = true;
-  try { await Promise.all([load(), loadLive()]); if (!document.activeElement?.closest?.('.mbx .bar')) all(); await inboxList(); } catch (e) { console.warn('Motherboard refresh:', e.message); } finally { busy = false; }
+  try { await Promise.all([load(), loadLive()]); if (!document.activeElement?.closest?.('.mbx .bar')) all(); await inboxList(); await MAIL.refresh(); } catch (e) { console.warn('Motherboard refresh:', e.message); } finally { busy = false; }
 };
 // Lights follow people within 15 seconds; the page only redraws when someone comes or goes.
 const watch = async () => {
@@ -755,6 +757,7 @@ async function start() {
   if (started) return; started = true;
   try { await Promise.all([load(), loadLive()]); build(); } catch (e) { started = false; console.error('Motherboard could not start:', e); return; } finally { document.body.classList.remove('mb-wait'); }
   inboxList().catch(e => IN.list.replaceChildren(H('p', 'note', e.message)));
+  MAIL.refresh();
   setInterval(refresh, 60000); setInterval(watch, 15000); setInterval(live5, 5000); live5(); document.addEventListener('visibilitychange', refresh);
 }
 window.addEventListener('prephub-manager-authenticated', start);
