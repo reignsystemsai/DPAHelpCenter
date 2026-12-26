@@ -158,6 +158,7 @@
       $("background-image").hidden = $("background").value !== "replace";
 
       updatePreview();
+      document.dispatchEvent(new Event("live-room"));
     }
 
     async function publish(mediaSource, track, target = room, entries = published) {
@@ -201,6 +202,22 @@
         $("preview").append(element);
       }
     }
+
+    // Slides go to viewers as their own picture, so the host can present from a phone or a computer.
+    window.liveRoomSlides = {
+      get on() { return captures.get(source.ScreenShare)?.slides === true; },
+      get live() { return live; },
+      async start(track) {
+        stopClip();
+        for (const item of [source.ScreenShare, source.ScreenShareAudio]) removeCapture(item);
+        track.slides = true;
+        track.contentHint = "detail";
+        storeCapture(source.ScreenShare, track);
+        render();
+        if (live) await publish(source.ScreenShare, track);
+      },
+      stop() { if (this.on) { removeCapture(source.ScreenShare); render(); } },
+    };
 
     async function stopBroadcast(message, closeForGuests = true) {
       clearInterval(heartbeat);
