@@ -39,7 +39,7 @@ test("75% and lower readiness use the lead's next section and a one-tap link", a
   assert.equal(url,"https://www.dpahelpcenter.com/prephub/open.html#fixture-entry-token");
   for (const [score, section, assessment, expected] of [
     [75,"taxes",{state:"FL",zip:"32801"},"75% ready. Next: Taxes. Get up to $35,000. For those who qualify, program rules apply."],
-    [50,"job",{state:"GA",zip:"30303"},"50% ready. Next: Employment. Get up to $12,500. For those who qualify, program rules apply."],
+    [50,"job",{state:"GA",zip:"30303"},"50% ready. Next: Employment. Down payment assistance starts here."],
     [0,"credit",{zip:"10001"},"0% ready. Next: Credit. Down payment assistance starts here."],
   ]) {
     const body = prephubPlanSms({firstName:"Alex",score,section,state:resolveDpaOfferState({assessment}),url});
@@ -51,7 +51,7 @@ test("75% and lower readiness use the lead's next section and a one-tap link", a
 test("not-ready leads get the state-specific Let's talk text with a personal link in two segments or fewer", async () => {
   const { letsTalkSms } = await import("../manager/dpa-state-offer.mjs");
   const url = "https://www.dpahelpcenter.com/book/?t=3f1a2b3c-1234-5678-9abc-def012345678.0123456789abcdef";
-  for (const [state, amount] of [["FL","$35,000 toward down payment / closing costs in FL"],["GA","$12,500 toward down payment / closing costs in GA"],[null,null]]) {
+  for (const [state, amount] of [["FL","$35,000 toward down payment / closing costs in FL"],["GA",null],[null,null]]) {
     const body = letsTalkSms({ firstName: "Christopher", state, url });
     assert.ok(body.startsWith("DPA Help Center: Christopher, let's talk. You're closer than you think!"));
     if (amount) assert.ok(body.includes(amount)); else assert.ok(!/\$\d/.test(body));

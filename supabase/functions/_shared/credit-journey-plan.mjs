@@ -40,7 +40,7 @@ export function planCreditJourney(lead, now, { forecast = false } = {}) {
   if (lead.ready || lead.submitted_at || lead.archived || created === null) return out;
 
   if (lead.credit_only) {
-    add(({FL:'all-day-0-email-3',GA:'all-day-0-email-2'})[lead.state] || 'all-day-0-email', created, 'once', day);
+    add(({FL:'all-day-0-email-3'})[lead.state] || 'all-day-0-email', created, 'once', day);
     if (login === null) {
       steps(created,[['n-day-0-3h-text',3/24],['n-day-2-call',2],['n-day-5-email',5],
         ['n-day-10-text',10],['n-day-14-email',14],['n-day-21-call',21],['n-day-30-text',30]]);

@@ -105,8 +105,8 @@ async function sendApplicationLink(body: Record<string, unknown>, resume: boolea
     const lastName = clean(body.lastName,100);
     const phone = clean(body.phone,25).replace(/[^0-9]/g,'').replace(/^1(?=\d{10}$)/,'');
     const state = clean(body.state,2).toUpperCase();
-    if (!firstName || !lastName || !/^[2-9]\d{2}[2-9]\d{6}$/.test(phone) || !['FL','GA'].includes(state)) {
-      throw new RequestError('Enter your name, a valid phone number, and Florida or Georgia.',400);
+    if (!firstName || !lastName || !/^[2-9]\d{2}[2-9]\d{6}$/.test(phone) || state !== 'FL') {
+      throw new RequestError('Enter your name, a valid phone number, and Florida.',400);
     }
     details = {firstName,lastName,phone:'+1'+phone,state};
   }

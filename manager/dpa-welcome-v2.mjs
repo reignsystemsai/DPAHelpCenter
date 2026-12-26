@@ -7,7 +7,7 @@ const SANS = "Inter,'Helvetica Neue',Arial,sans-serif";
 const CAL = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/dpa-email-assets/calendar.png";
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const safe = v => { try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password ? u.href : ""; } catch { return ""; } };
-const STATES = { FL: "Florida", GA: "Georgia" };
+const STATES = { FL: "Florida" };
 
 export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeUrl, subject }) {
   const book = safe(bookUrl), unsub = safe(unsubscribeUrl);

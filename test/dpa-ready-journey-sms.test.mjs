@@ -14,7 +14,7 @@ const compact = "https://dpahelpcenter.com/j/#" + destinations.prephub_mint_jour
 test("ready journey uses approved FL, GA, and unknown headlines within two segments", async () => {
   for (const [assessment, offer] of [
     [{state:"FL",zip:"32801"}, "Get up to $35,000 for those who qualify, program rules apply."],
-    [{state:"GA",zip:"30303"}, "Get up to $12,500 for those who qualify, program rules apply."],
+    [{state:"GA",zip:"30303"}, "Down payment assistance starts here."],
     [{zip:"10001"}, "Down payment assistance starts here."],
   ]) {
     const db = {

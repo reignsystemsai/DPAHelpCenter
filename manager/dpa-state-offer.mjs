@@ -4,9 +4,9 @@ const georgia = new Set("229 404 470 478 678 706 762 770 912 943".split(" "));
 const stateCode = value => stateCodes[String(value ?? "").trim().toLowerCase()] || null;
 const qualifier = "For those who qualify, program rules apply.";
 
+// Florida only. Anyone else gets the wording with no state or amount.
 const offers = {
   FL: { amount:"$35,000", program:"Florida Hometown Heroes" },
-  GA: { amount:"$12,500", program:"Georgia Dream PEN/CHOICE" },
 };
 export const neutralDpaHeadline = "Down payment assistance starts here";
 
@@ -64,7 +64,7 @@ export function letsTalkSms({ firstName, state, url }) {
 export function letsTalkEmailParts({ firstName, state }) {
   const name = /^[\p{L}\p{M}’' -]{1,55}$/u.test(firstName || "") ? firstName.trim() : "";
   const code = stateCode(state), offer = offers[code];
-  const where = code === "FL" ? "Florida" : code === "GA" ? "Georgia" : "";
+  const where = code === "FL" ? "Florida" : "";
   return {
     subject: (name ? name + ", let" : "Let") + "'s talk homeownership" + (offer ? " – get up to " + offer.amount : ""),
     title: (name ? "Let's talk, " + name + "." : "Let's talk.") + " You're closer than you think.",

@@ -68,14 +68,14 @@ test("reads actual campaign templates, substitutes safe values, and renders the 
 test("renders the state amounts, qualification and matching highlights", () => {
   const versions = [
     ["FL", /up to \$35,000 toward your down payment \/ closing costs/, true, false],
-    ["GA", /up to \$12,500 toward your down payment \/ closing costs/, false, true],
+    ["GA", /Down payment assistance starts here/, false, false],
     [null, /Down payment assistance starts here/, false, false]
   ];
   for (const [state,amount,florida,georgia] of versions) {
     for (const key of ["welcome","ready"]) {
       const {html}=renderNurtureEmail(key,{...publisher,state});
       assert.match(html,amount);
-      if(state) assert.match(html,/for those who qualify, program rules apply\./i);
+      if(state==="FL") assert.match(html,/for those who qualify, program rules apply\./i);
       assert.equal(html.includes("Florida highlight"),florida);
       assert.equal(html.includes("Georgia highlight"),georgia);
       assert.match(html,/30 N Gould St, Ste R, Sheridan, WY 82801/);

@@ -4,7 +4,6 @@ export const INSTAGRAM = "https://www.instagram.com/douglasrthompson/";
 const highlight = id => "https://www.instagram.com/stories/highlights/" + id + "/";
 const PREPHUB = highlight("17928578454446765");
 const FL = highlight("18122212864960887");
-const GA = highlight("18142789264523778");
 const TESTIMONIES = highlight("18056056084730321");
 export const FIRST_TIME_HOMEBUYER_WEBINAR = "https://www.dpahelpcenter.com/webinar/0016b202-fa65-4d48-ba26-7dbbc2344bde";
 const APPLICATION_URL = "https://www.dpahelpcenter.com/application/";
@@ -111,7 +110,7 @@ export function renderNurtureEmail(key, context, override = {}) {
   const defaults = monthly ? monthlyCopy[(cycle-1)%monthlyCopy.length] : templates[key];
   if (!defaults) throw Error("Unknown nurture template");
   const fill = value => brandPrepHub(value.replace(/{{(first|score|section|webinarDate)}}/g,(_,token)=>String(context[token] ?? "")));
-  const state = context.state === "FL" || context.state === "GA" ? context.state : "neutral";
+  const state = context.state === "FL" ? "FL" : "neutral";
   const offer = dpaStateOffer(state);
   const assistance = ["welcome","welcome-back","dpa-welcome","ready","manychat-welcome"].includes(key) ? dpaOfferSummary(offer) : "";
   const subject = fill(override.subject || defaults[0]);
@@ -123,7 +122,6 @@ export function renderNurtureEmail(key, context, override = {}) {
   const stageLinks = [];
   if (["new","engaged"].includes(context.stage)) stageLinks.push(action("Watch the PREPHUB highlight", PREPHUB));
   if (state === "FL") stageLinks.push(action("Florida highlight",FL));
-  if (state === "GA") stageLinks.push(action("Georgia highlight",GA));
   if (key === "welcome") stageLinks.push(action("Scam v. Real highlight",TRUST));
   if (key === "ready") stageLinks.push(action("Read buyer stories",TESTIMONIES));
   const linksReel01 = ["welcome","welcome-back","dpa-welcome","manychat-welcome"].includes(key);

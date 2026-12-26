@@ -7,7 +7,7 @@
     <div style="padding:18px;display:grid;gap:12px">
       <form data-start style="display:flex;flex-wrap:wrap;align-items:end;gap:10px">
         <label>Mode <select name="mode"><option value="inbound">Inbound</option><option value="outbound">Outbound</option></select></label>
-        <label>State <select name="state"><option value="">Unknown</option><option value="FL">Florida</option><option value="GA">Georgia</option></select></label>
+        <label>State <select name="state"><option value="">Unknown</option><option value="FL">Florida</option></select></label>
         <label data-outbound hidden>Script <select name="script_id"><option value="">Choose script</option></select></label>
         <label data-outbound hidden>Test lead <select name="lead_id"><option value="">Use a fake lead</option></select></label>
         <label data-fake hidden>Fake first name <input name="first_name" maxlength="40" value="Avery"></label>

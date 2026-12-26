@@ -202,7 +202,7 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,_tracking?:
   // Welcome v2 (Dec 19 2026): one goal, book the call. Every link opens the lead's booking page.
   const publisher=await dpaEmailPublisher(db,email);
   const state=resolveDpaOfferState(lead);
-  const amount=state==="FL"?"$35,000":state==="GA"?"$12,500":"";
+  const amount=state==="FL"?"$35,000":"";
   const first=clean(lead.first_name,60)||"";
   const subject=amount?`${first?first+", y":"Y"}ou could get up to ${amount} toward your down payment / closing costs`:`${first?first+", y":"Y"}ou're 100% ready. Let's find your program`;
   const v2=renderWelcomeV2({firstName:first,score:100,state,bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject});
@@ -369,7 +369,7 @@ Deno.serve(async (req: Request) => {
       const city = clean(payload.city, 120);
       const zip = clean(payload.zip, 20);
       if (!leadId.startsWith("DPA-REPEAT-") || payload.first_home !== "no" ||
-          !["FL", "GA"].includes(state) || city.length < 2 || !/^\d{5}$/.test(zip)) {
+          state !== "FL" || city.length < 2 || !/^\d{5}$/.test(zip)) {
         return json({ error: "Complete repeat-buyer location details required" }, 400, origin);
       }
 

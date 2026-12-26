@@ -16,4 +16,4 @@ export const returningWelcome = "I noticed you finished the initial meet and gre
 export const returningOffer = "Would you like me to let Doug know you need help? He'll reach out to you 😊";
 export const acceptsDoug = value => /^(?:yes(?: please)?|yeah|yep|sure|absolutely|please do|sounds good|ok(?:ay)?)[.!\s]*$/i.test(value.trim());
 export const pressingForHelp = value => /\b(?:still need (?:more )?help|need more help|already (?:checked|tried|used) (?:it|prephub)|can (?:someone|a person) help)\b/i.test(value);
-export const restartLanguage = /nice to meet|first[- ]time homebuyer in florida or georgia|(?:are you|where are you)\b[^?]{0,65}florida or georgia/i;
+export const restartLanguage = /nice to meet|first[- ]time homebuyer in florida|(?:are you|where are you)\b[^?]{0,65}florida\b/i;

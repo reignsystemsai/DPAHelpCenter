@@ -51,7 +51,6 @@ export function daisyFilter(prompt) {
 
 const stateOffers = {
   FL: 'Up to $35,000 toward your down payment / closing costs\nFlorida Hometown Heroes · for those who qualify',
-  GA: 'Up to $12,500 toward your down payment / closing costs\nGeorgia Dream PEN/CHOICE · for those who qualify',
 };
 export const sampleFields = { first_name: 'Avery', readiness_score: 75,
   chosen_plan: 'Credit Pathway', check_back_date: 'March 16', plan_url: 'https://www.dpahelpcenter.com/prephub/',

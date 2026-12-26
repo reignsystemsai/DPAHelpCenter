@@ -1,10 +1,10 @@
 // PrepHub > Nurture tracks: every track in one place. Tap a track to see each step, tap a step to read the exact words.
 // The words come from the same files and tables that send them, so this page can't drift from what people really get.
-import { templates } from './nurture-templates.mjs?v=5';
+import { templates } from './nurture-templates.mjs?v=9';
 import { smsSteps } from './prephub-sms-plan.mjs';
 import { rows as PATHS } from './credit-journey-model.mjs';
 import { DPA_READINESS_STAGES } from './dpa-readiness-templates.mjs';
-import { EVENT, TOPICS, PROGRAMS } from './event-track.mjs?v=3';
+import { EVENT, TOPICS, PROGRAMS } from './event-track.mjs?v=4';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
 const mail = (k, when, sent, extra = {}) => { const [subject, , body] = templates[k]; return { when, ch: 'email', subject, body, sent, ...extra }; };
@@ -43,7 +43,7 @@ export function nurture({ people, client, redraw }) {
     stop.type = 'button'; stop.onclick = shut; if (orig) { orig.type = 'button'; orig.onclick = () => send(null); } box.onsubmit = e => { e.preventDefault(); void send(body.value); };
     box.append(...[sub, body, msg, H('div', 'nt-b2', save, stop, orig)].filter(Boolean)); words.hidden = true; words.after(box); body.focus();
   };
-  const creditSteps = () => (credit || []).filter(q => q.channel !== 'note').map(q => ({ path: q.row_code, when: q.day_label === 'Any day' ? q.label : q.day_label.replace('Day 0 +3h', '3 hours after').replace('Later/Monthly', 'Every month'), title: q.label, ch: q.channel, subject: q.subject || (q.channel === 'call' ? 'Daisy calls' : 'Text'), body: q.body, sent: q.day_label && q.row_code ? new RegExp('prephub_credit_' + q.id + '$', 'i') : null }));
+  const creditSteps = () => (credit || []).filter(q => q.channel !== 'note' && q.state_variant !== 'GA').map(q => ({ path: q.row_code, when: q.day_label === 'Any day' ? q.label : q.day_label.replace('Day 0 +3h', '3 hours after').replace('Later/Monthly', 'Every month'), title: q.label, ch: q.channel, subject: q.subject || (q.channel === 'call' ? 'Daisy calls' : 'Text'), body: q.body, sent: q.day_label && q.row_code ? new RegExp('prephub_credit_' + q.id + '$', 'i') : null }));
   const stepsOf = t => t.credit ? creditSteps() : t.event ? EVENT.filter(s => !s.once) : t.steps();
   const count = (s, ch) => s.filter(q => q.ch === ch).length;
   const shown = new Set();

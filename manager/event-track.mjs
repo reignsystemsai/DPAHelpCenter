@@ -1,7 +1,7 @@
 // The PREPHUB Live nurture track. It repeats every month until they buy. The Manager shows it and the sender uses it, so the words live only here.
 // side: all = everyone, out = not signed up yet, in = signed up, came = joined last night, missed = everyone who didn't. days = before (-) or after (+) the last Tuesday.
-export const TOPICS = { '2026-12-29': 'the programs that can help with your down payment / closing costs', '2027-01-26': 'credit, and what really moves your score', '2027-02-23': 'income and debts, and how much home fits your budget', '2027-03-30': 'tax returns and job history, and how to get your file ready', '2027-04-27': 'what’s open right now in Florida and Georgia',
-  '2027-05-25': 'the programs that can help with your down payment / closing costs', '2027-06-29': 'credit, and what really moves your score', '2027-07-27': 'income and debts, and how much home fits your budget', '2027-08-31': 'tax returns and job history, and how to get your file ready', '2027-09-28': 'what’s open right now in Florida and Georgia',
+export const TOPICS = { '2026-12-29': 'the programs that can help with your down payment / closing costs', '2027-01-26': 'credit, and what really moves your score', '2027-02-23': 'income and debts, and how much home fits your budget', '2027-03-30': 'tax returns and job history, and how to get your file ready', '2027-04-27': 'what’s open right now in Florida',
+  '2027-05-25': 'the programs that can help with your down payment / closing costs', '2027-06-29': 'credit, and what really moves your score', '2027-07-27': 'income and debts, and how much home fits your budget', '2027-08-31': 'tax returns and job history, and how to get your file ready', '2027-09-28': 'what’s open right now in Florida',
   '2027-10-26': 'the programs that can help with your down payment / closing costs', '2027-11-30': 'credit, and what really moves your score', '2027-12-28': 'income and debts, and how much home fits your budget' };
 export const EVENT = [
   { id: 'lateinvite', once: '2026-12-29', days: -2, at: '14:00', when: 'This month only · Sun, Dec 27, 2 PM', side: 'out', ch: 'email', about: 'The invite', subject: 'Tuesday at 7: more than one way to get help buying a home',
@@ -40,6 +40,6 @@ export const EVENT = [
     body: '{first}, PREPHUB Live starts in 1 hour. Tap to join: {join} Reply STOP to opt out.' },
 ];
 
-export const PROGRAMS = { FL: 'state programs like Florida Hometown Heroes and the Florida bond program, county programs, and lender programs', GA: 'Georgia Dream, local programs and lender programs' };
+export const PROGRAMS = { FL: 'state programs like Florida Hometown Heroes and the Florida bond program, county programs, and lender programs' };
 export const FIELDS = ['first', 'date', 'next', 'topic', 'programs', 'join'];
 export const fill = (text, values) => String(text || '').replace(/\{([a-z]+)\}/g, (m, k) => values[k] ?? m);
