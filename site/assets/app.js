@@ -28,7 +28,7 @@
   const slide = (n, label, min, max, step, show) => ({ h: label, body: () => `<div class="val" id="v">${show(lead[n])}</div><input type="range" aria-label="${label}" min="${min}" max="${max}" step="${step}" value="${lead[n]}">`, wire: (d) => { $('input', d).oninput = (e) => { lead[n] = +e.target.value; $('#v', d).textContent = show(lead[n]); }; }, ok: () => true });
   const pick = (n, h, list) => ({ h, body: () => `<div class="opts">${list.map(([v, t]) => `<button type="button" class="opt" data-v="${v}" aria-pressed="${lead[n] === v}">${t}</button>`).join('')}</div>`, wire: (d, next) => d.querySelectorAll('.opt').forEach((b) => b.onclick = () => { lead[n] = b.dataset.v; next(); }), auto: true });
   const STEPS = [
-    pick('first', 'Is this your first home?', [['yes', "Yes, it's my first"], ['no', "No, I've owned a home"]]),
+    { ...pick('first', 'Will this be your first home?', [['yes', 'Yes, my first home'], ['no', "No, I've owned a home"]]), note: "Haven't owned a home in the last three years? Many programs still count you as a first-time buyer, so choose yes." },
     { h: 'Where in Florida do you want to live?', body: () => `<label class="f">City<input id="city" autocomplete="address-level2" value="${esc(lead.city)}"></label><label class="f">ZIP code<input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5" value="${esc(lead.zip)}"></label>`,
       ok: (d) => { lead.city = $('#city', d).value.trim(); lead.zip = $('#zip', d).value.trim(); return lead.city.length < 2 ? 'Enter the city.' : /^3[234]\d{3}$/.test(lead.zip) || 'Enter a Florida ZIP code.'; } },
     slide('credit', 'About what is your credit score?', 500, 800, 1, String),
@@ -62,20 +62,20 @@
   const busy = async (b, d, fn) => { const t = b.innerHTML; b.disabled = true; b.textContent = 'One moment'; try { await fn(); } catch (e) { if (e.locked) return location.hash = '#book'; b.disabled = false; b.innerHTML = t; fail(d, e); } };
   const S = {
     home() {
-      const d = put(`<section class="hero"><div class="say"><h1>Get up to <span class="red">$35K</span> toward your first home</h1><p>See what you could get for your down payment / closing costs, and what it takes to be DPA ready in Florida.</p></div>
+      const d = put(`<section class="hero"><div class="say"><h1>First-time homebuyers, get up to <span class="red">$35K</span></h1><p>You're in the right place. We only help people buy their first home, from getting ready to getting the keys.</p></div>
         <div class="est"><div class="pair"><span class="mut">Home price</span><strong id="pr"></strong></div><input id="rng" type="range" aria-label="Home price" min="200000" max="700000" step="5000" value="${lead.price}"><div><span class="mut">You could get up to</span><div class="big" id="am"></div></div><a class="btn" href="#check">Check my DPA eligibility</a></div><div class="wide">${ART}</div></section>
-        <section class="how"><div><h2>From renting to your own front door</h2><ol><li><b>Check where you stand</b><span class="mut">Seven quick questions. It doesn't touch your credit.</span></li><li><b>Fix what's missing</b><span class="mut">PrepHub gives you a plan for credit, income, work history and taxes.</span></li><li><b>Get pre-approved</b><span class="mut">We take your application and process your file.</span></li></ol></div></section>`);
+        <section class="how"><div><div><h2>Only buyers. Only your first home.</h2><p class="mut" style="margin-top:14px;max-width:34ch">FT stands for First-Time. We don't list homes for sellers or handle rentals. Everything here is built to get you ready and get you home.</p></div><ol><li><b>Check where you stand</b><span class="mut">A few quick questions about you. No credit pull.</span></li><li><b>Fix what's missing</b><span class="mut">PrepHub gives you a plan for credit, income, work history and taxes.</span></li><li><b>Get pre-approved</b><span class="mut">We take your application and process your file.</span></li></ol></div></section>`);
       const draw = () => { $('#pr', d).textContent = money(lead.price); $('#am', d).textContent = money(help(lead.price)); }; $('#rng', d).oninput = (e) => { lead.price = +e.target.value; draw(); }; draw();
     },
     check() {
       if (sent) return S.result();
-      const st = STEPS[step], d = put(`<div class="bar"><i style="width:${(step + 1) / STEPS.length * 100}%"></i></div><form class="col" novalidate><button type="button" class="link" id="bk">Back</button><h2>${st.h}</h2>${st.body()}${st.auto ? '' : `<button class="btn">${st.go || 'Continue'}</button>`}</form>`);
+      const st = STEPS[step], d = put(`<div class="bar"><i style="width:${(step + 1) / STEPS.length * 100}%"></i></div><form class="col" novalidate><button type="button" class="link" id="bk">Back</button><h2>${st.h}</h2>${st.body()}${st.note ? `<p class="mut">${st.note}</p>` : ''}${st.auto ? '' : `<button class="btn">${st.go || 'Continue'}</button>`}</form>`);
       const next = () => { step++; S.check(); }; $('#bk', d).onclick = () => { if (step) { step--; S.check(); } else location.hash = '#home'; }; st.wire?.(d, next);
       $('form', d).onsubmit = (e) => { e.preventDefault(); if (st.auto) return; const ok = st.ok(d); if (ok !== true) return fail(d, Error(ok)); if (!st.go) return next(); busy($('form .btn', d), $('form', d), async () => { sent = await send(); S.result(); }); };
     },
     result() {
       const r = sent;
-      put(r.repeat ? `<div class="col"><h2>Thanks, ${esc(lead.fn)}. We have your information.</h2><p>Some programs also help people who've owned a home before. We'll look at yours and reach out.</p><a class="btn" href="${DPA}/book">Book my call</a></div>`
+      put(r.repeat ? `<div class="col"><h2>Thanks, ${esc(lead.fn)}. We have your information.</h2><p>FT Homebuyers is only for first-time buyers. Our team at DPA Help Center will look at what's open to you and reach out.</p><a class="btn" href="${DPA}/book">Book my call</a></div>`
         : `<div class="col"><span class="mut">Your readiness score</span><div class="val red">${r.score}%</div><h2>${r.score === 100 ? "You're DPA ready." : `You're ${r.score}% ready, and we're here to help you get to 100%.`}</h2><p>On a ${money(lead.price)} home, you could get up to <b>${money(help(lead.price))}</b> toward your down payment / closing costs if you qualify.</p><p class="mut">We sent your next step to ${esc(lead.em)}.</p><a class="btn" href="${DPA}/book">Book my call</a><a class="btn line" href="${DPA}/prephub">Open my PrepHub</a></div>`);
     },
     async homes() {

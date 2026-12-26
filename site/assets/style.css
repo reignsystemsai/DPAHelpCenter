@@ -4,7 +4,7 @@
 body{margin:0;font:400 17px/1.5 Inter,Arial,sans-serif;color:var(--n);background:#fff;-webkit-text-size-adjust:100%;min-height:100dvh;display:flex;flex-direction:column}
 [hidden]{display:none!important}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(16px + env(safe-area-inset-top)) 24px 16px;max-width:1160px;width:100%;margin:0 auto}
-.logo{font-weight:800;font-size:20px;letter-spacing:-.5px;color:var(--n);text-decoration:none;min-height:44px;display:flex;align-items:center;gap:5px}.logo b{color:var(--r);font-weight:800}
+.logo{font-weight:800;font-size:20px;letter-spacing:-.5px;color:var(--n);text-decoration:none;min-height:44px;display:flex;flex-direction:column;justify-content:center;line-height:1.15}.logo small{font-size:14px;font-weight:500;letter-spacing:0;color:var(--m)}.logo b{color:var(--r);font-weight:800}
 #flag{font-size:14px;color:var(--m)}
 main{flex:1;outline:0;width:100%}
 h1{font-size:clamp(40px,6.6vw,76px);line-height:1.02;letter-spacing:-.045em;font-weight:700;margin:0;text-wrap:balance}h2{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.03em;margin:0;text-wrap:balance}
@@ -16,6 +16,7 @@ h1{font-size:clamp(40px,6.6vw,76px);line-height:1.02;letter-spacing:-.045em;font
 .hero{display:grid;gap:36px;max-width:1160px;margin:0 auto;padding:24px 24px 56px}
 .hero .say{display:flex;flex-direction:column;gap:20px}.hero .say p{font-size:19px;color:var(--m);max-width:34ch}
 .art{width:100%;display:block}
+.only{border-top:1px solid var(--l);border-bottom:1px solid var(--l);padding:16px 0;font-size:19px;font-weight:600}
 .est{border-top:2px solid var(--n);padding-top:22px;display:flex;flex-direction:column;gap:14px}
 .est .big{font-size:64px;line-height:1;font-weight:700;letter-spacing:-.045em;color:var(--r);font-variant-numeric:tabular-nums}
 .pair{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.pair strong{font-size:24px;font-variant-numeric:tabular-nums}
