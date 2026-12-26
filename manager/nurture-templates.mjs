@@ -101,7 +101,7 @@ export function templateKey(step) {
   if (step.startsWith("month-email-")) return "monthly";
   if (step.startsWith("completed-")) return "completed";
   if (step.startsWith("engaged-")) return "engaged";
-  const income = /^income-(?:(?:dti|job)-(?:3|10|21)|month)(?=-)/.exec(step);
+  const income = /^income-(?:(?:dti|job)-(?:3|10|21)|month)(?=-|$)/.exec(step);
   if (income) return income[0];
   return step;
 }

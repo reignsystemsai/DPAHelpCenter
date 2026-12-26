@@ -109,13 +109,15 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
   if (lead.stage === "engaged") {
     const activity = at(lead.lastActivity), version = lead.progressKey || "initial";
     const video = nextVideo(lead.section);
-    push((lead.sectionCompletedAt ? "completed-" : "engaged-")+version,"email",video,activity);
+    push((lead.sectionCompletedAt ? "completed-" : "engaged-")+version,"email",video,activity,{expires:activity+2*DAY});
     if (lead.score >= 75) push("almost-ready","email","at100",activity);
-    // Income track: more help while income, debts or work history is still the next step. Each one expires, so nobody gets a pile at once.
+    // Income track: only for people who went quiet. Opening PREPHUB, finishing a step or answering us restarts the clock.
+    // Each day 3, 10 and 21 email goes to a person once, ever. The monthly one goes at most once a calendar month.
     if (["dti","job"].includes(lead.section)) {
-      for (const [day,ttl] of [[3,5],[10,7],[21,10]]) push("income-"+lead.section+"-"+day+"-"+version,"email",null,activity+day*DAY,{expires:activity+(day+ttl)*DAY});
-      const cycle=Math.floor((now-activity)/(30*DAY));
-      if(cycle>=2) push("income-month-"+cycle+"-"+version,"email",null,activity+cycle*30*DAY,{expires:activity+cycle*30*DAY+7*DAY});
+      const quiet=Math.max(activity,at(lead.lastReplyAt||0));
+      for (const [day,ttl] of [[3,5],[10,7],[21,10]]) push("income-"+lead.section+"-"+day,"email",null,quiet+day*DAY,{expires:quiet+(day+ttl)*DAY});
+      const cycle=Math.floor((now-quiet)/(30*DAY)), due=quiet+cycle*30*DAY;
+      if(cycle>=2) push("income-month-"+date(due).slice(0,7),"email",null,due,{expires:due+7*DAY});
     }
     const script = ({dti:42,job:43,taxes:44})[lead.section] ?? 60;
     const credit=lead.section==="credit";
@@ -153,5 +155,19 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
   }
   return pending;
 }
+
+// People who are working get one PREPHUB progress email every three days at most, never one per step they finish.
+const progress = key => /^(?:engaged-|completed-|almost-ready$|income-)/.test(key);
+export function spaceProgressEmails(planned, old, now) {
+  const recent = old.some(t => t.channel === "email" && progress(t.step_key) &&
+    ["pending","working","submitted","sent"].includes(t.status) && now-at(t.updated_at) < 3*DAY);
+  let open = !recent;
+  return planned.filter(j => {
+    if (j.channel !== "email" || !progress(j.key) || old.some(t => t.step_key === j.key)) return true;
+    const keep = open; open = false; return keep;
+  });
+}
+// Checked again right before sending: did this person come back while the email was waiting?
+export const stillQuiet = (key, lead, now) => !key.startsWith("income-") || plan(lead, now).some(j => j.key === key);
 
 export const intervals = {DAY,HOUR};
