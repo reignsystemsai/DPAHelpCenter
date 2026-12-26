@@ -5,6 +5,12 @@ create or replace function private.event_came(p_lead uuid, p_event date) returns
 $$;
 revoke all on function private.event_came(uuid,date) from public, anon, authenticated;
 
+-- Someone in the list twice counts as signed up on both.
+create or replace function private.event_signed_up(p_lead uuid, p_event date) returns boolean language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.webinar_registrations r, public.prephub_leads l where l.id = p_lead and r.source = 'prephub-live' and r.session_at = ((p_event + time '19:00') at time zone 'America/New_York')
+    and (r.lead_id = l.id or lower(r.email) = lower(l.email)))
+$$;
+
 create or replace function private.prephub_live_slots(p_event date) returns table (piece text, channel text, due_at timestamptz, expires_at timestamptz, side text)
 language sql stable set search_path to '' as $$
   select v.piece, v.channel, (v.day + v.at) at time zone 'America/New_York',
