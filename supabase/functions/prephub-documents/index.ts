@@ -77,6 +77,8 @@ Deno.serve(async(req:Request)=>{
   if(action==='send'){
    const recipient=clean(body.recipient,254).toLowerCase(),requestId=body.requestId,ids=Array.isArray(body.ids)?[...new Set(body.ids)]:[];
    if(body.confirmed!==true||!uuid(requestId)||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(recipient)||ids.length<1||ids.length>MAX_FILES||!ids.every(uuid))throw new Problem('Review your recipient and saved files before sending.');
+   // Private papers only go to our own team or to a lender our office has verified and who accepted the privacy agreement.
+   if(!recipient.endsWith('@dpahelpcenter.com')){const ok=await db.from('ft_lenders').select('id').eq('email',recipient).eq('sample',false).eq('status','approved').not('agreed_at','is',null).limit(1);check(ok.error);if(!ok.data.length)throw new Problem('We only send private papers to a verified lender. Call (833) 302-8953 and we’ll verify yours.',403);}
    const key=Deno.env.get('RESEND_API_KEY');if(!key)throw new Problem('Lender email delivery is not configured yet.',503);
    const prior=await db.from('prephub_document_packets').select('*').eq('user_id',uid).eq('id',requestId).maybeSingle();check(prior.error);let packet=prior.data;
    if(packet&&(packet.recipient!==recipient||JSON.stringify([...packet.document_ids].sort())!==JSON.stringify([...ids].sort())))throw new Problem('This send request changed. Review a new packet.',409);
