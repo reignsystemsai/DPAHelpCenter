@@ -1,12 +1,16 @@
 // Shared pieces and brand styles.
-import { useState, type ReactNode, type RefObject } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Alert, Animated, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 export const N = '#021124', R = '#D22630', M = '#4F5C78', L = '#CFD6E3', W = '#EEF3FB', G = '#6B7689';
 export const open = (u: string) => Linking.openURL(u).catch(() => Alert.alert("That didn't open", 'Please try again.'));
 export const Lock = () => <Svg width={14} height={16} viewBox="0 0 14 16"><Rect x={1} y={7} width={12} height={8} rx={1.5} fill={G} /><Path d="M4 7V4.5a3 3 0 0 1 6 0V7" fill="none" stroke={G} strokeWidth={1.8} /></Svg>;
+// Soft grey shapes where the content is about to land, for the moments that need the internet. Never the word "loading".
+export const Wait = ({ rows = 3, tall = 76 }: { rows?: number; tall?: number }) => { const o = useRef(new Animated.Value(0.45)).current;
+  useEffect(() => { const go = (toValue: number) => Animated.timing(o, { toValue, duration: 800, useNativeDriver: true }), a = Animated.loop(Animated.sequence([go(1), go(0.45)])); a.start(); return () => a.stop(); }, []);
+  return <Animated.View accessibilityLabel="One moment" style={{ opacity: o, gap: 14, paddingVertical: 6 }}>{Array.from({ length: rows }, (_, i) => <View key={i} style={{ height: tall, borderRadius: 10, backgroundColor: W }} />)}</Animated.View>; };
 export const H = ({ children, big }: { children: ReactNode; big?: boolean }) => <Text accessibilityRole="header" style={big ? s.h1 : s.h2}>{children}</Text>;
 // On a computer every button lifts under the mouse. A phone has no mouse, so it lifts under the finger.
 export const LIFT = { dataSet: { lift: '1' } } as object, up = { transform: [{ translateY: -3 }], shadowColor: N, shadowOpacity: 0.26, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 8 };

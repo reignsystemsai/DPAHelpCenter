@@ -2,15 +2,21 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { STEPS } from './stepList';
 import { Mate, Problem, Pro, Step, call } from './api';
 import { Btn, G, H, L, Lock, M, N, R, open, s } from './ui';
 
+type Seen = { steps: Step[]; team: Mate[] };
+let kept: { token: string; d: Seen } | null = null; // what they saw last, so coming back is instant
+const built = (token: string, ready: number | null): Seen => ({ team: [], steps: STEPS.map(([id, title, about, pros]) => ({ id, title, about, pros, done: token ? id === 'ready' || id === 'approved' : id === 'ready' && ready === 100, due: null }) as unknown as Step) });
+// Called ahead of time when they're signed in.
+export const warm = (token: string) => call<Seen>('journey', { token }).then((r) => { kept = { token, d: { steps: r.steps, team: r.team || [] } }; }).catch(() => {});
+
 export default function Steps({ token, ready, jump, talk, go }: { token: string; ready: number | null; jump: string; talk: (id: string, name: string) => void; go: (a: 'dpa' | 'unlock' | 'homes' | 'docs' | 'plan') => void }) {
-  const [d, setD] = useState<{ steps: Step[]; team: Mate[] } | null>(null), [at, setAt] = useState(jump), [err, setErr] = useState(''), [pick, setPick] = useState(''), [busy, setBusy] = useState(false);
-  const run = async (a: string, b: Record<string, unknown> = {}) => { setBusy(true); setErr(''); try { const r = await call<{ steps: Step[]; team?: Mate[] }>(a, token ? { token, ...b } : b); setD({ steps: token ? r.steps : r.steps.map((x) => ({ ...x, done: x.id === 'ready' && ready === 100 })), team: r.team || [] }); setPick(''); } catch (e) { setErr((e as Problem).message); } setBusy(false); };
-  useEffect(() => { run(token ? 'journey' : 'steps'); }, [token]);
+  const [d, setD] = useState<Seen>(() => (token && kept?.token === token ? kept.d : built(token, ready))), [at, setAt] = useState(jump), [err, setErr] = useState(''), [pick, setPick] = useState(''), [busy, setBusy] = useState(false);
+  const run = async (a: string, b: Record<string, unknown> = {}) => { setBusy(true); setErr(''); try { const r = await call<{ steps: Step[]; team?: Mate[] }>(a, token ? { token, ...b } : b); const n = { steps: token ? r.steps : r.steps.map((x) => ({ ...x, done: x.id === 'ready' && ready === 100 })), team: r.team || [] }; setD(n); if (token) kept = { token, d: n }; setPick(''); } catch (e) { setErr((e as Problem).message); } setBusy(false); };
+  useEffect(() => { if (token) run('journey'); else setD(built('', ready)); }, [token]);
   useEffect(() => { if (jump) setAt(jump); }, [jump]);
-  if (!d) return <View style={s.col}><H>Your steps</H>{err ? <><Text style={s.err}>{err}</Text><Btn t="Try again" on={() => run(token ? 'journey' : 'steps')} /></> : <Text style={s.mut}>Loading</Text>}</View>;
   const now = d.steps.find((x) => !x.done)?.id || '', show = at || now, n = d.steps.filter((x) => x.done).length;
   const Card = ({ p, role, t }: { p: Pro; role: string; t: string }) => <View style={{ borderWidth: 1, borderColor: L, borderRadius: 4, padding: 16, gap: 10 }}><View><Text style={s.b}>{p.name}</Text>{p.person !== p.name && <Text style={s.mut}>{p.person}</Text>}{!!p.areas && <Text style={s.mut}>{p.areas}</Text>}<Text style={[s.mut, { color: R, fontWeight: '600' }]}>{t}</Text></View><View style={{ flexDirection: 'row', gap: 10 }}>{!!p.phone && <View style={{ flex: 1 }}><Btn line t="Call" on={() => open('tel:' + p.phone)} /></View>}{p.listed ? !!p.online && <View style={{ flex: 1.4 }}><Btn t={role === 'insurance' ? 'Get a quote' : 'Book online'} on={() => open(p.online!)} /></View> : <View style={{ flex: 1 }}><Btn line t="Message" on={() => talk(p.id, p.person)} /></View>}</View><Pressable accessibilityRole="button" onPress={() => setPick(pick === role ? '' : role)} style={s.link2}><Text style={s.a}>Pick someone else</Text></Pressable></View>;
   const Help = ({ role }: { role: string }) => { const m = d.team.find((x) => x.role === role); if (!m || role === 'loan' || role === 'realtor') return null; const list = m.choices || [], choose = !m.pro || pick === role;
