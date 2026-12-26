@@ -1,45 +1,47 @@
-// Takes business email from the owner's own Google script. The script proves who it is with a Google identity
-// token, so there is no key to store. The database accepts it only for the Manager owner, from the approved script.
+// Business email, delivered straight from Forward Email. There is no key to store: only Forward Email's own mail servers
+// are let in, and only mail delivered to one of the business addresses is saved. Everything stays readable by the owner only.
+import { readMail } from "./mail.mjs";
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "private, no-store" } });
+const hosts = ["mx1.forwardemail.net", "mx2.forwardemail.net"];
 
-async function identity(token: string) {
-  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) || token.length > 4096) return null;
-  const response = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(token), {
-    redirect: "error", signal: AbortSignal.timeout(8000),
+async function lookup(name: string, type: string): Promise<string[]> {
+  const r = await fetch("https://cloudflare-dns.com/dns-query?name=" + encodeURIComponent(name) + "&type=" + type, {
+    headers: { accept: "application/dns-json" }, redirect: "error", signal: AbortSignal.timeout(5000),
   });
-  if (!response.ok) { await response.body?.cancel(); return null; }
-  const claims = await response.json();
-  const good = ["https://accounts.google.com", "accounts.google.com"].includes(claims.iss) &&
-    typeof claims.email === "string" && claims.email.length < 320 && String(claims.email_verified) === "true" &&
-    Number(claims.exp) * 1000 > Date.now() && typeof claims.aud === "string" && claims.aud.length < 200;
-  return good ? { aud: claims.aud as string, email: claims.email.toLowerCase() as string } : null;
+  if (!r.ok) { await r.body?.cancel(); throw Error("lookup"); }
+  return ((await r.json()).Answer ?? []).map((a: { data: string }) => a.data.toLowerCase().replace(/\.$/, ""));
 }
-
-// deno-lint-ignore no-explicit-any
-const valid = (t: any) => t && /^[0-9a-f]{8,32}$/.test(t.id) && ["dpa", "ft", "leadleve"].includes(t.box) &&
-  Number.isFinite(Date.parse(t.last_at)) && Array.isArray(t.messages) && t.messages.length <= 50;
+const known = new Set<string>();
+async function fromMailHost(ip: string) {
+  if (!/^[0-9a-f.:]{3,45}$/i.test(ip)) return false;
+  if (known.has(ip)) return true;
+  const type = ip.includes(":") ? "AAAA" : "A";
+  const good = (await Promise.all(hosts.map((h) => lookup(h, type)))).flat().includes(ip.toLowerCase());
+  if (good) known.add(ip);
+  return good;
+}
 
 Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "method" }, 405);
   try {
-    const who = await identity((request.headers.get("authorization") ?? "").replace(/^Bearer /, ""));
-    if (!who) return json({ error: "unauthorized" }, 401);
+    // Set by the network edge, so a caller cannot choose it.
+    const ip = request.headers.get("cf-connecting-ip") ?? "";
+    // 429 asks the mail host to try again later, so nothing is lost if a check is only temporarily unavailable.
+    if (!await fromMailHost(ip)) { console.warn("mail-ingest refused", ip || "no address"); return json({ error: "not_allowed" }, 429); }
     const raw = await request.text();
-    if (raw.length > 8_000_000) return json({ error: "too_large" }, 413);
-    const threads = JSON.parse(raw)?.threads;
-    if (!Array.isArray(threads) || threads.length > 25 || !threads.every(valid)) return json({ error: "invalid" }, 400);
+    if (raw.length > 20_000_000) return json({ skipped: "size" });
+    const mail = await readMail(JSON.parse(raw));
+    if ("skip" in mail) { console.log("mail-ingest skipped", mail.skip); return json({ skipped: mail.skip }); }
     const role = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const response = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/mail_ingest", {
+    const saved = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/mail_receive", {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
-      headers: { authorization: "Bearer " + role, apikey: role, "content-type": "application/json" },
-      // Postgres text cannot hold a null character.
-      body: JSON.stringify({ p_aud: who.aud, p_email: who.email, p_threads: threads }).replaceAll("\\u0000", ""),
+      headers: { authorization: "Bearer " + role, apikey: role, "content-type": "application/json" }, body: JSON.stringify(mail),
     });
-    if (!response.ok) { console.error("mail_ingest", response.status, (await response.text()).slice(0, 300)); return json({ error: "storage" }, 502); }
-    const saved = await response.json();
-    return saved < 0 ? json({ status: "waiting_for_approval" }, 403) : json({ saved });
+    if (!saved.ok) { console.error("mail_receive", saved.status, (await saved.text()).slice(0, 200)); return json({ error: "storage" }, 429); }
+    console.log("mail-ingest saved", mail.p_box);
+    return json({ saved: await saved.json() });
   } catch (error) {
     console.error("mail-ingest", error instanceof Error ? error.message : "failed");
-    return json({ error: "failed" }, 500);
+    return json({ error: "failed" }, 429);
   }
 });
