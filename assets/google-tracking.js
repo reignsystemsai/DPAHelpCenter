@@ -1,5 +1,6 @@
 // Keep Google scripts in a document without user details, form fields, or secure URLs.
 (() => {
+  if (navigator.userAgent.includes("DPAHelpCenterApp")) return; // our own iPhone app is not measured or advertised to
   const frame = document.createElement("iframe");
   const origin = location.origin;
   const url = new URL("/assets/google-measurement.html", origin);
