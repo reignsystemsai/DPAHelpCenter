@@ -128,7 +128,7 @@
   const bookHome = (h) => { store.set('ft-pick', JSON.stringify(h)); location.href = '/m/?book'; };
   function tabs() {
     const n = $('#tabs'), at = location.hash.slice(1).split('/')[0]; n.hidden = !open; document.body.classList.toggle('open', open); if (!open) return;
-    n.innerHTML = [['homes', 'Search'], ['saved', 'Saved'], ['check', 'My DPA'], ['steps', 'Steps'], ['book', 'Book'], ['docs', 'Docs']].map(([h, t]) => `<a href="#${h}" ${at === h || (h === 'homes' && at === 'h') || (h === 'book' && at === 'realtor') ? 'aria-current="page"' : ''}>${h === 'book' && !token ? LOCK : ''}${t}</a>`).join('');
+    n.innerHTML = [['homes', 'Search'], ['saved', 'Saved'], ['check', 'My DPA'], ['steps', 'Steps'], ['book', 'Show'], ['docs', 'Docs']].map(([h, t]) => `<a href="#${h}" ${at === h || (h === 'homes' && at === 'h') || (h === 'book' && at === 'realtor') ? 'aria-current="page"' : ''}>${h === 'book' && !token ? LOCK : ''}${t}</a>`).join('');
   }
   $('#menu').onclick = () => {
     const g = document.createElement('dialog'); g.className = 'side'; const team = [['ready', 'Credit help'], ['ready', 'Tax help'], ['approved', 'Loan officer'], ['inspection', 'Home inspector'], ['insurance', 'Home insurance'], ['deposit', 'Title company']];
