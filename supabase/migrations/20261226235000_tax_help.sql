@@ -40,7 +40,7 @@ begin
     order by t.created_at limit 10 for update skip locked
   ), taken as (update private.tax_help_texts t set status='sending', updated_at=now() from due where t.id=due.id returning t.*)
   select coalesce(jsonb_agg(jsonb_build_object('id',k.id,'who',k.who,'first',l.first_name,'name',btrim(l.first_name||' '||coalesce(l.last_name,'')),'phone',private.prephub_e164(l.phone),
-      'partner',(select p.name from private.tax_partner p where p.enabled),'to',case k.who when 'client' then private.prephub_e164(l.phone) else (select p.phone from private.tax_partner p) end)),'[]'::jsonb)
+      'to',case k.who when 'client' then private.prephub_e164(l.phone) else (select p.phone from private.tax_partner p) end)),'[]'::jsonb)
     into jobs from taken k join public.prephub_leads l on l.id=k.lead_id;
   return jobs;
 end $$;
