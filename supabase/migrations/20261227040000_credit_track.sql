@@ -52,7 +52,7 @@ with t as (select r.*, row_number() over () n from jsonb_to_recordset($tpl$[
   "label": "2 quiet days",
   "subject": "Your credit could be worth up to $35,000",
   "preview": "Here’s the score to aim for.",
-  "body": "{{first_name}}, you’re **{{readiness_score}}% ready**, and credit is what’s left.\n\nHere’s why it matters so much. Florida Hometown Heroes gives up to $35,000 toward your down payment / closing costs if you qualify. To get it, you need a credit score of **at least 640**.\n\nSo this isn’t just about a better score. It could be the difference between getting that help and coming up with the money yourself.\n\n**Want help with it?**\nBook a free 15-minute call with our credit team. They’ll look at where you are, what’s pulling your score down, and what it would take to fix it. If you want them to do the work for you, that’s a paid service, and you’ll know the cost before you decide.\n\n**Want to do it yourself?**\nPREPHUB walks you through it for free, one step at a time.",
+  "body": "{{first_name}}, credit is your next step, and it may be the one that matters most.\n\nHere’s why. Florida Hometown Heroes gives up to $35,000 toward your down payment / closing costs if you qualify. To get it, you need a credit score of **at least 640**.\n\nSo this isn’t just about a better score. It could be the difference between getting that help and coming up with the money yourself.\n\n**Want help with it?**\nBook a free 15-minute call with our credit team. They’ll look at where you are, what’s pulling your score down, and what it would take to fix it. If you want them to do the work for you, that’s a paid service, and you’ll know the cost before you decide.\n\n**Want to do it yourself?**\nPREPHUB walks you through it for free, one step at a time.",
   "buttons": [
    {
     "label": "Book my credit call",
@@ -90,7 +90,7 @@ with t as (select r.*, row_number() over () n from jsonb_to_recordset($tpl$[
   "label": "7 quiet days",
   "subject": "",
   "preview": "",
-  "body": "Hi {{first_name}}, this is Daisy, the AI assistant at DPA Help Center. Credit is the last big piece before your down payment help. Would you like a free call with our credit team, or are you working on it yourself?",
+  "body": "Hi {{first_name}}, this is Daisy, the AI assistant at DPA Help Center. Credit is your next step toward your down payment help. Would you like a free call with our credit team, or are you working on it yourself?",
   "buttons": [],
   "branches": [
    "Wants the call — Text their booking link",
