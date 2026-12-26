@@ -3,7 +3,7 @@ import {preparationEmailHtml} from "./prephub-plan-email.mjs";
 import {renderDpaReadinessEmail,renderCompactDpaReadinessSms,DPA_READINESS_STAGES} from "./dpa-readiness-templates.mjs";
 import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs";
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
-import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=9";
+import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=10";
 
 const controls = document.querySelector("#prephubAutopilot");
 const map = document.querySelector("#prephubNurtureMap");

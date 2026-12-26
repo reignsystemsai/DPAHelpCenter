@@ -111,6 +111,12 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
     const video = nextVideo(lead.section);
     push((lead.sectionCompletedAt ? "completed-" : "engaged-")+version,"email",video,activity);
     if (lead.score >= 75) push("almost-ready","email","at100",activity);
+    // Income track: more help while income, debts or work history is still the next step. Each one expires, so nobody gets a pile at once.
+    if (["dti","job"].includes(lead.section)) {
+      for (const [day,ttl] of [[3,5],[10,7],[21,10]]) push("income-"+lead.section+"-"+day+"-"+version,"email",null,activity+day*DAY,{expires:activity+(day+ttl)*DAY});
+      const cycle=Math.floor((now-activity)/(30*DAY));
+      if(cycle>=2) push("income-month-"+cycle+"-"+version,"email",null,activity+cycle*30*DAY,{expires:activity+cycle*30*DAY+7*DAY});
+    }
     const script = ({dti:42,job:43,taxes:44})[lead.section] ?? 60;
     const credit=lead.section==="credit";
     push("stalled-7-"+version,credit?"task":"call",null,activity+7*DAY,credit?{}:{script});
