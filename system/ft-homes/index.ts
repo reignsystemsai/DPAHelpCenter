@@ -91,18 +91,27 @@ async function spot(q: string) {
   const zip = t.match(/\b(\d{5})(?:-\d{4})?$/)?.[1], city = t.replace(/,?\s*(FL|Florida)?\s*\d*$/i, "").split(",").pop()!.replace(/[%_\\,()."]/g, " ").trim(); let q2 = db.from("ft_homes").select("lat,lng").not("lat", "is", null).limit(60); q2 = zip ? q2.eq("zip", zip) : city.length > 2 ? q2.ilike("city", city + "%") : q2.eq("id", "-");
   const h = take(await q2); if (!h.length) return null; const mid = (k: string) => h.reduce((x: number, y: any) => x + Number(y[k]), 0) / h.length; return { lat: mid("lat"), lng: mid("lng"), name: t };
 }
+async function homeOf(c: any) { // what they typed here, or the one on their loan application
+  if (c.home_address) return c.home_address; if (c.sample) return "1200 Brickell Ave, Miami, FL 33131"; if (!c.lead_id) return null;
+  const r = await fetch(`${env("SUPABASE_URL")}/functions/v1/ft-address`, { method: "POST", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json", "x-worker-secret": take(await db.rpc("prephub_autopilot_secret")) }, body: JSON.stringify({ lead: c.lead_id }) }).then((x) => x.json()).catch(() => null); return r?.address || null;
+}
 async function plan(c: any, b: any) {
   const ids = [...new Set((Array.isArray(b.homes) ? b.homes : []).filter((x: any) => typeof x === "string"))].slice(0, 6), found = take(await db.from("ft_homes").select(HOME).in("id", ids).in("sample", c.sample ? [true, false] : [false]).eq("status", "Active"));
-  const homes = ids.map((x) => found.find((h: any) => h.id === x)).filter((h: any) => h && h.lat && h.lng).map((h: any) => ({ ...h, lat: Number(h.lat), lng: Number(h.lng) })); if (homes.length < 2) return { error: "Pick at least two homes that are still for sale." };
+  const homes = ids.map((x) => found.find((h: any) => h.id === x)).filter((h: any) => h && h.lat && h.lng).map((h: any) => ({ ...h, lat: Number(h.lat), lng: Number(h.lng) })); if (!homes.length) return { error: "Pick homes that are still for sale." };
   const S = await spot(String(b.start || "")), E = b.end ? await spot(String(b.end)) : null; if (b.start && !S) return { error: "We couldn't find where you're starting. Try a street address with the city." }; if (b.end && !E) return { error: "We couldn't find where you're ending. Try a street address with the city." };
-  const { order, miles: total } = best(homes, S, E), who = await pool(c), mine = take(await db.from("ft_showings").select("slot").eq("client_id", c.id).in("status", OPEN)).map((x: any) => Date.parse(x.slot)), open = (await Promise.all(who.map(times))).map((l) => l.filter((t) => !mine.includes(t))), hour = (t: number) => Number(fmt(t, { hour: "2-digit", hourCycle: "h23" }));
-  const day = (t: number) => slotView(t).day, part = (t: number) => (b.part === "morning" ? hour(t) < 12 : b.part === "afternoon" ? hour(t) >= 12 : true), n = order.length; let at: number[] | null = null;
+  // Showings they already asked for can still move, so they're worked into the route. Confirmed ones stay put, and the route is built around them.
+  const mine = take(await db.from("ft_showings").select(`id,slot,status,agent_id,home_id,ft_homes(${HOME})`).eq("client_id", c.id).in("status", OPEN).gt("slot", new Date().toISOString())).map((x: any) => ({ ...x, at: Date.parse(x.slot) })), soft = mine.filter((x: any) => x.status !== "confirmed" && ids.includes(x.home_id)), firm = mine.filter((x: any) => x.status === "confirmed"), rest = homes.filter((h: any) => !firm.some((x: any) => x.home_id === h.id));
+  const free = async (x: any) => { const gone = soft.filter((y: any) => y.agent_id === x.id); return (await times(x, { skip: gone.map((y: any) => y.id), own: gone.map((y: any) => y.at) })).filter((t) => !mine.some((y: any) => y.at === t && !soft.includes(y))); };
+  const day = (t: number) => slotView(t).day, hour = (t: number) => Number(fmt(t, { hour: "2-digit", hourCycle: "h23" })), part = (t: number) => (b.part === "morning" ? hour(t) < 12 : b.part === "afternoon" ? hour(t) >= 12 : true), pin = (x: any) => x && { lat: x.lat, lng: x.lng, name: x.name }, pt = (h: any) => ({ id: h.id, lat: Number(h.lat) || 0, lng: Number(h.lng) || 0 });
+  const show = (list: any[]) => { const o = list.map((x) => x.h), total = length(o.map(pt), S, E); return { stops: list.map((x, k) => { const first = !k || day(x.at) !== day(list[k - 1].at); return { h: x.h, ...slotView(x.at), set: !!x.set, drive: !first ? minutes(miles(pt(o[k - 1]), pt(x.h))) : S ? minutes(miles(S, pt(x.h))) : null }; }), home: E ? minutes(miles(pt(o[o.length - 1]), E)) : null, miles: Math.round(total), saves: Math.max(0, Math.round(length(homes, S, E) - total)), from: S?.name || null, to: E?.name || null, trip: { s: pin(S), e: pin(E) } }; };
+  if (firm.length && rest.length) { const a = await agentOf(firm[0].agent_id), hours = a?.active ? await free(a) : []; for (const d of [...new Set(firm.filter((x: any) => x.agent_id === a?.id).map((x: any) => day(x.at)))]) { if (b.day && d !== b.day) continue; const held = firm.filter((x: any) => day(x.at) === d), w = rework([...held.map((x: any) => ({ ...pt(x.ft_homes), fixed: x.at })), ...rest.map(pt)], hours.filter((t) => day(t) === d), S, E); if (!w.left.length) return show(w.stops.map((x: any) => ({ h: rest.find((h: any) => h.id === x.id) || held.find((y: any) => y.home_id === x.id).ft_homes, at: x.at, set: held.some((y: any) => y.home_id === x.id) }))); } }
+  if (!rest.length) return { error: "Those are already confirmed. Your route is on your showings map." };
+  const { order } = best(rest, S, E), open = await Promise.all((await pool(c)).map(free)), n = order.length; let at: number[] | null = null;
   // All in one day if someone can. If not, the same agent takes the rest the next day they can.
   const one = fit(order, open, (t: number, last = false) => (!b.day || day(t) === b.day) && (last || part(t)), day); if (one) at = one.at;
-  for (let k = n - 1; k >= 1 && !at; k--) for (const mine of open) { const a = fit(order.slice(0, k), [mine], (t: number, last = false) => (!b.day || day(t) === b.day) && (last || part(t)), day); if (!a) continue; const from = a.at[k - 1], z = fit(order.slice(k), [mine], (t: number, last = false) => t > from && day(t) !== day(from) && (last || part(t)), day); if (z && (!at || z.at[z.at.length - 1] < at[n - 1])) at = [...a.at, ...z.at]; }
+  for (let k = n - 1; k >= 1 && !at; k--) for (const o of open) { const a = fit(order.slice(0, k), [o], (t: number, last = false) => (!b.day || day(t) === b.day) && (last || part(t)), day); if (!a) continue; const from = a.at[k - 1], z = fit(order.slice(k), [o], (t: number, last = false) => t > from && day(t) !== day(from) && (last || part(t)), day); if (z && (!at || z.at[z.at.length - 1] < at[n - 1])) at = [...a.at, ...z.at]; }
   if (!at) return { error: `No agent is open for all ${n} ${b.day ? "that day" : "this week"}. Try another day, or pick fewer homes.` };
-  const pin = (x: any) => x && { lat: x.lat, lng: x.lng, name: x.name };
-  return { stops: order.map((h: any, i: number) => { const first = !i || day(at![i]) !== day(at![i - 1]); return { h, ...slotView(at![i]), drive: !first ? minutes(miles(order[i - 1], h)) : S ? minutes(miles(S, h)) : null }; }), home: E ? minutes(miles(order[n - 1], E)) : null, miles: Math.round(total), saves: Math.round(length(homes, S, E) - total), from: S?.name || null, to: E?.name || null, trip: { s: pin(S), e: pin(E) } };
+  return show(order.map((h: any, k: number) => ({ h, at: at![k] })));
 }
 // A listing office gave a different time: what the rest of that buyer's trip should look like now.
 async function change(a: any, b: any) {
@@ -117,6 +126,11 @@ async function change(a: any, b: any) {
   return { it, stops: out.map((x, i) => { const g = group.find((y: any) => y.id === x.id), p = i && slotView(out[i - 1].at).day === slotView(x.at).day ? group.find((y: any) => y.id === out[i - 1].id) : null; return { id: x.id, h: g.ft_homes, ...slotView(x.at), was: g.at === x.at ? null : `${g.day === slotView(x.at).day ? "" : g.day + ", "}${slotView(g.at).time}`, set: x.id === it.id || g.status === "confirmed", tight: !!x.tight, drive: p ? minutes(miles(pt(p), pt(g))) : null }; }) };
 }
 
+// On a trip, the buyer hears once: when every home has an answer, the route is final.
+async function settled(tour: string | null) {
+  if (!tour) return false; const all = take(await db.from("ft_showings").select("slot,status,ft_homes(address),ft_clients(id,sample,lead_id,first_name,phone),ft_agents(first_name)").eq("tour_id", tour).in("status", OPEN).order("slot")); if (all.some((x: any) => x.status !== "confirmed") || !all.length) return true;
+  await tell(all[0].ft_clients, `Your route is final.\n\n${all.map((x: any) => `${slotView(Date.parse(x.slot)).day}, ${slotView(Date.parse(x.slot)).time}: ${x.ft_homes.address}`).join("\n")}\n\n${all[0].ft_agents.first_name} will meet you at each home. Open the app for your map.`); return true;
+}
 // ---- Showings
 // The realtor said no, or didn't answer in three hours: ask the next realtor who is open then. If nobody is, the buyer picks again.
 async function passOn(s: any) {
@@ -296,8 +310,8 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
     const to = { yes: ["pending", "accepted"], set: ["accepted", "confirmed"], no: ["pending", "declined"], unavailable: ["accepted", "declined"], cancel: ["confirmed", "declined"] }[b.answer as string]; if (!to || s.status !== to[0]) return reply({ error: "That was already answered." }, 409);
     const done = take(await db.from("ft_showings").update({ status: to[1], answered_at: new Date().toISOString() }).eq("id", s.id).eq("status", to[0]).select("id")); if (!done.length) return reply({ error: "That was already answered." }, 409);
     const x = await showing(s.id);
-    if (b.answer === "set") await tell(x.ft_clients, `Your showing is confirmed.\n\n${x.ft_homes.address}, ${x.ft_homes.city}\n${when(x.slot)}\n\n${a.first_name} will meet you there.`);
-    if (b.answer === "no") await passOn(s); if (b.answer === "unavailable" || b.answer === "cancel") await tell(x.ft_clients, `${x.ft_homes.address} can't be shown on ${when(x.slot)}. Open the app to pick another time.`);
+    if (b.answer === "set" && !(await settled(s.tour_id))) await tell(x.ft_clients, `Your showing is confirmed.\n\n${x.ft_homes.address}, ${x.ft_homes.city}\n${when(x.slot)}\n\n${a.first_name} will meet you there.`);
+    if (b.answer === "no") await passOn(s); if (b.answer === "unavailable" || b.answer === "cancel") await tell(x.ft_clients, `${x.ft_homes.address} can't be shown on ${when(x.slot)}. Open the app to pick another time.`); if (b.answer === "unavailable" && s.tour_id && take(await db.from("ft_showings").select("id").eq("tour_id", s.tour_id).in("status", ["confirmed"]).limit(1)).length) await settled(s.tour_id);
     return reply(await board());
   }
   if (b.action === "pro_move") {
@@ -488,19 +502,27 @@ Deno.serve(async (req) => {
     }
     const agent = await agentOf(c.agent_id); if (!agent) return reply({ error: "We're matching you with a realtor. Check back soon." }, 409);
     if (b.action === "times") { const open = new Set<number>(); for (const x of await Promise.all((await pool(c)).map(times))) x.forEach((t) => open.add(t)); return reply({ slots: [...open].sort((x, y) => x - y).map(slotView) }); }
-    if (b.action === "plan") { const r: any = await plan(c, b); return reply(r, r.error ? 409 : 200); }
+    if (b.action === "where") return reply({ address: await homeOf(c) });
+    if (b.action === "plan") {
+      if (b.save && String(b.start || "").trim() && await spot(String(b.start))) { c.home_address = String(b.start).trim().slice(0, 200); take(await db.from("ft_clients").update({ home_address: c.home_address }).eq("id", c.id)); } const r: any = await plan(c, b); return reply(r, r.error ? 409 : 200); }
     if (b.action === "book_trip") { // all or nothing, with one agent the whole way
       if (!c.signed_at) return reply({ error: "Agree to your buyer agreement first.", sign: true }, 403);
       const stops = (Array.isArray(b.stops) ? b.stops : []).slice(0, 6).map((x: any) => ({ home: String(x.home), at: Date.parse(x.at) })), homes = take(await db.from("ft_homes").select("id,address").in("id", stops.map((x: any) => x.home)).in("sample", c.sample ? [true, false] : [false]).eq("status", "Active"));
-      if (stops.length < 2 || homes.length !== stops.length || stops.some((x: any) => !x.at)) return reply({ error: "One of those homes just changed. Plan your route again." }, 409);
-      if (take(await db.from("ft_showings").select("id").eq("client_id", c.id).in("slot", stops.map((x: any) => new Date(x.at).toISOString())).in("status", OPEN)).length) return reply({ error: "You already have a showing at one of those times. Pick another day." }, 409);
-      for (const x of await pool(c)) {
-        const open = await times(x); if (!stops.every((y: any) => open.includes(y.at))) continue; const tour_id = crypto.randomUUID(), spotOf = (z: any) => (Number.isFinite(z?.lat) && Number.isFinite(z?.lng) ? { lat: z.lat, lng: z.lng } : null), trip = { s: spotOf(b.trip?.s), e: spotOf(b.trip?.e) };
-        const r = await db.from("ft_showings").insert(stops.map((y: any) => ({ client_id: c.id, home_id: y.home, agent_id: x.id, slot: new Date(y.at).toISOString(), tour_id, trip }))).select("id"); if (r.error) { if (r.error.code === "23505") continue; throw Error(r.error.message); }
+      if (!stops.length || homes.length !== stops.length || stops.some((x: any) => !x.at)) return reply({ error: "One of those homes just changed. Plan your route again." }, 409);
+      const days = stops.map((x: any) => slotView(x.at).day), had = take(await db.from("ft_showings").select("id,slot,status,home_id,agent_id").eq("client_id", c.id).in("status", OPEN).gt("slot", new Date().toISOString())), old = had.filter((x: any) => x.status !== "confirmed" && stops.some((y: any) => y.home === x.home_id)), keep = had.filter((x: any) => !old.includes(x)), held = keep.filter((x: any) => x.status === "confirmed" && days.includes(slotView(Date.parse(x.slot)).day));
+      if (keep.some((x: any) => stops.some((y: any) => y.at === Date.parse(x.slot) || y.home === x.home_id))) return reply({ error: "Something on your schedule just changed. Plan your route again." }, 409);
+      const spotOf = (z: any) => (Number.isFinite(z?.lat) && Number.isFinite(z?.lng) ? { lat: z.lat, lng: z.lng } : null), trip = { s: spotOf(b.trip?.s), e: spotOf(b.trip?.e) }, back = () => Promise.all(old.map((x: any) => db.from("ft_showings").update({ status: x.status }).eq("id", x.id)));
+      const people = (await pool(c)).filter((x: any) => !held.length || x.id === held[0].agent_id), fits: any[] = []; if (held.length && !people.length) { const a = await agentOf(held[0].agent_id); if (a?.active) people.push(a); }
+      for (const x of people) { const mine = old.filter((y: any) => y.agent_id === x.id), open = await times(x, { skip: mine.map((y: any) => y.id), own: mine.map((y: any) => Date.parse(y.slot)) }); if (stops.every((y: any) => open.includes(y.at))) fits.push(x); }
+      if (fits.length && old.length) take(await db.from("ft_showings").update({ status: "canceled" }).in("id", old.map((x: any) => x.id))); // the new route replaces what was only asked for
+      for (const x of fits) {
+        const tour_id = crypto.randomUUID(), r = await db.from("ft_showings").insert(stops.map((y: any) => ({ client_id: c.id, home_id: y.home, agent_id: x.id, slot: new Date(y.at).toISOString(), tour_id, trip }))).select("id"); if (r.error) { if (r.error.code === "23505") continue; await back(); throw Error(r.error.message); }
+        if (held.length) take(await db.from("ft_showings").update({ tour_id, trip }).in("id", held.map((y: any) => y.id)));
+        for (const id of [...new Set(old.map((y: any) => y.agent_id))].filter((id) => id !== x.id)) await tellPro(await agentOf(id as string), `${c.first_name} changed plans, so you don't need to show those homes.`);
         take(await db.from("ft_agents").update({ assigned_at: new Date().toISOString() }).eq("id", x.id)); if (c.agent_id !== x.id) { take(await db.from("ft_clients").update({ agent_id: x.id }).eq("id", c.id)); c.agent_id = x.id; }
-        await tellPro(x, `New trip for you: ${stops.length} homes with ${c.first_name}, already in the best driving order.\n\n${stops.map((y: any) => `${slotView(y.at).day}, ${slotView(y.at).time}: ${homes.find((h: any) => h.id === y.home).address}`).join("\n")}\n\nOpen the app to answer YES or NO.`); return reply(await me(c));
+        await tellPro(x, `New trip for you: ${stops.length} ${stops.length === 1 ? "home" : "homes"} with ${c.first_name}, already in the best driving order.\n\n${stops.map((y: any) => `${slotView(y.at).day}, ${slotView(y.at).time}: ${homes.find((h: any) => h.id === y.home).address}`).join("\n")}\n\nOpen the app to answer YES or NO.`); return reply(await me(c));
       }
-      return reply({ error: "Those times were just taken. Plan your route again." }, 409);
+      if (fits.length && old.length) await back(); return reply({ error: "Those times were just taken. Plan your route again." }, 409);
     }
     if (b.action === "book") {
       if (!c.signed_at) return reply({ error: "Sign once before your first showing.", sign: true }, 403);
