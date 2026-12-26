@@ -93,7 +93,7 @@ export function nurture({ people, client, redraw }) {
   // One full-width row for each track. Tap it and it drops down.
   const row = t => {
     const s = stepsOf(t), on = openTracks.has(t.id), n = L().filter(t.people).length, b = H('button', 'nt-row'), body = H('div', 'nt-in2'), box = H('div', 'card nt-track' + (on ? ' open' : ''), b, body); b.type = 'button'; b.setAttribute('aria-expanded', on);
-    const num = (c, w) => H('span', '', H('b', '', t.credit && !credit ? '–' : count(s, c)), ' ' + w), tag = t.event && ev ? ev.signed.length + ' signed up' : t.thin ? 'Only a few steps' : '';
+    const num = (c, w) => H('span', '', H('b', '', t.credit && !credit ? '–' : count(s, c)), ' ' + w), tag = t.event && ev ? ev.signed.length + ' signed up' + (ev.on ? '' : ' · sending is off') : t.thin ? 'Only a few steps' : '';
     b.append(H('div', 'nt-name', H('strong', '', t.name), H('span', '', t.who)), H('div', 'nt-m', num('email', 'emails'), num('text', 'texts'), num('call', 'calls')), H('div', 'nt-f', H('span', '', n + (n === 1 ? ' person' : ' people')), tag ? H('i', '', tag) : null), H('span', 'nt-v', '⌄'));
     if (on) body.append(...inside(t));
     b.onclick = () => { openTracks[on ? 'delete' : 'add'](t.id); redraw(); }; return box;

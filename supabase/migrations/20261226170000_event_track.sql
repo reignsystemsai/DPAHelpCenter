@@ -9,7 +9,7 @@ create table if not exists private.event_wins (
   id uuid primary key default gen_random_uuid(), lead_id uuid references public.prephub_leads(id) on delete cascade, event_date date not null,
   first_name text not null, win text not null, may_share boolean not null default false, source text not null default 'page',
   created_at timestamptz not null default now(), unique (lead_id, event_date));
-create table if not exists private.event_track_settings (id boolean primary key default true check (id), calls_on boolean not null default true);
+create table if not exists private.event_track_settings (id boolean primary key default true check (id), calls_on boolean not null default true, released boolean not null default false); -- nothing goes out until released
 insert into private.event_track_settings (id) values (true) on conflict do nothing;
 alter table private.event_track_edits enable row level security;
 alter table private.event_calls enable row level security;
@@ -52,7 +52,7 @@ declare cfg private.prephub_live_sequence; result jsonb; today date := timezone(
 begin
   if not pg_try_advisory_xact_lock(59212040) then return '[]'; end if;
   select * into cfg from private.prephub_live_sequence;
-  if not cfg.enabled then return '[]'; end if;
+  if not cfg.enabled or not (select released from private.event_track_settings) then return '[]'; end if;
   with dates as (select distinct private.prephub_live_date((today + make_interval(months => n))::date) event_date from generate_series(0,1) n),
   people as (
     select l.*, private.prephub_e164(l.phone) e164 from public.prephub_leads l left join public.lead_operations o on o.lead_id = l.id
@@ -124,7 +124,7 @@ begin
   perform pg_advisory_xact_lock(hashtext('event_calls'));
   update private.event_calls set status = 'failed', ended_at = now() where status = 'dialing' and created_at < now() - interval '15 minutes';
   ev := private.prephub_live_date(today); if ev < today then ev := private.prephub_live_date((today + interval '1 month')::date); end if;
-  if not (select calls_on from private.event_track_settings) or not (select enabled from private.prephub_live_sequence)
+  if not (select calls_on and released from private.event_track_settings) or not (select enabled from private.prephub_live_sequence)
     or now() < private.event_call_day(ev) or now() >= private.event_call_day(ev) + interval '7 hours'
     or exists (select 1 from public.ws_realtors where kind = 'doug' and blocked ? today::text) then return '[]'; end if;
   with free as (select greatest(0, 2 - (select count(*) from private.event_calls where status = 'dialing')) n),
@@ -180,7 +180,7 @@ declare ev date := private.prephub_live_date(timezone('America/New_York',now()):
 begin
   if not private.is_manager() then raise exception 'Manager access required' using errcode = '42501'; end if;
   if ev < timezone('America/New_York',now())::date then ev := private.prephub_live_date((ev + interval '1 month')::date); end if;
-  return jsonb_build_object('event',ev,'on',(select enabled from private.prephub_live_sequence),
+  return jsonb_build_object('event',ev,'on',(select enabled from private.prephub_live_sequence) and (select released from private.event_track_settings),
     'signed',(select coalesce(jsonb_agg(jsonb_build_object('n',btrim(coalesce(l.first_name,r.first_name)||' '||coalesce(l.last_name,'')),'ph',l.phone,'q',r.tracking->>'question','at',r.created_at) order by r.created_at),'[]') from public.webinar_registrations r left join public.prephub_leads l on l.id = r.lead_id
       where r.source = 'prephub-live' and r.session_at = ((ev + time '19:00') at time zone 'America/New_York')),
     'wins',(select coalesce(jsonb_agg(jsonb_build_object('n',w.first_name,'w',w.win,'ok',w.may_share,'by',w.source,'at',w.created_at) order by w.may_share desc,w.created_at),'[]') from private.event_wins w where w.event_date = ev),
