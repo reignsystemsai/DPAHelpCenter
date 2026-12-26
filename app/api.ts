@@ -1,0 +1,34 @@
+// Everything the app knows comes from the ft-homes function. Before launch it answers with made-up homes and people.
+import * as Files from 'expo-document-picker';
+const URL_ = process.env.EXPO_PUBLIC_API || 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-homes';
+
+export type Home = { id: string; sample: boolean; price: number; beds: number | null; baths: number | null; sqft: number | null; address: string; city: string; state: string; zip: string | null; lat: number | null; lng: number | null; photos: string[]; brokerage: string; about: string | null; feed_id: string | null; listing_id: string | null };
+export type Feed = { id: string; name: string; note: string | null; logo: string | null; on: string | null };
+export type Slot = { at: string; day: string; time: string };
+export type Showing = Slot & { status: 'pending' | 'accepted' | 'confirmed'; home: string; address: string };
+export type Who = { first: string; agent: { first: string; name: string; photo: string | null; cities: string[] } | null; signed: boolean; agreement: { text: string; pay: string } | null; shared: string[]; showings: Showing[]; token?: string; changed?: boolean };
+export type Pro = { id: string; name: string; person: string; phone?: string; website: string | null };
+export type Mate = { role: string; name: string; state: string; done: boolean; pro?: Pro | null; choices?: Pro[] };
+export type Step = { id: string; title: string; about: string; pros: string[]; done: boolean; due?: string | null };
+export type Doc = { kind: string; name: string; shared: boolean; file: string | null; on: string | null };
+export type Docs = { files: Doc[]; lender: { identity: number; pay: number; bank: number; tax: number } };
+export type Msg = { me: 'client' | 'agent'; body: string; at: string };
+export type Board = { name: string; role: string; hours: { weekday: number; opens: string; closes: string }[]; open: Slot[]; showings: (Slot & { id: string; status: string; client: string; phone: string | null; address: string; city: string; price: number; listing: { office: string; agent: string | null; phone: string | null } })[]; clients: { id: string; first: string; phone: string; status?: string; last: { sender: string; body: string } | null; files: Doc[]; steps: Step[] }[] };
+export class Problem extends Error { locked = false; signin = false; sign = false; }
+
+export async function call<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
+  const r = await fetch(URL_, { method: 'POST', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, app: true, ...body }) }).catch(() => null).finally(() => clearTimeout(t));
+  if (!r) throw new Problem("We couldn't connect. Check your signal and try again.");
+  const j = await r.json().catch(() => ({})); if (r.ok) return j as T;
+  throw Object.assign(new Problem(j.error || 'Something went wrong. Please try again.'), { locked: !!j.locked, signin: !!j.signin, sign: !!j.sign });
+}
+// Pick a file, send it straight to private storage, then have the server check it. Null means they changed their mind.
+export async function add(token: string, kind: string): Promise<Docs | null> {
+  const p = await Files.getDocumentAsync({ type: ['application/pdf', 'image/jpeg', 'image/png'], copyToCacheDirectory: true }); if (p.canceled) return null;
+  const f = p.assets[0], blob = f.file || (await (await fetch(f.uri)).blob()), type = f.mimeType || blob.type;
+  const r = await call<{ id: string; url: string }>('doc_add', { token, kind, name: f.name, type, size: f.size || blob.size });
+  const u = await fetch(r.url, { method: 'PUT', headers: { 'Content-Type': type }, body: blob }).catch(() => null); if (!u?.ok) throw new Problem("That file didn't come through. Try it again.");
+  return call<Docs>('doc_done', { token, id: r.id });
+}
+export const facts = (h: Home) => [h.beds && `${h.beds} bed`, h.baths && `${h.baths} bath`, h.sqft && `${h.sqft.toLocaleString('en-US')} sq ft`].filter(Boolean).join(', ');

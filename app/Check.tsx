@@ -15,7 +15,7 @@ export default function Check({ d, put }: { d: { lead: Lead; result: number | nu
     return <View style={s.col}><Text style={s.mut}>Your readiness score</Text><Text style={s.huge}>{d.result}%</Text><H>{d.result === 100 ? "You're DPA ready." : `You're ${d.result}% ready, and we're here to help you get to 100%.`}</H>
       <Text style={s.p}>On a {money(l.price)} home, you could get up to {money(help(l.price))} toward your down payment / closing costs if you qualify.</Text>
       <View>{rows.map(([t, y, why]) => <View key={t} style={s.row}><View style={{ flex: 1 }}><Text style={s.b}>{t}</Text>{!y && <Text style={s.mut}>{why}</Text>}</View><Text style={[s.b, { color: y ? N : R }]}>{y ? 'Ready' : 'Needs work'}</Text></View>)}</View>
-      <Btn t="Book my call" on={() => open(DPA + '/book')} /><Btn line t="Open my PrepHub" on={() => open(DPA + '/prephub')} /><Btn line t="Take it again" on={() => { put({ result: null }); setI(0); }} /></View>;
+      <Btn t="Book my call" on={() => open(DPA + '/book')} /><Btn line t="Open my plan" on={() => open(DPA + '/prephub')} /><Btn line t="Take it again" on={() => { put({ result: null }); setI(0); }} /></View>;
   }
   const steps: { h: string; ui: ReactNode; ok?: () => string; auto?: boolean; go?: string }[] = [
     { h: 'Will this be your first home?', auto: true, ui: <><Opt t="Yes, my first home" sel={l.first === 'yes'} on={() => { set({ first: 'yes' }); setI(1); }} /><Opt t="No, I've owned a home" sel={l.first === 'no'} on={() => { set({ first: 'no' }); setI(1); }} /><Text style={s.mut}>Haven't owned a home in the last three years? Many programs still count you as a first-time buyer, so choose yes.</Text></> },
