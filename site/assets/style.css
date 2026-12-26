@@ -4,7 +4,7 @@
 body{margin:0;font:400 17px/1.5 Inter,Arial,sans-serif;color:var(--n);background:#fff;-webkit-text-size-adjust:100%;min-height:100dvh;display:flex;flex-direction:column}
 [hidden]{display:none!important}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(16px + env(safe-area-inset-top)) 24px 16px;max-width:1160px;width:100%;margin:0 auto}
-.logo{display:flex;align-items:center;min-height:52px}.logo img{display:block;height:52px;width:auto}
+.logo{display:flex;align-items:center;min-height:52px}.logo img{display:block;height:42px;width:auto}
 #flag{font-size:14px;color:var(--m)}
 main{flex:1;outline:0;width:100%}
 h1{font-size:clamp(40px,6.6vw,76px);line-height:1.02;letter-spacing:-.045em;font-weight:700;margin:0;text-wrap:balance}h2{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.03em;margin:0;text-wrap:balance}
