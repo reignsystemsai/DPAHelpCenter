@@ -1,7 +1,7 @@
 // Webinar > Setup: the PREPHUB Live presentation, a room to practice in and the real room.
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; e.append(...k); return e; }, PRACTICE = 'a11ce000-0000-4000-8000-000000000001', LIVE = '7cc7ff7d-cba0-4192-88cb-ce6870ad9152';
 const room = (id, text, main) => { const a = H('a', main ? 'primary' : 'secondary', text); a.href = '/manager/live-room/?id=' + id; a.target = '_blank'; a.rel = 'noopener'; return a; };
-export const HOUR = [['7:00', 'Welcome'], ['7:05', 'Your story and the plan'], ['7:09', 'Wins circle'], ['7:19', 'Motivation'], ['7:25', 'The programs'], ['7:40', 'How to use PREPHUB'], ['7:46', 'Why now'], ['7:49', 'Questions'], ['7:56', 'One step, and next month']];
+export const HOUR = [['7:00', 'Trust: your story and your license'], ['7:07', 'Wins'], ['7:15', 'The problem: rent and credit'], ['7:22', 'The help: programs, PREPHUB, your team'], ['7:36', 'Why now'], ['7:41', 'Questions'], ['7:49', 'What’s next, links, save your spot']];
 const card = () => H('section', 'panel lp', H('div', 'lp-in', Object.assign(new Image(), { src: '/prephub-live/doug-host.webp', alt: 'Down Payment Doug', width: 120, height: 120 }), H('div', '', H('h3', '', 'PREPHUB Live presentation'), H('p', '', 'Slides, your script and the clock, all in the room. Works on your phone or computer.'))),
   H('div', 'lp-b', room(PRACTICE, 'Practice Room', true), room(LIVE, 'Real room for Tuesday')), H('p', 'lp-n', 'Practice first. Clients never get a link to the Practice Room. In the real room, people see you only after you tap Go live.'),
   H('details', '', H('summary', '', 'Outline for the hour'), H('ol', '', ...HOUR.map(([t, w]) => H('li', '', H('strong', '', t), H('span', '', w))))));
