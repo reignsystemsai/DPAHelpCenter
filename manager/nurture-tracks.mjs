@@ -1,9 +1,11 @@
 // PrepHub > Nurture tracks: every track in one place. Tap a track to see each step, tap a step to read the exact words.
 // The words come from the same files and tables that send them, so this page can't drift from what people really get.
-import { templates, taxHelpButton } from './nurture-templates.mjs?v=11';
+import { templates, taxHelpButton, startButton } from './nurture-templates.mjs?v=12';
+import { firstText } from './first-text.mjs?v=1';
+import { renderWelcomeV2 } from './dpa-welcome-v2.mjs?v=2';
 import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
-import { smsSteps, taxSmsSteps } from './prephub-sms-plan.mjs?v=2';
+import { smsSteps, taxSmsSteps } from './prephub-sms-plan.mjs?v=3';
 import { rows as PATHS } from './credit-journey-model.mjs';
 import { DPA_READINESS_STAGES } from './dpa-readiness-templates.mjs';
 import { EVENT, TOPICS, PROGRAMS } from './event-track.mjs?v=4';
@@ -22,8 +24,16 @@ const helped = (area, tool, id, two, button) => { const [start, t7, c7, t14, c14
   return [start, ...pair(3), t7, c7, ...pair(10), t14, c14, ...pair(21), t30, mail(id + '-month', 'Every month they stay quiet', new RegExp(id + '-month-'), { buttons: buttons(id + '-month', button) }), done]; };
 const income = () => helped('income and debts', '(dti|job)', 'income', [['dti', 'If it’s their income and debts'], ['job', 'If it’s their work history', 'Open my work history']], 'Open my calculator');
 const taxes = () => [...helped('taxes', 'taxes', 'taxes', [['copy', 'If they filed and need their copy'], ['file', 'If they haven’t filed both years']], 'Open my tax page'), mail('taxes-season', 'Once a year, in late January', /taxes-season-/, { buttons: buttons('taxes-season', 'Open my tax page') }), { when: 'The moment they tap Help me file my taxes', ch: 'text', subject: 'Text', about: 'To the client', body: helpText({ first: '{first_name}' }) }, { when: 'The moment they tap Help me file my taxes', ch: 'text', subject: 'Text', about: 'To your tax professional', body: partnerText({ name: 'Maria Lopez', phone: '3055550100' }) }];
+// Getting started: the welcome text and email shown here are the ones that really go out at signup.
+const welcomeEmail = () => renderWelcomeV2({ firstName: 'Maria', score: 75, state: 'FL', nextStep: 'credit', bookUrl: 'https://www.dpahelpcenter.com/', unsubscribeUrl: 'https://www.dpahelpcenter.com/' }).text.split('\n\n').filter(l => !/^Unsubscribe/.test(l)).map(l => l.replace(/: https:\S+$/, ' [their booking page]')).join('\n\n');
+const first = (k, when) => mail(k, when, new RegExp('autopilot_' + k + '$'), { buttons: [...(k === 'day-5' ? [['Watch the video']] : []), startButton(k, 'credit')] });
+const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text', body: firstText('Maria', 75, 'FL', '[their booking page]'), sent: /^prephub_sms_welcome$/ },
+  { when: 'Right after signup', ch: 'email', subject: 'Maria, your 75% PREPHUB plan is ready', body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [['Book your call']] },
+  call('Right after signup', 'Daisy’s welcome call', 'She welcomes them, tells them about PREPHUB and offers the link.'), text('missed'), text('login_2', 'Day 2, if they haven’t logged in'), first('day-2', 'Day 2'),
+  call('Day 3', 'Daisy calls', 'Second try, at a different time of day.'), text('login_4', 'Day 4, if they haven’t logged in'), first('day-5', 'Day 5'), text('login_7', 'Day 7, if they haven’t logged in'),
+  call('Day 10', 'Daisy calls', 'Third try.'), first('day-14', 'Day 14'), text('login_14', 'Day 14, last login reminder'), first('day-21', 'Day 21'), first('day-30', 'Day 30'), mail('monthly', 'Every month after that', /autopilot_month-email/)];
 export const TRACKS = [
-  { id: 'start', name: 'Getting started', who: 'New people, until they log in', people: x => !x.D && !x.lg, steps: () => [text('welcome'), mail('welcome', 'Right after signup', /autopilot_welcome$|intake_(welcome|lets_talk)/), call('Right after signup', 'Daisy’s welcome call', 'She welcomes them, tells them about PREPHUB and offers the link.'), text('missed'), text('login_2', 'Day 2, if they haven’t logged in'), mail('day-2', 'Day 2', /autopilot_day-2$/), call('Day 3', 'Daisy calls', 'Second try, at a different time of day.'), text('login_4', 'Day 4, if they haven’t logged in'), mail('day-5', 'Day 5', /autopilot_day-5$/), text('login_7', 'Day 7, if they haven’t logged in'), call('Day 10', 'Daisy calls', 'Third try.'), mail('day-14', 'Day 14', /autopilot_day-14$/), text('login_14', 'Day 14, last login reminder'), mail('day-21', 'Day 21', /autopilot_day-21$/), mail('day-30', 'Day 30', /autopilot_day-30$/), mail('monthly', 'Every month after that', /autopilot_month-email/)] },
+  { id: 'start', name: 'Getting started', who: 'New people, until they log in', people: x => !x.D && !x.lg, steps: () => starting() },
   { id: 'credit', name: 'Credit', who: 'Credit is what they need to work on', people: x => x.C && !x.D, credit: true },
   { id: 'taxes', name: 'Taxes', who: 'Missing one or both tax returns', people: x => x.T && !x.D, steps: () => taxes() },
   { id: 'income', name: 'Income', who: 'Income, debts and job history', people: x => (x.I || x.J) && !x.D, steps: () => income() },
@@ -32,7 +42,7 @@ export const TRACKS = [
 ];
 // Sample name, date and topic, so each message reads the way a person will see it.
 const next = Object.keys(TOPICS).filter(d => Date.parse(d + 'T23:59:00-05:00') > Date.now()).sort(), long = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : 'the last Tuesday of the month';
-const SAMPLE = { first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', tax_link: '[their tax page]', tax_help_link: '[one tap for help]', application_link: '[their link]', score: '75', section: 'their next step' };
+const SAMPLE = { first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', tax_link: '[their tax page]', tax_help_link: '[one tap for help]', application_link: '[their link]', score: '75', section: 'their next step', next: 'your credit', next_step: 'your credit', standing: 'Your readiness score is 75%.', score_line: 'your readiness score is 75%', step_link: '[their link]' };
 const fill = v => String(v || '').replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 const month = Date.now() - 30 * 864e5;
 export function nurture({ people, client, redraw }) {

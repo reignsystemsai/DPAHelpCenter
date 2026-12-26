@@ -1,4 +1,5 @@
 import {dpaStateOffer,dpaOfferSummary,resolveDpaOfferState} from "./dpa-state-offer.mjs";
+import { nextWords, nextPage, scoreLine } from "./next-step.mjs";
 import { renderDpaEmail, dpaEmailButton } from "./dpa-email-brand.mjs";
 export const INSTAGRAM = "https://www.instagram.com/douglasrthompson/";
 const highlight = id => "https://www.instagram.com/stories/highlights/" + id + "/";
@@ -52,11 +53,11 @@ const testimonials = {
 export const templates = {
   "manychat-welcome": ["Welcome to the DPA Help Center", "Here are your next steps after our Instagram conversation.", "I’m Douglas Thompson. Thanks for connecting with me on Instagram. When you’re ready, use the button below to open your application. If you’re still getting ready to buy, you can use PREPHUB to work through your next steps."],
   welcome: ["Welcome to PREPHUB", "Watch my two-minute video and see where to start.", "I’m Douglas Thompson. I made a short video to show you how PREPHUB works. Watch it, then log in and find your first step. If you’re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
-  "day-2": ["Got two minutes for your homebuying plan?", "Here’s the short PREPHUB video I sent.", "If you haven’t had a chance to watch the video, here it is again. It shows where to find your plan and what to do first. Start with one item you can get done today."],
-  "day-5": ["I’ll show you where to start in PREPHUB", "Find your first task and see how to work through it.", `Open your plan, look for the first unfinished section, and use the tools there. When you’re ready, upload your ${documentList} in My Documents.`],
-  "day-14": ["One step closer to buying a home", "Open your plan and pick one task for this week.", "I know life gets busy. Give yourself a few minutes this week to open PREPHUB and pick one thing you can finish. My short video will help you get started again."],
-  "day-21": ["Your documents have a home in PREPHUB", "Start with one document you already have.", `Open My Documents and start with one item you already have handy. Here’s what to upload: ${documentList}. You can come back for the rest. If a task is holding you up, tap Get help with my plan and tell my team where you’re stuck.`],
-  "day-30": ["Still planning to buy? I’m here to help", "Your PREPHUB plan is there when you’re ready.", "If buying is still on your list, open your plan and see what’s next. Watch the video for a quick refresher, or tap Get help with my plan if you want my team to walk through it with you."],
+  "day-2": ["Here’s your next step: {{next}}", "It’s waiting for you in PREPHUB.", "{{standing}} Your next step is {{next}}.\n\nPREPHUB shows you what to do first and keeps track of it for you.\n\nTap the button and you’re in. No password needed."],
+  "day-5": ["You don’t need any paperwork today", "Two minutes to see how this works.", "I made a two-minute video that shows you how PREPHUB works and where to start.\n\nYou don’t need any paperwork today. Just watch it, open your plan and see what’s next.\n\nMost people are closer than they think."],
+  "day-14": ["$50 million, gone in about six months", "Be ready before the next round.", "The last round of Florida Hometown Heroes had $50 million for down payment / closing costs. It was gone in about six months.\n\nThe money goes to the people who are ready. Everybody else waits for the next round.\n\nSo now is the time to get started. Your next step is {{next}}. Open your plan and get it moving this week."],
+  "day-21": ["Got a pay stub handy?", "One picture, and one thing is off your list.", "Here’s an easy one. Take a picture of your newest pay stub and add it to PREPHUB.\n\nLenders will ask for it, so that’s one thing already done. If you’re 1099, use your last tax return.\n\nThe rest can wait. Just start with one."],
+  "day-30": ["Still want to buy a home?", "Your plan is saved. Pick up where you left off.", "It’s been about a month, so I wanted to check on you.\n\nYour plan is still saved, and your next step is {{next}}. If you’re still thinking about buying, tap the button and pick up where you left off.\n\nIf now isn’t the time, that’s okay. It’ll be here when you’re ready. Want to talk it through? Call 1-833-302-8953."],
   monthly: ["How’s your homebuying plan coming along?", "Take a fresh look at your next step in PREPHUB.", "A lot can change in a month. If your income, savings, or timeline changed, take a look at your plan and update anything that’s new. I’ve included a short video to help you get back into it."],
   "welcome-back": ["Your PREPHUB plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PREPHUB. Your plan is ready for you whenever you have time to pick it up."],
   engaged: ["Here’s your next step in PREPHUB", "Use the tools in your next section to keep moving.", "Your PREPHUB score is {{score}}%. Open {{section}} and work on the first item that’s still waiting. Watch the video if you’d like me to walk you through it."],
@@ -115,6 +116,8 @@ export function templateKey(step) {
 }
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
+// Before the first login: one button that signs them in and opens their next step. Day 5 also carries the short video.
+export const startButton = (key, section) => ({ "day-2": ["See my next step", nextPage(section)], "day-5": ["Open my plan", "overview"], "day-14": ["Open my plan", nextPage(section)], "day-21": ["Add my pay stub", "documents"], "day-30": ["Pick up where I left off", nextPage(section)] })[key] || null;
 // Income and tax emails open right on the page they talk about, already signed in.
 export const incomeButton = (key, section) => key.startsWith("taxes-") ? ["Open my tax page", "taxes"] : !key.startsWith("income-") ? null : key.startsWith("income-job") || key === "income-month" && section === "job" ? ["Open my work history", "employment"] : ["Open my calculator", "income"];
 // Tax emails that offer help carry a second button. It opens the tax page with the request ready to send.
@@ -132,7 +135,7 @@ export function renderNurtureEmail(key, context, override = {}) {
   const monthly=key==="monthly" && Number.isInteger(cycle) && cycle>=1;
   const defaults = monthly ? monthlyCopy[(cycle-1)%monthlyCopy.length] : templates[key];
   if (!defaults) throw Error("Unknown nurture template");
-  const fill = value => brandPrepHub(value.replace(/{{(first|score|section|webinarDate)}}/g,(_,token)=>String(context[token] ?? "")));
+  const fill = value => brandPrepHub(value.replace(/{{(first|score|section|webinarDate|next|standing)}}/g,(_,token)=>String(token==="next"?nextWords(context.sectionKey):token==="standing"?scoreLine(context.score):context[token] ?? "")));
   const state = context.state === "FL" ? "FL" : "neutral";
   const offer = dpaStateOffer(state);
   const assistance = ["welcome","welcome-back","dpa-welcome","ready","manychat-welcome"].includes(key) ? dpaOfferSummary(offer) : "";
@@ -154,8 +157,8 @@ export function renderNurtureEmail(key, context, override = {}) {
   const socialProof = testimonial ? `
     <p><strong>Real buyers, real results</strong><br>${action(...testimonial)}<br>
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
-  const reminder = key.startsWith("webinar-live-"), income = incomeButton(key, context.sectionKey);
-  const main = key === "dpa-welcome" || httpsUrl(context.video);
+  const reminder = key.startsWith("webinar-live-"), start = startButton(key, context.sectionKey), income = start || incomeButton(key, context.sectionKey);
+  const main = (!start || key === "day-5") && (key === "dpa-welcome" || httpsUrl(context.video));
 
   const comment = dpa
     ? `<p>Started your application? ${action("Comment STARTED on this video",reel[1])}. My team will see it, welcome you into the community, and make sure you've got what you need for your next step.</p>`
@@ -170,13 +173,13 @@ export function renderNurtureEmail(key, context, override = {}) {
     ${main ? `<div>${dpaEmailButton(key === "dpa-welcome" ? offer.headline : (reminder ? "Join the PREPHUB live room" : "Watch the video"),
       key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}</div>` : ""}
     ${socialProof}
-    ${linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}
+    ${start ? "" : linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}
     <p>${dpa || key==="manychat-welcome"
       ? dpaEmailButton("Start or resume your application",httpsUrl(context.applicationURL)||APPLICATION_URL,{secondary:true})
       : income ? "" : dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>
     ${key==="manychat-welcome" && context.login ? `<p>${dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>` : ""}
     <p>Douglas Thompson<br>DPA Help Center</p>
-    <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks].filter(Boolean).join(" · ")}</p>
+    <p>${[action("Follow me on Instagram",INSTAGRAM),...(start ? [] : stageLinks)].filter(Boolean).join(" · ")}</p>
     `
   })};
 }

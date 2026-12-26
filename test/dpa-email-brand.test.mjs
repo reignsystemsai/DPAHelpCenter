@@ -55,11 +55,12 @@ test('all nurture templates use the approved webinar wordmark and retain their a
       applicationURL:signedLink.replace("/prephub/open.html","/application/"),address,unsubscribe:unsubscribeUrl
     });
     branded(message.html);
-    assert.ok(message.html.includes(workshopUrl), key);
+    const start = /^day-/.test(key); // Before the first login: one button to their plan, and only day 5 carries the video.
+    if (!start || key === 'day-5') assert.ok(message.html.includes(workshopUrl), key);
     if (['dpa-welcome','ready','application','manychat-welcome'].includes(key)) {
       assert.ok(message.html.includes(signedLink.replace('/prephub/open.html','/application/')),key);
     }
-    if (/^(income|taxes)-/.test(key)) assert.match(message.html, /open\.html\?view=(income|employment|taxes)#test-entry/, key);
+    if (start || /^(income|taxes)-/.test(key)) assert.match(message.html, /open\.html\?view=(overview|documents|income|employment|taxes)#test-entry/, key);
     else if (!['dpa-welcome','ready','application'].includes(key)) assert.ok(message.html.includes(signedLink),key);
     assert.doesNotMatch(message.subject + message.body, /\b(?:PrepHub|Prep Hub)\b/);
   }

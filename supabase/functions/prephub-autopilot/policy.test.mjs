@@ -95,7 +95,7 @@ test("uses current lead fields and the approved pinned Reel targets", () => {
     assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/Dgbp_4iRogS\/">Watch it here\.<\/a><br><small>For those who qualify, program rules apply\.<\/small>/);
     assert.doesNotMatch(html,/START HERE|Comment (START|PREPHUB|STARTED)\b/i);
   }
-  for (const key of ["completed","almost-ready","webinar-live-7d","day-2"]) {
+  for (const key of ["completed","almost-ready","webinar-live-7d"]) {
     const {html}=renderNurtureEmail(key,{...publisher,...nurtureLeadContext(jordan)});
     assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/DgbuMNQxFR2\/">Comment PREPHUB on this video<\/a>/);
   }
