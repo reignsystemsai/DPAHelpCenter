@@ -8,7 +8,7 @@ import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=4';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
 import { READY_LETTERS, letterWords, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=2';
-import { EVENT, TOPICS, PROGRAMS } from './event-track.mjs?v=4';
+import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=5';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
 const mail = (k, when, sent, extra = {}) => { const [subject, , body] = templates[k]; return { when, ch: 'email', subject, body, sent, ...extra }; };
@@ -76,7 +76,8 @@ export function nurture({ people, client, redraw }) {
   const node = raw => {
     const event = 'side' in raw, s = event ? said(raw) : raw, n = event ? (ev ? ev.sent[s.id] || 0 : null) : sent(s), id = where + (s.id || s.when + s.subject), b = H('button', 'nt-t'), words = H('div', 'nt-w', s.ch === 'text' ? spaceText(fill(s.body)).replace(/(\[[^\]]*link\])/g, '\n$1').replace(/\n\n(\[)/g, '\n$1') : fill(s.body)), box = H('div', 'nt-n', b, words);
     b.type = 'button'; const show = on => { words.hidden = !on; b.setAttribute('aria-expanded', on); shown[on ? 'add' : 'delete'](id); }; show(shown.has(id));
-    if (s.buttons) words.append(H('div', 'nt-b', s.buttons.map(([t]) => H('span', '', t))));
+    if (s.call) words.append('\n\n' + s.call);
+    if (s.buttons) words.append(H('div', 'nt-b', [...(s.call ? [BOOK] : []), ...s.buttons].map(([t]) => H('span', '', t))));
     if (event && s.ch !== 'call') { const e = H('button', 'nt-x', 'Edit the words'); e.type = 'button'; e.onclick = () => editor(s, words); words.append(e); }
     b.append(H('span', 'nt-c', NAME[s.ch] + (s.about ? ' · ' + s.about : '')), H('strong', '', s.ch === 'text' && s.about ? s.about : s.ch === 'text' ? (s.title || 'Text message') : fill(s.subject)), H('em', '', (n == null ? 'Tap to read' : n ? n + (s.ch === 'call' ? ' called' : ' sent') + ' in the last 30 days' : 'None ' + (s.ch === 'call' ? 'called' : 'sent') + ' in the last 30 days') + (s.edited ? ' · edited' : '')));
     b.onclick = () => show(words.hidden && !box.querySelector('.nt-e'));
