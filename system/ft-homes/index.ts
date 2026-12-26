@@ -3,6 +3,7 @@
 // Everything here answers "closed" to the public until ft_settings.live is true. Until then the app and the private preview see made-up homes and people only.
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { PROVIDERS, login as feedLogin, mapHome, page as feedPage, sync } from "./feed.ts";
+import { best, clock, fit, length, miles, minutes, rework } from "./route.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -49,27 +50,71 @@ async function pool(c: any) {
   const all = take(await db.from("ft_agents").select("*").or("role.eq.agent,and(role.eq.owner,shows.eq.true)").eq("active", true).eq("sample", c.sample).order("assigned_at", { nullsFirst: true }).limit(200)).filter(near), rest = all.filter((x: any) => !c.past_agents.includes(x.id)); return (rest.length ? rest : all).slice(0, 40);
 }
 // Open hours in Eastern time, on the hour, from tomorrow out one week, minus what is already booked.
-async function times(agent: any) {
-  const taken = new Set(take(await db.from("ft_showings").select("slot").eq("agent_id", agent.id).in("status", OPEN).gt("slot", new Date().toISOString())).map((s: any) => Date.parse(s.slot)));
+async function times(agent: any, o: any = {}) { // o.skip: showings being moved. o.today: same day is fine. o.wide: any daytime hour, because the listing office picked it.
+  const taken = new Set(take(await db.from("ft_showings").select("id,slot").eq("agent_id", agent.id).in("status", OPEN).gt("slot", new Date().toISOString())).filter((s: any) => !o.skip?.includes(s.id)).map((s: any) => Date.parse(s.slot)));
+  const own = new Set(o.own || []); // their calendar already holds these hours for the showings being moved
   const busy: number[][] = agent.source_id ? take(await db.rpc("ft_busy", { p_agent: agent.id })) : []; // their RealtorLeve calendar
   const out: number[] = [], days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], today = fmt(Date.now(), { dateStyle: "short" });
   for (let t = Math.ceil(Date.now() / 36e5) * 36e5, end = t + 7 * 864e5; t < end; t += 36e5) {
-    if (taken.has(t) || busy.some(([a, z]) => t < z && t + 36e5 > a) || fmt(t, { dateStyle: "short" }) === today) continue;
+    if (taken.has(t) || (!own.has(t) && busy.some(([a, z]) => t < z && t + 36e5 > a)) || (!o.today && fmt(t, { dateStyle: "short" }) === today)) continue;
     const h = fmt(t, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), d = days.indexOf(fmt(t, { weekday: "short" }));
-    if ((agent.hours || []).some((x: any) => x.weekday === d && h >= x.opens && h < x.closes)) out.push(t);
+    if (o.wide ? h >= "08:00" && h <= "20:00" : (agent.hours || []).some((x: any) => x.weekday === d && h >= x.opens && h < x.closes)) out.push(t);
   }
   return out;
 }
 const slotView = (t: number) => ({ at: new Date(t).toISOString(), day: fmt(t, { weekday: "short", month: "short", day: "numeric" }), time: fmt(t, { hour: "numeric", minute: "2-digit" }) });
 async function me(c: any) {
   const met = !c.kept && c.agent_id ? take(await (c.sample ? db.from("ft_showings").select("id").eq("client_id", c.id).eq("agent_id", c.agent_id).in("status", OPEN) : db.from("ft_showings").select("id").eq("client_id", c.id).eq("agent_id", c.agent_id).eq("status", "confirmed").lt("slot", new Date().toISOString())).limit(1)).length > 0 : false; // in the preview, booking is enough to try the buttons
-  let q = db.from("ft_showings").select("id,ft_agents(first_name,photo_url),ft_homes(address)").eq("client_id", c.id).order("slot", { ascending: false }).limit(5); q = c.sample ? q.in("status", OPEN) : q.eq("status", "confirmed").lt("slot", new Date().toISOString()).gt("slot", new Date(Date.now() - 30 * 864e5).toISOString());
-  const seen = take(await q), rated = seen.length ? take(await db.from("ft_ratings").select("showing_id").in("showing_id", seen.map((s: any) => s.id))).map((r: any) => r.showing_id) : [], owe = seen.find((s: any) => !rated.includes(s.id));
-  const shows = take(await db.from("ft_showings").select("slot,status,home_id,ft_homes(address,city)").eq("client_id", c.id).in("status", OPEN).gt("slot", new Date().toISOString()).order("slot"));
+  let q = db.from("ft_showings").select("id,slot,agent_id,ft_agents(first_name,photo_url),ft_homes(address)").eq("client_id", c.id).order("slot", { ascending: false }).limit(12); q = c.sample ? q.in("status", OPEN) : q.eq("status", "confirmed").lt("slot", new Date().toISOString()).gt("slot", new Date(Date.now() - 30 * 864e5).toISOString());
+  const seen = take(await q), rated = seen.length ? take(await db.from("ft_ratings").select("showing_id").in("showing_id", seen.map((s: any) => s.id))).map((r: any) => r.showing_id) : [], visit = (s: any) => s.agent_id + slotView(Date.parse(s.slot)).day, done = seen.filter((s: any) => rated.includes(s.id)).map(visit), owe = seen.find((s: any) => !done.includes(visit(s))); // one rating per day out, even for four homes
+  const shows = take(await db.from("ft_showings").select(`id,slot,status,home_id,tour_id,ft_homes(${HOME})`).eq("client_id", c.id).in("status", OPEN).gt("slot", new Date().toISOString()).order("slot"));
   const a = await agreement(c.sample);
   const l = c.lead_id && !c.signed_at ? take(await db.from("prephub_leads").select("last_name").eq("id", c.lead_id).maybeSingle()) : null;
-  return { first: c.first_name, full: c.sample ? `${c.first_name} Sample` : [c.first_name, l?.last_name].filter(Boolean).join(" "), agent: agentView(await agentOf(c.agent_id)), kept: c.kept, met, rate: owe ? { id: owe.id, first: owe.ft_agents.first_name, photo: owe.ft_agents.photo_url, address: owe.ft_homes.address } : null, signed: !!c.signed_at, agreement: a && { text: a.text, pay: c.own_pay || a.pay }, shared: c.shared,
-    showings: shows.map((s: any) => ({ ...slotView(Date.parse(s.slot)), status: s.status, home: s.home_id, address: `${s.ft_homes.address}, ${s.ft_homes.city}` })) };
+  return { first: c.first_name, full: c.sample ? `${c.first_name} Sample` : [c.first_name, l?.last_name].filter(Boolean).join(" "), agent: agentView(await agentOf(c.agent_id)), kept: c.kept, met, rate: owe ? { id: owe.id, first: owe.ft_agents.first_name, photo: owe.ft_agents.photo_url, address: seen.filter((s: any) => visit(s) === visit(owe)).length > 1 ? "Your showings on " + slotView(Date.parse(owe.slot)).day : owe.ft_homes.address } : null, signed: !!c.signed_at, agreement: a && { text: a.text, pay: c.own_pay || a.pay }, shared: c.shared,
+    showings: await Promise.all(shows.map(async (s: any) => ({ id: s.id, ...slotView(Date.parse(s.slot)), status: s.status, home: s.home_id, h: s.ft_homes, tour: s.tour_id, cal: s.status === "confirmed" || c.sample ? await calLink(s.id) : null, address: `${s.ft_homes.address}, ${s.ft_homes.city}` }))) };
+}
+
+// A calendar file for one showing. The link is signed, so only the people it was given to can open it.
+const seal = async (t: string) => (await sha(`${t}:${env("SUPABASE_SERVICE_ROLE_KEY")}`)).slice(0, 32);
+const calLink = async (id: string) => `${env("SUPABASE_URL")}/functions/v1/ft-homes?cal=${id}&s=${await seal("cal:" + id)}`;
+async function calendar(u: URLSearchParams) {
+  const id = u.get("cal") || ""; if (!same(await seal("cal:" + id), u.get("s") || "")) return new Response("Not found", { status: 404 });
+  const s = take(await db.from("ft_showings").select("slot,status,ft_homes(address,city,state,zip),ft_agents(first_name,last_name)").eq("id", id).maybeSingle()); if (!s || !OPEN.includes(s.status)) return new Response("This showing isn't on anymore.", { status: 410 });
+  const t = (x: number) => new Date(x).toISOString().replace(/[-:]|\.\d{3}/g, ""), at = Date.parse(s.slot), h = s.ft_homes, esc = (x: string) => x.replace(/[\\;,]/g, (y) => "\\" + y).replace(/\n/g, "\\n"), where = `${h.address}, ${h.city}, ${h.state} ${h.zip || ""}`.trim();
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//First-Time Homebuyers//Showings//EN", "METHOD:PUBLISH", "BEGIN:VEVENT", `UID:${id}@fthomebuyers.com`, `DTSTAMP:${t(Date.now())}`, `DTSTART:${t(at)}`, `DTEND:${t(at + 18e5)}`, `SUMMARY:${esc(`Home showing at ${h.address}`)}`, `LOCATION:${esc(where)}`, `DESCRIPTION:${esc(`${s.ft_agents.first_name} ${s.ft_agents.last_name} from First-Time Homebuyers will meet you there.`)}`, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Home showing", "TRIGGER:-PT1H", "END:VALARM", "END:VEVENT", "END:VCALENDAR"];
+  return new Response(lines.join("\r\n") + "\r\n", { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="showing.ics"', "Cache-Control": "private, no-store" } });
+}
+// Where a trip starts or ends: a street address from the Census map, or the middle of a city or ZIP we have homes in.
+async function spot(q: string) {
+  const t = q.trim().slice(0, 160); if (!t) return null;
+  if (/\d+\s+\S/.test(t)) { const r = await fetch(`https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&format=json&address=${encodeURIComponent(t)}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json()).catch(() => null), m = r?.result?.addressMatches?.[0]; if (m) return { lat: m.coordinates.y, lng: m.coordinates.x, name: t }; }
+  const zip = t.match(/\b(\d{5})(?:-\d{4})?$/)?.[1], city = t.replace(/,?\s*(FL|Florida)?\s*\d*$/i, "").split(",").pop()!.replace(/[%_\\,()."]/g, " ").trim(); let q2 = db.from("ft_homes").select("lat,lng").not("lat", "is", null).limit(60); q2 = zip ? q2.eq("zip", zip) : city.length > 2 ? q2.ilike("city", city + "%") : q2.eq("id", "-");
+  const h = take(await q2); if (!h.length) return null; const mid = (k: string) => h.reduce((x: number, y: any) => x + Number(y[k]), 0) / h.length; return { lat: mid("lat"), lng: mid("lng"), name: t };
+}
+async function plan(c: any, b: any) {
+  const ids = [...new Set((Array.isArray(b.homes) ? b.homes : []).filter((x: any) => typeof x === "string"))].slice(0, 6), found = take(await db.from("ft_homes").select(HOME).in("id", ids).in("sample", c.sample ? [true, false] : [false]).eq("status", "Active"));
+  const homes = ids.map((x) => found.find((h: any) => h.id === x)).filter((h: any) => h && h.lat && h.lng).map((h: any) => ({ ...h, lat: Number(h.lat), lng: Number(h.lng) })); if (homes.length < 2) return { error: "Pick at least two homes that are still for sale." };
+  const S = await spot(String(b.start || "")), E = b.end ? await spot(String(b.end)) : null; if (b.start && !S) return { error: "We couldn't find where you're starting. Try a street address with the city." }; if (b.end && !E) return { error: "We couldn't find where you're ending. Try a street address with the city." };
+  const { order, miles: total } = best(homes, S, E), who = await pool(c), mine = take(await db.from("ft_showings").select("slot").eq("client_id", c.id).in("status", OPEN)).map((x: any) => Date.parse(x.slot)), open = (await Promise.all(who.map(times))).map((l) => l.filter((t) => !mine.includes(t))), hour = (t: number) => Number(fmt(t, { hour: "2-digit", hourCycle: "h23" }));
+  const day = (t: number) => slotView(t).day, part = (t: number) => (b.part === "morning" ? hour(t) < 12 : b.part === "afternoon" ? hour(t) >= 12 : true), n = order.length; let at: number[] | null = null;
+  // All in one day if someone can. If not, the same agent takes the rest the next day they can.
+  const one = fit(order, open, (t: number, last = false) => (!b.day || day(t) === b.day) && (last || part(t)), day); if (one) at = one.at;
+  for (let k = n - 1; k >= 1 && !at; k--) for (const mine of open) { const a = fit(order.slice(0, k), [mine], (t: number, last = false) => (!b.day || day(t) === b.day) && (last || part(t)), day); if (!a) continue; const from = a.at[k - 1], z = fit(order.slice(k), [mine], (t: number, last = false) => t > from && day(t) !== day(from) && (last || part(t)), day); if (z && (!at || z.at[z.at.length - 1] < at[n - 1])) at = [...a.at, ...z.at]; }
+  if (!at) return { error: `No agent is open for all ${n} ${b.day ? "that day" : "this week"}. Try another day, or pick fewer homes.` };
+  const pin = (x: any) => x && { lat: x.lat, lng: x.lng, name: x.name };
+  return { stops: order.map((h: any, i: number) => { const first = !i || day(at![i]) !== day(at![i - 1]); return { h, ...slotView(at![i]), drive: !first ? minutes(miles(order[i - 1], h)) : S ? minutes(miles(S, h)) : null }; }), home: E ? minutes(miles(order[n - 1], E)) : null, miles: Math.round(total), saves: Math.round(length(homes, S, E) - total), from: S?.name || null, to: E?.name || null, trip: { s: pin(S), e: pin(E) } };
+}
+// A listing office gave a different time: what the rest of that buyer's trip should look like now.
+async function change(a: any, b: any) {
+  const all = take(await db.from("ft_showings").select(`id,slot,status,client_id,tour_id,trip,ft_homes(${HOME})`).eq("agent_id", a.id).in("status", OPEN).gt("slot", new Date().toISOString()).order("slot")).map((x: any) => ({ ...x, at: Date.parse(x.slot), day: slotView(Date.parse(x.slot)).day })), it = all.find((x: any) => x.id === b.id); if (!it) return { error: "That showing changed. Pull up the list again." };
+  if (!b.at) { const mine = all.filter((x: any) => x.client_id === it.client_id && x.status !== "confirmed"); return { open: (await times(a, { skip: mine.map((x: any) => x.id), own: mine.map((x: any) => x.at), today: true, wide: true })).map(slotView) }; }
+  const at = Date.parse(b.at), to = slotView(at || 0).day, group = all.filter((x: any) => x.client_id === it.client_id && (x.id === it.id || x.day === it.day || x.day === to)), loose = group.filter((x: any) => x.id !== it.id && x.status !== "confirmed"), skip = [it.id, ...loose.map((x: any) => x.id)], own = [it.at, ...loose.map((x: any) => x.at)];
+  if (!(await times(a, { skip, own, today: true, wide: true })).includes(at) || group.some((x: any) => x.id !== it.id && x.status === "confirmed" && x.at === at)) return { error: "You're busy then. Pick another time they offered." };
+  const hours = await times(a, { skip, own, today: true }), pt = (x: any) => ({ id: x.id, lat: Number(x.ft_homes.lat) || 0, lng: Number(x.ft_homes.lng) || 0, at: x.at }), trip = it.trip || {}, out: any[] = [], days = [...new Set([to, it.day])], floor = (d: string) => Math.min(...group.filter((x: any) => x.day === d).map((x: any) => x.at), d === to ? at : Infinity); let left: any[] = [];
+  for (const d of days) { const here = group.filter((x: any) => (x.id === it.id ? to : x.day) === d); if (!here.length) continue; const w = rework(here.map((x: any) => ({ ...pt(x), fixed: x.id === it.id ? at : x.status === "confirmed" ? x.at : 0 })), hours.filter((t) => slotView(t).day === d && t >= floor(d)), trip.s, trip.e); out.push(...w.stops); left.push(...w.left); }
+  if (left.length) { const used = out.map((x) => x.at), rest = best(left.map((id: string) => pt(group.find((x: any) => x.id === id))), trip.s, trip.e).order, late = Math.max(at, it.at), w = fit(rest, [hours.filter((t) => !used.includes(t))], (t: number) => t > late && !days.includes(slotView(t).day), (t: number) => slotView(t).day); if (!w) return { error: "There's no room for every home this week. Message your buyer to pick what matters most." }; rest.forEach((x: any, i: number) => out.push({ id: x.id, at: w.at[i] })); }
+  out.sort((x, y) => x.at - y.at);
+  return { it, stops: out.map((x, i) => { const g = group.find((y: any) => y.id === x.id), p = i && slotView(out[i - 1].at).day === slotView(x.at).day ? group.find((y: any) => y.id === out[i - 1].id) : null; return { id: x.id, h: g.ft_homes, ...slotView(x.at), was: g.at === x.at ? null : `${g.day === slotView(x.at).day ? "" : g.day + ", "}${slotView(g.at).time}`, set: x.id === it.id || g.status === "confirmed", tight: !!x.tight, drive: p ? minutes(miles(pt(p), pt(g))) : null }; }) };
 }
 
 // ---- Showings
@@ -81,7 +126,7 @@ async function passOn(s: any) {
   for (const x of others) {
     if (!(await times(x)).includes(Date.parse(s.slot))) continue;
     const r = await db.from("ft_showings").update({ agent_id: x.id, asked, asked_at: new Date().toISOString(), status: "pending" }).eq("id", s.id).eq("agent_id", s.agent_id).in("status", ["pending", "declined"]).select("id"); if (r.error || !r.data.length) continue;
-    take(await db.from("ft_agents").update({ assigned_at: new Date().toISOString() }).eq("id", x.id)); take(await db.from("ft_clients").update({ agent_id: x.id, past_agents: [...new Set([...c.past_agents, s.agent_id])] }).eq("id", c.id));
+    take(await db.from("ft_agents").update({ assigned_at: new Date().toISOString() }).eq("id", x.id)); if (!s.tour_id) take(await db.from("ft_clients").update({ agent_id: x.id, past_agents: [...new Set([...c.past_agents, s.agent_id])] }).eq("id", c.id)); // on a trip, one covered home doesn't change who has the rest
     await ask(s.id); return;
   }
   take(await db.from("ft_showings").update({ status: "declined", asked, answered_at: new Date().toISOString() }).eq("id", s.id)); await tell(c, c.kept ? `Your agent can't make that time. Open the app to pick another one.` : `That showing time is no longer open. Open the app to pick another time.`);
@@ -219,11 +264,11 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
   if (!a || (!a.active && !a.sample)) return reply({ error: "Sign in again.", signin: true }, 401);
   const realtor = ["agent", "owner"].includes(a.role);
   const board = async () => {
-    const soon = new Date(Date.now() - 6 * 36e5).toISOString(), shows = realtor ? take(await db.from("ft_showings").select("id,slot,status,client_id,ft_homes(address,city,state,price,brokerage,list_agent,list_phone),ft_clients(first_name,phone)").eq("agent_id", a.id).in("status", OPEN).gt("slot", soon).order("slot")) : [];
+    const soon = new Date(Date.now() - 6 * 36e5).toISOString(), shows = realtor ? take(await db.from("ft_showings").select(`id,slot,status,client_id,ft_homes(${HOME},list_agent,list_phone),ft_clients(first_name,phone)`).eq("agent_id", a.id).in("status", OPEN).gt("slot", soon).order("slot")) : [];
     const mine = realtor ? take(await db.from("ft_clients").select("*").eq("agent_id", a.id).gt("code_expires_at", new Date().toISOString())) : take(await db.from("ft_team").select("status,ft_clients(*)").eq("pro_id", a.id).order("chosen_at", { ascending: false })).map((x: any) => ({ ...x.ft_clients, status: x.status }));
     const last = take(await db.from("ft_messages").select("client_id,sender,body").eq("agent_id", a.id).order("id", { ascending: false }).limit(300));
     return { name: `${a.first_name} ${a.last_name}`, photo: a.photo_url, score: realtor ? take(await db.rpc("ft_scores", { p_agent: a.id }))[0] || null : null, role: a.role, hours: a.hours, open: realtor ? (await times(a)).slice(0, 60).map(slotView) : [],
-      showings: shows.map((s: any) => ({ id: s.id, ...slotView(Date.parse(s.slot)), status: s.status, client: s.ft_clients.first_name, phone: s.status === "pending" ? null : s.ft_clients.phone, address: s.ft_homes.address, city: `${s.ft_homes.city}, ${s.ft_homes.state}`, price: s.ft_homes.price, listing: { office: s.ft_homes.brokerage, agent: s.ft_homes.list_agent, phone: s.ft_homes.list_phone } })),
+      showings: shows.map((s: any) => ({ id: s.id, ...slotView(Date.parse(s.slot)), h: s.ft_homes, status: s.status, client: s.ft_clients.first_name, phone: s.status === "pending" ? null : s.ft_clients.phone, address: s.ft_homes.address, city: `${s.ft_homes.city}, ${s.ft_homes.state}`, price: s.ft_homes.price, listing: { office: s.ft_homes.brokerage, agent: s.ft_homes.list_agent, phone: s.ft_homes.list_phone } })),
       clients: await Promise.all(mine.map(async (c: any) => ({ id: c.id, first: c.first_name, phone: c.phone, status: c.status, last: last.find((m: any) => m.client_id === c.id) || null, saved: realtor ? (await favorites(c)).slice(0, 20).map((h: any) => ({ id: h.id, address: h.address, city: h.city, price: h.price, gone: h.gone })) : [], steps: realtor ? (await journey(c)).steps.map((s: any) => ({ id: s.id, title: s.title, done: s.done, due: s.due })) : [], files: realtor ? (await docs(c)).files.map((f: any) => (f.shared ? f : { kind: f.kind, name: f.name, shared: false })) : [] }))) };
   };
   const theirs = async (id: unknown) => { const c = take(await db.from("ft_clients").select("*").eq("id", String(id)).maybeSingle()); if (!c) return null; if (realtor) return c.agent_id === a.id ? c : null; return take(await db.from("ft_team").select("client_id").eq("client_id", c.id).eq("pro_id", a.id).maybeSingle()) ? c : null; };
@@ -242,6 +287,12 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
     if (b.answer === "set") await tell(x.ft_clients, `Your showing is confirmed.\n\n${x.ft_homes.address}, ${x.ft_homes.city}\n${when(x.slot)}\n\n${a.first_name} will meet you there.`);
     if (b.answer === "no") await passOn(s); if (b.answer === "unavailable" || b.answer === "cancel") await tell(x.ft_clients, `${x.ft_homes.address} can't be shown on ${when(x.slot)}. Open the app to pick another time.`);
     return reply(await board());
+  }
+  if (b.action === "pro_move") {
+    const w: any = realtor ? await change(a, b) : { error: "Only the agent can do that." }; if (w.error) return reply(w, 409); if (!b.sure || w.open) return reply({ open: w.open, stops: w.stops });
+    if (JSON.stringify(w.stops.map((x: any) => [x.id, x.at])) !== JSON.stringify(b.sure)) return reply({ stops: w.stops, fresh: true }); // something changed since they looked, so show it again
+    if (!take(await db.rpc("ft_move", { p_agent: a.id, p_ids: w.stops.map((x: any) => x.id), p_slots: w.stops.map((x: any) => x.at), p_set: w.it.id }))) return reply({ error: "Your calendar just changed. Try that again." }, 409);
+    const c = take(await db.from("ft_clients").select("*").eq("id", w.it.client_id).single()); await tell(c, `${a.first_name} updated your showings so the route still makes sense.\n\n${w.stops.map((x: any) => `${x.day}, ${x.time}: ${x.h.address}`).join("\n")}\n\nIf a time doesn't work, open the app to change it.`); return reply(await board());
   }
   if (b.action === "pro_hours") {
     const h = (Array.isArray(b.hours) ? b.hours : []).slice(0, 14).filter((x: any) => Number.isInteger(x.weekday) && x.weekday >= 0 && x.weekday < 7 && /^\d\d:00$/.test(x.opens) && /^\d\d:00$/.test(x.closes) && x.opens < x.closes).map((x: any) => ({ weekday: x.weekday, opens: x.opens, closes: x.closes }));
@@ -309,6 +360,7 @@ Deno.serve(async (req) => {
     ...(SITES.includes(origin) ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "content-type,authorization", "Access-Control-Allow-Methods": "POST,OPTIONS" } : {}) };
   const reply = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (req.method === "GET" && new URL(req.url).searchParams.has("cal")) try { return await calendar(new URL(req.url).searchParams); } catch (e) { console.error("ft-homes cal", e instanceof Error ? e.message : e); return new Response("Try again.", { status: 500 }); }
   if (req.method !== "POST") return reply({ error: "POST only" }, 405);
   try {
     const raw = await req.text(); if (raw.length > 60000) return reply({ error: "Too large" }, 413);
@@ -423,6 +475,20 @@ Deno.serve(async (req) => {
     }
     const agent = await agentOf(c.agent_id); if (!agent) return reply({ error: "We're matching you with a realtor. Check back soon." }, 409);
     if (b.action === "times") { const open = new Set<number>(); for (const x of await Promise.all((await pool(c)).map(times))) x.forEach((t) => open.add(t)); return reply({ slots: [...open].sort((x, y) => x - y).map(slotView) }); }
+    if (b.action === "plan") { const r: any = await plan(c, b); return reply(r, r.error ? 409 : 200); }
+    if (b.action === "book_trip") { // all or nothing, with one agent the whole way
+      if (!c.signed_at) return reply({ error: "Agree to your buyer agreement first.", sign: true }, 403);
+      const stops = (Array.isArray(b.stops) ? b.stops : []).slice(0, 6).map((x: any) => ({ home: String(x.home), at: Date.parse(x.at) })), homes = take(await db.from("ft_homes").select("id,address").in("id", stops.map((x: any) => x.home)).in("sample", c.sample ? [true, false] : [false]).eq("status", "Active"));
+      if (stops.length < 2 || homes.length !== stops.length || stops.some((x: any) => !x.at)) return reply({ error: "One of those homes just changed. Plan your route again." }, 409);
+      if (take(await db.from("ft_showings").select("id").eq("client_id", c.id).in("slot", stops.map((x: any) => new Date(x.at).toISOString())).in("status", OPEN)).length) return reply({ error: "You already have a showing at one of those times. Pick another day." }, 409);
+      for (const x of await pool(c)) {
+        const open = await times(x); if (!stops.every((y: any) => open.includes(y.at))) continue; const tour_id = crypto.randomUUID(), spotOf = (z: any) => (Number.isFinite(z?.lat) && Number.isFinite(z?.lng) ? { lat: z.lat, lng: z.lng } : null), trip = { s: spotOf(b.trip?.s), e: spotOf(b.trip?.e) };
+        const r = await db.from("ft_showings").insert(stops.map((y: any) => ({ client_id: c.id, home_id: y.home, agent_id: x.id, slot: new Date(y.at).toISOString(), tour_id, trip }))).select("id"); if (r.error) { if (r.error.code === "23505") continue; throw Error(r.error.message); }
+        take(await db.from("ft_agents").update({ assigned_at: new Date().toISOString() }).eq("id", x.id)); if (c.agent_id !== x.id) { take(await db.from("ft_clients").update({ agent_id: x.id }).eq("id", c.id)); c.agent_id = x.id; }
+        await tellPro(x, `New trip for you: ${stops.length} homes with ${c.first_name}, already in the best driving order.\n\n${stops.map((y: any) => `${slotView(y.at).day}, ${slotView(y.at).time}: ${homes.find((h: any) => h.id === y.home).address}`).join("\n")}\n\nOpen the app to answer YES or NO.`); return reply(await me(c));
+      }
+      return reply({ error: "Those times were just taken. Plan your route again." }, 409);
+    }
     if (b.action === "book") {
       if (!c.signed_at) return reply({ error: "Sign once before your first showing.", sign: true }, 403);
       const at = Date.parse(b.slot), gone = () => reply({ error: "That time was just taken. Pick another one." }, 409);

@@ -6,7 +6,7 @@ const URL_ = process.env.EXPO_PUBLIC_API || 'https://fklchtsxahepzfzgcqdp.supaba
 export type Home = { id: string; sample: boolean; price: number; beds: number | null; baths: number | null; sqft: number | null; address: string; city: string; state: string; zip: string | null; lat: number | null; lng: number | null; photos: string[]; brokerage: string; about: string | null; feed_id: string | null; listing_id: string | null; gone?: boolean };
 export type Feed = { id: string; name: string; note: string | null; logo: string | null; on: string | null };
 export type Slot = { at: string; day: string; time: string };
-export type Showing = Slot & { status: 'pending' | 'accepted' | 'confirmed'; home: string; address: string };
+export type Showing = Slot & { id: string; status: 'pending' | 'accepted' | 'confirmed'; home: string; h: Home; tour: string | null; cal: string | null; address: string };
 export type Who = { first: string; full?: string; agent: { first: string; name: string; photo: string | null; cities: string[] } | null; kept?: boolean; met?: boolean; rate?: { id: string; first: string; photo: string | null; address: string } | null; signed: boolean; agreement: { text: string; pay: string } | null; shared: string[]; showings: Showing[]; token?: string; changed?: boolean };
 export type Pro = { id: string; name: string; person: string; phone?: string; website: string | null };
 export type Mate = { role: string; name: string; state: string; done: boolean; pro?: Pro | null; choices?: Pro[] };
@@ -14,7 +14,7 @@ export type Step = { id: string; title: string; about: string; pros: string[]; d
 export type Doc = { kind: string; name: string; shared: boolean; file: string | null; on: string | null };
 export type Docs = { files: Doc[]; lender: { identity: number; pay: number; bank: number; tax: number } };
 export type Msg = { me: 'client' | 'agent'; body: string; at: string };
-export type Board = { name: string; photo?: string | null; score?: { n: number; stars: number; on_time: number | null; helpful: number | null; again: number | null } | null; role: string; hours: { weekday: number; opens: string; closes: string }[]; open: Slot[]; showings: (Slot & { id: string; status: string; client: string; phone: string | null; address: string; city: string; price: number; listing: { office: string; agent: string | null; phone: string | null } })[]; clients: { id: string; first: string; phone: string; status?: string; last: { sender: string; body: string } | null; files: Doc[]; steps: Step[]; saved: { id: string; address: string; city: string; price: number; gone: boolean }[] }[] };
+export type Board = { name: string; photo?: string | null; score?: { n: number; stars: number; on_time: number | null; helpful: number | null; again: number | null } | null; role: string; hours: { weekday: number; opens: string; closes: string }[]; open: Slot[]; showings: (Slot & { id: string; h: Home; status: string; client: string; phone: string | null; address: string; city: string; price: number; listing: { office: string; agent: string | null; phone: string | null } })[]; clients: { id: string; first: string; phone: string; status?: string; last: { sender: string; body: string } | null; files: Doc[]; steps: Step[]; saved: { id: string; address: string; city: string; price: number; gone: boolean }[] }[] };
 export class Problem extends Error { locked = false; signin = false; sign = false; }
 
 export async function call<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
@@ -40,4 +40,7 @@ export async function face(pro_token: string): Promise<Board | null> {
   const u = await fetch(r.url, { method: 'PUT', headers: { 'Content-Type': type }, body: blob }).catch(() => null); if (!u?.ok) throw new Problem("That photo didn't come through. Try it again.");
   return call<Board>('pro_photo', { pro_token, id: r.id });
 }
+// About how many minutes between two homes. The maps app has the exact drive.
+export const route = (a: Home, b: Home) => { if (!a.lat || !b.lat || !a.lng || !b.lng) return null; const r = Math.PI / 180, x = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2, m = 2 * 3958.8 * Math.asin(Math.sqrt(x)) * 1.3; return m < 0.05 ? 0 : Math.ceil(((m / (m > 12 ? 40 : 24)) * 60 + 3) / 5) * 5; };
+export const mapsTo = (l: Home[]) => { const a = l.map((h) => encodeURIComponent(`${h.address}, ${h.city}, ${h.state} ${h.zip || ''}`.trim())); return `https://www.google.com/maps/dir/?api=1&destination=${a[a.length - 1]}${a.length > 1 ? `&waypoints=${a.slice(0, -1).join('%7C')}` : ''}`; };
 export const facts = (h: Home) => [h.beds && `${h.beds} bed`, h.baths && `${h.baths} bath`, h.sqft && `${h.sqft.toLocaleString('en-US')} sq ft`].filter(Boolean).join(', ');
