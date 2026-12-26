@@ -4,7 +4,7 @@ import { templates } from './nurture-templates.mjs?v=5';
 import { smsSteps } from './prephub-sms-plan.mjs';
 import { rows as PATHS } from './credit-journey-model.mjs';
 import { DPA_READINESS_STAGES } from './dpa-readiness-templates.mjs';
-import { EVENT, TOPICS, PROGRAMS } from './event-track.mjs?v=2';
+import { EVENT, TOPICS, PROGRAMS } from './event-track.mjs?v=3';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
 const mail = (k, when, sent, extra = {}) => { const [subject, , body] = templates[k]; return { when, ch: 'email', subject, body, sent, ...extra }; };
@@ -67,20 +67,18 @@ export function nurture({ people, client, redraw }) {
     days.forEach((d, i) => {
       const S = STEPS.filter(s => s.when === d), side = k => H('div', 'nt-' + k, S.filter(s => s.side === k).length ? S.filter(s => s.side === k).map(s => node(s)) : H('p', 'nt-q', 'Nothing here'));
       if (i) out.push(arrow());
-      if (!split && S[0].side !== 'all') { split = true; out.push(tabs()); }
-      out.push(H('div', 'nt-d', d), S[0].side === 'all' ? H('div', 'nt-one', node(S[0])) : H('div', 'nt-g', side('out'), side('in')));
+      if (!split && /^(in|out)$/.test(S[0].side)) { split = true; out.push(tabs()); }
+      out.push(H('div', 'nt-d', d), !/^(in|out)$/.test(S[0].side) ? H('div', 'nt-one', S.map(s => node(s))) : H('div', 'nt-g', side('out'), side('in')));
     });
-    const w = H('div', 'nt-ev', H('p', 'nt-s', 'When someone signs up, they move to the Signed up side.'), out, arrow(), H('div', 'nt-k', H('strong', '', 'PREPHUB Live · 7 PM Eastern'), H('span', '', 'Wins, motivation, teaching, questions')), arrow(), H('div', 'nt-k nt-l', H('strong', '', 'Back to the top next month'), H('span', '', 'They stay on this track until they buy. Then we invite them back to tell their story.')));
+    const w = H('div', 'nt-ev', H('p', 'nt-s', 'When someone signs up, they move to the Signed up side.'), out, arrow(), H('div', 'nt-k', H('strong', '', 'PREPHUB Live · 7 PM Eastern'), H('span', '', 'Wins, motivation, teaching, questions')), arrow(), H('div', 'nt-k nt-l', H('strong', '', 'Back to the top next month'), H('span', '', 'They stay on this track until they buy.')));
     w.dataset.lane = lane; return w;
   };
-  // Who is coming, and the wins to read out loud.
+  // Who is coming.
   const board = () => {
     if (!ev) return [];
     const row = (...k) => H('div', 'nt-r', ...k), ph = p => { const d = String(p || '').replace(/\D/g, '').slice(-10), a = H('a', '', d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : 'No phone'); if (d.length === 10) a.href = 'tel:+1' + d; return a; };
     const list = (id, name, note, rows, empty) => { const d = H('details', 'nt-p', H('summary', '', H('strong', '', name + ' '), H('span', '', note)), rows.length ? H('div', 'nt-rows', rows) : H('p', 'nt-s', empty)); d.open = shown.has(id); d.ontoggle = () => shown[d.open ? 'add' : 'delete'](id); return d; };
-    const ok = ev.wins.filter(w => w.ok), quiet = ev.wins.filter(w => !w.ok);
-    return [list('signed', 'Signed up for ' + long(ev.event), ev.signed.length + (ev.signed.length === 1 ? ' person' : ' people'), ev.signed.map(p => row(H('strong', '', p.n), ph(p.ph), H('span', '', p.q ? 'Asks: ' + p.q : 'No question yet'))), 'Nobody yet.'),
-      list('wins', 'Wins to read out loud', ok.length + ' okay to share', [...ok.map(w => row(H('strong', '', w.n), H('span', '', w.w))), ...quiet.map(w => row(H('strong', '', 'Keep private'), H('span', '', w.w)))], 'None yet. They come from the Share my win page and from Daisy’s calls.')];
+    return [list('signed', 'Signed up for ' + long(ev.event), ev.signed.length + (ev.signed.length === 1 ? ' person' : ' people'), ev.signed.map(p => row(H('strong', '', p.n), ph(p.ph), H('span', '', p.q ? 'Asks: ' + p.q : 'No question yet'))), 'Nobody yet.')];
   };
   const inside = t => {
     where = t.id;
