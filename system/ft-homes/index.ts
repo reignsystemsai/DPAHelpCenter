@@ -8,7 +8,7 @@ import { best, clock, fit, length, miles, minutes, rework } from "./route.ts";
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 const TZ = "America/New_York", BUCKET = "ft-documents";
-const SITES = ["https://fthomebuyers.com", "https://www.fthomebuyers.com", "https://ft-homebuyers.onrender.com", "https://www.dpahelpcenter.com", "https://dpahelpcenter.com"];
+const SITES = ["https://fthomebuyers.com", "https://www.fthomebuyers.com", "https://ft-homebuyers.onrender.com", "https://www.dpahelpcenter.com", "https://dpahelpcenter.com", "https://leadleve.com", "https://www.leadleve.com"];
 const take = (r: any) => { if (r.error) throw Error(r.error.message); return r.data; };
 const sha = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, "0")).join("");
 const same = (a: string, b: string) => { if (!a || a.length !== b?.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
@@ -233,6 +233,18 @@ async function photo(a: any, b: any) {
   const old = String(a.photo_url || "").split(`/${PHOTOS}/`)[1]; a.photo_url = db.storage.from(PHOTOS).getPublicUrl(path).data.publicUrl; take(await db.from("ft_agents").update({ photo_url: a.photo_url }).eq("id", a.id)); if (old && old !== path) await db.storage.from(PHOTOS).remove([old]); return { ok: true };
 }
 
+// RealtorLeve and this app share one photo. Whoever is signed in there can only reach their own.
+async function memberPhoto(b: any) {
+  let source = ""; const key = String(b.session || ""), link = String(b.realtor || "");
+  if (key.length > 20) {
+    const s = take(await db.from("ws_sessions").select("workspace_id,email").eq("token_hash", await sha(key)).gt("expires_at", new Date().toISOString()).maybeSingle()); if (!s) return { error: "Log in again." };
+    const mine = take(await db.from("ws_agents").select("id,email").eq("workspace_id", s.workspace_id).eq("active", true)).find((x: any) => String(x.email || "").toLowerCase() === String(s.email || "").toLowerCase()); source = mine ? mine.id : s.workspace_id; // someone on a team gets their own photo, never the owner's
+  } else if (link.length > 20) source = take(await db.from("ws_realtors").select("member_workspace_id").eq("setup_token", link).eq("active", true).maybeSingle())?.member_workspace_id || "";
+  const a = source ? take(await db.from("ft_agents").select("*").eq("source_id", source).in("role", ["agent", "owner"]).maybeSingle()) : null; if (!a) return { member: false };
+  if (b.step === "start" || b.step === "done") { const r: any = await photo(a, b.step === "start" ? { type: b.type, size: b.size } : { id: String(b.id || "-") }); if (!r.ok) return r; }
+  return { member: true, first: a.first_name, photo: a.photo_url };
+}
+
 // ---- Made-up people for the preview: each visitor gets their own set, gone in a day.
 async function samplePro() {
   const day = new Date(Date.now() - 864e5).toISOString(); await db.from("ft_agents").delete().eq("sample", true).eq("active", false).lt("created_at", day);
@@ -368,6 +380,7 @@ Deno.serve(async (req) => {
     const set = take(await db.from("ft_settings").select("live,preview_hash,review_hash").single());
     const keyed = !!b.preview && same(await sha(String(b.preview)), set.preview_hash || ""), preview = keyed || (b.app === true && !set.live); // before launch the app shows made-up homes
     if (b.action === "state") return reply({ live: set.live, preview });
+    if (b.action === "member_photo") { const r: any = await memberPhoto(b); return reply(r, r.error ? 400 : 200); }
     if (b.action === "steps") return reply({ steps: plain() });
     if (b.action === "tick") { if (!same(req.headers.get("x-worker-secret") || "", take(await db.rpc("prephub_autopilot_secret")))) return reply({ error: "No." }, 403); return reply(await tick(set.live)); }
     const review = !!b.code && same(await sha(String(b.code).trim().toUpperCase()), set.review_hash || ""); // the app store reviewer sees made-up people, even after launch
