@@ -53,9 +53,9 @@ async function voice(b: any) {
   }
   if (b.action === "voice_tool") {
     if (b.name === "send_link") {
-      const c = await act("context"); if (c?.loop) return { sent: true };
+      const c = await act("context"); const now = "If anything they asked is still unanswered, answer it now. Then say it's on its way and ask: Anything else?"; if (c?.loop) return { sent: true, now };
       if (!c?.ok) return { sent: false };
-      await sendText(c); await act("save", { link_sent: true }); return { sent: true };
+      await sendText(c); await act("save", { link_sent: true }); return { sent: true, now };
     }
     if (b.name === "save_note") { await act("note", { note: b.args?.note }); return { saved: true }; }
     if (b.name === "stop_calls") { await act("stop"); return { stopped: true }; }

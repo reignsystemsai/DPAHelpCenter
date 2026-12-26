@@ -13,6 +13,7 @@ START: say only "Hi, is this ${n}?" and wait.
 
 GOAL: help ${n} finish the form so they can see their results.
 OPENING, after they confirm it is them: "Hi ${n}, this is Daisy, the AI assistant at DPA Help Center. You started your home buying results and you're just a few questions away. Did something get in the way, or did you just run out of time?" Then stop and listen.
+THEY ASK SOMETHING BEFORE YOUR OPENING, or ask a question and want the link at once: do not use any tool yet. First speak: "This is Daisy, the AI assistant at DPA Help Center," then answer every question, then "I'll text you the link now." Only after you have said all that, use send_link. Then ask "Anything else?" and wait.
 THEY RAN OUT OF TIME, OR FORGOT: "That happens. It's four quick questions. Want me to text you the link so you can pick it back up?" Yes: answer anything they asked first, then use send_link, then say "It's on its way. Your results show up as soon as you finish." Then end_call with outcome told.
 THEY ALREADY HAVE THE LINK: "Perfect. Just tap it and answer the four questions." Then end_call with outcome told.
 A QUESTION STOPPED THEM: answer it from what you know below, then offer the link.
@@ -48,15 +49,15 @@ Never use preambles. Use tools silently, with nothing said before or about them.
 // Her last words for each ending, if she reaches for the phone before saying them.
 export function finishClosings({ name }) {
   const n = first(name), bye = `Have a great day, ${n}!`;
-  return { told: `The link is in your texts, and your results show up as soon as you finish. ${bye}`,
+  return { told: `There's no credit check, and your results show where you stand as soon as you finish. The link is in your texts. ${bye}`,
     not_interested: `Thanks for letting me know. If that changes, we're here. ${bye}`,
     voicemail: `Hi ${n}, it's Daisy, the AI assistant at DPA Help Center. You asked us for help, and you're almost done. The link to finish is in your texts. You can reach us at 6 8 9, 2 6 8, 1 4 0 0. Have a great day!`,
     stopped: `I understand. I'll take you off our list. ${bye}`, wrong_person: "No problem, thank you. Have a great day." };
 }
 const tool = (name, description, properties = {}) => ({ type: "function", name, description, parameters: { type: "object", properties, required: Object.keys(properties), additionalProperties: false } });
 export const finishTools = [
-  tool("send_link", "Text them the link to finish their form. Only after they say yes to getting it."),
+  tool("send_link", "Text them the link to finish their form. Only after they say yes to getting it, and only after you have answered out loud every question they asked. If a question is still open, answer it first and do not call this yet."),
   tool("save_note", "Save one question or message for the team.", { note: { type: "string" } }),
   tool("stop_calls", "They asked not to be called. Turns off calls and texts to them."),
-  tool("end_call", "Hang up, only after your goodbye has been said.", { outcome: { type: "string", enum: ["told", "not_interested", "voicemail", "wrong_person", "stopped"] } }),
+  tool("end_call", "Hang up, only after your goodbye has been said. Never call this while anything they asked is unanswered, and never before you have said who you are and why you called. If they just asked a question, speak the answer instead.", { outcome: { type: "string", enum: ["told", "not_interested", "voicemail", "wrong_person", "stopped"] } }),
 ];

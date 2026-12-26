@@ -14,7 +14,7 @@ export function formStarted(list, ago) {
   const line = p => {
     const d = digits(p.phone), tel = H('a', '', '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6)), mail = H('a', '', p.email);
     tel.href = 'tel:+1' + d; mail.href = 'mailto:' + p.email;
-    return H('div', 'fs-l', H('strong', '', p.name || 'No name'), tel, mail, H('div', '', p.city || '—'), H('div', '', STOPPED[p.step] || '—'), H('div', '', ago(new Date(p.at))), H('div', p.ok ? 'fs-ok' : '', p.ok ? 'Said yes' : 'Didn’t turn it on'), H('div', '', followUp(p.last, ago)));
+    return H('div', 'fs-l', H('strong', '', p.name || 'No name'), tel, mail, H('div', '', p.city || '—'), H('div', '', STOPPED[p.step] || '—'), H('div', '', ago(new Date(p.at))), H('div', p.ok ? 'fs-ok' : '', p.ok ? 'Said yes' : 'Didn’t turn it on'), H('div', '', followUp(p.last, ago), (p.last?.notes || []).length ? H('p', 'fs-n', 'Daisy’s note: ' + p.last.notes.join(' ')) : null));
   };
   return H('div', 'bc', list.length ? H('div', 'bc-w', head, ...list.map(line)) : H('p', 'note', 'Everyone who started has finished.'));
 }
