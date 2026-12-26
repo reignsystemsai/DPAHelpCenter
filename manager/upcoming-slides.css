@@ -1,0 +1,7 @@
+.up-list { list-style:none; margin:0; padding:0 18px 14px; display:grid; gap:10px; }
+.up-row { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:14px 16px; border-radius:14px; background:#f4f8ff; }
+.up-row strong { display:block; color:#021124; font-size:1.05rem; }
+.up-note { color:#4a5977; }
+.up-acts { display:flex; gap:8px; flex-wrap:wrap; }
+.up-btn { display:inline-flex; align-items:center; min-height:44px; font-size:.9rem; letter-spacing:0; text-decoration:none; }
+.up-btn[hidden] { display:none; }

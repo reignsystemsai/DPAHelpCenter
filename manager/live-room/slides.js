@@ -18,7 +18,9 @@
       if (d >= today) return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     }
   }
-  const day = nextWebinarDay();
+  // ?day=2027-01-26 opens another month, for practice.
+  const asked = new URLSearchParams(location.search).get("day");
+  const day = /^\d{4}-\d\d-\d\d$/.test(asked || "") ? asked : nextWebinarDay();
   panel.querySelector("[data-day]").textContent = new Date(day + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   const q = s => panel.querySelector(s), out = document.createElement("canvas"), pen = out.getContext("2d");
   out.width = 1280; out.height = 720;
