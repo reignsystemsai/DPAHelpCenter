@@ -61,7 +61,7 @@ export function renderLivePiece(key,input) {
 
 export function liveCalendar(event) {
   const toICS = t => new Date(t).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
-  const start=toICS(event),end=toICS(event+1800000);
+  const start=toICS(event),end=toICS(event+3600000);
   const title="PREPHUB Live with Doug";
   const google="https://calendar.google.com/calendar/render?"+new URLSearchParams({action:"TEMPLATE",text:title,dates:start+"/"+end,details:"Your personal join link is in the PREPHUB Live confirmation email."});
   return {google,calendar:"data:text/calendar;charset=utf-8,"+encodeURIComponent([

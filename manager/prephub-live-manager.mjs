@@ -1,5 +1,3 @@
-import { pieces } from './prephub-live-sequence.mjs';
-
 const panel = document.querySelector('#prephub-live-marketing');
 const format = day => new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
   .format(new Date(day+'T12:00:00Z'))+' · 7 PM ET';
@@ -37,21 +35,6 @@ function render(data) {
     return [r.event_date,r.invites+' invites',r.opens+' opens',r.clicks+' clicks',r.registrations+' registrations',
       r.attendees+' attendees',r.joins+' joins',rate+' show rate',r.replay_views+' replay-link opens',r.finished+' finished a step within 7 days'].join(' · ');
   }),'PREPHUB Live and Dot metrics');
-  const editors=panel.querySelector('[data-templates]');
-  editors.replaceChildren();
-  for(const [key,[channel,subject,body]] of Object.entries(pieces)){
-    const details=document.createElement('details');
-    details.dataset.piece=key;
-    details.append(node('summary',key+' · '+channel));
-    if(channel==='email'){
-      const label=node('label','Subject'), input=document.createElement('input');
-      input.name='subject';input.maxLength=180;input.value=data.templates[key]?.subject??subject;
-      label.append(input);details.append(label);
-    }
-    const label=node('label','Message'),input=document.createElement('textarea');
-    input.name='body';input.maxLength=1800;input.rows=4;input.value=data.templates[key]?.body??body;
-    label.append(input);details.append(label);editors.append(details);
-  }
 }
 async function update(change) {
   const status=panel.querySelector('[role=status]');
@@ -62,11 +45,6 @@ panel.querySelector('[data-load]').onclick=()=>update(null);
 panel.querySelector('[data-toggle]').onclick=()=>update({enabled:panel.querySelector('[data-enabled]').checked});
 panel.querySelector('[data-event]').onchange=e=>{panel.querySelector('[data-replay]').value=state?.replays[e.target.value]||'';};
 panel.querySelector('[data-save-replay]').onclick=()=>update({event:panel.querySelector('[data-event]').value,replay:panel.querySelector('[data-replay]').value.trim()});
-panel.querySelector('[data-save-templates]').onclick=()=>{
-  const templates=Object.fromEntries([...panel.querySelectorAll('[data-piece]')].map(el=>[el.dataset.piece,
-    Object.fromEntries([...el.querySelectorAll('input,textarea')].map(input=>[input.name,input.value.trim()]))]));
-  void update({templates});
-};
 window.prepHubLiveCalendar=async container=>{
   try {
     const data=await request();

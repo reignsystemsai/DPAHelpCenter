@@ -1,8 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { RoomServiceClient } from "npm:livekit-server-sdk@2.20.1";
 import { signedOptOut } from "../_shared/webinar-email.ts";
-import { renderBrandedEmail } from "../../../manager/prephub-live-email.mjs";
-import { render } from "../../../manager/prephub-live-sequence.mjs";
+import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../_shared/dpa-email-publisher.ts";
+import { dpaEmailParagraphs, renderDpaEmail } from "../../../manager/dpa-email-brand.mjs";
+import { EVENT, PROGRAMS, TOPICS, fill } from "../../../manager/event-track.mjs";
 
 const get = (name: string) => Deno.env.get(name) || "";
 const project = get("SUPABASE_URL");
@@ -42,41 +43,48 @@ async function rpc(name: string,args: Record<string,unknown>={}) {
   return result.data;
 }
 const esc = (s: string) => s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]!);
-const smsFrom = () => get("PREPHUB_TWILIO_STOP_CONFIGURED")==="true" &&
-  get("PREPHUB_LIVE_TWILIO_FROM")==="+18333028953" &&
-  get("TWILIO_ACCOUNT_SID") && get("TWILIO_AUTH_TOKEN") ? get("PREPHUB_LIVE_TWILIO_FROM") : "";
-async function deliver(job: any, from: string) {
-  const token=job.id+"."+await signature(job.id);
-  const link=(action: string)=>route+"?action="+action+"&token="+token;
-  const email=String(job.email||"").trim().toLowerCase();
-  const unsubscribe=new URL(project+"/functions/v1/webinar-public");
-  unsubscribe.search=new URLSearchParams({action:"unsubscribe",email,sig:await signedOptOut(email,secret)}).toString();
-  const date=new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(job.event+"T12:00Z"));
-  const links={date,register:link("register"),join:link("join"),replay:link("replay"),prephub:link("join"),unsubscribe:unsubscribe.href,pixel:link("open")};
-  let response: Response;
+// A short link for texts: the delivery id and part of its signature.
+const pack = (id: string) => btoa(String.fromCharCode(...id.replace(/-/g,"").match(/../g)!.map(h=>parseInt(h,16)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+async function shortKey(id: string) { return pack(id)+"."+(await signature(id)).slice(0,16); }
+async function readShort(k: string) {
+  const [code,sig]=k.split(".");
+  if(!/^[\w-]{22}$/.test(code||"")||!/^[0-9a-f]{16}$/.test(sig||""))return null;
+  const h=[...atob(code.replace(/-/g,"+").replace(/_/g,"/"))].map(c=>c.charCodeAt(0).toString(16).padStart(2,"0")).join("");
+  const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join("-"), full=await signature(id);
+  return same(sig,full.slice(0,16))?{id,token:id+"."+full}:null;
+}
+const longDate = (day: string) => new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(day+"T12:00Z"));
+async function sendText(job: any, body: string) {
+  const cfg=await rpc("prephub_sms_config"), sid=String(cfg?.account||get("TWILIO_ACCOUNT_SID")).trim(), tk=get("TWILIO_AUTH_TOKEN").trim();
+  const svc=String(get("TWILIO_MESSAGING_SERVICE_SID")||cfg?.service||"").trim();
+  if(!sid||!tk||!job.test&&!await rpc("event_text_ok",{p_delivery:job.id}))return null;
+  return await fetch("https://api.twilio.com/2010-04-01/Accounts/"+sid+"/Messages.json",{method:"POST",signal:AbortSignal.timeout(8000),
+    headers:{Authorization:"Basic "+btoa(sid+":"+tk),"Content-Type":"application/x-www-form-urlencoded"},
+    body:new URLSearchParams({To:job.phone,From:"+16892681400",...(svc?{MessagingServiceSid:svc}:{}),Body:body})});
+}
+async function deliver(job: any) {
+  const step=EVENT.find(s=>s.id===job.piece); if(!step)return ["held",null];
+  const token=job.id+"."+await signature(job.id), key=await shortKey(job.id), link=(action: string)=>route+"?action="+action+"&token="+token;
+  const links: Record<string,string>={register:link("register"),join:link("join"),prephub:site+"/prephub/",win:site+"/win/?k="+key,friend:site+"/invite/"};
+  const first=String(job.first||"").trim().split(/\s+/)[0]||"there", words={subject:job.edit?.subject||step.subject,body:job.edit?.body||step.body};
+  const values={first,date:longDate(job.event),next:longDate(job.event),topic:TOPICS[job.event as keyof typeof TOPICS]||"your next step toward a home",programs:job.state==="GA"?PROGRAMS.GA:PROGRAMS.FL,join:site+"/live/?k="+key};
+  let response: Response|null;
   if(job.channel==="email"){
     if(!get("RESEND_API_KEY"))return ["held",null];
-    const firstName = typeof job.firstName === "string" ? job.firstName
-      : await rpc("prephub_live_email_first_name",{p_delivery:job.id});
-    const message=renderBrandedEmail(job.piece,job.edit,links,firstName);
+    const email=String(job.email||"").trim().toLowerCase(), publisher=await dpaEmailPublisher(db,email), subject=fill(words.subject,values), body=fill(words.body,values);
+    const day=new Intl.DateTimeFormat("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"}).format(new Date(job.event+"T12:00Z")).toUpperCase();
+    const actions=(step.buttons||[]).map(([label,to]: string[])=>({label,url:links[to]}));
+    const html=renderDpaEmail({...publisher,title:subject,preheader:step.about,eyebrow:"PREPHUB LIVE · "+day+" · 7 PM ET",bodyHtml:dpaEmailParagraphs(body),actions,closing:"Doug",business:"DPA Help Center"})
+      +'<img src="'+esc(link("open"))+'" width="1" height="1" alt="" style="display:block">';
     response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8000),
       headers:{Authorization:"Bearer "+get("RESEND_API_KEY"),"Content-Type":"application/json","Idempotency-Key":"prephub-live/"+job.id},
-      body:JSON.stringify({from:"DPA Help Center <ready@mail.dpahelpcenter.com>",to:[email],subject:message.subject,
-        text:message.text,html:message.html,
-        headers:{"List-Unsubscribe":"<"+unsubscribe.href+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
-  }else{
-    if(!from||!await rpc("prephub_live_sms_send_allowed",{p_delivery:job.id,p_phone:job.phone}))return ["held",null];
-    const first=typeof job.firstName==="string"?job.firstName:await rpc("prephub_live_email_first_name",{p_delivery:job.id});
-    const join = await rpc("prephub_sms_root_mint",{p_destination:links.join,p_live_job:job.id});
-    const message=render(job.piece,job.edit,{...links,join,prephub:join,first:first?.trim()||"there"});
-    const account=get("TWILIO_ACCOUNT_SID");
-    response=await fetch("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json",{method:"POST",signal:AbortSignal.timeout(8000),
-      headers:{Authorization:"Basic "+btoa(account+":"+get("TWILIO_AUTH_TOKEN"))},
-      body:new URLSearchParams({From:from,To:job.phone,Body:message.text})});
-  }
+      body:JSON.stringify({from:'"Doug Thompson, DPA Help Center" <ready@mail.dpahelpcenter.com>',reply_to:"info@dpahelpcenter.com",to:[email],subject,html,
+        text:body+"\n\n"+actions.map((a: any)=>a.label+": "+a.url).join("\n")+"\n\nDoug\nDPA Help Center\n"+publisher.address+"\nUnsubscribe: "+publisher.unsubscribeUrl,
+        headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl)})});
+  }else response=await sendText(job,fill(words.body,values));
+  if(!response)return ["held",null];
   if(!response.ok)return [response.status>=500?"uncertain":"failed",null];
-  const result=await response.json();
-  const id=result.id||result.sid;
+  const result=await response.json(), id=result.id||result.sid;
   return typeof id==="string"?["accepted",id]:["uncertain",null];
 }
 function joinUrl(room: any, token: string) {
@@ -105,14 +113,36 @@ Deno.serve(async request=>{
     if(action==="dispatch"&&request.method==="POST"){
       const candidate=request.headers.get("x-prephub-live-worker")||"";
       if(!candidate||!await rpc("prephub_live_worker_authorized",{p_secret:candidate}))return json({error:"Forbidden"},403);
-      const from=smsFrom();
-      const jobs=await rpc("prephub_live_due",{p_sms:!!from});
+      const jobs=await rpc("prephub_live_due",{p_sms:true});
       await Promise.all((jobs??[]).map(async (job:any)=>{
         let result:any[]=["uncertain",null];
-        try {result=await deliver(job,from);}catch {/* Uncertain deliveries are held to avoid duplicates. */}
+        try {result=await deliver(job);}catch {/* Uncertain deliveries are held to avoid duplicates. */}
         await rpc("prephub_live_delivery_result",{p_id:job.id,p_status:result[0],p_provider:result[1]});
       }));
       return json({processed:jobs?.length??0});
+    }
+    // Our own look at any message, sent only to Doug. The buttons are samples because no one is signed up from it.
+    if(action==="preview"&&request.method==="POST"){
+      const candidate=request.headers.get("x-prephub-live-worker")||"";
+      if(!candidate||!await rpc("prephub_live_worker_authorized",{p_secret:candidate}))return json({error:"Forbidden"},403);
+      const b=await request.json(), out:unknown[]=[];
+      for(const piece of (b.pieces||[]).slice(0,20)){
+        const step=EVENT.find(s=>s.id===piece); if(!step||step.ch==="call")continue;
+        out.push([piece,...await deliver({id:crypto.randomUUID(),event:b.event,piece,channel:step.ch==="text"?"sms":"email",email:"drtglobal+event@gmail.com",phone:"+16892828783",first:"Doug",state:b.state,test:true})]);
+      }
+      return json({out});
+    }
+    if(action==="go"&&request.method==="GET"){
+      const found=await readShort(url.searchParams.get("k")||"");
+      if(!found){headers.set("Location",site+"/webinar/prephub-live/");return new Response(null,{status:302,headers});}
+      const room=await rpc("prephub_live_tracking",{p_id:found.id,p_action:"join"});
+      headers.set("Location",room?route+"?action=event-join&event="+room.event+"&token="+found.token:site+"/webinar/prephub-live/");
+      return new Response(null,{status:302,headers});
+    }
+    if(action==="win"&&request.method==="POST"&&origins.includes(origin)){
+      const b=await request.json(), found=await readShort(String(b.k||""));
+      if(!found)return json({error:"This link has expired. Bring your win to PREPHUB Live and share it in the chat."},404);
+      return await rpc("event_win_save",{p_delivery:found.id,p_win:String(b.win||""),p_share:b.share===true})?json({ok:true}):json({error:"Write a few words about your win."},400);
     }
     if(action.startsWith("event-")){
       const event=url.searchParams.get("event")||"";
