@@ -63,7 +63,8 @@ window.createLiveWebinarControls = function ({ host, send, stage, getName, setNa
         const row=create("li");
         row.append(create("strong",item.type==="question"?item.name+" asked":item.name)," ",item.name==="Host"?withLinks(item.text):item.text);
         if(item.answer){const answer=create("p","Host answer: ");answer.append(withLinks(item.answer));row.append(answer)}
-        if(host&&item.type==="chat"&&item.name!=="Host")row.append(button("Mark as question",()=>command("mark-question",{id:item.id})));
+        const tools=create("div");tools.className="message-tools";
+        if(host&&item.type==="chat"&&item.name!=="Host")tools.append(button("Mark as question",()=>command("mark-question",{id:item.id})));
         if(host&&item.type==="question"&&!item.dismissed){
           const form=create("form");
           form.className="controls";
@@ -82,9 +83,10 @@ window.createLiveWebinarControls = function ({ host, send, stage, getName, setNa
           row.append(form);
         }
         if(host&&item.dismissed)row.append(create("small"," Dismissed"));
-        if(host&&item.name!=="Host")row.append(
+        if(host&&item.name!=="Host")tools.append(
           button("Remove",()=>command("delete-message",{id:item.id})),
           button("Block sender",()=>command("block-sender",{id:item.id})));
+        if(tools.childElementCount)row.append(tools);
         return row;
       }));
       const again=typing&&[...pane.querySelectorAll("input[data-answer]")].find(input=>input.dataset.answer===typing);
