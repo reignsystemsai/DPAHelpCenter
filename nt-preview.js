@@ -2,11 +2,10 @@
 var florida = new Set("239 305 321 324 352 386 407 448 561 645 656 689 727 728 754 772 786 813 850 863 904 941 954".split(" "));
 var georgia = new Set("229 404 470 478 678 706 762 770 912 943".split(" "));
 
-// manager/nurture-templates.mjs?v=5
+// manager/nurture-templates.mjs?v=10
 var highlight = (id) => "https://www.instagram.com/stories/highlights/" + id + "/";
 var PREPHUB = highlight("17928578454446765");
 var FL = highlight("18122212864960887");
-var GA = highlight("18142789264523778");
 var TESTIMONIES = highlight("18056056084730321");
 var REEL_01_URL = "https://www.instagram.com/reel/Dgbp_4iRogS/";
 var reel01Intro = "Haven\u2019t watched my first video yet?";
@@ -27,6 +26,14 @@ var templates = {
   monthly: ["How\u2019s your homebuying plan coming along?", "Take a fresh look at your next step in PREPHUB.", "A lot can change in a month. If your income, savings, or timeline changed, take a look at your plan and update anything that\u2019s new. I\u2019ve included a short video to help you get back into it."],
   "welcome-back": ["Your PREPHUB plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PREPHUB. Your plan is ready for you whenever you have time to pick it up."],
   engaged: ["Here\u2019s your next step in PREPHUB", "Use the tools in your next section to keep moving.", "Your PREPHUB score is {{score}}%. Open {{section}} and work on the first item that\u2019s still waiting. Watch the video if you\u2019d like me to walk you through it."],
+  // Income track. "dti" is income and debts, "job" is work history. Sent only while that is still their next step.
+  "income-dti-3": ["Let\u2019s look at your income and debts", "Two numbers tell most of the story.", "A lender looks at two things together: what you make each month before taxes, and what you already pay on your debts each month.\n\nOpen PREPHUB and put in both. Car payment, credit cards, student loans. Use the minimum payment for each card. An estimate is fine to start.\n\nOnce you can see the two numbers side by side, you\u2019ll know what to work on."],
+  "income-dti-10": ["One payment can make a difference", "Less going out each month leaves more room for a house payment.", "When less of your income goes to debt every month, there\u2019s more room for a house payment.\n\nLook at your list and find the smallest balance. If you paid that one off, how much would you free up each month?\n\nAnd while you\u2019re getting ready, try not to finance a car or open a new card. If you\u2019re thinking about it, reply and ask us first."],
+  "income-dti-21": ["Stuck on your income and debts?", "Tell us what\u2019s holding you up.", "If this part has been sitting for a while, something is probably in the way. Maybe your pay changes every week. Maybe you get tips, or you have two jobs. That\u2019s common, and there\u2019s usually a way to count it.\n\nReply and tell us how you get paid. Or bring it to PREPHUB Live and ask me in the chat. It\u2019s the last Tuesday of every month at 7 PM Eastern."],
+  "income-job-3": ["Let\u2019s get your work history in order", "Start with the last two years.", "Lenders usually want to see your last two years of work.\n\nOpen PREPHUB and list each job, with the month you started and the month you left. Then find your pay stubs from the last 30 days and your W-2s from the last two years.\n\nYou don\u2019t have to do it all today. Start with the job you have now."],
+  "income-job-10": ["Changed jobs? That\u2019s okay", "A new job or a gap doesn\u2019t automatically stop you.", "A new job or a gap in work doesn\u2019t automatically stop you from buying a home. It just has to be explained.\n\nWrite down the dates and what happened. School, a new baby, a layoff, a better offer. Put it in PREPHUB so it\u2019s ready when somebody asks.\n\nIf you work for yourself, have your last two years of tax returns ready too."],
+  "income-job-21": ["Still working on your job history?", "Tell us which part is missing.", "Most people get stuck on one thing: an old W-2, a job they forgot, or dates that don\u2019t line up.\n\nReply and tell us which one it is. Or bring it to PREPHUB Live and ask me in the chat. It\u2019s the last Tuesday of every month at 7 PM Eastern."],
+  "income-month": ["How\u2019s your income plan coming along?", "A quick check on where you are.", "Has anything changed this month? A raise, a new job, a card you paid down?\n\nOpen PREPHUB and update {{section}}. Small changes add up, and your score moves when you finish a step.\n\nYou\u2019re {{score}}% ready right now."],
   completed: ["You moved up in PREPHUB", "See your updated score and the next section to work on.", "You finished a section. Your PREPHUB score is now {{score}}%. Take a minute to look at {{section}}, then pick the next item you can finish."],
   "almost-ready": ["You\u2019re almost there", "See what happens when you reach 100% in PREPHUB.", "You\u2019ve put real work into your plan. Watch my video to see what happens at 100%, then go back to PREPHUB and finish the last few items."],
   "webinar-live-7d": ["I\u2019m going live next week", "Join my monthly live PREPHUB webinar.", "I\u2019ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
@@ -96,18 +103,18 @@ var gsmBasic = new Set(Array.from(`@\xA3$\xA5\xE8\xE9\xF9\xEC\xF2\xC7
 \xD8\xF8\r\xC5\xE5\u0394_\u03A6\u0393\u039B\u03A9\u03A0\u03A8\u03A3\u0398\u039E\xC6\xE6\xDF\xC9 !"#\xA4%&'()*+,-./0123456789:;<=>?\xA1ABCDEFGHIJKLMNOPQRSTUVWXYZ\xC4\xD6\xD1\xDC\xA7\xBFabcdefghijklmnopqrstuvwxyz\xE4\xF6\xF1\xFC\xE0`));
 var gsmExtended = new Set(Array.from("^{}\\[~]|\u20AC\f"));
 
-// manager/event-track.mjs?v=3
+// manager/event-track.mjs?v=4
 var TOPICS = {
   "2026-12-29": "the programs that can help with your down payment / closing costs",
   "2027-01-26": "credit, and what really moves your score",
   "2027-02-23": "income and debts, and how much home fits your budget",
   "2027-03-30": "tax returns and job history, and how to get your file ready",
-  "2027-04-27": "what\u2019s open right now in Florida and Georgia",
+  "2027-04-27": "what\u2019s open right now in Florida",
   "2027-05-25": "the programs that can help with your down payment / closing costs",
   "2027-06-29": "credit, and what really moves your score",
   "2027-07-27": "income and debts, and how much home fits your budget",
   "2027-08-31": "tax returns and job history, and how to get your file ready",
-  "2027-09-28": "what\u2019s open right now in Florida and Georgia",
+  "2027-09-28": "what\u2019s open right now in Florida",
   "2027-10-26": "the programs that can help with your down payment / closing costs",
   "2027-11-30": "credit, and what really moves your score",
   "2027-12-28": "income and debts, and how much home fits your budget"
@@ -314,7 +321,7 @@ var EVENT = [
     body: "{first}, PREPHUB Live starts in 1 hour. Tap to join: {join} Reply STOP to opt out."
   }
 ];
-var PROGRAMS = { FL: "state programs like Florida Hometown Heroes and the Florida bond program, county programs, and lender programs", GA: "Georgia Dream, local programs and lender programs" };
+var PROGRAMS = { FL: "state programs like Florida Hometown Heroes and the Florida bond program, county programs, and lender programs" };
 
 // manager/nurture-tracks.mjs
 var H = (t, c, ...k) => {
@@ -342,11 +349,15 @@ var section = (area, tool) => [
   text("step_30", "Day 30 on the same step"),
   mail("completed", "When they finish it", /autopilot_completed/)
 ];
+var income = () => {
+  const [start, t7, c7, t14, c14, t30, done] = section("income and debts", "(dti|job)"), two = (d) => [["dti", "income and debts"], ["job", "work history"]].map(([k, n]) => mail("income-" + k + "-" + d, "Day " + d + " on the same step", new RegExp("income-" + k + "-" + d + "-"), { about: "If it\u2019s their " + n }));
+  return [start, ...two(3), t7, c7, ...two(10), t14, c14, ...two(21), t30, mail("income-month", "Every month after that", /income-month-/), done];
+};
 var TRACKS = [
   { id: "start", name: "Getting started", who: "New people, until they log in", people: (x) => !x.D && !x.lg, steps: () => [text("welcome"), mail("welcome", "Right after signup", /autopilot_welcome$|intake_(welcome|lets_talk)/), call("Right after signup", "Daisy\u2019s welcome call", "She welcomes them, tells them about PREPHUB and offers the link."), text("missed"), text("login_2", "Day 2, if they haven\u2019t logged in"), mail("day-2", "Day 2", /autopilot_day-2$/), call("Day 3", "Daisy calls", "Second try, at a different time of day."), text("login_4", "Day 4, if they haven\u2019t logged in"), mail("day-5", "Day 5", /autopilot_day-5$/), text("login_7", "Day 7, if they haven\u2019t logged in"), call("Day 10", "Daisy calls", "Third try."), mail("day-14", "Day 14", /autopilot_day-14$/), text("login_14", "Day 14, last login reminder"), mail("day-21", "Day 21", /autopilot_day-21$/), mail("day-30", "Day 30", /autopilot_day-30$/), mail("monthly", "Every month after that", /autopilot_month-email/)] },
   { id: "credit", name: "Credit", who: "Credit is what they need to work on", people: (x) => x.C && !x.D, credit: true },
   { id: "taxes", name: "Taxes", who: "Missing one or both tax returns", people: (x) => x.T && !x.D, thin: true, steps: () => section("taxes", "taxes") },
-  { id: "income", name: "Income", who: "Income, debts and job history", people: (x) => (x.I || x.J) && !x.D, thin: true, steps: () => section("income and debts", "(dti|job)") },
+  { id: "income", name: "Income", who: "Income, debts and job history", people: (x) => (x.I || x.J) && !x.D, steps: () => income() },
   { id: "ready", name: "DPA ready", who: "100% ready, until they apply", people: (x) => x.D, steps: () => [text("dpa_start", "When they reach 100%"), ...[["ready", "When they reach 100%"], ["unwatched", "24 hours, workshop not watched"], ["watched", "After they watch the workshop"], ["day2", "Day 2 of an open application"], ["day5", "Day 5 of an open application"], ["submitted", "When they submit"]].map(([k, when]) => ({ when, ch: "email", subject: DPA_READINESS_STAGES[k].label, body: DPA_READINESS_STAGES[k].preheader + "\n\nThe full email is built for each person, with their own links.", sent: new RegExp("dpa_journey_" + { ready: "ready", unwatched: "workshop_unwatched_24h", watched: "workshop_watched", day2: "application_open_2d", day5: "application_open_5d", submitted: "application_submitted" }[k]) })), text("dpa_resume", "Day 3 of an unfinished application")] },
   { id: "event", name: "PREPHUB Live", who: "Everyone, every month, until they buy", people: () => true, event: true }
 ];
@@ -421,7 +432,7 @@ function nurture({ people, client, redraw }) {
     words.after(box);
     body.focus();
   };
-  const creditSteps = () => (credit || []).filter((q) => q.channel !== "note").map((q) => ({ path: q.row_code, when: q.day_label === "Any day" ? q.label : q.day_label.replace("Day 0 +3h", "3 hours after").replace("Later/Monthly", "Every month"), title: q.label, ch: q.channel, subject: q.subject || (q.channel === "call" ? "Daisy calls" : "Text"), body: q.body, sent: q.day_label && q.row_code ? new RegExp("prephub_credit_" + q.id + "$", "i") : null }));
+  const creditSteps = () => (credit || []).filter((q) => q.channel !== "note" && q.state_variant !== "GA").map((q) => ({ path: q.row_code, when: q.day_label === "Any day" ? q.label : q.day_label.replace("Day 0 +3h", "3 hours after").replace("Later/Monthly", "Every month"), title: q.label, ch: q.channel, subject: q.subject || (q.channel === "call" ? "Daisy calls" : "Text"), body: q.body, sent: q.day_label && q.row_code ? new RegExp("prephub_credit_" + q.id + "$", "i") : null }));
   const stepsOf = (t) => t.credit ? creditSteps() : t.event ? EVENT.filter((s) => !s.once) : t.steps();
   const count = (s, ch) => s.filter((q) => q.ch === ch).length;
   const shown = /* @__PURE__ */ new Set();
