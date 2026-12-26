@@ -1,38 +1,42 @@
-// Price, bedrooms, bathrooms and square footage: a box for each, and one panel to adjust them all.
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+// Price, beds, baths and square feet. Each box opens only its own choices.
+import { useEffect, useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { Btn, G, L, LIFT, N, R, s, up } from './ui';
+import { Btn, G, L, LIFT, N, R, up } from './ui';
 
 export type Set4 = { min: number; max: number; beds: number; baths: number; sqft: number };
+type One = 'price' | 'beds' | 'baths' | 'sqft';
 const k = (n: number) => (n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : `$${Math.round(n / 1000)}K`), num = (n: number) => n.toLocaleString('en-US');
 const price = (f: Set4) => (f.min && f.max ? `${f.max < 1e6 ? k(f.min).slice(0, -1) : k(f.min)}-${k(f.max).slice(1)}` : f.max ? `Up to ${k(f.max)}` : f.min ? `${k(f.min)}+` : 'Any');
+const PRICES = [...Array.from({ length: 20 }, (_, i) => (i + 1) * 50000), 1250000, 1500000, 1750000, 2000000, 2500000, 3000000, 4000000, 5000000, 7500000, 10000000], ROW = 48;
 
 // One joined row of choices, like a dial.
-const Pick = ({ t, v, all, show, on }: { t: string; v: number; all: number[]; show: (n: number) => string; on: (n: number) => void }) => <View style={{ gap: 8 }}><Text style={{ fontSize: 17, fontWeight: '700', color: N }}>{t}</Text>
+const Pick = ({ t, v, all, show, on }: { t: string; v: number; all: number[]; show: (n: number) => string; on: (n: number) => void }) => <View style={{ gap: 8 }}>
   <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', borderWidth: 1, borderColor: '#7A869C', borderRadius: 10, overflow: 'hidden' }}>{all.map((n, i) => <Pressable key={n} accessibilityRole="radio" accessibilityLabel={`${t} ${show(n)}`} accessibilityState={{ checked: v === n, selected: v === n }} onPress={() => on(n)} style={{ flex: 1, height: 48, alignItems: 'center', justifyContent: 'center', borderLeftWidth: i ? 1 : 0, borderLeftColor: v === n ? N : L, backgroundColor: v === n ? N : '#fff' }}><Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: v === n ? '#fff' : N }}>{show(n)}</Text></Pressable>)}</View></View>;
 
+// A column of prices to scroll and tap. It opens at the one they already picked.
+const Prices = ({ t, none, v, all, on }: { t: string; none: string; v: number; all: number[]; on: (n: number) => void }) => {
+  const list = [0, ...(v && !all.includes(v) ? [...all, v].sort((a, b) => a - b) : all)], ref = useRef<ScrollView>(null), at = list.indexOf(v);
+  useEffect(() => { const x = setTimeout(() => ref.current?.scrollTo({ y: Math.max(0, (at - 2) * ROW), animated: false }), 60); return () => clearTimeout(x); }, []);
+  return <View style={{ flex: 1, minWidth: 0, gap: 8 }}><Text style={{ fontSize: 15, fontWeight: '600', color: N }}>{t}</Text><ScrollView ref={ref} nestedScrollEnabled showsVerticalScrollIndicator={false} accessibilityRole="radiogroup" style={{ height: ROW * 5.5, borderWidth: 1, borderColor: '#7A869C', borderRadius: 10 }}>
+    {list.map((n) => <Pressable key={n} accessibilityRole="radio" accessibilityLabel={`${t} ${n ? '$' + num(n) : none}`} accessibilityState={{ checked: v === n, selected: v === n }} onPress={() => on(n)} style={({ pressed }) => ({ height: ROW, justifyContent: 'center', paddingHorizontal: 14, backgroundColor: v === n ? N : pressed ? '#EAF1FB' : '#fff' })}><Text style={{ fontSize: 17, fontWeight: v === n ? '700' : '500', color: v === n ? '#fff' : N }}>{n ? '$' + num(n) : none}</Text></Pressable>)}</ScrollView></View>;
+};
+
+const NAME = { price: 'Price', beds: 'Bedrooms', baths: 'Bathrooms', sqft: 'Square feet' }, plus = (n: number) => (n ? `${num(n)}+` : 'Any');
 export default function Filters({ f, set, count }: { f: Set4; set: (p: Partial<Set4>) => void; count: number | null }) {
-  const [open, setOpen] = useState(false), [lo, setLo] = useState(''), [hi, setHi] = useState('');
-  useEffect(() => { setLo(f.min ? '$' + num(f.min) : ''); setHi(f.max ? '$' + num(f.max) : ''); }, [f.min, f.max, open]);
-  const read = (t: string) => { const n = +t.replace(/\D/g, ''); return Math.min(n && n < 10000 ? n * 1000 : n, 1e8); }; // 350 means 350,000
-  const keep = () => { let a = read(lo), b = read(hi); if (a && b && a > b) [a, b] = [b, a]; if (a !== f.min || b !== f.max) set({ min: a, max: b }); else { setLo(a ? '$' + num(a) : ''); setHi(b ? '$' + num(b) : ''); } };
-  const type = (put: (t: string) => void) => (t: string) => { const n = t.replace(/\D/g, '').slice(0, 9); put(n ? '$' + num(+n) : ''); };
-  const shut = () => { keep(); setOpen(false); }, any = f.min || f.max || f.beds || f.baths || f.sqft;
-  const Box = (t: string, v: string, on: boolean, wide?: boolean) => <Pressable key={t} accessibilityRole="button" accessibilityLabel={`${t}, ${v}`} onPress={() => setOpen(true)} {...LIFT} style={({ pressed }) => [{ flex: wide ? 1.75 : 1, minWidth: 0, height: 58, borderRadius: 10, borderWidth: on ? 2 : 1, borderColor: on ? N : '#7A869C', backgroundColor: on ? '#EAF1FB' : '#fff', paddingHorizontal: on ? 9 : 10, justifyContent: 'center', gap: 1 }, pressed && up]}>
+  const [open, setOpen] = useState(false), [one, setOne] = useState<One>('price'), shut = () => setOpen(false), any = one === 'price' ? f.min || f.max : f[one];
+  const Box = (key: One, t: string, v: string, on: boolean) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${t}, ${v}`} onPress={() => { setOne(key); setOpen(true); }} {...LIFT} style={({ pressed }) => [{ flex: key === 'price' ? 1.7 : key === 'sqft' ? 1.15 : 0.95, minWidth: 0, height: 58, borderRadius: 10, borderWidth: on ? 2 : 1, borderColor: on ? N : '#7A869C', backgroundColor: on ? '#EAF1FB' : '#fff', paddingHorizontal: on ? 9 : 10, justifyContent: 'center', gap: 1 }, pressed && up]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ fontSize: 13, color: N }}>{t}</Text><Svg width={11} height={11} viewBox="0 0 24 24"><Path d="m4 8 8 8 8-8" stroke={N} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg></View>
-    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: wide && v.length > 9 ? 13.5 : 15, fontWeight: '700', color: N }}>{v}</Text></Pressable>;
-  const Money = (t: string, v: string, put: (x: string) => void, none: string) => <View style={{ flex: 1, minWidth: 0, gap: 6 }}><Text style={s.lab}>{t}</Text><TextInput accessibilityLabel={`${t} price`} value={v} onChangeText={type(put)} onBlur={keep} onSubmitEditing={keep} placeholder={none} placeholderTextColor={G} keyboardType="number-pad" returnKeyType="done" style={[s.inp, { borderRadius: 10 }]} /></View>;
-  return <><View style={{ flexDirection: 'row', gap: 8 }}>{Box('Price', price(f), !!(f.min || f.max), true)}{Box('Beds', f.beds ? `${f.beds}+` : 'Any', !!f.beds)}{Box('Baths', f.baths ? `${f.baths}+` : 'Any', !!f.baths)}{Box('Sq ft', f.sqft ? `${num(f.sqft)}+` : 'Any', !!f.sqft)}</View>
-    <Modal visible={open} transparent animationType="slide" onRequestClose={shut}><SafeAreaProvider><KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><Pressable accessibilityLabel="Close filters" onPress={shut} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(2,17,36,0.45)' }} />
-      <SafeAreaView edges={['bottom']} style={{ backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, width: '100%', maxWidth: 560, maxHeight: '92%', alignSelf: 'center' }}>
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, gap: 22 }}>
-          <View style={{ gap: 10 }}><Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '700', color: N }}>Price</Text><View style={{ flexDirection: 'row', gap: 12 }}>{Money('Min', lo, setLo, 'No min')}{Money('Max', hi, setHi, 'No max')}</View></View>
-          <Pick t="Bedrooms" v={f.beds} all={[0, 1, 2, 3, 4, 5]} show={(n) => (n ? `${n}+` : 'Any')} on={(beds) => set({ beds })} />
-          <Pick t="Bathrooms" v={f.baths} all={[0, 1, 1.5, 2, 3, 4]} show={(n) => (n ? `${n}+` : 'Any')} on={(baths) => set({ baths })} />
-          <Pick t="Square feet" v={f.sqft} all={[0, 1000, 1250, 1500, 2000]} show={(n) => (n ? `${num(n)}+` : 'Any')} on={(sqft) => set({ sqft })} />
-        </ScrollView>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14, borderTopWidth: 1, borderTopColor: L }}><Pressable accessibilityRole="button" disabled={!any} onPress={() => { setLo(''); setHi(''); set({ min: 0, max: 0, beds: 0, baths: 0, sqft: 0 }); }} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ fontSize: 16, fontWeight: '700', color: any ? R : G }}>Reset all</Text></Pressable><View style={{ flex: 1 }}><Btn t={count === null || count >= 100 ? 'See homes' : count === 1 ? 'See 1 home' : `See ${count} homes`} on={shut} /></View></View>
-      </SafeAreaView></KeyboardAvoidingView></SafeAreaProvider></Modal></>;
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: v.length > (key === 'price' ? 9 : 5) ? 13.5 : 15, fontWeight: '700', color: N }}>{v}</Text></Pressable>;
+  return <><View style={{ flexDirection: 'row', gap: 8 }}>{Box('price', 'Price', price(f), !!(f.min || f.max))}{Box('beds', 'Beds', plus(f.beds), !!f.beds)}{Box('baths', 'Baths', plus(f.baths), !!f.baths)}{Box('sqft', 'Sq ft', plus(f.sqft), !!f.sqft)}</View>
+    <Modal visible={open} transparent animationType="slide" onRequestClose={shut}><SafeAreaProvider><View style={{ flex: 1, justifyContent: 'flex-end' }}><Pressable accessibilityLabel="Close" onPress={shut} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(2,17,36,0.45)' }} />
+      <SafeAreaView edges={['bottom']} style={{ backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+        <View style={{ padding: 20, gap: 14 }}><Text accessibilityRole="header" style={{ fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: N }}>{NAME[one]}</Text>
+          {one === 'price' && <View style={{ flexDirection: 'row', gap: 12 }}><Prices t="Lowest" none="No minimum" v={f.min} all={PRICES} on={(min) => set({ min, ...(f.max && min >= f.max ? { max: 0 } : {}) })} /><Prices t="Highest" none="No maximum" v={f.max} all={PRICES} on={(max) => set({ max, ...(max && f.min >= max ? { min: 0 } : {}) })} /></View>}
+          {one === 'beds' && <Pick t="Bedrooms" v={f.beds} all={[0, 1, 2, 3, 4, 5]} show={plus} on={(beds) => set({ beds })} />}
+          {one === 'baths' && <Pick t="Bathrooms" v={f.baths} all={[0, 1, 1.5, 2, 3, 4]} show={plus} on={(baths) => set({ baths })} />}
+          {one === 'sqft' && <Pick t="Square feet" v={f.sqft} all={[0, 1000, 1250, 1500, 2000]} show={plus} on={(sqft) => set({ sqft })} />}</View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, paddingHorizontal: 20, paddingBottom: 14 }}><Pressable accessibilityRole="button" disabled={!any} onPress={() => set(one === 'price' ? { min: 0, max: 0 } : { [one]: 0 })} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ fontSize: 16, fontWeight: '700', color: any ? R : G }}>Reset</Text></Pressable><View style={{ flex: 1 }}><Btn t={count === null || count >= 100 ? 'See homes' : count === 1 ? 'See 1 home' : `See ${count} homes`} on={shut} /></View></View>
+      </SafeAreaView></View></SafeAreaProvider></Modal></>;
 }
