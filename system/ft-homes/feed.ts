@@ -15,6 +15,18 @@ export function kind(p) {
   if (/manufactured|mobilehome|singlewide|doublewide|condo/.test([p.StructureType, p.BodyType, p.ArchitecturalStyle, p.OwnershipType, p.Ownership].map(said).join(" "))) return null;
   return /townho/.test(sub) ? "Townhome" : /singlefamily|^house$|^detached$/.test(sub) ? "House" : null;
 }
+const list = (v) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : v && typeof v === "object" ? Object.keys(v).filter((k) => v[k]) : []).map((x) => String(x).replace(/([a-z])([A-Z])/g, "$1 $2").trim()).filter((x) => x && !/^(none|other|unknown|see remarks)$/i.test(x));
+const PER = { monthly: 1, quarterly: 3, semiannually: 6, semiannual: 6, annually: 12, annual: 12, yearly: 12, weekly: 12 / 52, biweekly: 12 / 26, bimonthly: 2 };
+// What the MLS knows beyond the basics. Blank stays blank, so nothing on the page is a guess.
+function extra(p) {
+  const fee = num(p.AssociationFee), per = PER[said(p.AssociationFeeFrequency)], lot = num(p.LotSizeSquareFeet) ?? (num(p.LotSizeAcres) ? num(p.LotSizeAcres) * 43560 : null), built = num(p.YearBuilt), day = [p.OnMarketDate, p.ListingContractDate, p.OriginalEntryTimestamp].find((x) => Date.parse(x) > 0), web = (u) => (/^https:\/\//.test(u || "") ? String(u).slice(0, 500) : null);
+  const plans = (Array.isArray(p.Media) ? p.Media : []).filter((m) => /floor ?plan/i.test(m.MediaCategory || "") && web(m.MediaURL)).slice(0, 6).map((m) => m.MediaURL), s = { elementary: str(p.ElementarySchool, 80), middle: str(p.MiddleOrJuniorSchool, 80), high: str(p.HighSchool, 80), district: str(p.ElementarySchoolDistrict || p.HighSchoolDistrict, 80) };
+  const opens = (Array.isArray(p.OpenHouse) ? p.OpenHouse : []).filter((o) => Date.parse(o.OpenHouseEndTime) > Date.now() && !/cancel/i.test(o.OpenHouseStatus || "")).slice(0, 4).map((o) => ({ from: o.OpenHouseStartTime, to: o.OpenHouseEndTime })), row = (t, v) => { const x = list(v).slice(0, 5).join(", ").slice(0, 160); return x ? [[t, x]] : []; };
+  return { taxes: num(p.TaxAnnualAmount) && Math.round(num(p.TaxAnnualAmount)), tax_year: num(p.TaxYear), hoa: fee ? (per ? Math.round(fee / per) : null) : p.AssociationYN === false || fee === 0 ? 0 : null, year_built: built > 1700 && built < 2100 ? built : null, lot: lot && lot < 2e8 ? Math.round(lot) : null,
+    garage: num(p.GarageSpaces) !== null ? Math.round(num(p.GarageSpaces)) : p.GarageYN === false ? 0 : null, pool: typeof p.PoolPrivateYN === "boolean" ? p.PoolPrivateYN : null, listed_on: day ? new Date(day).toISOString().slice(0, 10) : null, tour_url: web(p.VirtualTourURLUnbranded), plans, schools: Object.values(s).some(Boolean) ? s : null,
+    opens, opens_until: opens.length ? opens.map((o) => o.to).sort().at(-1) : null, first_price: num(p.OriginalListPrice) && Math.round(num(p.OriginalListPrice)),
+    details: [...row("Cooling", p.Cooling), ...row("Heating", p.Heating), ...row("Roof", p.Roof), ...row("Stories", num(p.StoriesTotal) ? String(p.StoriesTotal) : null), ...row("Flooring", p.Flooring), ...row("Laundry", p.LaundryFeatures), ...row("Appliances", p.Appliances), ...row("Parking", p.ParkingFeatures), ...row("Fence", p.Fencing), ...row("Water", p.WaterfrontFeatures)] };
+}
 // One listing in, one home out. Null means it can't be shown: rentals, land, sold, or the seller said no internet.
 export function mapHome(p, feed, now = new Date().toISOString()) {
   const key = str(p.ListingKey ?? String(p.ListingKeyNumeric ?? ""), 100); if (!key) return null;
@@ -27,7 +39,7 @@ export function mapHome(p, feed, now = new Date().toISOString()) {
   const half = num(p.BathroomsHalf) || 0, full = num(p.BathroomsFull);
   return { id, feed_id: feed.id, sample: false, kind: kind(p), price: Math.round(price), beds: num(p.BedroomsTotal), baths: num(p.BathroomsTotalDecimal) ?? (full !== null ? full + half / 2 : num(p.BathroomsTotalInteger)), sqft: num(p.LivingArea) && Math.round(num(p.LivingArea)),
     address: hide || !line.trim() ? "Address not shared" : line.split(",")[0].trim(), city: str(p.City, 80), state: str(p.StateOrProvince, 2) || feed.state, zip: str(String(p.PostalCode ?? ""), 5), lat: hide ? null : num(p.Latitude), lng: hide ? null : num(p.Longitude),
-    photos, brokerage: str(p.ListOfficeName), list_agent: str(p.ListAgentFullName), list_phone: str(p.ListOfficePhone, 40) || str(p.ListAgentDirectPhone, 40), listing_id: str(p.ListingId, 60), about: str(p.PublicRemarks, 3000), status: "Active", modified_at: p.ModificationTimestamp || now, seen_at: now };
+    photos, brokerage: str(p.ListOfficeName), list_agent: str(p.ListAgentFullName), list_phone: str(p.ListOfficePhone, 40) || str(p.ListAgentDirectPhone, 40), listing_id: str(p.ListingId, 60), about: str(p.PublicRemarks, 3000), ...extra(p), status: "Active", modified_at: p.ModificationTimestamp || now, seen_at: now };
 }
 export async function login(feed, key, get = fetch) {
   const P = PROVIDERS[feed.provider]; if (!P.token) return key;

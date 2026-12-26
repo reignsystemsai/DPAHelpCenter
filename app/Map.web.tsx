@@ -2,11 +2,9 @@
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import type { Home } from './api';
+import { leaflet, short } from './leaflet';
 import { N, R } from './ui';
 
-const short = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(2).replace(/0$/, '')}M` : `$${Math.round(n / 1000)}K`), CDN = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min';
-let lib: Promise<any> | undefined;
-const leaflet = () => (lib ||= new Promise((ok, no) => { const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = CDN + '.css'; const j = document.createElement('script'); j.src = CDN + '.js'; j.onload = () => ok((globalThis as any).L); j.onerror = no; document.head.append(c, j); }));
 export default function Map({ list, red, tap, nums }: { list: Home[]; red: boolean; tap: (h: Home) => void; nums?: boolean }) {
   const box = useRef<View>(null), on = useRef(tap), p = list.filter((h) => h.lat && h.lng).slice(0, 100), key = p.map((h) => h.id).join() + red; on.current = tap;
   useEffect(() => {

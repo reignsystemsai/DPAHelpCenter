@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { PROVIDERS, login as feedLogin, mapHome, page as feedPage, sync } from "./feed.ts";
 import { CHECKS, CONSENT, lenders } from "./lenders.ts";
+import { narrow, order, shop } from "./shop.ts";
 import { best, clock, fit, length, miles, minutes, rework } from "./route.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
@@ -23,7 +24,7 @@ const fmt = (at: number | string, o: Intl.DateTimeFormatOptions) => new Intl.Dat
 const OUTSIDE = env("FT_OUTSIDE_LENDERS") === "1"; // parked: other lenders, verified by NMLS number. Off means documents only go to our own lender.
 const DEEP = 500; // how far one search scrolls. MLS rules can cap this, so check each one before raising it.
 const LENDER = lenders({ db, take, env, sha, same, hex, fmt, link: "https://www.fthomebuyers.com/lender/" });
-const HOME = "id,sample,price,beds,baths,sqft,address,city,state,zip,lat,lng,photos,brokerage,about,feed_id,listing_id";
+const HOME = "id,sample,price,beds,baths,sqft,address,city,state,zip,lat,lng,photos,brokerage,about,feed_id,listing_id,kind,taxes,hoa,year_built,lot,garage,pool,listed_on,opens,cut,cut_at,tour_url";
 const OPEN = ["pending", "accepted", "confirmed"], PROS = { credit: "Credit help", tax: "Tax help", insurance: "Home insurance", title: "Title company", inspector: "Home inspector" };
 const DOCS = { pre_approval: "Pre-approval letter", buyer_agreement: "Buyer agreement", purchase_contract: "Purchase contract" };
 
@@ -449,6 +450,7 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
   return reply({ error: "Unknown request" }, 400);
 }
 
+const SHOP = shop({ db, take, sha, spot, HOME: HOME.split(",kind,")[0], LETTERS });
 // ---- Every minute, only when there is work.
 async function tick(live: boolean) {
   const out: any = { feeds: {}, passed: 0, codes: 0 };
@@ -475,13 +477,13 @@ Deno.serve(async (req) => {
   try {
     const raw = await req.text(); if (raw.length > 60000) return reply({ error: "Too large" }, 413);
     const b = JSON.parse(raw);
-    const set = take(await db.from("ft_settings").select("live,preview_hash,review_hash").single());
+    const set = take(await db.from("ft_settings").select("live,preview_hash,review_hash,rate,rate_on,rate_tried").single());
     const keyed = !!b.preview && same(await sha(String(b.preview)), set.preview_hash || ""), preview = keyed || (b.app === true && !set.live); // before launch the app shows made-up homes
     if (b.action === "state") return reply({ live: set.live, preview });
     if (b.action === "member_routes") { const r: any = await memberRoutes(b); return reply(r, r.error ? 400 : 200); }
     if (b.action === "member_photo") { const r: any = await memberPhoto(b); return reply(r, r.error ? 400 : 200); }
     if (b.action === "steps") return reply({ steps: plain() });
-    if (b.action === "tick") { if (!same(req.headers.get("x-worker-secret") || "", take(await db.rpc("prephub_autopilot_secret")))) return reply({ error: "No." }, 403); return reply(await tick(set.live)); }
+    if (b.action === "tick") { if (!same(req.headers.get("x-worker-secret") || "", take(await db.rpc("prephub_autopilot_secret")))) return reply({ error: "No." }, 403); const out = await tick(set.live); await SHOP.rate(set); if (set.live) (out as any).alerts = await SHOP.alerts(Number(fmt(Date.now(), { hour: "numeric", hourCycle: "h23" }))); return reply(out); }
     const review = !!b.code && same(await sha(String(b.code).trim().toUpperCase()), set.review_hash || ""); // the app store reviewer sees made-up people, even after launch
     if (["lender_code", "lender_in", "lender_home", "lender_agree", "lender_open"].includes(b.action)) return OUTSIDE ? await LENDER.door(b, reply) : reply({ error: "This is turned off." }, 403);
     const office = await pros(b, reply, preview, review); if (office) return office;
@@ -502,23 +504,19 @@ Deno.serve(async (req) => {
     if (!set.live && !preview) return reply({ error: "Home search isn't open yet.", closed: true }, 403);
     const sample = preview; // the preview never touches real homes, clients or realtors
 
+    const RATE = { rate: Number(set.rate), on: set.rate_on };
+    if (b.action === "device") return reply({ device: hex(20) }); // a phone's own secret, made here because it has to be truly random
+    if (b.action === "home") { const r = await SHOP.home(b.id, sample, RATE); return r ? reply(r) : reply({ error: "That home is no longer listed." }, 404); }
+    if (b.action === "near") { const r = await SHOP.near(b.q); return r ? reply(r) : reply({ error: "We couldn't find that address. Add the street, city and state." }, 404); }
+    if (b.action === "kit" || b.action === "pair" || (b.action === "alert_test" && sample)) { const r: any = await (b.action === "kit" ? SHOP.kit : b.action === "pair" ? SHOP.pair : SHOP.test)(b, sample); return reply(r, r.error ? 400 : 200); }
     if (b.action === "search") {
-      const by = ({ cheapest: ["price", true], biggest: ["sqft", false], added: ["added_at", false] } as any)[b.sort] || ["modified_at", false];
+      const by = order(b.sort);
       // The app asks for a page at a time and keeps going as they scroll. Everyone else gets the first 100.
       const size = Math.min(Math.max(Math.round(Number(b.size)) || 100, 1), 100), skip = Math.min(Math.max(Math.round(Number(b.skip)) || 0, 0), DEEP - size);
-      let q = db.from("ft_homes").select(HOME, { count: "exact" }).eq("sample", sample).eq("status", "Active").order(by[0], { ascending: by[1], nullsFirst: false }).order("id").range(skip, skip + size - 1);
-      const places = (Array.isArray(b.places) ? b.places : String(b.place || "").split(/\s+or\s+/i)).slice(0, 12).map((p: any) => String(p).slice(0, 80)), or: string[] = [];
-      for (const p of places) { const name = p.split(",")[0].trim(); if (/^\d{5}$/.test(name)) or.push(`zip.eq.${name}`); else if (name) { const w = name.replace(/[%_\\,()."]/g, " ").trim(); if (w) or.push(`city.ilike."${w}%"`, `address.ilike."%${w}%"`); } }
-      if (or.length) q = q.or(or.join(","));
-      const st = places.length === 1 ? places[0].split(",")[1]?.trim().slice(0, 2).toUpperCase() : ""; if (/^[A-Z]{2}$/.test(st || "")) q = q.eq("state", st);
+      let q = narrow(SHOP.from(b, { count: "exact" }).eq("sample", sample).eq("status", "Active"), b).order(by[0], { ascending: by[1], nullsFirst: false }).order("id").range(skip, skip + size - 1);
       const feeds = sample ? [] : take(await db.from("ft_feeds").select("id,name,disclaimer,logo_url,synced_at").eq("visible", true)); if (!sample) q = q.in("feed_id", feeds.map((f: any) => f.id));
-      if (Number(b.max) > 0) q = q.lte("price", Number(b.max));
-      if (Number(b.beds) > 0) q = q.gte("beds", Number(b.beds));
-      if (Number(b.min) > 0) q = q.gte("price", Number(b.min)); if (Number(b.baths) > 0) q = q.gte("baths", Number(b.baths)); if (Number(b.sqft) > 0) q = q.gte("sqft", Number(b.sqft));
-      for (const w of (Array.isArray(b.words) ? b.words : []).slice(0, 4)) { const say = String(w).toLowerCase(), is = /town ?(ho|villa)/.test(say) ? "Townhome" : /single.?family|^(detached )?houses?$/.test(say) ? "House" : ""; if (is) { q = q.eq("kind", is); continue; } const x = String(w).replace(/[%_\\,()."*]/g, " ").trim().slice(0, 40); if (x) q = q.ilike("about", `%${x}%`); }
-      if (Date.parse(b.since) > 0) q = q.gt("added_at", new Date(b.since).toISOString());
       const got: any = await q; if (got.error?.code === "PGRST103") return reply({ homes: [], total: skip, feeds: [] }); const rows = take(got), total = got.count ?? rows.length;
-      return reply({ homes: rows, total, next: skip + rows.length < Math.min(total, DEEP) ? skip + rows.length : null, feeds: feeds.map((f: any) => ({ id: f.id, name: f.name, note: f.disclaimer, logo: f.logo_url, on: f.synced_at && when(f.synced_at) })) });
+      return reply({ homes: rows, total, rate: RATE, next: skip + rows.length < Math.min(total, DEEP) ? skip + rows.length : null, feeds: feeds.map((f: any) => ({ id: f.id, name: f.name, note: f.disclaimer, logo: f.logo_url, on: f.synced_at && when(f.synced_at) })) });
     }
     if (b.action === "resend") { // the preview shows both answers and never looks anyone up
       if (sample || review) return reply({ outcome: /wait/i.test(String(b.email)) ? "waiting" : "sent", told: true });

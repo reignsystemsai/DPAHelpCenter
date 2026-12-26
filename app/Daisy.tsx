@@ -11,7 +11,8 @@ import { useVoice } from './useVoice';
 import { Btn, G, L, N, R, W, s } from './ui';
 
 export const URL_ = process.env.EXPO_PUBLIC_DAISY || 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-daisy';
-export type Want = { places: string[]; min: number | null; max: number | null; beds: number | null; baths: number | null; sqft: number | null; words: string[]; sort: string };
+export type Want = { places: string[]; min: number | null; max: number | null; beds: number | null; baths: number | null; sqft: number | null; words: string[]; sort: string } & Plus;
+export type Plus = { pay?: number | null; hoa?: number | null; no_hoa?: boolean | null; built?: number | null; garage?: number | null; lot?: number | null; days?: number | null; kind?: string | null; pool?: boolean | null; open?: boolean | null; cut?: boolean | null; tour?: boolean | null; box?: number[] | null; shape?: number[][] | null };
 export const ANY: Want = { places: [], min: null, max: null, beds: null, baths: null, sqft: null, words: [], sort: 'newest' };
 type Said = { heard: string; act: string; want: Want; pick: number | null; say: string; place?: string | null; voice: string | null; homes: Home[] | null; feeds: Feed[]; error?: string };
 export const wantLine = (w: Want) => [w.places.slice(0, 3).join(' or '), w.min && w.max ? `${money(w.min)} to ${money(w.max)}` : w.max ? `up to ${money(w.max)}` : w.min ? `from ${money(w.min)}` : '', w.beds && `${w.beds}+ beds`, w.baths && `${w.baths}+ baths`, w.sqft && `${w.sqft.toLocaleString('en-US')}+ sq ft`, ...w.words].filter(Boolean).join(', ');

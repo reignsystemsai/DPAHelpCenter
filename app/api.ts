@@ -3,7 +3,14 @@ import * as Files from 'expo-document-picker';
 import * as Photos from 'expo-image-picker';
 const URL_ = process.env.EXPO_PUBLIC_API || 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-homes';
 
-export type Home = { id: string; sample: boolean; price: number; beds: number | null; baths: number | null; sqft: number | null; address: string; city: string; state: string; zip: string | null; lat: number | null; lng: number | null; photos: string[]; brokerage: string; about: string | null; feed_id: string | null; listing_id: string | null; gone?: boolean };
+export type Home = { id: string; sample: boolean; price: number; beds: number | null; baths: number | null; sqft: number | null; address: string; city: string; state: string; zip: string | null; lat: number | null; lng: number | null; photos: string[]; brokerage: string; about: string | null; feed_id: string | null; listing_id: string | null; gone?: boolean;
+  kind?: string | null; taxes?: number | null; hoa?: number | null; year_built?: number | null; lot?: number | null; garage?: number | null; pool?: boolean | null; listed_on?: string | null; opens?: { from: string; to: string }[]; cut?: number | null; cut_at?: string | null; tour_url?: string | null; monthly?: number | null };
+export type Rate = { rate: number; on: string | null };
+export type Full = { home: Home & { tax_year: number | null; plans: string[]; schools: { elementary?: string; middle?: string; high?: string; district?: string } | null; details: [string, string][]; flood: string | null }; history: { day: string; what: string; price: number }[]; near: Home[]; rate: Rate };
+export type Spot = { name: string; address: string; lat: number; lng: number };
+export type Search = { id: string; name: string; want: Record<string, unknown>; on: boolean };
+export type Kit = { homes: Home[]; news: { kind: 'new' | 'cut' | 'open'; home: Home; why: string; fresh: boolean }[]; searches: Search[]; push: boolean };
+export type Group = { code: string; people: { name: string; me: boolean }[]; notes: { id: number; name: string; me: boolean; body: string; home: string | null; at: string }[]; homes: { home: Home; by: string[] }[] };
 export type Feed = { id: string; name: string; note: string | null; logo: string | null; on: string | null };
 export type Slot = { at: string; day: string; time: string };
 export type Showing = Slot & { id: string; status: 'pending' | 'accepted' | 'confirmed'; home: string; h: Home; tour: string | null; cal: string | null; address: string };

@@ -10,5 +10,5 @@ module.exports = {
   extra: { eas: { projectId } },
   // Free updates: phones pick these up when the app opens, no TestFlight build. Raise runtimeVersion only when a new native piece is added, and send a build with it.
   runtimeVersion: '1', updates: { url: `https://u.expo.dev/${projectId}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 4000 },
-  plugins: [['expo-image-picker', { photosPermission: 'Choose your profile photo.', cameraPermission: false, microphonePermission: 'Talk to Daisy to find homes without typing.' }], ['expo-audio', { microphonePermission: 'Talk to Daisy to find homes without typing.' }], ['expo-splash-screen', { image: './assets/icon.png', imageWidth: 160, resizeMode: 'contain', backgroundColor: '#021124' }]],
+  plugins: ['expo-notifications', ['expo-image-picker', { photosPermission: 'Choose your profile photo.', cameraPermission: false, microphonePermission: 'Talk to Daisy to find homes without typing.' }], ['expo-audio', { microphonePermission: 'Talk to Daisy to find homes without typing.' }], ['expo-splash-screen', { image: './assets/icon.png', imageWidth: 160, resizeMode: 'contain', backgroundColor: '#021124' }]],
 };
