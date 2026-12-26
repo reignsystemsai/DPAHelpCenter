@@ -12,6 +12,8 @@ const creditPanel=params.get("credit_panel");
 const key="sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk";
 
 async function openEntry(){
+ // Kept for this visit, so the request still goes through if they have to sign in by hand.
+ if(taxHelp)try{sessionStorage.setItem("dpa-tax-help","1");}catch{/* The address carries it too. */}
  history.replaceState(history.state,"",location.pathname);
  const client=window.supabase.createClient(backend,key,{auth:{storageKey:"dpa-prephub-auth-v2"}});
  const {leadId,destination}=await window.dpaPersonalEntry.redeem(client,token);
