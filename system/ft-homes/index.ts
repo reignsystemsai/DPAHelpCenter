@@ -21,6 +21,7 @@ const codeHash = (phone: string, code: string) => sha(`${ten(phone)}:${String(co
 const fmt = (at: number | string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, ...o }).format(new Date(at));
 
 const OUTSIDE = env("FT_OUTSIDE_LENDERS") === "1"; // parked: other lenders, verified by NMLS number. Off means documents only go to our own lender.
+const DEEP = 500; // how far one search scrolls. MLS rules can cap this, so check each one before raising it.
 const LENDER = lenders({ db, take, env, sha, same, hex, fmt, link: "https://www.fthomebuyers.com/lender/" });
 const HOME = "id,sample,price,beds,baths,sqft,address,city,state,zip,lat,lng,photos,brokerage,about,feed_id,listing_id";
 const OPEN = ["pending", "accepted", "confirmed"], PROS = { credit: "Credit help", tax: "Tax help", insurance: "Home insurance", title: "Title company", inspector: "Home inspector" };
@@ -503,7 +504,9 @@ Deno.serve(async (req) => {
 
     if (b.action === "search") {
       const by = ({ cheapest: ["price", true], biggest: ["sqft", false], added: ["added_at", false] } as any)[b.sort] || ["modified_at", false];
-      let q = db.from("ft_homes").select(HOME).eq("sample", sample).eq("status", "Active").order(by[0], { ascending: by[1], nullsFirst: false }).limit(100);
+      // The app asks for a page at a time and keeps going as they scroll. Everyone else gets the first 100.
+      const size = Math.min(Math.max(Math.round(Number(b.size)) || 100, 1), 100), skip = Math.min(Math.max(Math.round(Number(b.skip)) || 0, 0), DEEP - size);
+      let q = db.from("ft_homes").select(HOME, { count: "exact" }).eq("sample", sample).eq("status", "Active").order(by[0], { ascending: by[1], nullsFirst: false }).order("id").range(skip, skip + size - 1);
       const places = (Array.isArray(b.places) ? b.places : String(b.place || "").split(/\s+or\s+/i)).slice(0, 12).map((p: any) => String(p).slice(0, 80)), or: string[] = [];
       for (const p of places) { const name = p.split(",")[0].trim(); if (/^\d{5}$/.test(name)) or.push(`zip.eq.${name}`); else if (name) { const w = name.replace(/[%_\\,()."]/g, " ").trim(); if (w) or.push(`city.ilike."${w}%"`, `address.ilike."%${w}%"`); } }
       if (or.length) q = q.or(or.join(","));
@@ -514,7 +517,8 @@ Deno.serve(async (req) => {
       if (Number(b.min) > 0) q = q.gte("price", Number(b.min)); if (Number(b.baths) > 0) q = q.gte("baths", Number(b.baths)); if (Number(b.sqft) > 0) q = q.gte("sqft", Number(b.sqft));
       for (const w of (Array.isArray(b.words) ? b.words : []).slice(0, 4)) { const say = String(w).toLowerCase(), is = /town ?(ho|villa)/.test(say) ? "Townhome" : /single.?family|^(detached )?houses?$/.test(say) ? "House" : ""; if (is) { q = q.eq("kind", is); continue; } const x = String(w).replace(/[%_\\,()."*]/g, " ").trim().slice(0, 40); if (x) q = q.ilike("about", `%${x}%`); }
       if (Date.parse(b.since) > 0) q = q.gt("added_at", new Date(b.since).toISOString());
-      return reply({ homes: take(await q), feeds: feeds.map((f: any) => ({ id: f.id, name: f.name, note: f.disclaimer, logo: f.logo_url, on: f.synced_at && when(f.synced_at) })) });
+      const got: any = await q; if (got.error?.code === "PGRST103") return reply({ homes: [], total: skip, feeds: [] }); const rows = take(got), total = got.count ?? rows.length;
+      return reply({ homes: rows, total, next: skip + rows.length < Math.min(total, DEEP) ? skip + rows.length : null, feeds: feeds.map((f: any) => ({ id: f.id, name: f.name, note: f.disclaimer, logo: f.logo_url, on: f.synced_at && when(f.synced_at) })) });
     }
     if (b.action === "resend") { // the preview shows both answers and never looks anyone up
       if (sample || review) return reply({ outcome: /wait/i.test(String(b.email)) ? "waiting" : "sent", told: true });
