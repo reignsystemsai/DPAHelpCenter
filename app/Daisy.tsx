@@ -13,11 +13,11 @@ import { Btn, G, L, N, R, W, s } from './ui';
 export const URL_ = process.env.EXPO_PUBLIC_DAISY || 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-daisy';
 export type Want = { places: string[]; min: number | null; max: number | null; beds: number | null; baths: number | null; sqft: number | null; words: string[]; sort: string };
 export const ANY: Want = { places: [], min: null, max: null, beds: null, baths: null, sqft: null, words: [], sort: 'newest' };
-type Said = { heard: string; act: string; want: Want; pick: number | null; say: string; voice: string | null; homes: Home[] | null; feeds: Feed[]; error?: string };
+type Said = { heard: string; act: string; want: Want; pick: number | null; say: string; place?: string | null; voice: string | null; homes: Home[] | null; feeds: Feed[]; error?: string };
 export const wantLine = (w: Want) => [w.places.slice(0, 3).join(' or '), w.min && w.max ? `${money(w.min)} to ${money(w.max)}` : w.max ? `up to ${money(w.max)}` : w.min ? `from ${money(w.min)}` : '', w.beds && `${w.beds}+ beds`, w.baths && `${w.baths}+ baths`, w.sqft && `${w.sqft.toLocaleString('en-US')}+ sq ft`, ...w.words].filter(Boolean).join(', ');
 export const Mic = ({ c = '#fff', size = 26 }: { c?: string; size?: number }) => <Svg width={size} height={size} viewBox="0 0 24 24"><Rect x={8.500} y={2.500} width={7} height={11.500} rx={3.500} fill={c} /><Path d="M5 11.500a7 7 0 0 0 14 0M12 18.500V22" stroke={c} strokeWidth={2} strokeLinecap="round" fill="none" /></Svg>;
 
-export default function Daisy({ show, close, want, setWant, fresh, has, keep, view, book, dpa }: { show: boolean; close: () => void; want: Want; setWant: (w: Want) => void; fresh: Home[]; has: (id: string) => boolean; keep: (h: Home) => void; view: (h: Home) => void; book: (h: Home) => void; dpa: () => void }) {
+export default function Daisy({ show, close, want, setWant, fresh, has, keep, view, book, dpa, go }: { show: boolean; close: () => void; want: Want; setWant: (w: Want) => void; fresh: Home[]; has: (id: string) => boolean; keep: (h: Home) => void; view: (h: Home) => void; book: (h: Home) => void; dpa: () => void; go: (place: string) => void }) {
   const voice = useVoice(), [mode, setMode] = useState<'rest' | 'hear' | 'think'>('rest'), [say, setSay] = useState(''), [heard, setHeard] = useState(''), [list, setList] = useState<Home[] | null>(null), [i, setI] = useState(0), [feeds, setFeeds] = useState<Feed[]>([]), [t, setT] = useState(''), [loud, setLoud] = useState(0), [err, setErr] = useState(''), alive = useRef(false), last = useRef('');
   const h = list?.[i];
   const hello = () => { const line = wantLine(want); setSay(fresh.length ? `${fresh.length === 1 ? 'One new home' : `${fresh.length} new homes`} since you were last here. Keep or skip?` : line ? `I remember you're looking for ${line}. Want to change anything, or tap Show me?` : 'Tell me what you want in a home. Try "three bedrooms in Miami under four hundred thousand."'); setList(fresh.length ? fresh : null); setI(0); setHeard(''); setErr(''); };
@@ -33,7 +33,7 @@ export default function Daisy({ show, close, want, setWant, fresh, has, keep, vi
       if (j.act === 'search') { setWant(j.want); setList(j.homes?.length ? j.homes : null); setFeeds(j.feeds || []); setI(0); }
       else if (['next', 'save', 'book', 'open'].includes(j.act) && !x) line = 'Tell me what you want first, and I\'ll find some homes.';
       else if (j.act === 'next') { next(); line = ''; } else if (j.act === 'save' && x) { if (!has(x.id)) keep(x); if (x === h) next(); }
-      else if (j.act === 'book' && x) return leave(() => book(x)); else if (j.act === 'open' && x) return leave(() => view(x)); else if (j.act === 'dpa') return leave(dpa);
+      else if (j.act === 'book' && x) return leave(() => book(x)); else if (j.act === 'open' && x) return leave(() => view(x)); else if (j.act === 'dpa') return leave(dpa); else if (j.act === 'go' && j.place) return leave(() => go(j.place!));
       if (line) { setSay(line); last.current = line; if (line === j.say && j.voice && b.audio) voice.speak(URL_ + j.voice).catch(() => {}); }
     } catch (e) { setErr((e as Error).message && !/abort|fetch|network/i.test((e as Error).message) ? (e as Error).message : "Daisy couldn't connect. Try again."); }
     setMode('rest'); setLoud(0);
