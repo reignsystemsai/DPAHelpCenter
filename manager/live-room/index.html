@@ -11,9 +11,10 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js" integrity="sha384-l8ah+VgaWtk1mvOe9VC+OirC6qHFF4yH7l7mKRidV9MSti3E9F463bMp6ZVN4kuC" crossorigin="anonymous"></script>
   <script defer src="/webinar/live/controls.js?v=studio-4"></script>
   <script defer src="/webinar/prep-hub-brand.js?v=2"></script>
-  <script defer src="/webinar/live/room.js?v=studio-4"></script>
+  <script defer src="/webinar/live/room.js?v=studio-5"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
-  <script defer src="/manager/live-room/slides.js?v=1"></script>
+  <script defer src="/manager/live-room/slides.js?v=2"></script>
+  <link rel="stylesheet" href="/manager/live-room/slides.css?v=1">
   <style>#slides-panel [data-stage]{background:#fff;border-radius:14px;display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;overflow:hidden}#slides-panel [data-stage] canvas,#slides-panel [data-stage] img{max-width:100%;max-height:100%;object-fit:contain}#slides-panel [data-stage]:fullscreen{background:#fff}</style>
 </head>
 <body data-role="host">
@@ -41,31 +42,15 @@
       </div>
     </section>
     <section class="panel" id="slides-panel" hidden aria-label="Slides">
-      <h2>Slides · <span data-day></span></h2>
+      <div class="sl-head"><div><h2>Your presentation</h2><span data-day></span></div><div class="sl-clock"><strong data-clock>0:00</strong><button type="button" data-timer>Start the hour</button></div></div>
+      <p class="sl-now" data-now hidden></p>
       <div data-stage><canvas hidden></canvas><img hidden alt="Current slide"></div>
-      <div class="controls">
-        <button type="button" data-prev>‹ Back</button><span data-count>0 / 0</span><button type="button" data-next>Next ›</button>
-        <button type="button" data-full>Full screen</button>
-        <select aria-label="Slide deck" hidden></select>
-        <label>Upload slides <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" multiple></label>
-      </div>
+      <div class="sl-nav"><button type="button" data-prev>‹ Back</button><span data-count>0 / 0</span><button type="button" data-next class="primary">Next ›</button></div>
+      <button type="button" data-show class="sl-show" aria-pressed="false">Show slides to viewers</button>
       <p data-status role="status"></p>
-      <p class="status">To present: click <strong>Share screen</strong> above and choose this tab. Use ← → keys to change slides.</p>
-    </section>
-    <section class="panel" id="media-tools" hidden>
-      <h2>Media</h2>
-      <div class="controls">
-        <label>Camera background <select id="background"><option value="off">Off</option><option value="blur">Blur</option><option value="replace">Custom image</option></select></label>
-        <input type="file" id="background-image" accept="image/png,image/jpeg,image/webp" aria-label="Custom background image" hidden>
-        <label>Video clip <input type="file" id="clip" accept="video/mp4,video/webm,video/quicktime"></label>
-        <button type="button" id="stop-clip" hidden>Stop clip</button>
-      </div>
-      <p id="media-status" role="status"></p>
-    </section>
-    <section id="share" class="panel" hidden>
-      <h2><label for="attendee-link">Permanent attendee link</label></h2>
-      <div class="controls"><input id="attendee-link" type="url" readonly><button type="button" id="copy">Copy link</button></div>
-      <p id="copy-status" role="status"></p>
+      <div class="sl-say" data-say hidden><strong>What to say</strong><div></div></div>
+      <details class="sl-outline" data-outline hidden><summary>Outline for the hour</summary><ol></ol></details>
+      <details class="sl-more"><summary>Slide files</summary><div class="controls"><button type="button" data-full>Full screen</button><select aria-label="Slide deck" hidden></select><label>Upload slides <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" multiple></label></div></details>
     </section>
     <section class="live-controls" id="interactions" hidden aria-label="Live room control panel">
       <p id="activity-status" role="status"></p>
@@ -90,6 +75,21 @@
         <div class="controls"><label>Ink <select id="board-color"><option value="#021124">Navy</option><option value="#d22630">Red</option><option value="#087b61">Green</option></select></label><button type="button" id="clear-board">Clear board</button></div>
       </details>
       <details class="panel" open><summary>Attendees and spotlight <span id="attendee-count">0 live</span></summary><ul id="attendees"></ul><button type="button" id="end-spotlight">End spotlight</button><div id="stage-monitor" class="stage"></div></details>
+    </section>
+    <section class="panel" id="media-tools" hidden>
+      <h2>Media</h2>
+      <div class="controls">
+        <label>Camera background <select id="background"><option value="off">Off</option><option value="blur">Blur</option><option value="replace">Custom image</option></select></label>
+        <input type="file" id="background-image" accept="image/png,image/jpeg,image/webp" aria-label="Custom background image" hidden>
+        <label>Video clip <input type="file" id="clip" accept="video/mp4,video/webm,video/quicktime"></label>
+        <button type="button" id="stop-clip" hidden>Stop clip</button>
+      </div>
+      <p id="media-status" role="status"></p>
+    </section>
+    <section id="share" class="panel" hidden>
+      <h2><label for="attendee-link">Permanent attendee link</label></h2>
+      <div class="controls"><input id="attendee-link" type="url" readonly><button type="button" id="copy">Copy link</button></div>
+      <p id="copy-status" role="status"></p>
     </section>
   </main>
 </body>
