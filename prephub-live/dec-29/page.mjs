@@ -1,4 +1,4 @@
-import '/prephub-live/event.mjs?v=1';
+import '/prephub-live/event.mjs?v=2';
 
 const hero = document.querySelector('.hero');
 const styles = document.createElement('link');

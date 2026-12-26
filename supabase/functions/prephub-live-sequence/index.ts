@@ -67,7 +67,7 @@ async function deliver(job: any) {
   const token=job.id+"."+await signature(job.id), key=await shortKey(job.id), link=(action: string)=>route+"?action="+action+"&token="+token;
   const links: Record<string,string>={register:link("register"),join:link("join"),prephub:site+"/prephub/",friend:site+"/invite/"};
   const first=String(job.first||"").trim().split(/\s+/)[0]||"there", words={subject:job.edit?.subject||step.subject,body:job.edit?.body||step.body};
-  const values={first,date:longDate(job.event),next:longDate(job.event),topic:TOPICS[job.event as keyof typeof TOPICS]||"your next step toward a home",programs:job.state==="GA"?PROGRAMS.GA:PROGRAMS.FL,join:site+"/live/?k="+key};
+  const values={first,date:longDate(job.event),next:longDate(job.event),topic:TOPICS[job.event as keyof typeof TOPICS]||"your next step toward a home",programs:job.state==="GA"?PROGRAMS.GA:PROGRAMS.FL,join:site+"/live/?k="+key+(step.id==="spotSms"?"&s=1":"")};
   let response: Response|null;
   if(job.channel==="email"){
     if(!get("RESEND_API_KEY"))return ["held",null];
@@ -136,6 +136,7 @@ Deno.serve(async request=>{
       const found=await readShort(url.searchParams.get("k")||"");
       if(!found){headers.set("Location",site+"/webinar/prephub-live/");return new Response(null,{status:302,headers});}
       const room=await rpc("prephub_live_tracking",{p_id:found.id,p_action:"join"});
+      if(room&&url.searchParams.get("s")==="1"){headers.set("Location",eventPage(room.event,found.token,true));return new Response(null,{status:302,headers});}
       headers.set("Location",room?route+"?action=event-join&event="+room.event+"&token="+found.token:site+"/webinar/prephub-live/");
       return new Response(null,{status:302,headers});
     }
@@ -158,7 +159,7 @@ Deno.serve(async request=>{
       const detail=personal?await rpc("prephub_live_tracking",{p_id:deliveryId,p_action:"details"}):null;
       if(personal&&detail?.event!==event)return json({error:"The link belongs to a different PREPHUB Live event."},409);
       if(action==="event-join"&&request.method==="GET"){
-        if(Date.now()<start-5*60000){headers.set("Location",eventPage(event,signed));return new Response(null,{status:302,headers});}
+        if(Date.now()<start-10*60000){headers.set("Location",eventPage(event,signed));return new Response(null,{status:302,headers});}
         if(Date.now()>=start+3*3600000){headers.set("Location",cfg.replay||replayPlaceholder(event));return new Response(null,{status:302,headers});}
         const target=new URL(joinUrl(cfg,personal?signed:""));
         if(guest)target.hash=new URLSearchParams({invite:cfg.invite,monthly:signed,event}).toString();

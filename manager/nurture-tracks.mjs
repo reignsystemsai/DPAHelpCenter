@@ -67,10 +67,10 @@ export function nurture({ people, client, redraw }) {
     days.forEach((d, i) => {
       const S = STEPS.filter(s => s.when === d), side = k => H('div', 'nt-' + k, S.filter(s => s.side === k).length ? S.filter(s => s.side === k).map(s => node(s)) : H('p', 'nt-q', 'Nothing here'));
       if (i) out.push(arrow());
-      if (!split && S[0].side !== 'all') { split = true; out.push(tabs()); }
-      out.push(H('div', 'nt-d', d), S[0].side === 'all' ? H('div', 'nt-one', node(S[0])) : H('div', 'nt-g', side('out'), side('in')));
+      if (!split && /^(in|out)$/.test(S[0].side)) { split = true; out.push(tabs()); }
+      out.push(H('div', 'nt-d', d), !/^(in|out)$/.test(S[0].side) ? H('div', 'nt-one', S.map(s => node(s))) : H('div', 'nt-g', side('out'), side('in')));
     });
-    const w = H('div', 'nt-ev', H('p', 'nt-s', 'When someone signs up, they move to the Signed up side.'), out, arrow(), H('div', 'nt-k', H('strong', '', 'PREPHUB Live · 7 PM Eastern'), H('span', '', 'Wins, motivation, teaching, questions')), arrow(), H('div', 'nt-k nt-l', H('strong', '', 'Back to the top next month'), H('span', '', 'They stay on this track until they buy. Then we invite them back to tell their story.')));
+    const w = H('div', 'nt-ev', H('p', 'nt-s', 'When someone signs up, they move to the Signed up side.'), out, arrow(), H('div', 'nt-k', H('strong', '', 'PREPHUB Live · 7 PM Eastern'), H('span', '', 'Wins, motivation, teaching, questions')), arrow(), H('div', 'nt-k nt-l', H('strong', '', 'Back to the top next month'), H('span', '', 'They stay on this track until they buy.')));
     w.dataset.lane = lane; return w;
   };
   // Who is coming.

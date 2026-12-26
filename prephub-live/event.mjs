@@ -72,7 +72,7 @@ if (token) {
   for(const input of form.querySelectorAll('input')) input.required=false;
 }
 function updateClock() {
-  const now=Date.now(), live=now>=event.start-5*60000&&now<event.start+3*3600000, past=now>=event.start+3*3600000;
+  const now=Date.now(), live=now>=event.start-10*60000&&now<event.start+3*3600000, past=now>=event.start+3*3600000;
   const seconds=Math.max(0,Math.floor((event.start-now)/1000));
   for(const [id,value] of Object.entries({days:Math.floor(seconds/86400),hours:Math.floor(seconds/3600)%24,minutes:Math.floor(seconds/60)%60,seconds:seconds%60})){
     byId(id).textContent=String(value).padStart(2,'0');
