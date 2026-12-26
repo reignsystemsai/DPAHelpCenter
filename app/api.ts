@@ -2,7 +2,7 @@
 import * as Files from 'expo-document-picker';
 const URL_ = process.env.EXPO_PUBLIC_API || 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-homes';
 
-export type Home = { id: string; sample: boolean; price: number; beds: number | null; baths: number | null; sqft: number | null; address: string; city: string; state: string; zip: string | null; lat: number | null; lng: number | null; photos: string[]; brokerage: string; about: string | null; feed_id: string | null; listing_id: string | null };
+export type Home = { id: string; sample: boolean; price: number; beds: number | null; baths: number | null; sqft: number | null; address: string; city: string; state: string; zip: string | null; lat: number | null; lng: number | null; photos: string[]; brokerage: string; about: string | null; feed_id: string | null; listing_id: string | null; gone?: boolean };
 export type Feed = { id: string; name: string; note: string | null; logo: string | null; on: string | null };
 export type Slot = { at: string; day: string; time: string };
 export type Showing = Slot & { status: 'pending' | 'accepted' | 'confirmed'; home: string; address: string };
@@ -13,7 +13,7 @@ export type Step = { id: string; title: string; about: string; pros: string[]; d
 export type Doc = { kind: string; name: string; shared: boolean; file: string | null; on: string | null };
 export type Docs = { files: Doc[]; lender: { identity: number; pay: number; bank: number; tax: number } };
 export type Msg = { me: 'client' | 'agent'; body: string; at: string };
-export type Board = { name: string; role: string; hours: { weekday: number; opens: string; closes: string }[]; open: Slot[]; showings: (Slot & { id: string; status: string; client: string; phone: string | null; address: string; city: string; price: number; listing: { office: string; agent: string | null; phone: string | null } })[]; clients: { id: string; first: string; phone: string; status?: string; last: { sender: string; body: string } | null; files: Doc[]; steps: Step[] }[] };
+export type Board = { name: string; role: string; hours: { weekday: number; opens: string; closes: string }[]; open: Slot[]; showings: (Slot & { id: string; status: string; client: string; phone: string | null; address: string; city: string; price: number; listing: { office: string; agent: string | null; phone: string | null } })[]; clients: { id: string; first: string; phone: string; status?: string; last: { sender: string; body: string } | null; files: Doc[]; steps: Step[]; saved: { id: string; address: string; city: string; price: number; gone: boolean }[] }[] };
 export class Problem extends Error { locked = false; signin = false; sign = false; }
 
 export async function call<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {

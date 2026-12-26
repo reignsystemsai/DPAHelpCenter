@@ -199,3 +199,6 @@ create function ft_wires() returns jsonb language sql stable security definer se
 revoke all on function ft_busy(uuid), ft_wires() from public, anon, authenticated; grant execute on function ft_busy(uuid), ft_wires() to service_role;
 revoke all on function private.ft_log(uuid,text,text), private.ft_sync_people(), private.ft_tax(uuid,text,boolean), private.ft_is_approved(uuid) from public;
 select cron.schedule('ft-people-sync', '*/5 * * * *', 'select private.ft_sync_people()');
+
+-- Favorite homes follow the buyer, newest first, and their realtor sees them.
+alter table ft_clients add saved text[] not null default '{}';

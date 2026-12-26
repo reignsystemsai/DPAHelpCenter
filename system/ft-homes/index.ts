@@ -153,6 +153,11 @@ async function say(client: any, pro: any, sender: string, raw: unknown) {
   sender === "client" ? await tellPro(pro, `${client.first_name} sent you a message. Open the app to read it.`) : await tell(client, `${pro.first_name} sent you a message. Open the app to read it.`);
 }
 
+// ---- Favorite homes. Newest first; a home that sold stays in the list, marked, so nobody wonders where it went.
+async function favorites(c: any) {
+  if (!c.saved.length) return []; const h = take(await db.from("ft_homes").select(HOME + ",status").in("id", c.saved));
+  return c.saved.map((id: string) => h.find((x: any) => x.id === id)).filter(Boolean).map(({ status, ...x }: any) => ({ ...x, gone: status !== "Active" }));
+}
 // ---- Codes
 async function issue(lead: string, until: number) {
   const l = take(await db.from("prephub_leads").select("id,first_name,phone,city").eq("id", lead).maybeSingle()); if (!l || ten(l.phone).length !== 10 || !(until > Date.now())) return null;
@@ -167,7 +172,7 @@ async function issue(lead: string, until: number) {
 async function samplePro() {
   const day = new Date(Date.now() - 864e5).toISOString(); await db.from("ft_agents").delete().eq("sample", true).eq("active", false).lt("created_at", day);
   const token = hex(24), a = take(await db.from("ft_agents").insert({ sample: true, active: false, first_name: "Andre", last_name: "Sample", token_hash: await sha(token), token_expires: new Date(Date.now() + 864e5).toISOString(), hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opens: "10:00", closes: "18:00" })) }).select("*").single());
-  const slots = await times(a), kids = take(await db.from("ft_clients").insert(["Maya", "Luis", "Tessa"].map((first_name, i) => ({ sample: true, first_name, phone: "305555010" + i, code_hash: "x", code_expires_at: new Date(Date.now() + 864e5).toISOString(), agent_id: a.id }))).select("id,first_name"));
+  const slots = await times(a), kids = take(await db.from("ft_clients").insert(["Maya", "Luis", "Tessa"].map((first_name, i) => ({ sample: true, first_name, saved: [["S1", "S3"], ["S2"], []][i], phone: "305555010" + i, code_hash: "x", code_expires_at: new Date(Date.now() + 864e5).toISOString(), agent_id: a.id }))).select("id,first_name"));
   const id = (n: string) => kids.find((k: any) => k.first_name === n).id;
   take(await db.from("ft_showings").insert([["Maya", "S1", "pending", 1], ["Luis", "S2", "confirmed", 3], ["Tessa", "S3", "confirmed", 9]].map(([n, home_id, status, i]: any) => ({ client_id: id(n), home_id, agent_id: a.id, status, slot: new Date(slots[i]).toISOString() }))));
   take(await db.from("ft_messages").insert({ client_id: id("Maya"), agent_id: a.id, sender: "client", body: "Hi Andre, is there parking at the home?" })); return token;
@@ -199,7 +204,7 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
     const last = take(await db.from("ft_messages").select("client_id,sender,body").eq("agent_id", a.id).order("id", { ascending: false }).limit(300));
     return { name: `${a.first_name} ${a.last_name}`, role: a.role, hours: a.hours, open: realtor ? (await times(a)).slice(0, 60).map(slotView) : [],
       showings: shows.map((s: any) => ({ id: s.id, ...slotView(Date.parse(s.slot)), status: s.status, client: s.ft_clients.first_name, phone: s.status === "pending" ? null : s.ft_clients.phone, address: s.ft_homes.address, city: `${s.ft_homes.city}, ${s.ft_homes.state}`, price: s.ft_homes.price, listing: { office: s.ft_homes.brokerage, agent: s.ft_homes.list_agent, phone: s.ft_homes.list_phone } })),
-      clients: await Promise.all(mine.map(async (c: any) => ({ id: c.id, first: c.first_name, phone: c.phone, status: c.status, last: last.find((m: any) => m.client_id === c.id) || null, steps: realtor ? (await journey(c)).steps.map((s: any) => ({ id: s.id, title: s.title, done: s.done, due: s.due })) : [], files: realtor ? (await docs(c)).files.map((f: any) => (f.shared ? f : { kind: f.kind, name: f.name, shared: false })) : [] }))) };
+      clients: await Promise.all(mine.map(async (c: any) => ({ id: c.id, first: c.first_name, phone: c.phone, status: c.status, last: last.find((m: any) => m.client_id === c.id) || null, saved: realtor ? (await favorites(c)).slice(0, 20).map((h: any) => ({ id: h.id, address: h.address, city: h.city, price: h.price, gone: h.gone })) : [], steps: realtor ? (await journey(c)).steps.map((s: any) => ({ id: s.id, title: s.title, done: s.done, due: s.due })) : [], files: realtor ? (await docs(c)).files.map((f: any) => (f.shared ? f : { kind: f.kind, name: f.name, shared: false })) : [] }))) };
   };
   const theirs = async (id: unknown) => { const c = take(await db.from("ft_clients").select("*").eq("id", String(id)).maybeSingle()); if (!c) return null; if (realtor) return c.agent_id === a.id ? c : null; return take(await db.from("ft_team").select("client_id").eq("client_id", c.id).eq("pro_id", a.id).maybeSingle()) ? c : null; };
   const lost = () => reply({ error: "That client isn't with you anymore." }, 404);
@@ -343,6 +348,12 @@ Deno.serve(async (req) => {
       const a = await agreement(c.sample); if (!a) return reply({ error: "Signing isn't open yet." }, 403); // a draft is never signed for real
       const row = { signed_name: name, signed_at: new Date().toISOString(), signed_version: a.version, signed_text: a.text, signed_pay: a.pay }; Object.assign(c, row); // the exact words they agreed to are kept
       take(await db.from("ft_clients").update(row).eq("id", c.id)); return reply(await me(c));
+    }
+    if (b.action === "saves") { // add: homes to keep, drop: homes to remove
+      const ids = (x: unknown) => (Array.isArray(x) ? x : []).filter((y) => typeof y === "string" && y.length < 140).slice(0, 100), drop = ids(b.drop); let add = ids(b.add).filter((x) => !drop.includes(x));
+      if (add.length) add = take(await db.from("ft_homes").select("id").in("id", add).in("sample", c.sample ? [true, false] : [false])).map((x: any) => x.id).sort((x: string, y: string) => add.indexOf(x) - add.indexOf(y));
+      if (add.length || drop.length) { c.saved = [...new Set([...add, ...c.saved])].filter((x) => !drop.includes(x as string)).slice(0, 100); take(await db.from("ft_clients").update({ saved: c.saved }).eq("id", c.id)); }
+      return reply({ homes: await favorites(c) });
     }
     if (b.action === "docs") return reply(await docs(c));
     if (b.action === "share") {
