@@ -61,3 +61,8 @@ grant execute on function public.meet_slots(), public.meet_book(uuid,uuid,timest
 create table if not exists public.meet_stores (id text primary key, name text not null, address text not null default '', lat double precision not null, lng double precision not null);
 alter table public.meet_stores enable row level security;
 revoke all on public.meet_stores from anon, authenticated;
+
+-- One meet link per pre-approved lead.
+create table if not exists public.meet_invites (lead_id uuid primary key references public.prephub_leads(id) on delete cascade, at timestamptz not null default now());
+alter table public.meet_invites enable row level security;
+revoke all on public.meet_invites from anon, authenticated;
