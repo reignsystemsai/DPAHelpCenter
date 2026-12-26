@@ -286,7 +286,7 @@ var PAGES = { credit: "credit", dti: "income", income: "income", job: "employmen
 var nextWords = (key) => WORDS[key] || "your checklist";
 var nextPage = (key) => PAGES[key] || "overview";
 
-// manager/nurture-templates.mjs?v=13
+// manager/nurture-templates.mjs?v=14
 var highlight = (id) => "https://www.instagram.com/stories/highlights/" + id + "/";
 var PREPHUB = highlight("17928578454446765");
 var FL = highlight("18122212864960887");
@@ -310,6 +310,8 @@ var templates = {
   "welcome-back": ["Your PREPHUB plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PREPHUB. Your plan is ready for you whenever you have time to pick it up."],
   engaged: ["Here\u2019s your next step in PREPHUB", "Use the tools in your next section to keep moving.", "Your PREPHUB score is {{score}}%. Open {{section}} and work on the first item that\u2019s still waiting. Watch the video if you\u2019d like me to walk you through it."],
   // Income track. "dti" is income and debts, "job" is work history. Sent only while that is still their next step.
+  "income-dti-start": ["Next up: your income and debts", "This is how you find out what you can afford.", "Your next step in PREPHUB is your income and debts.\n\nIt\u2019s one of the first things a lender will ask about, and it tells you how much house fits your budget.\n\nOpen your calculator and put in what you make before taxes and what you pay on your debts each month. An estimate is fine. If you\u2019re 1099, use your profit after write-offs.\n\nBuying with somebody? Add their income too. Two incomes can change your numbers fast."],
+  "income-job-start": ["Next up: your work history", "Start with the job you have today.", "Your next step in PREPHUB is your work history.\n\nLenders usually want to see two years of it. That can be one job, a few jobs, or your own business.\n\nStart with the job you have today and the month you started. Then add the one before it. If you\u2019re 1099, pick \u201C1099 / Self-Employed.\u201D\n\nIt takes a few minutes, and you only have to do it once."],
   "income-dti-3": ["Let\u2019s look at your income and debts", "The calculator in PREPHUB does the math for you.", "A lender looks at two things together: what you make each month before taxes, and what you already pay on your debts each month.\n\nThere\u2019s a calculator in PREPHUB that does the math for you. Put in your income and your monthly payments: car, credit cards, student loans. Use the minimum payment for each card. An estimate is fine to start.\n\nIf you\u2019re 1099 or work for yourself, pick \u201C1099 / Self-Employed\u201D and use your profit for the year, after your business write-offs. That\u2019s closer to what a lender looks at than the total you were paid.\n\nYou\u2019ll see your debt-to-income number right away, so you\u2019ll know if this is what you need to work on."],
   "income-dti-10": ["One payment can make a difference", "Less going out each month leaves more room for a house payment.", "When less of your income goes to debt every month, there\u2019s more room for a house payment.\n\nTry this. Open your calculator and pick the debt you could pay off first. Take it out and watch your number change. Then put it back until it\u2019s really paid off.\n\nAnd while you\u2019re getting ready, try not to finance a car or open a new card. If you\u2019re thinking about it, reply and ask us first."],
   "income-dti-21": ["$50 million, gone in about six months", "That\u2019s how fast the last Hometown Heroes round went.", "The last round of Florida Hometown Heroes opened in August 2025 with $50 million for down payment / closing costs. By February it was all spoken for. That\u2019s about six months.\n\nMore than 3,000 families got that help. When the money runs out, everybody else waits for the next round.\n\nSo now is the time to get started. Open your calculator and put in your income and your debts. If you\u2019re 1099, use your profit after write-offs. An estimate is fine.\n\nNot sure which program fits you? That\u2019s our job. Your job is to be ready."],
@@ -337,6 +339,7 @@ var templates = {
 var startButton = (key, section2) => ({ "day-2": ["See my next step", nextPage(section2)], "day-5": ["Open my plan", "overview"], "day-14": ["Open my plan", nextPage(section2)], "day-21": ["Add my pay stub", "documents"], "day-30": ["Pick up where I left off", nextPage(section2)] })[key] || null;
 var creditCall = ["Want help with your credit? A 640 score could open the door to up to $35,000 toward your down payment / closing costs, if you qualify. Book a free 15-minute call and our credit team will show you what\u2019s holding your score back.", "Book my credit call"];
 var offersCreditCall = (key, section2) => section2 === "credit" && ["day-2", "day-14", "day-30"].includes(key);
+var strongCall = ["From what you told us, your credit and your income are in good shape. You may be closer than you think. Book a free call with me and we\u2019ll go over what\u2019s left.", "Book my call"];
 var taxHelpButton = (key) => /^taxes-(?:copy-3|file-|month|season)/.test(key) ? "Help me file my taxes" : null;
 
 // manager/first-text.mjs?v=1
@@ -528,7 +531,7 @@ function spaceText(value) {
   return parts.join("\n\n");
 }
 
-// manager/prephub-sms-plan.mjs?v=3
+// manager/prephub-sms-plan.mjs?v=4
 var host = "https://www.dpahelpcenter.com";
 var smsLinks = {
   prephub: host + "/prephub/",
@@ -559,7 +562,15 @@ var taxSmsSteps = [
   ["tax_step_14", "engaged", "14 quiet days", "Hi {first_name}, still need to file your taxes? Tap here and we'll connect you with one of our preferred tax professionals: {tax_help_link}"],
   ["tax_step_30", "engaged", "30 quiet days", "Hi {first_name}, down payment money runs out. Don't let your taxes hold you up. Pick up where you left off: {tax_link}"]
 ];
-var byKey = new Map([...smsSteps, ...taxSmsSteps].map((step) => [step[0], step[3]]));
+var incomeSmsSteps = [
+  ["income_step_7", "engaged", "7 quiet days", "Hi {first_name}, a lender will ask what you make and what you owe. Put your numbers in the calculator and see where you stand: {income_link}"],
+  ["income_step_14", "engaged", "14 quiet days", "Hi {first_name}, want to know how much house fits your budget? If you're buying with somebody, add their income too: {income_link}"],
+  ["income_step_30", "engaged", "30 quiet days", "Hi {first_name}, the last Hometown Heroes round was gone in about six months. Get your income done now, so you're ready for the next one: {income_link}"],
+  ["job_step_7", "engaged", "7 quiet days", "Hi {first_name}, your work history is next. Start with the job you have today. It takes a few minutes: {job_link}"],
+  ["job_step_14", "engaged", "14 quiet days", "Hi {first_name}, changed jobs or went 1099? That doesn't automatically stop you. Put your dates in here: {job_link}"],
+  ["job_step_30", "engaged", "30 quiet days", "Hi {first_name}, the last Hometown Heroes round was gone in about six months. Get your work history done now, so you're ready for the next one: {job_link}"]
+];
+var byKey = new Map([...smsSteps, ...taxSmsSteps, ...incomeSmsSteps].map((step) => [step[0], step[3]]));
 
 // manager/credit-journey-model.mjs?v=2
 var rows = {
@@ -823,8 +834,8 @@ var mail = (k, when, sent, extra = {}) => {
   return { when, ch: "email", subject, body, sent, ...extra };
 };
 var text = (k, when) => {
-  const s = [...smsSteps, ...taxSmsSteps].find((q) => q[0] === k);
-  return { when: when || s[2], ch: "text", subject: "Text", body: "DPA Help Center: " + s[3] + " Reply STOP to opt out.", sent: new RegExp("^prephub_sms_" + k.replace("tax_", "") + "$") };
+  const s = [...smsSteps, ...taxSmsSteps, ...incomeSmsSteps].find((q) => q[0] === k);
+  return { when: when || s[2], ch: "text", subject: "Text", body: "DPA Help Center: " + s[3] + " Reply STOP to opt out.", sent: new RegExp("^prephub_sms_" + k.replace(/^(?:tax|income|job)_/, "") + "$") };
 };
 var call2 = (when, subject, body) => ({ when, ch: "call", subject, body });
 var section = (area, tool, tx = tool === "taxes" ? "tax_" : "") => [
@@ -841,7 +852,14 @@ var helped = (area, tool, id, two, button) => {
   const [start, t7, c7, t14, c14, t30, done] = section(area, tool), pair = (d) => two.map(([k, who, b]) => mail(id + "-" + k + "-" + d, d + " quiet days", new RegExp(id + "-" + k + "-" + d + "$"), { about: who, buttons: buttons(id + "-" + k + "-" + d, b || button) }));
   return [start, ...pair(3), t7, c7, ...pair(10), t14, c14, ...pair(21), t30, mail(id + "-month", "Every month they stay quiet", new RegExp(id + "-month-"), { buttons: buttons(id + "-month", button) }), done];
 };
-var income = () => helped("income and debts", "(dti|job)", "income", [["dti", "If it\u2019s their income and debts"], ["job", "If it\u2019s their work history", "Open my work history"]], "Open my calculator");
+var income = () => {
+  const DTI = "If it\u2019s their income and debts", JOB = "If it\u2019s their work history", list = helped("income and debts", "(dti|job)", "income", [["dti", DTI], ["job", JOB, "Open my work history"]], "Open my calculator");
+  return list.flatMap((s, i) => {
+    if (i === 0) return [["dti", DTI, "Open my calculator"], ["job", JOB, "Open my work history"]].map(([k, about, b]) => mail("income-" + k + "-start", "When this is their next step", new RegExp("engaged-.+-" + k + "-"), { about, buttons: [["Watch the video"], [b]] }));
+    const d = s.ch === "text" && /^\d+/.exec(s.when)?.[0];
+    return d ? [["income", DTI], ["job", JOB]].map(([k, about]) => ({ ...text(k + "_step_" + d, s.when), about })) : [s];
+  });
+};
 var taxes = () => [...helped("taxes", "taxes", "taxes", [["copy", "If they filed and need their copy"], ["file", "If they haven\u2019t filed both years"]], "Open my tax page"), mail("taxes-season", "Once a year, in late January", /taxes-season-/, { buttons: buttons("taxes-season", "Open my tax page") }), { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To the client", body: helpText({ first: "{first_name}" }) }, { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To your tax professional", body: partnerText({ name: "Maria Lopez", phone: "3055550100" }) }];
 var welcomeEmail = () => renderWelcomeV2({ firstName: "Maria", score: 75, state: "FL", nextStep: "credit", bookUrl: "https://www.dpahelpcenter.com/", unsubscribeUrl: "https://www.dpahelpcenter.com/" }).text.split("\n\n").filter((l) => !/^Unsubscribe/.test(l)).map((l) => l.replace(/: https:\S+$/, " [their booking page]")).join("\n\n");
 var first = (k, when) => mail(k, when, new RegExp("autopilot_" + k + "$"), { ...offersCreditCall(k, "credit") ? { body: templates[k][2] + "\n\nIf credit is their next step, it also says:\n" + creditCall[0] } : {}, buttons: [...k === "day-5" ? [["Watch the video"]] : [], startButton(k, "credit"), ...offersCreditCall(k, "credit") ? [[creditCall[1]]] : []] });
@@ -873,7 +891,7 @@ var TRACKS = [
 ];
 var next = Object.keys(TOPICS).filter((d) => Date.parse(d + "T23:59:00-05:00") > Date.now()).sort();
 var long = (d) => d ? (/* @__PURE__ */ new Date(d + "T12:00:00")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "the last Tuesday of the month";
-var SAMPLE = { chosen_plan: "Credit Review + Plan", check_back_date: "January 30", readiness_score: "75", first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", tax_link: "[their tax page]", tax_help_link: "[one tap for help]", application_link: "[their link]", score: "75", section: "their next step", next: "your credit", next_step: "your credit", standing: "Your readiness score is 75%.", score_line: "your readiness score is 75%", step_link: "[their link]" };
+var SAMPLE = { chosen_plan: "Credit Review + Plan", check_back_date: "January 30", readiness_score: "75", first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", tax_link: "[their tax page]", tax_help_link: "[one tap for help]", income_link: "[their calculator link]", job_link: "[their work history link]", application_link: "[their link]", score: "75", section: "their next step", next: "your credit", next_step: "your credit", standing: "Your readiness score is 75%.", score_line: "your readiness score is 75%", step_link: "[their link]" };
 var fill = (v) => String(v || "").replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 var month = Date.now() - 30 * 864e5;
 function nurture({ people, client, redraw }) {
@@ -942,7 +960,7 @@ function nurture({ people, client, redraw }) {
     words.after(box);
     body.focus();
   };
-  const creditSteps = () => (credit || []).filter((q) => q.channel !== "note" && rows[q.row_code] && q.state_variant !== "GA").map((q) => ({ path: q.row_code, when: q.day_label === "Any day" ? q.label : q.day_label.replace("Day 0 +3h", "3 hours after").replace("Later/Monthly", "Every month"), title: q.label, ch: q.channel, ...q.id === "a-day-3-text" ? { about: "Only when you have a credit partner" } : {}, subject: q.subject || (q.channel === "call" ? "Daisy calls" : "Text"), body: String(q.body || "").replace(/\*\*/g, ""), ...q.channel === "email" ? { buttons: (q.buttons || []).map((z) => [z.label]) } : {}, sent: q.day_label && q.row_code ? new RegExp("prephub_credit_" + q.id + "$", "i") : null }));
+  const creditSteps = () => (credit || []).filter((q) => q.channel !== "note" && rows[q.row_code] && q.state_variant !== "GA").map((q) => ({ path: q.row_code, when: q.day_label === "Any day" ? q.label : q.day_label.replace("Day 0 +3h", "3 hours after").replace("Later/Monthly", "Every month"), title: q.label, ch: q.channel, ...q.id === "a-day-3-text" ? { about: "Only when you have a credit partner" } : {}, subject: q.subject || (q.channel === "call" ? "Daisy calls" : "Text"), body: String(q.body || "").replace(/\*\*/g, "").replace(/\nQuestions\?/, () => q.channel === "text" && q.buttons?.[0] ? (/call_url/.test(q.buttons[0].url) ? "\n[their booking page]" : "\n[their link]") + "\n\nQuestions?" : "\nQuestions?"), ...q.channel === "email" ? { buttons: (q.buttons || []).map((z) => [z.label]) } : {}, sent: q.day_label && q.row_code ? new RegExp("prephub_credit_" + q.id + "$", "i") : null }));
   const stepsOf = (t) => t.credit ? creditSteps() : t.event ? EVENT.filter((s) => !s.once) : t.steps();
   const count = (s, ch) => s.filter((q) => q.ch === ch).length;
   const shown = /* @__PURE__ */ new Set();
@@ -1031,7 +1049,7 @@ function nurture({ people, client, redraw }) {
   const inside = (t) => {
     where = t.id;
     if (t.event) return [...board(), eventFlow()];
-    if (!t.credit) return [.../^(taxes|income)$/.test(t.id) ? [H("div", "nt-k", H("strong", "", "Working on it? We leave them alone."), H("span", "", "Opening PREPHUB, finishing a step, or texting or calling us back starts the count over.")), arrow()] : [], flow(t.steps())];
+    if (!t.credit) return [.../^(taxes|income)$/.test(t.id) ? [H("div", "nt-k", H("strong", "", "Working on it? We leave them alone."), H("span", "", "Opening PREPHUB, finishing a step, or texting or calling us back starts the count over.")), H("div", "nt-k", H("strong", "", "640+ credit and $70K+ income? They get your calendar."), H("span", "", "Every email here adds \u201C" + strongCall[0] + "\u201D with a Book my call button.")), arrow()] : [], flow(t.steps())];
     if (!credit) return [H("p", "nt-s", "Loading\u2026")];
     const all = creditSteps();
     const note = (t2, w) => H("div", "nt-k", H("strong", "", t2), H("span", "", w));
