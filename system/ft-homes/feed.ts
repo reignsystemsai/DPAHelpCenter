@@ -25,7 +25,7 @@ export function mapHome(p, feed, now = new Date().toISOString()) {
   const line = str(p.UnparsedAddress) || [p.StreetNumber, p.StreetDirPrefix, p.StreetName, p.StreetSuffix, p.StreetDirSuffix].filter(Boolean).join(" ") + (p.UnitNumber ? ` #${p.UnitNumber}` : "");
   const photos = (Array.isArray(p.Media) ? p.Media : []).filter((m) => /^https:\/\//.test(m.MediaURL || "") && (!m.MediaCategory || /photo|image/i.test(m.MediaCategory))).sort((a, b) => (a.Order ?? 0) - (b.Order ?? 0)).slice(0, 25).map((m) => m.MediaURL);
   const half = num(p.BathroomsHalf) || 0, full = num(p.BathroomsFull);
-  return { id, feed_id: feed.id, sample: false, price: Math.round(price), beds: num(p.BedroomsTotal), baths: num(p.BathroomsTotalDecimal) ?? (full !== null ? full + half / 2 : num(p.BathroomsTotalInteger)), sqft: num(p.LivingArea) && Math.round(num(p.LivingArea)),
+  return { id, feed_id: feed.id, sample: false, kind: kind(p), price: Math.round(price), beds: num(p.BedroomsTotal), baths: num(p.BathroomsTotalDecimal) ?? (full !== null ? full + half / 2 : num(p.BathroomsTotalInteger)), sqft: num(p.LivingArea) && Math.round(num(p.LivingArea)),
     address: hide || !line.trim() ? "Address not shared" : line.split(",")[0].trim(), city: str(p.City, 80), state: str(p.StateOrProvince, 2) || feed.state, zip: str(String(p.PostalCode ?? ""), 5), lat: hide ? null : num(p.Latitude), lng: hide ? null : num(p.Longitude),
     photos, brokerage: str(p.ListOfficeName), list_agent: str(p.ListAgentFullName), list_phone: str(p.ListOfficePhone, 40) || str(p.ListAgentDirectPhone, 40), listing_id: str(p.ListingId, 60), about: str(p.PublicRemarks, 3000), status: "Active", modified_at: p.ModificationTimestamp || now, seen_at: now };
 }

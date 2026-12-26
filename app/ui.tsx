@@ -1,5 +1,5 @@
 // Shared pieces and brand styles.
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -27,10 +27,10 @@ export const Field = ({ label, v, on, ...p }: { label: string; v: string; on: (t
 
 // A US mobile number that formats itself: +1 is already there, and the dashes come in as you type.
 export const dash = (t: string) => { const d = t.replace(/\D/g, '').replace(/^1/, '').slice(0, 10); return [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join('-'); };
-export const Phone = ({ v, on }: { v: string; on: (t: string) => void }) => {
+export const Phone = ({ v, on, box }: { v: string; on: (t: string) => void; box?: RefObject<TextInput | null> }) => {
   const [here, setOn] = useState(false);
   return <View style={{ gap: 6 }}><Text style={s.lab}>Mobile number</Text><View style={[s.inp, { flexDirection: 'row', alignItems: 'center', gap: 10 }, here && { borderColor: N, borderWidth: 2, paddingHorizontal: 13 }]}><Text style={{ fontSize: 17, fontWeight: '600', color: N }}>+1</Text><View style={{ width: 1, height: 24, backgroundColor: L }} />
-    <TextInput accessibilityLabel="Mobile number" value={dash(v)} onChangeText={(t) => on(dash(t))} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" placeholder="305-555-0123" placeholderTextColor={G} maxLength={18} onFocus={() => setOn(true)} onBlur={() => setOn(false)} style={[{ flex: 1, minWidth: 0, height: 50, fontSize: 17, color: N }, { outlineStyle: 'none', outlineWidth: 0 } as object]} /></View></View>;
+    <TextInput ref={box} accessibilityLabel="Mobile number" value={dash(v)} onChangeText={(t) => on(dash(t))} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" placeholder="305-555-0123" placeholderTextColor={G} maxLength={18} onFocus={() => setOn(true)} onBlur={() => setOn(false)} style={[{ flex: 1, minWidth: 0, height: 50, fontSize: 17, color: N }, { outlineStyle: 'none', outlineWidth: 0 } as object]} /></View></View>;
 };
 
 // A real address, one box per part, so nothing gets left out or run together.

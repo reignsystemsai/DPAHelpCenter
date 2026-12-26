@@ -99,7 +99,7 @@ async function spot(q: string) {
 const NOTICE = Date.parse("2026-12-26T15:30:00Z"), told = async (c: any) => { if (c.address_ok_at) return true; const a = c.lead_id ? take(await db.from("prephub_leads").select("assessment").eq("id", c.lead_id).maybeSingle())?.assessment : null; return [a?.application_terms, a?.latest_booking?.application_terms].some((x: any) => x?.version && Date.parse(x.accepted_at) >= NOTICE && Date.parse(x.accepted_at) <= Date.now()); };
 const onFile = async (c: any) => !!c.lead_id && !!take(await db.from("prephub_applications").select("lead_id").eq("lead_id", c.lead_id).not("encrypted_payload", "is", null).limit(1)).length;
 async function homeOf(c: any) {
-  if (c.home_address) return c.home_address; if (c.sample) return "1200 Brickell Ave, Miami, FL 33131"; if (!c.lead_id || !(await told(c))) return null;
+  if (c.home_address) return c.home_address; if (c.sample) return "100 S Andrews Ave, Fort Lauderdale, FL 33301"; if (!c.lead_id || !(await told(c))) return null;
   const r = await fetch(`${env("SUPABASE_URL")}/functions/v1/ft-address`, { method: "POST", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json", "x-worker-secret": take(await db.rpc("prephub_autopilot_secret")) }, body: JSON.stringify({ lead: c.lead_id }) }).then((x) => x.json()).catch(() => null); return r?.address || null;
 }
 const dropOf = (b: any): string[] => (Array.isArray(b.drop) ? b.drop : []).filter((x: any) => typeof x === "string").slice(0, 6);
@@ -263,6 +263,10 @@ async function mail(to: string, subject: string, body: string) {
   if (!r?.ok) console.error("ft mail", r?.status || "unreachable"); return !!r?.ok;
 }
 async function resend(b: any, ip: string) {
+  if (b.token) { // signed in: we already know who they are
+    const c = /^[a-f0-9]{48}$/.test(b.token) ? take(await db.from("ft_clients").select("lead_id").eq("token_hash", await sha(b.token)).eq("sample", false).maybeSingle()) : null, l = c?.lead_id && take(await db.from("prephub_leads").select("first_name,last_name,email").eq("id", c.lead_id).maybeSingle());
+    if (!l?.email || !l.last_name) return { error: "We couldn't look that up. Call us and we'll help." }; b = { first: l.first_name, last: l.last_name, email: l.email };
+  }
   const [first, last, email] = [b.first, b.last, b.email].map((x) => String(x || "").trim().slice(0, 120)); if (!first || !last || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter your first name, last name and email." };
   const who = await sha(email.toLowerCase()), from = await sha("ft:" + ip), hour = new Date(Date.now() - 36e5).toISOString(), n = async (k: string, v: string) => take(await db.from("ft_code_asks").select("id").eq(k, v).gt("at", hour).limit(9)).length;
   if (await n("who", who) >= 5 || await n("ip", from) >= 8) return { error: "Too many tries. Wait an hour, then try again." };
@@ -508,7 +512,7 @@ Deno.serve(async (req) => {
       if (Number(b.max) > 0) q = q.lte("price", Number(b.max));
       if (Number(b.beds) > 0) q = q.gte("beds", Number(b.beds));
       if (Number(b.min) > 0) q = q.gte("price", Number(b.min)); if (Number(b.baths) > 0) q = q.gte("baths", Number(b.baths)); if (Number(b.sqft) > 0) q = q.gte("sqft", Number(b.sqft));
-      for (const w of (Array.isArray(b.words) ? b.words : []).slice(0, 4)) { const x = String(w).replace(/[%_\\,()."*]/g, " ").trim().slice(0, 40); if (x) q = q.ilike("about", `%${x}%`); }
+      for (const w of (Array.isArray(b.words) ? b.words : []).slice(0, 4)) { const say = String(w).toLowerCase(), is = /town ?(ho|villa)/.test(say) ? "Townhome" : /single.?family|^(detached )?houses?$/.test(say) ? "House" : ""; if (is) { q = q.eq("kind", is); continue; } const x = String(w).replace(/[%_\\,()."*]/g, " ").trim().slice(0, 40); if (x) q = q.ilike("about", `%${x}%`); }
       if (Date.parse(b.since) > 0) q = q.gt("added_at", new Date(b.since).toISOString());
       return reply({ homes: take(await q), feeds: feeds.map((f: any) => ({ id: f.id, name: f.name, note: f.disclaimer, logo: f.logo_url, on: f.synced_at && when(f.synced_at) })) });
     }
