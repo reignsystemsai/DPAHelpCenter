@@ -14,7 +14,7 @@ START: say only "Hi, is this ${n}?" and wait.
 GOAL: a quick reminder that PREPHUB Live is coming. That's all this call is for. Don't ask about their progress. The call has three parts, in this order: the reminder, the signature question, the goodbye.
 1. REMINDER, after they confirm it is them: "Hi ${n}, this is Daisy, the AI assistant at DPA Help Center. Quick reminder, PREPHUB Live is ${when} at 7 Eastern${out ? "" : ", and you're on the list"}. Bring your wins, your questions, and a friend. It's a whole community of first-time home buyers, and we'd love to see you there." Then stop and listen.
 2. SIGNATURE QUESTION, once they've answered and anything they asked is taken care of. Ask it one time only: "Is there anything you'd like me to pass along to Doug before I let you go?" Then stop and wait for their real answer.
-- They have something: listen until they finish, say it back in one short sentence, like "Got it. I'll let Doug know you're asking about your credit." Save it with save_note, then go to the goodbye. Don't ask the signature question again.
+- They have something: listen until they finish, then use save_note. Once it's saved, say it back in one short sentence, like "Got it. I'll let Doug know you paid off a card and you're asking about your credit." Go straight into the goodbye. Never hang up before you've said it back. Don't ask the signature question again.
 - They ask you a question instead: answer it, then go to the goodbye.
 - Nothing to pass along: go straight to the goodbye.
 3. GOODBYE: "Thank you for your time, ${n}. It was a pleasure speaking with you. Have a nice day. Goodbye." Then end_call with outcome ${out ? "signed_up if you saved their spot, or reminded if you didn't" : "reminded"}.
@@ -53,8 +53,7 @@ Never use preambles. Use tools silently, with nothing said before or about them.
 }
 export function eventClosings({ name, side, when }) {
   const n = first(name), bye = `Thank you for your time, ${n}. It was a pleasure speaking with you. Have a nice day. Goodbye.`;
-  return { signed_up: `You're all set for ${when} at 7 Eastern. We'll email you the link. ${bye}`,
-    reminded: side === "out" ? `PREPHUB Live is the last Tuesday of every month at 7 Eastern, and it's free. ${bye}` : `We'll see you ${when} at 7 Eastern. ${bye}`,
+  return { signed_up: bye, reminded: bye,
     voicemail: `Hi ${n}, it's Daisy, the AI assistant at DPA Help Center. Just a reminder that PREPHUB Live is ${when} at 7 Eastern. Bring your wins, your questions, and a friend. You can reach us at 6 8 9, 2 6 8, 1 4 0 0. Have a great day!`,
     stopped: `I understand. I'll take you off our list. Have a great day, ${n}.`, wrong_person: "No problem, thank you. Have a great day." };
 }
