@@ -69,11 +69,13 @@ export function shop({ db, take, sha, spot, HOME, LETTERS }) {
     if (!/^[a-f0-9]{32,64}$/.test(String(b.device || ""))) return null; const id = await sha(`ft:${b.device}`); let d = take(await db.from("ft_devices").select("*").eq("id", id).eq("sample", sample).maybeSingle());
     if (!d && make) { take(await db.from("ft_devices").upsert({ id, sample }, { ignoreDuplicates: true })); d = take(await db.from("ft_devices").select("*").eq("id", id).eq("sample", sample).maybeSingle()); } return d;
   };
-  const save = async (d, p) => { Object.assign(d, p); take(await db.from("ft_devices").update({ ...p, seen_at: new Date().toISOString() }).eq("id", d.id)); };
-  const KIND = { new: 0, cut: 1, open: 2 };
+  // Every home someone adds while they share a list is written down, so the others and their agent can follow along.
+  const save = async (d, p) => { const more = p.saved && d.group_id ? p.saved.filter((x) => !d.saved.includes(x)) : []; Object.assign(d, p); if (more.length) take(await db.from("ft_group_adds").upsert(more.map((home_id) => ({ group_id: d.group_id, device_id: d.id, name: d.name || "Someone", home_id })), { onConflict: "group_id,device_id,home_id", ignoreDuplicates: true })); take(await db.from("ft_devices").update({ ...p, seen_at: new Date().toISOString() }).eq("id", d.id)); };
+  const KIND = { add: 0, new: 1, cut: 2, open: 3 };
   // What's new for them since a moment: homes that fit a saved search, and price drops or open houses on homes they saved.
   async function news(d, since) {
     const out = new Map(), put = (kind, h, why) => { if (!out.has(`${kind}:${h.id}`)) out.set(`${kind}:${h.id}`, { kind, home: h, why, at: kind === "cut" ? h.cut_at : h.listed_on }); };
+    if (d.group_id) { const a = take(await db.from("ft_group_adds").select("name,home_id,at").eq("group_id", d.group_id).neq("device_id", d.id).gt("at", since).order("at", { ascending: false }).limit(30)), hs = a.length ? take(await (await live(db.from("ft_homes").select(LIST), d.sample)).q.in("id", a.map((x) => x.home_id))) : []; for (const x of a) { const h = hs.find((y) => y.id === x.home_id); if (h && !out.has(`add:${h.id}`)) out.set(`add:${h.id}`, { kind: "add", home: h, why: x.name, at: x.at }); } }
     for (const s of d.searches.slice(0, 8)) if (s.on !== false) for (const h of take(await narrow((await live(from(s.want), d.sample)).q, { ...s.want, since }).order("added_at", { ascending: false }).limit(20))) put("new", h, s.name);
     if (d.saved.length) for (const h of take(await (await live(db.from("ft_homes").select(LIST), d.sample)).q.in("id", d.saved))) { if (h.cut && h.cut_at > since) put("cut", h, ""); if (h.opens?.some((o) => Date.parse(o.to) > Date.now())) put("open", h, ""); }
     return [...out.values()].sort((a, b) => KIND[a.kind] - KIND[b.kind]);
@@ -88,6 +90,7 @@ export function shop({ db, take, sha, spot, HOME, LETTERS }) {
   const send = async (list) => { const r = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", signal: AbortSignal.timeout(10000), headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(list) }).then((x) => x.json()).catch(() => null); return r?.data || []; };
   const usd = (n) => `$${Number(n).toLocaleString("en-US")}`;
   function words(l) {
+    const a = l.filter((x) => x.kind === "add"); if (a.length) return { title: a.length === 1 ? `${a[0].why} added a home` : `${a.length} homes added to your list`, body: a.length === 1 ? `${usd(a[0].home.price)}, ${a[0].home.address} in ${a[0].home.city}.` : "Tap to see them." };
     const c = l.filter((x) => x.kind === "cut"), n = l.filter((x) => x.kind === "new"); if (!c.length && !n.length) return null;
     if (c.length === 1 && !n.length) return { title: "Price drop", body: `${c[0].home.address} dropped ${usd(c[0].home.cut)}. Now ${usd(c[0].home.price)}.` };
     if (n.length === 1 && !c.length) return { title: "New home for you", body: `${usd(n[0].home.price)}, ${n[0].home.beds || ""} bed in ${n[0].home.city}.` };
@@ -102,20 +105,31 @@ export function shop({ db, take, sha, spot, HOME, LETTERS }) {
     } return sent;
   }
   // ---- Shopping together: a private code, one shared list of hearts, and a small chat.
-  async function pair(b, sample) {
+  const ago = (t) => new Date(t).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
+  // Only the agent a buyer has chosen to keep. Anyone else on the list sees who they are.
+  const agentOn = async (g) => { if (!g.agent_client) return null; const c = take(await db.from("ft_clients").select("kept,ft_agents(first_name,last_name,photo_url)").eq("id", g.agent_client).maybeSingle()), a = c?.kept && c.ft_agents; return a ? { first: a.first_name, name: `${a.first_name} ${a.last_name}`, photo: a.photo_url } : null; };
+  // What that agent sees: everyone's homes and who added each one. The buyers' own messages stay between them.
+  async function watch(client) {
+    const g = take(await db.from("ft_groups").select("id").eq("agent_client", client.id).order("made_at", { ascending: false }).limit(1))[0]; if (!g || !client.kept) return null;
+    const [ds, adds] = await Promise.all([db.from("ft_devices").select("id,name,saved").eq("group_id", g.id).order("made_at").then(take), db.from("ft_group_adds").select("name,home_id,device_id,at").eq("group_id", g.id).order("at", { ascending: false }).limit(60).then(take)]), every = [...new Set([...adds.map((x) => x.home_id), ...ds.flatMap((x) => x.saved)])].filter((h) => ds.some((x) => x.saved.includes(h))).slice(0, 30), hs = every.length ? take(await db.from("ft_homes").select("id,address,city,price,status").in("id", every)) : [];
+    return { people: ds.map((x) => x.name || "Someone"), homes: every.map((id) => { const h = hs.find((x) => x.id === id), a = adds.find((x) => x.home_id === id); return h && { id, address: h.address, city: h.city, price: h.price, gone: h.status !== "Active", by: ds.filter((x) => x.saved.includes(id)).map((x) => x.name || "Someone"), on: a ? ago(a.at) : null }; }).filter(Boolean) };
+  }
+  async function pair(b, sample, client) {
     const d = await phone(b, sample); if (!d) return { error: "Close the app and open it again." }; const name = String(b.name || "").trim().slice(0, 30); if (name) await save(d, { name }); if (Array.isArray(b.saved)) await save(d, { saved: ids(b.saved) });
     if (["start", "join"].includes(b.op) && !d.name) return { error: "Add your first name." };
     if (b.op === "start" && !d.group_id) { const r = crypto.getRandomValues(new Uint8Array(24)); let code = ""; for (const x of r) if (x < 248 && code.length < 8) code += LETTERS[x % 31]; const g = take(await db.from("ft_groups").insert({ code: code.padEnd(8, "7"), sample }).select("id").single()); await save(d, { group_id: g.id }); }
     if (b.op === "join") { const g = take(await db.from("ft_groups").select("id").eq("code", String(b.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "")).eq("sample", sample).maybeSingle()); if (!g) return { error: "That code didn't match. Check it and try again." };
       const n = take(await db.from("ft_devices").select("id").eq("group_id", g.id)); if (d.group_id !== g.id && n.length >= 4) return { error: "This list already has four people." }; await save(d, { group_id: g.id }); }
+    if (b.op === "agent" && d.group_id) { if (b.on === false) take(await db.from("ft_groups").update({ agent_client: null, agent_by: null }).eq("id", d.group_id).eq("agent_by", d.id)); else if (!client?.kept) return { error: "Keep your agent first, then add them here." }; else take(await db.from("ft_groups").update({ agent_client: client.id, agent_by: d.id }).eq("id", d.group_id)); }
+    if (b.op === "leave" && d.group_id) take(await db.from("ft_groups").update({ agent_client: null, agent_by: null }).eq("id", d.group_id).eq("agent_by", d.id)); // their agent leaves with them
     if (b.op === "leave") await save(d, { group_id: null }); if (!d.group_id) return { group: null };
     if (b.op === "say") { const body = String(b.body || "").trim().slice(0, 500), n = take(await db.from("ft_group_notes").select("id").eq("device_id", d.id).gt("at", new Date(Date.now() - 6e4).toISOString())); if (n.length > 15) return { error: "Give it a minute, then try again." }; if (body) take(await db.from("ft_group_notes").insert({ group_id: d.group_id, device_id: d.id, name: d.name || "Me", body, home_id: ids([b.home])[0] || null })); }
-    const [g, all, notes] = await Promise.all([db.from("ft_groups").select("code").eq("id", d.group_id).single().then(take), db.from("ft_devices").select("id,name,saved").eq("group_id", d.group_id).order("made_at").then(take), db.from("ft_group_notes").select("id,device_id,name,body,home_id,at").eq("group_id", d.group_id).order("id", { ascending: false }).limit(60).then(take)]);
-    const every = [...new Set(all.flatMap((x) => x.saved))].slice(0, 200), homes = every.length ? take(await db.from("ft_homes").select(`${LIST},status`).in("id", every).eq("sample", sample)) : [];
-    return { group: { code: g.code, people: all.map((x) => ({ name: x.name || "Someone", me: x.id === d.id })), notes: notes.reverse().map((x) => ({ id: x.id, name: x.name, me: x.device_id === d.id, body: x.body, home: x.home_id, at: x.at })),
-      homes: homes.map(({ status, ...h }) => ({ home: { ...h, gone: status !== "Active" }, by: all.filter((x) => x.saved.includes(h.id)).map((x) => (x.id === d.id ? "You" : x.name || "Someone")) })).sort((a, b2) => b2.by.length - a.by.length) } };
+    const [g, all, notes, adds] = await Promise.all([db.from("ft_groups").select("code,agent_client,agent_by").eq("id", d.group_id).single().then(take), db.from("ft_devices").select("id,name,saved").eq("group_id", d.group_id).order("made_at").then(take), db.from("ft_group_notes").select("id,device_id,name,body,home_id,at").eq("group_id", d.group_id).order("id", { ascending: false }).limit(60).then(take), db.from("ft_group_adds").select("device_id,name,home_id,at").eq("group_id", d.group_id).order("at", { ascending: false }).limit(60).then(take)]);
+    const agent = await agentOn(g), every = [...new Set(all.flatMap((x) => x.saved))].slice(0, 200), homes = every.length ? take(await db.from("ft_homes").select(`${LIST},status`).in("id", every).eq("sample", sample)) : [];
+    return { group: { code: g.code, agent: agent && { ...agent, mine: g.agent_by === d.id }, people: all.map((x) => ({ name: x.name || "Someone", me: x.id === d.id })), notes: notes.reverse().map((x) => ({ id: x.id, name: x.name, me: x.device_id === d.id, body: x.body, home: x.home_id, at: x.at })),
+      homes: homes.map(({ status, ...h }) => ({ home: { ...h, gone: status !== "Active" }, by: all.filter((x) => x.saved.includes(h.id)).map((x) => (x.id === d.id ? "You" : x.name || "Someone")), on: (() => { const a = adds.find((x) => x.home_id === h.id); return a ? ago(a.at) : null; })(), at: adds.find((x) => x.home_id === h.id)?.at || "" })).sort((a, b2) => b2.by.length - a.by.length || (b2.at > a.at ? 1 : -1)) } };
   }
   const try_ = async (b, sample) => { const d = await phone(b, sample, false); if (!d?.push) return { error: "Turn on alerts first." }; const [r] = await send([{ to: d.push, sound: "default", title: "New home for you", body: "This is what an alert looks like.", data: { go: "alerts" } }]); return r?.status === "ok" ? { ok: true } : { error: "The test alert didn't go through." }; };
   const near = async (q) => { const p = await spot(String(q || "")); return p && !p.rough ? { lat: p.lat, lng: p.lng } : null; };
-  return { from, home, rate, kit, pair, alerts, near, test: try_, LIST };
+  return { from, home, rate, kit, pair, watch, alerts, near, test: try_, LIST };
 }
