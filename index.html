@@ -1218,7 +1218,8 @@ last_name:leadData.last_name||"",
 email:leadData.email||"",
 phone:(leadData.phone||"").replace(/\D/g,""),
 voice_consent:{requested:document.getElementById("voiceOptIn")?.checked===true,disclosure_version:"2026-12-01",capture_method:"optional_web_checkbox"},
-marketing_email_consent:{opted_in:document.getElementById("marketingEmailOptIn")?.checked===true,version:"2026-12-02",capture_method:"optional_web_checkbox"},
+// The button they tap covers emails too, so there is no separate box to miss. It counts only for the wording that says so.
+marketing_email_consent:{opted_in:leadData.application_terms?.version==="2026-12-26",version:"2026-12-02",capture_method:"home_button"},
 sms_consent:{opted_in:document.getElementById("smsOptIn")?.checked===true,disclosure_version:document.getElementById("smsDisclosure").dataset.version,disclosure_text:document.getElementById("smsDisclosure")?.textContent||"",source_url:window.location.origin+window.location.pathname,client_submitted_at:new Date().toISOString()},
 readiness_score:Number(leadData.readiness_score)||0,
 credit_score:Number(leadData.credit_score)||0,
@@ -1240,7 +1241,7 @@ results_url:leadData.results_url||"",
 final_submitted:leadData.final_submitted?"Yes":"No",
 final_submitted_at:leadData.final_submitted_at||"",
 application_terms:leadData.application_terms,
-form_version:"home-steps-2026-12-24"
+form_version:"home-steps-2026-12-26"
 };
 }
 
@@ -1505,7 +1506,7 @@ return;
 leadData.submission_stage="Lead Info Captured - Not Submitted Yet";
 leadSubmitted=true;
 // One agreement for everything, including the application. The words they saw are saved with the lead.
-leadData.application_terms={version:"2026-12-23",accepted_at:new Date().toISOString(),text:"By tapping Yes, I want help, you agree to our Terms and Privacy Policy."};
+leadData.application_terms={version:"2026-12-26",accepted_at:new Date().toISOString(),text:"By tapping Yes, I want help, you agree to our Terms and Privacy Policy."};
 
 document.getElementById("leadNextBtn").disabled=true;
 document.getElementById("leadNextBtn").textContent="SAVED";
@@ -1765,6 +1766,6 @@ updateHiddenPayload();
 })();
 </script>
 </div>
-<dialog id="sheet" aria-labelledby="sheetTitle"><h2 id="sheetTitle">Terms and privacy</h2><h3>Your application</h3><p>If I start an application, I’ve read the Privacy Policy and agree to save and submit my application electronically to DPA Help Center.</p><p>Calls and texts below apply only if I turn on the switch.</p><h3>Calls</h3><p>I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided.</p><h3>Texts</h3><p>I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.</p><h3>Full policies</h3><p><a href="/terms/" target="_blank" rel="noopener">Terms</a> · <a href="/sms-terms/" target="_blank" rel="noopener">SMS Terms</a> · <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a></p><button type="button" data-close>Close</button></dialog>
+<dialog id="sheet" aria-labelledby="sheetTitle"><h2 id="sheetTitle">Terms and privacy</h2><h3>Your application</h3><p>If I start an application, I’ve read the Privacy Policy and agree to save and submit my application electronically to DPA Help Center.</p><p>Calls and texts below apply only if I turn on the switch.</p><h3>Emails</h3><p>DPA Help Center may email me about my homebuying request, my PREPHUB plan, homebuyer tips, live events and reminders. I can unsubscribe at any time.</p><h3>Calls</h3><p>I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided.</p><h3>Texts</h3><p>I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.</p><h3>Full policies</h3><p><a href="/terms/" target="_blank" rel="noopener">Terms</a> · <a href="/sms-terms/" target="_blank" rel="noopener">SMS Terms</a> · <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a></p><button type="button" data-close>Close</button></dialog>
 </body>
 </html>
