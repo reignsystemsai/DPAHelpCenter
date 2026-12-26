@@ -22,7 +22,7 @@
   .app.app>.sidebar.sidebar .nav-group-links{grid-template-columns:minmax(0,1fr)!important}
   .app.app>.sidebar.sidebar .nav-btn{font-size:16px!important;min-height:46px!important}
   .app.app>.sidebar.sidebar .nav-group-toggle{font-size:12.5px;min-height:48px}
-  .mb-on .sidebar #mbSubs:not([hidden]),.mb-on .sidebar #mbLeves:not([hidden]){grid-template-columns:minmax(0,1fr)!important}
+  .mb-on .sidebar #mbSubs:not([hidden]),.mb-on .sidebar #mbLeves:not([hidden]),.mb-on .sidebar #mbMail:not([hidden]){grid-template-columns:minmax(0,1fr)!important}
 
   /* Page title row */
   .topbar,.topbar:has(.manager-panel-actions){position:static!important;height:auto!important;min-height:0!important;padding:10px 14px!important;flex-wrap:wrap;gap:0 10px!important}

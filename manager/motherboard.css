@@ -10,7 +10,7 @@ body.mb-on{background:linear-gradient(180deg,#FBFCFF,#EEF3FF 50%,#F6F8FF) fixed!
 .mb-on .sidebar .nav-count{background:#D22630!important;color:#fff!important;border:0!important}
 .mb-on .side-card{background:#fff!important;box-shadow:0 8px 24px rgba(2,17,36,.12)!important}
 .mb-on .topbar{background:rgba(255,255,255,.75)!important}
-#mbSubs,#mbLeves,.mbDrop{margin:0 0 4px 14px;padding-left:8px;border-left:2px solid rgba(210,38,48,.35)!important}
+#mbSubs,#mbLeves,#mbMail,.mbDrop{margin:0 0 4px 14px;padding-left:8px;border-left:2px solid rgba(210,38,48,.35)!important}
 .view.mbv{display:none}.view.mbv.active{display:block}
 .mbx{color:#021124;font-family:Inter,Arial,sans-serif}.mbx *{box-sizing:border-box}.mbx h2,.mbx h3{color:#021124;margin:0}
 .mbx .card{background:rgba(255,255,255,.84);border-radius:22px;box-shadow:0 12px 34px rgba(2,17,36,.07);margin-bottom:16px}
@@ -182,4 +182,14 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 @media(prefers-reduced-motion:reduce){.bt-d{display:none}}
 @media(max-width:760px){.mbx .bt-w{display:none}.mbx .bt-r{grid-template-columns:1fr 1fr;margin-top:26px}.mbx button.bt-s{grid-column:1/-1}.mbx .bt-s.free .cv-x{display:none}.bt-back{margin-left:0}}
 /* Phone menu: a page's sub-pages sit on their own rows right under it, two across */
-@media(max-width:760px){.mb-on .sidebar #mbSubs:not([hidden]),.mb-on .sidebar #mbLeves:not([hidden]){grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.mb-on .sidebar .nav-btn:has(+#mbSubs),.mb-on .sidebar .nav-btn:has(+#mbLeves){grid-column:1/-1}}
+@media(max-width:760px){.mb-on .sidebar #mbSubs:not([hidden]),.mb-on .sidebar #mbLeves:not([hidden]),.mb-on .sidebar #mbMail:not([hidden]){grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.mb-on .sidebar .nav-btn:has(+#mbSubs),.mb-on .sidebar .nav-btn:has(+#mbLeves),.mb-on .sidebar .nav-btn:has(+#mbMail){grid-column:1/-1}}
+/* Emails */
+.mbx .em-tabs{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 18px}.mbx .em-tabs::-webkit-scrollbar{display:none}
+.mbx .em-tabs button{flex:none;border:0;border-radius:14px;padding:12px 18px;min-height:44px;background:#fff;color:#021124;font:700 14px Inter,Arial,sans-serif;box-shadow:0 8px 22px rgba(2,17,36,.08);cursor:pointer}
+.mbx .em-tabs button.on{background:#021124;color:#fff}.mbx .em-tabs b{color:#D22630;margin-left:8px}.mbx .em-tabs .on b{color:#fff}
+.mbx .em-h{font:800 13px Inter,Arial,sans-serif;margin:4px 2px 10px}
+.mbx .ixl .em-r strong,.mbx .ixl .em-r span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mbx .ixl .em-r span{font:500 13.5px Inter,Arial,sans-serif;color:#5A6478;margin-top:3px}
+.mbx .ixl .em-r em{color:#5A6478}.mbx .ixl .em-r.need em{color:#D22630}
+.mbx .em-m{padding:16px 0;border-top:1px solid rgba(2,17,36,.08)}.mbx .em-m p{margin:4px 0 12px;font-size:13px;color:#5A6478}.mbx .em-m div{font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.mbx .em-m div b{color:#D22630}
+.mbx .em-do{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px}.mbx .em-do>*{border:0;border-radius:14px;padding:12px 18px;min-height:44px;background:#021124;color:#fff;font:700 14px Inter,Arial,sans-serif;text-decoration:none;cursor:pointer}.mbx .em-do button{background:#fff;color:#021124;box-shadow:0 8px 22px rgba(2,17,36,.08)}
+.mbx .ix>*{min-width:0}
