@@ -1,19 +1,20 @@
 // Everything the app knows comes from the ft-homes function. Before launch it answers with made-up homes and people.
 import * as Files from 'expo-document-picker';
+import * as Photos from 'expo-image-picker';
 const URL_ = process.env.EXPO_PUBLIC_API || 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-homes';
 
 export type Home = { id: string; sample: boolean; price: number; beds: number | null; baths: number | null; sqft: number | null; address: string; city: string; state: string; zip: string | null; lat: number | null; lng: number | null; photos: string[]; brokerage: string; about: string | null; feed_id: string | null; listing_id: string | null; gone?: boolean };
 export type Feed = { id: string; name: string; note: string | null; logo: string | null; on: string | null };
 export type Slot = { at: string; day: string; time: string };
 export type Showing = Slot & { status: 'pending' | 'accepted' | 'confirmed'; home: string; address: string };
-export type Who = { first: string; agent: { first: string; name: string; photo: string | null; cities: string[] } | null; signed: boolean; agreement: { text: string; pay: string } | null; shared: string[]; showings: Showing[]; token?: string; changed?: boolean };
+export type Who = { first: string; full?: string; agent: { first: string; name: string; photo: string | null; cities: string[] } | null; signed: boolean; agreement: { text: string; pay: string } | null; shared: string[]; showings: Showing[]; token?: string; changed?: boolean };
 export type Pro = { id: string; name: string; person: string; phone?: string; website: string | null };
 export type Mate = { role: string; name: string; state: string; done: boolean; pro?: Pro | null; choices?: Pro[] };
 export type Step = { id: string; title: string; about: string; pros: string[]; done: boolean; due?: string | null };
 export type Doc = { kind: string; name: string; shared: boolean; file: string | null; on: string | null };
 export type Docs = { files: Doc[]; lender: { identity: number; pay: number; bank: number; tax: number } };
 export type Msg = { me: 'client' | 'agent'; body: string; at: string };
-export type Board = { name: string; role: string; hours: { weekday: number; opens: string; closes: string }[]; open: Slot[]; showings: (Slot & { id: string; status: string; client: string; phone: string | null; address: string; city: string; price: number; listing: { office: string; agent: string | null; phone: string | null } })[]; clients: { id: string; first: string; phone: string; status?: string; last: { sender: string; body: string } | null; files: Doc[]; steps: Step[]; saved: { id: string; address: string; city: string; price: number; gone: boolean }[] }[] };
+export type Board = { name: string; photo?: string | null; role: string; hours: { weekday: number; opens: string; closes: string }[]; open: Slot[]; showings: (Slot & { id: string; status: string; client: string; phone: string | null; address: string; city: string; price: number; listing: { office: string; agent: string | null; phone: string | null } })[]; clients: { id: string; first: string; phone: string; status?: string; last: { sender: string; body: string } | null; files: Doc[]; steps: Step[]; saved: { id: string; address: string; city: string; price: number; gone: boolean }[] }[] };
 export class Problem extends Error { locked = false; signin = false; sign = false; }
 
 export async function call<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
@@ -30,5 +31,13 @@ export async function add(token: string, kind: string): Promise<Docs | null> {
   const r = await call<{ id: string; url: string }>('doc_add', { token, kind, name: f.name, type, size: f.size || blob.size });
   const u = await fetch(r.url, { method: 'PUT', headers: { 'Content-Type': type }, body: blob }).catch(() => null); if (!u?.ok) throw new Problem("That file didn't come through. Try it again.");
   return call<Docs>('doc_done', { token, id: r.id });
+}
+// A professional's own photo, cropped square. Null means they changed their mind.
+export async function face(pro_token: string): Promise<Board | null> {
+  const p = await Photos.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.6 }); if (p.canceled) return null;
+  const blob = await (await fetch(p.assets[0].uri)).blob(), type = p.assets[0].mimeType || blob.type;
+  const r = await call<{ id: string; url: string }>('pro_photo', { pro_token, type, size: blob.size });
+  const u = await fetch(r.url, { method: 'PUT', headers: { 'Content-Type': type }, body: blob }).catch(() => null); if (!u?.ok) throw new Problem("That photo didn't come through. Try it again.");
+  return call<Board>('pro_photo', { pro_token, id: r.id });
 }
 export const facts = (h: Home) => [h.beds && `${h.beds} bed`, h.baths && `${h.baths} bath`, h.sqft && `${h.sqft.toLocaleString('en-US')} sq ft`].filter(Boolean).join(', ');

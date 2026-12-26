@@ -20,7 +20,7 @@ export default function Bar({ items, home, locked }: { items: [string, () => voi
   return <View pointerEvents="box-none" style={[b.wrap, { bottom: low }]}>
     <Glass style={b.home}><Pressable accessibilityRole="button" accessibilityLabel="Home" onPress={home} style={b.tap}><Icon n="Home" c={N} /><Text style={b.t}>Home</Text></Pressable></Glass>
     {!!items.length && <Glass style={b.bar}><View accessibilityRole="tablist" style={{ flex: 1, flexDirection: 'row', paddingHorizontal: 6 }}>{items.map(([t, f, y]) => { const shut = t === 'Book' && locked, c = y ? R : N; return <Pressable key={t} accessibilityRole="tab" accessibilityLabel={shut ? 'Book, locked until pre-approved' : t === 'Homes' ? 'Search homes' : t} accessibilityState={{ selected: y }} onPress={f} style={b.tap}>
-      <View><Icon n={t} c={c} />{shut && <View style={b.lock}><Lock /></View>}</View><Text numberOfLines={1} style={[b.t, { color: c }, y && { fontWeight: '700' }, !ART[t] && { fontSize: 13 }]}>{t === 'Homes' ? 'Search' : t}</Text></Pressable>; })}</View></Glass>}
+      <View><Icon n={t} c={c} />{shut && <View style={b.lock}><Lock /></View>}</View><Text numberOfLines={1} style={[b.t, { color: c }, y && { fontWeight: '700' }, !ART[t] && { fontSize: 13 }]}>{t === 'Homes' ? 'Search' : t === 'Documents' ? 'Docs' : t}</Text></Pressable>; })}</View></Glass>}
   </View>;
 }
 const b = StyleSheet.create({
