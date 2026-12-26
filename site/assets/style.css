@@ -67,3 +67,5 @@ dialog.side{margin:0 0 0 auto;height:100dvh;max-height:none;border-radius:0;widt
 /* Every button lifts under the mouse. */
 :is(.btn,button,.opt){transition:transform .18s ease,box-shadow .18s ease}@media(hover:hover){:is(.btn,button,.opt):not(:disabled):hover{transform:translateY(-3px)}:is(.btn,.opt):not(:disabled):hover{box-shadow:0 10px 20px rgba(2,17,36,.24)}}@media(prefers-reduced-motion:reduce){:is(.btn,button,.opt){transition:none}}
 .wait{height:250px;border-radius:10px;background:var(--w);animation:wait 1.6s ease-in-out infinite}@keyframes wait{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){.wait{animation:none}}
+
+.tools{display:flex;flex-wrap:wrap;gap:12px;max-width:1160px;margin:0 auto;padding:0 24px 22px}.tools .btn{flex:1 1 260px;margin:0;max-width:420px}.btn.float{background:#fff;color:var(--n);box-shadow:0 5px 14px rgba(2,17,36,.24)}

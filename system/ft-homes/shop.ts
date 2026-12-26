@@ -46,7 +46,8 @@ export function shop({ db, take, sha, spot, HOME, LETTERS }) {
   async function flood(h) {
     if (h.flood_at && Date.now() - Date.parse(h.flood_at) < 180 * 864e5) return h.flood; if (h.lat === null || h.lng === null || h.sample) return h.flood;
     const at = `geometry=${h.lng},${h.lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=FLD_ZONE,ZONE_SUBTY&returnGeometry=false&f=json`;
-    const r = await fetch(`https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query?${at}`, { signal: AbortSignal.timeout(7000) }).then((x) => x.json()).catch(() => null), f = r?.features;
+    // FEMA first. If its server won't answer, the published copy of the same map does.
+    let f = null; for (const u of ["https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28", "https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_Flood_Hazard_Reduced_Set_gdb/FeatureServer/0"]) { f = (await fetch(`${u}/query?${at}`, { signal: AbortSignal.timeout(5000) }).then((x) => x.json()).catch(() => null))?.features; if (Array.isArray(f) && f.length) break; }
     if (!Array.isArray(f)) return h.flood; const a = f[0]?.attributes, z = a?.FLD_ZONE ? (a.FLD_ZONE === "X" && /0\.2/.test(a.ZONE_SUBTY || "") ? "X500" : String(a.FLD_ZONE).slice(0, 12)) : null;
     await db.from("ft_homes").update({ flood: z, flood_at: new Date().toISOString() }).eq("id", h.id); return z;
   }

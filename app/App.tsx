@@ -69,7 +69,7 @@ export default function App() {
   useEffect(() => { if (!d || (!d.device && !d.saved.length && !d.searches.length)) return; const t = setTimeout(() => { sync().catch(() => {}); }, 900); return () => clearTimeout(t); }, [mine, !d]);
   useEffect(() => { if (['alerts', 'together'].includes(at) && d && !d.device) sync().catch(() => {}); }, [at, !d]);
   useEffect(() => listen(() => go('alerts')), []);
-  useEffect(() => { if (Platform.OS !== 'web') return; const u = new URLSearchParams(globalThis.location?.search || ''), j = u.get('join'), id = u.get('see'); if (j) { setInvite(j); setAt('together'); } else if (id) call<{ home: Home }>('home', { id }).then((r) => { setHome(r.home); setAt('home'); }).catch(() => {}); }, []);
+  useEffect(() => { if (Platform.OS !== 'web') return; const u = new URLSearchParams(globalThis.location?.search || ''), j = u.get('join'), id = u.get('see'); if (j) { setInvite(j); setAt('together'); } else if (u.has('homes')) setAt('homes'); else if (u.has('saved')) setAt('saved'); else if (id) call<{ home: Home }>('home', { id }).then((r) => { setHome(r.home); setAt('home'); }).catch(() => {}); }, []);
   // The website opens booking, Daisy, trips and the tour here. If they're signed in, wait for that first.
   useEffect(() => { if (!web || !d || site.current || (d.token && !who)) return; const u = new URLSearchParams(globalThis.location?.search || ''); if (!['book', 'daisy', 'plan', 'route', 'tour', 'docs'].some((x) => u.has(x))) return; site.current = true; enter.current?.(); }, [d, who]);
   // The tour starts on its own the first time someone reaches the code page. After that it waits for a tap.
