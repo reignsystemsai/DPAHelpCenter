@@ -89,7 +89,7 @@ export default function App() {
       <SafeAreaView style={s.root} edges={['top', 'left', 'right', 'bottom']}>
         <StatusBar style="dark" />
         <View style={s.fill}>
-          <Page uri={MANAGER} shown={tab !== 4} web={manager} onMessage={onMessage} onLoaded={() => manager.current?.injectJavaScript(PAIR)} />
+          <Page uri={MANAGER} shown={tab !== 4} web={manager} onMessage={onMessage} onLoaded={() => { loc.signedIn().then((y) => { if (!y) manager.current?.injectJavaScript(PAIR); }).catch(() => {}); }} />
           {siteOpened && <Page uri={SITE} shown={tab === 4} web={site} />}
         </View>
         <View style={s.bar} accessibilityRole="tablist">

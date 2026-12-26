@@ -8,7 +8,7 @@ import { late, miles, pick, reachable } from "./geo.mjs";
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 const SITE = "https://www.dpahelpcenter.com", PAGE = "dpahelpcenter.com/meet/#", TZ = "America/New_York";
-const FRESH = 2 * 3600e3; // an older phone position doesn't count
+const FRESH = 24 * 3600e3; // a phone that hasn't checked in for a day doesn't count
 const UA = { "User-Agent": "DPAHelpCenter/1.0 (info@dpahelpcenter.com)" };
 const take = (r: any) => { if (r.error) throw Error(r.error.message); return r.data; };
 const same = (a: string, b: string) => { if (!a || !b) return false; let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; };
@@ -117,13 +117,26 @@ async function tick() {
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin") || "", ok = [SITE, "https://dpahelpcenter.com"].includes(origin);
-  const headers: Record<string, string> = { "Content-Type": "application/json", "Cache-Control": "no-store", Vary: "Origin", ...(ok ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST,OPTIONS" } : {}) };
+  const headers: Record<string, string> = { "Content-Type": "application/json", "Cache-Control": "no-store", Vary: "Origin", ...(ok ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "content-type,authorization", "Access-Control-Allow-Methods": "POST,OPTIONS" } : {}) };
   const reply = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (req.method !== "POST") return reply({ error: "POST only" }, 405);
   try {
     const b = await req.json();
     if (b.action === "tick") return same(req.headers.get("x-worker-secret") || "", take(await db.rpc("prephub_autopilot_secret")) || "") ? reply(await tick()) : reply({ error: "No." }, 401);
+    // ---- The app. The owner's Manager login earns this phone its own key; the key can only report a position.
+    if (b.action === "device") {
+      const { data: u } = await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer /, ""));
+      const email = u?.user?.email?.toLowerCase(); if (!email) return reply({ error: "Not signed in." }, 401);
+      const m = take(await db.from("manager_members").select("role").eq("user_id", u.user!.id).eq("active", true).maybeSingle());
+      if (m?.role !== "owner") return reply({ error: "No." }, 403);
+      return reply({ device: take(await db.rpc("meet_device_new", { p_realtor: (await realtorOf()).id })) });
+    }
+    if (b.action === "location" || b.action === "location_off") {
+      const off = b.action === "location_off", lat = Number(b.lat), lng = Number(b.lng);
+      if (!/^[a-f0-9]{48}$/.test(b.device || "") || (!off && !(Math.abs(lat) <= 90 && Math.abs(lng) <= 180))) return reply({ error: "No." }, 400);
+      return take(await db.rpc("meet_ping", { p_key: b.device, p_lat: off ? null : lat, p_lng: off ? null : lng })) ? reply({ ok: true }) : reply({ error: "No." }, 401);
+    }
     const bad = () => reply({ error: "This link isn't working. Reply to our text and we'll send a new one." }, 404);
     if (b.realtor) { // the realtor's link from the text
       if (!/^[a-f0-9]{32}$/.test(b.realtor)) return bad();

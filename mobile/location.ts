@@ -12,7 +12,8 @@ const KEEP = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK }; // readable
 async function send(body: object) {
   const device = await SecureStore.getItemAsync(KEY, KEEP);
   if (!device) return;
-  await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, device }) }).catch(() => {});
+  const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, device }) }).catch(() => null);
+  if (r?.status === 401) await SecureStore.deleteItemAsync(KEY, KEEP); // replaced by a newer phone: pair again at the next sign-in
 }
 const at = (p: Location.LocationObject) => send({ action: 'location', lat: p.coords.latitude, lng: p.coords.longitude, at: p.timestamp });
 

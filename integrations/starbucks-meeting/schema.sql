@@ -66,3 +66,26 @@ revoke all on public.meet_stores from anon, authenticated;
 create table if not exists public.meet_invites (lead_id uuid primary key references public.prephub_leads(id) on delete cascade, at timestamptz not null default now());
 alter table public.meet_invites enable row level security;
 revoke all on public.meet_invites from anon, authenticated;
+
+-- Phones that may report where a realtor is. Only a hash of each phone's key is kept.
+create table if not exists public.meet_devices (key_hash text primary key, realtor_id uuid not null references public.ws_realtors(id) on delete cascade, at timestamptz not null default now());
+alter table public.meet_devices enable row level security;
+revoke all on public.meet_devices from anon, authenticated;
+create or replace function public.meet_device_new(p_realtor uuid) returns text language plpgsql security definer set search_path to '' as $$
+declare k text := encode(extensions.gen_random_bytes(24),'hex');
+begin
+  delete from public.meet_devices where realtor_id = p_realtor; -- one phone per realtor: the newest sign-in
+  insert into public.meet_devices (key_hash, realtor_id) values (encode(extensions.digest(k,'sha256'),'hex'), p_realtor); return k;
+end $$;
+create or replace function public.meet_ping(p_key text, p_lat double precision, p_lng double precision) returns boolean language plpgsql security definer set search_path to '' as $$
+declare r uuid;
+begin
+  update public.meet_devices set at = now() where key_hash = encode(extensions.digest(p_key,'sha256'),'hex') returning realtor_id into r;
+  if r is null then return false; end if;
+  if p_lat is null then delete from public.meet_locations where realtor_id = r;
+  else insert into public.meet_locations (realtor_id, lat, lng, at) values (r, p_lat, p_lng, now())
+    on conflict (realtor_id) do update set lat = excluded.lat, lng = excluded.lng, at = excluded.at; end if;
+  return true;
+end $$;
+revoke all on function public.meet_device_new(uuid), public.meet_ping(text,double precision,double precision) from public, anon, authenticated;
+grant execute on function public.meet_device_new(uuid), public.meet_ping(text,double precision,double precision) to service_role;
