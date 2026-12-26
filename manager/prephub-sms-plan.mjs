@@ -23,12 +23,19 @@ export const smsSteps = [
   ["live_start","live","At start", "We're live now! Join here: {live_link}"],
   ["live_replay","live","Next day if they didn’t attend and a replay is available", "Missed PREPHUB Live? Watch the replay: {replay_link}"],
 ];
-const byKey=new Map(smsSteps.map(step=>[step[0],step[3]]));
+// People whose next step is taxes get these in place of the general day 7, 14 and 30 texts.
+export const taxSmsSteps = [
+  ["tax_step_7","engaged","7 quiet days", "Hi {first_name}, taxes is your next step. Put your last two tax returns in PREPHUB here: {tax_link}"],
+  ["tax_step_14","engaged","14 quiet days", "Hi {first_name}, still need to file your taxes? Tap here and we'll connect you with one of our preferred tax professionals: {tax_help_link}"],
+  ["tax_step_30","engaged","30 quiet days", "Hi {first_name}, down payment money runs out. Don't let your taxes hold you up. Pick up where you left off: {tax_link}"],
+];
+export const stepTextKey = (kind, section) => /^step_(?:7|14|30)$/.test(kind) && section === "taxes" ? "tax_"+kind : kind;
+const byKey=new Map([...smsSteps,...taxSmsSteps].map(step=>[step[0],step[3]]));
 export const approvedSmsFormat = body => "DPA Help Center: "+String(body).trim()+" Reply STOP to opt out.";
 export function renderSmsStep(key,context={}) {
   const copy=byKey.get(key);
   if(!copy)throw Error("Unknown PREPHUB SMS step");
-  const values={prephub_link:smsLinks.prephub,application_link:smsLinks.application,...context};
+  const values={prephub_link:smsLinks.prephub,tax_link:smsLinks.prephub+"?view=taxes",tax_help_link:smsLinks.prephub+"?view=taxes&tax_help=1",application_link:smsLinks.application,...context};
   return approvedSmsFormat(copy.replace(/\{([a-z_]+)\}/g,(match,token)=>{
     const value=values[token];
     if(value==null||value==="")return match;

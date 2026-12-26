@@ -1,4 +1,4 @@
-// Emails and Instagram: one inbox per business address, "All emails" for everything, and Instagram on its own page.
+// Emails: one inbox per business address, and "All emails" for everything.
 // Mail arrives straight from the mail host (mail-ingest). Replies are written in Gmail, which still gets its own copy.
 export const BOX = {
   dpa: ['DPA Help Center', 'info@ and douglas@dpahelpcenter.com'],
@@ -8,7 +8,7 @@ export const BOX = {
 export const split = (mail, box) => { const l = mail.filter(m => box === 'all' || m.box === box); return [l.filter(m => m.needs), l.filter(m => !m.needs)]; };
 
 export function inboxes({ H, btn, rpc, ago, tm, mask }) {
-  const $ = s => document.querySelector(s), badge = H('span', 'nav-count'), pane = H('div', 'card'), page = H('div', 'mbx'), ig = H('div', 'mbx'), side = {};
+  const $ = s => document.querySelector(s), badge = H('span', 'nav-count'), pane = H('div', 'card'), page = H('div', 'mbx'), side = {};
   let mail = [], cur = 'all', open = null, said = 'Loading emails…', drawn = '';
   badge.hidden = true;
   const when = t => { const d = new Date(t), a = ago(d); return a === 'Today' ? tm(d) : a === 'Yesterday' ? a : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
@@ -51,25 +51,7 @@ export function inboxes({ H, btn, rpc, ago, tm, mask }) {
     if (now !== drawn) { drawn = now; draw(); }
   }
 
-  async function instagram() {
-    const list = H('div', 'ixl'), talk = H('div', 'card', H('h3', '', 'Pick a conversation'));
-    const r = await supabaseClient.from('ig_dm_conversations').select('id,ig_username,last_dm_at').order('last_dm_at', { ascending: false }).limit(200);
-    (r.data || []).forEach(t => {
-      const name = t.ig_username ? '@' + t.ig_username : 'Instagram lead', b = btn('', name, H('em', '', t.last_dm_at ? when(t.last_dm_at) : ''));
-      b.onclick = async () => {
-        list.querySelectorAll('.on').forEach(q => q.classList.remove('on')); b.classList.add('on');
-        const m = await supabaseClient.from('ig_dm_messages').select('direction,body').eq('conversation_id', t.id).order('occurred_at');
-        if (!b.classList.contains('on')) return;
-        talk.replaceChildren(H('h3', '', name), ...(m.data || []).map(q => H('div', 'ms' + (/^out/i.test(q.direction) ? ' o' : ''), q.body || '')));
-        if (m.error) talk.append(H('p', 'note bad', m.error.message));
-      };
-      list.append(b);
-    });
-    if (!list.children.length) list.append(H('p', 'note', r.error ? r.error.message : 'No Instagram messages to show.'));
-    ig.replaceChildren(H('div', 'bar', H('h2', '', 'Instagram')), H('div', 'ix', list, talk));
-  }
-
-  // Menu order: Emails with its inboxes under it, then Texts, then Instagram.
+  // Menu order: Emails with its inboxes under it, then Texts.
   function build(mk, texts) {
     const all = mk('emails', 'Emails', 'Emails', 'Every business inbox together.'), show = all.onclick, subs = H('div'); subs.id = 'mbMail';
     const pick = k => { cur = k; open = null; idle(); draw(); };
@@ -78,9 +60,8 @@ export function inboxes({ H, btn, rpc, ago, tm, mask }) {
       const b = btn('nav-btn', BOX[k][0]); b.id = 'nav-emails-' + k; side[k] = b; subs.append(b);
       b.onclick = () => { show(); all.classList.remove('active'); b.classList.add('active'); $('#topTitle').textContent = BOX[k][0] + ' emails'; $('#topSub').textContent = BOX[k][1]; pick(k); };
     }
-    const insta = mk('instagram', 'Instagram', 'Instagram', 'Instagram messages only.'), showIg = insta.onclick; insta.onclick = () => { showIg(); instagram(); };
-    $('#view-emails').append(page); $('#view-instagram').append(ig); idle(); draw();
-    return [all, subs, texts, insta];
+    $('#view-emails').append(page); idle(); draw();
+    return [all, subs, texts];
   }
   return { build, refresh };
 }

@@ -9,7 +9,7 @@ import {prephubEntry} from "../_shared/prephub-entry.ts";
 import {dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {makeJourneySms} from "../_shared/dpa-journey.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import {renderSmsStep,approvedSmsFormat} from "../../../manager/prephub-sms-plan.mjs";
+import {renderSmsStep,approvedSmsFormat,stepTextKey} from "../../../manager/prephub-sms-plan.mjs";
 import {createClient} from "npm:@supabase/supabase-js@2.112.3";
 import {TEST_PHONE, SMS_SENDER_PHONE, outboundSmsRecipient, HELP_TEXT, STOP_TEXT, START_TEXT, smsText, smsKeyword, isOwnerAgentsReport, agentsReportMessages, localZone, deliveryWindow, webhookSignature} from "./policy.mjs";
 
@@ -191,7 +191,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
   const section={credit:"Credit Preparation",dti:"Income & DTI",income:"Income & DTI",employment:"Employment History",taxes:"Taxes",documents:"My Documents",savings:"Savings & Fees"}[String(context.section||"").toLowerCase()]||"your next checklist item";
   const body=journeyBody||(job.kind==="manual"?approvedSmsFormat(context.body):
     job.kind==="owner_forward"?approvedSmsFormat(context.hot_lead_summary ? context.hot_lead_summary+" "+context.link : `Reply from ${context.name||"a PREPHUB lead"}: '${context.body}' - ${context.link}`):
-    job.is_test||["step","live"].includes(job.kind)?smsText(job.kind,first):renderSmsStep(job.kind,{
+    job.is_test||["step","live"].includes(job.kind)?smsText(job.kind,first):renderSmsStep(stepTextKey(job.kind,context.section),{
       ...context,first_name:first,score:job.score==null?null:Math.max(0,Math.min(100,Number(job.score))),section,
       date:context.session_at?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",timeZone:"America/New_York"}).format(new Date(context.session_at)):null,
     }));
@@ -208,7 +208,9 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
       const token=await rpc("prephub_issue_sms_entry",{p_job:job.id,p_destination:destination});
       if(token){
         const entry=context.daisy_application_link===true&&destination==="application"?"/application/#entry=":"/prephub/open.html#";
-        outgoing=outgoing.replaceAll(url,"https://www.dpahelpcenter.com"+entry+token);
+        // A page named in the link (like ?view=taxes) has to stay in front of the sign-in token.
+        if(entry==="/prephub/open.html#")outgoing=outgoing.replace(/https:\/\/www\.dpahelpcenter\.com\/prephub\/(\?[a-z0-9_=&]+)?(?=\s|$)/g,(_all,page)=>"https://www.dpahelpcenter.com/prephub/open.html"+(page||"")+"#"+token);
+        else outgoing=outgoing.replaceAll(url,"https://www.dpahelpcenter.com"+entry+token);
       }else if(context.daisy_application_link===true&&destination==="application"){
         await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Personal application link unavailable"});
         return {sent:false,state:"canceled"};

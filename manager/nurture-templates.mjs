@@ -75,6 +75,7 @@ export const templates = {
   "taxes-copy-21": ["Two papers could be holding up your house", "You already did the hard part.", "You already filed. That’s the hard part. All that’s left is getting both returns into PREPHUB.\n\nDown payment money doesn’t wait. The last Hometown Heroes round had $50 million, and it was gone in about six months. The people who got it had their paperwork ready.\n\nNow is the time to get this done. Open your tax page and add the first one today."],
   "taxes-file-21": ["Don’t let a tax return cost you the money", "Down payment help runs out. Get filed before the next round is gone.", "Down payment money doesn’t wait for anybody. The last Hometown Heroes round had $50 million, and it was gone in about six months.\n\nIf your taxes aren’t filed when the money is there, somebody else gets it.\n\nNow is the time to get started. Tap “Help me file my taxes” and we’ll connect you with one of our preferred tax professionals."],
   "taxes-month": ["Are your taxes ready for a lender?", "A quick check before the next round of money.", "You’re {{score}}% ready right now, and taxes is your next step.\n\nWe can’t control when the down payment money runs out. We can control how ready you are.\n\nOpen your tax page. If you filed, add your return. If you haven’t, tap “Help me file my taxes” and we’ll connect you with one of our preferred tax professionals."],
+  "taxes-season": ["It’s tax season. Let’s get this done", "The best time of year to get your returns ready for a lender.", "This is the best time of the year to get your taxes ready for a lender.\n\nFile this year’s return and save a copy. If you’re missing an older year, do that one at the same time.\n\nGetting a refund? It can go toward your down payment / closing costs.\n\nThe deadline is in the middle of April, and tax offices get busy. Tap “Help me file my taxes” and we’ll connect you with one of our preferred tax professionals."],
   completed: ["You moved up in PREPHUB", "See your updated score and the next section to work on.", "You finished a section. Your PREPHUB score is now {{score}}%. Take a minute to look at {{section}}, then pick the next item you can finish."],
   "almost-ready": ["You’re almost there", "See what happens when you reach 100% in PREPHUB.", "You’ve put real work into your plan. Watch my video to see what happens at 100%, then go back to PREPHUB and finish the last few items."],
   "webinar-live-7d": ["I’m going live next week", "Join my monthly live PREPHUB webinar.", "I’ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
@@ -108,7 +109,7 @@ export function templateKey(step) {
   if (step.startsWith("month-email-")) return "monthly";
   if (step.startsWith("completed-")) return "completed";
   if (step.startsWith("engaged-")) return "engaged";
-  const income = /^(?:income-(?:(?:dti|job)-(?:3|10|21)|month)|taxes-(?:(?:copy|file)-(?:3|10|21)|month))(?=-|$)/.exec(step);
+  const income = /^(?:income-(?:(?:dti|job)-(?:3|10|21)|month)|taxes-(?:(?:copy|file)-(?:3|10|21)|month|season))(?=-|$)/.exec(step);
   if (income) return income[0];
   return step;
 }
@@ -117,7 +118,7 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp
 // Income and tax emails open right on the page they talk about, already signed in.
 export const incomeButton = (key, section) => key.startsWith("taxes-") ? ["Open my tax page", "taxes"] : !key.startsWith("income-") ? null : key.startsWith("income-job") || key === "income-month" && section === "job" ? ["Open my work history", "employment"] : ["Open my calculator", "income"];
 // Tax emails that offer help carry a second button. It opens the tax page with the request ready to send.
-export const taxHelpButton = key => /^taxes-(?:copy-3|file-|month)/.test(key) ? "Help me file my taxes" : null;
+export const taxHelpButton = key => /^taxes-(?:copy-3|file-|month|season)/.test(key) ? "Help me file my taxes" : null;
 const at = (url, view, ask) => { const safe = httpsUrl(url); if (!safe) return ""; const to = new URL(safe); to.searchParams.set("view", view); if (ask) to.searchParams.set("tax_help", "1"); return to.href; };
 export function httpsUrl(value) {
   try {

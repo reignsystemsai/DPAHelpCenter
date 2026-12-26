@@ -117,6 +117,11 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
     const help = lead.section==="taxes" ? lead.taxHelp ? null : "taxes-"+(lead.taxesFiled?"copy":"file") : ["dti","job"].includes(lead.section) ? "income-"+lead.section : null;
     if (help) {
       for (const [day,ttl] of [[3,5],[10,7],[21,10]]) push(help+"-"+day,"email",null,quiet+day*DAY,{expires:quiet+(day+ttl)*DAY});
+      // Tax season: once a year, January 26 to the end of March, for people who are not already working on it.
+      if (lead.section==="taxes") {
+        const year=new Date(now).getUTCFullYear(), opens=Date.UTC(year,0,26,15), ends=Date.UTC(year,3,1);
+        if (now<ends) push("taxes-season-"+year,"email",null,Math.max(opens,quiet+3*DAY),{expires:ends});
+      }
       const cycle=Math.floor((now-quiet)/(30*DAY)), due=quiet+cycle*30*DAY;
       if(cycle>=2) push(help.split("-")[0]+"-month-"+date(due).slice(0,7),"email",null,due,{expires:due+7*DAY});
     }
