@@ -111,13 +111,14 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
     const video = nextVideo(lead.section);
     push((lead.sectionCompletedAt ? "completed-" : "engaged-")+version,"email",video,activity,{expires:activity+2*DAY});
     if (lead.score >= 75) push("almost-ready","email","at100",activity);
-    // Income track: only for people who went quiet. Opening PREPHUB, finishing a step or answering us restarts the clock.
+    // Income and Taxes tracks: only for people who went quiet. Opening PREPHUB, finishing a step or answering us restarts the clock.
     // Each day 3, 10 and 21 email goes to a person once, ever. The monthly one goes at most once a calendar month.
     const quiet=Math.max(activity,at(lead.lastReplyAt||0));
-    if (["dti","job"].includes(lead.section)) {
-      for (const [day,ttl] of [[3,5],[10,7],[21,10]]) push("income-"+lead.section+"-"+day,"email",null,quiet+day*DAY,{expires:quiet+(day+ttl)*DAY});
+    const help = lead.section==="taxes" ? "taxes-"+(lead.taxesFiled?"copy":"file") : ["dti","job"].includes(lead.section) ? "income-"+lead.section : null;
+    if (help) {
+      for (const [day,ttl] of [[3,5],[10,7],[21,10]]) push(help+"-"+day,"email",null,quiet+day*DAY,{expires:quiet+(day+ttl)*DAY});
       const cycle=Math.floor((now-quiet)/(30*DAY)), due=quiet+cycle*30*DAY;
-      if(cycle>=2) push("income-month-"+date(due).slice(0,7),"email",null,due,{expires:due+7*DAY});
+      if(cycle>=2) push(help.split("-")[0]+"-month-"+date(due).slice(0,7),"email",null,due,{expires:due+7*DAY});
     }
     const script = ({dti:42,job:43,taxes:44})[lead.section] ?? 60;
     const credit=lead.section==="credit";
@@ -157,7 +158,16 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
 }
 
 // People who are working get one PREPHUB progress email every three days at most, never one per step they finish.
-const progress = key => /^(?:engaged-|completed-|almost-ready$|income-)/.test(key);
+const progress = key => /^(?:engaged-|completed-|almost-ready$|income-|taxes-)/.test(key);
+export const onlyIfQuiet = key => /^(?:income|taxes)-/.test(key);
+// Filed both years? What they told PREPHUB comes first, then what they picked on the website form.
+export function filedBoth(saved, assessment) {
+  const people = Object.values(saved?.people || {}), years = people.flatMap(p => Object.values(p || {})).filter(y => typeof y?.filed === "boolean");
+  if (years.length) return years.length >= 2 && years.every(y => y.filed);
+  const asked = assessment?.tax_years_asked || [], filed = assessment?.tax_years_filed || [];
+  if (asked.length) return asked.every(y => filed.includes(y));
+  return assessment?.tax_return_history === "filed_2_years";
+}
 export function spaceProgressEmails(planned, old, now) {
   const recent = old.some(t => t.channel === "email" && progress(t.step_key) &&
     ["pending","working","submitted","sent"].includes(t.status) && now-at(t.updated_at) < 3*DAY);
@@ -168,6 +178,6 @@ export function spaceProgressEmails(planned, old, now) {
   });
 }
 // Checked again right before sending: did this person come back while the email was waiting?
-export const stillQuiet = (key, lead, now) => !key.startsWith("income-") || plan(lead, now).some(j => j.key === key);
+export const stillQuiet = (key, lead, now) => !onlyIfQuiet(key) || plan(lead, now).some(j => j.key === key);
 
 export const intervals = {DAY,HOUR};

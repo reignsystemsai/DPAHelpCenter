@@ -59,7 +59,7 @@ test('all nurture templates use the approved webinar wordmark and retain their a
     if (['dpa-welcome','ready','application','manychat-welcome'].includes(key)) {
       assert.ok(message.html.includes(signedLink.replace('/prephub/open.html','/application/')),key);
     }
-    if (key.startsWith('income-')) assert.match(message.html, /open\.html\?view=(income|employment)#test-entry/, key);
+    if (/^(income|taxes)-/.test(key)) assert.match(message.html, /open\.html\?view=(income|employment|taxes)#test-entry/, key);
     else if (!['dpa-welcome','ready','application'].includes(key)) assert.ok(message.html.includes(signedLink),key);
     assert.doesNotMatch(message.subject + message.body, /\b(?:PrepHub|Prep Hub)\b/);
   }
