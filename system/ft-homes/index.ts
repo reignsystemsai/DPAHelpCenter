@@ -73,7 +73,7 @@ async function me(c: any) {
   const shows = take(await db.from("ft_showings").select(`id,slot,status,home_id,tour_id,ft_homes(${HOME})`).eq("client_id", c.id).in("status", OPEN).gt("slot", new Date().toISOString()).order("slot"));
   const a = await agreement(c.sample);
   const l = c.lead_id && !c.signed_at ? take(await db.from("prephub_leads").select("last_name").eq("id", c.lead_id).maybeSingle()) : null;
-  return { first: c.first_name, full: c.sample ? `${c.first_name} Sample` : [c.first_name, l?.last_name].filter(Boolean).join(" "), agent: agentView(await agentOf(c.agent_id)), kept: c.kept, met, rate: owe ? { id: owe.id, first: owe.ft_agents.first_name, photo: owe.ft_agents.photo_url, address: seen.filter((s: any) => visit(s) === visit(owe)).length > 1 ? "Your showings on " + slotView(Date.parse(owe.slot)).day : owe.ft_homes.address } : null, signed: !!c.signed_at, agreement: a && { text: a.text, pay: c.own_pay || a.pay }, shared: c.shared,
+  const pic = c.photo_path ? await db.storage.from(BUCKET).createSignedUrl(c.photo_path, 86400) : null; return { first: c.first_name, photo: pic?.data?.signedUrl || null, full: c.sample ? `${c.first_name} Sample` : [c.first_name, l?.last_name].filter(Boolean).join(" "), agent: agentView(await agentOf(c.agent_id)), kept: c.kept, met, rate: owe ? { id: owe.id, first: owe.ft_agents.first_name, photo: owe.ft_agents.photo_url, address: seen.filter((s: any) => visit(s) === visit(owe)).length > 1 ? "Your showings on " + slotView(Date.parse(owe.slot)).day : owe.ft_homes.address } : null, signed: !!c.signed_at, agreement: a && { text: a.text, pay: c.own_pay || a.pay }, shared: c.shared,
     showings: await Promise.all(shows.map(async (s: any) => ({ id: s.id, ...slotView(Date.parse(s.slot)), status: s.status, home: s.home_id, h: s.ft_homes, tour: s.tour_id, cal: s.status === "confirmed" || c.sample ? await calLink(s.id) : null, address: `${s.ft_homes.address}, ${s.ft_homes.city}` }))) };
 }
 
@@ -254,6 +254,16 @@ async function issue(lead: string, until: number) {
 }
 
 // ---- Profile photos. The file goes straight to storage, then we look inside it before anyone sees it.
+// A buyer's own photo: private, replaced or deleted by them alone.
+async function selfie(c: any, b: any) {
+  const save = async (path: string | null) => { const old = c.photo_path; take(await db.from("ft_clients").update({ photo_path: path }).eq("id", c.id)); c.photo_path = path; if (old && old !== path) take(await db.storage.from(BUCKET).remove([old])); };
+  if (b.remove) { await save(null); return { ok: true }; }
+  if (!b.id) { const ext = ({ "image/jpeg": "jpg", "image/png": "png" } as any)[String(b.type)]; if (!ext || !(Number(b.size) > 0 && Number(b.size) <= 8388608)) return { error: "Choose a JPG or PNG photo up to 8 MB." }; const id = `${crypto.randomUUID()}.${ext}`; return { id, url: take(await db.storage.from(BUCKET).createSignedUploadUrl(`${c.id}/photo-${id}`)).signedUrl }; }
+  const no = { error: "That photo didn't come through. Try it again." }; if (!/^[0-9a-f-]{36}\.(jpg|png)$/.test(b.id)) return no;
+  const path = `${c.id}/photo-${b.id}`, u = await db.storage.from(BUCKET).createSignedUrl(path, 60); if (u.error) return no;
+  const h = new Uint8Array((await (await fetch(u.data.signedUrl, { headers: { Range: "bytes=0-7" } })).arrayBuffer()).slice(0, 8)); if (!(b.id.endsWith("png") ? h[0] === 137 && h[1] === 80 : h[0] === 255 && h[1] === 216)) { await db.storage.from(BUCKET).remove([path]); return no; }
+  await save(path); return { ok: true };
+}
 const PHOTOS = "ft-photos";
 async function photo(a: any, b: any) {
   if (!b.id) { const ext = ({ "image/jpeg": "jpg", "image/png": "png" } as any)[String(b.type)]; if (!ext || !(Number(b.size) > 0 && Number(b.size) <= 8388608)) return { error: "Choose a JPG or PNG photo up to 8 MB." }; const id = `${crypto.randomUUID()}.${ext}`; return { id, url: take(await db.storage.from(PHOTOS).createSignedUploadUrl(`${a.id}/${id}`)).signedUrl }; }
@@ -501,6 +511,7 @@ Deno.serve(async (req) => {
     const c = take(await db.from("ft_clients").select("*").eq("token_hash", await sha(b.token)).maybeSingle());
     if (!c || Date.parse(c.code_expires_at) < Date.now()) return reply({ error: "Enter your pre-approval code again.", locked: true }, 401);
     if (b.action === "me") return reply(await me(c));
+    if (b.action === "photo") { const r: any = await selfie(c, b); return r.ok ? reply(await me(c)) : reply(r, r.error ? 400 : 200); }
     if (b.action === "different") {
       const before = c.agent_id; c.agent_id = take(await db.rpc("ft_assign", { p_client: c.id, p_switch: true })); const changed = before !== c.agent_id;
       if (changed) { take(await db.from("ft_clients").update({ kept: false }).eq("id", c.id)); c.kept = false; c.past_agents = [...c.past_agents, before]; }

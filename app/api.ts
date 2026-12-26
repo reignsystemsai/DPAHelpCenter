@@ -7,7 +7,7 @@ export type Home = { id: string; sample: boolean; price: number; beds: number | 
 export type Feed = { id: string; name: string; note: string | null; logo: string | null; on: string | null };
 export type Slot = { at: string; day: string; time: string };
 export type Showing = Slot & { id: string; status: 'pending' | 'accepted' | 'confirmed'; home: string; h: Home; tour: string | null; cal: string | null; address: string };
-export type Who = { first: string; full?: string; agent: { first: string; name: string; photo: string | null; cities: string[] } | null; kept?: boolean; met?: boolean; rate?: { id: string; first: string; photo: string | null; address: string } | null; signed: boolean; agreement: { text: string; pay: string } | null; shared: string[]; showings: Showing[]; token?: string; changed?: boolean };
+export type Who = { first: string; photo?: string | null; full?: string; agent: { first: string; name: string; photo: string | null; cities: string[] } | null; kept?: boolean; met?: boolean; rate?: { id: string; first: string; photo: string | null; address: string } | null; signed: boolean; agreement: { text: string; pay: string } | null; shared: string[]; showings: Showing[]; token?: string; changed?: boolean };
 export type Pro = { id: string; name: string; person: string; phone?: string; website: string | null; listed?: boolean; areas?: string | null; online?: string | null };
 export type Mate = { role: string; name: string; state: string; done: boolean; pro?: Pro | null; choices?: Pro[] };
 export type Step = { id: string; title: string; about: string; pros: string[]; done: boolean; due?: string | null };
@@ -32,13 +32,15 @@ export async function add(token: string, kind: string, label?: string): Promise<
   const u = await fetch(r.url, { method: 'PUT', headers: { 'Content-Type': type }, body: blob }).catch(() => null); if (!u?.ok) throw new Problem("That file didn't come through. Try it again.");
   return call<Docs>('doc_done', { token, id: r.id });
 }
-// A professional's own photo, cropped square. Null means they changed their mind.
-export async function face(pro_token: string): Promise<Board | null> {
+// Your own photo, cropped square. Null means they changed their mind.
+export const face = (pro_token: string) => shot<Board>('pro_photo', { pro_token });
+export const mine = (token: string) => shot<Who>('photo', { token });
+async function shot<T>(action: string, key: Record<string, string>): Promise<T | null> {
   const p = await Photos.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.6 }); if (p.canceled) return null;
   const blob = await (await fetch(p.assets[0].uri)).blob(), type = p.assets[0].mimeType || blob.type;
-  const r = await call<{ id: string; url: string }>('pro_photo', { pro_token, type, size: blob.size });
+  const r = await call<{ id: string; url: string }>(action, { ...key, type, size: blob.size });
   const u = await fetch(r.url, { method: 'PUT', headers: { 'Content-Type': type }, body: blob }).catch(() => null); if (!u?.ok) throw new Problem("That photo didn't come through. Try it again.");
-  return call<Board>('pro_photo', { pro_token, id: r.id });
+  return call<T>(action, { ...key, id: r.id });
 }
 // About how many minutes between two homes. The maps app has the exact drive.
 export const route = (a: Home, b: Home) => { if (!a.lat || !b.lat || !a.lng || !b.lng) return null; const r = Math.PI / 180, x = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2, m = 2 * 3958.8 * Math.asin(Math.sqrt(x)) * 1.3; return m < 0.05 ? 0 : Math.ceil(((m / (m > 12 ? 40 : 24)) * 60 + 3) / 5) * 5; };
