@@ -54,3 +54,4 @@ $$;
 revoke all on function private.ft_samples(), private.ft_home_was(), private.ft_home_log() from public, anon, authenticated;
 select private.ft_samples();
 notify pgrst, 'reload schema';
+do $$ begin if exists (select 1 from pg_extension where extname = 'pg_cron') then perform cron.schedule('ft-samples', '7 5 * * *', 'select private.ft_samples()'); end if; end $$;
