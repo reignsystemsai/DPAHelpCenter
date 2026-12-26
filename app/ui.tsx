@@ -30,6 +30,23 @@ export const Phone = ({ v, on }: { v: string; on: (t: string) => void }) => {
     <TextInput accessibilityLabel="Mobile number" value={dash(v)} onChangeText={(t) => on(dash(t))} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" placeholder="305-555-0123" placeholderTextColor={G} maxLength={18} onFocus={() => setOn(true)} onBlur={() => setOn(false)} style={[{ flex: 1, minWidth: 0, height: 50, fontSize: 17, color: N }, { outlineStyle: 'none', outlineWidth: 0 } as object]} /></View></View>;
 };
 
+// A real address, one box per part, so nothing gets left out or run together.
+export type Adr = { st: string; apt: string; city: string; state: string; zip: string };
+export const NOWHERE: Adr = { st: '', apt: '', city: '', state: 'FL', zip: '' };
+const STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
+export const wrong = (a: Adr) => (!/^\d+[A-Za-z]?\s+\S.*[A-Za-z]/.test(a.st.trim()) ? 'Enter the street number and name, like 1200 Brickell Ave.' : a.st.includes(',') ? 'Put the city, state and ZIP in their own boxes.' : a.city.trim().length < 2 ? 'Enter the city.' : !STATES.includes(a.state) ? 'Enter the state as two letters, like FL.' : !/^\d{5}$/.test(a.zip) ? 'Enter the 5-digit ZIP code.' : '');
+export const line = (a: Adr) => `${a.st.trim()}, ${a.city.trim()}, ${a.state} ${a.zip}`; // the apartment isn't needed to drive there
+export const Address = ({ v, on }: { v: Adr; on: (a: Adr) => void }) => <View style={{ gap: 14 }}>
+  <Field label="Street address" v={v.st} on={(st) => on({ ...v, st })} placeholder="1200 Brickell Ave" textContentType="streetAddressLine1" autoComplete="address-line1" autoCorrect={false} />
+  <Field label="Apartment or unit (optional)" v={v.apt} on={(apt) => on({ ...v, apt })} textContentType="streetAddressLine2" autoComplete="address-line2" autoCorrect={false} />
+  <Field label="City" v={v.city} on={(city) => on({ ...v, city })} textContentType="addressCity" autoComplete="address-level2" autoCorrect={false} />
+  <View style={{ flexDirection: 'row', gap: 12 }}><View style={{ width: 96 }}><Field label="State" v={v.state} on={(x) => on({ ...v, state: x.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 2) })} textContentType="addressState" autoComplete="address-level1" autoCapitalize="characters" autoCorrect={false} /></View><View style={{ flex: 1 }}><Field label="ZIP code" v={v.zip} on={(x) => on({ ...v, zip: x.replace(/\D/g, '').slice(0, 5) })} keyboardType="number-pad" textContentType="postalCode" autoComplete="postal-code" /></View></View></View>;
+// Back and forward for anything with questions. Answers stay put, so they can go back and change one.
+export const Steer = ({ back, next, t = 'Next', off }: { back: (() => void) | null; next: () => void; t?: string; off?: boolean }) => <View style={{ flexDirection: 'row', gap: 12, paddingTop: 6 }}>
+  <Pressable accessibilityRole="button" accessibilityLabel="Back" accessibilityState={{ disabled: !back }} disabled={!back} onPress={back || undefined} style={{ width: 108, minHeight: 58, borderRadius: 4, borderWidth: 1, borderColor: back ? N : L, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}><Arrow c={back ? N : L} /><Text style={{ fontSize: 17, fontWeight: '700', color: back ? N : '#A9B4C6' }}>Back</Text></Pressable>
+  <Pressable accessibilityRole="button" disabled={off} onPress={next} style={[s.btn, { flex: 1, flexDirection: 'row', gap: 8 }, off && s.off]}><Text style={[s.btnT, off && { color: M }]}>{t}</Text><Arrow c={off ? M : '#fff'} right /></Pressable></View>;
+const Arrow = ({ c, right }: { c: string; right?: boolean }) => <Svg width={18} height={18} viewBox="0 0 24 24"><Path d={right ? 'm9 5 7 7-7 7' : 'm15 5-7 7 7 7'} stroke={c} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>;
+
 export const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#fff' }, top: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 12 },
   col: { paddingHorizontal: 24, paddingTop: 20, gap: 16 }, h1: { fontSize: 38, lineHeight: 42, fontWeight: '700', letterSpacing: -1.4, color: N }, h2: { fontSize: 29, lineHeight: 34, fontWeight: '700', letterSpacing: -0.9, color: N },

@@ -24,7 +24,7 @@ export const score = (l: Lead) => 25 * Object.values(parts(l)).filter(Boolean).l
 export const phone10 = (p: string) => p.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
 
 export async function send(l: Lead, id: string) {
-  if (/[?&]demo/.test(globalThis.location?.search || '')) return; // the phone preview on the website never creates a lead
+  if (/[?&](demo|try)\b/.test(globalThis.location?.search || '')) return; // the phone preview on the website never creates a lead
   const p = parts(l), s = score(l), now = new Date().toISOString(), repeat = l.first === 'no', yn = (b: boolean) => (b ? 'Yes' : 'No');
   const gaps = [['credit', p.credit], ['dti', p.income], ['job', p.job], ['taxes', p.taxes]].filter((g) => !g[1]).map((g) => g[0] as string);
   const lead_id = repeat ? id.replace('DPA-', 'DPA-REPEAT-') : id;
@@ -37,7 +37,7 @@ export async function send(l: Lead, id: string) {
     readiness_score: s, credit_score: l.credit, household_income: l.income, employment_history: l.job, tax_return_history: !l.taxes?.length ? 'not_filed_recently' : p.taxes ? 'filed_2_years' : 'filed_1_year', tax_years_asked: taxYears().offered, tax_years_filed: l.taxes || [],
     credit_answered: 'Yes', income_answered: 'Yes', employment_answered: 'Yes', taxes_answered: 'Yes', credit_640_plus: yn(p.credit), income_70k_plus: yn(p.income), job_history_2yrs: yn(p.job), tax_returns_2yrs: yn(p.taxes),
     route: gaps.length ? gaps.map((g) => g + '_review').join('|') : 'qualified_begin_application', results_url: gaps.length ? `${DPA}/prephub?${gaps.map((g) => g + '=1').join('&')}&score=${s}&lead=${encodeURIComponent(lead_id)}` : DPA,
-    final_submitted: 'Yes', final_submitted_at: now, application_terms: { version: '2026-12-23', accepted_at: now, text: 'By tapping Get my readiness score, you agree to our Terms and Privacy Policy.' }, form_version: 'ft-homebuyers-app-1.0.0',
+    final_submitted: 'Yes', final_submitted_at: now, application_terms: { version: '2026-12-23', accepted_at: now, text: 'By tapping Get my score, you agree to our Terms and Privacy Policy.' }, form_version: 'ft-homebuyers-app-1.0.0',
   };
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000);
   const r = await fetch(DB + 'prephub-intake', { method: repeat ? 'PUT' : 'POST', signal: stop.signal, headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY }, body: JSON.stringify(body) }).catch(() => null).finally(() => clearTimeout(t));

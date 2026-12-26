@@ -1,0 +1,18 @@
+// Papers the buyer adds and names, like a letter of explanation, a DD-214 or a pension letter.
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Docs, add, call } from './api';
+import { Btn, Field, L, N, s } from './ui';
+
+const IDEAS = ['Letter of explanation', 'DD-214', 'Pension letter', 'Award letter', 'Gift letter'];
+export default function Others({ docs, token, set, view, share }: { docs: Docs; token: string; set: (d: Docs) => void; view: (k: string) => void; share: (k: string, y: boolean) => void }) {
+  const [on, setOn] = useState(false), [name, setName] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [sure, setSure] = useState(''), list = docs.files.filter((f) => f.kind.startsWith('other:'));
+  const run = async (f: () => Promise<Docs | null>, then?: () => void) => { setBusy(true); setErr(''); try { const r = await f(); if (r) { set(r); then?.(); } } catch (e) { setErr((e as Error).message); } setBusy(false); };
+  return <View style={{ gap: 14 }}><View><Text style={s.b}>Other documents</Text><Text style={s.mut}>Add anything else you're asked for and name it. It stays private until you share it with your realtor.</Text></View>
+    {!!list.length && <View>{list.map((f) => <View key={f.kind} style={{ borderBottomWidth: 1, borderBottomColor: L, paddingVertical: 8 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Pressable accessibilityRole="button" accessibilityLabel={`Open ${f.name}`} onPress={() => view(f.kind)} style={{ flex: 1, minHeight: 56, justifyContent: 'center' }}><Text style={[s.p, { fontWeight: '600' }]}>{f.name}</Text><Text style={s.mut}>Added {f.on}. {f.shared ? 'Realtor can see it.' : 'Private.'}</Text></Pressable>
+      <Pressable accessibilityRole="switch" accessibilityState={{ checked: f.shared }} accessibilityLabel={`Share ${f.name} with your realtor`} hitSlop={8} onPress={() => share(f.kind, !f.shared)} style={{ width: 52, height: 32, borderRadius: 16, padding: 3, backgroundColor: f.shared ? N : L, alignItems: f.shared ? 'flex-end' : 'flex-start' }}><View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff' }} /></Pressable></View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${f.name}`} disabled={busy} onPress={() => (sure === f.kind ? run(() => call<Docs>('doc_remove', { token, kind: f.kind }), () => setSure('')) : setSure(f.kind))} style={s.link}><Text style={s.a}>{sure === f.kind ? 'Tap again to remove it for good' : 'Remove'}</Text></Pressable></View>)}</View>}
+    {on && <><Field label="Name this document" v={name} on={(x) => { setErr(''); setName(x); }} placeholder="Letter of explanation" maxLength={60} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{IDEAS.map((x) => <Pressable key={x} accessibilityRole="button" accessibilityState={{ selected: name === x }} onPress={() => { setErr(''); setName(x); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 4, borderWidth: 1, borderColor: N, backgroundColor: name === x ? N : '#fff' }}><Text style={{ fontSize: 15, fontWeight: '600', color: name === x ? '#fff' : N }}>{x}</Text></Pressable>)}</View></>}
+    {!!err && <Text accessibilityRole="alert" style={s.err}>{err}</Text>}
+    {on ? <><Btn off={busy} t={busy ? 'Adding it' : 'Choose the file'} on={() => (name.trim() ? run(() => add(token, 'other', name.trim()), () => { setOn(false); setName(''); }) : setErr('Name this document first.'))} /><Btn line t="Cancel" on={() => { setOn(false); setName(''); setErr(''); }} /></> : <Btn line t="Add a document" on={() => setOn(true)} />}</View>;
+}

@@ -25,10 +25,10 @@ export async function call<T>(action: string, body: Record<string, unknown> = {}
   throw Object.assign(new Problem(j.error || 'Something went wrong. Please try again.'), { locked: !!j.locked, signin: !!j.signin, sign: !!j.sign });
 }
 // Pick a file, send it straight to private storage, then have the server check it. Null means they changed their mind.
-export async function add(token: string, kind: string): Promise<Docs | null> {
+export async function add(token: string, kind: string, label?: string): Promise<Docs | null> {
   const p = await Files.getDocumentAsync({ type: ['application/pdf', 'image/jpeg', 'image/png'], copyToCacheDirectory: true }); if (p.canceled) return null;
   const f = p.assets[0], blob = f.file || (await (await fetch(f.uri)).blob()), type = f.mimeType || blob.type;
-  const r = await call<{ id: string; url: string }>('doc_add', { token, kind, name: f.name, type, size: f.size || blob.size });
+  const r = await call<{ id: string; url: string }>('doc_add', { token, kind, label, name: f.name, type, size: f.size || blob.size });
   const u = await fetch(r.url, { method: 'PUT', headers: { 'Content-Type': type }, body: blob }).catch(() => null); if (!u?.ok) throw new Problem("That file didn't come through. Try it again.");
   return call<Docs>('doc_done', { token, id: r.id });
 }

@@ -61,3 +61,5 @@ dialog.side{margin:0 0 0 auto;height:100dvh;max-height:none;border-radius:0;widt
 .hw{position:relative}.ht{position:absolute;z-index:2;right:10px;top:10px;width:46px;height:46px;border:0;border-radius:50%;background:#fff;display:grid;place-items:center;cursor:pointer}.ht path{fill:#fff;stroke:var(--n)}.ht[aria-pressed=true] path{fill:var(--r);stroke:var(--r)}
 *{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 .tel{display:flex;align-items:center;gap:10px;border:1px solid #7A869C;border-radius:4px;padding-left:14px}.tel b{font-weight:600;padding-right:10px;border-right:1px solid #CFD6E3}.f .tel input{border:0;flex:1;min-width:0;padding-left:0}.tel:focus-within{outline:2px solid #021124;outline-offset:1px}.f .tel input:focus{outline:0}
+
+.steer{display:grid;grid-template-columns:112px 1fr;gap:12px}.steer .btn{padding:0 12px;font-size:17px;min-height:58px;font-weight:700}.steer span{font-size:28px;line-height:1;margin-top:-4px}

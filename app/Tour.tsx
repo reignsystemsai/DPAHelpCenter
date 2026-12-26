@@ -84,7 +84,7 @@ export default function Tour({ show, close, next, go }: { show: boolean; close: 
   </View></SafeAreaView></SafeAreaProvider></Modal>;
 }
 // The still that starts the tour.
-export const Play = ({ on }: { on: () => void }) => <Pressable accessibilityRole="button" onPress={on} style={({ pressed }) => [v.play, pressed && { opacity: 0.8 }]}><Svg width={52} height={52} viewBox="0 0 52 52"><Rect width={52} height={52} rx={26} fill={R} /><Path d="M21 16v20l16-10Z" fill="#fff" /></Svg><View style={{ flex: 1 }}><T z={19} w="700" c="#fff">Just book and go</T><T z={15} w="400" c="#CBDAF0">No calling around for a realtor. Watch how fast it is.</T></View></Pressable>;
+export const Play = ({ on }: { on: () => void }) => <Pressable accessibilityRole="button" onPress={on} style={({ pressed }) => [v.play, pressed && { opacity: 0.8 }]}><Svg width={52} height={52} viewBox="0 0 52 52"><Rect width={52} height={52} rx={26} fill={R} /><Path d="M21 16v20l16-10Z" fill="#fff" /></Svg><View style={{ flex: 1 }}><T z={19} w="700" c="#fff">Watch this first</T><T z={15} w="400" c="#CBDAF0">Learn how to schedule your showings.</T></View></Pressable>;
 const v = StyleSheet.create({
   phone: { width: PW, height: PH, borderRadius: 38, padding: 8, backgroundColor: '#33466B' }, screen: { flex: 1, borderRadius: 31, overflow: 'hidden', backgroundColor: '#fff' },
   chip: { height: 40, paddingHorizontal: 16, borderRadius: 4, borderWidth: 1, borderColor: L, justifyContent: 'center' }, time: { width: 117, height: 50, borderRadius: 4, borderWidth: 1, borderColor: N, alignItems: 'center', justifyContent: 'center' },

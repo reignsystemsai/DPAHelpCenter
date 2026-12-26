@@ -86,10 +86,10 @@ async function calendar(u: URLSearchParams) {
 }
 // Where a trip starts or ends: a street address from the Census map, or the middle of a city or ZIP we have homes in.
 async function spot(q: string) {
-  const t = q.trim().slice(0, 160); if (!t) return null;
-  if (/\d+\s+\S/.test(t)) { const r = await fetch(`https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&format=json&address=${encodeURIComponent(t)}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json()).catch(() => null), m = r?.result?.addressMatches?.[0]; if (m) return { lat: m.coordinates.y, lng: m.coordinates.x, name: t }; }
+  const t = q.trim().slice(0, 160); let rough = false; if (!t) return null;
+  if (/\d+\s+\S/.test(t)) { const r = await fetch(`https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&format=json&address=${encodeURIComponent(t)}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json()).catch(() => null), m = r?.result?.addressMatches?.[0]; if (m) return { lat: m.coordinates.y, lng: m.coordinates.x, name: t }; rough = true; }
   const zip = t.match(/\b(\d{5})(?:-\d{4})?$/)?.[1], city = t.replace(/,?\s*(FL|Florida)?\s*\d*$/i, "").split(",").pop()!.replace(/[%_\\,()."]/g, " ").trim(); let q2 = db.from("ft_homes").select("lat,lng").not("lat", "is", null).limit(60); q2 = zip ? q2.eq("zip", zip) : city.length > 2 ? q2.ilike("city", city + "%") : q2.eq("id", "-");
-  const h = take(await q2); if (!h.length) return null; const mid = (k: string) => h.reduce((x: number, y: any) => x + Number(y[k]), 0) / h.length; return { lat: mid("lat"), lng: mid("lng"), name: t };
+  const h = take(await q2); if (!h.length) return null; const mid = (k: string) => h.reduce((x: number, y: any) => x + Number(y[k]), 0) / h.length; return { lat: mid("lat"), lng: mid("lng"), name: t, rough };
 }
 // Their home address stays on the server. The app only ever hears "home", and shows "Starting point".
 // The one on the loan application is used only if they agreed to the privacy notice after it said so (NOTICE is when that went live), or they tapped "build my route" with the app saying where it starts.
@@ -108,7 +108,7 @@ async function plan(c: any, b: any) {
   const mine = take(await db.from("ft_showings").select(`id,slot,status,agent_id,home_id,ft_homes(${HOME})`).eq("client_id", c.id).in("status", OPEN).gt("slot", new Date().toISOString())).map((x: any) => ({ ...x, at: Date.parse(x.slot) })), soft = mine.filter((x: any) => x.status !== "confirmed" && (ids.includes(x.home_id) || dropOf(b).includes(x.home_id))), firm = mine.filter((x: any) => x.status === "confirmed"), rest = homes.filter((h: any) => !firm.some((x: any) => x.home_id === h.id));
   const free = async (x: any) => { const gone = soft.filter((y: any) => y.agent_id === x.id); return (await times(x, { skip: gone.map((y: any) => y.id), own: gone.map((y: any) => y.at) })).filter((t) => !mine.some((y: any) => y.at === t && !soft.includes(y))); };
   const day = (t: number) => slotView(t).day, hour = (t: number) => Number(fmt(t, { hour: "2-digit", hourCycle: "h23" })), num = (v: any) => (Number.isFinite(v) ? Number(v) : null), after = num(b.after), before = num(b.before), part = (t: number) => (b.part === "morning" ? hour(t) < 12 : b.part === "afternoon" ? hour(t) >= 12 : true), can = (t: number, last = false) => (last || (part(t) && (after === null || hour(t) >= after))) && (before === null || hour(t) < before), pin = (x: any) => x?.name === "home" ? "home" : x && { lat: x.lat, lng: x.lng, name: x.name }, pt = (h: any) => ({ id: h.id, lat: Number(h.lat) || 0, lng: Number(h.lng) || 0 });
-  const show = (list: any[]) => { const o = list.map((x) => x.h), total = length(o.map(pt), S, E); return { stops: list.map((x, k) => { const first = !k || day(x.at) !== day(list[k - 1].at); return { h: x.h, ...slotView(x.at), set: !!x.set, drive: !first ? minutes(miles(pt(o[k - 1]), pt(x.h))) : S ? minutes(miles(S, pt(x.h))) : null }; }), home: E ? minutes(miles(pt(o[o.length - 1]), E)) : null, miles: Math.round(total), saves: Math.max(0, Math.round(length(homes, S, E) - total)), from: S?.name || null, to: E?.name || null, trip: { s: pin(S), e: pin(E) } }; };
+  const show = (list: any[]) => { const o = list.map((x) => x.h), total = length(o.map(pt), S, E); return { stops: list.map((x, k) => { const first = !k || day(x.at) !== day(list[k - 1].at); return { h: x.h, ...slotView(x.at), set: !!x.set, drive: !first ? minutes(miles(pt(o[k - 1]), pt(x.h))) : S ? minutes(miles(S, pt(x.h))) : null }; }), home: E ? minutes(miles(pt(o[o.length - 1]), E)) : null, miles: Math.round(total), saves: Math.max(0, Math.round(length(homes, S, E) - total)), rough: S?.name !== "home" && !!(S as any)?.rough, from: S?.name || null, to: E?.name || null, trip: { s: pin(S), e: pin(E) } }; };
   if (firm.length && rest.length) { const a = await agentOf(firm[0].agent_id), hours = a?.active ? await free(a) : []; for (const d of [...new Set(firm.filter((x: any) => x.agent_id === a?.id).map((x: any) => day(x.at)))]) { if (b.day && d !== b.day) continue; const held = firm.filter((x: any) => day(x.at) === d), w = rework([...held.map((x: any) => ({ ...pt(x.ft_homes), fixed: x.at })), ...rest.map(pt)], hours.filter((t) => day(t) === d && can(t)), S, E); if (!w.left.length) return show(w.stops.map((x: any) => ({ h: rest.find((h: any) => h.id === x.id) || held.find((y: any) => y.home_id === x.id).ft_homes, at: x.at, set: held.some((y: any) => y.home_id === x.id) }))); } }
   if (!rest.length) return { error: "Those are already confirmed. Your route is on your showings map." };
   const F = rest.find((h: any) => h.id === b.first), Z = rest.find((h: any) => h.id === b.last && h !== F), order = [...(F ? [F] : []), ...best(rest.filter((h: any) => h !== F && h !== Z), F || S, Z || E).order, ...(Z ? [Z] : [])], open = await Promise.all((await pool(c)).map(free)), n = order.length; let at: number[] | null = null;
@@ -155,20 +155,25 @@ async function ask(id: string) { const s = await showing(id); await tellPro(s.ft
 
 // ---- Documents: one set for the buyer, the lender and the realtor. IDs and money papers stay with the lender and only show here as a count.
 async function docs(c: any) {
-  const f = take(await db.from("ft_documents").select("id,kind,filename,saved_at").eq("client_id", c.id).not("saved_at", "is", null).order("saved_at", { ascending: false })), lender: any = { identity: 0, pay: 0, bank: 0, tax: 0 };
+  const f = take(await db.from("ft_documents").select("id,kind,label,filename,saved_at").eq("client_id", c.id).not("saved_at", "is", null).order("saved_at", { ascending: false })), lender: any = { identity: 0, pay: 0, bank: 0, tax: 0 };
   if (c.lead_id) for (const d of take(await db.from("prephub_documents").select("category").eq("lead_id", c.lead_id).eq("state", "saved"))) { const k = d.category === "w2" ? "pay" : d.category; if (k in lender) lender[k]++; }
-  return { files: Object.entries(DOCS).map(([kind, name]) => { const x = kind === "buyer_agreement" ? c.signed_at && { filename: "Signed", saved_at: c.signed_at } : f.find((y: any) => y.kind === kind); return { kind, name, shared: c.shared.includes(kind), file: x ? x.filename : null, on: x ? fmt(x.saved_at, { month: "short", day: "numeric" }) : null }; }), lender };
+  const other = f.filter((x: any) => x.kind === "other").map((x: any) => ({ kind: "other:" + x.id, name: x.label, shared: c.shared.includes("other:" + x.id), file: x.filename, on: fmt(x.saved_at, { month: "short", day: "numeric" }) })).sort((x: any, y: any) => x.name.localeCompare(y.name));
+  return { files: [...Object.entries(DOCS).map(([kind, name]) => { const x = kind === "buyer_agreement" ? c.signed_at && { filename: "Signed", saved_at: c.signed_at } : f.find((y: any) => y.kind === kind); return { kind, name, shared: c.shared.includes(kind), file: x ? x.filename : null, on: x ? fmt(x.saved_at, { month: "short", day: "numeric" }) : null }; }), ...other], lender };
 }
+// "other:<id>" is one paper the buyer named. It has to be theirs.
+const otherId = (k: unknown) => /^other:([0-9a-f-]{36})$/.exec(String(k))?.[1] || null;
+const isDoc = async (c: any, k: string) => k in DOCS || (!!otherId(k) && !!take(await db.from("ft_documents").select("id").eq("client_id", c.id).eq("id", otherId(k)).not("saved_at", "is", null).maybeSingle()));
 async function docView(c: any, kind: string) {
   if (kind === "buyer_agreement") return c.signed_at ? { text: `${c.signed_text}\n\nWhat your realtor is paid: ${c.signed_pay}\n\nSigned by ${c.signed_name}\n${when(c.signed_at)}` } : null;
-  const f = take(await db.from("ft_documents").select("path").eq("client_id", c.id).eq("kind", kind).not("saved_at", "is", null).order("saved_at", { ascending: false }).limit(1))[0];
+  const q = db.from("ft_documents").select("path").eq("client_id", c.id), f = take(await (otherId(kind) ? q.eq("id", otherId(kind)) : q.eq("kind", kind)).not("saved_at", "is", null).order("saved_at", { ascending: false }).limit(1))[0];
   return f ? { url: take(await db.storage.from(BUCKET).createSignedUrl(f.path, 120)).signedUrl } : null;
 }
 async function docReserve(c: any, b: any, by: string) {
   const mime = String(b.type || ""), size = Number(b.size), ext = ({ "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" } as any)[mime];
-  if (!["pre_approval", "purchase_contract"].includes(b.kind) || !ext || !(size > 0 && size <= 26214400)) return { error: "Choose a PDF, JPG or PNG up to 25 MB." };
+  const label = b.kind === "other" ? String(b.label || "").trim().replace(/\s+/g, " ").slice(0, 60) : null; if (label === "") return { error: "Name this document first." };
+  if (!["pre_approval", "purchase_contract", "other"].includes(b.kind) || !ext || !(size > 0 && size <= 26214400)) return { error: "Choose a PDF, JPG or PNG up to 25 MB." };
   if (take(await db.from("ft_documents").select("id").eq("client_id", c.id)).length >= 40) return { error: "That's a lot of files. Ask us for help adding more." };
-  const id = crypto.randomUUID(), path = `${c.id}/${id}.${ext}`; take(await db.from("ft_documents").insert({ id, client_id: c.id, kind: b.kind, filename: String(b.name || "Document").slice(0, 120), path, mime, size, added_by: by }));
+  const id = crypto.randomUUID(), path = `${c.id}/${id}.${ext}`; take(await db.from("ft_documents").insert({ id, client_id: c.id, kind: b.kind, label, filename: String(b.name || "Document").slice(0, 120), path, mime, size, added_by: by }));
   return { id, url: take(await db.storage.from(BUCKET).createSignedUploadUrl(path)).signedUrl };
 }
 async function docDone(c: any, id: string) {
@@ -309,9 +314,9 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
     const soon = new Date(Date.now() - 6 * 36e5).toISOString(), shows = realtor ? take(await db.from("ft_showings").select(`id,slot,status,client_id,ft_homes(${HOME},list_agent,list_phone),ft_clients(first_name,phone)`).eq("agent_id", a.id).in("status", OPEN).gt("slot", soon).order("slot")) : [];
     const mine = realtor ? take(await db.from("ft_clients").select("*").eq("agent_id", a.id).gt("code_expires_at", new Date().toISOString())) : take(await db.from("ft_team").select("status,ft_clients(*)").eq("pro_id", a.id).order("chosen_at", { ascending: false })).map((x: any) => ({ ...x.ft_clients, status: x.status }));
     const last = take(await db.from("ft_messages").select("client_id,sender,body").eq("agent_id", a.id).order("id", { ascending: false }).limit(300));
-    return { name: `${a.first_name} ${a.last_name}`, photo: a.photo_url, score: realtor ? take(await db.rpc("ft_scores", { p_agent: a.id }))[0] || null : null, role: a.role, hours: a.hours, open: realtor ? (await times(a)).slice(0, 60).map(slotView) : [],
+    return { name: `${a.first_name} ${a.last_name}`, photo: a.photo_url, role: a.role, hours: a.hours, open: realtor ? (await times(a)).slice(0, 60).map(slotView) : [],
       showings: shows.map((s: any) => ({ id: s.id, ...slotView(Date.parse(s.slot)), h: s.ft_homes, status: s.status, client: s.ft_clients.first_name, phone: s.status === "pending" ? null : s.ft_clients.phone, address: s.ft_homes.address, city: `${s.ft_homes.city}, ${s.ft_homes.state}`, price: s.ft_homes.price, listing: { office: s.ft_homes.brokerage, agent: s.ft_homes.list_agent, phone: s.ft_homes.list_phone } })),
-      clients: await Promise.all(mine.map(async (c: any) => ({ id: c.id, first: c.first_name, phone: c.phone, status: c.status, last: last.find((m: any) => m.client_id === c.id) || null, saved: realtor ? (await favorites(c)).slice(0, 20).map((h: any) => ({ id: h.id, address: h.address, city: h.city, price: h.price, gone: h.gone })) : [], steps: realtor ? (await journey(c)).steps.map((s: any) => ({ id: s.id, title: s.title, done: s.done, due: s.due })) : [], files: realtor ? (await docs(c)).files.map((f: any) => (f.shared ? f : { kind: f.kind, name: f.name, shared: false })) : [] }))) };
+      clients: await Promise.all(mine.map(async (c: any) => ({ id: c.id, first: c.first_name, phone: c.phone, status: c.status, last: last.find((m: any) => m.client_id === c.id) || null, saved: realtor ? (await favorites(c)).slice(0, 20).map((h: any) => ({ id: h.id, address: h.address, city: h.city, price: h.price, gone: h.gone })) : [], steps: realtor ? (await journey(c)).steps.map((s: any) => ({ id: s.id, title: s.title, done: s.done, due: s.due })) : [], files: realtor ? (await docs(c)).files.filter((f: any) => f.shared || f.kind in DOCS).map((f: any) => (f.shared ? f : { kind: f.kind, name: f.name, shared: false })) : [] }))) };
   };
   const theirs = async (id: unknown) => { const c = take(await db.from("ft_clients").select("*").eq("id", String(id)).maybeSingle()); if (!c) return null; if (realtor) return c.agent_id === a.id ? c : null; return take(await db.from("ft_team").select("client_id").eq("client_id", c.id).eq("pro_id", a.id).maybeSingle()) ? c : null; };
   const lost = () => reply({ error: "That client isn't with you anymore." }, 404);
@@ -422,7 +427,7 @@ Deno.serve(async (req) => {
       const { data: u } = await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer /, "")); if (!u?.user) return reply({ error: "Sign in first." }, 401);
       const ids = take(await db.from("prephub_leads").select("id").eq("user_id", u.user.id)).map((x: any) => x.id), k = ids.length ? take(await db.from("ft_clients").select("*").in("lead_id", ids).order("created_at", { ascending: false }).limit(1))[0] : null;
       if (!k) return reply({ files: [], none: true }); if (b.action === "loan_view") { const v = await docView(k, b.kind); return v ? reply(v) : reply({ error: "Nothing is there yet." }, 404); }
-      if (b.action === "loan_share" && b.kind in DOCS) { k.shared = b.on ? [...new Set([...k.shared, b.kind])] : k.shared.filter((x: string) => x !== b.kind); take(await db.from("ft_clients").update({ shared: k.shared }).eq("id", k.id)); }
+      if (b.action === "loan_share" && await isDoc(k, b.kind)) { k.shared = b.on ? [...new Set([...k.shared, b.kind])] : k.shared.filter((x: string) => x !== b.kind); take(await db.from("ft_clients").update({ shared: k.shared }).eq("id", k.id)); }
       return reply({ files: (await docs(k)).files });
     }
     if (!set.live && !preview) return reply({ error: "Home search isn't open yet.", closed: true }, 403);
@@ -496,10 +501,15 @@ Deno.serve(async (req) => {
     }
     if (b.action === "docs") return reply(await docs(c));
     if (b.action === "share") {
-      if (!(b.kind in DOCS)) return reply({ error: "Unknown document" }, 400); c.shared = b.on ? [...new Set([...c.shared, b.kind])] : c.shared.filter((x: string) => x !== b.kind);
+      if (!(await isDoc(c, b.kind))) return reply({ error: "Unknown document" }, 400); c.shared = b.on ? [...new Set([...c.shared, b.kind])] : c.shared.filter((x: string) => x !== b.kind);
       take(await db.from("ft_clients").update({ shared: c.shared }).eq("id", c.id)); return reply(await docs(c));
     }
     if (b.action === "doc_view") { const v = await docView(c, b.kind); return v ? reply(v) : reply({ error: "Nothing is there yet." }, 404); }
+    if (b.action === "doc_remove") { // only the papers they named themselves
+      const id = otherId(b.kind), f = id && take(await db.from("ft_documents").select("id,path").eq("client_id", c.id).eq("id", id).eq("kind", "other").maybeSingle()); if (!f) return reply(await docs(c));
+      const r = await db.storage.from(BUCKET).remove([f.path]); if (r.error) throw Error(r.error.message); take(await db.from("ft_documents").delete().eq("id", f.id));
+      c.shared = c.shared.filter((x: string) => x !== b.kind); take(await db.from("ft_clients").update({ shared: c.shared }).eq("id", c.id)); return reply(await docs(c));
+    }
     if (b.action === "doc_add") { const r: any = await docReserve(c, b, "client"); return reply(r, r.error ? 400 : 200); }
     if (b.action === "doc_done") return (await docDone(c, String(b.id || ""))) ? reply(await docs(c)) : reply({ error: "That file didn't come through. Try it again." }, 400);
     if (b.action === "journey") return reply(await journey(c));

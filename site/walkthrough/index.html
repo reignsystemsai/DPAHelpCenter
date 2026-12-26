@@ -34,15 +34,15 @@ main>*{grid-area:1/1}iframe{border:0;background:#fff;border-radius:24px;box-shad
     { g: 'The buyer', t: 'Finding a home', d: 'The map and the list together, with price, beds and a heart to save favorites. Once your MLS feed is on, real homes fill this in.', q: '', go: () => tap(first) },
     { g: 'The buyer', t: 'Asking Daisy', d: 'They say what they want and Daisy finds it. She only talks about homes, this site and buying a first home. Try her.', q: 'daisy' },
     { g: 'The buyer', t: 'One home up close', d: 'Price, details and how much down payment help they could get. Book a showing stays locked until they have their code.', q: '', go: async () => { await tap(first); await tap(/\$385,000/); await show(/^\$385,000$/); } },
-    { g: 'The buyer', t: 'Checking their down payment help', d: 'A few quick questions, then their readiness score. DPA Help Center does the work behind it.', q: '', go: async () => { await tap(first); await tap(/^My DPA/); } },
+    { g: 'The buyer', t: 'Checking their down payment help', d: 'Seven quick questions, then their readiness score. Back and Next let them change any answer. Nothing you enter here is sent.', q: '', go: async () => { await tap(first); await tap(/^My DPA/); } },
     { g: 'The buyer', t: 'Ten steps to the keys', d: 'From getting ready to closing. Each step opens up and shows the right professional to help.', q: '', go: async () => { await tap(first); await tap(/^Steps/); } },
-    { g: 'Showings', t: 'The pre-approval code', d: 'Looking is free. Booking opens with the code their loan officer texts them, so your realtors only meet approved buyers.', q: 'book' },
-    { g: 'Showings', t: 'Agree once', d: 'One buyer agreement, already filled in. They sign it one time, then just book and go.', q: 'book', as: fresh },
+    { g: 'Showings', t: 'Scheduling showings', d: 'The video comes first and shows how it works. Then the code from their loan officer unlocks it, so your realtors only meet approved buyers.', q: 'book' },
+    { g: 'Showings', t: 'Agree once', d: 'One buyer agreement, already filled in. They sign it one time, then just book and go. Questions about the terms are inside the full agreement.', q: 'book', as: fresh },
     { g: 'Showings', t: 'Any more homes?', d: 'After they pick the first home, we ask for the rest. They can add up to six.', q: 'plan', as: signed, go: async () => { await tap(/^Add /); await tap(/^Add /); await tap(/^Add /); } },
-    { g: 'Showings', t: 'The smart route', d: 'Built from their home address, which is never shown. They can change the starting point, the day, or tell Daisy what to change.', q: 'plan', as: signed, go: async () => { for (let i = 0; i < 4; i++) await tap(/^Add /); await tap(/build my route/); await wait(1500); await show(/^Starting point$/); } },
+    { g: 'Showings', t: 'The smart route', d: 'Built from their home address, which is never shown. They can change the day or the starting point, or tap for smart route help.', q: 'plan', as: signed, go: async () => { for (let i = 0; i < 4; i++) await tap(/^Add /); await tap(/build my route/); await wait(1500); await show(/^Starting point$/); } },
     { g: 'Showings', t: 'The route becomes final', d: 'Each home shows as confirmed when the listing agent says yes. When all of them are in, the route is final and they get one text.', q: 'route', as: booked },
-    { g: 'After the showing', t: 'Their documents', d: 'Pre-approval, buyer agreement and purchase contract in one place. They choose what their realtor can see. ID and pay stubs stay with the lender.', q: '', as: signed, go: async () => { await tap(first); await tap(/^Docs/); } },
-    { g: 'The realtor', t: 'What your realtor sees', d: 'New showings with a simple YES or NO. It has their calendar, documents and messages too. Buyers rate them privately after each showing.', q: '', pro: 1, go: () => tap(/^I'm an agent$/) },
+    { g: 'After the showing', t: 'Their documents', d: 'Pre-approval, buyer agreement and purchase contract in one place. They choose what their realtor can see. They can add and name anything else, like a DD-214 or a letter of explanation.', q: '', as: signed, go: async () => { await tap(first); await tap(/^Docs/); } },
+    { g: 'The realtor', t: 'What your realtor sees', d: 'New showings with a simple YES or NO. It has their calendar, documents and messages too. They don't see ratings. Only your office does.', q: '', pro: 1, go: () => tap(/^I'm an agent$/) },
     { g: 'The realtor', t: 'The same route in RealtorLeve', d: 'Your realtors also see the route inside RealtorLeve, and their one profile photo works in both places. This is a picture with made-up showings.', pic: '/walkthrough/realtorleve.png' },
     { g: 'You', t: 'Your office', d: "This is where you run it: going live, realtors, private ratings and the buyer agreement. It's your real office, so it may ask you to sign in.", wide: 1, url: '/office/' },
   ];
@@ -60,7 +60,7 @@ main>*{grid-area:1/1}iframe{border:0;background:#fff;border-radius:24px;box-shad
       else {
         const token = x.as ? await x.as() : '', pro = x.pro ? await agent() : ''; if (me !== turn) return;
         KEYS.forEach((k) => LS.removeItem(k)); LS.setItem('ft3', JSON.stringify({ toured: true, token })); LS.setItem('ft-token', token); if (pro) LS.setItem('ft-pro', pro);
-        await load('/m/' + (x.q ? '?' + x.q : '')); if (me !== turn) return; await wait(1100); if (x.go) await x.go(); if (me !== turn) return; await wait(500);
+        await load('/m/?try' + (x.q ? '&' + x.q : '')); if (me !== turn) return; await wait(1100); if (x.go) await x.go(); if (me !== turn) return; await wait(500);
       }
     } catch (e) { console.warn(e); }
     if (me === turn) { f.style.visibility = ''; $('w').hidden = true; }
