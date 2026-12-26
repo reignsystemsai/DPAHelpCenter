@@ -6,7 +6,7 @@ import { renderWelcomeV2 } from './dpa-welcome-v2.mjs?v=2';
 import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps } from './prephub-sms-plan.mjs?v=3';
-import { rows as PATHS } from './credit-journey-model.mjs';
+import { rows as PATHS } from './credit-journey-model.mjs?v=2';
 import { DPA_READINESS_STAGES } from './dpa-readiness-templates.mjs';
 import { EVENT, TOPICS, PROGRAMS } from './event-track.mjs?v=4';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
@@ -34,7 +34,7 @@ const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text
   call('Day 10', 'Daisy calls', 'Third try.'), first('day-14', 'Day 14'), text('login_14', 'Day 14, last login reminder'), first('day-21', 'Day 21'), first('day-30', 'Day 30'), mail('monthly', 'Every month after that', /autopilot_month-email/)];
 export const TRACKS = [
   { id: 'start', name: 'Getting started', who: 'New people, until they log in', people: x => !x.D && !x.lg, steps: () => starting() },
-  { id: 'credit', name: 'Credit', who: 'Credit is what they need to work on', people: x => x.C && !x.D, credit: true },
+  { id: 'credit', name: 'Credit', who: 'Logged in, and credit is what they need to work on', people: x => x.C && !x.D && x.lg, credit: true },
   { id: 'taxes', name: 'Taxes', who: 'Missing one or both tax returns', people: x => x.T && !x.D, steps: () => taxes() },
   { id: 'income', name: 'Income', who: 'Income, debts and job history', people: x => (x.I || x.J) && !x.D, steps: () => income() },
   { id: 'ready', name: 'DPA ready', who: '100% ready, until they apply', people: x => x.D, steps: () => [text('dpa_start', 'When they reach 100%'), ...[['ready', 'When they reach 100%'], ['unwatched', '24 hours, workshop not watched'], ['watched', 'After they watch the workshop'], ['day2', 'Day 2 of an open application'], ['day5', 'Day 5 of an open application'], ['submitted', 'When they submit']].map(([k, when]) => ({ when, ch: 'email', subject: DPA_READINESS_STAGES[k].label, body: DPA_READINESS_STAGES[k].preheader + '\n\nThe full email is built for each person, with their own links.', sent: new RegExp('dpa_journey_' + { ready: 'ready', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', day2: 'application_open_2d', day5: 'application_open_5d', submitted: 'application_submitted' }[k]) })), text('dpa_resume', 'Day 3 of an unfinished application')] },
@@ -42,7 +42,7 @@ export const TRACKS = [
 ];
 // Sample name, date and topic, so each message reads the way a person will see it.
 const next = Object.keys(TOPICS).filter(d => Date.parse(d + 'T23:59:00-05:00') > Date.now()).sort(), long = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : 'the last Tuesday of the month';
-const SAMPLE = { first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', tax_link: '[their tax page]', tax_help_link: '[one tap for help]', application_link: '[their link]', score: '75', section: 'their next step', next: 'your credit', next_step: 'your credit', standing: 'Your readiness score is 75%.', score_line: 'your readiness score is 75%', step_link: '[their link]' };
+const SAMPLE = { chosen_plan: 'Credit Review + Plan', check_back_date: 'January 30', readiness_score: '75', first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', tax_link: '[their tax page]', tax_help_link: '[one tap for help]', application_link: '[their link]', score: '75', section: 'their next step', next: 'your credit', next_step: 'your credit', standing: 'Your readiness score is 75%.', score_line: 'your readiness score is 75%', step_link: '[their link]' };
 const fill = v => String(v || '').replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 const month = Date.now() - 30 * 864e5;
 export function nurture({ people, client, redraw }) {
@@ -61,7 +61,7 @@ export function nurture({ people, client, redraw }) {
     stop.type = 'button'; stop.onclick = shut; if (orig) { orig.type = 'button'; orig.onclick = () => send(null); } box.onsubmit = e => { e.preventDefault(); void send(body.value); };
     box.append(...[sub, body, msg, H('div', 'nt-b2', save, stop, orig)].filter(Boolean)); words.hidden = true; words.after(box); body.focus();
   };
-  const creditSteps = () => (credit || []).filter(q => q.channel !== 'note' && q.state_variant !== 'GA').map(q => ({ path: q.row_code, when: q.day_label === 'Any day' ? q.label : q.day_label.replace('Day 0 +3h', '3 hours after').replace('Later/Monthly', 'Every month'), title: q.label, ch: q.channel, subject: q.subject || (q.channel === 'call' ? 'Daisy calls' : 'Text'), body: q.body, sent: q.day_label && q.row_code ? new RegExp('prephub_credit_' + q.id + '$', 'i') : null }));
+  const creditSteps = () => (credit || []).filter(q => q.channel !== 'note' && PATHS[q.row_code] && q.state_variant !== 'GA').map(q => ({ path: q.row_code, when: q.day_label === 'Any day' ? q.label : q.day_label.replace('Day 0 +3h', '3 hours after').replace('Later/Monthly', 'Every month'), title: q.label, ch: q.channel, ...(q.id === 'a-day-3-text' ? { about: 'Only when you have a credit partner' } : {}), subject: q.subject || (q.channel === 'call' ? 'Daisy calls' : 'Text'), body: String(q.body || '').replace(/\*\*/g, ''), ...(q.channel === 'email' ? { buttons: (q.buttons || []).map(z => [z.label]) } : {}), sent: q.day_label && q.row_code ? new RegExp('prephub_credit_' + q.id + '$', 'i') : null }));
   const stepsOf = t => t.credit ? creditSteps() : t.event ? EVENT.filter(s => !s.once) : t.steps();
   const count = (s, ch) => s.filter(q => q.ch === ch).length;
   const shown = new Set();
@@ -104,7 +104,9 @@ export function nurture({ people, client, redraw }) {
     if (!t.credit) return [...(/^(taxes|income)$/.test(t.id) ? [H('div', 'nt-k', H('strong', '', 'Working on it? We leave them alone.'), H('span', '', 'Opening PREPHUB, finishing a step, or texting or calling us back starts the count over.')), arrow()] : []), flow(t.steps())];
     if (!credit) return [H('p', 'nt-s', 'Loading…')];
     const all = creditSteps();
-    return Object.entries(PATHS).map(([k, name]) => { const q = all.filter(z => z.path === k); if (!q.length) return null; const d = H('details', 'nt-p', H('summary', '', H('strong', '', name), H('span', '', q.length + (q.length === 1 ? ' step' : ' steps'))), flow(q)); d.open = shown.has('path' + k); d.ontoggle = () => shown[d.open ? 'add' : 'delete']('path' + k); return d; }).filter(Boolean);
+    const note = (t, w) => H('div', 'nt-k', H('strong', '', t), H('span', '', w));
+    return [note('Nobody gets all of these.', 'Each person only gets the set that fits where they are. Someone who goes quiet gets about 5 emails and 3 texts in their first month, and never more than 3 in a week.'),
+      note('Working on it, or call booked? We leave them alone.', 'Opening PREPHUB, finishing a step, answering us, or booking a call with the credit team starts the count over. Once they are a credit repair client, it stops.'), ...Object.entries(PATHS).map(([k, name]) => { const q = all.filter(z => z.path === k); if (!q.length) return null; const d = H('details', 'nt-p', H('summary', '', H('strong', '', name), H('span', '', q.length + (q.length === 1 ? ' step' : ' steps'))), flow(q)); d.open = shown.has('path' + k); d.ontoggle = () => shown[d.open ? 'add' : 'delete']('path' + k); return d; }).filter(Boolean)];
   };
   // One full-width row for each track. Tap it and it drops down.
   const row = t => {

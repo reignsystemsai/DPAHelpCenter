@@ -4,7 +4,7 @@ const panels={
   'Start my disputes':'disputes','Track your progress':'followup','Track my progress':'followup',
   'Choose my path':'plans','Pick my path':'plans','Choose my credit path':'plans','See plans':'plans','See our plans':'plans',
   'Want help instead? See plans':'plans','Watch + continue':'flags','Watch now':'followup',
-  'Pick up my plan':'plans',
+  'Pick up my plan':'plans','Get my three reports':'reports','See what to fix first':'flags','Update my score':'followup',
 };
 
 export function creditActionSpec(button) {
@@ -14,6 +14,8 @@ export function creditActionSpec(button) {
   if(action)return {kind:action,view:'credit'};
   if(url==='{{application_url}}')return {kind:'application'};
   if(url==='{{booking_url}}')return {kind:'booking'};
+  if(url==='{{call_url}}')return {kind:'call'};
+  if(url==='{{income_url}}')return {kind:'entry',view:'income'};
   if(url==='{{plan_url}}'||url==='{{credit_url}}'){
     const panel=panels[label]||panels[label.replace(/^Track Your Progress$/,'Track your progress')];
     return {kind:'entry',view:panel||url==='{{credit_url}}'?'credit':'overview',panel};

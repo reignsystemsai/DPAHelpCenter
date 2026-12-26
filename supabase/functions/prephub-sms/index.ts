@@ -218,9 +218,11 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
   }
   try {
     const endpoint=`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`;
-    const from = credit ? creditQaSender : SMS_SENDER_PHONE;
+    // Credit texts go out from the main number, so a reply lands with all the other replies. Only our own test sends use the toll-free line.
+    const tollfree = context.credit_qa_text === true || job.is_test && credit;
+    const from = tollfree ? creditQaSender : SMS_SENDER_PHONE;
     const form = {
-      To:destination, From:from, ...(credit ? {} : {MessagingServiceSid:service}),
+      To:destination, From:from, ...(tollfree ? {} : {MessagingServiceSid:service}),
       Body:outgoing, StatusCallback:hook+"?action=delivery",
     };
     const attachCard=!credit&&await rpc("prephub_claim_first_sms_contact_card",{p_job:job.id,p_to:destination}).catch(()=>{

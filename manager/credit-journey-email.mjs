@@ -13,11 +13,10 @@ const paid={
 
 const welcome=id=>id.startsWith('all-day-0-email');
 const complete=id=>['a-100-email','b-100-email','c-100-email','handoff-100-email'].includes(id);
-const decision=id=>['d-day-2-email','s-any-day-email-4'].includes(id);
+const decision=()=>false;
 const headings={
-  'd-day-14-email':'Your 3 options','a-day-2-email':'Your plan request is in','a-day-10-email':'Quick check-in',
-  'c-day-5-email':'What to fix first','n-day-5-email':'Your plan is waiting','n-day-14-email':'Your plan is saved',
-  'd-day-10-email':'Which path fits you?','a-day-5-email':'Your plan, explained','c2-day-7-email':'You’re one step away',
+  'a-day-2-email':'Your plan request is in','a-day-10-email':'Quick check-in',
+  'c-day-5-email':'What to fix first','a-day-5-email':'Your plan, explained',
 };
 const steps=['Gather My Three Credit Reports','My Free Homebuyer Credit Analysis','Start My Disputes','Track Your Progress'];
 const currentStep={'c-day-2-email':1,'c-day-3-email':2,'c2-day-3-email':2,'c-day-5-email':3,'c-day-7-email':4,'s-any-day-email-3':1};
