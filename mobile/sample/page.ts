@@ -48,7 +48,7 @@ function sample() {
     manager_daisy_activity: () => ({ calls: [], hand: [] }), manager_report_facts: () => ({ steps: {}, signins: {} }), manager_journey_facts: () => ({ people: {}, asked: [] }),
     manager_booked_calls: () => ({ realtors: [{ name: 'Sample Agent', company: 'Sample Realty', phone: '3055550199', by: 'Sample Team', on_hold: false }], calls: [call(3, -1, 'credit'), call(4, 2, 'credit'), call(8, 3, 'mortgage'), call(2, 26, 'mortgage'), call(0, 50, 'realtor')] }),
     manager_engagement_ladder: a => (a?.p_lead_ids || []).map((l: string) => ({ lead_id: l, level: 3, reached_at: at(-H) })),
-    manager_change_stamp: () => 'sample', bdm_lead_sources: () => ({}), prephub_sms_manager_summary: () => ({ steps: {} }),
+    manager_change_stamp: () => 'sample', bdm_lead_sources: () => ({}), prephub_sms_manager_summary: () => ({ steps: {} }), manager_nurture_track_status: () => null,
     prephub_sms_manager_inbox: a => ({ enabled: true, messages: chats[a?.p_lead] || [], threads: Object.keys(chats).map(l => ({ lead_id: l, name: leads.find(x => x.id === l)!.first_name + ' Sample', unread: unread.has(l), last_inbound_at: at(-H) })) }),
     prephub_sms_manager_reply: a => { (chats[a.p_lead] ||= []).push({ direction: 'outbound', body: a.p_body, at: new Date().toISOString(), status: 'queued' }); unread.delete(a.p_lead); return { ok: true }; },
     prephub_sms_manager_handled: a => { unread.delete(a.p_lead); return { ok: true }; },
