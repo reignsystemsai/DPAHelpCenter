@@ -1,4 +1,4 @@
-// FT Homebuyers for iPhone. Version 1 is the DPA side. Home search and showings come in an update once the MLS feed is on.
+// FT Homebuyers for iPhone. Homes are made up until the MLS feed is on.
 module.exports = {
   name: 'FT Homebuyers', slug: 'ft-homebuyers', owner: 'www.interpreter.ai', scheme: 'fthomebuyers', version: '1.0.0',
   orientation: 'portrait', userInterfaceStyle: 'light', icon: './assets/icon.png', platforms: ['ios', 'web'],

@@ -24,6 +24,7 @@ export const score = (l: Lead) => 25 * Object.values(parts(l)).filter(Boolean).l
 export const phone10 = (p: string) => p.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
 
 export async function send(l: Lead, id: string) {
+  if (process.env.EXPO_PUBLIC_PREVIEW) return; // the browser preview never creates a lead
   const p = parts(l), s = score(l), now = new Date().toISOString(), repeat = l.first === 'no', yn = (b: boolean) => (b ? 'Yes' : 'No');
   const gaps = [['credit', p.credit], ['dti', p.income], ['job', p.job], ['taxes', p.taxes]].filter((g) => !g[1]).map((g) => g[0] as string);
   const lead_id = repeat ? id.replace('DPA-', 'DPA-REPEAT-') : id;
