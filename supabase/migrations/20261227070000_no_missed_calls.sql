@@ -44,7 +44,7 @@ begin
         and c.slot between now() + interval '2 minutes' and now() + interval '16 minutes' and private.call_on(c) and not private.call_can_text(c) and private.call_can_email(c) returning c.*, 'soon' kind),
     talk as (update private.call_checks c set asked_talk_at = now() where c.asked_talk_at is null and c.talked is null and c.moved_at is null and c.can_take is distinct from false
         and now() between c.slot + make_interval(mins => c.minutes + 5) and c.slot + interval '6 hours' and private.call_on(c) and not private.call_happened(c) returning c.*, 'talk' kind),
-    moved as (update private.call_checks c set moved_at = now() where c.moved_at is null and day and c.slot > now() - interval '3 days' and private.call_on(c) and not private.call_happened(c)
+    moved as (update private.call_checks c set moved_at = now() where c.moved_at is null and day and c.slot > now() - interval '5 days' and private.call_on(c) and not private.call_happened(c)
         and ((c.can_take = false and c.can_take_at < now() - interval '2 minutes') or (c.talked = false and c.talked_at < now() - interval '2 minutes')
           or (c.talked is null and c.asked_talk_at < now() - interval '60 minutes')) returning c.*, case when c.can_take = false then 'declined' else 'missed' end kind)
     select * from take union all select * from soon union all select * from talk union all select * from moved
