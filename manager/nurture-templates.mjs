@@ -61,8 +61,8 @@ export const templates = {
   "welcome-back": ["Your PREPHUB plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PREPHUB. Your plan is ready for you whenever you have time to pick it up."],
   engaged: ["Here’s your next step in PREPHUB", "Use the tools in your next section to keep moving.", "Your PREPHUB score is {{score}}%. Open {{section}} and work on the first item that’s still waiting. Watch the video if you’d like me to walk you through it."],
   // Income track. "dti" is income and debts, "job" is work history. Sent only while that is still their next step.
-  "income-dti-3": ["Let’s look at your income and debts", "Two numbers tell most of the story.", "A lender looks at two things together: what you make each month before taxes, and what you already pay on your debts each month.\n\nOpen PREPHUB and put in both. Car payment, credit cards, student loans. Use the minimum payment for each card. An estimate is fine to start.\n\nOnce you can see the two numbers side by side, you’ll know what to work on."],
-  "income-dti-10": ["One payment can make a difference", "Less going out each month leaves more room for a house payment.", "When less of your income goes to debt every month, there’s more room for a house payment.\n\nLook at your list and find the smallest balance. If you paid that one off, how much would you free up each month?\n\nAnd while you’re getting ready, try not to finance a car or open a new card. If you’re thinking about it, reply and ask us first."],
+  "income-dti-3": ["Let’s look at your income and debts", "The calculator in PREPHUB does the math for you.", "A lender looks at two things together: what you make each month before taxes, and what you already pay on your debts each month.\n\nThere’s a calculator in PREPHUB that does the math for you. Put in your income and your monthly payments: car, credit cards, student loans. Use the minimum payment for each card. An estimate is fine to start.\n\nYou’ll see your debt-to-income number right away, so you’ll know if this is what you need to work on."],
+  "income-dti-10": ["One payment can make a difference", "Less going out each month leaves more room for a house payment.", "When less of your income goes to debt every month, there’s more room for a house payment.\n\nTry this. Open your calculator and pick the debt you could pay off first. Take it out and watch your number change. Then put it back until it’s really paid off.\n\nAnd while you’re getting ready, try not to finance a car or open a new card. If you’re thinking about it, reply and ask us first."],
   "income-dti-21": ["Stuck on your income and debts?", "Tell us what’s holding you up.", "If this part has been sitting for a while, something is probably in the way. Maybe your pay changes every week. Maybe you get tips, or you have two jobs. That’s common, and there’s usually a way to count it.\n\nReply and tell us how you get paid. Or bring it to PREPHUB Live and ask me in the chat. It’s the last Tuesday of every month at 7 PM Eastern."],
   "income-job-3": ["Let’s get your work history in order", "Start with the last two years.", "Lenders usually want to see your last two years of work.\n\nOpen PREPHUB and list each job, with the month you started and the month you left. Then find your pay stubs from the last 30 days and your W-2s from the last two years.\n\nYou don’t have to do it all today. Start with the job you have now."],
   "income-job-10": ["Changed jobs? That’s okay", "A new job or a gap doesn’t automatically stop you.", "A new job or a gap in work doesn’t automatically stop you from buying a home. It just has to be explained.\n\nWrite down the dates and what happened. School, a new baby, a layoff, a better offer. Put it in PREPHUB so it’s ready when somebody asks.\n\nIf you work for yourself, have your last two years of tax returns ready too."],
@@ -107,6 +107,9 @@ export function templateKey(step) {
 }
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
+// Income emails open right on the page they talk about, already signed in.
+export const incomeButton = (key, section) => !key.startsWith("income-") ? null : key.startsWith("income-job") || key === "income-month" && section === "job" ? ["Open my work history", "employment"] : ["Open my calculator", "income"];
+const at = (url, view) => { const safe = httpsUrl(url); if (!safe) return ""; const to = new URL(safe); to.searchParams.set("view", view); return to.href; };
 export function httpsUrl(value) {
   try {
     const url = new URL(value);
@@ -141,7 +144,7 @@ export function renderNurtureEmail(key, context, override = {}) {
   const socialProof = testimonial ? `
     <p><strong>Real buyers, real results</strong><br>${action(...testimonial)}<br>
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
-  const reminder = key.startsWith("webinar-live-");
+  const reminder = key.startsWith("webinar-live-"), income = incomeButton(key, context.sectionKey);
   const main = key === "dpa-welcome" || httpsUrl(context.video);
 
   const comment = dpa
@@ -152,6 +155,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     unsubscribeUrl:context.unsubscribe,nmls:context.nmls,
     bodyHtml:`
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
+    ${income ? `<div>${dpaEmailButton(income[0],at(context.login,income[1]))}</div>` : ""}
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
     ${main ? `<div>${dpaEmailButton(key === "dpa-welcome" ? offer.headline : (reminder ? "Join the PREPHUB live room" : "Watch the video"),
       key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}</div>` : ""}
@@ -159,7 +163,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     ${linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}
     <p>${dpa || key==="manychat-welcome"
       ? dpaEmailButton("Start or resume your application",httpsUrl(context.applicationURL)||APPLICATION_URL,{secondary:true})
-      : dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>
+      : income ? "" : dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>
     ${key==="manychat-welcome" && context.login ? `<p>${dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>` : ""}
     <p>Douglas Thompson<br>DPA Help Center</p>
     <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks].filter(Boolean).join(" · ")}</p>
