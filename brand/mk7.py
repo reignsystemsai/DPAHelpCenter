@@ -4,7 +4,7 @@ def house(f,a,r,rw=6.2,cap=31,inset=18):
     # 120 wide, 104 tall. The roof overhangs; walls sit well inside it and never touch it. FT stands centered on the floor line.
     W_,H,rise=120,104,36;half=60;k=rw/2/math.cos(math.atan(rise/half))
     b=ln(f'M2 {k+rise:.2f}L{half} {k:.2f}L{W_-2} {k+rise:.2f}',r,rw,'round','round')
-    slope=rise/(half-2);xw=inset; top=k+rise-(xw-2)*slope+rw/2/math.cos(math.atan(slope))+8.5
+    slope=rise/(half-2);xw=inset; top=k+rise-(xw-2)*slope+rw/2/math.cos(math.atan(slope))+14.5
     b+=ln(f'M{xw} {top:.2f}V{H-rw/2}M{W_-xw} {top:.2f}V{H-rw/2}',r,rw,'round')
     F_,wf=text(f,'F',cap,0,65+cap/2,a);gp=cap*.09;T_,wt=text(f,'T',cap,wf+gp,65+cap/2,a);w=wf+gp+wt
     return b+g(half-w/2,0,1,F_+T_)
