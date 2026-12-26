@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 
-const BUCKET='prephub-documents',MAX_FILE=50*1024*1024,MAX_FILES=200,LINK_SECONDS=7*86400;
+const BUCKET='prephub-documents',MAX_FILE=50*1024*1024,MAX_FILES=200,LINK_SECONDS=7*86400,OUR_LENDER='info@dpahelpcenter.com';
 const origins=new Set(['https://www.dpahelpcenter.com','https://dpahelpcenter.com','https://dpahelpcenter-pr-46.onrender.com']);
 const categories=new Set(['identity','pay','w2','tax','bank','contract','business','benefit','other']);
 const uuid=(x:any)=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x);
@@ -77,6 +77,7 @@ Deno.serve(async(req:Request)=>{
   if(action==='send'){
    const recipient=clean(body.recipient,254).toLowerCase(),requestId=body.requestId,ids=Array.isArray(body.ids)?[...new Set(body.ids)]:[];
    if(body.confirmed!==true||!uuid(requestId)||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(recipient)||ids.length<1||ids.length>MAX_FILES||!ids.every(uuid))throw new Problem('Review your recipient and saved files before sending.');
+   if(recipient!==OUR_LENDER)throw new Problem('For your privacy, papers only go to your DPA Help Center lender. Refresh this page and try again.',403);
    const key=Deno.env.get('RESEND_API_KEY');if(!key)throw new Problem('Lender email delivery is not configured yet.',503);
    const prior=await db.from('prephub_document_packets').select('*').eq('user_id',uid).eq('id',requestId).maybeSingle();check(prior.error);let packet=prior.data;
    if(packet&&(packet.recipient!==recipient||JSON.stringify([...packet.document_ids].sort())!==JSON.stringify([...ids].sort())))throw new Problem('This send request changed. Review a new packet.',409);
