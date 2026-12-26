@@ -244,13 +244,40 @@ async function favorites(c: any) {
   return c.saved.map((id: string) => h.find((x: any) => x.id === id)).filter(Boolean).map(({ status, ...x }: any) => ({ ...x, gone: status !== "Active" }));
 }
 // ---- Codes
-async function issue(lead: string, until: number) {
+async function issue(lead: string, until: number, again = false) { // again: they asked for it, so a phone that is already unlocked stays unlocked
   const l = take(await db.from("prephub_leads").select("id,first_name,phone,city").eq("id", lead).maybeSingle()); if (!l || ten(l.phone).length !== 10 || !(until > Date.now())) return null;
   const code = newCode(), had = take(await db.from("ft_clients").select("id").eq("lead_id", l.id).limit(1));
-  const row = { lead_id: l.id, first_name: l.first_name, phone: ten(l.phone), city: l.city || null, code_hash: await codeHash(l.phone, code), code_expires_at: new Date(until).toISOString(), tries: 0, token_hash: null };
+  const row: any = { lead_id: l.id, first_name: l.first_name, phone: ten(l.phone), city: l.city || null, code_hash: await codeHash(l.phone, code), code_expires_at: new Date(until).toISOString(), tries: 0, token_hash: null };
+  if (again && had.length) { delete row.token_hash; delete row.tries; }
+  const msg = again ? `${l.first_name}, here is your new pre-approval code: ${code}\n\nIt replaces your last one. Open the app, tap Book and enter it.` : "";
+  if (again) { const sent = await text(l.phone, msg + STOP); if (sent !== "sent") return { code: "", sent }; } // the old code keeps working unless the new one went out
   take(had.length ? await db.from("ft_clients").update(row).eq("id", had[0].id) : await db.from("ft_clients").insert(row));
+  if (again) return { code, sent: "sent" };
   const sent = await tell({ ...row, sample: false }, `Congratulations, ${l.first_name}! You're pre-approved.\n\nYour code: ${code}\n\nOpen the app, tap Book and enter it to see homes in person.`);
   return { code, sent };
+}
+
+// "Forgot your code?" Found by name and email. The code only ever goes to the phone already on file, never back to the screen.
+async function mail(to: string, subject: string, body: string) {
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(8000), headers: { Authorization: "Bearer " + env("RESEND_API_KEY"), "Content-Type": "application/json" }, body: JSON.stringify({ from: "First-Time Homebuyers <ready@mail.dpahelpcenter.com>", to: [to], subject, text: body }) }).catch(() => null);
+  if (!r?.ok) console.error("ft mail", r?.status || "unreachable"); return !!r?.ok;
+}
+async function resend(b: any, ip: string) {
+  const [first, last, email] = [b.first, b.last, b.email].map((x) => String(x || "").trim().slice(0, 120)); if (!first || !last || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter your first name, last name and email." };
+  const who = await sha(email.toLowerCase()), from = await sha("ft:" + ip), hour = new Date(Date.now() - 36e5).toISOString(), n = async (k: string, v: string) => take(await db.from("ft_code_asks").select("id").eq(k, v).gt("at", hour).limit(9)).length;
+  if (await n("who", who) >= 5 || await n("ip", from) >= 8) return { error: "Too many tries. Wait an hour, then try again." };
+  const p = take(await db.rpc("ft_code_lookup", { p_first: first, p_last: last, p_email: email })), log = async (outcome: string, alerted = false) => take(await db.from("ft_code_asks").insert({ lead_id: p?.lead || null, who, ip: from, outcome, alerted }));
+  if (!p) { await log("none"); return { outcome: "none" }; }
+  const day = take(await db.from("ft_code_asks").select("outcome,alerted,at").eq("lead_id", p.lead).gt("at", new Date(Date.now() - 864e5).toISOString()));
+  let why = p.ended ? "Their pre-approval has ended." : "Their pre-approval isn't finished.";
+  if (p.approved) {
+    const past = day.filter((x: any) => x.outcome === "sent"); if (past.some((x: any) => Date.now() - Date.parse(x.at) < 6e5) || past.length >= 3) { await log("repeat"); return { outcome: "sent" }; }
+    const until = Date.parse(p.until || "") > Date.now() ? Date.parse(p.until) : Date.now() + 90 * 864e5, s = await issue(p.lead, until, true);
+    if (s?.sent === "sent") { await log("sent"); return { outcome: "sent" }; } why = "They are approved, but we couldn't text the code to the phone on file.";
+  }
+  let told = day.some((x: any) => x.alerted); // one email a day per buyer, however often they try
+  const fresh = !told && p.officer?.email; if (fresh) told = await mail(p.officer.email, `${p.first} ${p.last} asked for a pre-approval code`, `${p.first} ${p.last} just tried to get their pre-approval code in the First-Time Homebuyers app.\n\n${why}\n\nPhone: ${p.phone || "none on file"}\nEmail: ${p.email}\n\nPlease follow up with them. They were told to contact you.`);
+  await log(p.approved ? "failed" : "waiting", !!fresh && told); return { outcome: p.approved ? "failed" : "waiting", told };
 }
 
 // ---- Profile photos. The file goes straight to storage, then we look inside it before anyone sees it.
@@ -484,6 +511,10 @@ Deno.serve(async (req) => {
       for (const w of (Array.isArray(b.words) ? b.words : []).slice(0, 4)) { const x = String(w).replace(/[%_\\,()."*]/g, " ").trim().slice(0, 40); if (x) q = q.ilike("about", `%${x}%`); }
       if (Date.parse(b.since) > 0) q = q.gt("added_at", new Date(b.since).toISOString());
       return reply({ homes: take(await q), feeds: feeds.map((f: any) => ({ id: f.id, name: f.name, note: f.disclaimer, logo: f.logo_url, on: f.synced_at && when(f.synced_at) })) });
+    }
+    if (b.action === "resend") { // the preview shows both answers and never looks anyone up
+      if (sample || review) return reply({ outcome: /wait/i.test(String(b.email)) ? "waiting" : "sent", told: true });
+      const r: any = await resend(b, (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "none"); return reply(r, r.error ? 400 : 200);
     }
     if (b.action === "unlock") {
       const phone = ten(b.phone), no = () => reply({ error: "That code and mobile number don't match. Check your text and try again." }, 401);
