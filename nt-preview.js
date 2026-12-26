@@ -718,7 +718,7 @@ var gsmBasic = new Set(Array.from(`@\xA3$\xA5\xE8\xE9\xF9\xEC\xF2\xC7
 \xD8\xF8\r\xC5\xE5\u0394_\u03A6\u0393\u039B\u03A9\u03A0\u03A8\u03A3\u0398\u039E\xC6\xE6\xDF\xC9 !"#\xA4%&'()*+,-./0123456789:;<=>?\xA1ABCDEFGHIJKLMNOPQRSTUVWXYZ\xC4\xD6\xD1\xDC\xA7\xBFabcdefghijklmnopqrstuvwxyz\xE4\xF6\xF1\xFC\xE0`));
 var gsmExtended = new Set(Array.from("^{}\\[~]|\u20AC\f"));
 
-// manager/event-track.mjs?v=4
+// manager/event-track.mjs?v=5
 var TOPICS = {
   "2026-12-29": "the programs that can help with your down payment / closing costs",
   "2027-01-26": "credit, and what really moves your score",
@@ -758,6 +758,7 @@ var EVENT = [
     about: "If they came",
     subject: "Thank you for coming, {first}",
     body: "Hi {first},\n\nIt was good to have you with us last night.\n\nPick one thing you heard and get it done this week. Then come back and tell us how it went. The next PREPHUB Live is {next} at 7 PM Eastern.\n\nWe do this every month, and you can keep coming until you have your keys. Know somebody who\u2019s thinking about buying? Bring them with you.",
+    call: "Did something from last night make you think about your own situation? Book a free call and we\u2019ll go over what\u2019s next for you.",
     buttons: [["Save my spot", "register"], ["Invite a friend", "friend"]]
   },
   {
@@ -770,6 +771,7 @@ var EVENT = [
     about: "If they didn\u2019t come",
     subject: "Let\u2019s keep going, {first}",
     body: "Hi {first},\n\nLast night was PREPHUB Live, our monthly get-together for people working toward their first home. If you couldn\u2019t make it, there\u2019s another one coming.\n\nWherever you are on the journey, stay on it. We do this every month, and you can keep coming until you have your keys. The next one is {next} at 7 PM Eastern.\n\nKnow somebody who\u2019s thinking about buying? Bring them with you.",
+    call: "Couldn\u2019t make it? Let\u2019s talk one on one. Book a free call and we\u2019ll go over what\u2019s next for you.",
     buttons: [["Save my spot", "register"], ["Invite a friend", "friend"]]
   },
   {
@@ -934,9 +936,33 @@ var EVENT = [
     about: "One hour to go",
     subject: "Text",
     body: "{first}, PREPHUB Live starts in 1 hour. Tap to join: {join} Reply STOP to opt out."
+  },
+  {
+    id: "liveSms",
+    days: 0,
+    at: "19:00",
+    when: "Event day \xB7 7 PM, once you\u2019re live",
+    side: "in",
+    ch: "text",
+    about: "We\u2019re live, if they\u2019re not in yet",
+    subject: "Text",
+    body: "Hi {first}, it\u2019s Doug. We\u2019re live right now. Come on in: {join} Reply STOP to opt out."
+  },
+  {
+    id: "liveEmail",
+    days: 0,
+    at: "19:00",
+    when: "Event day \xB7 7 PM, once you\u2019re live",
+    side: "in",
+    ch: "email",
+    about: "We\u2019re live, for people who don\u2019t get texts",
+    subject: "We\u2019re live, {first}. Come on in",
+    body: "Hi {first},\n\nPREPHUB Live just started. Tap the button and you\u2019re in. You can join from your phone.",
+    buttons: [["Join now", "join"]]
   }
 ];
 var PROGRAMS = { FL: "state programs like Florida Hometown Heroes and the Florida bond program, county programs, and lender programs" };
+var BOOK = ["Book my call", "book"];
 
 // manager/nurture-tracks.mjs
 var H = (t, c, ...k) => {
@@ -1099,7 +1125,8 @@ function nurture({ people, client, redraw }) {
       shown[on ? "add" : "delete"](id);
     };
     show(shown.has(id));
-    if (s.buttons) words.append(H("div", "nt-b", s.buttons.map(([t]) => H("span", "", t))));
+    if (s.call) words.append("\n\n" + s.call);
+    if (s.buttons) words.append(H("div", "nt-b", [...s.call ? [BOOK] : [], ...s.buttons].map(([t]) => H("span", "", t))));
     if (event && s.ch !== "call") {
       const e = H("button", "nt-x", "Edit the words");
       e.type = "button";
