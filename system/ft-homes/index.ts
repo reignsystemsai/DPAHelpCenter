@@ -45,9 +45,10 @@ const agentOf = async (id: string | null) => id ? take(await db.from("ft_agents"
 // Open hours in Eastern time, on the hour, from tomorrow out one week, minus what is already booked.
 async function times(agent: any) {
   const taken = new Set(take(await db.from("ft_showings").select("slot").eq("agent_id", agent.id).in("status", OPEN).gt("slot", new Date().toISOString())).map((s: any) => Date.parse(s.slot)));
+  const busy: number[][] = agent.source_id ? take(await db.rpc("ft_busy", { p_agent: agent.id })) : []; // their RealtorLeve calendar
   const out: number[] = [], days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], today = fmt(Date.now(), { dateStyle: "short" });
   for (let t = Math.ceil(Date.now() / 36e5) * 36e5, end = t + 7 * 864e5; t < end; t += 36e5) {
-    if (taken.has(t) || fmt(t, { dateStyle: "short" }) === today) continue;
+    if (taken.has(t) || busy.some(([a, z]) => t < z && t + 36e5 > a) || fmt(t, { dateStyle: "short" }) === today) continue;
     const h = fmt(t, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), d = days.indexOf(fmt(t, { weekday: "short" }));
     if ((agent.hours || []).some((x: any) => x.weekday === d && h >= x.opens && h < x.closes)) out.push(t);
   }
@@ -66,7 +67,7 @@ async function me(c: any) {
 async function passOn(s: any) {
   const c = take(await db.from("ft_clients").select("*").eq("id", s.client_id).single()), asked = [...(s.asked || []), s.agent_id];
   const near = (x: any) => !c.city || !x.cities.length || x.cities.some((y: string) => y.toLowerCase() === c.city.toLowerCase());
-  const others = c.sample ? [] : take(await db.from("ft_agents").select("*").eq("role", "agent").eq("active", true).eq("sample", false).order("assigned_at", { nullsFirst: true })).filter((x: any) => !asked.includes(x.id) && near(x));
+  const others = c.sample ? [] : take(await db.from("ft_agents").select("*").or("role.eq.agent,and(role.eq.owner,shows.eq.true)").eq("active", true).eq("sample", false).order("assigned_at", { nullsFirst: true })).filter((x: any) => !asked.includes(x.id) && near(x));
   for (const x of others) {
     if (!(await times(x)).includes(Date.parse(s.slot))) continue;
     const r = await db.from("ft_showings").update({ agent_id: x.id, asked, asked_at: new Date().toISOString(), status: "pending" }).eq("id", s.id).eq("agent_id", s.agent_id).in("status", ["pending", "declined"]).select("id"); if (r.error || !r.data.length) continue;
@@ -226,14 +227,14 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
   if (a.role !== "owner") return reply({ error: "Only the owner can do that." }, 403);
   const desk = async () => { const s = take(await db.from("ft_settings").select("*").single()), feeds = take(await db.from("ft_feeds").select("id,name,state,provider,dataset,active,visible,disclaimer,loading_since,loaded_at,synced_at,error").order("name"));
     for (const f of feeds) f.homes = (await db.from("ft_homes").select("id", { count: "exact", head: true }).eq("feed_id", f.id).eq("status", "Active")).count;
-    const people = take(await db.from("ft_agents").select("id,role,first_name,last_name,company,phone,license,website,cities,active").eq("sample", false).order("created_at")), buyers = take(await db.from("ft_clients").select("id,first_name,phone,city,code_expires_at,signed_at,ft_agents(first_name)").eq("sample", false).order("created_at", { ascending: false }).limit(200));
-    const todo = [[feeds.some((f: any) => f.visible), "Home feed on"], [people.some((p: any) => p.role === "agent" && p.active), "At least one realtor"], [!!(s.agreement_text && s.agreement_pay), "Buyer agreement added"]].map(([ok, t]) => ({ ok, t }));
-    return { live: s.live, todo, agreement: { text: s.agreement_text, pay: s.agreement_pay }, feeds, people, buyers }; };
+    const people = take(await db.from("ft_agents").select("id,role,first_name,last_name,company,phone,license,website,cities,active,shows,source").eq("sample", false).order("created_at")), buyers = take(await db.from("ft_clients").select("id,first_name,phone,city,code_expires_at,signed_at,ft_agents(first_name)").eq("sample", false).order("created_at", { ascending: false }).limit(200));
+    const todo = [[feeds.some((f: any) => f.visible), "Home feed on"], [people.some((p: any) => p.active && (p.role === "agent" || p.shows)), "At least one realtor"], [!!(s.agreement_text && s.agreement_pay), "Buyer agreement added"]].map(([ok, t]) => ({ ok, t }));
+    return { live: s.live, todo, wires: take(await db.rpc("ft_wires")), agreement: { text: s.agreement_text, pay: s.agreement_pay }, feeds, people, buyers }; };
   if (b.action === "pro_desk") return reply(await desk());
   if (b.action === "pro_live") { const d = await desk(); if (b.on && d.todo.some((t: any) => !t.ok)) return reply({ error: "Finish the list first." }, 409); take(await db.from("ft_settings").update({ live: !!b.on }).eq("id", true)); return reply(await desk()); }
   if (b.action === "pro_agreement") { const t = String(b.text || "").trim().slice(0, 40000), pay = String(b.pay || "").trim().slice(0, 200); if (!t || !pay) return reply({ error: "Add the agreement and what your realtor is paid." }, 400); take(await db.from("ft_settings").update({ agreement_text: t, agreement_pay: pay, agreement_version: new Date().toISOString() }).eq("id", true)); return reply(await desk()); }
   if (b.action === "pro_person") {
-    const p = b.person || {}, v = (k: string, n = 80) => String(p[k] || "").trim().slice(0, n) || null, row: any = { role: v("role"), first_name: v("first_name"), last_name: v("last_name"), company: v("company"), phone: ten(p.phone), license: v("license"), website: /^https:\/\//.test(p.website || "") ? v("website", 200) : null, cities: String(p.cities || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 40), active: p.active !== false };
+    const p = b.person || {}, v = (k: string, n = 80) => String(p[k] || "").trim().slice(0, n) || null, row: any = { role: v("role"), first_name: v("first_name"), last_name: v("last_name"), company: v("company"), phone: ten(p.phone), license: v("license"), website: /^https:\/\//.test(p.website || "") ? v("website", 200) : null, cities: String(p.cities || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 40), active: p.active !== false, shows: p.role === "owner" && p.shows === true };
     if (!["agent", "owner", ...Object.keys(PROS)].includes(row.role) || !row.first_name || !row.last_name || row.phone.length !== 10) return reply({ error: "Add a role, first name, last name and mobile number." }, 400); if (["agent", "insurance", "title", "inspector"].includes(row.role) && !row.license) return reply({ error: "Add their license number." }, 400);
     if (p.id === a.id && (row.role !== "owner" || !row.active)) return reply({ error: "You can't remove yourself as the owner." }, 409);
     if (!p.id && row.role === "agent") row.hours = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opens: "10:00", closes: "18:00" }));

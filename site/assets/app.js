@@ -100,6 +100,7 @@
       $('#sv', d).onclick = (e) => { const s = saved(), on = s.some((x) => x.id === h.id); store.set('ft-saved', JSON.stringify(on ? s.filter((x) => x.id !== h.id) : [h, ...s].slice(0, 100))); e.target.textContent = on ? 'Save' : 'Saved'; };
       $('#ck', d).onclick = () => { lead.price = h.price; location.hash = '#check'; }; $('#bs', d).onclick = () => { store.set('ft-home', h.id); location.hash = '#book'; };
     },
+    contact() { put(`<div class="col"><h2>Contact us</h2><p class="mut">Questions about a home, your steps or getting ready? A real person will help.</p><a class="btn" href="tel:+18333028953">Call (833) 302-8953</a><a class="btn line" href="mailto:info@fthomebuyers.com">Email info@fthomebuyers.com</a></div>`); },
     saved() { const s = saved(); put(`<div class="homes"><h2 style="grid-column:1/-1">Saved homes</h2>${s.length ? s.map(card).join('') : '<p>Tap Save on a home and it will show up here.</p>'}</div>`); },
     async steps(jump) {
       const r = await call(token ? 'journey' : 'steps'), ready = sent && !sent.repeat ? sent.score : store.get('ft-ready') ? +store.get('ft-ready') : null; plan = r; if (!token) r.steps[0].done = ready === 100; let on = jump || r.steps.find((x) => !x.done)?.id, swap = '';
@@ -163,12 +164,12 @@
   }
   $('#menu').onclick = () => {
     const g = document.createElement('dialog'); g.className = 'side'; const team = [['ready', 'Credit help'], ['ready', 'Tax help'], ['approved', 'Loan officer'], ['inspection', 'Home inspector'], ['insurance', 'Home insurance'], ['deposit', 'Title company']];
-    g.innerHTML = `<div><div class="pair"><b>Menu</b><button class="link" id="mx">Close</button></div>${open ? `<p>Your team</p>${team.map(([h, t]) => `<a href="#steps/${h}">${t}</a>`).join('')}<a href="#${token ? 'realtor' : 'book'}">Realtor</a>` : ''}<p>Sign in</p>${open ? '<a href="#book">I have a pre-approval code</a>' : ''}<a href="${DPA}/prephub">My loan account</a>${open ? '<a href="/m/?pro">Realtors and partners</a>' : ''}<p>Help</p>${open ? '<button class="go" id="mt">How it works</button>' : '<a href="#check">Check my DPA eligibility</a>'}<a href="tel:+18333028953">Call us</a>${token ? '<button class="go" id="mo">Sign out</button>' : ''}</div>`;
+    g.innerHTML = `<div><div class="pair"><b>Menu</b><button class="link" id="mx">Close</button></div>${open ? `<p>Your team</p>${team.map(([h, t]) => `<a href="#steps/${h}">${t}</a>`).join('')}<a href="#${token ? 'realtor' : 'book'}">Realtor</a>` : ''}<p>Sign in</p>${open ? '<a href="#book">I have a pre-approval code</a>' : ''}<a href="${DPA}/prephub">My loan account</a>${open ? '<a href="/m/?pro">Realtors and partners</a>' : ''}<p>Help</p>${open ? '<button class="go" id="mt">How it works</button>' : '<a href="#check">Check my DPA eligibility</a>'}<a href="#contact">Contact us</a>${token ? '<button class="go" id="mo">Sign out</button>' : ''}</div>`;
     document.body.append(g); g.onclose = () => g.remove(); $('#mx', g).onclick = () => g.close(); g.onclick = (e) => { if (e.target === g || e.target.closest('a')) g.close(); }; if ($('#mt', g)) $('#mt', g).onclick = () => { g.close(); tour(); }; if ($('#mo', g)) $('#mo', g).onclick = () => { setToken(''); who = null; g.close(); location.hash = '#home'; tabs(); }; g.showModal();
   };
   const PAGES = ['homes', 'h', 'saved', 'steps', 'docs', 'book', 'realtor'];
   async function route() {
-    let [p, a] = location.hash.slice(1).split('/'); if (!S[p] || !['home', 'check', ...PAGES].includes(p) || (!open && PAGES.includes(p))) p = 'home';
+    let [p, a] = location.hash.slice(1).split('/'); if (!S[p] || !['home', 'check', 'contact', ...PAGES].includes(p) || (!open && PAGES.includes(p))) p = 'home';
     tabs(); try { await S[p](a && decodeURIComponent(a)); } catch (e) { put(`<div class="col"><h2>That didn't load</h2><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div>`); }
   }
   addEventListener('hashchange', route);
