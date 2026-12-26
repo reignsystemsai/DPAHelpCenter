@@ -587,16 +587,133 @@ var rows = {
   Handoff: "100% handoff"
 };
 
-// manager/dpa-readiness-templates.mjs
-var editorialSubline = "You\u2019re closer than you think. Here\u2019s your next step.";
-var DPA_READINESS_STAGES = Object.freeze({
-  ready: { label: "100% reached", preheader: editorialSubline },
-  watched: { label: "Workshop watched", preheader: "Open your personal application to get started." },
-  unwatched: { label: "Workshop not watched", preheader: "Get my assistance and watch Reel 03." },
-  day2: { label: "Application reminder \xB7 Day 2", preheader: "Pick up your application where you left off." },
-  day5: { label: "Application reminder \xB7 Day 5", preheader: "Return to your application and watch Reel 03." },
-  submitted: { label: "Application submitted", preheader: "Doug will reach out about next steps." }
+// manager/dpa-readiness-templates.mjs?v=2
+var APPLY = "Start my application";
+var FINISH = "Finish my application";
+var CALL = "Book my call";
+var VIDEO = "Watch the video";
+var READY_LETTERS = Object.freeze({
+  ready: {
+    label: "They reach 100%",
+    when: "Right away",
+    subject: "{first}, you\u2019re ready",
+    body: "You made it to 100%. From what you told us, your credit, your income, your taxes and your work history are where they need to be.\n\nA lot of people work for months to get where you are right now.\n\n{money}So let\u2019s get you moving. Pick a time and we\u2019ll go over it together on the phone. If you\u2019d rather get a head start, you can begin your application now.\n\nHave a question first? Just reply to this email.",
+    buttons: [CALL, APPLY],
+    text: "Hi {first}, it's Doug with DPA Help Center. You're at 100%, so you're ready for the next step. Want to go over it together? Pick a time that works for you: {book} Reply STOP to opt out."
+  },
+  unwatched: {
+    label: "No call, no application",
+    when: "The next day",
+    subject: "Before you apply",
+    body: "I have a short video for people who are right where you are, ready to buy and wondering what comes next. Give it a couple of minutes before you apply.\n\nThen, if you\u2019d rather talk it through, pick a time and ask me anything. That\u2019s what the call is for.",
+    buttons: [VIDEO, CALL]
+  },
+  watched: {
+    label: "They watched the video",
+    when: "After they watch it",
+    subject: "What questions do you have?",
+    body: "Thanks for watching the video.\n\nWhat questions did it bring up for you? Reply and tell me, or pick a time and we\u2019ll talk it through.\n\nIf you\u2019re good to go, start your application. It helps to have your last two tax returns, your recent pay stubs and your bank statements close by.",
+    buttons: [APPLY, CALL]
+  },
+  start4: {
+    label: "Still no application",
+    when: "Day 4",
+    subject: "What\u2019s holding you up?",
+    body: "You\u2019re ready to apply, but I haven\u2019t seen an application from you yet. What\u2019s holding you up?\n\nIf it\u2019s because you haven\u2019t found a house, that\u2019s okay. You don\u2019t need one picked out to apply. Applying first shows you what you can afford, so you know where to look.\n\nIf it\u2019s something else, reply and tell me. There\u2019s usually a way to work through it.",
+    buttons: [APPLY, CALL],
+    text: "Hi {first}, Doug here. I haven't seen your application yet. Is something holding you up? Text me back and let me know."
+  },
+  start10: {
+    label: "Still no application",
+    when: "Day 10",
+    subject: "Let\u2019s do it together",
+    body: "If the application feels like a lot, let\u2019s do it together.\n\nPick a time and have your pay stubs and tax returns close by. We\u2019ll go through it on the phone, one question at a time.",
+    buttons: [CALL, APPLY],
+    text: "Hi {first}, Doug here. If the application feels like a lot, we can do it together on the phone. Pick a time: {book}"
+  },
+  start21: {
+    label: "Still no application",
+    when: "Day 21",
+    subject: "The money doesn\u2019t wait",
+    body: "{runsout}You already did the hard part. I don\u2019t want you to miss it because of an application.\n\nStart it today, or pick a time and we\u2019ll get it done together.",
+    buttons: [APPLY, CALL]
+  },
+  day2: {
+    label: "Opened it, didn\u2019t finish",
+    when: "2 days after they open it",
+    subject: "Did you get stuck on something?",
+    body: "You opened your application, but I haven\u2019t received it yet. Did you get stuck on something?\n\nIf a question stopped you, reply and tell me which one. I\u2019ll help you with it.\n\nIf you just ran out of time, you can pick it back up here.",
+    buttons: [FINISH, CALL],
+    text: "Hi {first}, Doug here. You opened your application but I haven't received it yet. Did you get stuck on something? Text me back and I'll help."
+  },
+  day5: {
+    label: "Opened it, didn\u2019t finish",
+    when: "Day 5",
+    subject: "Want to finish it together?",
+    body: "Your application is still open. Want to finish it together?\n\nPick a time and we\u2019ll go through what\u2019s left on the phone. If you\u2019d rather do it yourself, it\u2019s right here waiting for you.",
+    buttons: [CALL, FINISH],
+    text: "Hi {first}, Doug here. Your application is still open. Want to finish it together on the phone? Pick a time: {book}"
+  },
+  day10: {
+    label: "Opened it, didn\u2019t finish",
+    when: "Day 10",
+    subject: "Is it the paperwork?",
+    body: "When an application stops halfway, it\u2019s usually the paperwork. So here\u2019s what to pull together:\n\nYour last two tax returns. Your last 30 days of pay stubs. Your last two months of bank statements. A photo ID.\n\nMissing one of those? Reply and tell me which one, and we\u2019ll figure it out.",
+    buttons: [FINISH, CALL],
+    text: "Hi {first}, Doug here. Is it the paperwork that's holding up your application? Tell me what you're missing and we'll figure it out."
+  },
+  day21: {
+    label: "Opened it, didn\u2019t finish",
+    when: "Day 21",
+    subject: "The money doesn\u2019t wait",
+    body: "{runsout}You\u2019re already at 100% and your application is started. Let\u2019s not leave it there.\n\nFinish it today, or pick a time and we\u2019ll get it done together.",
+    buttons: [FINISH, CALL]
+  },
+  month: {
+    label: "Checking in",
+    when: "Once a month, until they apply",
+    subject: "Are you still looking to buy?",
+    body: "I\u2019m checking in to see where things stand. Are you still looking to buy a home?\n\nIf something changed, like your job, your income or your timing, reply and tell me. We\u2019ll update your plan around it.\n\nIf now isn\u2019t the time, tell me when I should check back. And if you\u2019re ready, pick a time and let\u2019s talk.",
+    buttons: [CALL, APPLY],
+    text: "Hi {first}, it's Doug with DPA Help Center. Are you still looking to buy a home? If your timing changed, just text me back and let me know. Reply STOP to opt out."
+  },
+  submitted: {
+    label: "They apply",
+    when: "Right away",
+    subject: "I got your application",
+    body: "Your application came through. Thank you.\n\nI\u2019ll look it over and reach out to you about what comes next.\n\nUntil we talk, please don\u2019t open new credit, finance a car or change jobs. Any of those can change your numbers. If one of them is about to happen, tell me first.",
+    buttons: [CALL],
+    text: "Hi {first}, it's Doug. I got your application, thank you. I'll look it over and reach out about what comes next. Until then, please don't open any new credit."
+  }
 });
+var DPA_READINESS_STAGES = Object.freeze(Object.fromEntries(Object.entries(READY_LETTERS).map(([k, l]) => [k, { label: l.label, preheader: l.body.split("\n\n")[0].replace(/\{\w+\}/g, "") || l.subject }])));
+var cleanName = (value) => {
+  const n = String(value || "").replace(/\s+/g, " ").trim();
+  return /^[\p{L}\p{M}’' -]{1,40}$/u.test(n) ? n : "";
+};
+function stageOf(stage) {
+  if (!Object.hasOwn(READY_LETTERS, stage)) throw new RangeError(`Unknown DPA readiness stage: ${stage}`);
+  return READY_LETTERS[stage];
+}
+function letterWords(stage, { firstName, state } = {}) {
+  const letter = stageOf(stage), first2 = cleanName(firstName), offer = dpaStateOffer(state);
+  const words = {
+    money: offer.amount ? `In Florida, you could get up to ${offer.amount} toward your down payment / closing costs through ${offer.program}. That\u2019s for those who qualify, and program rules apply.
+
+` : "",
+    runsout: offer.amount ? "The last round of Hometown Heroes money was gone in about six months. When it runs out, everybody waits for the next one.\n\n" : "Down payment help is limited. When it runs out, everybody waits for the next round.\n\n"
+  };
+  const fill2 = (t) => t.replace(/\{(\w+)\}/g, (_, k) => words[k] ?? "");
+  const subject = first2 ? letter.subject.replace("{first}", first2) : letter.subject.replace("{first}, y", "Y");
+  return { subject, greeting: first2 ? `Hi ${first2},` : "Hi,", paragraphs: fill2(letter.body).split("\n\n").filter(Boolean), buttons: letter.buttons };
+}
+function renderCompactDpaReadinessSms(stage, { firstName, bookUrl = "" } = {}) {
+  const words = stageOf(stage).text;
+  if (!words) throw Error("No text goes with this DPA readiness milestone");
+  if (words.includes("{book}") && !bookUrl) throw Error("DPA booking link unavailable");
+  const first2 = cleanName(firstName);
+  return words.replace("Hi {first},", first2 ? `Hi ${first2},` : "Hi,").replace("{book}", bookUrl);
+}
 var gsmBasic = new Set(Array.from(`@\xA3$\xA5\xE8\xE9\xF9\xEC\xF2\xC7
 \xD8\xF8\r\xC5\xE5\u0394_\u03A6\u0393\u039B\u03A9\u03A0\u03A8\u03A3\u0398\u039E\xC6\xE6\xDF\xC9 !"#\xA4%&'()*+,-./0123456789:;<=>?\xA1ABCDEFGHIJKLMNOPQRSTUVWXYZ\xC4\xD6\xD1\xDC\xA7\xBFabcdefghijklmnopqrstuvwxyz\xE4\xF6\xF1\xFC\xE0`));
 var gsmExtended = new Set(Array.from("^{}\\[~]|\u20AC\f"));
@@ -881,12 +998,20 @@ var starting = () => [
   first("day-30", "Day 30"),
   mail("monthly", "Every month after that", /autopilot_month-email/)
 ];
+var JOURNEY = { ready: "ready", unwatched: "workshop_unwatched_24h", watched: "workshop_watched", start4: "application_start_4d", start10: "application_start_10d", start21: "application_start_21d", day2: "application_open_2d", day5: "application_open_5d", day10: "application_open_10d", day21: "application_open_21d", month: "check_in_", submitted: "application_submitted" };
+var letters = () => Object.entries(READY_LETTERS).flatMap(([k, l]) => {
+  const w = letterWords(k, { firstName: "Maria", state: "FL" }), sent = new RegExp((k === "ready" ? "intake_dpa_welcome$|" : "") + "dpa_journey_" + JOURNEY[k]), when = l.label + " \xB7 " + l.when;
+  return [
+    { when, ch: "email", subject: w.subject, body: [w.greeting, ...w.paragraphs, "Doug Thompson\nDPA Help Center"].join("\n\n"), sent, one: true, buttons: w.buttons.map((b) => [b]) },
+    ...l.text ? [{ when: ["ready", "submitted"].includes(k) ? when : l.label + " \xB7 a day after that email", ch: "text", subject: "Text", body: renderCompactDpaReadinessSms(k, { firstName: "Maria", bookUrl: "[their booking page]" }), sent, one: true }] : []
+  ];
+});
 var TRACKS = [
   { id: "start", name: "Getting started", who: "New people, until they log in", people: (x) => !x.D && !x.lg, steps: () => starting() },
   { id: "credit", name: "Credit", who: "Logged in, and credit is what they need to work on", people: (x) => x.C && !x.D && x.lg, credit: true },
   { id: "taxes", name: "Taxes", who: "Missing one or both tax returns", people: (x) => x.T && !x.D, steps: () => taxes() },
   { id: "income", name: "Income", who: "Income, debts and job history", people: (x) => (x.I || x.J) && !x.D, steps: () => income() },
-  { id: "ready", name: "DPA ready", who: "100% ready, until they apply", people: (x) => x.D, steps: () => [text("dpa_start", "When they reach 100%"), ...[["ready", "When they reach 100%"], ["unwatched", "24 hours, workshop not watched"], ["watched", "After they watch the workshop"], ["day2", "Day 2 of an open application"], ["day5", "Day 5 of an open application"], ["submitted", "When they submit"]].map(([k, when]) => ({ when, ch: "email", subject: DPA_READINESS_STAGES[k].label, body: DPA_READINESS_STAGES[k].preheader + "\n\nThe full email is built for each person, with their own links.", sent: new RegExp("dpa_journey_" + { ready: "ready", unwatched: "workshop_unwatched_24h", watched: "workshop_watched", day2: "application_open_2d", day5: "application_open_5d", submitted: "application_submitted" }[k]) })), text("dpa_resume", "Day 3 of an unfinished application")] },
+  { id: "ready", name: "DPA ready", who: "100% ready, until they apply", people: (x) => x.D, steps: () => letters() },
   { id: "event", name: "PREPHUB Live", who: "Everyone, every month, until they buy", people: () => true, event: true }
 ];
 var next = Object.keys(TOPICS).filter((d) => Date.parse(d + "T23:59:00-05:00") > Date.now()).sort();
@@ -897,7 +1022,7 @@ var month = Date.now() - 30 * 864e5;
 function nurture({ people, client, redraw }) {
   const openTracks = /* @__PURE__ */ new Set();
   let lane = "out", credit = null, asked = false, ev = null, evAt = 0;
-  const L = () => people().filter((x) => !x.arc), sent = (s) => s.sent ? L().concat(people().filter((x) => x.arc)).reduce((n, x) => n + x.m.filter((q) => q.out && +q.t > month && s.sent.test(q.key)).length, 0) : null;
+  const L = () => people().filter((x) => !x.arc), sent = (s) => s.sent ? L().concat(people().filter((x) => x.arc)).reduce((n, x) => n + x.m.filter((q) => q.out && +q.t > month && s.sent.test(q.key) && (!s.one || q.ch === "email" === (s.ch === "email"))).length, 0) : null;
   const load = async () => {
     asked = true;
     const { data, error } = await client.from("prephub_credit_journey_templates").select("*").order("position");
@@ -1049,6 +1174,7 @@ function nurture({ people, client, redraw }) {
   const inside = (t) => {
     where = t.id;
     if (t.event) return [...board(), eventFlow()];
+    if (t.id === "ready") return [...[["These come from you.", "Every email is a plain letter with your name and photo. Texts say it\u2019s you."], ["When they answer, you take over.", "A text or email back stops everything, and their reply goes straight to your phone."], ["Call on your calendar? It stays quiet.", "Nothing goes out until after the call. Then the count starts over."]].map(([h, w]) => H("div", "nt-k", H("strong", "", h), H("span", "", w))), arrow(), flow(t.steps())];
     if (!t.credit) return [.../^(taxes|income)$/.test(t.id) ? [H("div", "nt-k", H("strong", "", "Working on it? We leave them alone."), H("span", "", "Opening PREPHUB, finishing a step, or texting or calling us back starts the count over.")), H("div", "nt-k", H("strong", "", "640+ credit and $70K+ income? They get your calendar."), H("span", "", "Every email here adds \u201C" + strongCall[0] + "\u201D with a Book my call button.")), arrow()] : [], flow(t.steps())];
     if (!credit) return [H("p", "nt-s", "Loading\u2026")];
     const all = creditSteps();
