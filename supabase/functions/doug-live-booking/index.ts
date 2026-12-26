@@ -198,14 +198,17 @@ async function answerReplies() {
       if (result.gone) return await finish("other", "", "That call is no longer on the calendar.");
       const words = answerWords(call, result, call.source === "text" ? await shortBook(call.lead_id) : await personalLink(call.lead_id));
       let note = "";
-      if (call.source === "email") {
-        const message = answerMail(call, words);
+      const email = async () => {
+        const thread = call.source === "email" ? { "In-Reply-To": call.mid, References: call.mid } : undefined;
         const sent = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(8000),
           headers: { Authorization: "Bearer " + environment("RESEND_API_KEY"), "Content-Type": "application/json", "Idempotency-Key": "call-move/" + call.id },
-          body: JSON.stringify({ from: defaultSender, reply_to: "info@dpahelpcenter.com", to: [call.email], ...message, headers: { "In-Reply-To": call.mid, References: call.mid } }) });
-        note = sent.ok ? "" : "The email back did not send.";
-      }
-      await finish(note ? "error" : result.moved ? "moved" : "asked", words, note);
+          body: JSON.stringify({ from: defaultSender, reply_to: "info@dpahelpcenter.com", to: [call.email], ...answerMail(call, words), ...(thread ? { headers: thread } : {}) }) });
+        if (!sent.ok) console.error("Call answer email refused", sent.status);
+        return sent.ok;
+      };
+      if (call.source === "email" && !await email()) note = "The email back did not send.";
+      const how = await finish(note ? "error" : result.moved ? "moved" : "asked", words, note);
+      if (how === "email_instead") await email(); // They texted, but are not signed up for texts.
       // Bobby hears about it here. Doug gets a fresh YES or NO for the new time.
       if (result.moved && !result.same && !call.owner && call.taker) await textNotice(call.taker, movedText(call, result.slot));
     } catch (error) {
