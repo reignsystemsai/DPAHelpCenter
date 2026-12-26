@@ -2,7 +2,7 @@
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
-import { formStarted } from './form-started.mjs?v=1';
+import { formStarted } from './form-started.mjs?v=2';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
 
