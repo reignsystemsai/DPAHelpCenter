@@ -150,6 +150,11 @@ Deno.serve(async (request) => {
       /^webinar-prep:[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(event_key);
     if (kind === "reminder" && !webinarPrep) return reply({ error: "invalid_event" }, 400);
     let shouldText = webinarPrep || input.urgency === "owner_requested" && (ownerRelease || helixPreviewVerified);
+    // Something broke: text Doug right away. If the text will not go, Daisy's voice calls him.
+    const crash = !contactsKey && kind === "failed" && input.urgency === "critical" &&
+      (source === "Crash Watch" && /^crash:[a-z_]{3,40}:[0-9]{12}$/.test(event_key) ||
+        source === "PREPHUB Intake" && /^prephub-intake-failed:[0-9a-f]{28}$/.test(event_key));
+    if (crash) shouldText = true;
     const dotAlarm = /^dot-qc-alarm:[0-9]{1,16}$/.test(event_key);
     if (dotAlarm) {
       if (contactsKey || kind !== "failed" || source !== "Dot QC Watch") return reply({ error: "invalid_event" }, 400);
@@ -204,6 +209,7 @@ Deno.serve(async (request) => {
             approvalDone ? "Done. " + (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim() || "Job completed").slice(0, 135) :
             helixPreviewVerified ? "Helix works: YES" :
             dotAlarm ? summary + "\n" + next_step :
+            crash ? "DPA Help Center alert\n" + summary + "\n" + next_step :
             source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out.",
         };
         const provider = await fetch("https://api.twilio.com/2010-04-01/Accounts/" + account + "/Messages.json", {
@@ -228,11 +234,22 @@ Deno.serve(async (request) => {
       } catch { sms_status = "uncertain"; }
     }
 
+    let called = false;
+    if (crash && sms_status !== "sent" && account && token) {
+      const words = ("Hi Doug, it's Daisy. Something on DPA Help Center needs you. " + summary + " " + next_step).replace(/[<>&]/g, " ");
+      const say = '<Say voice="Polly.Joanna-Neural">' + words + "</Say>";
+      called = await fetch("https://api.twilio.com/2010-04-01/Accounts/" + account + "/Calls.json", {
+        method: "POST", signal: AbortSignal.timeout(8_000), headers: { authorization: "Basic " + btoa(account + ":" + token) },
+        body: new URLSearchParams({ To: OWNER, From: BUSINESS_LINE,
+          Twiml: '<Response><Pause length="1"/>' + say + '<Pause length="1"/>' + say + "</Response>" }),
+      }).then((response) => response.ok).catch(() => false);
+    }
+
     const saved = await database(TABLE + "?event_key=eq." + encodeURIComponent(event_key), {
       method: "PATCH", body: JSON.stringify({ sms_status, sms_provider_id }),
     });
     return reply(
-      saved.ok ? { log: "recorded", event_key, sms_status } : { error: "delivery_state_unconfirmed", event_key },
+      saved.ok ? { log: "recorded", event_key, sms_status, ...(called ? { called } : {}) } : { error: "delivery_state_unconfirmed", event_key },
       saved.ok ? 201 : 502,
     );
   } catch {
