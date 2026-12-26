@@ -1,3 +1,4 @@
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import { creditCallCopy, creditRpc, latestCreditJob } from "../_shared/credit-journey-send.ts";
 import { instagramEmail, instagramHandoff } from "../_shared/prephub-instagram-handoff.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
@@ -221,7 +222,7 @@ async function sendWebinarSms(job:any,lead:any,settings:any,state:any) {
     await finish(job,"canceled","No monthly webinar registration with text consent");return;
   }
   const form=await withFirstContactCard(db,job.id,provider.service,{
-    To:to,MessagingServiceSid:provider.service,Body:liveText(reminder,event,link,"")
+    To:to,MessagingServiceSid:provider.service,Body:spaceText(liveText(reminder,event,link,""))
   });
   const response=await postWithContactCardFallback(payload=>fetch(`https://api.twilio.com/2010-04-01/Accounts/${provider.account}/Messages.json`,{
     method:"POST",signal:AbortSignal.timeout(10000),headers:{Authorization:"Basic "+btoa(provider.account+":"+provider.token)},

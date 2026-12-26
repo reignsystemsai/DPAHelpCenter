@@ -1,3 +1,4 @@
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import { creditRpc, creditTextCopy, latestCreditJob } from "../_shared/credit-journey-send.ts";
 import { instagramHandoff, instagramMessage } from "../_shared/prephub-instagram-handoff.ts";
 import { approvalRcsChip, approvalRcsConfig } from "../_shared/approval-rcs.mjs";
@@ -97,6 +98,7 @@ async function ownerHelixReply(body:string) {
   return twiml(allowed ? body : "");
 }
 async function twilio(account:string,address:string,form?:Record<string,string>) {
+  if(form?.Body)form={...form,Body:spaceText(form.Body)};
   const res=await fetch(address,{method:form?"POST":"GET",signal:AbortSignal.timeout(9000),headers:{Authorization:"Basic "+btoa(account+":"+token)},body:form?new URLSearchParams(form):undefined});
   return {ok:res.ok,status:res.status,data:await res.json()};
 }
@@ -393,7 +395,7 @@ Deno.serve(async req=>{
         p_phone:input.get("From"),p_sid:sid,p_text:input.get("Body")||"",
       }).catch(()=>null);
       const stopCopy=type==="STOP"?await creditRpc(db,"stop_copy",{p_phone:input.get("From")}).catch(()=>null):null;
-      return twiml(type==="HELP"?HELP_TEXT:type==="STOP"?(stopCopy||STOP_TEXT):type==="START"?START_TEXT:"");
+      return twiml(spaceText(type==="HELP"?HELP_TEXT:type==="STOP"?(stopCopy||STOP_TEXT):type==="START"?START_TEXT:""));
     }
     if(action==="helix-voice-recover"){
       const sid=await rpc("doug_helix_claim_voice_retry");
@@ -484,7 +486,7 @@ Deno.serve(async req=>{
       const timestamp=Date.parse(job.attempted_at);
       const matches=receipt.data.messages.filter((m:any)=>m.account_sid===account&&m.messaging_service_sid===service&&
         m.to===TEST_PHONE&&m.from===SMS_SENDER_PHONE&&/^SM[0-9a-f]{32}$/i.test(m.sid)&&
-        (job.provider_id?job.provider_id===m.sid:Math.abs(Date.parse(m.date_created)-timestamp)<120000&&m.body===smsText("welcome","Doug")));
+        (job.provider_id?job.provider_id===m.sid:Math.abs(Date.parse(m.date_created)-timestamp)<120000&&m.body===spaceText(smsText("welcome","Doug"))));
       if(matches.length!==1)return json({error:"Could not uniquely match the test message",matches:matches.length},409);
       const message=matches[0];
       if(job.status==="working")await rpc("prephub_sms_complete",{p_id:job.id,p_status:"sent",p_sid:message.sid,p_detail:null});

@@ -205,12 +205,12 @@ Deno.serve(async (request) => {
           ContentVariables: JSON.stringify({ "1": approvalSummary, "2": approvalLink.slice(-22), "3": approvalLink }),
         } : {
           To: OWNER, From: BUSINESS_LINE, MessagingServiceSid: service,
-          Body: approvalLink ? approvalSummary + "\nTap to answer YES or NO:\n" + approvalLink :
+          Body: approvalLink ? approvalSummary + "\n\nTap to answer YES or NO:\n" + approvalLink :
             approvalDone ? "Done. " + (summary.replace(/[^A-Za-z0-9 ,.?!:()/-]/g, "").trim() || "Job completed").slice(0, 135) :
             helixPreviewVerified ? "Helix works: YES" :
-            dotAlarm ? summary + "\n" + next_step :
-            crash ? "DPA Help Center alert\n" + summary + "\n" + next_step :
-            source + ": " + summary + "\n" + next_step + "\nReply STOP to opt out.",
+            dotAlarm ? summary + "\n\n" + next_step :
+            crash ? "DPA Help Center alert\n\n" + summary + "\n\n" + next_step :
+            source + ": " + summary + "\n\n" + next_step + "\n\nReply STOP to opt out.",
         };
         const provider = await fetch("https://api.twilio.com/2010-04-01/Accounts/" + account + "/Messages.json", {
           method: "POST", signal: AbortSignal.timeout(8_000),

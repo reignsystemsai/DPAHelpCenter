@@ -138,7 +138,7 @@ export async function creditTextCopy(db:any, job:any, suppliedLink?: string) {
   const footer="Questions? Just reply — we answer fast. Reply STOP to opt out.";
   const hasFooter=body.endsWith(footer);
   const copy=hasFooter ? body.slice(0,-footer.length).trimEnd() : body;
-  return [copy,data,...(hasFooter ? [footer] : [])].join("\n");
+  return [copy,data,...(hasFooter ? [footer] : [])].join("\n\n");
 }
 
 export async function creditCallCopy(db:any, job:any) {

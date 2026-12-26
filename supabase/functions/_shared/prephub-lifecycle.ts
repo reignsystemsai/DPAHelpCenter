@@ -1,3 +1,4 @@
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import { resendWebhookSecret, signedOptOut } from "./webinar-email.ts";
 
 const site = "https://www.dpahelpcenter.com";
@@ -93,7 +94,7 @@ export async function sendLifecycle(db: any,key: string) {
         const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages.json`,{
           method:"POST",signal:AbortSignal.timeout(12000),headers:{Authorization:"Basic "+btoa(account+":"+token)},
           body:new URLSearchParams({To:phoneNumber(lead.phone),MessagingServiceSid:service,
-            Body:`DPA Help Center: Daisy called about your PrepHub preparation. Webinar: ${webinarPage} PrepHub: ${prepHubPage} Reply STOP to opt out.`})
+            Body:spaceText(`DPA Help Center: Daisy called about your PREPHUB preparation. Webinar: ${webinarPage} PREPHUB: ${prepHubPage} Reply STOP to opt out.`)})
         });
         const result = await response.json();
         if (result.code === 21610) { read(await db.rpc("prephub_stop_phone",{p_phone:lead.phone,p_source:"twilio_21610"})); await finish({status:"canceled"}); return; }

@@ -1,5 +1,6 @@
 // People who tapped YES, I WANT HELP and left before their results: the text, the emails, Daisy's call, and the button that brings them back.
 // Who is due, and whether they gave permission, is decided in the database (20261226140000_form_started.sql).
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../_shared/dpa-email-publisher.ts";
 import { email, first, text } from "./words.mjs";
@@ -19,7 +20,7 @@ async function sendText(p: any) {
   if (!sid || !tk) throw Error("Texting is not set up");
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, { method: "POST", signal: AbortSignal.timeout(12000),
     headers: { Authorization: "Basic " + btoa(`${sid}:${tk}`), "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ To: "+1" + p.phone, From: "+16892681400", ...(svc ? { MessagingServiceSid: svc } : {}), Body: text(p) }) });
+    body: new URLSearchParams({ To: "+1" + p.phone, From: "+16892681400", ...(svc ? { MessagingServiceSid: svc } : {}), Body: spaceText(text(p)) }) });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw Error("Text refused " + (j.code || r.status));
   return j.sid as string;
 }
