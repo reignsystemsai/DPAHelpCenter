@@ -65,7 +65,7 @@ async function sendText(job: any, body: string) {
 async function deliver(job: any) {
   const step=EVENT.find(s=>s.id===job.piece); if(!step)return ["held",null];
   const token=job.id+"."+await signature(job.id), key=await shortKey(job.id), link=(action: string)=>route+"?action="+action+"&token="+token;
-  const links: Record<string,string>={register:link("register"),join:link("join"),prephub:site+"/prephub/",win:site+"/win/?k="+key,friend:site+"/invite/"};
+  const links: Record<string,string>={register:link("register"),join:link("join"),prephub:site+"/prephub/",friend:site+"/invite/"};
   const first=String(job.first||"").trim().split(/\s+/)[0]||"there", words={subject:job.edit?.subject||step.subject,body:job.edit?.body||step.body};
   const values={first,date:longDate(job.event),next:longDate(job.event),topic:TOPICS[job.event as keyof typeof TOPICS]||"your next step toward a home",programs:job.state==="GA"?PROGRAMS.GA:PROGRAMS.FL,join:site+"/live/?k="+key};
   let response: Response|null;
@@ -138,11 +138,6 @@ Deno.serve(async request=>{
       const room=await rpc("prephub_live_tracking",{p_id:found.id,p_action:"join"});
       headers.set("Location",room?route+"?action=event-join&event="+room.event+"&token="+found.token:site+"/webinar/prephub-live/");
       return new Response(null,{status:302,headers});
-    }
-    if(action==="win"&&request.method==="POST"&&origins.includes(origin)){
-      const b=await request.json(), found=await readShort(String(b.k||""));
-      if(!found)return json({error:"This link has expired. Bring your win to PREPHUB Live and share it in the chat."},404);
-      return await rpc("event_win_save",{p_delivery:found.id,p_win:String(b.win||""),p_share:b.share===true})?json({ok:true}):json({error:"Write a few words about your win."},400);
     }
     if(action.startsWith("event-")){
       const event=url.searchParams.get("event")||"";

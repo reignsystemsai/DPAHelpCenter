@@ -32,7 +32,6 @@ async function voice(b: any) {
   }
   if (b.action === "voice_tool") {
     if (b.name === "save_spot") return await act(id, "spot").catch(() => ({ saved: false }));
-    if (b.name === "save_win") return await act(id, "win", { win: b.args?.win, may_share: b.args?.may_share === true });
     if (b.name === "save_note") { await act(id, "note", { note: b.args?.note }); return { saved: true }; }
     if (b.name === "stop_calls") { await act(id, "stop"); return { stopped: true }; }
     if (b.name === "end_call") { await act(id, "save", { outcome: b.args?.outcome }); return { ended: true }; }
