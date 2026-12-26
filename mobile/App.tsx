@@ -7,14 +7,17 @@ import { StatusBar } from 'expo-status-bar';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import * as loc from './location';
+import Meetings from './Meetings';
+import SignIn from './SignIn';
+import SAMPLE from './sample/script';
+import { API, C, SITE } from './shared';
 
-const NAVY = '#021124', RED = '#D22630';
-const SITE = 'https://www.dpahelpcenter.com/', MANAGER = SITE + 'manager/';
-const API = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/starbucks-meeting';
+const { NAVY, RED } = C, MANAGER = SITE + 'manager/';
 
-// Each Manager button opens the same page its own menu opens.
+// Each Manager button opens the same page its own menu opens. Meetings is the app's own screen.
 const TABS = [
   { name: 'Today', open: '#nav-home' },
+  { name: 'Meetings', open: 'meetings' },
   { name: 'PrepHub', open: '[data-view="prephub"]' },
   { name: 'LeadLeve', open: '#nav-leadleve' },
   { name: 'Inbox', open: '#nav-inbox' },
@@ -37,7 +40,7 @@ const PAIR = `(function(){if(window.__dpaPair)return;window.__dpaPair=setInterva
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-function Page({ uri, shown, web, onLoaded, onMessage }: { uri: string; shown: boolean; web: React.RefObject<WebView | null>; onLoaded?: () => void; onMessage?: (e: WebViewMessageEvent) => void }) {
+function Page({ uri, shown, web, before, onLoaded, onMessage }: { uri: string; shown: boolean; web: React.RefObject<WebView | null>; before?: string; onLoaded?: () => void; onMessage?: (e: WebViewMessageEvent) => void }) {
   const [failed, setFailed] = useState(false);
   const allow = useCallback((r: ShouldStartLoadRequest) => {
     if (/^(about|data|blob):/i.test(r.url) || IN_APP.test(r.url) || r.isTopFrame === false) return true;
@@ -46,7 +49,7 @@ function Page({ uri, shown, web, onLoaded, onMessage }: { uri: string; shown: bo
   return (
     <View style={[StyleSheet.absoluteFill, !shown && { display: 'none' }]}>
       <WebView
-        ref={web} source={{ uri }} style={s.fill} originWhitelist={['*']} applicationNameForUserAgent="DPAHelpCenterApp/1.0"
+        ref={web} source={{ uri }} style={s.fill} originWhitelist={['*']} injectedJavaScriptBeforeContentLoaded={before} incognito={!!before} applicationNameForUserAgent="DPAHelpCenterApp/1.0"
         sharedCookiesEnabled allowsBackForwardNavigationGestures pullToRefreshEnabled allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false} mediaCapturePermissionGrantType="grantIfSameHostElsePrompt" setSupportMultipleWindows={false} decelerationRate="normal"
         onShouldStartLoadWithRequest={allow} onMessage={onMessage}
@@ -66,21 +69,29 @@ function Page({ uri, shown, web, onLoaded, onMessage }: { uri: string; shown: bo
 export default function App() {
   const manager = useRef<WebView>(null), site = useRef<WebView>(null);
   const [tab, setTab] = useState(0), [siteOpened, setSiteOpened] = useState(false), [askLocation, setAskLocation] = useState(false);
+  // 'in' once this phone has its key; 'code' while the Manager emails a sign-in code; 'sample' for the made-up customers.
+  const [who, setWho] = useState<'' | 'out' | 'code' | 'in' | 'sample'>('');
+  const inside = who === 'in' || who === 'sample';
   const pick = (i: number) => {
-    if (TABS[i].open) manager.current?.injectJavaScript(go(TABS[i].open)); else setSiteOpened(true);
+    if (TABS[i].open.startsWith('m')) {} else if (TABS[i].open) manager.current?.injectJavaScript(go(TABS[i].open)); else setSiteOpened(true);
     setTab(i);
   };
   useEffect(() => {
     const t = setTimeout(() => SplashScreen.hideAsync().catch(() => {}), 8000);
+    loc.signedIn().then((y) => setWho(y ? 'in' : 'out')).catch(() => setWho('out')).finally(() => SplashScreen.hideAsync().catch(() => {}));
     loc.start().catch(() => {});
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') loc.start().catch(() => {}); });
     return () => { clearTimeout(t); sub.remove(); };
   }, []);
+  const out = async () => {
+    if (who === 'in') { manager.current?.injectJavaScript(`try{localStorage.clear()}catch(e){}true;`); await loc.forget(); await new Promise((ok) => setTimeout(ok, 300)); }
+    setSiteOpened(false); setTab(0); setWho('out');
+  };
   const onMessage = useCallback(async (e: WebViewMessageEvent) => {
     if (!e.nativeEvent.url.startsWith(MANAGER)) return;
     try {
       const { device } = JSON.parse(e.nativeEvent.data); if (!/^[a-f0-9]{48}$/.test(device)) return;
-      await loc.remember(device);
+      await loc.remember(device); setWho('in');
       if (await loc.allowed()) await loc.start(); else setAskLocation(true);
     } catch {}
   }, []);
@@ -89,20 +100,23 @@ export default function App() {
       <SafeAreaView style={s.root} edges={['top', 'left', 'right', 'bottom']}>
         <StatusBar style="dark" />
         <View style={s.fill}>
-          <Page uri={MANAGER} shown={tab !== 4} web={manager} onMessage={onMessage} onLoaded={() => { loc.signedIn().then((y) => { if (!y) manager.current?.injectJavaScript(PAIR); }).catch(() => {}); }} />
-          {siteOpened && <Page uri={SITE} shown={tab === 4} web={site} />}
+          {(inside || who === 'code') && <Page key={who === 'sample' ? 'sample' : 'live'} before={who === 'sample' ? SAMPLE : undefined} uri={MANAGER} shown={tab !== 5 && tab !== 1} web={manager} onMessage={onMessage} onLoaded={() => { if (who !== 'sample') loc.signedIn().then((y) => { if (!y) manager.current?.injectJavaScript(PAIR); }).catch(() => {}); }} />}
+          {inside && tab === 1 && <Meetings sample={who === 'sample'} onLocation={() => setAskLocation(true)} onSignOut={out} />}
+          {who === 'out' && <SignIn onCode={() => { setTab(0); setWho('code'); }} onSample={() => { setTab(0); setWho('sample'); setAskLocation(true); }} />}
+          {siteOpened && <Page uri={SITE} shown={tab === 5} web={site} />}
         </View>
-        <View style={s.bar} accessibilityRole="tablist">
+        {who === 'code' && <Pressable style={s.tab} onPress={() => setWho('out')} accessibilityRole="button"><Text style={s.tabText}>Back</Text></Pressable>}
+        {inside && <View style={s.bar} accessibilityRole="tablist">
           {TABS.map((t, i) => (
             <Pressable key={t.name} style={s.tab} onPress={() => pick(i)} accessibilityRole="tab" accessibilityState={{ selected: tab === i }}>
               <View style={[s.dot, tab === i && { backgroundColor: RED }]} />
               <Text numberOfLines={1} style={[s.tabText, tab === i && s.tabOn]}>{t.name}</Text>
             </Pressable>
           ))}
-        </View>
+        </View>}
         {askLocation && <View style={[StyleSheet.absoluteFill, s.center]}>
           <Text style={s.title}>Clients only see times you can get to</Text>
-          <Text style={s.text}>DPA Help Center uses this phone's location, even when the app is closed. Choose “Always” so your times stay open.</Text>
+          <Text style={s.text}>DPA Help Center uses this phone's location, even when the app is closed, to hide times you can't get to. Only your latest location is kept. You can turn it off in Meetings.</Text>
           <Pressable style={s.btn} onPress={async () => { try { await loc.ask(); await loc.start(); } catch {} setAskLocation(false); }}><Text style={s.btnText}>Continue</Text></Pressable>
         </View>}
       </SafeAreaView>
@@ -118,5 +132,5 @@ const s = StyleSheet.create({
   btn: { marginTop: 28, backgroundColor: RED, borderRadius: 3, paddingHorizontal: 34, paddingVertical: 17 }, btnText: { color: '#fff', fontSize: 17, fontWeight: '600' },
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#CFD6E3', backgroundColor: '#fff' },
   tab: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 6 }, dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'transparent' },
-  tabText: { fontSize: 13, fontWeight: '500', color: '#4F5C78' }, tabOn: { color: NAVY, fontWeight: '700' },
+  tabText: { fontSize: 12, fontWeight: '500', color: '#4F5C78' }, tabOn: { color: NAVY, fontWeight: '700' },
 });

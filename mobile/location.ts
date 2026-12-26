@@ -4,8 +4,8 @@ import * as BackgroundTask from 'expo-background-task';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import * as TaskManager from 'expo-task-manager';
+import { API } from './shared';
 
-const API = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/starbucks-meeting';
 const MOVED = 'dpa-moved', STILL = 'dpa-still-here', KEY = 'dpa_device';
 const KEEP = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK }; // readable while the phone is locked
 
@@ -28,7 +28,10 @@ TaskManager.defineTask(STILL, async () => {
 });
 
 export const allowed = async () => (await Location.getBackgroundPermissionsAsync()).granted;
+// Once someone has said no, only iPhone Settings can change it.
+export const canAsk = async () => (await Location.getForegroundPermissionsAsync()).canAskAgain;
 export const signedIn = async () => !!(await SecureStore.getItemAsync(KEY, KEEP));
+export const key = () => SecureStore.getItemAsync(KEY, KEEP);
 export const remember = (device: string) => SecureStore.setItemAsync(KEY, device, KEEP);
 
 async function now() {
@@ -53,4 +56,12 @@ export async function start() {
   });
   await BackgroundTask.registerTaskAsync(STILL, { minimumInterval: 60 }).catch(() => {});
   await now();
+}
+
+// Signing out: the server forgets where this phone is, and the phone stops reporting.
+export async function forget() {
+  await send({ action: 'location_off' });
+  if (await Location.hasStartedLocationUpdatesAsync(MOVED).catch(() => false)) await Location.stopLocationUpdatesAsync(MOVED).catch(() => {});
+  await BackgroundTask.unregisterTaskAsync(STILL).catch(() => {});
+  await SecureStore.deleteItemAsync(KEY, KEEP);
 }

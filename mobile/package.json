@@ -6,6 +6,7 @@
   "scripts": {
     "start": "expo start",
     "typecheck": "tsc --noEmit",
+    "sample": "esbuild sample/page.ts --minify --target=safari15 --outfile=sample/page.js && node -e \"const f=require('fs');f.writeFileSync('sample/script.ts','// Made by: npm run sample\\nexport default '+JSON.stringify(f.readFileSync('sample/page.js','utf8'))+';\\n');f.unlinkSync('sample/page.js')\"",
     "ios": "expo run:ios",
     "android": "expo run:android"
   },
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
+    "esbuild": "^0.25.0",
     "typescript": "~5.9.2"
   }
 }

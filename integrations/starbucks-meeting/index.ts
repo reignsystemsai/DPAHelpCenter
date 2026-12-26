@@ -12,6 +12,8 @@ const FRESH = 24 * 3600e3; // a phone that hasn't checked in for a day doesn't c
 const UA = { "User-Agent": "DPAHelpCenter/1.0 (info@dpahelpcenter.com)" };
 const take = (r: any) => { if (r.error) throw Error(r.error.message); return r.data; };
 const same = (a: string, b: string) => { if (!a || !b) return false; let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; };
+const sha = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+const REVIEW = "2bedc9e8630f39297c814e583809e9cc7709d4e8e8675831b1e891dcaadc81bd";
 const e164 = (p: string) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^[2-9]\d{9}$/.test(d) ? "+1" + d : ""; };
 const fmt = (at: string | number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, ...o }).format(new Date(at));
 const when = (at: string) => `${fmt(at, { weekday: "long", month: "short", day: "numeric" })} at ${fmt(at, { hour: "numeric", minute: "2-digit" })} ET`;
@@ -128,6 +130,14 @@ Deno.serve(async (req) => {
       const m = take(await db.from("manager_members").select("role").eq("user_id", u.user!.id).eq("active", true).maybeSingle());
       if (m?.role !== "owner") return reply({ error: "No." }, 403);
       return reply({ device: take(await db.rpc("meet_device_new", { p_realtor: (await realtorOf()).id })) });
+    }
+    // Apple's reviewer. A correct sign-in only tells the app to open its made-up customers. It opens nothing here.
+    if (b.action === "review") return same(await sha(`${String(b.email || "").trim().toLowerCase()}:${String(b.password || "").trim()}`), REVIEW) ? reply({ demo: true }) : reply({ error: "That email and password don't match." }, 401);
+    if (b.action === "meetings") { // this phone's realtor only; each meeting is answered with its own token, the same one the text carries
+      if (!/^[a-f0-9]{48}$/.test(b.device || "")) return reply({ error: "No." }, 401);
+      const d = take(await db.from("meet_devices").select("realtor_id").eq("key_hash", await sha(b.device)).maybeSingle()); if (!d) return reply({ error: "No." }, 401);
+      const rows = take(await db.from("meet_bookings").select("*,dpa_ready_people(first_name)").eq("realtor_id", d.realtor_id).in("status", ["pending", "confirmed"]).gt("slot", new Date(Date.now() - 36e5).toISOString()).order("slot"));
+      return reply({ meetings: rows.map((k: any) => ({ ...view(k), id: k.respond_token, client: k.dpa_ready_people?.first_name || "", alert: !!k.alerted_at })) });
     }
     if (b.action === "location" || b.action === "location_off") {
       const off = b.action === "location_off", lat = Number(b.lat), lng = Number(b.lng);
