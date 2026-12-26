@@ -32,7 +32,7 @@ async function voice(b: any) {
   }
   if (b.action === "voice_tool") {
     if (b.name === "save_spot") return await act(id, "spot").catch(() => ({ saved: false }));
-    if (b.name === "save_note") { await act(id, "note", { note: b.args?.note }); return { saved: true }; }
+    if (b.name === "save_note") { await act(id, "note", { note: b.args?.note }); return { saved: true, next: "Out loud now: say back in one short sentence what you will tell Doug, then say the goodbye. Only then hang up." }; }
     if (b.name === "stop_calls") { await act(id, "stop"); return { stopped: true }; }
     if (b.name === "end_call") { await act(id, "save", { outcome: b.args?.outcome }); return { ended: true }; }
     return { error: "Unknown tool" };
