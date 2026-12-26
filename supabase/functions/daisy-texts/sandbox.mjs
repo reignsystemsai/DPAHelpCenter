@@ -1,8 +1,7 @@
 // Made-up people for testing. None of these are clients, and nothing leaves this function.
-const day = 864e5;
 export const PEOPLE = [
   { id: "hello", facts: { found: true, first_name: "Carla", track: "prephub", section: "credit", areas_left: ["credit"], logged_in: false }, open: "Hello", who: "You only said hello after getting a text from them. You are friendly, not sure what this is about, and want to know what to do next." },
-  { id: "missed_call", facts: { found: true, first_name: "Renee", track: "prephub", section: "credit", areas_left: ["credit", "dti"], logged_in: true, missed_call_at: new Date(Date.now() - day).toISOString() }, open: "Hi, I'm so sorry I missed my appointment yesterday", who: "You missed your call because of work and want a new time." },
+  { id: "missed_call", facts: { found: true, first_name: "Renee", track: "prephub", section: "credit", areas_left: ["credit", "dti"], logged_in: true }, open: "Hi, I'm so sorry I missed my appointment yesterday", who: "You missed your call because of work and want a new time." },
   { id: "taxes", facts: { found: true, first_name: "Andre", track: "prephub", section: "taxes", areas_left: ["taxes"], logged_in: true }, open: "What am I supposed to do next?", who: "You have not filed last year's taxes. You plan to file in February. Ask if that stops you from buying." },
   { id: "income", facts: { found: true, first_name: "Monica", track: "prephub", section: "dti", areas_left: ["dti"], logged_in: true }, open: "I logged in but I dont get what it wants from me", who: "You are confused by the website. You get paid weekly and wonder if you count overtime." },
   { id: "ready", facts: { found: true, first_name: "Terrence", track: "dpa", section: null, areas_left: [], logged_in: true }, open: "It says im 100% so am I approved??", who: "You think 100% means approved. You also want to know how much money you get." },
