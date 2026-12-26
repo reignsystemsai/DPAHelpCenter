@@ -10,7 +10,7 @@ import Bar, { BAR } from './Bar';
 import Check from './Check';
 import Daisy, { ANY, Mic, Want, wantLine } from './Daisy';
 import Logo from './Logo';
-import Others, { Paper } from './Others';
+import Others, { Lenders, Paper } from './Others';
 import Map from './Map';
 import ProSide, { PART_TABS, PRO_TABS } from './Pro';
 import Steps from './Steps';
@@ -76,7 +76,7 @@ export default function App() {
   const onward = () => { if (want.current === 'plan') toMore(null); else if (want.current && h) toMore(h); else { setFresh(true); go('homes'); } };
   const toSteps = (x = '') => { setJump(x); go('steps'); }, talkTo = (id: string, n: string) => { setChat({ id, name: n }); go('talk'); };
   const share = (kind: string, y: boolean) => ask(() => call<Docs>('share', { token, kind, on: y })).then((r) => r && setDocs(r));
-  const lend = (kind: string, y: boolean) => ask(() => call<Docs>('lend', { token, kind, on: y })).then((r) => r && setDocs(r));
+  const lend = (kind: string, y: boolean, to: string) => ask(() => call<Docs>('lend', { token, kind, on: y, to })).then((r) => r && setDocs(r));
   const view = (kind: string) => ask(() => call<{ url?: string; text?: string }>('doc_view', { token, kind })).then((r) => { if (r?.url) open(r.url); else if (r?.text) { setPaper(r.text); go('paper'); } });
   const Err = () => (err ? <Text accessibilityRole="alert" style={s.err}>{err}</Text> : null), feed = h && feeds.find((f) => f.id === h.feed_id);
 
@@ -113,9 +113,10 @@ export default function App() {
   if (at === 'contact') ui = <View style={s.col}><H>Contact us</H><Text style={s.mut}>Questions about a home, your steps or getting ready? A real person will help.</Text><Btn t="Call (833) 302-8953" on={() => open(PHONE)} /><Btn line t="Email info@fthomebuyers.com" on={() => open('mailto:info@fthomebuyers.com')} /></View>;
   if (at === 'paper') ui = <View style={s.col}><Pressable accessibilityRole="button" onPress={toDocs} style={s.link}><Text style={s.a}>Back</Text></Pressable><H>Buyer agreement</H><Text style={s.p}>{paper}</Text></View>;
   if (at === 'docs') { const file = (k: string) => docs?.files.find((f) => f.kind === k); ui = <View style={s.col}><View style={{ gap: 4 }}><H>Documents</H><Text style={s.mut}>One place for you, your lender and your realtor. Add a file once and everyone stays on the same page.</Text></View><Err />
-    <View><Text style={s.b}>Your home purchase</Text><Text style={s.mut}>{docs ? 'Turn on who can see each one.' : 'Opens with your pre-approval code.'}</Text>{docs ? docs.files.filter((f) => !f.kind.startsWith('other:')).map((f) => <Paper key={f.kind} f={f} open={() => view(f.kind)} share={(y) => share(f.kind, y)} lend={f.kind === 'purchase_contract' ? (y) => lend(f.kind, y) : undefined} />) : ['Pre-approval letter', 'Buyer agreement', 'Purchase contract'].map((x) => <View key={x} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, borderBottomWidth: 1, borderBottomColor: L }}><Text style={[s.p, { flex: 1, fontWeight: '600' }]}>{x}</Text><Lock /></View>)}</View>
+    <View><Text style={s.b}>Your home purchase</Text><Text style={s.mut}>{docs ? 'Turn on who can see each one.' : 'Opens with your pre-approval code.'}</Text>{docs ? docs.files.filter((f) => !f.kind.startsWith('other:')).map((f) => <Paper key={f.kind} f={f} open={() => view(f.kind)} share={(y) => share(f.kind, y)} theirs={docs.theirs} lend={f.kind === 'purchase_contract' ? (y, to) => lend(f.kind, y, to) : undefined} />) : ['Pre-approval letter', 'Buyer agreement', 'Purchase contract'].map((x) => <View key={x} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, borderBottomWidth: 1, borderBottomColor: L }}><Text style={[s.p, { flex: 1, fontWeight: '600' }]}>{x}</Text><Lock /></View>)}</View>
     {docs ? <Btn off={busy} t={busy ? 'One moment' : file('purchase_contract')?.file ? 'Replace purchase contract' : 'Add purchase contract'} on={() => ask(() => add(token, 'purchase_contract')).then((r) => r && setDocs(r))} /> : !token && <Btn line t="Enter my pre-approval code" on={() => go('unlock')} />}
     {docs && <Others docs={docs} token={token} set={setDocs} view={view} share={share} lend={lend} />}
+    {docs && <Lenders docs={docs} token={token} set={setDocs} />}
     <View><Text style={s.b}>Lender only</Text>{LENDER.map(([k, x]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderBottomWidth: 1, borderBottomColor: L }}><Text style={[s.p, { flex: 1, fontWeight: '600' }]}>{x}</Text>{docs?.lender[k] ? <Text style={s.mut}>{docs.lender[k]} added</Text> : null}<Lock /></View>)}</View>
     <Btn line t="Send papers to my lender" on={() => open(DPA + '/prephub')} /></View>; }
   // The code page wears the logo: the red roof over a white house, and the form is the front door.
