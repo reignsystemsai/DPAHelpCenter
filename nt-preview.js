@@ -58,7 +58,7 @@ var tel = (p) => {
   const d = String(p || "").replace(/\D/g, "").slice(-10);
   return d.length === 10 ? "(" + d.slice(0, 3) + ") " + d.slice(3, 6) + "-" + d.slice(6) : "";
 };
-var helpText = ({ first, partner }) => "DPA Help Center: Hi " + (first || "there") + ", we got your request for help with your taxes. " + (partner ? partner + ", one of our preferred tax professionals," : "One of our preferred tax professionals") + " will reach out to you. Reply STOP to opt out.";
+var helpText = ({ first }) => "DPA Help Center: Hi " + (first || "there") + ", we got your request for help with your taxes. One of our preferred affiliate tax professionals will reach out to you. Reply STOP to opt out.";
 var partnerText = ({ name, phone }) => "DPA Help Center: New tax client for you. " + name + ", " + tel(phone) + ". They asked for help filing their taxes and know you will be calling. Reply STOP to opt out.";
 
 // manager/prephub-sms-plan.mjs?v=2
@@ -377,7 +377,7 @@ var helped = (area, tool, id, two, button) => {
   return [start, ...pair(3), t7, c7, ...pair(10), t14, c14, ...pair(21), t30, mail(id + "-month", "Every month they stay quiet", new RegExp(id + "-month-"), { buttons: buttons(id + "-month", button) }), done];
 };
 var income = () => helped("income and debts", "(dti|job)", "income", [["dti", "If it\u2019s their income and debts"], ["job", "If it\u2019s their work history", "Open my work history"]], "Open my calculator");
-var taxes = () => [...helped("taxes", "taxes", "taxes", [["copy", "If they filed and need their copy"], ["file", "If they haven\u2019t filed both years"]], "Open my tax page"), mail("taxes-season", "Once a year, in late January", /taxes-season-/, { buttons: buttons("taxes-season", "Open my tax page") }), { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To the client", body: helpText({ first: "{first_name}", partner: "Jeffrey Taylor" }) }, { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To your tax professional", body: partnerText({ name: "Maria Lopez", phone: "3055550100" }) }];
+var taxes = () => [...helped("taxes", "taxes", "taxes", [["copy", "If they filed and need their copy"], ["file", "If they haven\u2019t filed both years"]], "Open my tax page"), mail("taxes-season", "Once a year, in late January", /taxes-season-/, { buttons: buttons("taxes-season", "Open my tax page") }), { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To the client", body: helpText({ first: "{first_name}" }) }, { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To your tax professional", body: partnerText({ name: "Maria Lopez", phone: "3055550100" }) }];
 var TRACKS = [
   { id: "start", name: "Getting started", who: "New people, until they log in", people: (x) => !x.D && !x.lg, steps: () => [text("welcome"), mail("welcome", "Right after signup", /autopilot_welcome$|intake_(welcome|lets_talk)/), call("Right after signup", "Daisy\u2019s welcome call", "She welcomes them, tells them about PREPHUB and offers the link."), text("missed"), text("login_2", "Day 2, if they haven\u2019t logged in"), mail("day-2", "Day 2", /autopilot_day-2$/), call("Day 3", "Daisy calls", "Second try, at a different time of day."), text("login_4", "Day 4, if they haven\u2019t logged in"), mail("day-5", "Day 5", /autopilot_day-5$/), text("login_7", "Day 7, if they haven\u2019t logged in"), call("Day 10", "Daisy calls", "Third try."), mail("day-14", "Day 14", /autopilot_day-14$/), text("login_14", "Day 14, last login reminder"), mail("day-21", "Day 21", /autopilot_day-21$/), mail("day-30", "Day 30", /autopilot_day-30$/), mail("monthly", "Every month after that", /autopilot_month-email/)] },
   { id: "credit", name: "Credit", who: "Credit is what they need to work on", people: (x) => x.C && !x.D, credit: true },
@@ -388,7 +388,7 @@ var TRACKS = [
 ];
 var next = Object.keys(TOPICS).filter((d) => Date.parse(d + "T23:59:00-05:00") > Date.now()).sort();
 var long = (d) => d ? (/* @__PURE__ */ new Date(d + "T12:00:00")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "the last Tuesday of the month";
-var SAMPLE = { first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", application_link: "[their link]", score: "75", section: "their next step" };
+var SAMPLE = { first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", tax_link: "[their tax page]", tax_help_link: "[one tap for help]", application_link: "[their link]", score: "75", section: "their next step" };
 var fill = (v) => String(v || "").replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 var month = Date.now() - 30 * 864e5;
 function nurture({ people, client, redraw }) {
