@@ -2,7 +2,8 @@ import { spaceText } from "../../../manager/text-spacing.mjs";
 import {creditBooking,creditEmail,creditHandoff,creditTemplate} from "../_shared/prephub-credit-delivery.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import { SMS_SENDER_PHONE, deliveryWindow, localZone } from "../prephub-sms/policy.mjs";
-import { takeText, talkText, soonMail, movedMessage, missedText } from "../../../manager/call-words.mjs";
+import { ask } from "../daisy-texts/brain.mjs";
+import { takeText, talkText, soonMail, movedMessage, missedText, theirWords, readRules, readFormat, settled, answerWords, answerMail, movedText } from "../../../manager/call-words.mjs";
 import { bookingLink as personalLink } from "../_shared/booking-link.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { AccessToken, TrackSource } from "npm:livekit-server-sdk@2.20.1";
@@ -176,6 +177,45 @@ async function watchCalls() {
   return due.length;
 }
 
+// "Can't talk, call me tomorrow same time." Answers to our emails and texts that move a call.
+// The model only reads what they wrote. The database decides if that time is open, and moves only that person's own call.
+type Reply = Watched & { source: string; body: string; said_at: string; mid: string; subject: string; done: string | null; limit: boolean };
+async function read(call: Pick<Reply, "body" | "said_at" | "slot" | "who">) {
+  const words = theirWords(call.body);
+  if (!words) return { wants: "other", day: "", time: "" };
+  const model = environment("DAISY_TEXT_MODEL") || environment("DAISY_AGENT_MODEL") || "gpt-6.1-sol";
+  return settled(await ask({ key: environment("OPENAI_API_KEY"), model, instructions: readRules(call), input: JSON.stringify({ message: words }), format: readFormat }));
+}
+async function answerReplies() {
+  const due = await rpc(admin, "call_reply_claim") as Reply[];
+  await Promise.all(due.map(async call => {
+    const finish = (outcome: string, words = "", note = "") => rpc(admin, "call_reply_finish", { p_id: call.id, p_outcome: outcome, p_text: words, p_note: note });
+    try {
+      if (call.limit) return await finish("limit", "", "Five answers in a day. A person should take this one.");
+      const said = call.done ? { wants: "move", day: "", time: "" } : await read(call);
+      if (said.wants !== "move") return await finish("other");
+      const result = call.done ? { moved: true, slot: call.done } : said.time ? await rpc(admin, "call_move", { p_id: call.id, p_day: said.day, p_time: said.time }) : { moved: false };
+      if (result.gone) return await finish("other", "", "That call is no longer on the calendar.");
+      const words = answerWords(call, result, call.source === "text" ? await shortBook(call.lead_id) : await personalLink(call.lead_id));
+      let note = "";
+      if (call.source === "email") {
+        const message = answerMail(call, words);
+        const sent = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(8000),
+          headers: { Authorization: "Bearer " + environment("RESEND_API_KEY"), "Content-Type": "application/json", "Idempotency-Key": "call-move/" + call.id },
+          body: JSON.stringify({ from: defaultSender, reply_to: "info@dpahelpcenter.com", to: [call.email], ...message, headers: { "In-Reply-To": call.mid, References: call.mid } }) });
+        note = sent.ok ? "" : "The email back did not send.";
+      }
+      await finish(note ? "error" : result.moved ? "moved" : "asked", words, note);
+      // Bobby hears about it here. Doug gets a fresh YES or NO for the new time.
+      if (result.moved && !result.same && !call.owner && call.taker) await textNotice(call.taker, movedText(call, result.slot));
+    } catch (error) {
+      console.error("Call reply not handled", error instanceof Error ? error.message : "failed");
+      await finish("error", "", "Could not read this one. It is waiting for a person.").catch(() => {});
+    }
+  }));
+  return due.length;
+}
+
 async function dispatch() {
   const jobs = await rpc(admin, "doug_booking_claim") as Notice[];
   await Promise.all(jobs.map(async notice => {
@@ -189,6 +229,7 @@ async function dispatch() {
   const invites=await rpc(admin,"doug_booking_invite_text_claim") as InviteText[];
   await Promise.all(invites.map(sendInviteText));
   await reminders().catch(() => console.error("Doug call reminders unavailable"));
+  await answerReplies().catch(error => console.error("Call replies unavailable", error?.message || error));
   await watchCalls().catch(error => console.error("Call watch unavailable", error?.message || error));
   return { processed: jobs.length, invite_texts_processed: invites.length };
 }
@@ -227,6 +268,8 @@ Deno.serve(async request => {
       if (!candidate || !await rpc(admin, "doug_booking_worker_authorized", { p_secret: candidate })) {
         return reply({ error: "Worker access required." }, 403);
       }
+      // A look at how messages are understood. It reads only: nothing is moved and nothing is sent.
+      if (Array.isArray(body.read)) return reply({ read: await Promise.all(body.read.slice(0, 12).map(async (m: Reply) => ({ body: m.body, ...await read(m).catch(e => ({ wants: "failed", day: "", time: String(e?.message || e) })) }))) });
       return reply(await dispatch());
     }
     if (body?.action === "host") {
