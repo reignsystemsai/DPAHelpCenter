@@ -1,5 +1,5 @@
 // Meet your realtor at a Starbucks near you. Its own function on purpose: nothing here is shared with PREPHUB or live booking.
-// LOCKED: texts go only to numbers in public.dpa_ready_allow.
+// LIVE since Dec 26 2026. Texts still need the person's permission, and STOP always wins.
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { applicationKey, decryptApplication } from "./crypto.mjs";
 import { invite } from "./invite.ts";
@@ -18,12 +18,9 @@ const when = (at: string) => `${fmt(at, { weekday: "long", month: "short", day: 
 const get = async (url: string) => { const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw Error("Lookup " + r.status); return await r.json(); };
 
 // ---- Texts
-// Test mode: both the phone being texted and the customer it is about must be on the list.
-const listed = async (v: string) => !!v && !!take(await db.from("dpa_ready_allow").select("value").eq("value", v).maybeSingle());
-async function text(p: { id: string; phone: string; can_text: boolean; stopped_at?: string | null; about?: string }, step: string, body: string) {
+async function text(p: { id: string; phone: string; can_text: boolean; stopped_at?: string | null }, step: string, body: string) {
   const to = e164(p.phone);
-  const ok = await listed(to) && (!p.about || await listed(e164(p.about)));
-  const why = p.stopped_at ? "stopped" : !p.can_text ? "no permission" : !ok ? "locked" : take(await db.rpc("ws_sms_stopped", { p_phone: to })) ? "stopped" : "";
+  const why = p.stopped_at ? "stopped" : !p.can_text ? "no permission" : !to ? "no phone" : take(await db.rpc("ws_sms_stopped", { p_phone: to })) ? "stopped" : "";
   let status = why, id;
   if (!why) {
     const { data: c } = await db.rpc("prephub_sms_config") as any;
@@ -37,7 +34,7 @@ async function text(p: { id: string; phone: string; can_text: boolean; stopped_a
 }
 const place = (b: any) => `Starbucks\n${b.store.address || b.store.name}\n${when(b.slot)}`;
 const STOP = "\n\nReply STOP to opt out.";
-const asRealtor = (p: any, r: any) => ({ id: p.id, phone: r.phone, can_text: true, about: p.phone });
+const asRealtor = (p: any, r: any) => ({ id: p.id, phone: r.phone, can_text: true });
 const say = {
   invite: (p: any) => text(p, "meet_invite", `DPA Help Center\n\nCongratulations, ${p.first_name}! You're pre-approved.\n\nMeet your realtor at a Starbucks near you. Tap to pick a time:\n${PAGE}${p.token}${STOP}`),
   ask: (p: any, r: any, b: any) => text(asRealtor(p, r), "meet_ask", `DPA Help Center\n\n${p.first_name} wants to meet you.\n\n${place(b)}\n\nTap to answer YES or NO:\n${PAGE}r${b.respond_token}`),
@@ -112,7 +109,7 @@ async function tick() {
       if (won.length) { await say.alert(p, take(await db.from("ws_realtors").select("*").eq("id", b.realtor_id).single()), b); did.push("alert"); }
     } else if (Date.now() - Date.parse(b.alerted_at) >= 10 * 60000) { await reschedule(p, b); did.push("moved"); }
   } catch (e) { console.error("meet tick", e instanceof Error ? e.message : e); }
-  return { checked: rows.length, did, invited: await invite({ db, take, listed, e164, say }) };
+  return { checked: rows.length, did, invited: await invite({ db, take, e164, say, open: async (p: any) => { const near = await around(p); return !!near?.stores.length && (await times((await realtorOf()).id, near)).length > 0; } }) };
 }
 
 Deno.serve(async (req) => {
