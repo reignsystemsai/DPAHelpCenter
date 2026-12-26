@@ -107,7 +107,7 @@ async function plan(c: any, b: any) {
 // A listing office gave a different time: what the rest of that buyer's trip should look like now.
 async function change(a: any, b: any) {
   const all = take(await db.from("ft_showings").select(`id,slot,status,client_id,tour_id,trip,ft_homes(${HOME})`).eq("agent_id", a.id).in("status", OPEN).gt("slot", new Date().toISOString()).order("slot")).map((x: any) => ({ ...x, at: Date.parse(x.slot), day: slotView(Date.parse(x.slot)).day })), it = all.find((x: any) => x.id === b.id); if (!it) return { error: "That showing changed. Pull up the list again." };
-  if (!b.at) { const mine = all.filter((x: any) => x.client_id === it.client_id && x.status !== "confirmed"); return { open: (await times(a, { skip: mine.map((x: any) => x.id), own: mine.map((x: any) => x.at), today: true, wide: true })).map(slotView) }; }
+  if (!b.at) { const mine = all.filter((x: any) => x.client_id === it.client_id && x.status !== "confirmed"); return { open: (await times(a, { skip: mine.map((x: any) => x.id), own: mine.map((x: any) => x.at), today: true, wide: true })).map(slotView), day: it.day }; }
   const at = Date.parse(b.at), to = slotView(at || 0).day, group = all.filter((x: any) => x.client_id === it.client_id && (x.id === it.id || x.day === it.day || x.day === to)), loose = group.filter((x: any) => x.id !== it.id && x.status !== "confirmed"), skip = [it.id, ...loose.map((x: any) => x.id)], own = [it.at, ...loose.map((x: any) => x.at)];
   if (!(await times(a, { skip, own, today: true, wide: true })).includes(at) || group.some((x: any) => x.id !== it.id && x.status === "confirmed" && x.at === at)) return { error: "You're busy then. Pick another time they offered." };
   const hours = await times(a, { skip, own, today: true }), pt = (x: any) => ({ id: x.id, lat: Number(x.ft_homes.lat) || 0, lng: Number(x.ft_homes.lng) || 0, at: x.at }), trip = it.trip || {}, out: any[] = [], days = [...new Set([to, it.day])], floor = (d: string) => Math.min(...group.filter((x: any) => x.day === d).map((x: any) => x.at), d === to ? at : Infinity); let left: any[] = [];
@@ -289,7 +289,7 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
     return reply(await board());
   }
   if (b.action === "pro_move") {
-    const w: any = realtor ? await change(a, b) : { error: "Only the agent can do that." }; if (w.error) return reply(w, 409); if (!b.sure || w.open) return reply({ open: w.open, stops: w.stops });
+    const w: any = realtor ? await change(a, b) : { error: "Only the agent can do that." }; if (w.error) return reply(w, 409); if (!b.sure || w.open) return reply({ open: w.open, day: w.day, stops: w.stops });
     if (JSON.stringify(w.stops.map((x: any) => [x.id, x.at])) !== JSON.stringify(b.sure)) return reply({ stops: w.stops, fresh: true }); // something changed since they looked, so show it again
     if (!take(await db.rpc("ft_move", { p_agent: a.id, p_ids: w.stops.map((x: any) => x.id), p_slots: w.stops.map((x: any) => x.at), p_set: w.it.id }))) return reply({ error: "Your calendar just changed. Try that again." }, 409);
     const c = take(await db.from("ft_clients").select("*").eq("id", w.it.client_id).single()); await tell(c, `${a.first_name} updated your showings so the route still makes sense.\n\n${w.stops.map((x: any) => `${x.day}, ${x.time}: ${x.h.address}`).join("\n")}\n\nIf a time doesn't work, open the app to change it.`); return reply(await board());

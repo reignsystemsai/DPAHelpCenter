@@ -30,10 +30,10 @@ export function Route({ list, see, plan }: { list: Showing[]; see: (h: Home) => 
 }
 
 // The listing office gave another time. Pick it, and see the route we'd drive now before anything changes.
-type Fix = { open?: Slot[]; stops?: (Slot & { id: string; h: Home; was: string | null; set: boolean; tight: boolean; drive: number | null })[]; fresh?: boolean };
+type Fix = { open?: Slot[]; stops?: (Slot & { id: string; h: Home; was: string | null; set: boolean; tight: boolean; drive: number | null })[]; fresh?: boolean; day?: string };
 export function Move({ tok, id, address, done, back }: { tok: string; id: string; address: string; done: (b: Board) => void; back: () => void }) {
   const [f, setF] = useState<Fix | null>(null), [open_, setOpen_] = useState<Slot[]>([]), [day, setDay] = useState(''), [pick, setPick] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const go = async (x: Record<string, unknown>) => { setBusy(true); setErr(''); try { const r = await call<Fix & Board>('pro_move', { pro_token: tok, id, ...x }); if (r.open) { setOpen_(r.open); setDay((d) => d || r.open![0]?.day || ''); } else if (r.stops) { setF(r); if (r.fresh) setErr('Something just changed, so here is the new best route.'); } else done(r); } catch (e) { setErr((e as Error).message); } setBusy(false); };
+  const go = async (x: Record<string, unknown>) => { setBusy(true); setErr(''); try { const r = await call<Fix & Board>('pro_move', { pro_token: tok, id, ...x }); if (r.showings) done(r); else if (r.open) { setOpen_(r.open); setDay(r.open.some((x) => x.day === r.day) ? r.day! : r.open[0]?.day || ''); } else if (r.stops) { setF(r); if (r.fresh) setErr('Something just changed, so here is the new best route.'); } } catch (e) { setErr((e as Error).message); } setBusy(false); };
   useEffect(() => { go({}); }, []);
   return <View style={s.col}><Pressable accessibilityRole="button" onPress={f?.stops ? () => { setF(null); setErr(''); } : back} style={s.link}><Text style={s.a}>Back</Text></Pressable>
     {f?.stops ? <><View style={{ gap: 6 }}><H>Here's your best route now</H><Text style={s.mut}>{f.stops.some((x) => x.was && x.id !== id) ? 'We moved the rest around the new time so you stay on track.' : 'Nothing else has to move.'}</Text></View>
