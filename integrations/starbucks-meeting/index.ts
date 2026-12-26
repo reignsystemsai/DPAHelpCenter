@@ -2,6 +2,7 @@
 // LOCKED: texts go only to numbers in public.dpa_ready_allow.
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { applicationKey, decryptApplication } from "./crypto.mjs";
+import { invite } from "./invite.ts";
 import { late, miles, pick, reachable } from "./geo.mjs";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
@@ -17,10 +18,10 @@ const when = (at: string) => `${fmt(at, { weekday: "long", month: "short", day: 
 const get = async (url: string) => { const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw Error("Lookup " + r.status); return await r.json(); };
 
 // ---- Texts
+// Test mode: both the phone being texted and the customer it is about must be on the list.
+const listed = async (v: string) => !!v && !!take(await db.from("dpa_ready_allow").select("value").eq("value", v).maybeSingle());
 async function text(p: { id: string; phone: string; can_text: boolean; stopped_at?: string | null; about?: string }, step: string, body: string) {
   const to = e164(p.phone);
-  // Test mode: both the phone being texted and the customer it is about must be on the list.
-  const listed = async (v: string) => !!v && !!take(await db.from("dpa_ready_allow").select("value").eq("value", v).maybeSingle());
   const ok = await listed(to) && (!p.about || await listed(e164(p.about)));
   const why = p.stopped_at ? "stopped" : !p.can_text ? "no permission" : !ok ? "locked" : take(await db.rpc("ws_sms_stopped", { p_phone: to })) ? "stopped" : "";
   let status = why, id;
@@ -38,6 +39,7 @@ const place = (b: any) => `Starbucks\n${b.store.address || b.store.name}\n${when
 const STOP = "\n\nReply STOP to opt out.";
 const asRealtor = (p: any, r: any) => ({ id: p.id, phone: r.phone, can_text: true, about: p.phone });
 const say = {
+  invite: (p: any) => text(p, "meet_invite", `DPA Help Center\n\nCongratulations, ${p.first_name}! You're pre-approved.\n\nMeet your realtor at a Starbucks near you. Tap to pick a time:\n${PAGE}${p.token}${STOP}`),
   ask: (p: any, r: any, b: any) => text(asRealtor(p, r), "meet_ask", `DPA Help Center\n\n${p.first_name} wants to meet you.\n\n${place(b)}\n\nTap to answer YES or NO:\n${PAGE}r${b.respond_token}`),
   yes: (p: any, b: any) => text(p, "meet_confirmed", `DPA Help Center\n\nYour meeting has been confirmed.\n\n${place(b)}\n\nLook out for a phone call from your preferred realtor.${STOP}`),
   no: (p: any) => text(p, "meet_declined", `DPA Help Center\n\nThat time is no longer open. Tap to pick another time:\n${PAGE}${p.token}${STOP}`),
@@ -57,10 +59,13 @@ async function home(p: any) {
     } catch { console.error("meet: application address unavailable"); }
     if (!/^\d{5}$/.test(zip)) zip = String(take(await db.from("prephub_leads").select("zip").eq("id", p.lead_id).maybeSingle())?.zip || "").slice(0, 5);
   }
+  const from = (how: string) => console.log("meet: location from " + how); // never the address itself
   if (line) try { // the street only, never a name
     const c = (await get("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&format=json&address=" + encodeURIComponent(line)))?.result?.addressMatches?.[0]?.coordinates;
-    if (c) return { lat: c.y, lng: c.x };
-  } catch { /* the zip still works */ }
+    if (c) { from("application address"); return { lat: c.y, lng: c.x }; }
+    from("zip, the application street was not found on the map");
+  } catch { from("zip, address lookup was down"); }
+  else from("zip, no street on the application");
   if (!/^\d{5}$/.test(zip)) return null;
   const z = (await get("https://api.zippopotam.us/us/" + zip))?.places?.[0];
   return z ? { lat: +z.latitude, lng: +z.longitude } : null;
@@ -107,7 +112,7 @@ async function tick() {
       if (won.length) { await say.alert(p, take(await db.from("ws_realtors").select("*").eq("id", b.realtor_id).single()), b); did.push("alert"); }
     } else if (Date.now() - Date.parse(b.alerted_at) >= 10 * 60000) { await reschedule(p, b); did.push("moved"); }
   } catch (e) { console.error("meet tick", e instanceof Error ? e.message : e); }
-  return { checked: rows.length, did };
+  return { checked: rows.length, did, invited: await invite({ db, take, listed, e164, say }) };
 }
 
 Deno.serve(async (req) => {
