@@ -2,6 +2,8 @@
 // side: all = everyone, out = not signed up yet, in = signed up. days = before (-) or after (+) the last Tuesday.
 export const TOPICS = { '2026-12-29': 'the programs that can help with your down payment / closing costs', '2027-01-26': 'credit, and what really moves your score', '2027-02-23': 'income and debts, and how much home fits your budget', '2027-03-30': 'tax returns and job history, and how to get your file ready', '2027-04-27': 'what’s open right now in Florida and Georgia' };
 export const EVENT = [
+  { id: 'lateinvite', once: '2026-12-29', days: -2, at: '14:00', when: 'This month only · Sun, Dec 27, 2 PM', side: 'out', ch: 'email', about: 'The invite', subject: 'Tuesday at 7: more than one way to get help buying a home',
+    body: 'Hi {first},\n\nMost people hear about one down payment program and stop there if it doesn’t fit. There’s more than one way to get help.\n\nThis {date} at 7 PM Eastern, I’m going live to walk through it: {programs}. Each one has its own rules, and some open and close during the year.\n\nWe’ll also share some wins, and I’ll answer your questions live. You’ll meet people working toward the same thing you are.\n\nIt’s one hour, it’s free and it’s online. Come even if you’re just getting started.', buttons: [['Save my spot', 'register']] },
   { id: 'after', days: 1, at: '10:00', when: 'The day after · Wed 10 AM', side: 'all', ch: 'email', about: 'Keep going', subject: 'Let’s keep going, {first}',
     body: 'Last night was PREPHUB Live, our monthly get-together for people working toward their first home.\n\nWherever you are on the journey, stay on it. We do this every month, and you can keep coming until you have your keys. The next one is {next} at 7 PM Eastern.\n\nKnow somebody who’s thinking about buying? Bring them with you.', buttons: [['Save my spot', 'register'], ['Invite a friend', 'friend']] },
   { id: 'onething', days: -21, at: '10:00', when: '3 weeks before · Tue 10 AM', side: 'all', ch: 'email', about: 'Hold yourself accountable', subject: '{first}, what’s your one thing this month?',
@@ -22,12 +24,16 @@ export const EVENT = [
     body: 'Hi {first},\n\nPREPHUB Live is tomorrow at 7 PM Eastern. You don’t need a perfect score or all your paperwork. You just need to show up.\n\nIt’s one hour, it’s free, and you can join from your phone.', buttons: [['Save my spot', 'register']] },
   { id: 'tomorrowin', days: -1, at: '10:00', when: 'The day before · Mon 10 AM', side: 'in', ch: 'email', about: 'See you tomorrow', subject: 'Tomorrow at 7: your link is inside',
     body: 'Hi {first},\n\nI’ll see you tomorrow at 7 PM Eastern. Bring one win and one question.\n\nKeep this email so your link is easy to find.', buttons: [['Join PREPHUB Live', 'join'], ['Invite a friend', 'friend']] },
-  { id: 'tomorrowtext', days: -1, at: '10:00', when: 'The day before · Mon 10 AM', side: 'in', ch: 'text', about: 'See you tomorrow', subject: 'Text',
+  { id: 'tomorrowSms', days: -1, at: '10:00', when: 'The day before · Mon 10 AM', side: 'in', ch: 'text', about: 'See you tomorrow', subject: 'Text',
     body: 'Hi {first}, it’s Doug with DPA Help Center. PREPHUB Live is tomorrow at 7 PM ET. Bring a win or a question. Join here: {join} Reply STOP to opt out.' },
   { id: 'todayout', days: 0, at: '09:00', when: 'Event day · Tue 9 AM', side: 'out', ch: 'email', about: 'There’s still time', subject: 'Tonight at 7 PM Eastern',
     body: 'Hi {first},\n\nWe’re live tonight at 7 PM Eastern. We’ll share some wins, I’ll teach {topic}, and then I’ll take your questions.\n\nThere’s still time to save your spot.', buttons: [['Save my spot', 'register']] },
   { id: 'todayin', days: 0, at: '09:00', when: 'Event day · Tue 9 AM', side: 'in', ch: 'email', about: 'Tonight’s the night', subject: 'Tonight at 7 PM Eastern: here’s your link',
     body: 'Hi {first},\n\nTonight’s the night. The room opens at 6:50, and we start right at 7 PM Eastern.\n\nHave your win and your question ready. I’ll see you there.', buttons: [['Join PREPHUB Live', 'join']] },
-  { id: 'hourtext', days: 0, at: '18:00', when: 'Event day · Tue 6 PM', side: 'in', ch: 'text', about: 'One hour to go', subject: 'Text',
+  { id: 'hourSms', days: 0, at: '18:00', when: 'Event day · Tue 6 PM', side: 'in', ch: 'text', about: 'One hour to go', subject: 'Text',
     body: '{first}, PREPHUB Live starts in 1 hour. Tap to join: {join} Reply STOP to opt out.' },
 ];
+
+export const PROGRAMS = { FL: 'state programs like Florida Hometown Heroes and the Florida bond program, county programs, and lender programs', GA: 'Georgia Dream, local programs and lender programs' };
+export const FIELDS = ['first', 'date', 'next', 'topic', 'programs', 'join'];
+export const fill = (text, values) => String(text || '').replace(/\{([a-z]+)\}/g, (m, k) => values[k] ?? m);

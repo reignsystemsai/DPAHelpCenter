@@ -9,6 +9,7 @@ on:
       - supabase/functions/**
       - supabase/migrations/**
       - manager/dpa-email-brand.mjs
+      - manager/event-track.mjs
       - manager/dpa-state-offer.mjs
       - manager/dpa-readiness-templates.mjs
       - manager/nurture-templates.mjs
