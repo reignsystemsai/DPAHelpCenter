@@ -49,4 +49,4 @@ export function answerWords(c, r, link) {
   return `${ok} What day and time work for you? You can reply with it, or pick one here: ${link}`;
 }
 export const answerMail = (c, words) => { const m = letter(/^re:/i.test(c.subject || "") ? c.subject : "Re: " + (c.subject || "Your call"), words.replace(/'/g, "’").split(/(?<=[.?]) (?=[A-Z])/)); return m; };
-export const movedText = (c, slot) => `DPA Help Center: Call moved.\n\n${c.name || "Client"}\n${pretty(c.phone)}\n\nNew time: ${when(slot)}\nIt was: ${when(c.slot)}`;
+export const movedText = (c, slot) => `DPA Help Center: Call moved.\n\n${c.name || "Client"}\n${pretty(c.phone)}\n\nNew time: ${when(slot)}${when(slot) === when(c.slot) ? "" : `\nIt was: ${when(c.slot)}`}`;
