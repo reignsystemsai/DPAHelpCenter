@@ -5,11 +5,17 @@ export const DOWN = 3.5, YEARS = 30;
 export const usd = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
 export const day = (d: string, y = false) => new Date(d.length === 10 ? d + 'T12:00:00Z' : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(y ? { year: 'numeric' } : {}), timeZone: 'America/New_York' });
 export const taxRate = (h: Home) => (h.state === 'FL' ? 0.018 : 0.012), coverRate = (h: Home) => (h.kind === 'Townhome' ? 0.006 : h.state === 'FL' ? 0.012 : 0.006);
-export function monthly(h: Home, down: number, rate: number) {
-  const loan = h.price * (1 - down / 100), r = rate / 1200, p = [
-    ['Loan payment', (loan * r) / (1 - (1 + r) ** (-12 * YEARS))], ['Property taxes', (h.price * taxRate(h)) / 12], ['Home insurance', (h.price * coverRate(h)) / 12],
-    ['Mortgage insurance', down < 20 ? (loan * 0.0075) / 12 : 0], ['HOA fee', h.hoa || 0]] as [string, number][];
-  return { parts: p, total: p.reduce((a, x) => a + x[1], 0), loan };
+// What a buyer can change. Anything left alone is figured for them. va: military buyers, who pay no monthly mortgage insurance.
+export type Mine = { years?: number; pmi?: boolean; va?: boolean; taxes?: number | null; cover?: number | null; hoa?: number | null };
+export function monthly(h: Home, down: number, rate: number, m: Mine = {}) {
+  const n = 12 * (m.years || YEARS), loan = h.price * (1 - down / 100), r = rate / 1200, pmi = down < 20 && !m.va ? (loan * 0.0075) / 12 : 0;
+  const p = { loan: r ? (loan * r) / (1 - (1 + r) ** -n) : loan / n, taxes: m.taxes ?? (h.price * taxRate(h)) / 12, cover: m.cover ?? (h.price * coverRate(h)) / 12, pmi: m.pmi === false ? 0 : pmi, hoa: m.hoa ?? h.hoa ?? 0 };
+  return { ...p, could: pmi, total: p.loan + p.taxes + p.cover + p.pmi + p.hoa, borrow: loan };
+}
+// A common rule of thumb: about 31% of income for the home, and 43% for the home plus other debts. A guide, never an approval.
+export function afford(income: number, debts: number, rate: number) {
+  const pay = Math.max(0, Math.floor(Math.min((income / 12) * 0.31, (income / 12) * 0.43 - debts) / 50) * 50), one = monthly({ price: 1e5, state: 'FL', kind: 'House', hoa: 0 } as Home, DOWN, rate).total / 1e5;
+  return { pay, price: Math.round(pay / one / 5000) * 5000 };
 }
 export const listed = (h: Home) => (h.listed_on ? Math.max(0, Math.round((Date.now() - Date.parse(h.listed_on + 'T12:00:00Z')) / 864e5)) : null);
 export const nextOpen = (h: Home) => h.opens?.find((o) => Date.parse(o.to) > Date.now());
