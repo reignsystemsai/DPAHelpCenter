@@ -1,33 +1,37 @@
 // PrepHub > Nurture tracks: every track in one place. Tap a track to see each step, tap a step to read the exact words.
 // The words come from the same files and tables that send them, so this page can't drift from what people really get.
-import { templates } from './nurture-templates.mjs?v=10';
-import { smsSteps } from './prephub-sms-plan.mjs';
+import { templates, taxHelpButton } from './nurture-templates.mjs?v=11';
+import { helpText, partnerText } from './tax-help-words.mjs?v=1';
+import { smsSteps, taxSmsSteps } from './prephub-sms-plan.mjs?v=2';
 import { rows as PATHS } from './credit-journey-model.mjs';
 import { DPA_READINESS_STAGES } from './dpa-readiness-templates.mjs';
 import { EVENT, TOPICS, PROGRAMS } from './event-track.mjs?v=4';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
 const mail = (k, when, sent, extra = {}) => { const [subject, , body] = templates[k]; return { when, ch: 'email', subject, body, sent, ...extra }; };
-const text = (k, when) => { const s = smsSteps.find(q => q[0] === k); return { when: when || s[2], ch: 'text', subject: 'Text', body: 'DPA Help Center: ' + s[3] + ' Reply STOP to opt out.', sent: new RegExp('^prephub_sms_' + k + '$') }; };
+const text = (k, when) => { const s = [...smsSteps, ...taxSmsSteps].find(q => q[0] === k); return { when: when || s[2], ch: 'text', subject: 'Text', body: 'DPA Help Center: ' + s[3] + ' Reply STOP to opt out.', sent: new RegExp('^prephub_sms_' + k.replace('tax_', '') + '$') }; };
 const call = (when, subject, body) => ({ when, ch: 'call', subject, body });
-const section = (area, tool) => [
-  mail('engaged', 'When this is their next step', new RegExp('engaged-start-' + tool)), text('step_7', '7 quiet days'),
-  call('7 quiet days', 'Daisy checks in', 'She asks what’s holding them up on ' + area + ' and helps them take the next step.'), text('step_14', '14 quiet days'),
-  call('14 quiet days', 'Daisy checks in again', 'A second try if they still haven’t moved on ' + area + '.'), text('step_30', '30 quiet days'), mail('completed', 'When they finish it', /autopilot_completed/)];
-// Income runs two versions of days 3, 10 and 21: one for income and debts, one for work history. Each person gets the one they need.
-const income = () => { const [start, t7, c7, t14, c14, t30, done] = section('income and debts', '(dti|job)'), two = d => [['dti', 'income and debts'], ['job', 'work history']].map(([k, n]) => mail('income-' + k + '-' + d, d + ' quiet days', new RegExp('income-' + k + '-' + d + '$'), { about: 'If it’s their ' + n, buttons: [[k === 'job' ? 'Open my work history' : 'Open my calculator']] }));
-  return [start, ...two(3), t7, c7, ...two(10), t14, c14, ...two(21), t30, mail('income-month', 'Every month they stay quiet', /income-month-/, { buttons: [['Open my calculator']] }), done]; };
+const section = (area, tool, tx = tool === 'taxes' ? 'tax_' : '') => [
+  mail('engaged', 'When this is their next step', new RegExp('engaged-start-' + tool)), text(tx + 'step_7', '7 quiet days'),
+  call('7 quiet days', 'Daisy checks in', 'She asks what’s holding them up on ' + area + ' and helps them take the next step.'), text(tx + 'step_14', '14 quiet days'),
+  call('14 quiet days', 'Daisy checks in again', 'A second try if they still haven’t moved on ' + area + '.'), text(tx + 'step_30', '30 quiet days'), mail('completed', 'When they finish it', /autopilot_completed/)];
+// Income and Taxes run two versions of days 3, 10 and 21. Each person gets the one that fits them.
+const buttons = (key, main) => [[main], ...(taxHelpButton(key) ? [[taxHelpButton(key)]] : [])];
+const helped = (area, tool, id, two, button) => { const [start, t7, c7, t14, c14, t30, done] = section(area, tool), pair = d => two.map(([k, who, b]) => mail(id + '-' + k + '-' + d, d + ' quiet days', new RegExp(id + '-' + k + '-' + d + '$'), { about: who, buttons: buttons(id + '-' + k + '-' + d, b || button) }));
+  return [start, ...pair(3), t7, c7, ...pair(10), t14, c14, ...pair(21), t30, mail(id + '-month', 'Every month they stay quiet', new RegExp(id + '-month-'), { buttons: buttons(id + '-month', button) }), done]; };
+const income = () => helped('income and debts', '(dti|job)', 'income', [['dti', 'If it’s their income and debts'], ['job', 'If it’s their work history', 'Open my work history']], 'Open my calculator');
+const taxes = () => [...helped('taxes', 'taxes', 'taxes', [['copy', 'If they filed and need their copy'], ['file', 'If they haven’t filed both years']], 'Open my tax page'), mail('taxes-season', 'Once a year, in late January', /taxes-season-/, { buttons: buttons('taxes-season', 'Open my tax page') }), { when: 'The moment they tap Help me file my taxes', ch: 'text', subject: 'Text', about: 'To the client', body: helpText({ first: '{first_name}' }) }, { when: 'The moment they tap Help me file my taxes', ch: 'text', subject: 'Text', about: 'To your tax professional', body: partnerText({ name: 'Maria Lopez', phone: '3055550100' }) }];
 export const TRACKS = [
   { id: 'start', name: 'Getting started', who: 'New people, until they log in', people: x => !x.D && !x.lg, steps: () => [text('welcome'), mail('welcome', 'Right after signup', /autopilot_welcome$|intake_(welcome|lets_talk)/), call('Right after signup', 'Daisy’s welcome call', 'She welcomes them, tells them about PREPHUB and offers the link.'), text('missed'), text('login_2', 'Day 2, if they haven’t logged in'), mail('day-2', 'Day 2', /autopilot_day-2$/), call('Day 3', 'Daisy calls', 'Second try, at a different time of day.'), text('login_4', 'Day 4, if they haven’t logged in'), mail('day-5', 'Day 5', /autopilot_day-5$/), text('login_7', 'Day 7, if they haven’t logged in'), call('Day 10', 'Daisy calls', 'Third try.'), mail('day-14', 'Day 14', /autopilot_day-14$/), text('login_14', 'Day 14, last login reminder'), mail('day-21', 'Day 21', /autopilot_day-21$/), mail('day-30', 'Day 30', /autopilot_day-30$/), mail('monthly', 'Every month after that', /autopilot_month-email/)] },
   { id: 'credit', name: 'Credit', who: 'Credit is what they need to work on', people: x => x.C && !x.D, credit: true },
-  { id: 'taxes', name: 'Taxes', who: 'Missing one or both tax returns', people: x => x.T && !x.D, thin: true, steps: () => section('taxes', 'taxes') },
+  { id: 'taxes', name: 'Taxes', who: 'Missing one or both tax returns', people: x => x.T && !x.D, steps: () => taxes() },
   { id: 'income', name: 'Income', who: 'Income, debts and job history', people: x => (x.I || x.J) && !x.D, steps: () => income() },
   { id: 'ready', name: 'DPA ready', who: '100% ready, until they apply', people: x => x.D, steps: () => [text('dpa_start', 'When they reach 100%'), ...[['ready', 'When they reach 100%'], ['unwatched', '24 hours, workshop not watched'], ['watched', 'After they watch the workshop'], ['day2', 'Day 2 of an open application'], ['day5', 'Day 5 of an open application'], ['submitted', 'When they submit']].map(([k, when]) => ({ when, ch: 'email', subject: DPA_READINESS_STAGES[k].label, body: DPA_READINESS_STAGES[k].preheader + '\n\nThe full email is built for each person, with their own links.', sent: new RegExp('dpa_journey_' + { ready: 'ready', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', day2: 'application_open_2d', day5: 'application_open_5d', submitted: 'application_submitted' }[k]) })), text('dpa_resume', 'Day 3 of an unfinished application')] },
   { id: 'event', name: 'PREPHUB Live', who: 'Everyone, every month, until they buy', people: () => true, event: true },
 ];
 // Sample name, date and topic, so each message reads the way a person will see it.
 const next = Object.keys(TOPICS).filter(d => Date.parse(d + 'T23:59:00-05:00') > Date.now()).sort(), long = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : 'the last Tuesday of the month';
-const SAMPLE = { first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', application_link: '[their link]', score: '75', section: 'their next step' };
+const SAMPLE = { first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', tax_link: '[their tax page]', tax_help_link: '[one tap for help]', application_link: '[their link]', score: '75', section: 'their next step' };
 const fill = v => String(v || '').replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 const month = Date.now() - 30 * 864e5;
 export function nurture({ people, client, redraw }) {

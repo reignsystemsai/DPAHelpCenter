@@ -193,3 +193,12 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 .mbx .em-m{padding:16px 0;border-top:1px solid rgba(2,17,36,.08)}.mbx .em-m p{margin:4px 0 12px;font-size:13px;color:#5A6478}.mbx .em-m div{font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.mbx .em-m div b{color:#D22630}
 .mbx .em-do{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px}.mbx .em-do>*{border:0;border-radius:14px;padding:12px 18px;min-height:44px;background:#021124;color:#fff;font:700 14px Inter,Arial,sans-serif;text-decoration:none;cursor:pointer}.mbx .em-do button{background:#fff;color:#021124;box-shadow:0 8px 22px rgba(2,17,36,.08)}
 .mbx .ix>*{min-width:0}
+
+/* Referrals: who went to which partner */
+.mbx .rf{padding:24px 26px}.mbx .rf h3{font:800 20px Inter,Arial,sans-serif}
+.mbx .rf-s{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
+.mbx .rf-s>div{display:grid;gap:3px;padding:18px 20px;border-radius:16px;background:linear-gradient(180deg,#fff,#EEF3FC);box-shadow:0 6px 20px rgba(2,17,36,.06)}
+.mbx .rf-s b{font:300 38px/1 Inter,Arial,sans-serif;color:#021124}.mbx .rf-s strong{font-size:15px;color:#021124}.mbx .rf-s span{font-size:15px;color:#D22630;font-weight:700}.mbx .rf-s small{font-size:13.5px;color:#5A6478}
+.mbx .rf-l{margin-top:14px;overflow-x:auto;scrollbar-width:none}.mbx .rf-l::-webkit-scrollbar{display:none}
+.mbx .rf-l>div{display:grid;grid-template-columns:minmax(140px,1.2fr) minmax(210px,1.6fr) 90px 140px;gap:14px;align-items:center;min-width:620px;padding:13px 4px;border-top:1px solid #E6EBF4;font-size:15px;color:#46516a}
+.mbx .rf-l strong{color:#021124}.mbx .rf-l em{font-style:normal;font-weight:700;color:#021124}.mbx .rf-l em.no{color:#D22630}.mbx .rf-l time{color:#5A6478;font-size:14px}
