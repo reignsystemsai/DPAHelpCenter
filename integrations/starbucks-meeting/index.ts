@@ -34,7 +34,7 @@ async function text(p: { id: string; phone: string; can_text: boolean; stopped_a
   }
   await db.from("dpa_ready_log").insert({ person_id: p.id, channel: "text", step, body, status, provider_id: id });
 }
-const place = (b: any) => `Starbucks, ${b.store.name}\n${b.store.address ? b.store.address + "\n" : ""}${when(b.slot)}`;
+const place = (b: any) => `Starbucks\n${b.store.address || b.store.name}\n${when(b.slot)}`;
 const STOP = "\n\nReply STOP to opt out.";
 const asRealtor = (p: any, r: any) => ({ id: p.id, phone: r.phone, can_text: true, about: p.phone });
 const say = {
