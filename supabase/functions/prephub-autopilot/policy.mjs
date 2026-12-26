@@ -113,16 +113,16 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
     if (lead.score >= 75) push("almost-ready","email","at100",activity);
     // Income track: only for people who went quiet. Opening PREPHUB, finishing a step or answering us restarts the clock.
     // Each day 3, 10 and 21 email goes to a person once, ever. The monthly one goes at most once a calendar month.
+    const quiet=Math.max(activity,at(lead.lastReplyAt||0));
     if (["dti","job"].includes(lead.section)) {
-      const quiet=Math.max(activity,at(lead.lastReplyAt||0));
       for (const [day,ttl] of [[3,5],[10,7],[21,10]]) push("income-"+lead.section+"-"+day,"email",null,quiet+day*DAY,{expires:quiet+(day+ttl)*DAY});
       const cycle=Math.floor((now-quiet)/(30*DAY)), due=quiet+cycle*30*DAY;
       if(cycle>=2) push("income-month-"+date(due).slice(0,7),"email",null,due,{expires:due+7*DAY});
     }
     const script = ({dti:42,job:43,taxes:44})[lead.section] ?? 60;
     const credit=lead.section==="credit";
-    push("stalled-7-"+version,credit?"task":"call",null,activity+7*DAY,credit?{}:{script});
-    push("stalled-14-"+version,credit?"task":"call",null,activity+14*DAY,credit?{}:{script});
+    push("stalled-7-"+version,credit?"task":"call",null,quiet+7*DAY,credit?{}:{script});
+    push("stalled-14-"+version,credit?"task":"call",null,quiet+14*DAY,credit?{}:{script});
     return pending;
   }
   const legacy = Boolean(lead.legacyAt), start = legacy ? at(lead.legacyAt) : created;
