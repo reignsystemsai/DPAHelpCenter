@@ -1,18 +1,18 @@
 // PrepHub > Nurture tracks: every track in one place. Tap a track to see each step, tap a step to read the exact words.
 // The words come from the same files and tables that send them, so this page can't drift from what people really get.
-import { templates, taxHelpButton, startButton, creditCall, offersCreditCall } from './nurture-templates.mjs?v=13';
+import { templates, taxHelpButton, startButton, creditCall, offersCreditCall, strongCall } from './nurture-templates.mjs?v=14';
 import { firstText } from './first-text.mjs?v=1';
 import { renderWelcomeV2 } from './dpa-welcome-v2.mjs?v=2';
 import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
-import { smsSteps, taxSmsSteps } from './prephub-sms-plan.mjs?v=3';
+import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=4';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
 import { DPA_READINESS_STAGES } from './dpa-readiness-templates.mjs';
 import { EVENT, TOPICS, PROGRAMS } from './event-track.mjs?v=4';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
 const mail = (k, when, sent, extra = {}) => { const [subject, , body] = templates[k]; return { when, ch: 'email', subject, body, sent, ...extra }; };
-const text = (k, when) => { const s = [...smsSteps, ...taxSmsSteps].find(q => q[0] === k); return { when: when || s[2], ch: 'text', subject: 'Text', body: 'DPA Help Center: ' + s[3] + ' Reply STOP to opt out.', sent: new RegExp('^prephub_sms_' + k.replace('tax_', '') + '$') }; };
+const text = (k, when) => { const s = [...smsSteps, ...taxSmsSteps, ...incomeSmsSteps].find(q => q[0] === k); return { when: when || s[2], ch: 'text', subject: 'Text', body: 'DPA Help Center: ' + s[3] + ' Reply STOP to opt out.', sent: new RegExp('^prephub_sms_' + k.replace(/^(?:tax|income|job)_/, '') + '$') }; };
 const call = (when, subject, body) => ({ when, ch: 'call', subject, body });
 const section = (area, tool, tx = tool === 'taxes' ? 'tax_' : '') => [
   mail('engaged', 'When this is their next step', new RegExp('engaged-start-' + tool)), text(tx + 'step_7', '7 quiet days'),
@@ -22,7 +22,9 @@ const section = (area, tool, tx = tool === 'taxes' ? 'tax_' : '') => [
 const buttons = (key, main) => [[main], ...(taxHelpButton(key) ? [[taxHelpButton(key)]] : [])];
 const helped = (area, tool, id, two, button) => { const [start, t7, c7, t14, c14, t30, done] = section(area, tool), pair = d => two.map(([k, who, b]) => mail(id + '-' + k + '-' + d, d + ' quiet days', new RegExp(id + '-' + k + '-' + d + '$'), { about: who, buttons: buttons(id + '-' + k + '-' + d, b || button) }));
   return [start, ...pair(3), t7, c7, ...pair(10), t14, c14, ...pair(21), t30, mail(id + '-month', 'Every month they stay quiet', new RegExp(id + '-month-'), { buttons: buttons(id + '-month', button) }), done]; };
-const income = () => helped('income and debts', '(dti|job)', 'income', [['dti', 'If it’s their income and debts'], ['job', 'If it’s their work history', 'Open my work history']], 'Open my calculator');
+const income = () => { const DTI = 'If it’s their income and debts', JOB = 'If it’s their work history', list = helped('income and debts', '(dti|job)', 'income', [['dti', DTI], ['job', JOB, 'Open my work history']], 'Open my calculator');
+  return list.flatMap((s, i) => { if (i === 0) return [['dti', DTI, 'Open my calculator'], ['job', JOB, 'Open my work history']].map(([k, about, b]) => mail('income-' + k + '-start', 'When this is their next step', new RegExp('engaged-.+-' + k + '-'), { about, buttons: [['Watch the video'], [b]] }));
+    const d = s.ch === 'text' && /^\d+/.exec(s.when)?.[0]; return d ? [['income', DTI], ['job', JOB]].map(([k, about]) => ({ ...text(k + '_step_' + d, s.when), about })) : [s]; }); };
 const taxes = () => [...helped('taxes', 'taxes', 'taxes', [['copy', 'If they filed and need their copy'], ['file', 'If they haven’t filed both years']], 'Open my tax page'), mail('taxes-season', 'Once a year, in late January', /taxes-season-/, { buttons: buttons('taxes-season', 'Open my tax page') }), { when: 'The moment they tap Help me file my taxes', ch: 'text', subject: 'Text', about: 'To the client', body: helpText({ first: '{first_name}' }) }, { when: 'The moment they tap Help me file my taxes', ch: 'text', subject: 'Text', about: 'To your tax professional', body: partnerText({ name: 'Maria Lopez', phone: '3055550100' }) }];
 // Getting started: the welcome text and email shown here are the ones that really go out at signup.
 const welcomeEmail = () => renderWelcomeV2({ firstName: 'Maria', score: 75, state: 'FL', nextStep: 'credit', bookUrl: 'https://www.dpahelpcenter.com/', unsubscribeUrl: 'https://www.dpahelpcenter.com/' }).text.split('\n\n').filter(l => !/^Unsubscribe/.test(l)).map(l => l.replace(/: https:\S+$/, ' [their booking page]')).join('\n\n');
@@ -42,7 +44,7 @@ export const TRACKS = [
 ];
 // Sample name, date and topic, so each message reads the way a person will see it.
 const next = Object.keys(TOPICS).filter(d => Date.parse(d + 'T23:59:00-05:00') > Date.now()).sort(), long = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : 'the last Tuesday of the month';
-const SAMPLE = { chosen_plan: 'Credit Review + Plan', check_back_date: 'January 30', readiness_score: '75', first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', tax_link: '[their tax page]', tax_help_link: '[one tap for help]', application_link: '[their link]', score: '75', section: 'their next step', next: 'your credit', next_step: 'your credit', standing: 'Your readiness score is 75%.', score_line: 'your readiness score is 75%', step_link: '[their link]' };
+const SAMPLE = { chosen_plan: 'Credit Review + Plan', check_back_date: 'January 30', readiness_score: '75', first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', tax_link: '[their tax page]', tax_help_link: '[one tap for help]', income_link: '[their calculator link]', job_link: '[their work history link]', application_link: '[their link]', score: '75', section: 'their next step', next: 'your credit', next_step: 'your credit', standing: 'Your readiness score is 75%.', score_line: 'your readiness score is 75%', step_link: '[their link]' };
 const fill = v => String(v || '').replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 const month = Date.now() - 30 * 864e5;
 export function nurture({ people, client, redraw }) {
@@ -101,7 +103,7 @@ export function nurture({ people, client, redraw }) {
   const inside = t => {
     where = t.id;
     if (t.event) return [...board(), eventFlow()];
-    if (!t.credit) return [...(/^(taxes|income)$/.test(t.id) ? [H('div', 'nt-k', H('strong', '', 'Working on it? We leave them alone.'), H('span', '', 'Opening PREPHUB, finishing a step, or texting or calling us back starts the count over.')), arrow()] : []), flow(t.steps())];
+    if (!t.credit) return [...(/^(taxes|income)$/.test(t.id) ? [H('div', 'nt-k', H('strong', '', 'Working on it? We leave them alone.'), H('span', '', 'Opening PREPHUB, finishing a step, or texting or calling us back starts the count over.')), H('div', 'nt-k', H('strong', '', '640+ credit and $70K+ income? They get your calendar.'), H('span', '', 'Every email here adds “' + strongCall[0] + '” with a Book my call button.')), arrow()] : []), flow(t.steps())];
     if (!credit) return [H('p', 'nt-s', 'Loading…')];
     const all = creditSteps();
     const note = (t, w) => H('div', 'nt-k', H('strong', '', t), H('span', '', w));

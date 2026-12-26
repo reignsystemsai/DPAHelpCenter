@@ -3,7 +3,7 @@
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
-import { nurture } from './nurture-tracks.mjs?v=9';
+import { nurture } from './nurture-tracks.mjs?v=10';
 import { inboxes } from './inboxes.mjs?v=3';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
@@ -599,12 +599,14 @@ const page = {
   prephub() {
     // The PREPHUB total is everyone who came in; the sections below add back up to it.
     const A = pool(() => 1), a = A.filter(x => !isArc(x)), pre = a.filter(x => !x.D), cold = pre.filter(x => !engaged(x)), warm = pre.filter(engaged), ready = a.filter(x => x.D);
-    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], () => 1, (q, i) => i === 1 ? q.filter(x => x.lg).length + ' logged in · ' + q.filter(x => x.bk).length + ' booked' : '\u00a0'), split(), unfinished(),
+    return [track(...ROADS.P.slice(0, 2), A, ROADS.P[2], () => 1, (q, i) => i === 1 ? q.filter(x => x.lg).length + ' logged in · ' + q.filter(x => x.bk).length + ' booked' : '\u00a0'), split(), unfinished(), page.strong('Pstrong'),
       group('p1', 'New / Not Engaged', 'no login, booking or call yet', cold, 'P', st(cold)),
       group('p2', 'Engaged / Preparation', 'logged in, booked or picked up', warm, 'P', st(warm)),
       group('p4', 'DPA Ready', '100% ready, with the DPA Department', ready, 'D', st(ready)),
       group('p3', 'Archived', 'quiet, kept for later', A.filter(isArc), 'P'), messages('P', A)];
   },
+  // Good credit and good income, held up by something small. They come first, whatever they are working on.
+  strong(id) { const q = pool(x => !x.D && x.cr >= 640 && x.inc >= HIGH).filter(x => !isArc(x)); return group(id, 'Worth sorting out', '640+ credit and $70K+ income, not at 100% yet', q, 'P', st(q)); },
   dept(k, title, goal, extra, gs) {
     const A = pool(x => x[k] && !x.D), a = A.filter(x => !isArc(x));
     return [...(ROADS[k] ? [track(...ROADS[k].slice(0, 2), A, ROADS[k][2], x => x[k] && !x.D)] : [bar('', x => x[k] && !x.D), note(x => x[k] && !x.D),
@@ -615,9 +617,9 @@ const page = {
   credit: () => CV ? mirror() : page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.pu && !x.rc], ['Collect the credit report', 'picked up, no report yet', x => x.pu && !x.rc], ['Review the report', 'report is in', x => x.rc && !x.pd], ['Paid', 'being worked', x => x.rc && x.pd]]),
   tax: () => { const all = page.dept('T', 'Taxes', 'goal: last 2 returns filed and uploaded', [['Contacted', 'ct'], ['Taxes done', 'dT']],
-    [['Asked for help filing', 'they tapped Help me file my taxes', x => x.th && !x.dT], ['Needs a live call', 'nobody has reached them yet', x => !x.th && !x.ok && !x.dT], ['Get the returns uploaded', 'contacted, not finished', x => !x.th && x.ok && !x.dT], ['Taxes done', 'finished', x => x.dT]]); all.splice(1, 0, referrals('tax')); return all; },
-  review: () => page.dept('R', 'Income', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
-    [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Income done', 'finished', rDone]]),
+    [['Asked for help filing', 'they tapped Help me file my taxes', x => x.th && !x.dT], ['Needs a live call', 'nobody has reached them yet', x => !x.th && !x.ok && !x.dT], ['Get the returns uploaded', 'contacted, not finished', x => !x.th && x.ok && !x.dT], ['Taxes done', 'finished', x => x.dT]]); all.splice(1, 0, referrals('tax'), page.strong('Tstrong')); return all; },
+  review: () => { const all = page.dept('R', 'Income', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
+    [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Income done', 'finished', rDone]]); all.splice(1, 0, page.strong('Rstrong')); return all; },
   crm() {
     const a = sel().filter(x => x.D && !isArc(x)), nw = a.filter(born), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(nw, 'hp'), cl = sum(nw.filter(x => /closed/i.test(x.stg || '')), 'hp');
     return [track(...ROADS.D.slice(0, 2), pool(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),

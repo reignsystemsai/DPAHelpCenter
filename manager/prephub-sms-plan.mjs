@@ -30,13 +30,23 @@ export const taxSmsSteps = [
   ["tax_step_14","engaged","14 quiet days", "Hi {first_name}, still need to file your taxes? Tap here and we'll connect you with one of our preferred tax professionals: {tax_help_link}"],
   ["tax_step_30","engaged","30 quiet days", "Hi {first_name}, down payment money runs out. Don't let your taxes hold you up. Pick up where you left off: {tax_link}"],
 ];
-export const stepTextKey = (kind, section) => /^step_(?:7|14|30)$/.test(kind) && section === "taxes" ? "tax_"+kind : kind;
-const byKey=new Map([...smsSteps,...taxSmsSteps].map(step=>[step[0],step[3]]));
+// The same for people working on their income and debts, or their work history.
+export const incomeSmsSteps = [
+  ["income_step_7","engaged","7 quiet days", "Hi {first_name}, a lender will ask what you make and what you owe. Put your numbers in the calculator and see where you stand: {income_link}"],
+  ["income_step_14","engaged","14 quiet days", "Hi {first_name}, want to know how much house fits your budget? If you're buying with somebody, add their income too: {income_link}"],
+  ["income_step_30","engaged","30 quiet days", "Hi {first_name}, the last Hometown Heroes round was gone in about six months. Get your income done now, so you're ready for the next one: {income_link}"],
+  ["job_step_7","engaged","7 quiet days", "Hi {first_name}, your work history is next. Start with the job you have today. It takes a few minutes: {job_link}"],
+  ["job_step_14","engaged","14 quiet days", "Hi {first_name}, changed jobs or went 1099? That doesn't automatically stop you. Put your dates in here: {job_link}"],
+  ["job_step_30","engaged","30 quiet days", "Hi {first_name}, the last Hometown Heroes round was gone in about six months. Get your work history done now, so you're ready for the next one: {job_link}"],
+];
+const STEP_SETS = { taxes: "tax_", dti: "income_", income: "income_", job: "job_", employment: "job_" };
+export const stepTextKey = (kind, section) => /^step_(?:7|14|30)$/.test(kind) && STEP_SETS[section] ? STEP_SETS[section]+kind : kind;
+const byKey=new Map([...smsSteps,...taxSmsSteps,...incomeSmsSteps].map(step=>[step[0],step[3]]));
 export const approvedSmsFormat = body => "DPA Help Center: "+String(body).trim()+" Reply STOP to opt out.";
 export function renderSmsStep(key,context={}) {
   const copy=byKey.get(key);
   if(!copy)throw Error("Unknown PREPHUB SMS step");
-  const values={prephub_link:smsLinks.prephub,tax_link:smsLinks.prephub+"?view=taxes",tax_help_link:smsLinks.prephub+"?view=taxes&tax_help=1",application_link:smsLinks.application,
+  const values={prephub_link:smsLinks.prephub,tax_link:smsLinks.prephub+"?view=taxes",income_link:smsLinks.prephub+"?view=income",job_link:smsLinks.prephub+"?view=employment",tax_help_link:smsLinks.prephub+"?view=taxes&tax_help=1",application_link:smsLinks.application,
     step_link:smsLinks.prephub+"?view="+nextPage(context.step_key),next_step:nextWords(context.step_key),score_line:scoreText(context.score),...context};
   return approvedSmsFormat(copy.replace(/\{([a-z_]+)\}/g,(match,token)=>{
     const value=values[token];
