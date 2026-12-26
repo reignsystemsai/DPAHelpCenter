@@ -3,6 +3,7 @@
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
+import { nurture } from './nurture-tracks.mjs?v=1';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
 
@@ -537,7 +538,10 @@ const HOME = {
 
 const BT = bdmTeams({ client: supabaseClient, inTime: inT, redraw: () => all(), top: () => { const t = bar('', () => 0); [...t.querySelectorAll('select')].slice(0, -1).forEach(q => q.remove()); t.prepend(H('h2', 'cv-wm', 'DOUG’S ', H('span', '', 'TEAM'))); return t; } });
 
+const NT = nurture({ people: () => P, client: supabaseClient, redraw: () => all() });
+
 const page = {
+  nurture: () => NT.page(),
   bdm: () => BT.isOpen() ? [] : BT.page(),
   leadleve() {
     const C = callsIn(), told = c => c.talked || c.done, rung = c => c.called || c.picked || told(c), top = bar('', () => 1); top.prepend(H('h2', 'cv-wm', 'LEAD', H('span', '', 'LEVE')));
@@ -704,6 +708,7 @@ function build() {
   $('#nav-group-dashboards').prepend(home, nav('crm'));
   const subs = H('div'); subs.id = 'mbSubs'; nav('prephub').after(subs);
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
+  const tracks = mk('nurture', 'Nurture tracks', 'Nurture tracks', 'Every text, email and call, track by track.'); tracks.addEventListener('click', () => NT.close(), true); subs.append(tracks);
   // LeadLeve sends people to its Leves, the same way PrepHub has its own sections.
   const lead = mk('leadleve', 'LeadLeve', 'LeadLeve', 'Booked calls, and which Leve they went to.'), leves = H('div'); leves.id = 'mbLeves';
   leves.append(...LEVES.map(([id, name, , sub]) => mk(id, name, name, sub)));
@@ -722,7 +727,7 @@ function build() {
   $('[data-nav-group=dashboards]').after(group);
   const toggle = group.querySelector('.nav-group-toggle'); if (toggle.getAttribute('aria-expanded') === 'true') toggle.click();
   document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => setTimeout(all, 50)));
-  ['home', 'dauto', 'dcalls', 'dtexts', 'demails', 'bdm', 'leadleve', ...LEVES.map(q => q[0])].forEach(v => mount(v));
+  ['home', 'nurture', 'dauto', 'dcalls', 'dtexts', 'demails', 'bdm', 'leadleve', ...LEVES.map(q => q[0])].forEach(v => mount(v));
   $('#view-bdm').append(BT.box);
   ['prephub', 'credit', 'tax', 'review', 'crm'].forEach(v => mount(v, $('#view-' + v + ' .page-head')));
   ['credit', 'tax', 'review'].forEach(v => { const p = $('#view-' + v + ' .panel'), b = btn('fb', 'Full board', H('span', '', 'owner, workflow and every column')); p.classList.add('boxed'); b.onclick = () => p.classList.toggle('boxed'); p.before(b); });
