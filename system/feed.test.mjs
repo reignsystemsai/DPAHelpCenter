@@ -1,10 +1,13 @@
 // node --experimental-strip-types system/feed.test.mjs
-import assert from 'node:assert'; import { mapHome, sync, pageUrl } from './ft-homes/feed.ts';
+import assert from 'node:assert'; import { kind, mapHome, sync, pageUrl } from './ft-homes/feed.ts';
 const T = (n) => new Date(Date.UTC(2026, 10, 1) + n * 60000).toISOString();
-const mk = (i, o = {}) => ({ ListingKey: 'K' + i, ListPrice: 300000 + i, City: 'Miami', StateOrProvince: 'FL', PostalCode: '33129', PropertyType: 'Residential', StandardStatus: 'Active', ListOfficeName: 'Office', BedroomsTotal: 3, BathroomsFull: 2, BathroomsHalf: 1, LivingArea: 1500.4, StreetNumber: '1', StreetName: 'Main', StreetSuffix: 'St', UnitNumber: '2', Media: [{ Order: 2, MediaURL: 'https://x/2' }, { Order: 1, MediaURL: 'https://x/1' }], ModificationTimestamp: T(i), ...o });
+const mk = (i, o = {}) => ({ ListingKey: 'K' + i, ListPrice: 300000 + i, City: 'Miami', StateOrProvince: 'FL', PostalCode: '33129', PropertyType: 'Residential', PropertySubType: 'Single Family Residence', StandardStatus: 'Active', ListOfficeName: 'Office', BedroomsTotal: 3, BathroomsFull: 2, BathroomsHalf: 1, LivingArea: 1500.4, StreetNumber: '1', StreetName: 'Main', StreetSuffix: 'St', UnitNumber: '2', Media: [{ Order: 2, MediaURL: 'https://x/2' }, { Order: 1, MediaURL: 'https://x/1' }], ModificationTimestamp: T(i), ...o });
 const feed = { id: 'miami', provider: 'bridge', dataset: 'miamire', state: 'FL', skip: 0 };
 const h = mapHome(mk(1), feed); assert.equal(h.address, '1 Main St #2'); assert.equal(h.baths, 2.5); assert.deepEqual(h.photos, ['https://x/1', 'https://x/2']); assert.equal(h.sqft, 1500);
 for (const o of [{ PropertyType: 'Residential Lease' }, { StandardStatus: 'Closed' }, { InternetEntireListingDisplayYN: false }, { ListOfficeName: '' }, { MlgCanView: false }]) assert(mapHome(mk(1, o), feed).gone);
+for (const s of ['Condominium', 'Condo/Coop', 'Manufactured Home', 'Mobile Home', 'Stock Cooperative', 'Duplex', 'Villa', '', null, 'Condo - Townhouse']) assert(mapHome(mk(1, { PropertySubType: s }), feed).gone, s);
+for (const s of ['Single Family Residence', 'SingleFamilyResidence', 'Single Family Detached', 'Townhouse', 'Townhome', ['Townhouse']]) assert(!mapHome(mk(1, { PropertySubType: s }), feed).gone, String(s));
+for (const o of [{ BodyType: ['Double Wide'] }, { StructureType: ['Manufactured House'] }, { Ownership: 'Condominium' }]) assert(mapHome(mk(1, o), feed).gone); assert.equal(kind(mk(1)), 'House');
 const hid = mapHome(mk(1, { InternetAddressDisplayYN: false, Latitude: 1, Longitude: 2 }), feed); assert.equal(hid.address, 'Address not shared'); assert.equal(hid.lat, null);
 assert(pageUrl({ ...feed, provider: 'mlsgrid', dataset: 'mfrmls' }, 200).includes("OriginatingSystemName%20eq%20'mfrmls'"));
 for (const provider of ['bridge', 'trestle', 'mlsgrid']) {

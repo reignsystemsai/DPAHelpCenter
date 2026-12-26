@@ -8,11 +8,19 @@ export const PROVIDERS = {
 const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 const str = (v, n = 200) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
 
+// Only houses and townhomes. Condos, manufactured and mobile homes, duplexes and anything the MLS doesn't label stay out, even when they're filed under another type.
+const said = (v) => (Array.isArray(v) ? v.join(" ") : typeof v === "string" ? v : v && typeof v === "object" ? Object.keys(v).filter((k) => v[k]).join(" ") : "").toLowerCase().replace(/[^a-z]/g, "");
+export function kind(p) {
+  const sub = said(p.PropertySubType); if (/condo|coop|cooperative|manufactured|mobile|modular|timeshare|apartment|duplex|triplex|quadruplex|multi/.test(sub)) return null;
+  if (/manufactured|mobilehome|singlewide|doublewide|condo/.test([p.StructureType, p.BodyType, p.ArchitecturalStyle, p.OwnershipType, p.Ownership].map(said).join(" "))) return null;
+  return /townho/.test(sub) ? "Townhome" : /singlefamily|^house$|^detached$/.test(sub) ? "House" : null;
+}
 // One listing in, one home out. Null means it can't be shown: rentals, land, sold, or the seller said no internet.
 export function mapHome(p, feed, now = new Date().toISOString()) {
   const key = str(p.ListingKey ?? String(p.ListingKeyNumeric ?? ""), 100); if (!key) return null;
   const id = `${feed.id}:${key}`, price = num(p.ListPrice), gone = { id, gone: true };
   if (p.MlgCanView === false || p.InternetEntireListingDisplayYN === false || p.PropertyType !== "Residential" || p.StandardStatus !== "Active" || !price || price < 1000 || !str(p.City) || !str(p.ListOfficeName)) return gone;
+  if (!kind(p)) return { ...gone, type: true };
   const hide = p.InternetAddressDisplayYN === false;
   const line = str(p.UnparsedAddress) || [p.StreetNumber, p.StreetDirPrefix, p.StreetName, p.StreetSuffix, p.StreetDirSuffix].filter(Boolean).join(" ") + (p.UnitNumber ? ` #${p.UnitNumber}` : "");
   const photos = (Array.isArray(p.Media) ? p.Media : []).filter((m) => /^https:\/\//.test(m.MediaURL || "") && (!m.MediaCategory || /photo|image/i.test(m.MediaCategory))).sort((a, b) => (a.Order ?? 0) - (b.Order ?? 0)).slice(0, 25).map((m) => m.MediaURL);
