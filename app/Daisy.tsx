@@ -9,7 +9,7 @@ import { money } from './lead';
 import { useVoice } from './useVoice';
 import { Btn, G, L, N, R, W, s } from './ui';
 
-const URL_ = process.env.EXPO_PUBLIC_DAISY || 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-daisy';
+export const URL_ = process.env.EXPO_PUBLIC_DAISY || 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-daisy';
 export type Want = { places: string[]; min: number | null; max: number | null; beds: number | null; baths: number | null; sqft: number | null; words: string[]; sort: string };
 export const ANY: Want = { places: [], min: null, max: null, beds: null, baths: null, sqft: null, words: [], sort: 'newest' };
 type Said = { heard: string; act: string; want: Want; pick: number | null; say: string; voice: string | null; homes: Home[] | null; feeds: Feed[]; error?: string };

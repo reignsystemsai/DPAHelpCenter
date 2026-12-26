@@ -92,28 +92,30 @@ async function spot(q: string) {
   const h = take(await q2); if (!h.length) return null; const mid = (k: string) => h.reduce((x: number, y: any) => x + Number(y[k]), 0) / h.length; return { lat: mid("lat"), lng: mid("lng"), name: t };
 }
 // Their home address stays on the server. The app only ever hears "home", and shows "Starting point".
-// The one on the loan application is used only if they agreed to a privacy notice that says so (NOTICE is its date), or tapped yes in the app.
-const NOTICE = env("FT_ADDRESS_NOTICE"), told = async (c: any) => { if (c.address_ok_at) return true; const l = NOTICE && c.lead_id ? take(await db.from("prephub_leads").select("assessment").eq("id", c.lead_id).maybeSingle()) : null; return !!l && String(l.assessment?.application_terms?.version || "") >= NOTICE; };
+// The one on the loan application is used only if they agreed to the privacy notice after it said so (NOTICE is when that went live), or they tapped "build my route" with the app saying where it starts.
+const NOTICE = Date.parse("2026-12-26T15:30:00Z"), told = async (c: any) => { if (c.address_ok_at) return true; const a = c.lead_id ? take(await db.from("prephub_leads").select("assessment").eq("id", c.lead_id).maybeSingle())?.assessment : null; return [a?.application_terms, a?.latest_booking?.application_terms].some((x: any) => x?.version && Date.parse(x.accepted_at) >= NOTICE && Date.parse(x.accepted_at) <= Date.now()); };
+const onFile = async (c: any) => !!c.lead_id && !!take(await db.from("prephub_applications").select("lead_id").eq("lead_id", c.lead_id).not("encrypted_payload", "is", null).limit(1)).length;
 async function homeOf(c: any) {
   if (c.home_address) return c.home_address; if (c.sample) return "1200 Brickell Ave, Miami, FL 33131"; if (!c.lead_id || !(await told(c))) return null;
   const r = await fetch(`${env("SUPABASE_URL")}/functions/v1/ft-address`, { method: "POST", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json", "x-worker-secret": take(await db.rpc("prephub_autopilot_secret")) }, body: JSON.stringify({ lead: c.lead_id }) }).then((x) => x.json()).catch(() => null); return r?.address || null;
 }
+const dropOf = (b: any): string[] => (Array.isArray(b.drop) ? b.drop : []).filter((x: any) => typeof x === "string").slice(0, 6);
 async function plan(c: any, b: any) {
   const ids = [...new Set((Array.isArray(b.homes) ? b.homes : []).filter((x: any) => typeof x === "string"))].slice(0, 6), found = take(await db.from("ft_homes").select(HOME).in("id", ids).in("sample", c.sample ? [true, false] : [false]).eq("status", "Active"));
   const homes = ids.map((x) => found.find((h: any) => h.id === x)).filter((h: any) => h && h.lat && h.lng).map((h: any) => ({ ...h, lat: Number(h.lat), lng: Number(h.lng) })); if (!homes.length) return { error: "Pick homes that are still for sale." };
   const place = async (v: any) => { if (v !== "home") return v ? spot(String(v)) : null; const h = await homeOf(c), z = h ? await spot(h) : null; return z && { ...z, name: "home" }; }, S = await place(b.start), E = b.end && b.end === b.start ? S : await place(b.end); if (b.start === "home" && !S) return { error: "Enter your home address and we'll start from there." }; if (b.start && !S) return { error: "We couldn't find where you're starting. Try a street address with the city." }; if (b.end && !E) return { error: "We couldn't find where you're ending. Try a street address with the city." };
   // Showings they already asked for can still move, so they're worked into the route. Confirmed ones stay put, and the route is built around them.
-  const mine = take(await db.from("ft_showings").select(`id,slot,status,agent_id,home_id,ft_homes(${HOME})`).eq("client_id", c.id).in("status", OPEN).gt("slot", new Date().toISOString())).map((x: any) => ({ ...x, at: Date.parse(x.slot) })), soft = mine.filter((x: any) => x.status !== "confirmed" && ids.includes(x.home_id)), firm = mine.filter((x: any) => x.status === "confirmed"), rest = homes.filter((h: any) => !firm.some((x: any) => x.home_id === h.id));
+  const mine = take(await db.from("ft_showings").select(`id,slot,status,agent_id,home_id,ft_homes(${HOME})`).eq("client_id", c.id).in("status", OPEN).gt("slot", new Date().toISOString())).map((x: any) => ({ ...x, at: Date.parse(x.slot) })), soft = mine.filter((x: any) => x.status !== "confirmed" && (ids.includes(x.home_id) || dropOf(b).includes(x.home_id))), firm = mine.filter((x: any) => x.status === "confirmed"), rest = homes.filter((h: any) => !firm.some((x: any) => x.home_id === h.id));
   const free = async (x: any) => { const gone = soft.filter((y: any) => y.agent_id === x.id); return (await times(x, { skip: gone.map((y: any) => y.id), own: gone.map((y: any) => y.at) })).filter((t) => !mine.some((y: any) => y.at === t && !soft.includes(y))); };
-  const day = (t: number) => slotView(t).day, hour = (t: number) => Number(fmt(t, { hour: "2-digit", hourCycle: "h23" })), part = (t: number) => (b.part === "morning" ? hour(t) < 12 : b.part === "afternoon" ? hour(t) >= 12 : true), pin = (x: any) => x?.name === "home" ? "home" : x && { lat: x.lat, lng: x.lng, name: x.name }, pt = (h: any) => ({ id: h.id, lat: Number(h.lat) || 0, lng: Number(h.lng) || 0 });
+  const day = (t: number) => slotView(t).day, hour = (t: number) => Number(fmt(t, { hour: "2-digit", hourCycle: "h23" })), num = (v: any) => (Number.isFinite(v) ? Number(v) : null), after = num(b.after), before = num(b.before), part = (t: number) => (b.part === "morning" ? hour(t) < 12 : b.part === "afternoon" ? hour(t) >= 12 : true), can = (t: number, last = false) => (last || (part(t) && (after === null || hour(t) >= after))) && (before === null || hour(t) < before), pin = (x: any) => x?.name === "home" ? "home" : x && { lat: x.lat, lng: x.lng, name: x.name }, pt = (h: any) => ({ id: h.id, lat: Number(h.lat) || 0, lng: Number(h.lng) || 0 });
   const show = (list: any[]) => { const o = list.map((x) => x.h), total = length(o.map(pt), S, E); return { stops: list.map((x, k) => { const first = !k || day(x.at) !== day(list[k - 1].at); return { h: x.h, ...slotView(x.at), set: !!x.set, drive: !first ? minutes(miles(pt(o[k - 1]), pt(x.h))) : S ? minutes(miles(S, pt(x.h))) : null }; }), home: E ? minutes(miles(pt(o[o.length - 1]), E)) : null, miles: Math.round(total), saves: Math.max(0, Math.round(length(homes, S, E) - total)), from: S?.name || null, to: E?.name || null, trip: { s: pin(S), e: pin(E) } }; };
-  if (firm.length && rest.length) { const a = await agentOf(firm[0].agent_id), hours = a?.active ? await free(a) : []; for (const d of [...new Set(firm.filter((x: any) => x.agent_id === a?.id).map((x: any) => day(x.at)))]) { if (b.day && d !== b.day) continue; const held = firm.filter((x: any) => day(x.at) === d), w = rework([...held.map((x: any) => ({ ...pt(x.ft_homes), fixed: x.at })), ...rest.map(pt)], hours.filter((t) => day(t) === d), S, E); if (!w.left.length) return show(w.stops.map((x: any) => ({ h: rest.find((h: any) => h.id === x.id) || held.find((y: any) => y.home_id === x.id).ft_homes, at: x.at, set: held.some((y: any) => y.home_id === x.id) }))); } }
+  if (firm.length && rest.length) { const a = await agentOf(firm[0].agent_id), hours = a?.active ? await free(a) : []; for (const d of [...new Set(firm.filter((x: any) => x.agent_id === a?.id).map((x: any) => day(x.at)))]) { if (b.day && d !== b.day) continue; const held = firm.filter((x: any) => day(x.at) === d), w = rework([...held.map((x: any) => ({ ...pt(x.ft_homes), fixed: x.at })), ...rest.map(pt)], hours.filter((t) => day(t) === d && can(t)), S, E); if (!w.left.length) return show(w.stops.map((x: any) => ({ h: rest.find((h: any) => h.id === x.id) || held.find((y: any) => y.home_id === x.id).ft_homes, at: x.at, set: held.some((y: any) => y.home_id === x.id) }))); } }
   if (!rest.length) return { error: "Those are already confirmed. Your route is on your showings map." };
-  const { order } = best(rest, S, E), open = await Promise.all((await pool(c)).map(free)), n = order.length; let at: number[] | null = null;
+  const F = rest.find((h: any) => h.id === b.first), Z = rest.find((h: any) => h.id === b.last && h !== F), order = [...(F ? [F] : []), ...best(rest.filter((h: any) => h !== F && h !== Z), F || S, Z || E).order, ...(Z ? [Z] : [])], open = await Promise.all((await pool(c)).map(free)), n = order.length; let at: number[] | null = null;
   // All in one day if someone can. If not, the same agent takes the rest the next day they can.
-  const one = fit(order, open, (t: number, last = false) => (!b.day || day(t) === b.day) && (last || part(t)), day); if (one) at = one.at;
-  for (let k = n - 1; k >= 1 && !at; k--) for (const o of open) { const a = fit(order.slice(0, k), [o], (t: number, last = false) => (!b.day || day(t) === b.day) && (last || part(t)), day); if (!a) continue; const from = a.at[k - 1], z = fit(order.slice(k), [o], (t: number, last = false) => t > from && day(t) !== day(from) && (last || part(t)), day); if (z && (!at || z.at[z.at.length - 1] < at[n - 1])) at = [...a.at, ...z.at]; }
-  if (!at) return { error: `No agent is open for all ${n} ${b.day ? "that day" : "this week"}. Try another day, or pick fewer homes.` };
+  const one = fit(order, open, (t: number, last = false) => (!b.day || day(t) === b.day) && can(t, last), day); if (one) at = one.at;
+  for (let k = n - 1; k >= 1 && !at; k--) for (const o of open) { const a = fit(order.slice(0, k), [o], (t: number, last = false) => (!b.day || day(t) === b.day) && can(t, last), day); if (!a) continue; const from = a.at[k - 1], z = fit(order.slice(k), [o], (t: number, last = false) => t > from && day(t) !== day(from) && can(t, last), day); if (z && (!at || z.at[z.at.length - 1] < at[n - 1])) at = [...a.at, ...z.at]; }
+  if (!at) return { error: `No agent is open for ${n === 1 ? "that" : `all ${n}`} ${b.day ? "that day" : "this week"}${after !== null || before !== null || ["morning", "afternoon"].includes(b.part) ? " at those times" : ""}. Try another day or time, or pick fewer homes.` };
   return show(order.map((h: any, k: number) => ({ h, at: at![k] })));
 }
 // A listing office gave a different time: what the rest of that buyer's trip should look like now.
@@ -251,15 +253,26 @@ async function photo(a: any, b: any) {
 }
 
 // RealtorLeve and this app share one photo. Whoever is signed in there can only reach their own.
-async function memberPhoto(b: any) {
+async function memberOf(b: any): Promise<any> {
   let source = ""; const key = String(b.session || ""), link = String(b.realtor || "");
   if (key.length > 20) {
     const s = take(await db.from("ws_sessions").select("workspace_id,email").eq("token_hash", await sha(key)).gt("expires_at", new Date().toISOString()).maybeSingle()); if (!s) return { error: "Log in again." };
     const mine = take(await db.from("ws_agents").select("id,email").eq("workspace_id", s.workspace_id).eq("active", true)).find((x: any) => String(x.email || "").toLowerCase() === String(s.email || "").toLowerCase()); source = mine ? mine.id : s.workspace_id; // someone on a team gets their own photo, never the owner's
   } else if (link.length > 20) source = take(await db.from("ws_realtors").select("member_workspace_id").eq("setup_token", link).eq("active", true).maybeSingle())?.member_workspace_id || "";
-  const a = source ? take(await db.from("ft_agents").select("*").eq("source_id", source).in("role", ["agent", "owner"]).maybeSingle()) : null; if (!a) return { member: false };
+  const a = source ? take(await db.from("ft_agents").select("*").eq("source_id", source).in("role", ["agent", "owner"]).maybeSingle()) : null; return a || { member: false };
+}
+async function memberPhoto(b: any) {
+  const a = await memberOf(b); if (!a.id) return a;
   if (b.step === "start" || b.step === "done") { const r: any = await photo(a, b.step === "start" ? { type: b.type, size: b.size } : { id: String(b.id || "-") }); if (!r.ok) return r; }
   return { member: true, first: a.first_name, photo: a.photo_url };
+}
+
+// The same showings and route, for the realtor inside RealtorLeve. It never says where the buyer starts from.
+async function memberRoutes(b: any) {
+  const a = await memberOf(b); if (!a.id) return a;
+  const l = take(await db.from("ft_showings").select("slot,status,ft_homes(address,city,state,zip,lat,lng),ft_clients(first_name)").eq("agent_id", a.id).in("status", OPEN).gt("slot", new Date(Date.now() - 6 * 36e5).toISOString()).order("slot").limit(60)), days: any[] = [];
+  for (const x of l) { const v = slotView(Date.parse(x.slot)), h = x.ft_homes, d = days.at(-1)?.day === v.day ? days.at(-1) : days[days.push({ day: v.day, stops: [] }) - 1], p = d.stops.at(-1), at = h.lat && h.lng ? { lat: Number(h.lat), lng: Number(h.lng) } : null; d.stops.push({ time: v.time, status: x.status, buyer: x.ft_clients.first_name, address: h.address, city: h.city, state: h.state, zip: h.zip, drive: p?.pt && at ? minutes(miles(p.pt, at)) : null, pt: at }); }
+  days.forEach((d) => d.stops.forEach((x: any) => delete x.pt)); return { member: true, days };
 }
 
 // ---- Made-up people for the preview: each visitor gets their own set, gone in a day.
@@ -397,6 +410,7 @@ Deno.serve(async (req) => {
     const set = take(await db.from("ft_settings").select("live,preview_hash,review_hash").single());
     const keyed = !!b.preview && same(await sha(String(b.preview)), set.preview_hash || ""), preview = keyed || (b.app === true && !set.live); // before launch the app shows made-up homes
     if (b.action === "state") return reply({ live: set.live, preview });
+    if (b.action === "member_routes") { const r: any = await memberRoutes(b); return reply(r, r.error ? 400 : 200); }
     if (b.action === "member_photo") { const r: any = await memberPhoto(b); return reply(r, r.error ? 400 : 200); }
     if (b.action === "steps") return reply({ steps: plain() });
     if (b.action === "tick") { if (!same(req.headers.get("x-worker-secret") || "", take(await db.rpc("prephub_autopilot_secret")))) return reply({ error: "No." }, 403); return reply(await tick(set.live)); }
@@ -507,7 +521,8 @@ Deno.serve(async (req) => {
     if (b.action === "times") { const open = new Set<number>(); for (const x of await Promise.all((await pool(c)).map(times))) x.forEach((t) => open.add(t)); return reply({ slots: [...open].sort((x, y) => x - y).map(slotView) }); }
     if (b.action === "where") {
       if (b.ok === true && !c.address_ok_at) { c.address_ok_at = new Date().toISOString(); take(await db.from("ft_clients").update({ address_ok_at: c.address_ok_at }).eq("id", c.id)); }
-      const home = !!(await homeOf(c)), ask = !home && !!env("FT_ADDRESS_ON") && !!c.lead_id && !(await told(c)) && !!take(await db.from("prephub_applications").select("lead_id").eq("lead_id", c.lead_id).not("encrypted_payload", "is", null).limit(1)).length; return reply({ home, ask });
+      if (b.peek) return reply({ home: !!c.home_address || c.sample, ask: !c.home_address && !c.sample && await onFile(c) }); // before the button: say where it starts, look nothing up
+      return reply({ home: !!(await homeOf(c)) });
     }
     if (b.action === "plan") {
       if (b.save && String(b.start || "").trim() && await spot(String(b.start))) { c.home_address = String(b.start).trim().slice(0, 200); take(await db.from("ft_clients").update({ home_address: c.home_address }).eq("id", c.id)); } const r: any = await plan(c, b); return reply(r, r.error ? 409 : 200); }
@@ -515,7 +530,7 @@ Deno.serve(async (req) => {
       if (!c.signed_at) return reply({ error: "Agree to your buyer agreement first.", sign: true }, 403);
       const stops = (Array.isArray(b.stops) ? b.stops : []).slice(0, 6).map((x: any) => ({ home: String(x.home), at: Date.parse(x.at) })), homes = take(await db.from("ft_homes").select("id,address").in("id", stops.map((x: any) => x.home)).in("sample", c.sample ? [true, false] : [false]).eq("status", "Active"));
       if (!stops.length || homes.length !== stops.length || stops.some((x: any) => !x.at)) return reply({ error: "One of those homes just changed. Plan your route again." }, 409);
-      const days = stops.map((x: any) => slotView(x.at).day), had = take(await db.from("ft_showings").select("id,slot,status,home_id,agent_id").eq("client_id", c.id).in("status", OPEN).gt("slot", new Date().toISOString())), old = had.filter((x: any) => x.status !== "confirmed" && stops.some((y: any) => y.home === x.home_id)), keep = had.filter((x: any) => !old.includes(x)), held = keep.filter((x: any) => x.status === "confirmed" && days.includes(slotView(Date.parse(x.slot)).day));
+      const days = stops.map((x: any) => slotView(x.at).day), had = take(await db.from("ft_showings").select("id,slot,status,home_id,agent_id").eq("client_id", c.id).in("status", OPEN).gt("slot", new Date().toISOString())), old = had.filter((x: any) => x.status !== "confirmed" && (stops.some((y: any) => y.home === x.home_id) || dropOf(b).includes(x.home_id))), keep = had.filter((x: any) => !old.includes(x)), held = keep.filter((x: any) => x.status === "confirmed" && days.includes(slotView(Date.parse(x.slot)).day));
       if (keep.some((x: any) => stops.some((y: any) => y.at === Date.parse(x.slot) || y.home === x.home_id))) return reply({ error: "Something on your schedule just changed. Plan your route again." }, 409);
       const mine_ = b.trip?.s === "home" || b.trip?.e === "home" ? await homeOf(c).then((h: any) => h ? spot(h) : null) : null, spotOf = (z: any) => z === "home" ? mine_ && { lat: mine_.lat, lng: mine_.lng } : (Number.isFinite(z?.lat) && Number.isFinite(z?.lng) ? { lat: z.lat, lng: z.lng } : null), trip = { s: spotOf(b.trip?.s), e: spotOf(b.trip?.e) }, back = () => Promise.all(old.map((x: any) => db.from("ft_showings").update({ status: x.status }).eq("id", x.id)));
       const people = (await pool(c)).filter((x: any) => !held.length || x.id === held[0].agent_id), fits: any[] = []; if (held.length && !people.length) { const a = await agentOf(held[0].agent_id); if (a?.active) people.push(a); }
