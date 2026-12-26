@@ -1042,8 +1042,8 @@ var TRACKS = [
 ];
 var next = Object.keys(TOPICS).filter((d) => Date.parse(d + "T23:59:00-05:00") > Date.now()).sort();
 var long = (d) => d ? (/* @__PURE__ */ new Date(d + "T12:00:00")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "the last Tuesday of the month";
-var SAMPLE = { chosen_plan: "Credit Review + Plan", check_back_date: "January 30", readiness_score: "75", first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", tax_link: "[their tax page]", tax_help_link: "[one tap for help]", income_link: "[their calculator link]", job_link: "[their work history link]", application_link: "[their link]", score: "75", section: "their next step", next: "your credit", next_step: "your credit", standing: "Your readiness score is 75%.", score_line: "your readiness score is 75%", step_link: "[their link]" };
-var fill = (v) => String(v || "").replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
+var SAMPLE = { chosen_plan: "Credit Review + Plan", check_back_date: "January 30", readiness_score: "75", first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", tax_link: "[their tax page]", tax_help_link: "[one tap for help]", income_link: "[their calculator link]", job_link: "[their work history link]", application_link: "[their link]", score: "75", section: "their next step", step_next: "your credit", next_step: "your credit", standing: "Your readiness score is 75%.", score_line: "your readiness score is 75%", step_link: "[their link]" };
+var fill = (v) => String(v || "").replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => m.startsWith("{{") && SAMPLE["step_" + k] || (SAMPLE[k] ?? m));
 var month = Date.now() - 30 * 864e5;
 function nurture({ people, client, redraw }) {
   const openTracks = /* @__PURE__ */ new Set();
