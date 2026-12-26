@@ -4,6 +4,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, Sc
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Pic } from './Art';
+import Logo from './Logo';
 import { Feed, Home, facts } from './api';
 import { money } from './lead';
 import { useVoice } from './useVoice';
@@ -40,9 +41,10 @@ export default function Daisy({ show, close, want, setWant, fresh, has, keep, vi
   const talk = async () => { voice.ready(); if (mode === 'hear') return voice.stop(); if (mode === 'think') return; setErr(''); setHeard(''); setMode('hear'); try { const c = await voice.listen(setLoud); if (!alive.current) return; if (c) return send(c); setErr("I didn't hear anything. Tap the microphone and try again."); } catch (e) { setErr((e as Error).message); } setMode('rest'); setLoud(0); };
   const type = () => { const x = t.trim(); if (!x || mode !== 'rest') return; setT(''); send({ text: x }); };
   const feed = h && feeds.find((f) => f.id === h.feed_id), line = wantLine(want);
-  return <Modal visible={show} animationType="slide" onRequestClose={close}><SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
-    <View style={[s.pair, { alignItems: 'center', paddingHorizontal: 20, paddingVertical: 8 }]}><View><Text accessibilityRole="header" style={{ fontSize: 24, fontWeight: '700', letterSpacing: -0.6, color: N }}>Daisy</Text><Text style={s.small}>Your AI home search assistant</Text></View><Pressable accessibilityRole="button" onPress={close} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontSize: 17, fontWeight: '600', color: N }}>Done</Text></Pressable></View>
-    <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16, gap: 14 }}>
+  return <Modal visible={show} animationType="slide" onRequestClose={close}><SafeAreaProvider><SafeAreaView edges={['top']} style={{ backgroundColor: N }} /><SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: '#fff' }}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+    <View style={{ backgroundColor: N, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 18, gap: 14 }}><View style={[s.pair, { alignItems: 'center' }]}><Logo navy height={34} /><Pressable accessibilityRole="button" onPress={close} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontSize: 17, fontWeight: '600', color: '#fff' }}>Done</Text></Pressable></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: R, alignItems: 'center', justifyContent: 'center' }}><Mic size={26} /></View><View><Text accessibilityRole="header" style={{ fontSize: 30, lineHeight: 34, fontWeight: '700', letterSpacing: -0.9, color: '#fff' }}>Daisy</Text><Text style={{ fontSize: 16, color: '#CBDAF0' }}>Home search assistance</Text></View></View></View>
+    <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 16, gap: 14 }}>
       {!!heard && <View style={{ alignSelf: 'flex-end', maxWidth: '84%', backgroundColor: N, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 10 }}><Text style={[s.p, { color: '#fff' }]}>{heard}</Text></View>}
       <View accessibilityLiveRegion="polite" style={{ alignSelf: 'flex-start', maxWidth: '92%', backgroundColor: W, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12 }}><Text style={[s.p, { fontWeight: '600' }]}>{say}</Text></View>
       {!!err && <Text accessibilityRole="alert" style={s.err}>{err}</Text>}
