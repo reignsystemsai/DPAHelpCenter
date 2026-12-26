@@ -2,7 +2,6 @@ import { nextPrepHubWebinar, PREPHUB_TIME_ZONE } from "../../../manager/prephub-
 
 const programs = Object.freeze({
   FL: "DPA_Card_Florida.png",
-  GA: "DPA_Card_Georgia.png",
 });
 const eventDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: PREPHUB_TIME_ZONE,

@@ -22,8 +22,7 @@ export function renderLivePiece(key,input) {
   const photo = input.photo || HOST_PHOTO;
   const portrait = '<td style="padding-right:12px"><img src="'+escape(photo)+'" width="52" height="52" alt="Douglas Thompson" style="display:block;border-radius:50%;object-fit:cover"></td>';
   const highlights = [
-    input.state==="FL"&&link(highlight("18122212864960887"),"Florida highlight"),
-    input.state==="GA"&&link(highlight("18142789264523778"),"Georgia highlight")
+    input.state==="FL"&&link(highlight("18122212864960887"),"Florida highlight")
   ].filter(Boolean).join(" · ");
   const render = value => value.replace(/Tuesday, December 29|Tue, Dec 29|Tue Dec 29|Dec 29|29th|MON, DEC 28|TUE, DEC 29/g, matched=>({
     "Tuesday, December 29":long,"Tue, Dec 29":short,"Tue Dec 29":short,"Dec 29":monthDay,"29th":ordinal(Number(day(event))),

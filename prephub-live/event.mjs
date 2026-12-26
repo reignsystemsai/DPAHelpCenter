@@ -80,7 +80,7 @@ function updateClock() {
   byId('countdown').hidden=live||past;
   form.hidden=live||past;
   document.querySelectorAll('[data-cta]').forEach(button=>{
-    button.textContent=live?"We're live - Join now":past?'Watch the replay':button.dataset.cta==='hero'?"Save my seat - it's free":'Save my seat';
+    button.textContent=live?"We're live - Join now":past?'Watch the replay':button.dataset.cta==='hero'?"Save my seat, it's free":'Save my seat';
     button.href=live?actionUrl('event-join',token||guestToken):past?actionUrl('event-replay'):'#seat';
   });
 }
@@ -92,9 +92,13 @@ document.querySelectorAll('[data-cta]').forEach(button=>button.addEventListener(
 updateClock();
 setInterval(updateClock,1000);
 if(hash.get('seat')==='1')byId('seat').scrollIntoView();
-fetch(actionUrl('event-info','')).then(response=>response.ok?response.json():null).then(data=>{
-  if(!data?.video||!/^https:\/\//.test(data.video))return;
-  byId('event-video').src=data.video;
+// The video for this event, or the welcome video when there isn't one.
+const getJson=url=>fetch(url).then(response=>response.ok?response.json():null).catch(()=>null);
+getJson(actionUrl('event-info','')).then(async data=>{
+  const source=data?.video||(await getJson('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/webinar-public?id=7cc7ff7d-cba0-4192-88cb-ce6870ad9152'))?.webinar?.video_url;
+  if(typeof source!=='string'||!/^https:\/\//.test(source))return;
+  byId('event-video').playsInline=true;
+  byId('event-video').src=source;
   byId('event-video').hidden=false;
   byId('video-placeholder').hidden=true;
 }).catch(()=>{});

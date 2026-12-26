@@ -10,7 +10,6 @@ export const links = {
 
 export const states = {
   FL: { name: "Florida", amount: "$35,000", imageSlot: "Florida Hometown Heroes PNG" },
-  GA: { name: "Georgia", amount: "$12,500", imageSlot: "Georgia Dream PNG" },
 };
 export const areas = {
   credit: { label: "Credit", section: "credit" },
@@ -75,6 +74,8 @@ export function classify({ stage, message, previousEmail, sharedAd }) {
         /^(?:somewhere else|neither|other state|outside (?:florida|georgia)|no)$/i.test(plain)) return { route: "outside" };
       if (/\b(?:not|neither|outside)\b|\?/.test(plain)) return { route: "off_script" };
       const matches = Object.keys(places).filter(state => places[state].test(value));
+      if (matches.length === 1 && matches[0] === "GA") return { route: "outside" };
+      if (yes.test(value)) return { route: "state_selected", state: "FL" };
       return matches.length === 1 ? { route: "state_selected", state: matches[0] } : { route: "off_script" };
     }
     case "interest":

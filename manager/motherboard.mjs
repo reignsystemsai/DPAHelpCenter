@@ -3,7 +3,7 @@
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
-import { nurture } from './nurture-tracks.mjs?v=3';
+import { nurture } from './nurture-tracks.mjs?v=4';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
 
@@ -111,7 +111,7 @@ async function load() {
     return real && !op[l.id]?.deleted_at;
   }).map(l => {
     const o = op[l.id] || {}, a = au[l.id] || {}, c = CL[l.id] || {}, k = ts[l.id] || {}, f = l.focus_areas || [], z = String(l.zip || '');
-    const st = l.nurture_state || l.assessment?.state || (/^(30|31|398|399)/.test(z) ? 'GA' : /^3[2-4]/.test(z) ? 'FL' : z ? '' : crmState[l.id] || '');
+    const st = /^3[2-4]/.test(z) ? 'FL' : l.nurture_state || l.assessment?.state || (/^(30|31|398|399)/.test(z) ? 'GA' : z ? '' : crmState[l.id] || '');
     const city = cap(l.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), did = (...n) => n.flatMap(q => nu[l.id]?.[q]?.days || []), j = JF?.people?.[l.id] || {};
     // Every step keeps the dates it happened, so each number can follow the chosen days.
     const e = {
@@ -268,12 +268,8 @@ const bar = (t, f = () => 1, inWin = born, src = P) => {
   const count = v => src.filter(x => f(x) && inL(x, v) && inWin(x)).length;
   const ad = (g, v, t, n = count(v)) => { const e = H('option', '', n === null ? t : t + ' (' + n + ')'); e.value = v; e.selected = v === F.loc; g.append(e); };
   const og = t => { const g = H('optgroup'); g.label = t; s1.append(g); return g; };
-  [['All Florida', 'Florida'], ['Georgia', 'Georgia'], ['All states', 'All states']].forEach(([v, t]) => { ad(s0, v, t); s0.lastChild.selected = v === state; });
-  if (state === 'Georgia') {
-    ad(s1, 'Georgia', 'All cities');
-    const g = og('Cities with leads'), ga = new Map(); P.forEach(x => { if (x.st === 'GA' && ck(x.city) && !ga.has(ck(x.city))) ga.set(ck(x.city), x.city); });
-    [...ga.values()].map(n => [n, count('g:' + n)]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).forEach(q => ad(g, 'g:' + q[0], q[0], q[1]));
-  } else if (state === 'All Florida') {
+  [['All Florida', 'Florida'], ['All states', 'All states']].forEach(([v, t]) => { ad(s0, v, t); s0.lastChild.selected = v === state; });
+  if (state === 'All Florida') {
   ad(s1, 'All Florida', 'All cities');
   const has = FLC.map(n => [n, count('c:' + n)]).filter(q => q[1]).sort((a, b) => b[1] - a[1]), hs = new Set(has.map(q => q[0]));
   const g1 = og('Cities with leads'); has.forEach(q => ad(g1, 'c:' + q[0], q[0], q[1]));

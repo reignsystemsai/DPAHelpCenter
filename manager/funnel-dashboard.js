@@ -29,7 +29,7 @@ const stageHit=(row,key)=>{
 view.innerHTML=`<h3>Funnel Dashboard</h3><form data-filters style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
   <label>Leads from <input type="date" name="from"></label><label>Through <input type="date" name="to"></label>
   <label>Track <select name="track"><option value="">All</option><option value="prephub">PREPHUB</option><option value="dpa">DPA</option><option value="welcome-back">Welcome-back</option></select></label>
-  <label>State <select name="state"><option value="">All</option><option value="FL">FL</option><option value="GA">GA</option><option value="unknown">Unknown</option></select></label>
+  <label>State <select name="state"><option value="">All</option><option value="FL">FL</option><option value="unknown">Unknown</option></select></label>
   <label>Source or campaign <input type="search" name="source" maxlength="100"></label>
   <button class="secondary">Apply</button><button class="secondary" type="button" data-manychat-filter>ManyChat</button></form>
   <details data-manychat-log><summary>ManyChat request log</summary><div data-manychat-log-results></div></details>

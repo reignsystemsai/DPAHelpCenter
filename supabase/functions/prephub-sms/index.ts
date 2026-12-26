@@ -147,18 +147,18 @@ async function dispatchOwnerReminder(service:string,account:string,key?:string) 
   return true;
 }
 
-// Short personal booking link for texts: dpahelpcenter.com/35k?CODE (FL), /12k?CODE (GA), /call?CODE otherwise.
+// Short personal booking link for texts: dpahelpcenter.com/35k?CODE (Florida), /call?CODE otherwise.
 async function shortBookLink(leadId:string,state:string|null){
   const full=await bookingLink(leadId);
   const token=new URL(full).searchParams.get("t")||"";
   const code=await rpc("dpa_book_short_issue",{p_lead:leadId,p_token:token}).catch(()=>null);
   if(typeof code!=="string"||!/^[A-HJ-NP-Z2-9]{6}$/.test(code))return full;
-  return "dpahelpcenter.com/"+(state==="FL"?"35k":state==="GA"?"12k":"call")+"?"+code;
+  return "dpahelpcenter.com/"+(state==="FL"?"35k":"call")+"?"+code;
 }
 function welcomeSmsV2(firstName:string,score:number,state:string|null,link:string){
   const name=/^[A-Za-z][A-Za-z '-]{0,24}$/.test(firstName||"")?firstName.trim():"";
   const pct=Math.max(0,Math.min(100,Math.round(score)));
-  const amount=state==="FL"?"$35,000":state==="GA"?"$12,500":"";
+  const amount=state==="FL"?"$35,000":"";
   const middle=pct>=100
     ? (amount?"You could get up to "+amount+" toward your down payment / closing costs.":"You could get help toward your down payment / closing costs.")
     : "You're closer to homeownership than you think, and we want to tell you why.";

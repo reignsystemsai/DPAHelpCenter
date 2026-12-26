@@ -65,7 +65,7 @@ Deno.serve(async req=>{
   if(req.method==="GET"){
     if(!sharedSecret(Deno.env.get("HELUX_API_KEY")||"",req.headers.get("x-helux-key")||""))return json({error:"Unauthorized."},401);
     const state=new URL(req.url).searchParams.get("state");
-    if(!["FL","GA"].includes(state||""))return json({error:"Choose FL or GA."},400);
+    if(state!=="FL")return json({error:"Choose Florida."},400);
     const programs=take(await client.from("daisy_program_knowledge").select("*").eq("state",state).order("slug"));
     return json({ok:true,programs});
   }
@@ -90,7 +90,7 @@ Deno.serve(async req=>{
       const recent=take(await client.from("daisy_text_practice_sessions").select("id").eq("owner_id",member.user_id)
         .gte("created_at",new Date(Date.now()-60000).toISOString()).limit(5));
       if(recent.length>=5)return json({error:"Wait a minute before starting another test."},429);
-      const state=["FL","GA"].includes(body.state)?body.state:"";
+      const state=body.state==="FL"?"FL":"";
       const name=text(body.first_name,40)||"Avery";
       const score=body.score===""||body.score==null?0:Number(body.score);
       if(!/^[\p{L}][\p{L} .’-]{0,39}$/u.test(name)||!Number.isInteger(score)||score<0||score>100)

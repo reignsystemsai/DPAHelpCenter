@@ -67,7 +67,7 @@ async function deliver(job: any) {
   const token=job.id+"."+await signature(job.id), key=await shortKey(job.id), link=(action: string)=>route+"?action="+action+"&token="+token;
   const links: Record<string,string>={register:link("register"),join:link("join"),prephub:site+"/prephub/",friend:site+"/invite/"};
   const first=String(job.first||"").trim().split(/\s+/)[0]||"there", words={subject:job.edit?.subject||step.subject,body:job.edit?.body||step.body};
-  const values={first,date:longDate(job.event),next:longDate(job.event),topic:TOPICS[job.event as keyof typeof TOPICS]||"your next step toward a home",programs:job.state==="GA"?PROGRAMS.GA:PROGRAMS.FL,join:site+"/live/?k="+key+(step.id==="spotSms"?"&s=1":"")};
+  const values={first,date:longDate(job.event),next:longDate(job.event),topic:TOPICS[job.event as keyof typeof TOPICS]||"your next step toward a home",programs:PROGRAMS.FL,join:site+"/live/?k="+key+(step.id==="spotSms"?"&s=1":"")};
   let response: Response|null;
   if(job.channel==="email"){
     if(!get("RESEND_API_KEY"))return ["held",null];

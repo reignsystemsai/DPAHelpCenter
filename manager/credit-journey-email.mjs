@@ -74,7 +74,7 @@ export function renderCreditJourneyEmail(copy,publisher) {
   }).join('')}</tr>`).join('')}</table>`:'';
   let content='';
   if(welcome(id)){
-    const offers={FL:['$35,000','Florida Hometown Heroes'],GA:['$12,500','Georgia Dream PEN/CHOICE']};
+    const offers={FL:['$35,000','Florida Hometown Heroes']};
     const offer=offers[copy.state];
     content=score(copy.readiness,'Your homebuyer readiness score.')+
       `<p style="text-align:center;margin:0 0 6px;"><strong>You’re closer than you think.</strong></p>

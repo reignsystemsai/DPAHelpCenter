@@ -3,7 +3,7 @@ import {preparationEmailHtml} from "./prephub-plan-email.mjs";
 import {renderDpaReadinessEmail,renderCompactDpaReadinessSms,DPA_READINESS_STAGES} from "./dpa-readiness-templates.mjs";
 import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs";
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
-import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=8";
+import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=9";
 
 const controls = document.querySelector("#prephubAutopilot");
 const map = document.querySelector("#prephubNurtureMap");
@@ -68,10 +68,9 @@ async function data(query) {
 
 const previewProfiles = {
   FL:{first_name:"Alex",nurture_state:"FL",assessment:{state:"FL"},current_readiness_score:42,next_section:"credit"},
-  GA:{first_name:"Jordan",nurture_state:"GA",assessment:{state:"GA"},current_readiness_score:86,next_section:"savings"},
   neutral:{first_name:"Sam",nurture_state:null,current_readiness_score:63,next_section:"documents"}
 };
-const stateNames = {FL:"Florida",GA:"Georgia",neutral:"Unknown"};
+const stateNames = {FL:"Florida",neutral:"Unknown"};
 let previewProfile = "FL";
 let refreshing=false;
 async function refresh() {

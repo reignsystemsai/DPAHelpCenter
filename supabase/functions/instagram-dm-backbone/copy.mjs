@@ -17,12 +17,12 @@ const shortDate = new Intl.DateTimeFormat("en-US", {
 });
 const startHere = link("Start → Get My DPA", links.readiness);
 const greet = name => firstName(name) ? `Hey ${firstName(name)}!` : "Hey!";
-const stateQuestion = "Are you a first-time homebuyer in Florida or Georgia?";
+const stateQuestion = "Are you a first-time homebuyer in Florida?";
 const emoji = /\p{Extended_Pictographic}(?:\uFE0F)?/gu;
 
 export const prompts = {
   greeting_reply: { text: "How are you doing? 😊" },
-  state: { text: stateQuestion, replies: ["Florida", "Georgia", "Somewhere else"] },
+  state: { text: stateQuestion, replies: ["Florida", "Somewhere else"] },
   interest: { text: "Is that something that would interest you?", replies: ["Yes!"] },
   first_live: { text: "Would you like to save your spot for the live?", link: saveSpot },
   timeline_live: { text: "Would you like to save your spot for the live?", link: saveSpot },
@@ -56,7 +56,7 @@ export const statePrompt = {
   ...prompts.state,
   text: bubble("Glad to hear that! 😎", `Real quick, ${stateQuestion[0].toLowerCase()}${stateQuestion.slice(1)}`),
 };
-export const outside = { text: bubble("Oh, I'm sorry to hear that.", "I only help people in Florida or Georgia right now.") };
+export const outside = { text: bubble("Oh, I'm sorry to hear that.", "I only help people in Florida right now.") };
 export const decline = { text: bubble("No problem!", "If anything changes, I'm right here 😊"), link: saveSpot };
 export const readiness = {
   text: bubble("Outstanding! 😁 The first step is getting your readiness score, 0 to 100%. It takes about 2 minutes.",

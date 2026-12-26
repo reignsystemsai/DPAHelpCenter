@@ -25,7 +25,7 @@ export function mountCreditJourney(root, client) {
       <div class="cj-channels" role="group" aria-label="Channel filters"></div>
       <div class="cj-display">
         <label>Preview state
-          <select data-state><option value="FL">Florida</option><option value="GA">Georgia</option>
+          <select data-state><option value="FL">Florida</option>
             <option value="unknown">Unknown</option></select>
         </label>
         <button type="button" data-list aria-pressed="false">List view</button>

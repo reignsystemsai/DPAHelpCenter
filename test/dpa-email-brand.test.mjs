@@ -65,7 +65,7 @@ test('all nurture templates use the approved webinar wordmark and retain their a
 });
 
 test('intake plan and welcome retain the deployed offer and qualification by state', () => {
-  for (const [state, headline] of [['FL','Get up to $35,000'],['GA','Get up to $12,500'],[null,'Down payment assistance starts here']]) {
+  for (const [state, headline] of [['FL','Get up to $35,000'],['GA','Down payment assistance starts here'],[null,'Down payment assistance starts here']]) {
     const plan = preparationEmailHtml('Alex',75,['taxes'],accessUrl,{...publisher,state});
     const welcome = renderDpaReadinessEmail('ready',{
       ...publisher,state,firstName:"Alex",workshopUrl:accessUrl,applicationUrl:'https://www.dpahelpcenter.com/application/'
@@ -78,22 +78,22 @@ test('intake plan and welcome retain the deployed offer and qualification by sta
       assert.ok(html.includes(headline),headline);
     }
     branded(welcome.html);
-    const subject = state
+    const subject = state === "FL"
       ? "Alex, you could get "+headline.slice(4).toLowerCase()+" toward your down payment / closing costs"
       : "Down payment assistance starts here";
     assert.equal(welcome.subject,subject);
     assert.equal(welcome.text.split("\n\n")[0],subject);
     assert.ok(welcome.html.includes(subject));
     if(state==="FL") assert.match(welcome.html,/Florida Hometown Heroes/);
-    if(state==="GA") assert.match(welcome.html,/Georgia Dream PEN\/CHOICE/);
+    if(state!=="FL") assert.doesNotMatch(welcome.html,/Georgia Dream|12,500/);
     assert.deepEqual(welcome.ctas.map(([label])=>label),["Get my assistance","Start my application"]);
     assert.doesNotMatch(welcome.html+welcome.subject+welcome.text,/✅|🎉|🎊|◆|●|Doug Thompson/);
     assert.match(welcome.html,/Douglas Thompson/);
     assert.match(welcome.html,/You’re closer than you think. Here’s your next step./);
     const text = prephubPlanSms({firstName:"Alex",score:75,section:"taxes",state,url:accessUrl});
     assert.ok(text.includes(headline));
-    assert.equal(text.includes("For those who qualify, program rules apply."),Boolean(state));
-    if (state) assert.match(welcome.html,/For those who qualify, program rules apply/);
+    assert.equal(text.includes("For those who qualify, program rules apply."),state === "FL");
+    if (state === "FL") assert.match(welcome.html,/For those who qualify, program rules apply/);
   }
 });
 
@@ -111,9 +111,8 @@ test("intake state wins over ZIP, then ZIP wins over phone", () => {
 test("each offer-bearing message shows only its resolved state or a neutral offer", () => {
   for(const state of ["FL","GA",null]){
     const other = state === "FL" ? /Georgia Dream|Georgia highlight|12,500/i
-      : state === "GA" ? /Florida Hometown Heroes|Florida highlight|35,000|35K/i
       : /Georgia Dream|Florida Hometown Heroes|Georgia highlight|Florida highlight|35,000|12,500|35K/i;
-    const own = state === "FL" ? /35,000/ : state === "GA" ? /12,500/ : /Down payment assistance starts here/i;
+    const own = state === "FL" ? /35,000/ : /Down payment assistance starts here/i;
     const texts = [
       ...[0,25,50,75,100].flatMap(score=>[
         preparationEmailHtml("Douglas",score,["taxes"],accessUrl,{...publisher,state}),

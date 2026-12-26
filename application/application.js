@@ -522,7 +522,7 @@
   });
   const startForm = el('application-start');
   const stateSelector = startForm.elements.namedItem('state');
-  const assistanceAmounts = new Map([['FL', '$35,000'], ['GA', '$12,500']]);
+  const assistanceAmounts = new Map([['FL', '$35,000']]);
   function showApplicationOffer(state) {
     const amount = assistanceAmounts.get(state);
     el('application-offer-title').textContent = amount ? 'Get up to '+amount : 'Assistance Starts Here';

@@ -2,7 +2,6 @@ import { presentBubble } from "./presentation.mjs";
 
 const stateTargets = {
   Florida: "Send Message #2",
-  Georgia: "Send Message #3",
   "Somewhere else": "Send Message #4",
 };
 

@@ -18,7 +18,7 @@ const followups = {
 for (const [stage, links] of Object.entries(followups)) {
   test(`${stage} has the approved actions and state headline`, () => {
     for (const [state, headline] of [[
-      "GA", "Get up to $12,500"
+      "GA", "Down payment assistance starts here"
     ], ["FL", "Get up to $35,000"], [null, "Down payment assistance starts here"]]) {
       const email = renderDpaReadinessEmail(stage, { ...publisher, state, workshopUrl, applicationUrl });
       assert.ok(email.html.includes(headline));
@@ -28,7 +28,7 @@ for (const [stage, links] of Object.entries(followups)) {
       assert.ok(email.html.includes(publisher.address));
       assert.ok(email.html.includes(`href="${unsubscribeUrl}">Unsubscribe`));
       assert.deepEqual(email.ctas.map(([, url]) => url), links);
-      if (state) assert.match(email.html, /For those who qualify/);
+      if (state === "FL") assert.match(email.html, /For those who qualify/);
       else assert.doesNotMatch(email.html, /\$[\d,]+/);
       if (links.includes(DPA_READINESS_REEL_URL)) assert.match(email.body, /comment STARTED/);
     }
