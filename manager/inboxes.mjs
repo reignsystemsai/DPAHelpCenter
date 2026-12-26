@@ -1,5 +1,5 @@
 // Emails and Instagram: one inbox per business address, "All emails" for everything, and Instagram on its own page.
-// Mail is copied in from the owner's Gmail every 5 minutes (scripts/google-mail). Replies are written in Gmail.
+// Mail arrives straight from the mail host (mail-ingest). Replies are written in Gmail, which still gets its own copy.
 export const BOX = {
   dpa: ['DPA Help Center', 'info@ and douglas@dpahelpcenter.com'],
   ft: ['FT Homebuyers', 'info@fthomebuyers.com'],
@@ -12,7 +12,7 @@ export function inboxes({ H, btn, rpc, ago, tm, mask }) {
   let mail = [], cur = 'all', open = null, said = 'Loading emails…', drawn = '';
   badge.hidden = true;
   const when = t => { const d = new Date(t), a = ago(d); return a === 'Today' ? tm(d) : a === 'Yesterday' ? a : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
-  const idle = () => pane.replaceChildren(H('h3', '', 'Pick an email'), H('p', 'note', 'Automatic password and code emails stay in your Gmail.'));
+  const idle = () => pane.replaceChildren(H('h3', '', 'Pick an email'), H('p', 'note', 'New emails show up here as they arrive. Automatic password and code emails stay in Gmail.'));
 
   function draw() {
     const tabs = H('div', 'em-tabs'), list = H('div', 'ixl');
@@ -35,7 +35,7 @@ export function inboxes({ H, btn, rpc, ago, tm, mask }) {
     if (matchMedia('(max-width:760px)').matches) pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
       const all = await rpc('manager_mail_thread', { p_id: m.id }); if (open !== m.id) return;
-      const go = H('a', '', 'Reply in Gmail'); go.href = 'https://mail.google.com/mail/u/0/#all/' + m.id; go.target = '_blank'; go.rel = 'noopener';
+      const go = H('a', '', 'Reply in Gmail'); go.href = 'https://mail.google.com/mail/u/0/#search/' + encodeURIComponent('rfc822msgid:' + String((all || []).at(-1)?.mid || '').replace(/[<>]/g, '')); go.target = '_blank'; go.rel = 'noopener';
       const bar = H('div', 'em-do', go);
       if (m.needs) { const done = btn('', 'Mark handled'); done.onclick = async () => { done.disabled = true; try { await rpc('manager_mail_handled', { p_id: m.id }); done.remove(); await refresh(); } catch { done.disabled = false; done.textContent = 'Try again'; } }; bar.append(done); }
       pane.replaceChildren(H('h3', '', m.subject), bar, ...(all || []).slice().reverse().map(q => {

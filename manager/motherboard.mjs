@@ -4,7 +4,7 @@ import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
 import { nurture } from './nurture-tracks.mjs?v=5';
-import { inboxes } from './inboxes.mjs?v=1';
+import { inboxes } from './inboxes.mjs?v=2';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
 
