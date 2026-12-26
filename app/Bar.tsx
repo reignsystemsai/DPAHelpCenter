@@ -16,18 +16,18 @@ const Icon = ({ n, c }: { n: string; c: string }) => ART[n] ? <Svg width={18} he
 // Each icon is its own raised button. No box around the words: the page just fades to white behind them.
 const Float = ({ n, on, children }: { n: string; on?: boolean; children?: ReactNode }) => <View style={[b.orb, on && { backgroundColor: R, shadowColor: R, shadowOpacity: 0.38 }]}><Icon n={n} c={on ? '#fff' : N} />{children}</View>;
 
-export default function Bar({ items, home, locked }: { items: [string, () => void, boolean][]; home: () => void; locked: boolean }) {
+export default function Bar({ items, home, here, locked }: { items: [string, () => void, boolean][]; home: () => void; here: boolean; locked: boolean }) {
   const low = Math.max(useSafeAreaInsets().bottom - 8, 12);
   return <><View pointerEvents="none" style={[b.fade, { height: low + 84 }]}><Svg width="100%" height="100%"><Defs><LinearGradient id="barfade" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#fff" stopOpacity={0} /><Stop offset="0.55" stopColor="#fff" stopOpacity={0.94} /><Stop offset="1" stopColor="#fff" stopOpacity={1} /></LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#barfade)" /></Svg></View><View pointerEvents="box-none" style={[b.wrap, { bottom: low }]}>
-    <View style={b.home}><Pressable accessibilityRole="button" accessibilityLabel="Home" onPress={home} style={({ pressed }) => [b.tap, pressed && b.down]}><Float n="Home" /><Text style={b.t}>Home</Text></Pressable></View>
-    {!!items.length && <View style={b.bar}><View accessibilityRole="tablist" style={{ flex: 1, flexDirection: 'row', paddingHorizontal: 0 }}>{items.map(([t, f, y]) => { const shut = t === 'Book' && locked; return <Pressable key={t} accessibilityRole="tab" accessibilityLabel={shut ? 'Show, locked until pre-approved' : t === 'Homes' ? 'Search homes' : t === 'Book' ? 'Show' : t} accessibilityState={{ selected: y }} onPress={f} style={({ pressed }) => [b.tap, pressed && b.down]}>
-      {!!ART[t === 'Documents' ? 'Docs' : t] && <Float n={t === 'Documents' ? 'Docs' : t} on={y}>{shut && <View style={b.lock}><Lock /></View>}</Float>}<Text numberOfLines={1} style={[b.t, y && { color: R, fontWeight: '700' }, !ART[t === 'Documents' ? 'Docs' : t] && { fontSize: 14, paddingBottom: 8 }]}>{t === 'Homes' ? 'Search' : t === 'Documents' ? 'Docs' : t === 'Book' ? 'Show' : t}</Text></Pressable>; })}</View></View>}
+    <View style={b.home}><Pressable accessibilityRole="button" accessibilityLabel="Home" accessibilityState={{ selected: here }} onPress={home} style={({ pressed }) => [b.tap, pressed && b.down]}><Float n="Home" on={here} /><Text style={[b.t, here && { color: R, fontWeight: '700' }]}>Home</Text></Pressable></View>
+    {!!items.length && <View style={{ flex: items.length }}><View accessibilityRole="tablist" style={{ flex: 1, flexDirection: 'row', paddingHorizontal: 0 }}>{items.map(([t, f, y]) => { const shut = t === 'Book' && locked; return <Pressable key={t} accessibilityRole="tab" accessibilityLabel={shut ? 'Show, locked until pre-approved' : t === 'Book' ? 'Show' : t} accessibilityState={{ selected: y }} onPress={f} style={({ pressed }) => [b.tap, pressed && b.down]}>
+      {!!ART[t === 'Documents' ? 'Docs' : t] && <Float n={t === 'Documents' ? 'Docs' : t} on={y}>{shut && <View style={b.lock}><Lock /></View>}</Float>}<Text numberOfLines={1} style={[b.t, y && { color: R, fontWeight: '700' }, !ART[t === 'Documents' ? 'Docs' : t] && { fontSize: 14, paddingBottom: 8 }]}>{t === 'Documents' ? 'Docs' : t === 'Book' ? 'Show' : t}</Text></Pressable>; })}</View></View>}
   </View></>;
 }
 const b = StyleSheet.create({
   wrap: { position: 'absolute', left: 14, right: 14, height: 60, flexDirection: 'row' },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  home: { width: 50 }, bar: { flex: 1 }, tap: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 5, paddingBottom: 2 }, t: { fontSize: 11, fontWeight: '600', color: N },
+  home: { flex: 1 }, tap: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 5, paddingBottom: 2 }, t: { fontSize: 11, fontWeight: '600', color: N },
   orb: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: N, shadowOpacity: 0.24, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 8 }, down: { transform: [{ translateY: -4 }] },
   lock: { position: 'absolute', right: -4, top: -4, transform: [{ scale: 0.66 }] },
 });
