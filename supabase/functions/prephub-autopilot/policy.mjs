@@ -163,7 +163,8 @@ export const onlyIfQuiet = key => /^(?:income|taxes)-/.test(key);
 // Filed both years? What they told PREPHUB comes first, then what they picked on the website form.
 export function filedBoth(saved, assessment) {
   const people = Object.values(saved?.people || {}), years = people.flatMap(p => Object.values(p || {})).filter(y => typeof y?.filed === "boolean");
-  if (years.length) return years.length >= 2 && years.every(y => y.filed);
+  if (years.some(y => !y.filed)) return false;
+  if (years.length >= 2) return true;
   const asked = assessment?.tax_years_asked || [], filed = assessment?.tax_years_filed || [];
   if (asked.length) return asked.every(y => filed.includes(y));
   return assessment?.tax_return_history === "filed_2_years";
