@@ -162,3 +162,22 @@ test("Only a token-bearing quick reply can decide an RCS approval", () => {
   assert.equal(approvalRcsChip(new URLSearchParams({ Body: "YES" })), null);
   assert.equal(approvalRcsChip(new URLSearchParams({ ButtonPayload: "approval:no" })), null);
 });
+
+const crash = { event_key: "crash:texts_stuck:202612260903", kind: "failed", source: "Crash Watch", urgency: "critical",
+  summary: "5 client texts are stuck and did not go out. It started at 9:00 AM.", next_step: "Open Claude and say: fix the crash." };
+test("a crash texts Doug once", async () => {
+  const app = fixture();
+  assert.equal((await app.post(crash)).sms_status, "sent");
+  assert.equal((await app.post(crash)).log, "duplicate");
+  assert.equal(app.outgoing.length, 1);
+  assert.equal(app.outgoing[0].get("To"), owner);
+  assert.equal(app.outgoing[0].get("Body"), "DPA Help Center alert\n" + crash.summary + "\n" + crash.next_step);
+  assert.equal((await app.post({ ...crash, event_key: "crash:texts_stuck:202612260904", source: "Someone else" })).sms_status, "logged");
+});
+test("when the crash text will not go, Daisy calls", async () => {
+  const app = fixture(); app.setProviderOutage();
+  await app.post(crash);
+  assert.equal(app.outgoing.length, 2);
+  assert.equal(app.outgoing[1].get("To"), owner);
+  assert.match(app.outgoing[1].get("Twiml"), /it's Daisy.*5 client texts are stuck/);
+});
