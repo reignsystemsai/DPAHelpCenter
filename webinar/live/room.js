@@ -358,7 +358,7 @@
           if($("microphone-status").textContent!==label)$("microphone-status").textContent=label;
         }
       }catch{}
-      if(live)interactionsTimer=setTimeout(refreshControls,2500);
+      if(live)interactionsTimer=setTimeout(refreshControls,1000);
     }
     function watchHostRoom(target) {
       const attached=new Map();

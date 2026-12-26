@@ -11,6 +11,23 @@ window.createLiveWebinarControls = function ({ host, send, stage, getName, setNa
     b.addEventListener("click",action);
     return b;
   };
+  // Links the host posts become tappable. Attendee links stay plain text so strangers can't send viewers anywhere.
+  function withLinks(text){
+    const out=document.createDocumentFragment();
+    let from=0;
+    for(const match of text.matchAll(/https?:\/\/[^\s<>"]+|(?:[a-z0-9-]+\.)+(?:com|org|gov|net|edu|us|io|co)\b(?:[/?#][^\s<>"]*)?/gi)){
+      if(/[@\w.-]/.test(text[match.index-1]||""))continue;
+      const shown=match[0].replace(/[.,!?;:)\]]+$/,"");
+      let url;
+      try{url=new URL(/^https?:/i.test(shown)?shown:"https://"+shown)}catch{continue}
+      const link=create("a",shown);
+      link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";
+      out.append(text.slice(from,match.index),link);
+      from=match.index+shown.length;
+    }
+    out.append(text.slice(from));
+    return out;
+  }
   let state, attendees=[], strokes=[], drawing=null, stamp={}, queued=Promise.resolve();
   const canvas=$("whiteboard"), context=canvas.getContext("2d");
   function changed(key,value) {
@@ -35,19 +52,24 @@ window.createLiveWebinarControls = function ({ host, send, stage, getName, setNa
     state=next;
     if(people)attendees=people;
     $("interactions").hidden=false;
-    const pane=$("messages"), active=document.activeElement;
-    const editingAnswer=pane.contains(active)&&active.matches("input,textarea")&&active.value;
-    if(!editingAnswer&&changed("messages",state.messages)){
+    const pane=$("messages");
+    if(changed("messages",state.messages)){
+      // New comments keep arriving while the host types an answer or reads back; both keep their place.
+      const drafts=new Map([...pane.querySelectorAll("input[data-answer]")].map(input=>[input.dataset.answer,input.value]));
+      const active=pane.contains(document.activeElement)?document.activeElement:null;
+      const typing=active?.dataset.answer, caret=typing?active.selectionStart:0;
+      const atEnd=pane.scrollHeight-pane.scrollTop-pane.clientHeight<60, place=pane.scrollTop;
       pane.replaceChildren(...state.messages.map(item=>{
         const row=create("li");
-        row.append(create("strong",item.type==="question"?item.name+" asked":item.name),document.createTextNode(" "+item.text));
-        if(item.answer)row.append(create("p","Host answer: "+item.answer));
-        if(host&&item.type==="chat"&&item.name!=="Host")row.append(button("Mark as question",()=>command("mark-question",{id:item.id})));
+        row.append(create("strong",item.type==="question"?item.name+" asked":item.name)," ",item.name==="Host"?withLinks(item.text):item.text);
+        if(item.answer){const answer=create("p","Host answer: ");answer.append(withLinks(item.answer));row.append(answer)}
+        const tools=create("div");tools.className="message-tools";
+        if(host&&item.type==="chat"&&item.name!=="Host")tools.append(button("Mark as question",()=>command("mark-question",{id:item.id})));
         if(host&&item.type==="question"&&!item.dismissed){
           const form=create("form");
           form.className="controls";
           const input=create("input");
-          input.required=true;input.maxLength=400;input.setAttribute("aria-label","Answer to "+item.name);
+          input.required=true;input.maxLength=400;input.dataset.answer=item.id;input.value=drafts.get(item.id)||"";input.setAttribute("aria-label","Answer to "+item.name);
           const submit=create("button","Answer");
           submit.type="submit";
           form.append(input,submit,button("Dismiss",()=>command("dismiss-question",{id:item.id})));
@@ -61,12 +83,15 @@ window.createLiveWebinarControls = function ({ host, send, stage, getName, setNa
           row.append(form);
         }
         if(host&&item.dismissed)row.append(create("small"," Dismissed"));
-        if(host&&item.name!=="Host")row.append(
+        if(host&&item.name!=="Host")tools.append(
           button("Remove",()=>command("delete-message",{id:item.id})),
           button("Block sender",()=>command("block-sender",{id:item.id})));
+        if(tools.childElementCount)row.append(tools);
         return row;
       }));
-      pane.scrollTop=pane.scrollHeight;
+      const again=typing&&[...pane.querySelectorAll("input[data-answer]")].find(input=>input.dataset.answer===typing);
+      if(again){again.focus({preventScroll:true});again.setSelectionRange(caret,caret)}
+      pane.scrollTop=atEnd&&!again?pane.scrollHeight:place;
     }
     if(changed("strokes",state.strokes)){strokes=state.strokes;paint()}
     if(changed("offer",state.offer)){
@@ -192,6 +217,14 @@ window.createLiveWebinarControls = function ({ host, send, stage, getName, setNa
     $("dismiss-offer").addEventListener("click",()=>{$("offer-popup").hidden=true});
   }
   if(host){
+    // A one-line box drops line breaks, which would glue pasted links together.
+    $("message").addEventListener("paste",event=>{
+      const text=event.clipboardData?.getData("text/plain")||"";
+      if(!/[\r\n]/.test(text))return;
+      event.preventDefault();
+      const box=event.target;
+      box.setRangeText(text.trim().replace(/\s*[\r\n]+\s*/g," ").slice(0,Math.max(0,400-box.value.length+box.selectionEnd-box.selectionStart)),box.selectionStart,box.selectionEnd,"end");
+    });
     $("filter-form").addEventListener("submit",event=>{event.preventDefault();void command("filter",{words:$("filter-words").value})});
     $("poll-form").addEventListener("submit",event=>{
       event.preventDefault();
