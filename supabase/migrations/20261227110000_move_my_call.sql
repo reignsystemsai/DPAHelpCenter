@@ -3,7 +3,7 @@ create table private.call_replies (
   id uuid primary key default gen_random_uuid(), source text not null check (source in ('email', 'text')), inbound text not null unique,
   lead_id uuid not null references public.prephub_leads(id) on delete cascade, check_id uuid not null references private.call_checks(id) on delete cascade,
   thread_id text, subject text, email text, body text not null, said_at timestamptz not null, created_at timestamptz not null default now(),
-  claimed_at timestamptz, new_slot timestamptz, outcome text, reply text, note text, finished_at timestamptz);
+  claimed_at timestamptz, tries int not null default 0, alerted_at timestamptz, new_slot timestamptz, outcome text, reply text, note text, finished_at timestamptz);
 alter table private.call_replies enable row level security;
 revoke all on private.call_replies from public, anon, authenticated;
 
@@ -46,11 +46,20 @@ end $$;
 create trigger call_reply_text after insert on public.lead_communications for each row execute function private.call_reply_text();
 
 create function public.call_reply_claim() returns jsonb language sql security definer set search_path to '' as $$
-  with mine as (update private.call_replies set claimed_at = now() where claimed_at is null and created_at > now() - interval '3 hours' returning *)
-  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'source', r.source, 'body', r.body, 'said_at', r.said_at, 'mid', r.inbound, 'subject', r.subject, 'email', coalesce(r.email, c.email), 'lead_id', r.lead_id,
+  with mine as (update private.call_replies set claimed_at = now(), tries = tries + 1
+    where outcome is null and tries < 3 and (claimed_at is null or claimed_at < now() - interval '2 minutes') and created_at > now() - interval '3 hours' returning *)
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'tries', r.tries, 'source', r.source, 'body', r.body, 'said_at', r.said_at, 'mid', r.inbound, 'subject', r.subject, 'email', coalesce(r.email, c.email), 'lead_id', r.lead_id,
     'name', c.name, 'phone', c.phone, 'who', c.who, 'owner', c.owner, 'taker', c.taker_phone, 'slot', c.slot, 'done', r.new_slot,
     'limit', (select count(*) from private.call_replies x where x.lead_id = r.lead_id and x.reply is not null and x.created_at > now() - interval '24 hours') >= 5)), '[]')
   from mine r join private.call_checks c on c.id = r.check_id;
+$$;
+
+-- Anything that could not be handled after three tries goes to Doug's phone, once.
+create function public.call_reply_stuck() returns jsonb language sql security definer set search_path to '' as $$
+  with bad as (update private.call_replies set alerted_at = now() where alerted_at is null and created_at > now() - interval '1 day'
+    and (outcome in ('error', 'limit') or outcome is null and created_at < now() - interval '8 minutes') returning *)
+  select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'body', b.body, 'name', c.name, 'phone', c.phone, 'who', c.who, 'slot', c.slot, 'moved_to', b.new_slot)), '[]')
+  from bad b join private.call_checks c on c.id = b.check_id;
 $$;
 
 -- Moves one call to a day and time in Eastern, only when that time is really open.
@@ -111,8 +120,8 @@ begin
   end if;
   return how;
 end $$;
-revoke all on function private.call_for(uuid), private.call_reply_email(), private.call_reply_text(), public.call_reply_claim(), public.call_move(uuid, text, text), public.call_reply_finish(uuid, text, text, text) from public, anon, authenticated;
-grant execute on function public.call_reply_claim(), public.call_move(uuid, text, text), public.call_reply_finish(uuid, text, text, text) to service_role;
+revoke all on function private.call_for(uuid), private.call_reply_email(), private.call_reply_text(), public.call_reply_claim(), public.call_reply_stuck(), public.call_move(uuid, text, text), public.call_reply_finish(uuid, text, text, text) from public, anon, authenticated;
+grant execute on function public.call_reply_claim(), public.call_reply_stuck(), public.call_move(uuid, text, text), public.call_reply_finish(uuid, text, text, text) to service_role;
 
 do $do$
 declare d text; o text;

@@ -50,3 +50,4 @@ export function answerWords(c, r, link) {
 }
 export const answerMail = (c, words) => { const m = letter(/^re:/i.test(c.subject || "") ? c.subject : "Re: " + (c.subject || "Your call"), words.replace(/'/g, "’").split(/(?<=[.?]) (?=[A-Z])/)); return m; };
 export const movedText = (c, slot) => `DPA Help Center: Call moved.\n\n${c.name || "Client"}\n${pretty(c.phone)}\n\nNew time: ${when(slot)}${when(slot) === when(c.slot) ? "" : `\nIt was: ${when(c.slot)}`}`;
+export const stuckText = c => `DPA Help Center: A client answered about their call and it needs you.\n\n${c.name || "Client"}\n${pretty(c.phone)}\n\nThey said: "${theirWords(c.body).replace(/\s+/g, " ").slice(0, 200)}"\n\n${c.moved_to ? `The call was moved to ${when(c.moved_to)}, but they may not have been told.` : `Their call with ${c.who} is still ${when(c.slot)}.`}`;

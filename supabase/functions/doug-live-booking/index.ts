@@ -3,7 +3,7 @@ import {creditBooking,creditEmail,creditHandoff,creditTemplate} from "../_shared
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import { SMS_SENDER_PHONE, deliveryWindow, localZone } from "../prephub-sms/policy.mjs";
 import { ask } from "../daisy-texts/brain.mjs";
-import { takeText, talkText, soonMail, movedMessage, missedText, theirWords, readRules, readFormat, settled, answerWords, answerMail, movedText } from "../../../manager/call-words.mjs";
+import { takeText, talkText, soonMail, movedMessage, missedText, theirWords, readRules, readFormat, settled, answerWords, answerMail, movedText, stuckText } from "../../../manager/call-words.mjs";
 import { bookingLink as personalLink } from "../_shared/booking-link.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { AccessToken, TrackSource } from "npm:livekit-server-sdk@2.20.1";
@@ -179,7 +179,7 @@ async function watchCalls() {
 
 // "Can't talk, call me tomorrow same time." Answers to our emails and texts that move a call.
 // The model only reads what they wrote. The database decides if that time is open, and moves only that person's own call.
-type Reply = Watched & { source: string; body: string; said_at: string; mid: string; subject: string; done: string | null; limit: boolean };
+type Reply = Watched & { source: string; body: string; said_at: string; mid: string; subject: string; done: string | null; limit: boolean; tries: number };
 async function read(call: Pick<Reply, "body" | "said_at" | "slot" | "who">) {
   const words = theirWords(call.body);
   if (!words) return { wants: "other", day: "", time: "" };
@@ -210,9 +210,12 @@ async function answerReplies() {
       if (result.moved && !result.same && !call.owner && call.taker) await textNotice(call.taker, movedText(call, result.slot));
     } catch (error) {
       console.error("Call reply not handled", error instanceof Error ? error.message : "failed");
-      await finish("error", "", "Could not read this one. It is waiting for a person.").catch(() => {});
+      // Left open, it is tried again in two minutes. The third miss goes to Doug's phone.
+      if (call.tries >= 3) await finish("error", "", "Could not handle this one. It is waiting for a person.").catch(() => {});
     }
   }));
+  const stuck = await rpc(admin, "call_reply_stuck") as Array<Record<string, string>>;
+  for (const call of stuck) await textNotice(ownerPhone, stuckText(call)).catch(() => console.error("Stuck reply alert not sent"));
   return due.length;
 }
 
