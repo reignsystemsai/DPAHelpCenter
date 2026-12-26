@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import { drive, late, pick, reachable } from '../integrations/starbucks-meeting/geo.mjs';
+const miami={lat:25.756,lng:-80.201},gables={lat:25.75,lng:-80.26},orlando={lat:28.54,lng:-81.38},sp={lat:-23.55,lng:-46.63};
+const H=36e5,now=Date.UTC(2027,0,12,14);
+test('Miami to Orlando is about four hours',()=>{const d=drive(miami,orlando);assert.ok(d>210&&d<270,String(d))});
+test('Orlando next hour is closed, tomorrow is open',()=>{assert.equal(reachable(now+H,orlando,miami,[],now),false);assert.equal(reachable(now+24*H,orlando,miami,[],now),true)});
+test('nearby is open in an hour',()=>assert.equal(reachable(now+H,gables,miami,[],now),true));
+test('a Miami meeting blocks Orlando the same afternoon',()=>{const o=[{at:now+24*H,...miami}];assert.equal(reachable(now+25*H,orlando,miami,o,now),false);assert.equal(reachable(now+24*H,gables,miami,o,now),false)});
+test('Sao Paulo shows no times and warns a day ahead',()=>{assert.equal(reachable(now+240*H,miami,sp,[],now),false);assert.equal(late(now+48*H,miami,sp,now),false);assert.equal(late(now+23*H,miami,sp,now),true)});
+test('the alert starts when the drive is longer than the time left',()=>{assert.equal(late(now+5*H,orlando,miami,now),false);assert.equal(late(now+3*H,orlando,miami,now),true)});
+test('five times, first and last of each day',()=>assert.deepEqual(pick([1,2,3,11,12,21,22],s=>Math.floor(s/10)),[1,3,11,12,21]));
