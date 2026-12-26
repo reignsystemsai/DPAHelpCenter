@@ -60,6 +60,14 @@ export const templates = {
   monthly: ["How’s your homebuying plan coming along?", "Take a fresh look at your next step in PREPHUB.", "A lot can change in a month. If your income, savings, or timeline changed, take a look at your plan and update anything that’s new. I’ve included a short video to help you get back into it."],
   "welcome-back": ["Your PREPHUB plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PREPHUB. Your plan is ready for you whenever you have time to pick it up."],
   engaged: ["Here’s your next step in PREPHUB", "Use the tools in your next section to keep moving.", "Your PREPHUB score is {{score}}%. Open {{section}} and work on the first item that’s still waiting. Watch the video if you’d like me to walk you through it."],
+  // Income track. "dti" is income and debts, "job" is work history. Sent only while that is still their next step.
+  "income-dti-3": ["Let’s look at your income and debts", "The calculator in PREPHUB does the math for you.", "A lender looks at two things together: what you make each month before taxes, and what you already pay on your debts each month.\n\nThere’s a calculator in PREPHUB that does the math for you. Put in your income and your monthly payments: car, credit cards, student loans. Use the minimum payment for each card. An estimate is fine to start.\n\nIf you’re 1099 or work for yourself, pick “1099 / Self-Employed” and use your profit for the year, after your business write-offs. That’s closer to what a lender looks at than the total you were paid.\n\nYou’ll see your debt-to-income number right away, so you’ll know if this is what you need to work on."],
+  "income-dti-10": ["One payment can make a difference", "Less going out each month leaves more room for a house payment.", "When less of your income goes to debt every month, there’s more room for a house payment.\n\nTry this. Open your calculator and pick the debt you could pay off first. Take it out and watch your number change. Then put it back until it’s really paid off.\n\nAnd while you’re getting ready, try not to finance a car or open a new card. If you’re thinking about it, reply and ask us first."],
+  "income-dti-21": ["$50 million, gone in about six months", "That’s how fast the last Hometown Heroes round went.", "The last round of Florida Hometown Heroes opened in August 2025 with $50 million for down payment / closing costs. By February it was all spoken for. That’s about six months.\n\nMore than 3,000 families got that help. When the money runs out, everybody else waits for the next round.\n\nSo now is the time to get started. Open your calculator and put in your income and your debts. If you’re 1099, use your profit after write-offs. An estimate is fine.\n\nNot sure which program fits you? That’s our job. Your job is to be ready."],
+  "income-job-3": ["Let’s get your work history in order", "Start with the last two years.", "Lenders usually want to see your last two years of work.\n\nOpen PREPHUB and list each job, with the month you started and the month you left. If you get a W-2, find your pay stubs from the last 30 days and your W-2s from the last two years. If you’re 1099 or work for yourself, pick “1099 / Self-Employed” and find your last two years of tax returns, all pages.\n\nYou don’t have to do it all today. Start with the job you have now."],
+  "income-job-10": ["Changed jobs? That’s okay", "A new job or a gap doesn’t automatically stop you.", "A new job or a gap in work doesn’t automatically stop you from buying a home. It just has to be explained.\n\nWrite down the dates and what happened. School, a new baby, a layoff, a better offer. Put it in PREPHUB so it’s ready when somebody asks.\n\nWent from a W-2 job to 1099? Put down the month you made the switch. Lenders usually want to see two years of working for yourself, but some programs accept less. If that’s you, reply and tell us how long it’s been."],
+  "income-job-21": ["The money goes to people who are ready", "Get your work history done before the next round is gone.", "A lot of down payment assistance is first come, first served. The last Hometown Heroes round had $50 million, and it was gone in about six months.\n\nYou don’t want to be looking for an old W-2 or a tax return while somebody else gets the money.\n\nNow is the time to get started. Put in the job you have today, or your business if you’re 1099. Then add the one before it.\n\nIf you get stuck, reply and we’ll help you."],
+  "income-month": ["Don’t wait until the money is gone", "Some down payment programs run out. Be ready before they do.", "Some of the biggest down payment programs don’t stay open all year. In 2025, Florida Hometown Heroes opened with $50 million, and it was gone in about six months.\n\nWe can’t control when the money runs out. We can control how ready you are.\n\nYou’re {{score}}% ready right now. Your next step is {{section}}. Open PREPHUB and get it done today."],
   completed: ["You moved up in PREPHUB", "See your updated score and the next section to work on.", "You finished a section. Your PREPHUB score is now {{score}}%. Take a minute to look at {{section}}, then pick the next item you can finish."],
   "almost-ready": ["You’re almost there", "See what happens when you reach 100% in PREPHUB.", "You’ve put real work into your plan. Watch my video to see what happens at 100%, then go back to PREPHUB and finish the last few items."],
   "webinar-live-7d": ["I’m going live next week", "Join my monthly live PREPHUB webinar.", "I’ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
@@ -93,10 +101,15 @@ export function templateKey(step) {
   if (step.startsWith("month-email-")) return "monthly";
   if (step.startsWith("completed-")) return "completed";
   if (step.startsWith("engaged-")) return "engaged";
+  const income = /^income-(?:(?:dti|job)-(?:3|10|21)|month)(?=-|$)/.exec(step);
+  if (income) return income[0];
   return step;
 }
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
+// Income emails open right on the page they talk about, already signed in.
+export const incomeButton = (key, section) => !key.startsWith("income-") ? null : key.startsWith("income-job") || key === "income-month" && section === "job" ? ["Open my work history", "employment"] : ["Open my calculator", "income"];
+const at = (url, view) => { const safe = httpsUrl(url); if (!safe) return ""; const to = new URL(safe); to.searchParams.set("view", view); return to.href; };
 export function httpsUrl(value) {
   try {
     const url = new URL(value);
@@ -131,7 +144,7 @@ export function renderNurtureEmail(key, context, override = {}) {
   const socialProof = testimonial ? `
     <p><strong>Real buyers, real results</strong><br>${action(...testimonial)}<br>
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
-  const reminder = key.startsWith("webinar-live-");
+  const reminder = key.startsWith("webinar-live-"), income = incomeButton(key, context.sectionKey);
   const main = key === "dpa-welcome" || httpsUrl(context.video);
 
   const comment = dpa
@@ -142,6 +155,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     unsubscribeUrl:context.unsubscribe,nmls:context.nmls,
     bodyHtml:`
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
+    ${income ? `<div>${dpaEmailButton(income[0],at(context.login,income[1]))}</div>` : ""}
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
     ${main ? `<div>${dpaEmailButton(key === "dpa-welcome" ? offer.headline : (reminder ? "Join the PREPHUB live room" : "Watch the video"),
       key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}</div>` : ""}
@@ -149,7 +163,7 @@ export function renderNurtureEmail(key, context, override = {}) {
     ${linksReel01 ? reel01EmailHtml : `<p>${action(reel[0],reel[1])}</p>${comment}`}
     <p>${dpa || key==="manychat-welcome"
       ? dpaEmailButton("Start or resume your application",httpsUrl(context.applicationURL)||APPLICATION_URL,{secondary:true})
-      : dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>
+      : income ? "" : dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>
     ${key==="manychat-welcome" && context.login ? `<p>${dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>` : ""}
     <p>Douglas Thompson<br>DPA Help Center</p>
     <p>${[action("Follow me on Instagram",INSTAGRAM),...stageLinks].filter(Boolean).join(" · ")}</p>

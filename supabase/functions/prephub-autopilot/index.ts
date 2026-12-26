@@ -6,7 +6,7 @@ import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { brandPrepHub, nurtureLeadContext, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
-import { callGuard, callZone, plan } from "./policy.mjs";
+import {callGuard, callZone, plan, spaceProgressEmails, stillQuiet} from "./policy.mjs";
 import { nextPrepHubWebinar, webinarLabel } from "../../../manager/prephub-webinar-schedule.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
 import { MONTHLY_PHOTO, monthlyInvite } from "../_shared/prephub-monthly-live.ts";
@@ -89,16 +89,21 @@ function describe(row: any, state: any, tasks: any[]) {
 }
 async function config() {return check(await db.from("prephub_autopilot_settings").select("*").eq("id",true).single());}
 
+// A text or call back from the person counts as effort, the same as opening PREPHUB.
+const lastReply=(id:string)=>db.from("lead_communications").select("occurred_at").eq("lead_id",id).eq("direction","inbound")
+  .order("occurred_at",{ascending:false}).limit(1).maybeSingle();
+
 async function updatePlan(row: any, settings: any, now: number) {
-  const [state, old, calls, watched, activeEmailEligible] = await Promise.all([
+  const [state, old, calls, watched, activeEmailEligible, reply] = await Promise.all([
     db.from("prephub_autopilot_leads").select("*").eq("lead_id",row.id).maybeSingle(),
     db.from("prephub_autopilot_jobs").select("step_key,channel,status,updated_at,due_at").eq("lead_id",row.id),
     db.from("daisy_crm_actions").select("created_at,executed_at,result,status").eq("lead_id",row.id).eq("kind","call")
       .in("status",["executing","submitted","completed","needs_review"]).order("created_at",{ascending:false}),
     db.from("prephub_autopilot_video_links").select("slot").eq("lead_id",row.id).not("half_at","is",null),
-    db.rpc("prephub_audit_consent_email_allowed",{p_lead:row.id})
+    db.rpc("prephub_audit_consent_email_allowed",{p_lead:row.id}),
+    lastReply(row.id)
   ].map(async q=>check(await q)));
-  const lead=describe(row,state,old);
+  const lead={...describe(row,state,old),lastReplyAt:reply?.occurred_at};
   const phone=phoneNumber(row.phone);
   lead.voiceAllowed=!!phone&&check(await db.rpc("prephub_audit_can_call",{p_lead:row.id,p_phone:phone}))===true;
   const stop=calls.find(c=>c.result?.stop_calls||/^(?:stop|not interested|wrong number|opt out|do not call)$/i.test(String(c.result?.outcome||"").replaceAll("_"," ")));
@@ -107,9 +112,9 @@ async function updatePlan(row: any, settings: any, now: number) {
   const scheduleNextEmail=settings.enabled&&activeEmailEligible===true&&marketingOptIn(row)&&
     !lead.voiceAllowed&&!smsConsent(row);
   const work=lead.archived?[]:plan(lead,now,{scheduleNextEmail});
-  const planned=work.filter(j=>j.channel==="task"||j.channel==="call"&&lead.voiceAllowed&&!lead.stopReason||
+  const planned=spaceProgressEmails(work.filter(j=>j.channel==="task"||j.channel==="call"&&lead.voiceAllowed&&!lead.stopReason||
     j.channel==="email"&&emailAllowed(row,j.key,activeEmailEligible===true)&&!row.email_paused||
-    j.channel==="sms"&&j.key!=="welcome-sms"&&smsConsent(row));
+    j.channel==="sms"&&j.key!=="welcome-sms"&&smsConsent(row)),old,now);
   const isPending=(job:typeof planned[number])=>!old.some(t=>t.step_key===job.key&&["sent","submitted","canceled","needs_review","blocked"].includes(t.status));
   const next=planned.find(isPending);
   const reviewKey="review-next-step-"+iso(now).slice(0,10);
@@ -412,6 +417,10 @@ async function dispatch(job:any) {
     !emailAllowed(recipient,job.step_key,check(await db.rpc("prephub_audit_consent_email_allowed",{p_lead:recipient.id}))===true)||
     await blockedEmail(db,recipient.email)) {
     await finish(job,"canceled","Lead stage or email permission changed");
+    return;
+  }
+  if(job.step_key.startsWith("income-")&&!stillQuiet(job.step_key,{...describe(recipient,state,[]),lastReplyAt:check(await lastReply(recipient.id))?.occurred_at},Date.now())) {
+    await finish(job,"canceled","They came back to PREPHUB or replied");
     return;
   }
   const register=buildup?SITE+"/webinar/prephub-live/#invite="+encodeURIComponent(await monthlyInvite(recipient.id,event,SERVICE_KEY)):"";

@@ -231,6 +231,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
       console.warn("PREPHUB contact card claim unavailable");
       return false;
     });
+    job.dispatched=true;
     let receipt=await twilio(account,endpoint,attachCard?{...form,MediaUrl:contactCardUrl}:form);
     // Only retry a definitive media-specific rejection, where no MMS was accepted.
     if(attachCard&&!receipt.ok&&!receipt.data.sid&&[21620,21621,21622].includes(Number(receipt.data.code))
@@ -578,7 +579,8 @@ Deno.serve(async req=>{
       }
     }
     const jobs=await rpc("prephub_sms_claim");
-    for(const job of jobs){
+    // One text that breaks must never strand the others claimed with it.
+    for(const job of jobs)try{
       if(job.context?.requested_routing_test===true){
         if(await rpc("prephub_requested_test_sms_eligible",{p_job:job.id}))await send(job,service,account);
         else await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Requested SMS test is no longer eligible"});
@@ -660,7 +662,7 @@ Deno.serve(async req=>{
         if(!final?.eligible||!await rpc("prephub_sms_eligible",{p_id:job.id})){
           await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"DPA milestone eligibility changed"});
         }else if(final.hold_until||!(
-          await rpc("prephub_owner_cohort_journey_cap_exempt",{p_lead:job.lead_id,p_channel:"sms",p_job:job.id})
+          await rpc("prephub_owner_cohort_journey_cap_exempt",{p_lead:job.context.lead_id,p_channel:"sms",p_job:job.id})
           ||await rpc("prephub_engagement_sms_touch",{p_job:job.id})
         )){
           await rpc("prephub_sms_defer",{p_id:job.id,p_due:final.hold_until||new Date(now+60*60000).toISOString(),p_reason:"DPA milestone contact spacing"});
@@ -709,6 +711,14 @@ Deno.serve(async req=>{
         else await rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(now+60*60000).toISOString(),p_reason:"Another outreach channel was used in the last 24 hours"});
       }
       else await rpc("prephub_sms_complete",{p_id:job.id,p_status:"canceled",p_sid:null,p_detail:"Consent, cadence, registration, or release no longer valid"});
+    }catch(error){
+      const reason=error instanceof Error?error.message:"unknown";
+      console.error("PREPHUB SMS job failed",job.id,job.kind,reason);
+      // Once Twilio may have it, never send again. Before that, try again in 10 minutes.
+      await (job.dispatched
+        ?rpc("prephub_sms_complete",{p_id:job.id,p_status:"uncertain",p_sid:null,p_detail:"Sent to Twilio, but the result was not saved"})
+        :rpc("prephub_sms_defer",{p_id:job.id,p_due:new Date(Date.now()+10*60000).toISOString(),p_reason:"Trying again: "+reason.slice(0,120)})
+      ).catch(()=>console.error("PREPHUB SMS job could not be released",job.id));
     }
     return json({ok:true,claimed:jobs.length});
   }catch(error){
