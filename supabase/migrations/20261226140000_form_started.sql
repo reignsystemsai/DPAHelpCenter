@@ -79,11 +79,11 @@ language sql stable security definer set search_path to '' as $$
     and not exists (select 1 from public.prephub_phone_suppressions x where right(regexp_replace(x.phone,'\D','','g'),10) = s.phone)
     and not exists (select 1 from public.prephub_leads l where lower(l.email) = s.email or right(regexp_replace(coalesce(l.phone,''),'\D','','g'),10) = s.phone)
 $$;
--- Texts and calls need the switch on. Daisy also needs to be named in the words they saw.
+-- Texts and calls need the switch on. Daisy calls only on this exact line, whose Terms popup names her.
 create or replace function private.form_finish_may(s public.form_started, k text) returns boolean
 language sql stable security definer set search_path to '' as $$
   select private.form_finish_open(s) and case k when 'text' then s.may_contact and s.contact_at is not null
-    when 'call' then s.may_contact and s.contact_at is not null and s.contact_wording ilike '%Daisy%'
+    when 'call' then s.may_contact and s.contact_at is not null and s.contact_wording = 'Yes, I want calls and texts to help me get access to down payment assistance'
     when 'email' then not s.may_contact else true end
 $$;
 -- 9 AM to 8 PM where they live: Eastern for ZIP codes 0 to 3, and noon to 8 PM Eastern everywhere else. Emails: 8 AM to 9 PM Eastern.
@@ -197,14 +197,14 @@ do $$ declare d text := pg_get_functiondef('public.manager_change_stamp'::regpro
   end if;
 end $$;
 
--- The switch has new words from this release, and they name Daisy, so its yes covers her calls too.
+-- The switch has new words from this release. The Terms popup beside it covers calls by Daisy, so its yes covers her calls too, and the record keeps both.
 do $$ declare d text := pg_get_functiondef('private.dpa_save_permissions(public.prephub_leads)'::regprocedure); o text := d; begin
   if d not like '%named boolean%' then
     d := replace(d, 'ticked boolean := coalesce(v', 'named boolean := coalesce(a->>''form_version'' >= ''home-steps-2026-12-27'' and steps,false);' || E'\n  ticked boolean := coalesce(v');
-    d := replace(d, E'\nbegin\n', E'\nbegin\n  if named then shown := ''Yes, you and Daisy, your AI assistant, can call and text me to help me finish and get ready to buy''; end if;\n');
+    d := replace(d, E'\nbegin\n', E'\nbegin\n  if named then shown := ''Yes, I want calls and texts to help me get access to down payment assistance''; end if;\n');
     d := replace(d, '''ai_call'', not steps and (booking or ticked),', '''ai_call'', case when named then texts else not steps and (booking or ticked) end,');
     d := replace(d, 'case when steps then ''not_checked'' when ticked', 'case when named and texts then ''checkbox'' when steps then ''not_checked'' when ticked');
-    d := replace(d, 'case when steps then ''Not asked about AI calls.', 'case when named then shown when steps then ''Not asked about AI calls.');
+    d := replace(d, 'case when steps then ''Not asked about AI calls.', 'case when named then shown || ''. Terms popup, Calls: I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided.'' when steps then ''Not asked about AI calls.');
     if d not like '%case when named then texts%' or d not like '%named and texts then%' or d not like '%when named then shown%' or d not like '%if named then shown%' then raise exception 'dpa_save_permissions changed shape'; end if;
     execute d;
   end if;
