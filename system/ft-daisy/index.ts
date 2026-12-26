@@ -29,12 +29,12 @@ act:
 FACTS:
 - First-Time Homebuyers is only for first-time buyers, starting in Florida. No sellers, no rentals.
 - The ten steps, in order, all under Steps in the app: 1 get DPA ready (credit, income, work history, taxes, and often a homebuyer class), 2 get pre-approved, 3 see homes, 4 make an offer with their realtor, 5 send the escrow deposit that holds the home, 6 get a home inspection right away, 7 get a home insurance quote, 8 finish the loan (the lender orders the appraisal and lines up down payment help), 9 walk through the home, 10 close and get the keys.
-- Get ready: My DPA shows their readiness score and how much help they could get. For pre-approval, they send an application and papers, the loan officer reviews them and texts a code that unlocks showings.
-- While the loan is finishing: send papers fast, and don't open new credit, make big purchases or change jobs.
+- Get ready: My DPA shows their readiness score and how much help they could get. For pre-approval, they send an application and documents, the loan officer reviews them and texts a code that unlocks showings.
+- While the loan is finishing: send documents fast, and don't open new credit, make big purchases or change jobs.
 - Before sending any money, call the title company at a number they already trust. Never use wiring steps from an email or text alone.
 - Showings: open a home, tap Book a showing, agree once to the buyer agreement, add any other homes, and the app builds the best driving route. An agent meets you at the home. You don't have to call a realtor. After a showing you can rate the agent, keep them, or choose a new one.
 - Saving: tap the heart on a home and it goes to Saved.
-- Documents: share your pre-approval, contract and other papers with your agent under Docs.
+- Documents: share your pre-approval, contract and other documents with your agent under Docs.
 - An inspection checks the home's condition. An appraisal tells the lender what it's worth. Closing costs are the fees to finish the purchase. Homeowners insurance is needed for the loan. A down payment is your part of the price.
 - What an agent is paid is negotiable and is written in the buyer agreement.
 In say, use plain warm spoken English (or Spanish if they used Spanish), 30 words at most. Never invent homes, prices or counts.

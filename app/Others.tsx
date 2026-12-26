@@ -1,4 +1,4 @@
-// The buyer's papers. Each one has its own switches for who can open it. They can add and name any others, like a DD-214.
+// The buyer's documents. Each one has its own switches for who can open it. They can add and name any others, like a DD-214.
 import { useState } from 'react';
 import Svg, { Path } from 'react-native-svg';
 import { Pressable, Text, View } from 'react-native';
@@ -22,14 +22,14 @@ export default function Others({ docs, token, set, view, share, lend }: { docs: 
     {on ? <><Btn off={busy} t={busy ? 'Adding it' : 'Choose the file'} on={() => (name.trim() ? run(() => add(token, 'other', name.trim()), () => { setOn(false); setName(''); }) : setErr('Name this document first.'))} /><Btn line t="Cancel" on={() => { setOn(false); setName(''); setErr(''); }} /></> : <Btn line t="Add a document" on={() => setOn(true)} />}</View>;
 }
 
-// Our lender is ready to go. Any other lender is checked by our office first, so papers can't go to the wrong person.
+// Our lender is ready to go. Any other lender is checked by our office first, so documents can't go to the wrong person.
 const Tick = ({ c = N }: { c?: string }) => <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}><Svg width={15} height={15} viewBox="0 0 14 14"><Path d="m2 7 3.5 3.5L12 4" stroke="#fff" strokeWidth={2.4} fill="none" /></Svg></View>;
-const SAY = { checking: "We're verifying them. We'll check their NMLS record and call their company before anything is sent.", agreeing: 'Approved. They still need to accept our privacy agreement.', verified: 'Verified. Turn them on for each paper you want to send.', declined: "We couldn't verify this lender, so nothing was sent. Call us and we'll help." };
+const SAY = { checking: "We're verifying them. We'll check their NMLS record and call their company before anything is sent.", agreeing: 'Approved. They still need to accept our privacy agreement.', verified: 'Verified. Turn them on for each document you want to send.', declined: "We couldn't verify this lender, so nothing was sent. Call us and we'll help." };
 export function Lenders({ docs, token, set }: { docs: Docs; token: string; set: (d: Docs) => void }) {
   const none = { name: '', nmls: '', company: '', company_nmls: '', email: '' }, [on, setOn] = useState(false), [x, setX] = useState(none), [ok, setOk] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false), t = docs.theirs, put = (k: keyof typeof none) => (v: string) => { setErr(''); setX({ ...x, [k]: k.includes('nmls') ? v.replace(/\D/g, '').slice(0, 10) : v }); };
   const run = async (a: string, b: Record<string, unknown> = {}) => { setBusy(true); setErr(''); try { set(await call<Docs>(a, { token, ...b })); setOn(false); setX(none); setOk(false); } catch (e) { setErr((e as Error).message); } setBusy(false); };
   return <View style={{ gap: 14 }}><Text style={s.b}>Your lender</Text>
-    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Tick /><View style={{ flex: 1 }}><Text style={[s.p, { fontWeight: '600' }]}>DPA Help Center lender</Text><Text style={s.mut}>Already approved. Just turn on DPA lender for any paper.</Text></View></View>
+    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Tick /><View style={{ flex: 1 }}><Text style={[s.p, { fontWeight: '600' }]}>DPA Help Center lender</Text><Text style={s.mut}>Already approved. Just turn on DPA lender for any document.</Text></View></View>
     {!!t && <View style={{ flexDirection: 'row', gap: 12 }}>{t.state === 'verified' ? <Tick /> : <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: t.state === 'declined' ? R : N }} />}<View style={{ flex: 1 }}><Text style={[s.p, { fontWeight: '600' }]}>{t.name}, {t.company}</Text><Text style={s.mut}>{SAY[t.state]}</Text><Pressable accessibilityRole="button" disabled={busy} onPress={() => run('lender_drop')} style={s.link}><Text style={s.a}>Remove this lender</Text></Pressable></View></View>}
     {on && <><Field label="Loan officer's full name" v={x.name} on={put('name')} autoCorrect={false} /><Field label="Loan officer's NMLS number" v={x.nmls} on={put('nmls')} keyboardType="number-pad" /><Field label="Company" v={x.company} on={put('company')} autoCorrect={false} /><Field label="Company NMLS number" v={x.company_nmls} on={put('company_nmls')} keyboardType="number-pad" /><Field label="Their work email" v={x.email} on={put('email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
       <Text style={s.mut}>Both NMLS numbers are on their business card, website or email signature.</Text>

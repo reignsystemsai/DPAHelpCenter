@@ -20,7 +20,7 @@ const newCode = () => { let c = ""; while (c.length < 8) { const [x] = crypto.ge
 const codeHash = (phone: string, code: string) => sha(`${ten(phone)}:${String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "")}`);
 const fmt = (at: number | string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, ...o }).format(new Date(at));
 
-const OUTSIDE = env("FT_OUTSIDE_LENDERS") === "1"; // parked: other lenders, verified by NMLS number. Off means papers only go to our own lender.
+const OUTSIDE = env("FT_OUTSIDE_LENDERS") === "1"; // parked: other lenders, verified by NMLS number. Off means documents only go to our own lender.
 const LENDER = lenders({ db, take, env, sha, same, hex, fmt, link: "https://www.fthomebuyers.com/lender/" });
 const HOME = "id,sample,price,beds,baths,sqft,address,city,state,zip,lat,lng,photos,brokerage,about,feed_id,listing_id";
 const OPEN = ["pending", "accepted", "confirmed"], PROS = { credit: "Credit help", tax: "Tax help", insurance: "Home insurance", title: "Title company", inspector: "Home inspector" };
@@ -156,7 +156,7 @@ async function passOn(s: any) {
 const showing = async (id: string) => take(await db.from("ft_showings").select("*,ft_homes(address,city,state,price,list_agent,list_phone,brokerage),ft_clients(id,sample,lead_id,first_name,phone),ft_agents(id,first_name,phone,sample)").eq("id", id).maybeSingle());
 async function ask(id: string) { const s = await showing(id); await tellPro(s.ft_agents, `New showing for you.\n\n${s.ft_clients.first_name}\n${s.ft_homes.address}, ${s.ft_homes.city}\n${when(s.slot)}\n\nOpen the app to answer YES or NO.`); }
 
-// ---- Documents: one set for the buyer, the lender and the realtor. IDs and money papers stay with the lender and only show here as a count.
+// ---- Documents: one set for the buyer, the lender and the realtor. IDs and money documents stay with the lender and only show here as a count.
 async function docs(c: any) {
   const f = take(await db.from("ft_documents").select("id,kind,label,filename,saved_at,lender_at").eq("client_id", c.id).not("saved_at", "is", null).order("saved_at", { ascending: false })), lender: any = { identity: 0, pay: 0, bank: 0, tax: 0 };
   if (c.lead_id) for (const d of take(await db.from("prephub_documents").select("category").eq("lead_id", c.lead_id).eq("state", "saved"))) { const k = d.category === "w2" ? "pay" : d.category; if (k in lender) lender[k]++; }
@@ -164,7 +164,7 @@ async function docs(c: any) {
   const other = f.filter((x: any) => x.kind === "other").map((x: any) => ({ kind: "other:" + x.id, name: x.label, shared: c.shared.includes("other:" + x.id), lender: !!x.lender_at, theirs: went.includes(x.id), file: x.filename, on: fmt(x.saved_at, { month: "short", day: "numeric" }) })).sort((x: any, y: any) => x.name.localeCompare(y.name));
   return { files: [...Object.entries(DOCS).map(([kind, name]) => { const x = kind === "buyer_agreement" ? c.signed_at && { filename: "Signed", saved_at: c.signed_at } : f.find((y: any) => y.kind === kind); return { kind, name, shared: c.shared.includes(kind), lender: !!(x as any)?.lender_at, theirs: went.includes((x as any)?.id), file: x ? x.filename : null, on: x ? fmt(x.saved_at, { month: "short", day: "numeric" }) : null }; }), ...other], lender, theirs, outside: OUTSIDE, consent: CONSENT };
 }
-// "other:<id>" is one paper the buyer named. It has to be theirs.
+// "other:<id>" is one document the buyer named. It has to be theirs.
 const otherId = (k: unknown) => /^other:([0-9a-f-]{36})$/.exec(String(k))?.[1] || null;
 const isDoc = async (c: any, k: string) => k in DOCS || (!!otherId(k) && !!take(await db.from("ft_documents").select("id").eq("client_id", c.id).eq("id", otherId(k)).not("saved_at", "is", null).maybeSingle()));
 async function docView(c: any, kind: string) {
@@ -191,15 +191,16 @@ async function docDone(c: any, id: string) {
 
 // ---- The buyer's whole team, in plain roles. The engines behind loans and credit are never named.
 async function team(c: any) {
-  const e = c.lead_id ? take(await db.rpc("ft_engines", { p_lead: c.lead_id })) || {} : { approved: true, loan: true }, picks = take(await db.from("ft_team").select("role,status,ft_agents(id,first_name,last_name,company,phone,website)").eq("client_id", c.id));
-  const all = take(await db.from("ft_agents").select("id,role,first_name,last_name,company,website,cities").eq("sample", c.sample).eq("active", true).in("role", Object.keys(PROS)).order("company"));
-  const who = (x: any) => ({ id: x.id, name: x.company || `${x.first_name} ${x.last_name}`, person: `${x.first_name} ${x.last_name}`, phone: x.phone, website: x.website });
+  const e = c.lead_id ? take(await db.rpc("ft_engines", { p_lead: c.lead_id })) || {} : { approved: true, loan: true }, picks = take(await db.from("ft_team").select("role,status,ft_agents(id,first_name,last_name,company,phone,website,listed,areas,online_url)").eq("client_id", c.id));
+  const all = take(await db.from("ft_agents").select("id,role,first_name,last_name,company,website,cities,listed,areas,online_url").or(`sample.eq.${!!c.sample},listed.eq.true`).eq("active", true).in("role", Object.keys(PROS)).order("listed").order("created_at")), booked = take(await db.from("ft_calls").select("kind,result").eq("client_id", c.id).eq("status", "done").order("created_at", { ascending: false }).limit(20));
+  const who = (x: any) => ({ id: x.id, name: x.company || `${x.first_name} ${x.last_name}`, person: x.listed ? x.company : `${x.first_name} ${x.last_name}`, phone: x.phone, website: x.website, listed: !!x.listed, areas: x.areas, online: x.online_url });
+  const got = (role: string) => { const r = booked.find((x: any) => x.kind === role && x.result?.when)?.result; return r ? `Booked for ${r.when}` : null; };
   const a = await agentOf(c.agent_id), rows: any[] = [{ role: "loan", name: "Loan officer", state: e.approved ? "You're pre-approved" : e.loan_working ? "Working on your loan" : "Ready when you are", done: !!e.approved }, { role: "realtor", name: "Realtor", state: c.kept && a ? `${a.first_name} ${a.last_name}` : "Next available agent", done: c.kept && !!a }];
   for (const [role, name] of Object.entries(PROS)) {
     const p: any = picks.find((x: any) => x.role === role), need = role === "credit" ? e.credit_fix : role === "tax" ? e.tax_fix : true;
     if (!need && !p) { rows.push({ role, name, state: "Nothing needed", done: true }); continue; }
     if (role === "credit" && e.credit_team && !p) { rows.push({ role, name, state: "Our credit team is with you", done: false }); continue; }
-    rows.push({ role, name, pro: p && who(p.ft_agents), state: p ? ({ new: "Will call you", working: "Working with you", done: "Done" } as any)[p.status] : "Pick one", done: p?.status === "done",
+    rows.push({ role, name, pro: p && who(p.ft_agents), state: p?.ft_agents?.listed ? got(role) || "Your pick" : p ? ({ new: "Will call you", working: "Working with you", done: "Done" } as any)[p.status] : "Pick one", done: p?.status === "done",
       choices: all.filter((x: any) => x.role === role && (!c.city || !x.cities.length || x.cities.some((y: string) => y.toLowerCase() === c.city.toLowerCase()))).slice(0, 12).map(who) });
   }
   return { team: rows };
@@ -207,15 +208,15 @@ async function team(c: any) {
 // ---- From getting ready to getting the keys, one step at a time. The site and the app read the same list.
 const STEPS: [string, string, string, string[]][] = [
   ["ready", "Get DPA ready", "Check your credit, income, work history and taxes. We help with whatever is missing. Many programs also ask you to take a homebuyer class.", ["credit", "tax"]],
-  ["approved", "Get pre-approved", "Send your application and papers. Your loan officer reviews them and texts you a code that unlocks showings.", ["loan"]],
+  ["approved", "Get pre-approved", "Send your application and documents. Your loan officer reviews them and texts you a code that unlocks showings.", ["loan"]],
   ["shop", "See homes", "Pick a home and a time. Your realtor meets you there.", ["realtor"]],
   ["contract", "Make an offer", "Your realtor writes it with you. When the seller signs, you're under contract.", ["realtor"]],
   ["deposit", "Send your escrow deposit", "This money holds the home for you. Your contract says how much and when it's due, and who picks the title company. Before you send money, call the company at a number you already trust. Never use wiring steps from an email or text alone.", ["title"]],
   ["inspection", "Get a home inspection", "Pick an inspector right away, because your contract gives you a set number of days. If something big comes up, your realtor can ask the seller to fix it or change the price, or go over your right to cancel.", ["inspector"]],
   ["insurance", "Get a home insurance quote", "Inspection went well? Now get your quote. Your lender needs proof of insurance before closing.", ["insurance"]],
-  ["loan", "Finish your loan", "Your lender orders the appraisal and lines up your DPA. Send papers fast. Don't open new credit, make big purchases or change jobs.", ["loan"]],
+  ["loan", "Finish your loan", "Your lender orders the appraisal and lines up your DPA. Send documents fast. Don't open new credit, make big purchases or change jobs.", ["loan"]],
   ["walk", "Walk through the home", "Visit one last time before closing to make sure everything is as agreed.", ["realtor"]],
-  ["keys", "Close and get your keys", "Sign your papers and pay what's left of your down payment / closing costs. Then you get your keys.", ["title"]],
+  ["keys", "Close and get your keys", "Sign your documents and pay what's left of your down payment / closing costs. Then you get your keys.", ["title"]],
 ];
 const plain = () => STEPS.map(([id, title, about, pros]) => ({ id, title, about, pros, done: false }));
 async function journey(c: any) {
@@ -296,10 +297,11 @@ async function samplePro() {
 }
 
 // ---- Realtors, partners and the owner. They sign in with a texted code.
+const eastern = () => { const p: any = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value])); return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday), hour: +p.hour }; };
 const CODE = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
 async function pros(b: any, reply: any, preview: boolean, review: boolean) {
   if (b.action === "pro_code") {
-    const phone = ten(b.phone), a = phone.length === 10 ? take(await db.from("ft_agents").select("*").eq("phone", phone).eq("sample", false).eq("active", true).maybeSingle()) : null; if (phone.length !== 10) return reply({ error: "Enter your 10-digit mobile number." }, 400);
+    const phone = ten(b.phone), a = phone.length === 10 ? take(await db.from("ft_agents").select("*").eq("phone", phone).eq("sample", false).eq("listed", false).eq("active", true).maybeSingle()) : null; if (phone.length !== 10) return reply({ error: "Enter your 10-digit mobile number." }, 400);
     if (a && !(a.login_sent && Date.now() - Date.parse(a.login_sent) < 6e4)) {
       const code = CODE(); take(await db.from("ft_agents").update({ login_hash: await codeHash(phone, code), login_expires: new Date(Date.now() + 6e5).toISOString(), login_sent: new Date().toISOString(), login_tries: 0 }).eq("id", a.id)); await tellPro(a, `Your sign-in code is ${code}. It works for 10 minutes. We'll never ask you for it.`);
     }
@@ -307,7 +309,7 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
   }
   if (b.action === "pro_login") {
     if (review || (preview && String(b.code).trim().toUpperCase() === "SAMPLE")) { if (take(await db.from("ft_agents").select("id").eq("sample", true).gt("created_at", new Date(Date.now() - 36e5).toISOString())).length > 100) return reply({ error: "The preview is busy. Try again in an hour." }, 429); const token = await samplePro(); return reply({ token }); }
-    const phone = ten(b.phone), a = take(await db.from("ft_agents").select("*").eq("phone", phone).eq("sample", false).eq("active", true).maybeSingle()), no = () => reply({ error: "That code didn't work. Check it or ask for a new one." }, 401);
+    const phone = ten(b.phone), a = take(await db.from("ft_agents").select("*").eq("phone", phone).eq("sample", false).eq("listed", false).eq("active", true).maybeSingle()), no = () => reply({ error: "That code didn't work. Check it or ask for a new one." }, 401);
     if (!a?.login_hash || !take(await db.rpc("ft_login_try", { p_id: a.id })) || !same(await codeHash(phone, b.code), a.login_hash)) return no();
     const token = hex(24); take(await db.from("ft_agents").update({ token_hash: await sha(token), token_expires: new Date(Date.now() + 60 * 864e5).toISOString(), login_hash: null }).eq("id", a.id)); return reply({ token });
   }
@@ -359,10 +361,11 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
   if (a.role !== "owner") return reply({ error: "Only the owner can do that." }, 403);
   const desk = async () => { const s = take(await db.from("ft_settings").select("*").single()), feeds = take(await db.from("ft_feeds").select("id,name,state,provider,dataset,active,visible,disclaimer,loading_since,loaded_at,synced_at,error").order("name"));
     for (const f of feeds) f.homes = (await db.from("ft_homes").select("id", { count: "exact", head: true }).eq("feed_id", f.id).eq("status", "Active")).count;
-    const people = take(await db.from("ft_agents").select("id,role,first_name,last_name,company,phone,license,website,cities,active,shows,source,photo_url").eq("sample", false).order("created_at")), buyers = take(await db.from("ft_clients").select("id,first_name,phone,city,code_expires_at,signed_at,own_pay,asked_terms,ft_agents(first_name)").eq("sample", false).order("created_at", { ascending: false }).limit(200)), sent = buyers.length ? take(await db.from("ft_documents").select("id,client_id,kind,label,saved_at").in("client_id", buyers.map((x: any) => x.id)).not("lender_at", "is", null).not("saved_at", "is", null).order("saved_at", { ascending: false })) : []; buyers.forEach((x: any) => { const l = sent.filter((y: any) => y.client_id === x.id); x.papers = l.filter((y: any, i: number) => y.kind === "other" || l.findIndex((z: any) => z.kind === y.kind) === i).map((y: any) => ({ id: y.id, name: y.label || "Purchase contract" })); });
+    const people = take(await db.from("ft_agents").select("id,role,first_name,last_name,company,phone,license,website,cities,active,shows,source,photo_url").eq("sample", false).eq("listed", false).order("created_at")), buyers = take(await db.from("ft_clients").select("id,first_name,phone,city,code_expires_at,signed_at,own_pay,asked_terms,ft_agents(first_name)").eq("sample", false).order("created_at", { ascending: false }).limit(200)), sent = buyers.length ? take(await db.from("ft_documents").select("id,client_id,kind,label,saved_at").in("client_id", buyers.map((x: any) => x.id)).not("lender_at", "is", null).not("saved_at", "is", null).order("saved_at", { ascending: false })) : []; buyers.forEach((x: any) => { const l = sent.filter((y: any) => y.client_id === x.id); x.papers = l.filter((y: any, i: number) => y.kind === "other" || l.findIndex((z: any) => z.kind === y.kind) === i).map((y: any) => ({ id: y.id, name: y.label || "Purchase contract" })); });
     const todo = [[feeds.some((f: any) => f.visible), "Home feed on"], [people.some((p: any) => p.active && (p.role === "agent" || p.shows)), "At least one realtor"], [!!(s.agreement_text && s.agreement_pay), "Buyer agreement added"]].map(([ok, t]) => ({ ok, t }));
     const scores = take(await db.rpc("ft_scores")), reviews = take(await db.from("ft_ratings").select("agent_id,buyer,stars,on_time,helpful,again,comment,created_at,ft_agents!inner(sample)").eq("ft_agents.sample", false).order("created_at", { ascending: false }).limit(300));
-    return { live: s.live, ...(OUTSIDE ? { lenders: await LENDER.list(), lender_checks: CHECKS } : {}), scores, reviews, todo, wires: take(await db.rpc("ft_wires")), agreement: { text: s.agreement_text, pay: s.agreement_pay }, feeds, people, buyers }; };
+    const companies = take(await db.from("ft_agents").select("id,role,company,phone,areas,online_url,active").eq("listed", true).order("role").order("created_at")), calls = take(await db.from("ft_calls").select("id,kind,buyer,ask,status,result,created_at,ft_agents(company)").is("practice", null).order("created_at", { ascending: false }).limit(30));
+    return { live: s.live, companies, calls, ...(OUTSIDE ? { lenders: await LENDER.list(), lender_checks: CHECKS } : {}), scores, reviews, todo, wires: take(await db.rpc("ft_wires")), agreement: { text: s.agreement_text, pay: s.agreement_pay }, feeds, people, buyers }; };
   if (b.action === "pro_desk") return reply(await desk());
   if (b.action === "pro_live") { const d = await desk(); if (b.on && d.todo.some((t: any) => !t.ok)) return reply({ error: "Finish the list first." }, 409); take(await db.from("ft_settings").update({ live: !!b.on }).eq("id", true)); return reply(await desk()); }
   if (b.action === "pro_terms") { // one buyer's own rate, before they sign. Blank goes back to the default.
@@ -376,6 +379,16 @@ async function pros(b: any, reply: any, preview: boolean, review: boolean) {
     if (p.id === a.id && (row.role !== "owner" || !row.active)) return reply({ error: "You can't remove yourself as the owner." }, 409);
     if (!p.id && row.role === "agent") row.hours = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opens: "10:00", closes: "18:00" }));
     const r = p.id ? await db.from("ft_agents").update(row).eq("id", p.id).eq("sample", false) : await db.from("ft_agents").insert(row); if (r.error) return reply({ error: r.error.code === "23505" ? "Someone already uses that mobile number." : "That didn't save. Try again." }, 409); return reply(await desk());
+  }
+  if (b.action === "pro_company") { take(await db.from("ft_agents").update({ active: !!b.on }).eq("id", String(b.id)).eq("listed", true)); return reply(await desk()); }
+  if (b.action === "pro_daisy") { // Daisy calls one company for one buyer
+    const v = (k: string, n = 160) => String(b[k] || "").trim().slice(0, n), p = take(await db.from("ft_agents").select("*").eq("id", v("company")).eq("listed", true).eq("active", true).maybeSingle()), c = v("client") ? take(await db.from("ft_clients").select("id").eq("id", v("client")).eq("sample", false).maybeSingle()) : null, h = eastern();
+    if (!p || v("buyer").length < 3 || v("address").length < 8) return reply({ error: "Add the company, the buyer's full name and the home's address." }, 400); if (b.ok !== "on" && b.ok !== true) return reply({ error: "The buyer has to say yes before Daisy shares their details." }, 400);
+    if (p.role === "inspector" && !v("days")) return reply({ error: "Add the days that work for the buyer." }, 400); if (h.day === 0 || h.hour < 9 || h.hour >= 18) return reply({ error: "Daisy calls companies Monday to Saturday, 9 AM to 6 PM Eastern." }, 409);
+    if (take(await db.from("ft_calls").select("id").eq("pro_id", p.id).eq("status", "dialing").gt("created_at", new Date(Date.now() - 8 * 6e4).toISOString())).length) return reply({ error: "Daisy is already on the phone with them." }, 409);
+    const k = take(await db.from("ft_calls").insert({ client_id: c?.id || null, pro_id: p.id, kind: p.role, buyer: v("buyer", 80), ask: { address: v("address"), days: v("days"), facts: v("facts", 300) } }).select("id").single());
+    const r = await fetch(env("SUPABASE_URL") + "/functions/v1/ft-call", { method: "POST", headers: { "Content-Type": "application/json", "x-worker-secret": String(take(await db.rpc("prephub_autopilot_secret")) || "") }, body: JSON.stringify({ action: "dial", id: k.id }), signal: AbortSignal.timeout(30000) }).then((x) => x.json()).catch(() => null);
+    return r?.ok ? reply(await desk()) : reply({ error: "The call didn't go out. Try again in a minute." }, 502);
   }
   if (b.action === "pro_find") { const q = String(b.q || "").trim().replace(/[%_\\,()."]/g, " ").trim(), d = q.replace(/\D/g, ""); if (q.length < 3) return reply({ leads: [] }); return reply({ leads: take(await db.from("prephub_leads").select("id,first_name,last_name,phone,city").or(d.length >= 7 ? `phone.ilike."%${d.slice(-7, -4)}%${d.slice(-4)}%"` : `first_name.ilike."${q}%",last_name.ilike."${q}%",email.ilike."${q}%"`).order("created_at", { ascending: false }).limit(12)) }); }
   if (b.action === "pro_issue") { const r = await issue(String(b.lead || ""), Date.parse(b.expires || "")); return r ? reply({ ...r, desk: await desk() }) : reply({ error: "Needs a buyer with a phone number and the day the pre-approval ends." }, 400); }
@@ -435,7 +448,7 @@ Deno.serve(async (req) => {
     // What buyers sent their lender, for the loan team in their own workspace.
     if (b.action === "loan_papers") {
       const l = take(await db.rpc("ft_loan_papers", { p_token: String(b.session || "") })); if (!l) return reply({ error: "Log in again." }, 401); if (!b.id) return reply({ papers: l });
-      const p = l.find((x: any) => x.id === b.id), prep = p?.src === "prep", f = p && take(await db.from(prep ? "prephub_documents" : "ft_documents").select(prep ? "path:storage_path" : "path").eq("id", p.id).single()); return f ? reply({ url: take(await db.storage.from(prep ? "prephub-documents" : BUCKET).createSignedUrl(f.path, 120)).signedUrl }) : reply({ error: "The buyer took that one back." }, 404);
+      const p = l.find((x: any) => x.id === b.id), prep = p?.src === "prep", f = p && take(await db.from(prep ? "prephub_documents" : "ft_documents").select(prep ? "path:storage_path,mime:mime_type" : "path,mime").eq("id", p.id).single()); return f ? reply({ type: f.mime, url: take(await db.storage.from(prep ? "prephub-documents" : BUCKET).createSignedUrl(f.path, 120)).signedUrl }) : reply({ error: "The buyer took that one back." }, 404);
     }
     if (["loan_docs", "loan_share", "loan_view"].includes(b.action)) {
       const { data: u } = await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer /, "")); if (!u?.user) return reply({ error: "Sign in first." }, 401);
@@ -519,14 +532,14 @@ Deno.serve(async (req) => {
       take(await db.from("ft_clients").update({ shared: c.shared }).eq("id", c.id)); return reply(await docs(c));
     }
     if (b.action === "doc_view") { const v = await docView(c, b.kind); return v ? reply(v) : reply({ error: "Nothing is there yet." }, 404); }
-    if (b.action === "lend") { // to the lender, one paper at a time
+    if (b.action === "lend") { // to the lender, one document at a time
       const q = db.from("ft_documents").select("id").eq("client_id", c.id).not("saved_at", "is", null), f = b.kind === "purchase_contract" || otherId(b.kind) ? take(await (otherId(b.kind) ? q.eq("id", otherId(b.kind)).eq("kind", "other") : q.eq("kind", b.kind)).order("saved_at", { ascending: false }).limit(1))[0] : null;
-      if (!f) return reply({ error: "Add that document first." }, 400); if (b.to === "theirs" && !OUTSIDE) return reply({ error: "Papers only go to your DPA Help Center lender right now." }, 403); if (b.to === "theirs") { const e = await LENDER.send(c, f.id, !!b.on); return e ? reply({ error: e }, 409) : reply(await docs(c)); } take(await db.from("ft_documents").update({ lender_at: b.on ? new Date().toISOString() : null }).eq("id", f.id)); return reply(await docs(c));
+      if (!f) return reply({ error: "Add that document first." }, 400); if (b.to === "theirs" && !OUTSIDE) return reply({ error: "Documents only go to your DPA Help Center lender right now." }, 403); if (b.to === "theirs") { const e = await LENDER.send(c, f.id, !!b.on); return e ? reply({ error: e }, 409) : reply(await docs(c)); } take(await db.from("ft_documents").update({ lender_at: b.on ? new Date().toISOString() : null }).eq("id", f.id)); return reply(await docs(c));
     }
-    if (["lender_ask", "lender_drop"].includes(b.action) && !OUTSIDE) return reply({ error: "Papers only go to your DPA Help Center lender right now." }, 403);
+    if (["lender_ask", "lender_drop"].includes(b.action) && !OUTSIDE) return reply({ error: "Documents only go to your DPA Help Center lender right now." }, 403);
     if (b.action === "lender_ask") { const e = await LENDER.ask(c, b); return e ? reply({ error: e }, 400) : reply(await docs(c)); }
     if (b.action === "lender_drop") { await LENDER.drop(c); return reply(await docs(c)); }
-    if (b.action === "doc_remove") { // only the papers they named themselves
+    if (b.action === "doc_remove") { // only the documents they named themselves
       const id = otherId(b.kind), f = id && take(await db.from("ft_documents").select("id,path").eq("client_id", c.id).eq("id", id).eq("kind", "other").maybeSingle()); if (!f) return reply(await docs(c));
       const r = await db.storage.from(BUCKET).remove([f.path]); if (r.error) throw Error(r.error.message); take(await db.from("ft_documents").delete().eq("id", f.id));
       c.shared = c.shared.filter((x: string) => x !== b.kind); take(await db.from("ft_clients").update({ shared: c.shared }).eq("id", c.id)); return reply(await docs(c));
@@ -536,9 +549,9 @@ Deno.serve(async (req) => {
     if (b.action === "journey") return reply(await journey(c));
     if (b.action === "step") { await mark(c, b); return reply(await journey(c)); }
     if (b.action === "choose") {
-      const p = b.pro ? take(await db.from("ft_agents").select("*").eq("id", String(b.pro)).eq("role", String(b.role)).eq("sample", c.sample).eq("active", true).maybeSingle()) : null; if (!(b.role in PROS) || !p) return reply({ error: "Pick someone from the list." }, 400);
+      const p = b.pro ? take(await db.from("ft_agents").select("*").eq("id", String(b.pro)).eq("role", String(b.role)).or(`sample.eq.${!!c.sample},listed.eq.true`).eq("active", true).maybeSingle()) : null; if (!(b.role in PROS) || !p) return reply({ error: "Pick someone from the list." }, 400);
       const had = take(await db.from("ft_team").select("pro_id").eq("client_id", c.id).eq("role", b.role).maybeSingle());
-      if (had?.pro_id !== p.id) { take(await db.from("ft_team").upsert({ client_id: c.id, role: b.role, pro_id: p.id, status: "new", chosen_at: new Date().toISOString() })); await tellPro(p, `${c.first_name} picked you for ${PROS[b.role as keyof typeof PROS].toLowerCase()}. Open the app to see their number.`); }
+      if (had?.pro_id !== p.id) { take(await db.from("ft_team").upsert({ client_id: c.id, role: b.role, pro_id: p.id, status: "new", chosen_at: new Date().toISOString() })); if (!p.listed) await tellPro(p, `${c.first_name} picked you for ${PROS[b.role as keyof typeof PROS].toLowerCase()}. Open the app to see their number.`); }
       return reply(await journey(c));
     }
     if (b.action === "talk" || b.action === "say") {

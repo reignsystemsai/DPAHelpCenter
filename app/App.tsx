@@ -24,7 +24,7 @@ import { Btn, Field, G, H, L, Lock, M, N, Phone, R, W, open, s } from './ui';
 type At = 'start' | 'homes' | 'saved' | 'home' | 'dpa' | 'steps' | 'docs' | 'unlock' | 'realtor' | 'sign' | 'time' | 'agent' | 'talk' | 'paper' | 'contact' | 'plan' | 'route' | 'more';
 type Saved = { lead: Lead; result: number | null; saved: Home[]; toured: boolean; token: string; want: Want; daisy: boolean; seen: string };
 const START: Saved = { lead: blank, result: null, saved: [], toured: false, token: '', want: ANY, daisy: false, seen: '' }, PHONE = 'tel:+18333028953';
-// One set of files for the buyer, the lender and the realtor. Money papers and IDs only ever go to the lender.
+// One set of files for the buyer, the lender and the realtor. Money documents and IDs only ever go to the lender.
 const LENDER: [keyof Docs['lender'], string][] = [['identity', 'Photo ID'], ['pay', 'Pay stubs and W-2s'], ['bank', 'Bank statements'], ['tax', 'Tax returns']];
 const EXTRA: [string, string][] = [['ready', 'Credit help'], ['ready', 'Tax help'], ['approved', 'Loan officer'], ['inspection', 'Home inspector'], ['insurance', 'Home insurance'], ['deposit', 'Title company']];
 
@@ -118,7 +118,7 @@ export default function App() {
     {docs && <Others docs={docs} token={token} set={setDocs} view={view} share={share} lend={lend} />}
     {docs && <Lenders docs={docs} token={token} set={setDocs} />}
     <View><Text style={s.b}>Lender only</Text>{LENDER.map(([k, x]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderBottomWidth: 1, borderBottomColor: L }}><Text style={[s.p, { flex: 1, fontWeight: '600' }]}>{x}</Text>{docs?.lender[k] ? <Text style={s.mut}>{docs.lender[k]} added</Text> : null}<Lock /></View>)}</View>
-    <Btn line t="Send papers to my lender" on={() => open(DPA + '/prephub')} /></View>; }
+    <Btn line t="Send documents to my lender" on={() => open(DPA + '/prephub')} /></View>; }
   // The code page wears the logo: the red roof over a white house, and the form is the front door.
   if (at === 'unlock') ui = <><View style={{ backgroundColor: N, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 34, gap: 14 }}><Text accessibilityRole="header" style={{ color: '#fff', fontSize: 33, lineHeight: 39, fontWeight: '700', letterSpacing: -1.1, textAlign: 'center' }}>{'Schedule your\nshowings in minutes'}</Text><Text style={{ color: '#CBDAF0', fontSize: 17, lineHeight: 25, textAlign: 'center' }}>Pick the homes and the day. We plan the route, and an agent meets you there. No calling around.</Text><Play on={() => setTour(true)} />
     <Svg width="100%" height={92} viewBox="0 0 350 92"><Path d="M10 82 175 12 340 82" stroke={R} strokeWidth={13} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
