@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Your First-Time Homebuyers tour</title>
+<style>
+@font-face{font-family:Inter;src:url(/assets/inter.woff2);font-weight:100 900}
+*{box-sizing:border-box;scrollbar-width:none}*::-webkit-scrollbar{display:none}
+body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(300px,380px) 1fr;background:linear-gradient(#fff,#DFE9F8);color:#021124;font:400 18px/1.45 Inter,Arial,sans-serif;overflow:hidden}
+aside{padding:26px 26px 22px;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+.g{margin:0;color:#D22630;font-weight:700;font-size:16px}h1{margin:0;font-size:31px;line-height:1.12;letter-spacing:-.03em;text-wrap:balance}p{margin:0}
+.bar{height:5px;border-radius:3px;background:#CBD6E6;overflow:hidden}.bar i{display:block;height:100%;background:#D22630;transition:width .3s}
+.nav{display:flex;gap:10px;margin-top:auto}.nav button{flex:1;min-height:54px;border-radius:10px;border:1px solid #021124;background:#fff;color:#021124;font:700 18px Inter,Arial,sans-serif;cursor:pointer}.nav .n{background:#D22630;border-color:#D22630;color:#fff;flex:1.6}.nav button:disabled{opacity:.35;cursor:default}
+select{width:100%;min-height:46px;border:1px solid #CBD6E6;border-radius:10px;background:#fff;padding:0 12px;font:600 16px Inter,Arial,sans-serif;color:#021124}
+main{position:relative;display:grid;place-items:center;padding:16px;min-width:0;min-height:0}
+main>*{grid-area:1/1}iframe{border:0;background:#fff;border-radius:24px;box-shadow:0 16px 44px rgba(2,17,36,.2);height:100%;width:390px;max-width:100%}.wide iframe{width:100%;border-radius:14px}
+#pic{display:none;max-width:100%;max-height:100%;border-radius:18px;box-shadow:0 16px 44px rgba(2,17,36,.2)}.pic #pic{display:block}.pic iframe{display:none}
+#w{z-index:2;background:#fff;border-radius:12px;padding:14px 22px;font-weight:600;box-shadow:0 8px 28px rgba(2,17,36,.18)}#w[hidden]{display:none}
+@media(max-width:699px){body{grid-template:auto 1fr/1fr}aside{padding:16px;gap:8px}h1{font-size:24px}}
+</style></head><body>
+<aside><p class="g" id="g"></p><h1 id="t"></h1><p id="d"></p><div class="bar"><i id="b"></i></div><p id="h" style="font-size:15px;color:#5A6478">The screen is live. Tap and scroll inside it.</p><select id="s" aria-label="Jump to a stop"></select><div class="nav"><button id="back">Back</button><button class="n" id="next">Next</button></div></aside>
+<main id="m"><iframe id="f" title="The live screen"></iframe><img id="pic" alt=""><div id="w" role="status" hidden>Opening the screen</div></main>
+<script>
+(() => {
+  const API = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-homes', $ = (i) => document.getElementById(i), f = $('f'), wait = (n) => new Promise((r) => setTimeout(r, n)), LS = localStorage, KEYS = ['ft3', 'ft-pro', 'ft-saved', 'ft-token', 'ft-pick'];
+  const call = async (action, b = {}) => (await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, app: true, ...b }) })).json();
+  // Made-up buyers for the tour, one per stage, each made once.
+  const memo = (fn) => { let p; return () => (p ||= fn().catch((e) => { p = null; throw e; })); };
+  const fresh = memo(async () => (await call('unlock', { code: 'SAMPLE' })).token), signed = memo(async () => { const u = await call('unlock', { code: 'SAMPLE' }); await call('sign', { token: u.token, name: u.full }); return u.token; });
+  const booked = memo(async () => { const u = await call('unlock', { code: 'SAMPLE' }), t = { token: u.token }; await call('sign', { ...t, name: u.full }); const p = await call('plan', { ...t, homes: ['S1', 'S2', 'S3', 'S4'], start: 'home', end: 'home' }); await call('book_trip', { ...t, trip: p.trip, stops: p.stops.map((x) => ({ home: x.h.id, at: x.at })) }); return u.token; });
+  const agent = memo(async () => (await call('pro_login', { code: 'SAMPLE' })).token);
+  const all = () => [...f.contentDocument.querySelectorAll('[role=button],[role=tab],button')], tap = async (re) => { for (let i = 0; i < 40; i++) { const e = all().find((x) => re.test(x.getAttribute('aria-label') || '') || re.test(x.innerText.trim())); if (e) { e.click(); await wait(350); return; } await wait(150); } };
+  const show = async (re) => { for (let i = 0; i < 40; i++) { const e = [...f.contentDocument.querySelectorAll('*')].find((x) => !x.children.length && re.test(x.textContent)); if (e) { e.scrollIntoView({ block: 'start' }); return; } await wait(150); } };
+  const first = /^I'm a first-time homebuyer$/;
+  const S = [
+    { g: 'The website', t: 'Your front door', d: 'fthomebuyers.com. This is what people see on a computer or phone browser. It leads them to check their down payment help or start looking at homes.', wide: 1, url: '/' },
+    { g: 'The buyer', t: 'Opening the app', d: 'First-time homebuyers only. They tap the red button to start. Realtors have their own way in.', q: '' },
+    { g: 'The buyer', t: 'Finding a home', d: 'The map and the list together, with price, beds and a heart to save favorites. Once your MLS feed is on, real homes fill this in.', q: '', go: () => tap(first) },
+    { g: 'The buyer', t: 'Asking Daisy', d: 'They say what they want and Daisy finds it. She only talks about homes, this site and buying a first home. Try her.', q: 'daisy' },
+    { g: 'The buyer', t: 'One home up close', d: 'Price, details and how much down payment help they could get, with Book a showing right there.', q: '', go: async () => { await tap(first); await tap(/\$385,000/); await show(/^\$385,000$/); } },
+    { g: 'The buyer', t: 'Checking their down payment help', d: 'A few quick questions, then their readiness score. DPA Help Center does the work behind it.', q: '', go: async () => { await tap(first); await tap(/^My DPA/); } },
+    { g: 'The buyer', t: 'Ten steps to the keys', d: 'From getting ready to closing. Each step opens up and shows the right professional to help.', q: '', go: async () => { await tap(first); await tap(/^Steps/); } },
+    { g: 'Showings', t: 'The pre-approval code', d: 'Looking is free. Booking opens with the code their loan officer texts them, so your realtors only meet approved buyers.', q: 'book' },
+    { g: 'Showings', t: 'Agree once', d: 'One buyer agreement, already filled in. They sign it one time, then just book and go.', q: 'book', as: fresh },
+    { g: 'Showings', t: 'Any more homes?', d: 'After they pick the first home, we ask for the rest. They can add up to six.', q: 'plan', as: signed, go: async () => { await tap(/^Add /); await tap(/^Add /); await tap(/^Add /); } },
+    { g: 'Showings', t: 'The smart route', d: 'Built from their home address, which is never shown. They can change the starting point, the day, or tell Daisy what to change.', q: 'plan', as: signed, go: async () => { for (let i = 0; i < 4; i++) await tap(/^Add /); await tap(/build my route/); await wait(1500); await show(/^Starting point$/); } },
+    { g: 'Showings', t: 'The route becomes final', d: 'Each home shows as confirmed when the listing agent says yes. When all of them are in, the route is final and they get one text.', q: 'route', as: booked },
+    { g: 'After the showing', t: 'Their documents', d: 'Pre-approval, buyer agreement and purchase contract in one place. They choose what their realtor can see. ID and pay stubs stay with the lender.', q: '', as: signed, go: async () => { await tap(first); await tap(/^Docs/); } },
+    { g: 'The realtor', t: 'What your realtor sees', d: 'New showings with a simple YES or NO. It has their calendar, documents and messages too. Buyers rate them privately after each showing.', q: '', pro: 1, go: () => tap(/^I'm an agent$/) },
+    { g: 'The realtor', t: 'The same route in RealtorLeve', d: 'Your realtors also see the route inside RealtorLeve, and their one profile photo works in both places. This is a picture with made-up showings.', pic: '/walkthrough/realtorleve.png' },
+    { g: 'You', t: 'Your office', d: "This is where you run it: going live, realtors, private ratings and the buyer agreement. It's your real office, so it may ask you to sign in.", wide: 1, url: '/office/' },
+  ];
+  let at = 0, turn = 0; try { if (!LS.getItem('ft-tour-keep')) LS.setItem('ft-tour-keep', JSON.stringify(KEYS.map((k) => LS.getItem(k)))); } catch {}
+  const back = () => { try { const o = JSON.parse(LS.getItem('ft-tour-keep')); if (o) { f.remove(); KEYS.forEach((k, i) => (o[i] === null ? LS.removeItem(k) : LS.setItem(k, o[i]))); LS.removeItem('ft-tour-keep'); } } catch {} };
+  addEventListener('pagehide', back);
+  S.forEach((x, i) => $('s').add(new Option(`${i + 1}. ${x.t}`, i)));
+  async function go(n) {
+    at = n; const me = ++turn, x = S[n]; $('g').textContent = `${x.g}, stop ${n + 1} of ${S.length}`; $('t').textContent = x.t; $('d').textContent = x.d; $('b').style.width = `${((n + 1) / S.length) * 100}%`; $('s').value = n; $('back').disabled = !n; $('next').textContent = n === S.length - 1 ? 'Start over' : 'Next';
+    $('m').className = x.pic ? 'pic' : x.wide ? 'wide' : ''; $('w').hidden = !!x.pic; $('h').hidden = !!x.pic; if (x.pic) { $('pic').src = x.pic; $('pic').alt = x.t; return; }
+    f.style.visibility = 'hidden'; const load = (u) => new Promise((r) => { f.onload = r; f.src = u; });
+    try {
+      await load('about:blank'); if (me !== turn) return;
+      if (x.url) { await load(x.url); if (me !== turn) return; await wait(500); }
+      else {
+        const token = x.as ? await x.as() : '', pro = x.pro ? await agent() : ''; if (me !== turn) return;
+        KEYS.forEach((k) => LS.removeItem(k)); LS.setItem('ft3', JSON.stringify({ toured: true, token })); LS.setItem('ft-token', token); if (pro) LS.setItem('ft-pro', pro);
+        await load('/m/' + (x.q ? '?' + x.q : '')); if (me !== turn) return; await wait(1100); if (x.go) await x.go(); if (me !== turn) return; await wait(500);
+      }
+    } catch (e) { console.warn(e); }
+    if (me === turn) { f.style.visibility = ''; $('w').hidden = true; }
+  }
+  $('next').onclick = () => go((at + 1) % S.length); $('back').onclick = () => at && go(at - 1); $('s').onchange = (e) => go(+e.target.value); window.tour = { go, S };
+  addEventListener('keydown', (e) => { if (e.target.tagName === 'SELECT') return; if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('back').click(); });
+  go(0);
+})();
+</script></body></html>
