@@ -80,7 +80,10 @@ begin
   d := pg_get_functiondef('public.prephub_plan_dpa_journey'::regproc); o := d;
   d := replace(d, 'case when c.owner_cohort then c.due_at else greatest(', 'case when c.owner_cohort or c.step in (''ready'',''application_submitted'') then c.due_at else greatest(');
   d := replace(d, 'where c.sms_allowed and c.phone is not null and c.due_at<=now()', 'where c.sms_allowed and c.phone is not null and c.due_at<=now() and private.prephub_dpa_journey_has_text(c.step)');
-  if position('or c.step in (' in d) = 0 or position('prephub_dpa_journey_has_text' in d) = 0 then raise exception 'planner changed, stop'; end if;
+  -- Queued only when it is time, so an answer or a call moves it. Between 9 and 6 Eastern, the hours Doug would write.
+  d := replace(d, 'select distinct on (c.lead_id) c.* from candidates c where c.email_allowed', 'select distinct on (c.lead_id) c.* from candidates c where c.email_allowed and c.due_at<=now()
+        and (c.step in (''ready'',''application_submitted'') or extract(hour from now() at time zone ''America/New_York'') between 9 and 17)');
+  if position('America/New_York' in d) = 0 or position('or c.step in (' in d) = 0 or position('prephub_dpa_journey_has_text' in d) = 0 then raise exception 'planner changed, stop'; end if;
   execute d;
 
   -- The old "You reached 100% readiness" texts are replaced by these letters.
@@ -113,3 +116,6 @@ begin
 end $do$;
 update private.prephub_sms_threads t set pending_since = null where t.pending_since is not null
   and exists (select from private.prephub_sms_queue q where q.lead_id = t.lead_id and q.event_key like 'manager-reply:%' and q.status = 'sent' and q.attempted_at > t.last_inbound_at);
+
+-- Anything the old planner lined up ahead of time is dropped. Whatever still fits is lined up again on its day.
+delete from public.prephub_audit_outbox where channel = 'email' and status = 'pending' and event_key like 'dpa-journey:%' and available_at > now();
