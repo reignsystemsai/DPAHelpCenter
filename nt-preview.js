@@ -193,7 +193,7 @@ var EVENT = [
     ch: "call",
     about: "Reminder",
     subject: "Daisy reminds them it\u2019s coming",
-    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. Just a quick reminder that PREPHUB Live is Tuesday night at 7 Eastern. It\u2019s free, it\u2019s online, and you can ask Doug your questions. We hope you can make it.\u201D\n\nIf they say they want to come, she saves their spot."
+    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. Just a quick reminder that PREPHUB Live is Tuesday night at 7 Eastern. It\u2019s free and it\u2019s online. If you\u2019ve been working hard, have your win ready to share. Bring your question, and bring a friend who\u2019s thinking about buying. It\u2019s a community of first-time home buyers, and we\u2019d love to have you there.\u201D\n\nIf they say they want to come, she saves their spot."
   },
   {
     id: "callin",
@@ -204,7 +204,7 @@ var EVENT = [
     ch: "call",
     about: "Reminder",
     subject: "Daisy reminds them it\u2019s coming",
-    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. Just a quick reminder that PREPHUB Live is Tuesday night at 7 Eastern. You\u2019re on the list, and we\u2019ll see you there.\u201D"
+    body: "\u201CHi {first}, this is Daisy, the AI assistant at DPA Help Center. Just a quick reminder that PREPHUB Live is Tuesday night at 7 Eastern, and you\u2019re on the list. If you\u2019ve been working hard, have your win ready to share. Bring your question, and bring a friend who\u2019s thinking about buying. You\u2019re part of a community of first-time home buyers, and we\u2019ll see you there.\u201D"
   },
   {
     id: "tomorrowout",
