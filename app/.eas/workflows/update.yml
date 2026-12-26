@@ -1,0 +1,14 @@
+# Free update for phones that already have the app. Runs only when the ft-update branch is pushed.
+name: FT Homebuyers free update
+
+on:
+  push:
+    branches: ['ft-update']
+
+jobs:
+  update_ios:
+    name: Send the update
+    type: update
+    params:
+      channel: production
+      platform: ios
