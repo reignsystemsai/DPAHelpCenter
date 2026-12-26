@@ -619,7 +619,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261226-switch">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261226-phone">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -805,7 +805,7 @@ app.innerHTML=`
 <input id="firstName" class="dpa-field" type="text" placeholder="First Name" oninput="dpaValidateLead()">
 <input id="lastName" class="dpa-field" type="text" placeholder="Last Name" oninput="dpaValidateLead()">
 <input id="email" class="dpa-field" type="email" placeholder="Email Address" oninput="dpaValidateLead()">
-<input id="phone" class="dpa-field" type="tel" placeholder="Phone Number" aria-label="Phone Number" autocomplete="tel" oninput="dpaValidateLead()">
+<div class="fx-ph"><span aria-hidden="true">+1</span><input id="phone" class="dpa-field" type="tel" inputmode="tel" placeholder="305-555-0123" aria-label="Phone Number, United States" autocomplete="tel" oninput="dpaFormatPhone(this);dpaValidateLead()"></div>
 </div>
 <div class="fx-ok"><label for="smsOptIn"><input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()"><span><span id="smsDisclosure" data-version="2026-12-01">Yes, I want calls and texts to help me get access to down payment assistance</span> <button type="button" class="fx-tl" data-sheet>Terms</button></span></label></div>
 <p class="fx-partner" id="partnerNotice" hidden></p>
@@ -1460,15 +1460,22 @@ document.getElementById("dpaEstimate").textContent=fmt(p*.05);
 updateHiddenPayload();
 };
 
+// United States numbers only: +1 is already there, and the dashes go in as they type. A pasted or saved +1 is taken off.
+const dpaTenDigits=v=>{let d=String(v||"").replace(/\D/g,"");if(d[0]==="1")d=d.slice(1);return d.slice(0,10);};
+window.dpaFormatPhone=function(el){
+const before=dpaTenDigits(el.value.slice(0,el.selectionStart??el.value.length)).length,d=dpaTenDigits(el.value);
+el.value=[d.slice(0,3),d.slice(3,6),d.slice(6)].filter(Boolean).join("-");
+if(document.activeElement===el){const at=before+(before>3?1:0)+(before>6?1:0);el.setSelectionRange(at,at);}
+};
 window.dpaValidateLead=function(){
 leadData.first_name=document.getElementById("firstName").value.trim();
 leadData.last_name=document.getElementById("lastName").value.trim();
 leadData.email=document.getElementById("email").value.trim();
-leadData.phone=document.getElementById("phone").value.replace(/\D/g,'');
+leadData.phone=dpaTenDigits(document.getElementById("phone").value);
 leadData.submission_stage="Lead Info Entered";
 
 const e=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(leadData.email);
-const ph=leadData.phone.replace(/\D/g,"").length>=10;
+const ph=/^[2-9]\d{9}$/.test(leadData.phone);
 const ready=!!(leadData.first_name&&leadData.last_name&&e&&ph);
 const btn=document.getElementById("leadNextBtn");
 
@@ -1540,6 +1547,7 @@ if(!f)return;
 Object.assign(leadData,{lead_id:f.lead_id,first_home:"yes",city:f.city||"",state:f.state||"",zip:f.zip||""});
 document.getElementById("leadIdField").value=f.lead_id;
 for(const [id,v] of [["firstName",f.first_name],["lastName",f.last_name],["email",f.email],["phone",f.phone]])document.getElementById(id).value=v||"";
+dpaFormatPhone(document.getElementById("phone"));
 document.getElementById("smsOptIn").checked=f.may_contact===true;
 if(f.home_price){document.getElementById("homePriceSlider").value=f.home_price;dpaUpdateEstimate(f.home_price);}
 dpaGoToStep(2);
