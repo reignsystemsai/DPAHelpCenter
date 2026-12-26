@@ -8,8 +8,8 @@ export const N = '#021124', R = '#D22630', M = '#4F5C78', L = '#CFD6E3', W = '#E
 export const open = (u: string) => Linking.openURL(u).catch(() => Alert.alert("That didn't open", 'Please try again.'));
 export const Lock = () => <Svg width={14} height={16} viewBox="0 0 14 16"><Rect x={1} y={7} width={12} height={8} rx={1.5} fill={G} /><Path d="M4 7V4.5a3 3 0 0 1 6 0V7" fill="none" stroke={G} strokeWidth={1.8} /></Svg>;
 export const H = ({ children, big }: { children: ReactNode; big?: boolean }) => <Text accessibilityRole="header" style={big ? s.h1 : s.h2}>{children}</Text>;
-export const Btn = ({ t, on, line, off }: { t: string; on: () => void; line?: boolean; off?: boolean }) => (
-  <Pressable accessibilityRole="button" disabled={off} onPress={on} style={({ pressed }) => [s.btn, line && s.line, off && s.off, pressed && { opacity: 0.75 }]}><Text style={[s.btnT, line && { color: N, fontSize: 16, fontWeight: '600' as const }, off && { color: '#6B7689' }]}>{t}</Text></Pressable>
+export const Btn = ({ t, on, line, off, dark }: { t: string; on: () => void; line?: boolean; off?: boolean; dark?: boolean }) => (
+  <Pressable accessibilityRole="button" disabled={off} onPress={on} style={({ pressed }) => [s.btn, dark && { backgroundColor: N }, line && s.line, off && s.off, pressed && { opacity: 0.75 }]}><Text style={[s.btnT, line && { color: N, fontSize: 16, fontWeight: '600' as const }, off && { color: '#6B7689' }]}>{t}</Text></Pressable>
 );
 export const Opt = ({ t, sel, on }: { t: string; sel: boolean; on: () => void }) => (
   <Pressable accessibilityRole="button" accessibilityState={{ selected: sel }} onPress={on} style={[s.opt, sel && { backgroundColor: N }]}><Text style={[s.optT, sel && { color: '#fff' }]}>{t}</Text></Pressable>

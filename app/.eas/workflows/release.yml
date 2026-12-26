@@ -1,0 +1,21 @@
+# FT Homebuyers for iPhone. Runs only when the ft-release branch is pushed.
+name: FT Homebuyers release
+
+on:
+  push:
+    branches: ['ft-release']
+
+jobs:
+  build_ios:
+    name: Build iPhone
+    type: build
+    params:
+      platform: ios
+      profile: production
+  submit_ios:
+    name: Send to TestFlight
+    needs: [build_ios]
+    type: submit
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+      profile: production
