@@ -4,7 +4,7 @@ import { templates } from './nurture-templates.mjs?v=5';
 import { smsSteps } from './prephub-sms-plan.mjs';
 import { rows as PATHS } from './credit-journey-model.mjs';
 import { DPA_READINESS_STAGES } from './dpa-readiness-templates.mjs';
-import { EVENT } from './event-track.mjs?v=1';
+import { EVENT, TOPICS } from './event-track.mjs?v=1';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
 const mail = (k, when, sent, extra = {}) => { const [subject, , body] = templates[k]; return { when, ch: 'email', subject, body, sent, ...extra }; };
@@ -22,6 +22,10 @@ export const TRACKS = [
   { id: 'ready', name: 'DPA ready', who: '100% ready, until they apply', people: x => x.D, steps: () => [text('dpa_start', 'When they reach 100%'), ...[['ready', 'When they reach 100%'], ['unwatched', '24 hours, workshop not watched'], ['watched', 'After they watch the workshop'], ['day2', 'Day 2 of an open application'], ['day5', 'Day 5 of an open application'], ['submitted', 'When they submit']].map(([k, when]) => ({ when, ch: 'email', subject: DPA_READINESS_STAGES[k].label, body: DPA_READINESS_STAGES[k].preheader + '\n\nThe full email is built for each person, with their own links.', sent: new RegExp('dpa_journey_' + { ready: 'ready', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', day2: 'application_open_2d', day5: 'application_open_5d', submitted: 'application_submitted' }[k]) })), text('dpa_resume', 'Day 3 of an unfinished application')] },
   { id: 'event', name: 'PREPHUB Live', who: 'Everyone, every month, until they buy', people: () => true, event: true },
 ];
+// Sample name, date and topic, so each message reads the way a person will see it.
+const next = Object.keys(TOPICS).filter(d => Date.parse(d + 'T23:59:00-05:00') > Date.now()).sort(), long = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : 'the last Tuesday of the month';
+const SAMPLE = { first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', prephub_link: '[their link]', application_link: '[their link]', score: '75', section: 'their next step' };
+const fill = v => String(v || '').replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 const month = Date.now() - 30 * 864e5;
 export function nurture({ people, client, redraw }) {
   let open = null, credit = null, asked = false;
@@ -31,10 +35,10 @@ export function nurture({ people, client, redraw }) {
   const stepsOf = t => t.credit ? creditSteps() : t.event ? EVENT : t.steps();
   const count = (s, ch) => s.filter(q => q.ch === ch).length;
   const node = (s, live = true) => {
-    const n = sent(s), b = H('button', 'nt-n nt-' + s.ch), words = H('div', 'nt-w', s.body || '');
+    const n = sent(s), b = H('button', 'nt-n nt-' + s.ch), words = H('div', 'nt-w', fill(s.body));
     b.type = 'button'; b.setAttribute('aria-expanded', 'false'); words.hidden = true;
     if (s.buttons) words.append(H('div', 'nt-b', s.buttons.map(([t]) => H('span', '', t))));
-    b.append(H('span', 'nt-c', NAME[s.ch] + (s.about ? ' · ' + s.about : '')), H('strong', '', s.ch === 'text' && s.about ? s.about : s.ch === 'text' ? (s.title || 'Text message') : s.subject), H('em', '', !live ? 'Tap to read' : n == null ? 'Tap to read' : n ? n + ' sent in the last 30 days' : 'None sent in the last 30 days'), words);
+    b.append(H('span', 'nt-c', NAME[s.ch] + (s.about ? ' · ' + s.about : '')), H('strong', '', s.ch === 'text' && s.about ? s.about : s.ch === 'text' ? (s.title || 'Text message') : fill(s.subject)), H('em', '', !live ? 'Tap to read' : n == null ? 'Tap to read' : n ? n + ' sent in the last 30 days' : 'None sent in the last 30 days'), words);
     b.onclick = () => { words.hidden = !words.hidden; b.setAttribute('aria-expanded', !words.hidden); };
     return b;
   };
