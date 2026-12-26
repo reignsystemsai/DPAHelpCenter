@@ -62,7 +62,7 @@ const oneClient = a => samePerson(a).map(g => {
 
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -76,6 +76,7 @@ async function load() {
     rpc('manager_booked_calls', { p_from: new Date(Date.now() - half).toISOString(), p_to: new Date(Date.now() + half).toISOString() }).catch(e => { console.warn('Booked calls unavailable:', e.message); return null; }),
     rpc('manager_journey_facts').catch(e => { console.warn('Journey steps unavailable:', e.message); return null; }),
     rpc('manager_form_started').catch(e => { console.warn('Unfinished forms unavailable:', e.message); return null; }),
+    rpc('manager_tax_help').catch(e => { console.warn('Tax help requests unavailable:', e.message); return null; }),
   ]);
   UNDONE = FS;
   BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
@@ -127,7 +128,7 @@ async function load() {
       id: l.id, n: cap(l.first_name) + ' ' + cap(l.last_name), em: (l.email || '').toLowerCase(), ph: String(l.phone || '').replace(/\D/g, '').slice(-10), st, city,
       area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '',
       t: new Date(l.created_at), arc: !!o.archived_at, arcAt: L(o.archived_at, o.archived_at && crmArc[l.id]).sort((q, w) => q - w)[0] || null, C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
-      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), stop: j.stop === 'STOP' ? D(j.stop_at) : null, ask: D(j.asked), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
+      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), stop: j.stop === 'STOP' ? D(j.stop_at) : null, ask: D(j.asked), th: D(TH?.[l.id]), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
     };
     Object.keys(e).forEach(q => x[q] = e[q].length > 0);
     x.R = x.I || x.J; x.D = l.nurture_track === 'dpa' || (x.ap && !(x.C || x.R || x.T)); x.ok = x.ct;
@@ -567,8 +568,8 @@ const page = {
   },
   taxleve() {
     const A = pool(x => x.T && !x.D), a = A.filter(x => !isArc(x)), g = (id, t, nt, f) => group('tg' + id, t, nt, a.filter(f), 'T', st(a.filter(f)));
-    return [track('TAX', 'LEVE', A, ROADS.T[2], x => x.T && !x.D), g(1, 'Needs a live call', 'nobody has reached them yet', x => !x.ok && !x.up && !x.dT), g(2, 'Get the returns uploaded', 'contacted, nothing uploaded', x => x.ok && !x.up && !x.dT),
-      g(3, 'Finish the taxes', 'returns are in', x => x.up && !x.dT), g(4, 'Taxes done', 'finished', x => x.dT), group('tg5', 'Archived', 'quiet, kept for later', A.filter(isArc), 'T'), messages('T', A)];
+    return [track('TAX', 'LEVE', A, ROADS.T[2], x => x.T && !x.D), g(0, 'Asked for help filing', 'they tapped Help me file my taxes', x => x.th && !x.dT), g(1, 'Needs a live call', 'nobody has reached them yet', x => !x.th && !x.ok && !x.up && !x.dT), g(2, 'Get the returns uploaded', 'contacted, nothing uploaded', x => !x.th && x.ok && !x.up && !x.dT),
+      g(3, 'Finish the taxes', 'returns are in', x => !x.th && x.up && !x.dT), g(4, 'Taxes done', 'finished', x => x.dT), group('tg5', 'Archived', 'quiet, kept for later', A.filter(isArc), 'T'), messages('T', A)];
   },
   home() {
     const A = sel(), L = P.filter(x => inL(x)), n = k => L.filter(x => has(x, k)).length, act = A.filter(x => !isArc(x)), ev = [];
@@ -602,7 +603,7 @@ const page = {
   credit: () => CV ? mirror() : page.dept('C', 'Credit', 'goal: 640+', [['Picked up', 'pu'], ['Report collected', 'rc'], ['Report reviewed', 'rv'], ['Paid', 'pd']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.pu && !x.rc], ['Collect the credit report', 'picked up, no report yet', x => x.pu && !x.rc], ['Review the report', 'report is in', x => x.rc && !x.pd], ['Paid', 'being worked', x => x.rc && x.pd]]),
   tax: () => page.dept('T', 'Taxes', 'goal: last 2 returns filed and uploaded', [['Contacted', 'ct'], ['Taxes done', 'dT']],
-    [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !x.dT], ['Get the returns uploaded', 'contacted, not finished', x => x.ok && !x.dT], ['Taxes done', 'finished', x => x.dT]]),
+    [['Asked for help filing', 'they tapped Help me file my taxes', x => x.th && !x.dT], ['Needs a live call', 'nobody has reached them yet', x => !x.th && !x.ok && !x.dT], ['Get the returns uploaded', 'contacted, not finished', x => !x.th && x.ok && !x.dT], ['Taxes done', 'finished', x => x.dT]]),
   review: () => page.dept('R', 'Income', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Income done', 'finished', rDone]]),
   crm() {

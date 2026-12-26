@@ -1,6 +1,6 @@
 // PrepHub > Nurture tracks: every track in one place. Tap a track to see each step, tap a step to read the exact words.
 // The words come from the same files and tables that send them, so this page can't drift from what people really get.
-import { templates } from './nurture-templates.mjs?v=11';
+import { templates, taxHelpButton } from './nurture-templates.mjs?v=11';
 import { smsSteps } from './prephub-sms-plan.mjs';
 import { rows as PATHS } from './credit-journey-model.mjs';
 import { DPA_READINESS_STAGES } from './dpa-readiness-templates.mjs';
@@ -15,8 +15,9 @@ const section = (area, tool) => [
   call('7 quiet days', 'Daisy checks in', 'She asks what’s holding them up on ' + area + ' and helps them take the next step.'), text('step_14', '14 quiet days'),
   call('14 quiet days', 'Daisy checks in again', 'A second try if they still haven’t moved on ' + area + '.'), text('step_30', '30 quiet days'), mail('completed', 'When they finish it', /autopilot_completed/)];
 // Income and Taxes run two versions of days 3, 10 and 21. Each person gets the one that fits them.
-const helped = (area, tool, id, two, button) => { const [start, t7, c7, t14, c14, t30, done] = section(area, tool), pair = d => two.map(([k, who, b]) => mail(id + '-' + k + '-' + d, d + ' quiet days', new RegExp(id + '-' + k + '-' + d + '$'), { about: who, buttons: [[b || button]] }));
-  return [start, ...pair(3), t7, c7, ...pair(10), t14, c14, ...pair(21), t30, mail(id + '-month', 'Every month they stay quiet', new RegExp(id + '-month-'), { buttons: [[button]] }), done]; };
+const buttons = (key, main) => [[main], ...(taxHelpButton(key) ? [[taxHelpButton(key)]] : [])];
+const helped = (area, tool, id, two, button) => { const [start, t7, c7, t14, c14, t30, done] = section(area, tool), pair = d => two.map(([k, who, b]) => mail(id + '-' + k + '-' + d, d + ' quiet days', new RegExp(id + '-' + k + '-' + d + '$'), { about: who, buttons: buttons(id + '-' + k + '-' + d, b || button) }));
+  return [start, ...pair(3), t7, c7, ...pair(10), t14, c14, ...pair(21), t30, mail(id + '-month', 'Every month they stay quiet', new RegExp(id + '-month-'), { buttons: buttons(id + '-month', button) }), done]; };
 const income = () => helped('income and debts', '(dti|job)', 'income', [['dti', 'If it’s their income and debts'], ['job', 'If it’s their work history', 'Open my work history']], 'Open my calculator');
 const taxes = () => helped('taxes', 'taxes', 'taxes', [['copy', 'If they filed and need their copy'], ['file', 'If they haven’t filed both years']], 'Open my tax page');
 export const TRACKS = [

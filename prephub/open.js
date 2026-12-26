@@ -7,6 +7,7 @@ const trackingRef=params.get("ref");
 const emailTouch=params.get("touch");
 const view=params.get("view");
 const creditAction=params.get("credit_action");
+const taxHelp=params.get("tax_help")==="1";
 const creditPanel=params.get("credit_panel");
 const key="sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk";
 
@@ -28,6 +29,7 @@ async function openEntry(){
   next.searchParams.set("credit_action",creditAction);
  if(destination==="prephub"&&view==="credit"&&["reports","flags","disputes","followup","plans"].includes(creditPanel))
   next.searchParams.set("credit_panel",creditPanel);
+ if(destination==="prephub"&&view==="taxes"&&taxHelp)next.searchParams.set("tax_help","1");
  location.replace(next.href);
 }
 

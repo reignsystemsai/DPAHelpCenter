@@ -114,7 +114,7 @@ export function plan(lead, now, {scheduleNextEmail=false} = {}) {
     // Income and Taxes tracks: only for people who went quiet. Opening PREPHUB, finishing a step or answering us restarts the clock.
     // Each day 3, 10 and 21 email goes to a person once, ever. The monthly one goes at most once a calendar month.
     const quiet=Math.max(activity,at(lead.lastReplyAt||0));
-    const help = lead.section==="taxes" ? "taxes-"+(lead.taxesFiled?"copy":"file") : ["dti","job"].includes(lead.section) ? "income-"+lead.section : null;
+    const help = lead.section==="taxes" ? lead.taxHelp ? null : "taxes-"+(lead.taxesFiled?"copy":"file") : ["dti","job"].includes(lead.section) ? "income-"+lead.section : null;
     if (help) {
       for (const [day,ttl] of [[3,5],[10,7],[21,10]]) push(help+"-"+day,"email",null,quiet+day*DAY,{expires:quiet+(day+ttl)*DAY});
       const cycle=Math.floor((now-quiet)/(30*DAY)), due=quiet+cycle*30*DAY;

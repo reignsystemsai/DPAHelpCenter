@@ -94,10 +94,11 @@ const lastReply=(id:string)=>db.from("lead_communications").select("occurred_at"
   .order("occurred_at",{ascending:false}).limit(1).maybeSingle();
 
 // Which tax emails fit: the ones for people who filed, or the ones for people who still have to.
-const taxesFiled=async(row:any)=>{
-  if(row.next_section!=="taxes")return false;
+const taxFacts=async(row:any)=>{
+  if(row.next_section!=="taxes")return {};
   const book=check(await db.from("prephub_credit_workbooks").select("taxes:content->credit_inputs->taxPreparation").eq("lead_id",row.id).order("updated_at",{ascending:false}).limit(1).maybeSingle());
-  return filedBoth(book?.taxes,row.assessment);
+  // Asked us to help them file? Then a person is on it, so the tax emails wait.
+  return {taxesFiled:filedBoth(book?.taxes,row.assessment),taxHelp:check(await db.rpc("prephub_tax_help_open",{p_lead:row.id}))===true};
 };
 
 async function updatePlan(row: any, settings: any, now: number) {
@@ -110,7 +111,7 @@ async function updatePlan(row: any, settings: any, now: number) {
     db.rpc("prephub_audit_consent_email_allowed",{p_lead:row.id}),
     lastReply(row.id)
   ].map(async q=>check(await q)));
-  const lead={...describe(row,state,old),lastReplyAt:reply?.occurred_at,taxesFiled:await taxesFiled(row)};
+  const lead={...describe(row,state,old),lastReplyAt:reply?.occurred_at,...await taxFacts(row)};
   const phone=phoneNumber(row.phone);
   lead.voiceAllowed=!!phone&&check(await db.rpc("prephub_audit_can_call",{p_lead:row.id,p_phone:phone}))===true;
   const stop=calls.find(c=>c.result?.stop_calls||/^(?:stop|not interested|wrong number|opt out|do not call)$/i.test(String(c.result?.outcome||"").replaceAll("_"," ")));
@@ -426,7 +427,7 @@ async function dispatch(job:any) {
     await finish(job,"canceled","Lead stage or email permission changed");
     return;
   }
-  if(onlyIfQuiet(job.step_key)&&!stillQuiet(job.step_key,{...describe(recipient,state,[]),lastReplyAt:check(await lastReply(recipient.id))?.occurred_at,taxesFiled:await taxesFiled(recipient)},Date.now())) {
+  if(onlyIfQuiet(job.step_key)&&!stillQuiet(job.step_key,{...describe(recipient,state,[]),lastReplyAt:check(await lastReply(recipient.id))?.occurred_at,...await taxFacts(recipient)},Date.now())) {
     await finish(job,"canceled","They came back to PREPHUB or replied");
     return;
   }
