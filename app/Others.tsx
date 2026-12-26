@@ -35,5 +35,5 @@ export function Lenders({ docs, token, set }: { docs: Docs; token: string; set: 
       <Text style={s.mut}>Both NMLS numbers are on their business card, website or email signature.</Text>
       <Pressable accessibilityRole="checkbox" aria-checked={ok} accessibilityState={{ checked: ok }} onPress={() => { setErr(''); setOk(!ok); }} style={s.ck}><View style={[s.box, ok && { backgroundColor: N }]}>{ok && <Svg width={14} height={14} viewBox="0 0 14 14"><Path d="m2 7 3.5 3.5L12 4" stroke="#fff" strokeWidth={2.2} fill="none" /></Svg>}</View><Text style={[s.lab, { flex: 1, fontWeight: '400' }]}>{docs.consent}</Text></Pressable></>}
     {!!err && <Text accessibilityRole="alert" style={s.err}>{err}</Text>}
-    {on ? <><Btn off={busy} t={busy ? 'One moment' : 'Verify this lender'} on={() => run('lender_ask', { ...x, ok })} /><Btn line t="Cancel" on={() => { setOn(false); setErr(''); }} /></> : !t && <Btn line t="Use a different lender" on={() => setOn(true)} />}</View>;
+    {on ? <><Btn off={busy} t={busy ? 'One moment' : 'Verify this lender'} on={() => run('lender_ask', { ...x, ok })} /><Btn line t="Cancel" on={() => { setOn(false); setErr(''); }} /></> : !t && !!docs.outside && <Btn line t="Use a different lender" on={() => setOn(true)} />}</View>;
 }
