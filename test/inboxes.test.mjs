@@ -1,36 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import { split } from '../manager/inboxes.mjs';
+import { readMail } from '../supabase/functions/mail-ingest/mail.mjs';
 
-const b64 = s => Buffer.from(s).toString('base64url');
-const now = String(Date.now() - 36e5);
-const load = threads => {
-  const box = { Gmail: { Users: { Threads: { get: (_, id) => threads[id] } } }, console,
-    Utilities: { base64DecodeWebSafe: d => Buffer.from(d, 'base64url'), newBlob: b => ({ getDataAsString: () => Buffer.from(b).toString() }) } };
-  vm.createContext(box); vm.runInContext(readFileSync(new URL('../scripts/google-mail/Code.gs', import.meta.url), 'utf8'), box); return box;
-};
-const msg = (from, to, body, o = {}) => ({ internalDate: o.at || now, labelIds: o.labels || ['INBOX'], payload: { mimeType: o.type || 'text/plain', body: { data: b64(body) },
-  headers: [['From', from], ['To', to], ['Subject', o.subject || 'Hello'], ...(o.headers || [])].map(([name, value]) => ({ name, value })) } });
-const same = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
+const mail = (to, address, o = {}) => ({ recipients: [to], from: { value: [{ address, name: o.name || 'Client' }] }, subject: o.subject || 'Hello', text: o.text ?? 'Hi there', html: o.html,
+  date: '2026-12-26T15:00:00.000Z', messageId: o.id || '<a@example.com>', headerLines: Object.entries(o.heads || {}).map(([key, v]) => ({ key, line: key + ': ' + v })) });
 
-test('mail lands in its own inbox and people waiting on an answer are marked', () => {
-  const s = load({ a: { messages: [msg('"Client One" <One@example.com>', 'info@fthomebuyers.com', 'Can I see it?')] },
-    b: { messages: [msg('Client Two <two@example.com>', 'info@leadleve.com', 'Hi'), msg('Owner <owner@example.com>', 'two@example.com', 'Yes', { labels: ['SENT'] })] },
-    c: { messages: [msg('News <hi@example.org>', 'douglas@dpahelpcenter.com', '<style>x{}</style><p>Deal &amp; more</p>', { type: 'text/html', headers: [['List-Unsubscribe', '<x>']] })] } });
-  const a = s.read('a'), b = s.read('b'), c = s.read('c');
-  same([a.box, a.from_name, a.from_email, a.needs], ['ft', 'Client One', 'one@example.com', true]);
-  same([b.box, b.from_name, b.needs, b.messages[1].mine], ['leadleve', 'Client Two', false, true]);
-  same([c.box, c.needs, c.messages[0].body], ['dpa', false, 'Deal & more']);
+test('each address lands in its own inbox; anything else is not saved', async () => {
+  for (const [to, box] of [['Info@dpahelpcenter.com', 'dpa'], ['douglas@dpahelpcenter.com', 'dpa'], ['info@fthomebuyers.com', 'ft'], ['leadleve@dpahelpcenter.com', 'leadleve']]) {
+    const m = await readMail(mail(to, 'one@example.com')); assert.deepEqual([m.p_box, m.p_needs], [box, true]); assert.match(m.p_thread, /^[0-9a-f]{32}$/);
+  }
+  assert.deepEqual(await readMail(mail('bobby@dpahelpcenter.com', 'one@example.com')), { skip: 'address' });
+  assert.deepEqual(await readMail({ ...mail('x@example.org', 'one@example.com'), to: { text: 'info@fthomebuyers.com' } }), { skip: 'address' });
+  assert.deepEqual(await readMail(null), { skip: 'address' });
 });
-test('automatic password and code emails stay in Gmail; a person asking about a password does not get lost', () => {
-  const s = load({ a: { messages: [msg('no-reply@example.org', 'douglas@dpahelpcenter.com', 'Your code is 111111')] },
-    b: { messages: [msg('Client <c@example.com>', 'info@dpahelpcenter.com', 'I forgot my password, can you help?')] },
-    c: { messages: [msg('Client <c@example.com>', 'owner@example.com', 'personal')] } });
-  assert.equal(s.read('a'), null); assert.equal(s.read('b').needs, true); assert.equal(s.read('c'), null);
+test('a reply stays with its conversation', async () => {
+  const a = await readMail(mail('info@fthomebuyers.com', 'one@example.com')), b = await readMail(mail('info@fthomebuyers.com', 'one@example.com', { id: '<b@example.com>', heads: { References: '<a@example.com> <z@example.com>' } }));
+  assert.equal(a.p_thread, b.p_thread); assert.notEqual(a.p_message.mid, b.p_message.mid);
+});
+test('automatic mail is not marked as needing a reply, and automatic codes are not saved', async () => {
+  const news = await readMail(mail('info@dpahelpcenter.com', 'hi@example.org', { text: '', html: '<style>x{}</style><p>Deal &amp; more</p>', heads: { 'List-Unsubscribe': '<x>' } }));
+  assert.deepEqual([news.p_needs, news.p_message.body], [false, 'Deal & more']);
+  assert.deepEqual(await readMail(mail('info@dpahelpcenter.com', 'no-reply@example.org', { text: 'Your code is 111111' })), { skip: 'code' });
+  assert.equal((await readMail(mail('info@dpahelpcenter.com', 'one@example.com', { text: 'I forgot my password' }))).p_needs, true);
 });
 test('inbox split', () => {
   const m = [{ box: 'dpa', needs: true }, { box: 'ft', needs: false }];
-  same(split(m, 'all').map(x => x.length), [1, 1]); same(split(m, 'ft').map(x => x.length), [0, 1]);
+  assert.deepEqual(split(m, 'all').map(x => x.length), [1, 1]); assert.deepEqual(split(m, 'ft').map(x => x.length), [0, 1]);
 });
