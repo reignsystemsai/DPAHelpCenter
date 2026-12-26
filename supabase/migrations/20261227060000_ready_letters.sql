@@ -1,4 +1,20 @@
 -- 100% ready people: letters from Doug that follow what they really do, and a reply always reaches him.
+-- One row per booked call: can it be taken, did it happen, and was the client offered a new time.
+create table private.call_checks (
+  id uuid primary key default gen_random_uuid(), token text not null unique default encode(extensions.gen_random_bytes(24), 'hex'),
+  source text not null check (source in ('ready', 'team')), booking_id uuid not null, slot timestamptz not null, lead_id uuid references public.prephub_leads(id) on delete cascade,
+  who text not null, taker_phone text, owner boolean not null, minutes integer not null, name text, phone text, email text,
+  can_take boolean, can_take_at timestamptz, talked boolean, talked_at timestamptz,
+  asked_take_at timestamptz, client_mail_at timestamptz, asked_talk_at timestamptz, moved_at timestamptz, log jsonb not null default '{}', created_at timestamptz not null default now(),
+  unique (booking_id, slot));
+alter table private.call_checks enable row level security;
+revoke all on private.call_checks from public, anon, authenticated;
+-- This time is over: Doug said he can't take it, or the call never happened. The client may pick another.
+create function private.call_closed(p_booking uuid, p_slot timestamptz) returns boolean language sql stable security definer set search_path to '' as $$
+  select exists (select from private.call_checks c where c.booking_id = p_booking and c.slot = p_slot and (c.can_take = false or c.talked = false or c.moved_at is not null) and c.talked is distinct from true);
+$$;
+revoke all on function private.call_closed(uuid, timestamptz) from public, anon, authenticated;
+
 create or replace view private.prephub_dpa_journey_state as
  select l.id as lead_id, l.first_name, l.email, private.prephub_e164(l.phone) as phone, webinar.id as workshop_id, l.dpa_entered_at as ready_at,
     coalesce(watch.seconds, 0) as watched_seconds,
@@ -17,7 +33,7 @@ create or replace view private.prephub_dpa_journey_state as
      left join public.webinars webinar on webinar.id = settings.dpa_webinar and webinar.status = 'active' and (webinar.settings ->> 'playback') = 'instant' and (webinar.video_path is not null or webinar.video_url is not null)
      left join private.prephub_sms_release sms_release on sms_release.singleton
      left join public.prephub_applications app on app.lead_id = l.id
-     left join private.doug_live_bookings call on call.lead_id = l.id
+     left join private.doug_live_bookings call on call.lead_id = l.id and not (call.slot > now() and private.call_closed(call.id, call.slot))
      cross join lateral (select coalesce(nullif(webinar.duration_seconds, 0), webinar.duration_minutes * 60) as seconds) duration
      left join lateral (select max(w.watched_seconds) as seconds from public.webinar_watch_sessions w
           where w.lead_id = l.id and w.webinar_id = webinar.id and w.started_at >= l.dpa_entered_at) watch on true
