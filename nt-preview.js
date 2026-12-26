@@ -96,9 +96,22 @@ var gsmBasic = new Set(Array.from(`@\xA3$\xA5\xE8\xE9\xF9\xEC\xF2\xC7
 \xD8\xF8\r\xC5\xE5\u0394_\u03A6\u0393\u039B\u03A9\u03A0\u03A8\u03A3\u0398\u039E\xC6\xE6\xDF\xC9 !"#\xA4%&'()*+,-./0123456789:;<=>?\xA1ABCDEFGHIJKLMNOPQRSTUVWXYZ\xC4\xD6\xD1\xDC\xA7\xBFabcdefghijklmnopqrstuvwxyz\xE4\xF6\xF1\xFC\xE0`));
 var gsmExtended = new Set(Array.from("^{}\\[~]|\u20AC\f"));
 
-// manager/event-track.mjs?v=1
+// manager/event-track.mjs?v=2
 var TOPICS = { "2026-12-29": "the programs that can help with your down payment / closing costs", "2027-01-26": "credit, and what really moves your score", "2027-02-23": "income and debts, and how much home fits your budget", "2027-03-30": "tax returns and job history, and how to get your file ready", "2027-04-27": "what\u2019s open right now in Florida and Georgia" };
 var EVENT = [
+  {
+    id: "lateinvite",
+    once: "2026-12-29",
+    days: -2,
+    at: "14:00",
+    when: "This month only \xB7 Sun, Dec 27, 2 PM",
+    side: "out",
+    ch: "email",
+    about: "The invite",
+    subject: "Tuesday at 7: more than one way to get help buying a home",
+    body: "Hi {first},\n\nMost people hear about one down payment program and stop there if it doesn\u2019t fit. There\u2019s more than one way to get help.\n\nThis {date} at 7 PM Eastern, I\u2019m going live to walk through it: {programs}. Each one has its own rules, and some open and close during the year.\n\nWe\u2019ll also share some wins, and I\u2019ll answer your questions live. You\u2019ll meet people working toward the same thing you are.\n\nIt\u2019s one hour, it\u2019s free and it\u2019s online. Come even if you\u2019re just getting started.",
+    buttons: [["Save my spot", "register"]]
+  },
   {
     id: "after",
     days: 1,
@@ -218,7 +231,7 @@ var EVENT = [
     buttons: [["Join PREPHUB Live", "join"], ["Invite a friend", "friend"]]
   },
   {
-    id: "tomorrowtext",
+    id: "tomorrowSms",
     days: -1,
     at: "10:00",
     when: "The day before \xB7 Mon 10 AM",
@@ -253,7 +266,7 @@ var EVENT = [
     buttons: [["Join PREPHUB Live", "join"]]
   },
   {
-    id: "hourtext",
+    id: "hourSms",
     days: 0,
     at: "18:00",
     when: "Event day \xB7 Tue 6 PM",
@@ -264,6 +277,7 @@ var EVENT = [
     body: "{first}, PREPHUB Live starts in 1 hour. Tap to join: {join} Reply STOP to opt out."
   }
 ];
+var PROGRAMS = { FL: "state programs like Florida Hometown Heroes and the Florida bond program, county programs, and lender programs", GA: "Georgia Dream, local programs and lender programs" };
 
 // manager/nurture-tracks.mjs
 var H = (t, c, ...k) => {
@@ -301,11 +315,12 @@ var TRACKS = [
 ];
 var next = Object.keys(TOPICS).filter((d) => Date.parse(d + "T23:59:00-05:00") > Date.now()).sort();
 var long = (d) => d ? (/* @__PURE__ */ new Date(d + "T12:00:00")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "the last Tuesday of the month";
-var SAMPLE = { first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", prephub_link: "[their link]", application_link: "[their link]", score: "75", section: "their next step" };
+var SAMPLE = { first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", application_link: "[their link]", score: "75", section: "their next step" };
 var fill = (v) => String(v || "").replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 var month = Date.now() - 30 * 864e5;
 function nurture({ people, client, redraw }) {
-  let open = null, credit = null, asked = false;
+  const openTracks = /* @__PURE__ */ new Set();
+  let lane = "out", credit = null, asked = false, ev = null, evAt = 0;
   const L = () => people().filter((x) => !x.arc), sent = (s) => s.sent ? L().concat(people().filter((x) => x.arc)).reduce((n, x) => n + x.m.filter((q) => q.out && +q.t > month && s.sent.test(q.key)).length, 0) : null;
   const load = async () => {
     asked = true;
@@ -313,21 +328,86 @@ function nurture({ people, client, redraw }) {
     credit = error ? [] : data;
     redraw();
   };
-  const creditSteps = () => (credit || []).filter((q) => q.channel !== "note").map((q) => ({ path: q.row_code, when: q.day_label === "Any day" ? q.label : q.day_label.replace("Day 0 +3h", "3 hours after").replace("Later/Monthly", "Every month"), title: q.label, ch: q.channel, subject: q.subject || (q.channel === "call" ? "Daisy calls" : "Text"), body: q.body, sent: q.day_label && q.row_code ? new RegExp("prephub_credit_" + q.id + "$", "i") : null }));
-  const stepsOf = (t) => t.credit ? creditSteps() : t.event ? EVENT : t.steps();
-  const count = (s, ch) => s.filter((q) => q.ch === ch).length;
-  const node = (s, live = true) => {
-    const n = sent(s), b = H("button", "nt-n nt-" + s.ch), words = H("div", "nt-w", fill(s.body));
-    b.type = "button";
-    b.setAttribute("aria-expanded", "false");
-    words.hidden = true;
-    if (s.buttons) words.append(H("div", "nt-b", s.buttons.map(([t]) => H("span", "", t))));
-    b.append(H("span", "nt-c", NAME[s.ch] + (s.about ? " \xB7 " + s.about : "")), H("strong", "", s.ch === "text" && s.about ? s.about : s.ch === "text" ? s.title || "Text message" : fill(s.subject)), H("em", "", !live ? "Tap to read" : n == null ? "Tap to read" : n ? n + " sent in the last 30 days" : "None sent in the last 30 days"), words);
-    b.onclick = () => {
-      words.hidden = !words.hidden;
-      b.setAttribute("aria-expanded", !words.hidden);
+  const loadEvent = async () => {
+    evAt = Date.now();
+    const { data, error } = await client.rpc("manager_event_track");
+    if (!error) {
+      ev = data;
+      redraw();
+    }
+  };
+  const said = (s) => ({ ...s, subject: ev?.edits?.[s.id]?.subject || s.subject, body: ev?.edits?.[s.id]?.body || s.body, edited: !!ev?.edits?.[s.id] });
+  const editor = (s, words) => {
+    const box = H("form", "nt-e"), sub = s.ch === "email" ? H("input") : null, body = H("textarea"), msg = H("p", "nt-s"), save = H("button", "", "Save"), stop = H("button", "n", "Cancel"), orig = s.edited ? H("button", "n", "Use the original") : null;
+    if (sub) {
+      sub.value = s.subject;
+      sub.maxLength = 150;
+      sub.setAttribute("aria-label", "Subject");
+    }
+    body.value = s.body;
+    body.rows = s.ch === "text" ? 5 : 12;
+    body.maxLength = 2500;
+    body.setAttribute("aria-label", "Message");
+    msg.setAttribute("role", "status");
+    msg.textContent = "Leave {first}, {date} and {topic} as they are. They fill in for each person.";
+    const send = async (b) => {
+      [save, orig].forEach((q) => {
+        if (q) q.disabled = true;
+      });
+      const { error } = await client.rpc("manager_event_track_edit", { p_step: s.id, p_subject: sub?.value || null, p_body: b });
+      if (error) {
+        msg.textContent = error.message;
+        [save, orig].forEach((q) => {
+          if (q) q.disabled = false;
+        });
+      } else {
+        shut();
+        await loadEvent();
+      }
     };
-    return b;
+    const shut = () => {
+      box.remove();
+      words.hidden = false;
+    };
+    stop.type = "button";
+    stop.onclick = shut;
+    if (orig) {
+      orig.type = "button";
+      orig.onclick = () => send(null);
+    }
+    box.onsubmit = (e) => {
+      e.preventDefault();
+      void send(body.value);
+    };
+    box.append(...[sub, body, msg, H("div", "nt-b2", save, stop, orig)].filter(Boolean));
+    words.hidden = true;
+    words.after(box);
+    body.focus();
+  };
+  const creditSteps = () => (credit || []).filter((q) => q.channel !== "note").map((q) => ({ path: q.row_code, when: q.day_label === "Any day" ? q.label : q.day_label.replace("Day 0 +3h", "3 hours after").replace("Later/Monthly", "Every month"), title: q.label, ch: q.channel, subject: q.subject || (q.channel === "call" ? "Daisy calls" : "Text"), body: q.body, sent: q.day_label && q.row_code ? new RegExp("prephub_credit_" + q.id + "$", "i") : null }));
+  const stepsOf = (t) => t.credit ? creditSteps() : t.event ? EVENT.filter((s) => !s.once) : t.steps();
+  const count = (s, ch) => s.filter((q) => q.ch === ch).length;
+  const shown = /* @__PURE__ */ new Set();
+  let where = "";
+  const node = (raw) => {
+    const event = "side" in raw, s = event ? said(raw) : raw, n = event ? ev ? ev.sent[s.id] || 0 : null : sent(s), id = where + (s.id || s.when + s.subject), b = H("button", "nt-t"), words = H("div", "nt-w", fill(s.body)), box = H("div", "nt-n", b, words);
+    b.type = "button";
+    const show = (on) => {
+      words.hidden = !on;
+      b.setAttribute("aria-expanded", on);
+      shown[on ? "add" : "delete"](id);
+    };
+    show(shown.has(id));
+    if (s.buttons) words.append(H("div", "nt-b", s.buttons.map(([t]) => H("span", "", t))));
+    if (event && s.ch !== "call") {
+      const e = H("button", "nt-x", "Edit the words");
+      e.type = "button";
+      e.onclick = () => editor(s, words);
+      words.append(e);
+    }
+    b.append(H("span", "nt-c", NAME[s.ch] + (s.about ? " \xB7 " + s.about : "")), H("strong", "", s.ch === "text" && s.about ? s.about : s.ch === "text" ? s.title || "Text message" : fill(s.subject)), H("em", "", (n == null ? "Tap to read" : n ? n + (s.ch === "call" ? " called" : " sent") + " in the last 30 days" : "None " + (s.ch === "call" ? "called" : "sent") + " in the last 30 days") + (s.edited ? " \xB7 edited" : "")));
+    b.onclick = () => show(words.hidden && !box.querySelector(".nt-e"));
+    return box;
   };
   const arrow = () => H("div", "nt-a", "\u2193");
   const flow = (steps, live) => {
@@ -339,59 +419,93 @@ function nurture({ people, client, redraw }) {
         out.push(H("div", "nt-d", s.when));
         last = s.when;
       }
-      out.push(node(s, live));
+      out.push(node(s));
     });
     return H("div", "nt-one", out);
   };
+  const tabs = () => {
+    const box = H("div", "nt-g nt-h"), pick = (k) => {
+      lane = k;
+      box.closest(".nt-ev").dataset.lane = k;
+      [...box.children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === k));
+    };
+    [["out", "Not signed up yet"], ["in", "Signed up"]].forEach(([k, t]) => {
+      const b = H("button", "", t);
+      b.type = "button";
+      b.dataset.k = k;
+      b.setAttribute("aria-pressed", k === lane);
+      b.onclick = () => pick(k);
+      box.append(b);
+    });
+    return box;
+  };
   const eventFlow = () => {
-    const days = [...new Map(EVENT.map((s) => [s.days + s.when, s.when])).values()], out = [];
+    const STEPS = EVENT.filter((s) => !s.once || s.once === ev?.event), days = [...new Set(STEPS.filter((s) => !s.once).map((s) => s.when))], once = STEPS.filter((s) => s.once), out = once.length ? [H("div", "nt-d", once[0].when), H("div", "nt-one", once.map((s) => node(s))), arrow()] : [];
     let split = false;
     days.forEach((d, i) => {
-      const S = EVENT.filter((s) => s.when === d), lane = (k) => H("div", "", S.filter((s) => s.side === k).length ? S.filter((s) => s.side === k).map((s) => node(s, false)) : H("p", "nt-q", "Nothing here"));
+      const S = STEPS.filter((s) => s.when === d), side = (k) => H("div", "nt-" + k, S.filter((s) => s.side === k).length ? S.filter((s) => s.side === k).map((s) => node(s)) : H("p", "nt-q", "Nothing here"));
       if (i) out.push(arrow());
       if (!split && S[0].side !== "all") {
         split = true;
-        out.push(H("div", "nt-g nt-h", H("b", "", "Not signed up yet"), H("b", "", "Signed up")));
+        out.push(tabs());
       }
-      out.push(H("div", "nt-d", d), S[0].side === "all" ? H("div", "nt-one", node(S[0], false)) : H("div", "nt-g", lane("out"), lane("in")));
+      out.push(H("div", "nt-d", d), S[0].side === "all" ? H("div", "nt-one", node(S[0])) : H("div", "nt-g", side("out"), side("in")));
     });
-    return H("div", "", H("p", "nt-s", "When someone signs up, they move to the right side."), out, arrow(), H("div", "nt-k", H("strong", "", "PREPHUB Live \xB7 7 PM Eastern"), H("span", "", "Wins, motivation, teaching, questions")), arrow(), H("div", "nt-k nt-l", H("strong", "", "Back to the top next month"), H("span", "", "They stay on this track until they buy. Then we invite them back to tell their story.")));
+    const w = H("div", "nt-ev", H("p", "nt-s", "When someone signs up, they move to the Signed up side."), out, arrow(), H("div", "nt-k", H("strong", "", "PREPHUB Live \xB7 7 PM Eastern"), H("span", "", "Wins, motivation, teaching, questions")), arrow(), H("div", "nt-k nt-l", H("strong", "", "Back to the top next month"), H("span", "", "They stay on this track until they buy. Then we invite them back to tell their story.")));
+    w.dataset.lane = lane;
+    return w;
   };
-  const card = (t) => {
-    const s = stepsOf(t), b = H("button", "nt-card"), n = L().filter(t.people).length;
-    b.type = "button";
-    b.append(H("h3", "", t.name), H("p", "", t.who), H("div", "nt-m", [["email", "emails"], ["text", "texts"], ["call", "calls"]].map(([c, w]) => H("span", "", H("b", "", t.credit && !credit ? "\u2013" : count(s, c)), w))), H("div", "nt-f", H("span", "", n + (n === 1 ? " person" : " people") + " on it now"), t.event ? H("i", "nt-new", "New, not live yet") : t.thin ? H("i", "", "Only a few steps") : null));
-    b.onclick = () => {
-      open = t.id;
-      redraw();
-      scrollTo(0, 0);
+  const board = () => {
+    if (!ev) return [];
+    const row2 = (...k) => H("div", "nt-r", ...k), ph = (p) => {
+      const d = String(p || "").replace(/\D/g, "").slice(-10), a = H("a", "", d.length === 10 ? "(" + d.slice(0, 3) + ") " + d.slice(3, 6) + "-" + d.slice(6) : "No phone");
+      if (d.length === 10) a.href = "tel:+1" + d;
+      return a;
     };
-    return b;
-  };
-  return { close: () => {
-    open = null;
-  }, page() {
-    if (!asked) void load();
-    const t = TRACKS.find((q) => q.id === open);
-    if (!t) return [H("div", "card nt-top", H("h2", "cv-wm", "NURTURE ", H("span", "", "TRACKS")), H("p", "nt-s", "Tap a track to see every step. Tap a step to read the words.")), H("div", "nt-cards", TRACKS.map(card))];
-    const back = H("button", "nt-back", "\u2039 All tracks");
-    back.type = "button";
-    back.onclick = () => {
-      open = null;
-      redraw();
-      scrollTo(0, 0);
-    };
-    const head = H("div", "card nt-top", back, H("h2", "cv-wm", t.name), H("p", "nt-s", t.who + " \xB7 " + L().filter(t.people).length + " on it now"));
-    if (t.event) return [head, eventFlow()];
-    if (!t.credit) return [head, flow(t.steps(), true)];
-    if (!credit) return [head, H("p", "nt-s", "Loading\u2026")];
-    const all = creditSteps();
-    return [head, ...Object.entries(rows).map(([k, name]) => {
-      const s = all.filter((q) => q.path === k);
-      if (!s.length) return null;
-      const d = H("details", "card nt-p", H("summary", "", H("strong", "", name), H("span", "", s.length + (s.length === 1 ? " step" : " steps"))), flow(s, true));
+    const list = (id, name, note, rows2, empty) => {
+      const d = H("details", "nt-p", H("summary", "", H("strong", "", name + " "), H("span", "", note)), rows2.length ? H("div", "nt-rows", rows2) : H("p", "nt-s", empty));
+      d.open = shown.has(id);
+      d.ontoggle = () => shown[d.open ? "add" : "delete"](id);
       return d;
-    }).filter(Boolean)];
+    };
+    const ok = ev.wins.filter((w) => w.ok), quiet = ev.wins.filter((w) => !w.ok);
+    return [
+      list("signed", "Signed up for " + long(ev.event), ev.signed.length + (ev.signed.length === 1 ? " person" : " people"), ev.signed.map((p) => row2(H("strong", "", p.n), ph(p.ph), H("span", "", p.q ? "Asks: " + p.q : "No question yet"))), "Nobody yet."),
+      list("wins", "Wins to read out loud", ok.length + " okay to share", [...ok.map((w) => row2(H("strong", "", w.n), H("span", "", w.w))), ...quiet.map((w) => row2(H("strong", "", "Keep private"), H("span", "", w.w)))], "None yet. They come from the Share my win page and from Daisy\u2019s calls.")
+    ];
+  };
+  const inside = (t) => {
+    where = t.id;
+    if (t.event) return [...board(), eventFlow()];
+    if (!t.credit) return [flow(t.steps())];
+    if (!credit) return [H("p", "nt-s", "Loading\u2026")];
+    const all = creditSteps();
+    return Object.entries(rows).map(([k, name]) => {
+      const q = all.filter((z) => z.path === k);
+      if (!q.length) return null;
+      const d = H("details", "nt-p", H("summary", "", H("strong", "", name), H("span", "", q.length + (q.length === 1 ? " step" : " steps"))), flow(q));
+      d.open = shown.has("path" + k);
+      d.ontoggle = () => shown[d.open ? "add" : "delete"]("path" + k);
+      return d;
+    }).filter(Boolean);
+  };
+  const row = (t) => {
+    const s = stepsOf(t), on = openTracks.has(t.id), n = L().filter(t.people).length, b = H("button", "nt-row"), body = H("div", "nt-in2"), box = H("div", "card nt-track" + (on ? " open" : ""), b, body);
+    b.type = "button";
+    b.setAttribute("aria-expanded", on);
+    const num = (c, w) => H("span", "", H("b", "", t.credit && !credit ? "\u2013" : count(s, c)), " " + w), tag = t.event && ev ? ev.signed.length + " signed up" + (ev.on ? "" : " \xB7 sending is off") : t.thin ? "Only a few steps" : "";
+    b.append(H("div", "nt-name", H("strong", "", t.name), H("span", "", t.who)), H("div", "nt-m", num("email", "emails"), num("text", "texts"), num("call", "calls")), H("div", "nt-f", H("span", "", n + (n === 1 ? " person" : " people")), tag ? H("i", "", tag) : null), H("span", "nt-v", "\u2304"));
+    if (on) body.append(...inside(t));
+    b.onclick = () => {
+      openTracks[on ? "delete" : "add"](t.id);
+      redraw();
+    };
+    return box;
+  };
+  return { close: () => openTracks.clear(), page() {
+    if (!asked) void load();
+    if (Date.now() - evAt > 6e4) void loadEvent();
+    return [H("div", "card nt-top", H("h2", "cv-wm", "NURTURE ", H("span", "", "TRACKS")), H("p", "nt-s", "Tap a track to open it. Tap a step to read the words.")), ...TRACKS.map(row)];
   } };
 }
 
@@ -433,7 +547,9 @@ async function preview(css) {
   document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => v.remove(), { once: true }));
   let N;
   const draw = () => box.replaceChildren(...N.page());
-  N = nurture({ people: () => P, client: c, redraw: draw });
+  const reg = await c.from("webinar_registrations").select("first_name,phone,tracking,created_at").eq("source", "prephub-live").eq("session_at", "2026-12-30T00:00:00+00:00");
+  const client = { from: (...k) => c.from(...k), rpc: async (n, k) => n === "manager_event_track" ? { data: { event: "2026-12-29", on: false, signed: (reg.data || []).map((r) => ({ n: r.first_name, ph: r.phone, q: r.tracking?.question })), wins: [], sent: {}, edits: {} } } : { error: { message: "This is a preview. Editing works once it is live." } } };
+  N = nurture({ people: () => P, client, redraw: draw });
   draw();
   window.ntDraw = draw;
   return P.length;
