@@ -210,12 +210,12 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,_tracking?:
 }
 
 // First email for leads who are not 100% ready: "Let's talk" + book a free 15-minute call, with their state's offer.
-async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,_accessUrl:string) {
+async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,_accessUrl:string,nextStep="") {
   // Welcome v2 (Dec 19 2026): keeps the subject that earned the best opens; one goal, book the call.
   const publisher=await dpaEmailPublisher(db,email);
   const score=Math.max(0,Math.min(100,Number(lead.current_readiness_score)||0));
   const subject=`${firstName}, your ${score}% PREPHUB plan is ready`;
-  const v2=renderWelcomeV2({firstName,score,state:resolveDpaOfferState(lead),bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject});
+  const v2=renderWelcomeV2({firstName,score,state:resolveDpaOfferState(lead),bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject,nextStep});
   return {subject,html:v2.html,text:v2.text};
 }
 
@@ -573,7 +573,7 @@ Deno.serve(async (req: Request) => {
     let letsTalk:any;
     if(letsTalkFirst)try{
       const access=dpa?await prephubEntry(supabase,lead.id,"application").catch(()=>""):loginUrl;
-      letsTalk=await renderLetsTalkEmail(supabase,lead,email,firstName,access?(tracking?.link(access)||access):"");
+      letsTalk=await renderLetsTalkEmail(supabase,lead,email,firstName,access?(tracking?.link(access)||access):"",focusAreas[0]||"");
     }catch(error){console.error("Lets-talk email unavailable",error instanceof Error?error.message:"Unknown");}
     const override=handoff||letsTalk||dpaWelcome||(dpa&&letsTalkFirst?await renderDpaIntakeWelcome(supabase,lead,email,tracking):undefined);
     const result=dpa||loginUrl||letsTalk ? await sendPrepHubEmail(supabase, email,firstName,score,focusAreas,loginUrl,

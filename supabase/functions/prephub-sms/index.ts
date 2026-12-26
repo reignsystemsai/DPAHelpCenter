@@ -1,3 +1,4 @@
+import { firstText } from "../../../manager/first-text.mjs";
 import { spaceText } from "../../../manager/text-spacing.mjs";
 import { creditRpc, creditTextCopy, latestCreditJob } from "../_shared/credit-journey-send.ts";
 import { instagramHandoff, instagramMessage } from "../_shared/prephub-instagram-handoff.ts";
@@ -157,15 +158,6 @@ async function shortBookLink(leadId:string,state:string|null){
   if(typeof code!=="string"||!/^[A-HJ-NP-Z2-9]{6}$/.test(code))return full;
   return "dpahelpcenter.com/"+(state==="FL"?"35k":"call")+"?"+code;
 }
-function welcomeSmsV2(firstName:string,score:number,state:string|null,link:string){
-  const name=/^[A-Za-z][A-Za-z '-]{0,24}$/.test(firstName||"")?firstName.trim():"";
-  const pct=Math.max(0,Math.min(100,Math.round(score)));
-  const amount=state==="FL"?"$35,000":"";
-  const middle=pct>=100
-    ? (amount?"You could get up to "+amount+" toward your down payment / closing costs.":"You could get help toward your down payment / closing costs.")
-    : "You're closer to homeownership than you think, and we want to tell you why.";
-  return "DPA Help Center: Congrats"+(name?", "+name:"")+"!\n\nYour readiness score is "+pct+"%.\n\n"+middle+"\n\nBook your call:\n"+link+"\n\nReply STOP to opt out.";
-}
 async function planIntakeBody(details:any){
   const url=await prephubEntry(db,details.lead_id);
   const lead=await db.from("prephub_leads").select("assessment").eq("id",details.lead_id).single();
@@ -175,7 +167,7 @@ async function planIntakeBody(details:any){
   }
   // Welcome text v2 (Dec 19 2026): score + one goal, book the call, on a short personal link.
   const state=resolveDpaOfferState(details);
-  const body=welcomeSmsV2(details.first_name,Number(details.score)||0,state,await shortBookLink(details.lead_id,state));
+  const body=firstText(details.first_name,Number(details.score)||0,state,await shortBookLink(details.lead_id,state));
   if(dpaReadinessSmsSegments(body).segments>2)throw Error("PREPHUB plan text exceeds two segments");
   return body;
 }
@@ -194,7 +186,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
   const body=journeyBody||(job.kind==="manual"?approvedSmsFormat(context.body):
     job.kind==="owner_forward"?approvedSmsFormat(context.hot_lead_summary ? context.hot_lead_summary+" "+context.link : `Reply from ${context.name||"a PREPHUB lead"}: '${context.body}' - ${context.link}`):
     job.is_test||["step","live"].includes(job.kind)?smsText(job.kind,first):renderSmsStep(stepTextKey(job.kind,context.section),{
-      ...context,first_name:first,score:job.score==null?null:Math.max(0,Math.min(100,Number(job.score))),section,
+      step_key:job.next_section,...context,first_name:first,score:job.score==null?null:Math.max(0,Math.min(100,Number(job.score))),section,
       date:context.session_at?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",timeZone:"America/New_York"}).format(new Date(context.session_at)):null,
     }));
   if(/\{[a-z_]+\}/.test(body)){

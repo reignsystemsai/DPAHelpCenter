@@ -385,7 +385,7 @@ async function dispatch(job:any) {
     return;
   }
   if(["welcome","dpa-welcome"].includes(job.step_key)) {
-    const templates=job.step_key==="welcome"?(instagramHandoff(lead.assessment)?["prephub_intake_welcome"]:["prephub_intake_welcome","prephub_manychat_welcome"]):["prephub_intake_dpa_welcome"];
+    const templates=job.step_key==="welcome"?(instagramHandoff(lead.assessment)?["prephub_intake_welcome"]:["prephub_intake_lets_talk","prephub_intake_welcome","prephub_manychat_welcome"]):["prephub_intake_dpa_welcome"];
     const receipt=check(await db.from("lead_communications").select("provider_message_id")
       .eq("lead_id",lead.id).in("template_key",templates)
       .not("provider_message_id","is",null).in("status",["sent","delivered","opened","clicked"]).limit(1).maybeSingle());
