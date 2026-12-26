@@ -2,6 +2,8 @@ import { spaceText } from "../../../manager/text-spacing.mjs";
 import {creditBooking,creditEmail,creditHandoff,creditTemplate} from "../_shared/prephub-credit-delivery.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import { SMS_SENDER_PHONE, deliveryWindow, localZone } from "../prephub-sms/policy.mjs";
+import { takeText, talkText, soonMail, movedMessage, missedText } from "../../../manager/call-words.mjs";
+import { bookingLink as personalLink } from "../_shared/booking-link.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { AccessToken, TrackSource } from "npm:livekit-server-sdk@2.20.1";
 
@@ -86,7 +88,11 @@ async function sendNotice(notice: Notice) {
   const method = notice.method === "video" ? "Video call" : "Phone call";
   if (notice.kind === "owner_confirmation") {
     const enabled = await rpc(admin, "prephub_audit_owner_sms_allowed");
-    return enabled ? await textNotice(ownerPhone, `DPA Help Center: New call on your calendar.\n\n${notice.name || "Client"}\n${prettyPhone(notice.phone)}\n${time}\n${method}\n\n${website}/manager/#doug-booking`) : "suppressed";
+    if (!enabled) return "suppressed";
+    // YES or NO on each booking. If the link can't be made, he still hears about the call.
+    const ask = await rpc(admin, "call_watch_token", { p_lead: notice.lead_id }).catch(() => null);
+    return await textNotice(ownerPhone, ask ? takeText({ name: notice.name, phone: notice.phone, slot: notice.slot, token: ask }) :
+      `DPA Help Center: New call on your calendar.\n\n${notice.name || "Client"}\n${prettyPhone(notice.phone)}\n${time}\n${method}\n\n${website}/manager/#doug-booking`);
   }
   const leadMethod = notice.method === "video" ? "video call" : "phone call";
   const body = `DPA Help Center: Your ${leadMethod} with Doug is confirmed for ${time}. ${link}`;
@@ -136,6 +142,40 @@ async function sendInviteText(notice: InviteText) {
   return await finish(status);
 }
 
+// Every booked call, Doug's and the team's: YES or NO, the 15-minute email for people without texts, "did you talk?", and a new time when it was missed.
+type Watched = { id: string; kind: string; token: string; lead_id: string; who: string; taker: string | null; owner: boolean; name: string; phone: string; email: string; slot: string; answered: boolean; text_ok: boolean; email_ok: boolean };
+async function clientMail(call: Watched, message: { subject: string; text: string; html: string }) {
+  const response = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(8000),
+    headers: { Authorization: "Bearer " + environment("RESEND_API_KEY"), "Content-Type": "application/json", "Idempotency-Key": `call-watch/${call.id}/${call.kind}` },
+    body: JSON.stringify({ from: defaultSender, reply_to: "info@dpahelpcenter.com", to: [call.email], ...message }) });
+  return response.ok ? "accepted" : "failed";
+}
+async function shortBook(lead: string) {
+  const full = await personalLink(lead), code = await rpc(admin, "dpa_book_short_issue", { p_lead: lead, p_token: new URL(full).searchParams.get("t") }).catch(() => null);
+  return typeof code === "string" && /^[A-HJ-NP-Z2-9]{6}$/.test(code) ? "dpahelpcenter.com/call?" + code : full;
+}
+async function watchCalls() {
+  const due = await rpc(admin, "call_watch_claim") as Watched[];
+  const ownerOk = due.length ? await rpc(admin, "prephub_audit_owner_sms_allowed") : false;
+  await Promise.all(due.map(async call => {
+    const result: Record<string, string> = {};
+    const step = async (name: string, send: () => Promise<string>) => { try { result[name] = await send(); } catch { result[name] = "uncertain"; } };
+    const taker = call.taker || ownerPhone;
+    if (call.kind === "take" && ownerOk) await step("doug", () => textNotice(ownerPhone, takeText(call)));
+    if (call.kind === "talk") await step("taker", () => textNotice(taker, talkText(call)));
+    if (call.kind === "soon") await step("client_email", () => clientMail(call, soonMail(call)));
+    if (call.kind === "missed" || call.kind === "declined") {
+      const message = movedMessage(call, await personalLink(call.lead_id), await shortBook(call.lead_id));
+      if (call.text_ok) await step("client_text", () => textNotice(call.phone, message.sms));
+      if (call.email_ok) await step("client_email", () => clientMail(call, { subject: message.subject, text: message.text, html: message.html }));
+      // Doug hears about every missed call he didn't answer for himself.
+      if (call.kind === "missed" && ownerOk && !(call.owner && call.answered)) await step("doug", () => textNotice(ownerPhone, missedText(call, ["client_text", "client_email"].some(k => result[k] === "accepted"))));
+    }
+    await rpc(admin, "call_watch_result", { p_id: call.id, p_kind: call.kind, p_result: result });
+  }));
+  return due.length;
+}
+
 async function dispatch() {
   const jobs = await rpc(admin, "doug_booking_claim") as Notice[];
   await Promise.all(jobs.map(async notice => {
@@ -149,6 +189,7 @@ async function dispatch() {
   const invites=await rpc(admin,"doug_booking_invite_text_claim") as InviteText[];
   await Promise.all(invites.map(sendInviteText));
   await reminders().catch(() => console.error("Doug call reminders unavailable"));
+  await watchCalls().catch(error => console.error("Call watch unavailable", error?.message || error));
   return { processed: jobs.length, invite_texts_processed: invites.length };
 }
 
@@ -198,6 +239,11 @@ Deno.serve(async request => {
       });
       const result = await rpc(client, "doug_booking_owner", { p_action: "join", p_booking: body.booking });
       return reply(result.room ? await video(result.room, "owner") : result);
+    }
+    if (body?.action === "call") {
+      if (!/^[a-f0-9]{48}$/.test(body.token || "")) return reply({ error: "This link is no longer open." }, 400);
+      const result = await rpc(admin, "call_watch_answer", { p_token: body.token, p_answer: ["yes", "no"].includes(body.answer) ? body.answer : null });
+      return reply(result, result.error ? 404 : 200);
     }
     if (!["list", "book", "join"].includes(body?.action) || !/^[a-f0-9]{48}$/.test(body.token || "")) {
       return reply({ error: "This booking link is unavailable." }, 400);

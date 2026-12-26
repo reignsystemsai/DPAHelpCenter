@@ -1,14 +1,19 @@
 import { instagramHandoff, instagramMessage, instagramEmail } from "./prephub-instagram-handoff.ts";
 import { approvedSmsFormat } from "../../../manager/prephub-sms-plan.mjs";
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
-import {DPA_READINESS_REEL_URL,renderDpaReadinessEmail,renderCompactDpaReadinessSms,dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
+import {bookingLink} from "./booking-link.ts";
+import {letterWords,renderDpaReadinessEmail,renderCompactDpaReadinessSms,dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {creditContent,creditEmail,creditHandoff,creditTemplate} from "./prephub-credit-delivery.mjs";
 import {prephubEntry} from "./prephub-entry.ts";
 
 export const stages:Record<string,string>={
  ready:"ready",workshop_watched:"watched",workshop_unwatched_24h:"unwatched",
- application_open_2d:"day2",application_open_5d:"day5",application_submitted:"submitted"
+ application_start_4d:"start4",application_start_10d:"start10",application_start_21d:"start21",
+ application_open_2d:"day2",application_open_5d:"day5",application_open_10d:"day10",application_open_21d:"day21",
+ application_submitted:"submitted"
 };
+// Monthly check-ins carry their month (check_in_2027_01), so each month goes out once.
+export const stageFor=(step:string)=>/^check_in_\d{4}_\d{2}$/.test(step)?"month":stages[step];
 
 function verified<T>(result:{data:T,error:any}) {
  if(result.error)throw Error("DPA journey link could not be prepared");
@@ -32,14 +37,12 @@ export async function application(db:any,lead:string){
  return url.href;
 }
 
-async function actions(db:any,job:any){
- const stage=stages[job.step];
- if(!stage)throw Error("Unknown DPA readiness milestone");
- const result:{action:string,url:string}[]=[];
- if(["ready","unwatched","day2","day5"].includes(stage))result.push({action:"workshop",url:await workshop(db,job.lead_id,job.workshop_id)});
- if(["ready","watched","day2","day5"].includes(stage))result.push({action:"application",url:await application(db,job.lead_id)});
- if(["unwatched","day5"].includes(stage))result.push({action:"reel",url:DPA_READINESS_REEL_URL});
- return result;
+// Short booking link for texts. A 100% ready person always lands on Doug's own calendar.
+async function shortBook(db:any,lead:string,state:string|null){
+ const full=await bookingLink(lead),token=new URL(full).searchParams.get("t")||"";
+ const code=verified(await db.rpc("dpa_book_short_issue",{p_lead:lead,p_token:token}));
+ if(typeof code!=="string"||!/^[A-HJ-NP-Z2-9]{6}$/.test(code))throw Error("DPA booking link unavailable");
+ return "dpahelpcenter.com/"+(state==="FL"?"35k":"call")+"?"+code;
 }
 
 async function compact(db:any,lead:string,links:{action:string,url:string}[]){
@@ -60,23 +63,24 @@ export async function makeJourneyEmail(db:any,job:any,settings:{business:string,
        creditTemplateId:template.id};
    }
  }
- const links=await actions(db,job);
- const get=(key:string)=>links.find(link=>link.action===key)?.url;
- const app=get("application");
- if(job.step==="ready" && app) {
+ const stage=stageFor(job.step);
+ if(!stage)throw Error("Unknown DPA readiness milestone");
+ const {buttons}=letterWords(stage),needs=(label:RegExp)=>buttons.some((b:string)=>label.test(b));
+ const app=needs(/application/)?await application(db,job.lead_id):undefined;
+ if(stage==="ready" && app) {
    const lead=verified(await db.from("prephub_leads").select("assessment").eq("id",job.lead_id).single()) as {assessment?:unknown};
    if(instagramHandoff(lead.assessment)) return instagramEmail(job.first_name,tracking?tracking.link(app):app,settings);
  }
- const reel=get("reel");
- const trackedReel=reel?await compact(db,job.lead_id,[{action:"reel",url:reel}]):undefined;
- return renderDpaReadinessEmail(stages[job.step],{
-  ...settings,firstName:job.first_name,workshopUrl:get("workshop"),
-  applicationUrl:app&&tracking?tracking.link(app):app,reelUrl:trackedReel
+ return renderDpaReadinessEmail(stage,{
+  ...settings,firstName:job.first_name,bookUrl:await bookingLink(job.lead_id),
+  workshopUrl:needs(/video/)?await workshop(db,job.lead_id,job.workshop_id):undefined,
+  applicationUrl:app&&tracking?tracking.link(app):app
  });
 }
 
 export async function makeJourneySms(db:any,job:any){
- const stage=stages[job.step];
+ const stage=stageFor(job.step);
+ if(!stage)throw Error("Unknown DPA readiness milestone");
  if(stage==="ready"){
    const handoff=await creditHandoff(db,job.lead_id);
    if(handoff){
@@ -90,16 +94,13 @@ export async function makeJourneySms(db:any,job:any){
      return body;
    }
  }
- const links=await actions(db,job);
- const link=links.length?await compact(db,job.lead_id,links):"";
- let state:string|null=null;
- if (stage === "ready") {
-   const lead = verified(await db.from("prephub_leads").select("assessment,zip,phone,nurture_state")
-     .eq("id",job.lead_id).single()) as {assessment?:Record<string,unknown> | null,zip?:string,phone?:string,nurture_state?:string};
-   if(instagramHandoff(lead.assessment)) return approvedSmsFormat(instagramMessage(job.first_name)+" "+link);
-   state = resolveDpaOfferState(lead);
+ const lead=verified(await db.from("prephub_leads").select("assessment,zip,phone,nurture_state")
+   .eq("id",job.lead_id).single()) as {assessment?:Record<string,unknown> | null,zip?:string,phone?:string,nurture_state?:string};
+ if(stage==="ready"&&instagramHandoff(lead.assessment)){
+   const link=await compact(db,job.lead_id,[{action:"application",url:await application(db,job.lead_id)}]);
+   return approvedSmsFormat(instagramMessage(job.first_name)+" "+link);
  }
- const body=renderCompactDpaReadinessSms(stage,{state,link});
+ const body=renderCompactDpaReadinessSms(stage,{firstName:job.first_name,bookUrl:await shortBook(db,job.lead_id,resolveDpaOfferState(lead))});
  if(dpaReadinessSmsSegments(body).segments>2)throw Error("DPA journey SMS is over two segments");
  return body;
 }
