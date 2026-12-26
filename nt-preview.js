@@ -1,8 +1,25 @@
 // manager/dpa-state-offer.mjs
+var stateCodes = { fl: "FL", florida: "FL", ga: "GA", georgia: "GA" };
 var florida = new Set("239 305 321 324 352 386 407 448 561 645 656 689 727 728 754 772 786 813 850 863 904 941 954".split(" "));
 var georgia = new Set("229 404 470 478 678 706 762 770 912 943".split(" "));
+var stateCode = (value) => stateCodes[String(value ?? "").trim().toLowerCase()] || null;
+var qualifier = "For those who qualify, program rules apply.";
+var offers = {
+  FL: { amount: "$35,000", program: "Florida Hometown Heroes" }
+};
+var neutralDpaHeadline = "Down payment assistance starts here";
+function dpaStateOffer(state) {
+  const offer = offers[stateCode(state)];
+  return offer ? { ...offer, headline: "Get up to " + offer.amount, qualifier } : { headline: neutralDpaHeadline, qualifier: "" };
+}
 
-// manager/nurture-templates.mjs?v=11
+// manager/next-step.mjs
+var WORDS = { credit: "your credit", dti: "your income and debts", income: "your income and debts", job: "your work history", employment: "your work history", taxes: "your taxes", documents: "your documents", savings: "your savings" };
+var PAGES = { credit: "credit", dti: "income", income: "income", job: "employment", employment: "employment", taxes: "taxes", documents: "documents", savings: "savings" };
+var nextWords = (key) => WORDS[key] || "your checklist";
+var nextPage = (key) => PAGES[key] || "overview";
+
+// manager/nurture-templates.mjs?v=12
 var highlight = (id) => "https://www.instagram.com/stories/highlights/" + id + "/";
 var PREPHUB = highlight("17928578454446765");
 var FL = highlight("18122212864960887");
@@ -13,16 +30,15 @@ var reel01Disclosure = "For those who qualify, program rules apply.";
 var reel01EmailHtml = `<p>${reel01Intro} <a href="${REEL_01_URL}">Watch it here.</a><br><small>${reel01Disclosure}</small></p>`;
 var reel01EmailText = `${reel01Intro} Watch it here: ${REEL_01_URL}
 ${reel01Disclosure}`;
-var documentList = "photo ID, last 30 days of pay stubs, last 2 years of W-2s, last 2 years of tax returns, and last 2 months of bank statements";
 var TRUST = highlight("18022468886254249");
 var templates = {
   "manychat-welcome": ["Welcome to the DPA Help Center", "Here are your next steps after our Instagram conversation.", "I\u2019m Douglas Thompson. Thanks for connecting with me on Instagram. When you\u2019re ready, use the button below to open your application. If you\u2019re still getting ready to buy, you can use PREPHUB to work through your next steps."],
   welcome: ["Welcome to PREPHUB", "Watch my two-minute video and see where to start.", "I\u2019m Douglas Thompson. I made a short video to show you how PREPHUB works. Watch it, then log in and find your first step. If you\u2019re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
-  "day-2": ["Got two minutes for your homebuying plan?", "Here\u2019s the short PREPHUB video I sent.", "If you haven\u2019t had a chance to watch the video, here it is again. It shows where to find your plan and what to do first. Start with one item you can get done today."],
-  "day-5": ["I\u2019ll show you where to start in PREPHUB", "Find your first task and see how to work through it.", `Open your plan, look for the first unfinished section, and use the tools there. When you\u2019re ready, upload your ${documentList} in My Documents.`],
-  "day-14": ["One step closer to buying a home", "Open your plan and pick one task for this week.", "I know life gets busy. Give yourself a few minutes this week to open PREPHUB and pick one thing you can finish. My short video will help you get started again."],
-  "day-21": ["Your documents have a home in PREPHUB", "Start with one document you already have.", `Open My Documents and start with one item you already have handy. Here\u2019s what to upload: ${documentList}. You can come back for the rest. If a task is holding you up, tap Get help with my plan and tell my team where you\u2019re stuck.`],
-  "day-30": ["Still planning to buy? I\u2019m here to help", "Your PREPHUB plan is there when you\u2019re ready.", "If buying is still on your list, open your plan and see what\u2019s next. Watch the video for a quick refresher, or tap Get help with my plan if you want my team to walk through it with you."],
+  "day-2": ["Here\u2019s your next step: {{next}}", "It\u2019s waiting for you in PREPHUB.", "{{standing}} Your next step is {{next}}.\n\nPREPHUB shows you what to do first and keeps track of it for you.\n\nTap the button and you\u2019re in. No password needed."],
+  "day-5": ["You don\u2019t need any paperwork today", "Two minutes to see how this works.", "I made a two-minute video that shows you how PREPHUB works and where to start.\n\nYou don\u2019t need any paperwork today. Just watch it, open your plan and see what\u2019s next.\n\nMost people are closer than they think."],
+  "day-14": ["$50 million, gone in about six months", "Be ready before the next round.", "The last round of Florida Hometown Heroes had $50 million for down payment / closing costs. It was gone in about six months.\n\nThe money goes to the people who are ready. Everybody else waits for the next round.\n\nSo now is the time to get started. Your next step is {{next}}. Open your plan and get it moving this week."],
+  "day-21": ["Got a pay stub handy?", "One picture, and one thing is off your list.", "Here\u2019s an easy one. Take a picture of your newest pay stub and add it to PREPHUB.\n\nLenders will ask for it, so that\u2019s one thing already done. If you\u2019re 1099, use your last tax return.\n\nThe rest can wait. Just start with one."],
+  "day-30": ["Still want to buy a home?", "Your plan is saved. Pick up where you left off.", "It\u2019s been about a month, so I wanted to check on you.\n\nYour plan is still saved, and your next step is {{next}}. If you\u2019re still thinking about buying, tap the button and pick up where you left off.\n\nIf now isn\u2019t the time, that\u2019s okay. It\u2019ll be here when you\u2019re ready. Want to talk it through? Call 1-833-302-8953."],
   monthly: ["How\u2019s your homebuying plan coming along?", "Take a fresh look at your next step in PREPHUB.", "A lot can change in a month. If your income, savings, or timeline changed, take a look at your plan and update anything that\u2019s new. I\u2019ve included a short video to help you get back into it."],
   "welcome-back": ["Your PREPHUB plan is still here", "Watch a quick refresher and pick up where you left off.", "I wanted to check in and leave you with something useful. My short video shows how to get back into PREPHUB. Your plan is ready for you whenever you have time to pick it up."],
   engaged: ["Here\u2019s your next step in PREPHUB", "Use the tools in your next section to keep moving.", "Your PREPHUB score is {{score}}%. Open {{section}} and work on the first item that\u2019s still waiting. Watch the video if you\u2019d like me to walk you through it."],
@@ -51,17 +67,199 @@ var templates = {
   ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you\u2019re ready, sign in to start or resume your application. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
   application: ["You started your application", "Pick up where you left off and stay connected.", "I\u2019m glad you\u2019re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
+var startButton = (key, section2) => ({ "day-2": ["See my next step", nextPage(section2)], "day-5": ["Open my plan", "overview"], "day-14": ["Open my plan", nextPage(section2)], "day-21": ["Add my pay stub", "documents"], "day-30": ["Pick up where I left off", nextPage(section2)] })[key] || null;
 var taxHelpButton = (key) => /^taxes-(?:copy-3|file-|month|season)/.test(key) ? "Help me file my taxes" : null;
 
-// manager/tax-help-words.mjs?v=1
+// manager/first-text.mjs?v=1
+function firstText(firstName, score, state, link) {
+  const name = /^[A-Za-z][A-Za-z '-]{0,24}$/.test(firstName || "") ? firstName.trim() : "";
+  const pct = Math.max(0, Math.min(100, Math.round(score)));
+  const amount = state === "FL" ? "$35,000" : "";
+  const middle = pct >= 100 ? amount ? "You could get up to " + amount + " toward your down payment / closing costs." : "You could get help toward your down payment / closing costs." : "You're closer to homeownership than you think, and we want to tell you why.";
+  return "DPA Help Center: Congrats" + (name ? ", " + name : "") + "!\n\nYour readiness score is " + pct + "%.\n\n" + middle + "\n\nBook your call:\n" + link + "\n\nReply STOP to opt out.";
+}
+
+// manager/dpa-welcome-v2.mjs?v=2
+var N = "#021124";
+var R = "#D22630";
+var M = "#52617c";
+var LINE = "#DDE4F0";
+var SANS = "Inter,'Helvetica Neue',Arial,sans-serif";
+var CAL = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/dpa-email-assets/calendar.png";
+var esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var safe = (v) => {
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" && !u.username && !u.password ? u.href : "";
+  } catch {
+    return "";
+  }
+};
+var STATES = { FL: "Florida" };
+function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeUrl, subject, nextStep }) {
+  const book = safe(bookUrl), unsub = safe(unsubscribeUrl);
+  if (!book || !unsub) throw new Error("Welcome v2 needs a booking link and an unsubscribe link");
+  const pct = Math.max(0, Math.min(100, Number(score) || 0));
+  const ready = pct >= 100;
+  const name = /^[\p{L}\p{M}’' -]{1,40}$/u.test(firstName || "") ? String(firstName).trim() : "";
+  const offer = dpaStateOffer(state);
+  const where = STATES[String(state || "").toUpperCase()] || "";
+  const sub = ready ? "On reaching 100% readiness." : "On taking your first step toward homeownership.";
+  const next2 = ready ? "See your next step &rarr;" : "See what&rsquo;s left to reach 100% &rarr;";
+  const bullets = ready ? ["The programs you may qualify for", "How much you could get", "Starting your application together"] : ["What you may qualify for", "What&rsquo;s holding your score back", "Your fastest path to 100%"];
+  const a = (t, st = "") => `<a href="${esc(book)}" style="color:${R};font-weight:700;text-decoration:none;${st}">${t}</a>`;
+  const button = (t) => `<a href="${esc(book)}" style="display:inline-block;background:${R};color:#ffffff;text-decoration:none;font:800 15px/1 ${SANS};letter-spacing:.06em;padding:16px 26px;border-radius:4px;white-space:nowrap">${t}</a>`;
+  const money = offer.amount ? `
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="stack"><tr>
+   <td valign="middle" style="padding-right:16px">
+    <div style="font:800 11px/1 ${SANS};letter-spacing:.2em;color:${R}">GET UP TO</div>
+    <div class="money" style="font:900 52px/1 ${SANS};letter-spacing:-.04em;color:${N};margin:6px 0 8px">${esc(offer.amount)}</div>
+    <div style="font:400 15px/1.5 ${SANS};color:${M}">toward your down payment / closing costs${where ? " in " + where : ""}. For those who qualify.</div>
+   </td>
+   <td valign="middle" align="right" class="pad-top">${a("Check your eligibility &rarr;", "font-size:15px;white-space:nowrap")}</td>
+  </tr></table>
+  <div style="height:1px;background:${LINE};margin:34px 0;font-size:0;line-height:0">&nbsp;</div>` : "";
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>${esc(subject || "DPA Help Center")}</title>
+<style>
+@media only screen and (max-width:480px){
+ .wrap{padding:0!important}.card{border-radius:0!important}.in{padding:28px 22px!important}
+ .stack td{display:block!important;width:100%!important;text-align:left!important;padding-right:0!important}
+ .pad-top{padding-top:16px!important}
+ .pct{font-size:64px!important}.pct-label{display:block!important;padding:8px 0 0!important}
+ .big{font-size:32px!important}.why-line{font-size:17px!important;white-space:normal!important}.br{display:inline!important}
+ .why{font-size:64px!important;margin-top:22px!important}.money{font-size:44px!important}
+ .cal{width:84px!important;height:auto!important}
+}
+</style></head>
+<body style="margin:0;padding:0;background:#EFF5FF">
+<div style="display:none;max-height:0;overflow:hidden">You&rsquo;re closer to homeownership than you think. Book your call.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EFF5FF"><tr><td class="wrap" align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:600px;background:#ffffff;border-radius:6px"><tr><td class="in" style="padding:36px 40px;font-family:${SANS};color:${N}">
+
+ <div style="font:900 20px/1 ${SANS};letter-spacing:.14em;color:${N}">DPA HELP CENTER</div>
+ <div style="height:3px;width:56px;background:${R};margin:14px 0 30px;font-size:0;line-height:0">&nbsp;</div>
+
+ <h1 class="big" style="margin:0;font:800 40px/1.1 ${SANS};letter-spacing:-.025em;color:${N}">Congratulations${name ? ", " + esc(name) : ""} &#127881;</h1>
+ <p style="margin:8px 0 28px;font:400 16px/1.45 ${SANS};color:${M}">${sub}</p>
+
+ <table role="presentation" cellpadding="0" cellspacing="0" class="stack"><tr>
+  <td valign="middle" style="padding-right:18px"><div class="pct" style="font:900 72px/1 ${SANS};letter-spacing:-.04em;color:${N}">${pct}%</div></td>
+  <td valign="middle" class="pct-label">
+   <div style="font:700 17px/1.3 ${SANS};color:${N}">Your Readiness Score</div>
+   ${!ready && nextStep ? `<div style="font:400 15px/1.4 ${SANS};color:${M};margin:3px 0 4px">Your next step: ${esc(nextWords(nextStep))}</div>` : ""}
+   ${a(next2, "font-size:14px")}
+  </td></tr></table>
+
+ <div style="height:1px;background:${LINE};margin:30px 0 14px;font-size:0;line-height:0">&nbsp;</div>
+
+ <div style="text-align:center;padding:14px 0">
+  <div class="why-line" style="font:700 22px/1.3 ${SANS};letter-spacing:-.01em;color:${N}">You&rsquo;re closer to homeownership<span class="br" style="display:none"><br></span> than you think.</div>
+  <div class="why-line" style="font:700 22px/1.3 ${SANS};letter-spacing:-.01em;color:${N};margin-top:4px">And we want to tell you</div>
+  <div class="why" style="font:900 76px/1 ${SANS};letter-spacing:-.04em;color:${N};margin-top:28px">${a("why", `color:${N};font-weight:900`)}</div>
+  <div style="font:700 28px/1 ${SANS};color:${R};margin:6px 0 20px">&darr;</div>
+  ${button("BOOK YOUR CALL")}
+ </div>
+
+ <div style="height:34px;font-size:0;line-height:0">&nbsp;</div>
+ ${money}
+
+ <a href="${esc(book)}" style="float:right;margin:0 0 10px 18px"><img class="cal" src="${CAL}" width="110" height="103" alt="Pick a time" style="display:block;border:0"></a>
+ <div style="font:800 11px/1 ${SANS};letter-spacing:.2em;color:${R};margin:2px 0 8px">YOUR CALL</div>
+ <div style="font:800 22px/1.25 ${SANS};letter-spacing:-.025em;color:${N};margin:0 0 10px">Fifteen minutes with a DPA specialist</div>
+ <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:16px">${bullets.map((t) => `<tr><td style="padding:3px 10px 3px 0;color:${R};font-weight:900;vertical-align:top;font-family:${SANS}">&#10003;</td><td style="padding:3px 0;font:400 15px/1.5 ${SANS};color:${N}">${t}</td></tr>`).join("")}</table>
+ <div style="font:400 16px/1.5 ${SANS};color:${N};clear:both"><b>Let&rsquo;s talk now.</b> ${a("Pick a time that works for you &rarr;", "white-space:nowrap")}</div>
+
+ <p style="font:400 12px/1.5 ${SANS};color:#7A86A3;margin:28px 0 0">Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary. Program rules apply.</p>
+</td></tr></table>
+<div style="padding:18px 22px;font:11px/1.6 ${SANS};color:#5B6A8E;text-align:center">
+ <a href="${esc(unsub)}" style="color:#5B6A8E">Unsubscribe</a> &middot; <a href="https://www.dpahelpcenter.com/privacy/" style="color:#5B6A8E">Privacy</a> &middot; <a href="https://www.dpahelpcenter.com/sms-terms/" style="color:#5B6A8E">SMS terms</a>
+</div>
+</td></tr></table></body></html>`;
+  const text2 = [
+    `Congratulations${name ? ", " + name : ""}!`,
+    sub.replace(/&rsquo;/g, "\u2019"),
+    `Your Readiness Score: ${pct}%`,
+    !ready && nextStep ? "Your next step: " + nextWords(nextStep) : "",
+    "You\u2019re closer to homeownership than you think. And we want to tell you why.",
+    "Book your call: " + book,
+    offer.amount ? `Get up to ${offer.amount} toward your down payment / closing costs${where ? " in " + where : ""}. For those who qualify.` : "",
+    "Your call: fifteen minutes with a DPA specialist.",
+    ...bullets.map((b) => "- " + b.replace(/&rsquo;/g, "\u2019")),
+    "Let\u2019s talk now. Pick a time that works for you: " + book,
+    "Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary. Program rules apply.",
+    "Unsubscribe: " + unsub
+  ].filter(Boolean).join("\n\n");
+  return { html, text: text2 };
+}
+
+// manager/tax-help-words.mjs?v=2
 var tel = (p) => {
   const d = String(p || "").replace(/\D/g, "").slice(-10);
   return d.length === 10 ? "(" + d.slice(0, 3) + ") " + d.slice(3, 6) + "-" + d.slice(6) : "";
 };
-var helpText = ({ first }) => "DPA Help Center: Hi " + (first || "there") + ", we got your request for help with your taxes. One of our preferred affiliate tax professionals will reach out to you. Reply STOP to opt out.";
-var partnerText = ({ name, phone }) => "DPA Help Center: New tax client for you. " + name + ", " + tel(phone) + ". They asked for help filing their taxes and know you will be calling. Reply STOP to opt out.";
+var helpText = ({ first: first2 }) => "DPA Help Center: Hi " + (first2 || "there") + ", we got your request for help with your taxes. One of our preferred affiliate tax professionals will reach out to you. Reply STOP to opt out.";
+var partnerText = ({ name, phone }) => "DPA Help Center: New tax client for you.\n\n" + name + "\n" + tel(phone) + "\n\nThey asked for help filing their taxes and know you will be calling. Reply STOP to opt out.";
 
-// manager/prephub-sms-plan.mjs?v=2
+// manager/text-spacing.mjs?v=1
+var LINK = /\s*((?:https?:\/\/|(?:[a-z0-9-]+\.)*dpahelpcenter\.com\/)[^\s]+)/gi;
+var STOP = /(?:^|\s+)(Reply STOP to (?:opt out|end(?: texts)?)\.)\s*$/i;
+var GREETING = /^((?:DPA Help Center: )?(?:Hi [^,.!?\n]{1,60},|Hey [^,.!?\n]{1,60}!))\s+(\S)/;
+var sentences = (line) => line.split(/(?<=[.!?])(?<!\b(?:[A-Z]|Mr|Mrs|Ms|Dr|Jr|Sr|St)\.)\s+(?=["“]?[A-Z0-9])/u);
+function group(line) {
+  const out = [];
+  for (const s of sentences(line)) {
+    const last = out.length - 1;
+    if (last >= 0 && !s.endsWith(":") && (out[last] + " " + s).length <= 90) out[last] += " " + s;
+    else out.push(s);
+  }
+  return out;
+}
+function paragraph(line) {
+  const out = [];
+  let from = 0;
+  const words = (text2) => {
+    const t = text2.trim();
+    if (t) out.push(...group(t));
+  };
+  const link = (url) => {
+    const last = out.length - 1;
+    if (last >= 0 && !/^https?:|\n/.test(out[last])) out[last] += "\n" + url;
+    else out.push(url);
+  };
+  for (const m of line.matchAll(LINK)) {
+    words(line.slice(from, m.index));
+    link(m[1].replace(/[.,]+$/, ""));
+    from = m.index + m[0].length;
+  }
+  words(line.slice(from));
+  return out;
+}
+function spaceText(value) {
+  let body = String(value ?? "").replace(/\r\n?/g, "\n").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim();
+  const stop = STOP.exec(body)?.[1];
+  if (stop) body = body.replace(STOP, "");
+  const parts = [];
+  for (const block of body.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean)) {
+    if (block.includes("\n")) {
+      parts.push(block);
+      continue;
+    }
+    if (/^https?:\S+$/.test(block) && parts.length && !/https?:/.test(parts.at(-1))) {
+      parts[parts.length - 1] += "\n" + block;
+      continue;
+    }
+    const hi = parts.length ? null : GREETING.exec(block);
+    if (hi) {
+      parts.push(hi[1]);
+      parts.push(...paragraph(hi[2].toUpperCase() + block.slice(hi[0].length)));
+    } else parts.push(...paragraph(block));
+  }
+  if (stop) parts.push(stop);
+  return parts.join("\n\n");
+}
+
+// manager/prephub-sms-plan.mjs?v=3
 var host = "https://www.dpahelpcenter.com";
 var smsLinks = {
   prephub: host + "/prephub/",
@@ -71,10 +269,10 @@ var smsLinks = {
 var smsSteps = [
   ["welcome", "new", "Right after signup", "Hi {first_name}, welcome to PREPHUB. Your plan is ready here: {prephub_link}"],
   ["missed", "new", "10 minutes after Daisy gets no answer or voicemail", "Hi {first_name}, Daisy from Doug's team just tried you. Your PREPHUB plan is waiting: {prephub_link}. Call 1-833-302-8953 or text back anytime."],
-  ["login_2", "new", "Day 2 \xB7 only before first login", "Hi {first_name}, your PREPHUB preparation checklist has a step waiting. Log in to continue: {prephub_link}"],
-  ["login_4", "new", "Day 4 \xB7 only before first login", "Hi {first_name}, your next step is in PREPHUB. Log in to pick up your plan: {prephub_link}"],
-  ["login_7", "new", "Day 7 \xB7 only before first login", "Hi {first_name}, ready to work on your homebuyer checklist? Open your PREPHUB plan here: {prephub_link}"],
-  ["login_14", "new", "Day 14 \xB7 last login reminder", "Hi {first_name}, your PREPHUB checklist is here when you're ready. Log in to see your next step: {prephub_link}"],
+  ["login_2", "new", "Day 2 \xB7 only before first login", "Hi {first_name}, {score_line}. See what's left to reach 100%: {prephub_link}"],
+  ["login_4", "new", "Day 4 \xB7 only before first login", "Hi {first_name}, your next step is {next_step}. PREPHUB shows you what to do first: {step_link}"],
+  ["login_7", "new", "Day 7 \xB7 only before first login", "Hi {first_name}, down payment money runs out, and it goes to the people who are ready. Open your plan today: {prephub_link}"],
+  ["login_14", "new", "Day 14 \xB7 last login reminder", "Hi {first_name}, still want to buy a home? Your plan is saved. Pick up here when you're ready: {prephub_link}"],
   ...[7, 14, 30].map((day) => ["step_" + day, "engaged", "Day " + day + " on the same step", "Hi {first_name}, you're {score}% ready. Your next step is {section}. Pick up where you left off: {prephub_link}"]),
   ["ready", "ready", "When a PREPHUB lead reaches 100%", "Hi {first_name}, you're 100% ready! Doug's team will reach out to start your application."],
   ["dpa_start", "ready", "Signup at 100% or entry to the DPA track", "Hi {first_name}, you're ready. Start your application here: {application_link}"],
@@ -378,8 +576,28 @@ var helped = (area, tool, id, two, button) => {
 };
 var income = () => helped("income and debts", "(dti|job)", "income", [["dti", "If it\u2019s their income and debts"], ["job", "If it\u2019s their work history", "Open my work history"]], "Open my calculator");
 var taxes = () => [...helped("taxes", "taxes", "taxes", [["copy", "If they filed and need their copy"], ["file", "If they haven\u2019t filed both years"]], "Open my tax page"), mail("taxes-season", "Once a year, in late January", /taxes-season-/, { buttons: buttons("taxes-season", "Open my tax page") }), { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To the client", body: helpText({ first: "{first_name}" }) }, { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To your tax professional", body: partnerText({ name: "Maria Lopez", phone: "3055550100" }) }];
+var welcomeEmail = () => renderWelcomeV2({ firstName: "Maria", score: 75, state: "FL", nextStep: "credit", bookUrl: "https://www.dpahelpcenter.com/", unsubscribeUrl: "https://www.dpahelpcenter.com/" }).text.split("\n\n").filter((l) => !/^Unsubscribe/.test(l)).map((l) => l.replace(/: https:\S+$/, " [their booking page]")).join("\n\n");
+var first = (k, when) => mail(k, when, new RegExp("autopilot_" + k + "$"), { buttons: [...k === "day-5" ? [["Watch the video"]] : [], startButton(k, "credit")] });
+var starting = () => [
+  { when: "Right after signup", ch: "text", subject: "Text", body: firstText("Maria", 75, "FL", "[their booking page]"), sent: /^prephub_sms_welcome$/ },
+  { when: "Right after signup", ch: "email", subject: "Maria, your 75% PREPHUB plan is ready", body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [["Book your call"]] },
+  call("Right after signup", "Daisy\u2019s welcome call", "She welcomes them, tells them about PREPHUB and offers the link."),
+  text("missed"),
+  text("login_2", "Day 2, if they haven\u2019t logged in"),
+  first("day-2", "Day 2"),
+  call("Day 3", "Daisy calls", "Second try, at a different time of day."),
+  text("login_4", "Day 4, if they haven\u2019t logged in"),
+  first("day-5", "Day 5"),
+  text("login_7", "Day 7, if they haven\u2019t logged in"),
+  call("Day 10", "Daisy calls", "Third try."),
+  first("day-14", "Day 14"),
+  text("login_14", "Day 14, last login reminder"),
+  first("day-21", "Day 21"),
+  first("day-30", "Day 30"),
+  mail("monthly", "Every month after that", /autopilot_month-email/)
+];
 var TRACKS = [
-  { id: "start", name: "Getting started", who: "New people, until they log in", people: (x) => !x.D && !x.lg, steps: () => [text("welcome"), mail("welcome", "Right after signup", /autopilot_welcome$|intake_(welcome|lets_talk)/), call("Right after signup", "Daisy\u2019s welcome call", "She welcomes them, tells them about PREPHUB and offers the link."), text("missed"), text("login_2", "Day 2, if they haven\u2019t logged in"), mail("day-2", "Day 2", /autopilot_day-2$/), call("Day 3", "Daisy calls", "Second try, at a different time of day."), text("login_4", "Day 4, if they haven\u2019t logged in"), mail("day-5", "Day 5", /autopilot_day-5$/), text("login_7", "Day 7, if they haven\u2019t logged in"), call("Day 10", "Daisy calls", "Third try."), mail("day-14", "Day 14", /autopilot_day-14$/), text("login_14", "Day 14, last login reminder"), mail("day-21", "Day 21", /autopilot_day-21$/), mail("day-30", "Day 30", /autopilot_day-30$/), mail("monthly", "Every month after that", /autopilot_month-email/)] },
+  { id: "start", name: "Getting started", who: "New people, until they log in", people: (x) => !x.D && !x.lg, steps: () => starting() },
   { id: "credit", name: "Credit", who: "Credit is what they need to work on", people: (x) => x.C && !x.D, credit: true },
   { id: "taxes", name: "Taxes", who: "Missing one or both tax returns", people: (x) => x.T && !x.D, steps: () => taxes() },
   { id: "income", name: "Income", who: "Income, debts and job history", people: (x) => (x.I || x.J) && !x.D, steps: () => income() },
@@ -388,7 +606,7 @@ var TRACKS = [
 ];
 var next = Object.keys(TOPICS).filter((d) => Date.parse(d + "T23:59:00-05:00") > Date.now()).sort();
 var long = (d) => d ? (/* @__PURE__ */ new Date(d + "T12:00:00")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "the last Tuesday of the month";
-var SAMPLE = { first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", tax_link: "[their tax page]", tax_help_link: "[one tap for help]", application_link: "[their link]", score: "75", section: "their next step" };
+var SAMPLE = { first: "Maria", first_name: "Maria", date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || "this month\u2019s topic", join: "[their link]", programs: PROGRAMS.FL, prephub_link: "[their link]", tax_link: "[their tax page]", tax_help_link: "[one tap for help]", application_link: "[their link]", score: "75", section: "their next step", next: "your credit", next_step: "your credit", standing: "Your readiness score is 75%.", score_line: "your readiness score is 75%", step_link: "[their link]" };
 var fill = (v) => String(v || "").replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => SAMPLE[k] ?? m);
 var month = Date.now() - 30 * 864e5;
 function nurture({ people, client, redraw }) {
@@ -463,7 +681,7 @@ function nurture({ people, client, redraw }) {
   const shown = /* @__PURE__ */ new Set();
   let where = "";
   const node = (raw) => {
-    const event = "side" in raw, s = event ? said(raw) : raw, n = event ? ev ? ev.sent[s.id] || 0 : null : sent(s), id = where + (s.id || s.when + s.subject), b = H("button", "nt-t"), words = H("div", "nt-w", fill(s.body)), box = H("div", "nt-n", b, words);
+    const event = "side" in raw, s = event ? said(raw) : raw, n = event ? ev ? ev.sent[s.id] || 0 : null : sent(s), id = where + (s.id || s.when + s.subject), b = H("button", "nt-t"), words = H("div", "nt-w", s.ch === "text" ? spaceText(fill(s.body)).replace(/(\[[^\]]*link\])/g, "\n$1").replace(/\n\n(\[)/g, "\n$1") : fill(s.body)), box = H("div", "nt-n", b, words);
     b.type = "button";
     const show = (on) => {
       words.hidden = !on;
@@ -614,11 +832,11 @@ async function preview(css) {
   document.querySelector("#topTitle").textContent = "Nurture tracks";
   document.querySelector("#topSub").textContent = "Preview. Not live yet.";
   document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => v.remove(), { once: true }));
-  let N;
-  const draw = () => box.replaceChildren(...N.page());
+  let N2;
+  const draw = () => box.replaceChildren(...N2.page());
   const reg = await c.from("webinar_registrations").select("first_name,phone,tracking,created_at").eq("source", "prephub-live").eq("session_at", "2026-12-30T00:00:00+00:00");
   const client = { from: (...k) => c.from(...k), rpc: async (n, k) => n === "manager_event_track" ? { data: { event: "2026-12-29", on: false, signed: (reg.data || []).map((r) => ({ n: r.first_name, ph: r.phone, q: r.tracking?.question })), wins: [], sent: {}, edits: {} } } : { error: { message: "This is a preview. Editing works once it is live." } } };
-  N = nurture({ people: () => P, client, redraw: draw });
+  N2 = nurture({ people: () => P, client, redraw: draw });
   draw();
   window.ntDraw = draw;
   return P.length;
