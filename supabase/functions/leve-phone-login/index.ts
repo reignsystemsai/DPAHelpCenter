@@ -29,6 +29,10 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return out({ error: "method" }, 405);
   try {
     const b = await req.json().catch(() => ({}));
+    if (typeof b.invite === "string" && /^[0-9a-f-]{36}$/.test(b.invite)) {
+      const m = await rpc("leve_phone_invite", { p_ticket: b.invite });
+      return m?.phone ? out({ invited: await sendText(m.phone, m.text) }) : out({ error: "Not found." }, 404);
+    }
     const phone = String(b.phone ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
     if (!/^[2-9]\d{9}$/.test(phone)) return out({ error: "Enter your 10-digit cell number." }, 400);
     const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 60);
