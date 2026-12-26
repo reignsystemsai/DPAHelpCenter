@@ -41,6 +41,7 @@ var templates = {
   "taxes-copy-21": ["Two papers could be holding up your house", "You already did the hard part.", "You already filed. That\u2019s the hard part. All that\u2019s left is getting both returns into PREPHUB.\n\nDown payment money doesn\u2019t wait. The last Hometown Heroes round had $50 million, and it was gone in about six months. The people who got it had their paperwork ready.\n\nNow is the time to get this done. Open your tax page and add the first one today."],
   "taxes-file-21": ["Don\u2019t let a tax return cost you the money", "Down payment help runs out. Get filed before the next round is gone.", "Down payment money doesn\u2019t wait for anybody. The last Hometown Heroes round had $50 million, and it was gone in about six months.\n\nIf your taxes aren\u2019t filed when the money is there, somebody else gets it.\n\nNow is the time to get started. Tap \u201CHelp me file my taxes\u201D and we\u2019ll connect you with one of our preferred tax professionals."],
   "taxes-month": ["Are your taxes ready for a lender?", "A quick check before the next round of money.", "You\u2019re {{score}}% ready right now, and taxes is your next step.\n\nWe can\u2019t control when the down payment money runs out. We can control how ready you are.\n\nOpen your tax page. If you filed, add your return. If you haven\u2019t, tap \u201CHelp me file my taxes\u201D and we\u2019ll connect you with one of our preferred tax professionals."],
+  "taxes-season": ["It\u2019s tax season. Let\u2019s get this done", "The best time of year to get your returns ready for a lender.", "This is the best time of the year to get your taxes ready for a lender.\n\nFile this year\u2019s return and save a copy. If you\u2019re missing an older year, do that one at the same time.\n\nGetting a refund? It can go toward your down payment / closing costs.\n\nThe deadline is in the middle of April, and tax offices get busy. Tap \u201CHelp me file my taxes\u201D and we\u2019ll connect you with one of our preferred tax professionals."],
   completed: ["You moved up in PREPHUB", "See your updated score and the next section to work on.", "You finished a section. Your PREPHUB score is now {{score}}%. Take a minute to look at {{section}}, then pick the next item you can finish."],
   "almost-ready": ["You\u2019re almost there", "See what happens when you reach 100% in PREPHUB.", "You\u2019ve put real work into your plan. Watch my video to see what happens at 100%, then go back to PREPHUB and finish the last few items."],
   "webinar-live-7d": ["I\u2019m going live next week", "Join my monthly live PREPHUB webinar.", "I\u2019ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
@@ -50,9 +51,17 @@ var templates = {
   ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you\u2019re ready, sign in to start or resume your application. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
   application: ["You started your application", "Pick up where you left off and stay connected.", "I\u2019m glad you\u2019re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
-var taxHelpButton = (key) => /^taxes-(?:copy-3|file-|month)/.test(key) ? "Help me file my taxes" : null;
+var taxHelpButton = (key) => /^taxes-(?:copy-3|file-|month|season)/.test(key) ? "Help me file my taxes" : null;
 
-// manager/prephub-sms-plan.mjs
+// manager/tax-help-words.mjs?v=1
+var tel = (p) => {
+  const d = String(p || "").replace(/\D/g, "").slice(-10);
+  return d.length === 10 ? "(" + d.slice(0, 3) + ") " + d.slice(3, 6) + "-" + d.slice(6) : "";
+};
+var helpText = ({ first, partner }) => "DPA Help Center: Hi " + (first || "there") + ", we got your request for help with your taxes. " + (partner ? partner + ", one of our preferred tax professionals," : "One of our preferred tax professionals") + " will reach out to you. Reply STOP to opt out.";
+var partnerText = ({ name, phone }) => "DPA Help Center: New tax client for you. " + name + ", " + tel(phone) + ". They asked for help filing their taxes and know you will be calling. Reply STOP to opt out.";
+
+// manager/prephub-sms-plan.mjs?v=2
 var host = "https://www.dpahelpcenter.com";
 var smsLinks = {
   prephub: host + "/prephub/",
@@ -78,7 +87,12 @@ var smsSteps = [
   ["live_start", "live", "At start", "We're live now! Join here: {live_link}"],
   ["live_replay", "live", "Next day if they didn\u2019t attend and a replay is available", "Missed PREPHUB Live? Watch the replay: {replay_link}"]
 ];
-var byKey = new Map(smsSteps.map((step) => [step[0], step[3]]));
+var taxSmsSteps = [
+  ["tax_step_7", "engaged", "7 quiet days", "Hi {first_name}, taxes is your next step. Put your last two tax returns in PREPHUB here: {tax_link}"],
+  ["tax_step_14", "engaged", "14 quiet days", "Hi {first_name}, still need to file your taxes? Tap here and we'll connect you with one of our preferred tax professionals: {tax_help_link}"],
+  ["tax_step_30", "engaged", "30 quiet days", "Hi {first_name}, down payment money runs out. Don't let your taxes hold you up. Pick up where you left off: {tax_link}"]
+];
+var byKey = new Map([...smsSteps, ...taxSmsSteps].map((step) => [step[0], step[3]]));
 
 // manager/credit-journey-model.mjs
 var rows = {
@@ -344,17 +358,17 @@ var mail = (k, when, sent, extra = {}) => {
   return { when, ch: "email", subject, body, sent, ...extra };
 };
 var text = (k, when) => {
-  const s = smsSteps.find((q) => q[0] === k);
-  return { when: when || s[2], ch: "text", subject: "Text", body: "DPA Help Center: " + s[3] + " Reply STOP to opt out.", sent: new RegExp("^prephub_sms_" + k + "$") };
+  const s = [...smsSteps, ...taxSmsSteps].find((q) => q[0] === k);
+  return { when: when || s[2], ch: "text", subject: "Text", body: "DPA Help Center: " + s[3] + " Reply STOP to opt out.", sent: new RegExp("^prephub_sms_" + k.replace("tax_", "") + "$") };
 };
 var call = (when, subject, body) => ({ when, ch: "call", subject, body });
-var section = (area, tool) => [
+var section = (area, tool, tx = tool === "taxes" ? "tax_" : "") => [
   mail("engaged", "When this is their next step", new RegExp("engaged-start-" + tool)),
-  text("step_7", "7 quiet days"),
+  text(tx + "step_7", "7 quiet days"),
   call("7 quiet days", "Daisy checks in", "She asks what\u2019s holding them up on " + area + " and helps them take the next step."),
-  text("step_14", "14 quiet days"),
+  text(tx + "step_14", "14 quiet days"),
   call("14 quiet days", "Daisy checks in again", "A second try if they still haven\u2019t moved on " + area + "."),
-  text("step_30", "30 quiet days"),
+  text(tx + "step_30", "30 quiet days"),
   mail("completed", "When they finish it", /autopilot_completed/)
 ];
 var buttons = (key, main) => [[main], ...taxHelpButton(key) ? [[taxHelpButton(key)]] : []];
@@ -363,7 +377,7 @@ var helped = (area, tool, id, two, button) => {
   return [start, ...pair(3), t7, c7, ...pair(10), t14, c14, ...pair(21), t30, mail(id + "-month", "Every month they stay quiet", new RegExp(id + "-month-"), { buttons: buttons(id + "-month", button) }), done];
 };
 var income = () => helped("income and debts", "(dti|job)", "income", [["dti", "If it\u2019s their income and debts"], ["job", "If it\u2019s their work history", "Open my work history"]], "Open my calculator");
-var taxes = () => helped("taxes", "taxes", "taxes", [["copy", "If they filed and need their copy"], ["file", "If they haven\u2019t filed both years"]], "Open my tax page");
+var taxes = () => [...helped("taxes", "taxes", "taxes", [["copy", "If they filed and need their copy"], ["file", "If they haven\u2019t filed both years"]], "Open my tax page"), mail("taxes-season", "Once a year, in late January", /taxes-season-/, { buttons: buttons("taxes-season", "Open my tax page") }), { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To the client", body: helpText({ first: "{first_name}", partner: "Jeffrey Taylor" }) }, { when: "The moment they tap Help me file my taxes", ch: "text", subject: "Text", about: "To your tax professional", body: partnerText({ name: "Maria Lopez", phone: "3055550100" }) }];
 var TRACKS = [
   { id: "start", name: "Getting started", who: "New people, until they log in", people: (x) => !x.D && !x.lg, steps: () => [text("welcome"), mail("welcome", "Right after signup", /autopilot_welcome$|intake_(welcome|lets_talk)/), call("Right after signup", "Daisy\u2019s welcome call", "She welcomes them, tells them about PREPHUB and offers the link."), text("missed"), text("login_2", "Day 2, if they haven\u2019t logged in"), mail("day-2", "Day 2", /autopilot_day-2$/), call("Day 3", "Daisy calls", "Second try, at a different time of day."), text("login_4", "Day 4, if they haven\u2019t logged in"), mail("day-5", "Day 5", /autopilot_day-5$/), text("login_7", "Day 7, if they haven\u2019t logged in"), call("Day 10", "Daisy calls", "Third try."), mail("day-14", "Day 14", /autopilot_day-14$/), text("login_14", "Day 14, last login reminder"), mail("day-21", "Day 21", /autopilot_day-21$/), mail("day-30", "Day 30", /autopilot_day-30$/), mail("monthly", "Every month after that", /autopilot_month-email/)] },
   { id: "credit", name: "Credit", who: "Credit is what they need to work on", people: (x) => x.C && !x.D, credit: true },
