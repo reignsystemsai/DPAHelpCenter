@@ -34,5 +34,5 @@ export const s = StyleSheet.create({
   ck: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 }, box: { width: 24, height: 24, borderWidth: 1.5, borderColor: N, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }, a: { fontSize: 16, color: N, textDecorationLine: 'underline' }, link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   bar: { height: 4, backgroundColor: L }, fill: { height: 4, backgroundColor: R }, row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: L, paddingVertical: 14 }, item: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, borderBottomWidth: 1, borderBottomColor: L, paddingVertical: 10 },
   link2: { minHeight: 44, justifyContent: 'center' },
-  only: { backgroundColor: W, padding: 18, gap: 4 }, tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: L }, tab: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 6 }, dot: { width: 6, height: 6, borderRadius: 3 }, tabT: { fontSize: 12, fontWeight: '500', color: M },
+  only: { backgroundColor: W, padding: 18, gap: 4 },
 });
