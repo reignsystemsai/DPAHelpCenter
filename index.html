@@ -810,7 +810,7 @@ app.innerHTML=`
 <div class="fx-ok"><label for="smsOptIn"><input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()"><span><span id="smsDisclosure" data-version="2026-12-01">Yes, call and text me with updates about my readiness and application status</span> <button type="button" class="fx-tl" data-sheet>Terms</button></span></label></div>
 <p class="fx-partner" id="partnerNotice" hidden></p>
 <button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>YES, I WANT HELP</button>
-<p class="fx-terms">By tapping Yes, I want help, you agree to our <button type="button" data-sheet>Terms and Privacy Policy</button> and to emails from us.</p>
+<p class="fx-terms">By tapping Yes, I want help, you agree to our <button type="button" data-sheet>Terms and Privacy Policy</button>.</p>
 </div>
 </div>
 <p id="repeatBuyerError" role="alert" hidden></p>
@@ -1506,7 +1506,7 @@ return;
 leadData.submission_stage="Lead Info Captured - Not Submitted Yet";
 leadSubmitted=true;
 // One agreement for everything, including the application. The words they saw are saved with the lead.
-leadData.application_terms={version:"2026-12-26",accepted_at:new Date().toISOString(),text:"By tapping Yes, I want help, you agree to our Terms and Privacy Policy and to emails from us."};
+leadData.application_terms={version:"2026-12-26",accepted_at:new Date().toISOString(),text:"By tapping Yes, I want help, you agree to our Terms and Privacy Policy."};
 
 document.getElementById("leadNextBtn").disabled=true;
 document.getElementById("leadNextBtn").textContent="SAVED";

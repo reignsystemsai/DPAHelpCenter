@@ -11,7 +11,7 @@ alter table public.dpa_permissions add constraint dpa_permissions_channel_check 
 create or replace function private.email_permission_words(p_method text) returns text language sql immutable set search_path to '' as $$
   select case p_method
     when 'optional_web_checkbox' then 'Email me PrepHub tips, webinar invitations, and reminders from DPA Help Center. I can unsubscribe at any time.'
-    when 'home_button' then 'By tapping Yes, I want help, you agree to our Terms and Privacy Policy and to emails from us.'
+    when 'home_button' then 'By tapping Yes, I want help, you agree to our Terms and Privacy Policy. Terms popup, Emails: DPA Help Center may email me about my homebuying request, my PREPHUB plan, homebuyer tips, live events and reminders. I can unsubscribe at any time.'
     when 'booking_button' then 'By tapping Book my call, you agree to our Terms.' end
 $$;
 
