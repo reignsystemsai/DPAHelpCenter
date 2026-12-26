@@ -4,7 +4,8 @@ import { RoomServiceClient } from "npm:livekit-server-sdk@2.20.1";
 import { signedOptOut } from "../_shared/webinar-email.ts";
 import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../_shared/dpa-email-publisher.ts";
 import { dpaEmailParagraphs, renderDpaEmail } from "../../../manager/dpa-email-brand.mjs";
-import { EVENT, PROGRAMS, TOPICS, fill } from "../../../manager/event-track.mjs";
+import { bookingLink } from "../_shared/booking-link.ts";
+import { BOOK, EVENT, PROGRAMS, TOPICS, fill } from "../../../manager/event-track.mjs";
 
 const get = (name: string) => Deno.env.get(name) || "";
 const project = get("SUPABASE_URL");
@@ -67,14 +68,15 @@ async function deliver(job: any) {
   const step=EVENT.find(s=>s.id===job.piece); if(!step)return ["held",null];
   const token=job.id+"."+await signature(job.id), key=await shortKey(job.id), link=(action: string)=>route+"?action="+action+"&token="+token;
   const links: Record<string,string>={register:link("register"),join:link("join"),prephub:site+"/prephub/",friend:site+"/invite/"};
+  const book=Boolean(step.call&&job.call&&job.lead); if(book)links.book=await bookingLink(job.lead);
   const first=String(job.first||"").trim().split(/\s+/)[0]||"there", words={subject:job.edit?.subject||step.subject,body:job.edit?.body||step.body};
   const values={first,date:longDate(job.event),next:longDate(job.event),topic:TOPICS[job.event as keyof typeof TOPICS]||"your next step toward a home",programs:PROGRAMS.FL,join:site+"/live/?k="+key+(step.id==="spotSms"?"&s=1":"")};
   let response: Response|null;
   if(job.channel==="email"){
     if(!get("RESEND_API_KEY"))return ["held",null];
-    const email=String(job.email||"").trim().toLowerCase(), publisher=await dpaEmailPublisher(db,email), subject=fill(words.subject,values), body=fill(words.body,values);
+    const email=String(job.email||"").trim().toLowerCase(), publisher=await dpaEmailPublisher(db,email), subject=fill(words.subject,values), body=fill(words.body,values)+(book?"\n\n"+step.call:"");
     const day=new Intl.DateTimeFormat("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"}).format(new Date(job.event+"T12:00Z")).toUpperCase();
-    const actions=(step.buttons||[]).map(([label,to]: string[])=>({label,url:links[to]}));
+    const actions=[...(book?[BOOK]:[]),...(step.buttons||[])].map(([label,to]: string[])=>({label,url:links[to]}));
     const html=renderDpaEmail({...publisher,title:subject,preheader:step.about,eyebrow:"PREPHUB LIVE · "+day+" · 7 PM ET",bodyHtml:dpaEmailParagraphs(body),actions,closing:"Doug",business:"DPA Help Center"})
       +'<img src="'+esc(link("open"))+'" width="1" height="1" alt="" style="display:block">';
     response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8000),
@@ -129,7 +131,7 @@ Deno.serve(async request=>{
       const b=await request.json(), out:unknown[]=[];
       for(const piece of (b.pieces||[]).slice(0,20)){
         const step=EVENT.find(s=>s.id===piece); if(!step||step.ch==="call")continue;
-        out.push([piece,...await deliver({id:crypto.randomUUID(),event:b.event,piece,channel:step.ch==="text"?"sms":"email",email:"drtglobal+event@gmail.com",phone:"+16892828783",first:"Doug",state:b.state,test:true})]);
+        out.push([piece,...await deliver({id:crypto.randomUUID(),event:b.event,piece,channel:step.ch==="text"?"sms":"email",email:"drtglobal+event@gmail.com",phone:"+16892828783",first:"Doug",state:b.state,test:true,lead:b.lead,call:Boolean(b.lead)})]);
       }
       return json({out});
     }
