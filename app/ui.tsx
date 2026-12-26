@@ -27,7 +27,7 @@ export const dash = (t: string) => { const d = t.replace(/\D/g, '').replace(/^1/
 export const Phone = ({ v, on }: { v: string; on: (t: string) => void }) => {
   const [here, setOn] = useState(false);
   return <View style={{ gap: 6 }}><Text style={s.lab}>Mobile number</Text><View style={[s.inp, { flexDirection: 'row', alignItems: 'center', gap: 10 }, here && { borderColor: N, borderWidth: 2, paddingHorizontal: 13 }]}><Text style={{ fontSize: 17, fontWeight: '600', color: N }}>+1</Text><View style={{ width: 1, height: 24, backgroundColor: L }} />
-    <TextInput accessibilityLabel="Mobile number" value={dash(v)} onChangeText={(t) => on(dash(t))} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" placeholder="305-555-0123" placeholderTextColor={G} maxLength={18} onFocus={() => setOn(true)} onBlur={() => setOn(false)} style={[{ flex: 1, minWidth: 0, height: 50, fontSize: 17, color: N }, { outlineWidth: 0 } as object]} /></View></View>;
+    <TextInput accessibilityLabel="Mobile number" value={dash(v)} onChangeText={(t) => on(dash(t))} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" placeholder="305-555-0123" placeholderTextColor={G} maxLength={18} onFocus={() => setOn(true)} onBlur={() => setOn(false)} style={[{ flex: 1, minWidth: 0, height: 50, fontSize: 17, color: N }, { outlineStyle: 'none', outlineWidth: 0 } as object]} /></View></View>;
 };
 
 export const s = StyleSheet.create({
