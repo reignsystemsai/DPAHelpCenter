@@ -1,0 +1,21 @@
+# DPA Help Center for iPhone. Runs only when the app/release branch is pushed.
+name: DPA Help Center release
+
+on:
+  push:
+    branches: ['app/release']
+
+jobs:
+  build_ios:
+    name: Build iPhone
+    type: build
+    params:
+      platform: ios
+      profile: production
+  submit_ios:
+    name: Send to TestFlight
+    needs: [build_ios]
+    type: submit
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+      profile: production

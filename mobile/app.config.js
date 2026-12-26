@@ -1,5 +1,5 @@
 // DPA Help Center app. The screens are the live pages, so website changes show up without a new build.
-const projectId = process.env.DPA_EXPO_PROJECT_ID || ''; // filled in once the Expo project exists
+const projectId = '999d6660-09a0-45a8-bb5c-cdc600b9e2e7'; // Expo project @www.interpreter.ai/dpa-help-center
 const WHY = 'DPA Help Center uses your location to offer clients only the meeting times you can get to, even when the app is closed.';
 
 module.exports = {
@@ -11,7 +11,7 @@ module.exports = {
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   runtimeVersion: { policy: 'appVersion' },
-  ...(projectId ? { updates: { url: `https://u.expo.dev/${projectId}` } } : {}),
+  ...({ updates: { url: `https://u.expo.dev/${projectId}` } }),
   icon: './assets/icon.png',
   platforms: ['ios'],
   ios: {
@@ -32,5 +32,5 @@ module.exports = {
     'expo-secure-store',
     ['expo-notifications', { enableBackgroundRemoteNotifications: false }],
   ],
-  extra: projectId ? { eas: { projectId } } : {},
+  extra: { eas: { projectId } },
 };
