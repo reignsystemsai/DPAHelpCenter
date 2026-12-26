@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLOSER, mayReply, nextStep, scrub, settle } from '../supabase/functions/daisy-texts/brain.mjs';
+import { CLOSER, mayReply, nextStep, scrub, settle, textBody } from '../supabase/functions/daisy-texts/brain.mjs';
 
 test('each person gets the next step from their own record', () => {
   const id = p => nextStep({ found: true, track: 'prephub', logged_in: true, section: 'credit', ...p }).id;
@@ -26,4 +26,14 @@ test('no promises, no goodbye before the closing question, no repeated link', ()
 });
 test('Daisy stays out when the team is already texting or they opted out', () => {
   assert.equal(mayReply({ team_texted_at: new Date().toISOString() }), 'team_is_on_it'); assert.equal(mayReply({ stopped: true }), 'opted_out'); assert.equal(mayReply({ team_texted_at: '2020-01-01' }), 'yes');
+});
+test('the first text never rushes them off, and the wording keeps the slash', () => {
+  const t = [{ who: 'person', text: 'Hello' }];
+  const a = settle({ reply: 'Hi Pat. Your next step is to log in. ' + CLOSER, action: 'continue', link: 'prephub' }, t);
+  assert.ok(!a.reply.includes(CLOSER) && a.reply.endsWith('?')); assert.equal(textBody(a).split('\n')[1], 'https://www.dpahelpcenter.com/prephub/');
+  assert.match(settle({ reply: 'Up to $35,000 toward your down payment and closing costs.', action: 'continue', link: 'none' }, t).reply, /down payment \/ closing costs/);
+});
+test('a new conversation after goodbye starts fresh', () => {
+  const t = [{ who: 'daisy', text: CLOSER, link: 'prephub', action: 'continue' }, { who: 'person', text: 'no' }, { who: 'daisy', text: 'Bye', action: 'end' }, { who: 'person', text: 'hey one more thing' }];
+  assert.equal(settle({ reply: 'Sure, here it is.', action: 'continue', link: 'prephub' }, t).link, 'prephub'); assert.equal(settle({ reply: 'Bye now.', action: 'end', link: 'none' }, t).action, 'continue');
 });

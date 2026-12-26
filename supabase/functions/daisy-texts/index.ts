@@ -1,6 +1,7 @@
-// Daisy on text, test version. It has no way to send a text: it only runs made-up conversations and saves them for review.
-// A run starts only from a one-time ticket created inside the database.
-import { answer, ask, mayReply } from "./brain.mjs";
+// Daisy on text. A client's text creates a one-time turn in the database, and only that turn can start her.
+// She never sends anything herself: the database checks consent, opt-outs and the team, then queues the reply on the existing text line.
+// A test ticket runs made-up conversations instead and saves them for review.
+import { answer, ask, mayReply, textBody } from "./brain.mjs";
 import { LEAD, PEOPLE } from "./sandbox.mjs";
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "private, no-store" } });
 const rpc = async (name: string, body: unknown) => {
@@ -13,7 +14,7 @@ const rpc = async (name: string, body: unknown) => {
 // deno-lint-ignore no-explicit-any
 async function talk(p: any, key: string, model: string) {
   // deno-lint-ignore no-explicit-any
-  const thread: any[] = [{ who: "person", text: p.open }]; let over = "ran_long";
+  const thread: any[] = [...(p.before ?? []), { who: "person", text: p.open }]; let over = "ran_long";
   if (mayReply(p.facts) !== "yes") return { id: p.id, thread, over: mayReply(p.facts) };
   try {
     for (let i = 0; i < 7; i++) {
@@ -27,13 +28,34 @@ async function talk(p: any, key: string, model: string) {
   } catch (e) { return { id: p.id, thread, over: "error", error: e instanceof Error ? e.message : "failed" }; }
   return { id: p.id, thread, over };
 }
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+async function live(turn: string, key: string, model: string) {
+  // People often send two or three texts in a row. Wait, then answer all of them once.
+  await wait(20000);
+  const t = await rpc("daisy_text_turn_start", { p_id: turn });
+  if (!t?.go) return;
+  try {
+    const why = mayReply(t.person);
+    if (why !== "yes") { await rpc("daisy_text_turn_finish", { p_id: turn, p_action: "skip", p_body: "", p_reply: "", p_link: "none", p_step: null, p_note: why }); return; }
+    const d = await answer({ key, model, person: t.person, thread: t.thread });
+    await rpc("daisy_text_turn_finish", { p_id: turn, p_action: d.action, p_body: d.reply ? textBody(d) : "", p_reply: d.reply, p_link: d.link, p_step: d.step, p_note: d.team_note ?? "" });
+  } catch (e) {
+    console.error("daisy-texts turn", e instanceof Error ? e.message : "failed");
+    await rpc("daisy_text_turn_finish", { p_id: turn, p_action: "error", p_body: "", p_reply: "", p_link: "none", p_step: null, p_note: "Daisy could not answer this one." }).catch(() => {});
+  }
+}
 Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "method" }, 405);
   try {
-    const { ticket } = await request.json();
-    if (typeof ticket !== "string" || !/^[0-9a-f-]{36}$/.test(ticket)) return json({ error: "unauthorized" }, 401);
-    if (await rpc("daisy_text_test_claim", { p_id: ticket }) !== true) return json({ error: "unauthorized" }, 401);
+    const { ticket, turn } = await request.json(), uuid = /^[0-9a-f-]{36}$/;
     const key = Deno.env.get("OPENAI_API_KEY"), model = Deno.env.get("DAISY_TEXT_MODEL") || Deno.env.get("DAISY_AGENT_MODEL") || "gpt-6.1-sol";
+    if (typeof turn === "string" && uuid.test(turn)) {
+      if (!key) return json({ error: "no_model" }, 503);
+      EdgeRuntime.waitUntil(live(turn, key, model).catch((e) => console.error("daisy-texts live", e instanceof Error ? e.message : "failed")));
+      return json({ status: "accepted" }, 202);
+    }
+    if (typeof ticket !== "string" || !uuid.test(ticket)) return json({ error: "unauthorized" }, 401);
+    if (await rpc("daisy_text_test_claim", { p_id: ticket }) !== true) return json({ error: "unauthorized" }, 401);
     if (!key) return json({ error: "no_model" }, 503);
     EdgeRuntime.waitUntil((async () => {
       await Promise.all(PEOPLE.map(async (p) => rpc("daisy_text_test_save", { p_id: ticket, p_result: await talk(p, key, model) }).catch((e) => console.error("daisy-texts save", e.message))));
