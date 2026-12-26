@@ -1,6 +1,6 @@
 // Shared pieces and brand styles.
 import { useState, type ReactNode } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import Svg, { Path, Rect } from 'react-native-svg';
 
@@ -8,11 +8,14 @@ export const N = '#021124', R = '#D22630', M = '#4F5C78', L = '#CFD6E3', W = '#E
 export const open = (u: string) => Linking.openURL(u).catch(() => Alert.alert("That didn't open", 'Please try again.'));
 export const Lock = () => <Svg width={14} height={16} viewBox="0 0 14 16"><Rect x={1} y={7} width={12} height={8} rx={1.5} fill={G} /><Path d="M4 7V4.5a3 3 0 0 1 6 0V7" fill="none" stroke={G} strokeWidth={1.8} /></Svg>;
 export const H = ({ children, big }: { children: ReactNode; big?: boolean }) => <Text accessibilityRole="header" style={big ? s.h1 : s.h2}>{children}</Text>;
+// On a computer every button lifts under the mouse. A phone has no mouse, so it lifts under the finger.
+export const LIFT = { dataSet: { lift: '1' } } as object, up = { transform: [{ translateY: -3 }], shadowColor: N, shadowOpacity: 0.26, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 8 };
+if (Platform.OS === 'web' && typeof document !== 'undefined') { const c = document.createElement('style'); c.textContent = '[role=button],[role=tab]{transition:transform .18s ease,box-shadow .18s ease}@media(hover:hover){[role=button]:not([aria-disabled=true]):not([disabled]):hover,[role=tab]:hover{transform:translateY(-3px)!important}[data-lift]:not([aria-disabled=true]):not([disabled]):hover{box-shadow:0 10px 20px rgba(2,17,36,.24)!important}}@media(prefers-reduced-motion:reduce){[role=button],[role=tab]{transition:none}}'; document.head.appendChild(c); }
 export const Btn = ({ t, on, line, off, dark }: { t: string; on: () => void; line?: boolean; off?: boolean; dark?: boolean }) => (
-  <Pressable accessibilityRole="button" disabled={off} onPress={on} style={({ pressed }) => [s.btn, dark && { backgroundColor: N }, line && s.line, off && s.off, pressed && { opacity: 0.75 }]}><Text style={[s.btnT, line && { color: N, fontSize: 16, fontWeight: '600' as const }, off && { color: '#6B7689' }]}>{t}</Text></Pressable>
+  <Pressable accessibilityRole="button" disabled={off} onPress={on} {...LIFT} style={({ pressed }) => [s.btn, dark && { backgroundColor: N }, line && s.line, off && s.off, pressed && up]}><Text style={[s.btnT, line && { color: N, fontSize: 16, fontWeight: '600' as const }, off && { color: '#6B7689' }]}>{t}</Text></Pressable>
 );
 export const Opt = ({ t, sel, on }: { t: string; sel: boolean; on: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityState={{ selected: sel }} onPress={on} style={[s.opt, sel && { backgroundColor: N }]}><Text style={[s.optT, sel && { color: '#fff' }]}>{t}</Text></Pressable>
+  <Pressable accessibilityRole="button" accessibilityState={{ selected: sel }} onPress={on} {...LIFT} style={({ pressed }) => [s.opt, { backgroundColor: sel ? N : '#fff' }, pressed && up]}><Text style={[s.optT, sel && { color: '#fff' }]}>{t}</Text></Pressable>
 );
 export function Slide({ label, v, min, max, step, show, on }: { label: string; v: number; min: number; max: number; step: number; show: (n: number) => string; on: (n: number) => void }) {
   return <View><View style={s.pair}><Text style={s.mut}>{label}</Text><Text style={s.val}>{show(v)}</Text></View>
@@ -44,7 +47,7 @@ export const Address = ({ v, on }: { v: Adr; on: (a: Adr) => void }) => <View st
 // Back and forward for anything with questions. Answers stay put, so they can go back and change one.
 export const Steer = ({ back, next, t = 'Next', off }: { back: (() => void) | null; next: () => void; t?: string; off?: boolean }) => <View style={{ flexDirection: 'row', gap: 12, paddingTop: 6 }}>
   <Pressable accessibilityRole="button" accessibilityLabel="Back" accessibilityState={{ disabled: !back }} disabled={!back} onPress={back || undefined} style={{ width: 108, minHeight: 58, borderRadius: 4, borderWidth: 1, borderColor: back ? N : L, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}><Arrow c={back ? N : L} /><Text style={{ fontSize: 17, fontWeight: '700', color: back ? N : '#A9B4C6' }}>Back</Text></Pressable>
-  <Pressable accessibilityRole="button" disabled={off} onPress={next} style={[s.btn, { flex: 1, flexDirection: 'row', gap: 8 }, off && s.off]}><Text style={[s.btnT, off && { color: M }]}>{t}</Text><Arrow c={off ? M : '#fff'} right /></Pressable></View>;
+  <Pressable accessibilityRole="button" disabled={off} onPress={next} {...LIFT} style={({ pressed }) => [s.btn, { flex: 1, flexDirection: 'row', gap: 8 }, off && s.off, pressed && up]}><Text style={[s.btnT, off && { color: M }]}>{t}</Text><Arrow c={off ? M : '#fff'} right /></Pressable></View>;
 const Arrow = ({ c, right }: { c: string; right?: boolean }) => <Svg width={18} height={18} viewBox="0 0 24 24"><Path d={right ? 'm9 5 7 7-7 7' : 'm15 5-7 7 7 7'} stroke={c} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>;
 
 export const s = StyleSheet.create({

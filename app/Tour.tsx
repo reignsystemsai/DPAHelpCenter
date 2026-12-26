@@ -1,11 +1,11 @@
 // The showings tour: a phone that plays itself, so buyers see how fast it is once showings are unlocked. Drawn in code, so it stays sharp and loads with the app.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, ClipPath, Defs, G as Group, Path, Rect } from 'react-native-svg';
 import { Pic, Stamp } from './Art';
 import type { Home } from './api';
-import { Btn, L, M, N, R, W } from './ui';
+import { Btn, L, LIFT, M, N, R, W, up } from './ui';
 
 type P = Animated.Value;
 const PW = 300, PH = 540, SAMPLE = (i: number) => ({ id: 'h' + i, sample: true, photos: [] }) as unknown as Home;
@@ -84,11 +84,16 @@ export default function Tour({ show, close, next, go }: { show: boolean; close: 
   </View></SafeAreaView></SafeAreaProvider></Modal>;
 }
 // The still that starts the tour.
-export const Play = ({ on }: { on: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel="Start here. Watch this first." onPress={on} style={({ pressed }) => [v.play, pressed && { opacity: 0.85 }]}><Svg width={64} height={64} viewBox="0 0 52 52"><Rect width={52} height={52} rx={26} fill={R} /><Path d="M21 16v20l16-10Z" fill="#fff" /></Svg><View style={{ flex: 1 }}><T z={20} w="700" c={N}>Watch this first</T><T z={15} w="400" c="#46536A">Learn how to schedule your showings.</T></View>
-  <View style={v.here}><T z={14} w="700" c="#fff">Start here</T></View></Pressable>;
+// It drifts up and down a little over the line where white meets navy, so it reads as floating.
+export const Play = ({ on }: { on: () => void }) => {
+  const y = useRef(new Animated.Value(0)).current;
+  useEffect(() => { let a: Animated.CompositeAnimation | null = null, off = false; AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((calm) => { if (calm || off) return; const go = (toValue: number) => Animated.timing(y, { toValue, duration: 1700, easing: Easing.inOut(Easing.sin), useNativeDriver: true }); a = Animated.loop(Animated.sequence([go(-7), go(0)])); a.start(); }); return () => { off = true; a?.stop(); }; }, []);
+  return <Animated.View style={{ transform: [{ translateY: y }] }}><Pressable accessibilityRole="button" accessibilityLabel="Start here. Watch this first." onPress={on} {...LIFT} style={({ pressed }) => [v.play, pressed && up]}><Svg width={64} height={64} viewBox="0 0 52 52"><Rect width={52} height={52} rx={26} fill={R} /><Path d="M21 16v20l16-10Z" fill="#fff" /></Svg><View style={{ flex: 1 }}><T z={20} w="700" c={N}>Watch this first</T><T z={15} w="400" c="#46536A">Learn how to schedule your showings.</T></View>
+  <View style={v.here}><T z={14} w="700" c="#fff">Start here</T></View></Pressable></Animated.View>;
+};
 const v = StyleSheet.create({
   phone: { width: PW, height: PH, borderRadius: 38, padding: 8, backgroundColor: '#33466B' }, screen: { flex: 1, borderRadius: 31, overflow: 'hidden', backgroundColor: '#fff' },
   chip: { height: 40, paddingHorizontal: 16, borderRadius: 4, borderWidth: 1, borderColor: L, justifyContent: 'center' }, time: { width: 117, height: 50, borderRadius: 4, borderWidth: 1, borderColor: N, alignItems: 'center', justifyContent: 'center' },
   finger: { position: 'absolute', left: -24, top: -24, width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(2,17,36,0.32)', borderWidth: 3, borderColor: '#fff' },
-  add: { width: 66, height: 36, borderRadius: 18, backgroundColor: R, alignItems: 'center', justifyContent: 'center' }, seg: { flex: 1, height: 4, backgroundColor: 'rgba(255,255,255,0.28)' }, play: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: '#fff', borderRadius: 14, padding: 16, paddingTop: 24, marginTop: 20, marginBottom: 8 }, here: { position: 'absolute', left: 16, top: -14, height: 28, borderRadius: 14, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: R },
+  add: { width: 66, height: 36, borderRadius: 18, backgroundColor: R, alignItems: 'center', justifyContent: 'center' }, seg: { flex: 1, height: 4, backgroundColor: 'rgba(255,255,255,0.28)' }, play: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: '#fff', borderRadius: 18, padding: 16, paddingTop: 24, marginTop: 20, marginBottom: 12, shadowColor: N, shadowOpacity: 0.34, shadowRadius: 26, shadowOffset: { width: 0, height: 16 }, elevation: 16 }, here: { position: 'absolute', left: 16, top: -14, height: 28, borderRadius: 14, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: R },
 });

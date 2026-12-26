@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { Btn, G, L, N, R, s } from './ui';
+import { Btn, G, L, LIFT, N, R, s, up } from './ui';
 
 export type Set4 = { min: number; max: number; beds: number; baths: number; sqft: number };
 const k = (n: number) => (n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : `$${Math.round(n / 1000)}K`), num = (n: number) => n.toLocaleString('en-US');
@@ -20,7 +20,7 @@ export default function Filters({ f, set, count }: { f: Set4; set: (p: Partial<S
   const keep = () => { let a = read(lo), b = read(hi); if (a && b && a > b) [a, b] = [b, a]; if (a !== f.min || b !== f.max) set({ min: a, max: b }); else { setLo(a ? '$' + num(a) : ''); setHi(b ? '$' + num(b) : ''); } };
   const type = (put: (t: string) => void) => (t: string) => { const n = t.replace(/\D/g, '').slice(0, 9); put(n ? '$' + num(+n) : ''); };
   const shut = () => { keep(); setOpen(false); }, any = f.min || f.max || f.beds || f.baths || f.sqft;
-  const Box = (t: string, v: string, on: boolean, wide?: boolean) => <Pressable key={t} accessibilityRole="button" accessibilityLabel={`${t}, ${v}`} onPress={() => setOpen(true)} style={({ pressed }) => [{ flex: wide ? 1.75 : 1, minWidth: 0, height: 58, borderRadius: 10, borderWidth: on ? 2 : 1, borderColor: on ? N : '#7A869C', backgroundColor: on ? '#EAF1FB' : '#fff', paddingHorizontal: on ? 9 : 10, justifyContent: 'center', gap: 1 }, pressed && { opacity: 0.7 }]}>
+  const Box = (t: string, v: string, on: boolean, wide?: boolean) => <Pressable key={t} accessibilityRole="button" accessibilityLabel={`${t}, ${v}`} onPress={() => setOpen(true)} {...LIFT} style={({ pressed }) => [{ flex: wide ? 1.75 : 1, minWidth: 0, height: 58, borderRadius: 10, borderWidth: on ? 2 : 1, borderColor: on ? N : '#7A869C', backgroundColor: on ? '#EAF1FB' : '#fff', paddingHorizontal: on ? 9 : 10, justifyContent: 'center', gap: 1 }, pressed && up]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ fontSize: 13, color: N }}>{t}</Text><Svg width={11} height={11} viewBox="0 0 24 24"><Path d="m4 8 8 8 8-8" stroke={N} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg></View>
     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: wide && v.length > 9 ? 13.5 : 15, fontWeight: '700', color: N }}>{v}</Text></Pressable>;
   const Money = (t: string, v: string, put: (x: string) => void, none: string) => <View style={{ flex: 1, minWidth: 0, gap: 6 }}><Text style={s.lab}>{t}</Text><TextInput accessibilityLabel={`${t} price`} value={v} onChangeText={type(put)} onBlur={keep} onSubmitEditing={keep} placeholder={none} placeholderTextColor={G} keyboardType="number-pad" returnKeyType="done" style={[s.inp, { borderRadius: 10 }]} /></View>;

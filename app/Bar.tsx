@@ -28,6 +28,6 @@ const b = StyleSheet.create({
   wrap: { position: 'absolute', left: 14, right: 14, height: 60, flexDirection: 'row' },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   home: { width: 50 }, bar: { flex: 1 }, tap: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 5, paddingBottom: 2 }, t: { fontSize: 11, fontWeight: '600', color: N },
-  orb: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: N, shadowOpacity: 0.24, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 8 }, down: { transform: [{ translateY: 2 }] },
+  orb: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: N, shadowOpacity: 0.24, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 8 }, down: { transform: [{ translateY: -4 }] },
   lock: { position: 'absolute', right: -4, top: -4, transform: [{ scale: 0.66 }] },
 });
