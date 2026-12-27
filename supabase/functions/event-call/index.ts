@@ -1,6 +1,6 @@
 // Daisy's calls before PREPHUB Live. Who she may call, and when, is decided in the database (20261226170000_event_track.sql).
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { eventBrief, eventClosings, eventTools } from "./daisy.mjs";
+import { eventBrief, eventClosings, eventOpening, eventTools } from "./daisy.mjs";
 import { TOPICS } from "../../../manager/event-track.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -28,7 +28,7 @@ async function voice(b: any) {
   if (b.action === "voice_context") {
     const c = await act(id, "context"); if (!c?.ok) throw new Problem(403, "locked");
     const p = { name: c.first, side: c.side, when: when(c.event, c.today), topic: (TOPICS as any)[c.event] || "the next steps toward a home" };
-    return { phone: "+1" + c.phone, name: String(c.first).trim().split(/\s+/)[0], kind: "event", mode: c.loop ? "loop" : "phone", instructions: eventBrief(p), tools: eventTools(c.side), closings: eventClosings(p), buyer: c.scene || "" };
+    return { phone: "+1" + c.phone, name: String(c.first).trim().split(/\s+/)[0], kind: "event", opening: eventOpening(p), mode: c.loop ? "loop" : "phone", instructions: eventBrief(p), tools: eventTools(c.side), closings: eventClosings(p), buyer: c.scene || "" };
   }
   if (b.action === "voice_tool") {
     if (b.name === "save_spot") return await act(id, "spot").catch(() => ({ saved: false }));
