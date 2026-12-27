@@ -28,7 +28,7 @@ export function renderDpaEmail({ title, preheader = "", eyebrow = "PREPHUB", bod
       <div style="display:none;max-height:0;overflow:hidden">${escapeDpaEmail(preheader)}</div>
       <div style="margin:0 24px;background:#FFFFFF;border-radius:6px;overflow:hidden">
         <div style="background:#021124;padding:40px 40px 44px;color:#FFFFFF">
-          <div style="font-weight:800;font-size:15px;letter-spacing:0.04em">DPA HELP CENTER</div>
+          <img src="https://www.dpahelpcenter.com/assets/logo/dpa-help-center-white.png" alt="DPA HELP CENTER" width="128" height="72" style="display:block;border:0;color:#FFFFFF;font:800 16px/1.2 Arial,sans-serif">
           <div style="height:2px;width:56px;background:#D22630;margin:18px 0"></div>
           <div style="font-size:12px;letter-spacing:0.28em;color:#C9D6F2;font-weight:600">${escapeDpaEmail(eyebrow)}</div>
           <h1 style="margin:14px 0 0;font-family:Gelasio,Georgia,serif;font-weight:700;font-size:36px;line-height:1.08;color:#FFFFFF">${escapeDpaEmail(title)}</h1>

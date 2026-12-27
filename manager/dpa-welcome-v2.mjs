@@ -54,7 +54,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EFF5FF"><tr><td class="wrap" align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:600px;background:#ffffff;border-radius:6px"><tr><td class="in" style="padding:36px 40px;font-family:${SANS};color:${N}">
 
- <div style="font:900 20px/1 ${SANS};letter-spacing:.14em;color:${N}">DPA HELP CENTER</div>
+ <img src="https://www.dpahelpcenter.com/assets/logo/dpa-help-center.png" alt="DPA HELP CENTER" width="128" height="72" style="display:block;border:0;color:#021124;font:800 16px/1.2 Arial,sans-serif">
  <div style="height:3px;width:56px;background:${R};margin:14px 0 30px;font-size:0;line-height:0">&nbsp;</div>
 
  <h1 class="big" style="margin:0;font:800 40px/1.1 ${SANS};letter-spacing:-.025em;color:${N}">Congratulations${name ? ", " + esc(name) : ""} &#127881;</h1>

@@ -1,4 +1,4 @@
-#documents-workstation{--dw-navy:#021124;--dw-blue:#0057b8;--dw-line:#d6dde8;--dw-muted:#637086}
+#documents-workstation{--dw-navy:#021124;--dw-blue:#021124;--dw-line:#d6dde8;--dw-muted:#637086}
 #documents-workstation .intro{max-width:850px}
 #documents-workstation button,#documents-workstation input,#documents-workstation textarea{font:inherit}
 #documents-workstation input,#documents-workstation textarea{width:100%;border:1px solid var(--dw-line);border-radius:3px;padding:12px;color:var(--dw-navy);background:#fff}

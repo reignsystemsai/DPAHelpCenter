@@ -35,7 +35,7 @@ test("emails can be unsubscribed, and only people with the switch off are offere
   for(const kind of ["email","email_next_day"]){const m=email({...p,kind},pub);assert.match(m.html,/Finish my results/);assert.match(m.html,/https:\/\/x\.co\/u/);assert.match(m.text,/Unsubscribe/);}
   assert.match(email({...p,kind:"email_next_day"},pub).html,/texts=1/);
   assert.doesNotMatch(email({...p,kind:"email_next_day",may_contact:true},pub).html,/texts=1/);
-  assert.doesNotMatch(email({...p,first:"<img src=x>",kind:"email"},pub).html,/<img/);
+  assert.doesNotMatch(email({...p,first:"<img src=x>",kind:"email"},pub).html,/<img src=x/);
 });
 test("Daisy has a last line for every ending and says she is an AI",()=>{
   const c=finishClosings({name:"Maria"});for(const o of finishTools.at(-1).parameters.properties.outcome.enum)assert.ok(c[o],o);
