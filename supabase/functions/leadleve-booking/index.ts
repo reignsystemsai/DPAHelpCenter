@@ -121,7 +121,7 @@ function icsFile(uid: string, start: Date, end: Date, phone: string, manage: str
 function dpaShell(inner: string) {
   return `<div style="background:#F4F7FC;padding:28px 12px;font-family:Inter,Arial,sans-serif;color:#021124">
 <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:22px;padding:32px 28px;box-shadow:0 18px 50px rgba(2,17,36,.06)">
-<div style="font-weight:900;font-size:20px;letter-spacing:-.01em"><span style="color:#D22630">DPA</span> HELP CENTER</div>
+<img src="https://www.dpahelpcenter.com/assets/logo/dpa-help-center.png" alt="DPA HELP CENTER" width="128" height="72" style="display:block;border:0;color:#021124;font:800 16px/1.2 Arial,sans-serif">
 ${inner}
 <p style="margin:26px 0 0;font-size:15px;line-height:1.6">Let's get you home,<br><b>The Down Payment Assistance Help Center LLC</b></p>
 </div>
