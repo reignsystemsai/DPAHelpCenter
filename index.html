@@ -1590,8 +1590,8 @@ wrap.innerHTML=`
 <div class="dpa-premium-title">What is your household income?</div>
 <div id="incomeDisplay" class="dpa-premium-value">${leadData.income_moved?fmt(leadData.household_income):"$"}</div>
 <div class="dpa-premium-explain">Slide to the yearly total for everyone 18 and older in the home.</div>
-<input id="incomeSlider" class="dpa-range" type="range" min="20000" max="200000" step="1000" value="${leadData.household_income}" oninput="dpaUpdatePremiumIncome(this.value)">
-<div class="dpa-range-labels"><span>$20K</span><span>$110K</span><span>$200K</span></div>
+<input id="incomeSlider" class="dpa-range" type="range" min="60000" max="200000" step="1000" value="${leadData.household_income}" oninput="dpaUpdatePremiumIncome(this.value)">
+<div class="dpa-range-labels"><span>$60K</span><span>$130K</span><span>$200K</span></div>
 <div class="hh" role="group" aria-label="People who will live in the home"><span>People in the home</span><div>${[1,2,3,4,5,6].map(n=>`<button type="button" aria-pressed="${leadData.household_size===n}" onclick="dpaSelectHousehold(this,${n})">${n===6?"6+":n}</button>`).join("")}</div></div>
 <button type="button" id="incomeNextBtn" class="dpa-submit" onclick="dpaIncomeNext()" disabled>CONTINUE</button>
 </div>`;
