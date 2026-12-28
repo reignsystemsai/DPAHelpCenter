@@ -23,6 +23,7 @@ import Profile, { Me } from './Profile';
 import Map from './Map';
 import ProSide, { PART_TABS, PRO_TABS } from './Pro';
 import Steps, { warm } from './Steps';
+import Signs from './Signs';
 import Talk from './Talk';
 import Tour, { Play } from './Tour';
 import { More, Plan, Route, ShowCard } from './Trips';
@@ -153,7 +154,7 @@ export default function App() {
   if (at === 'contact') ui = <View style={s.col}><H>Contact us</H><Text style={s.mut}>Questions about a home, your steps or getting ready? A real person will help.</Text><Btn t="Call (833) 302-8953" on={() => open(PHONE)} /><Btn line t="Email info@fthomebuyers.com" on={() => open('mailto:info@fthomebuyers.com')} /></View>;
   if (at === 'profile' && who) ui = <Profile who={who} token={d.token} set={setWho} />;
   if (at === 'paper') ui = <View style={s.col}><Pressable accessibilityRole="button" onPress={toDocs} style={s.link}><Text style={s.a}>Back</Text></Pressable><H>Buyer agreement</H><Text style={s.p}>{paper}</Text></View>;
-  if (at === 'docs') { const sendIt = <Btn line t="Send documents to my lender" on={() => open(DPA + '/prephub')} />, file = (k: string) => docs?.files.find((f) => f.kind === k); ui = <View style={s.col}><View style={{ gap: 4 }}><H>Documents</H><Text style={s.mut}>One place for you, your lender and your realtor. Add a file once and everyone stays on the same page.</Text></View><Err />
+  if (at === 'docs') { const sendIt = <Btn line t="Send documents to my lender" on={() => open(DPA + '/prephub')} />, file = (k: string) => docs?.files.find((f) => f.kind === k); ui = <View style={s.col}><View style={{ gap: 4 }}><H>Documents</H><Text style={s.mut}>One place for you, your lender and your realtor. Add a file once and everyone stays on the same page.</Text></View><Err />{on && <Signs token={token} name={who?.full} />}
     <View><Text style={s.b}>Your home purchase</Text><Text style={s.mut}>{docs || token ? 'Turn on who can see each one.' : 'Opens with your pre-approval code.'}</Text>{docs ? docs.files.filter((f) => !f.kind.startsWith('other:')).map((f) => <Paper key={f.kind} f={f} open={() => view(f.kind)} share={(y) => share(f.kind, y)} theirs={docs.theirs} lend={f.kind === 'purchase_contract' ? (y, to) => lend(f.kind, y, to) : undefined} />) : token ? <Wait rows={3} /> : ['Pre-approval letter', 'Buyer agreement', 'Purchase contract'].map((x) => <View key={x} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, borderBottomWidth: 1, borderBottomColor: L }}><Text style={[s.p, { flex: 1, fontWeight: '600' }]}>{x}</Text><Lock /></View>)}</View>
     {docs ? <Btn line off={busy} t={busy ? 'One moment' : file('purchase_contract')?.file ? 'Replace purchase contract' : 'Add purchase contract'} on={() => ask(() => add(token, 'purchase_contract')).then((r) => r && setDocs(r))} /> : !token && <Btn line t="Enter my pre-approval code" on={toCode} />}
     {docs && <Lenders docs={docs} token={token} set={setDocs} />}

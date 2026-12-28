@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { STEPS } from './stepList';
+import Signs, { Contact, useMine } from './Signs';
 import { Mate, Problem, Pro, Step, call } from './api';
 import { Btn, G, H, L, Lock, M, N, R, open, s } from './ui';
 
@@ -17,6 +18,7 @@ export default function Steps({ token, ready, jump, talk, go }: { token: string;
   const run = async (a: string, b: Record<string, unknown> = {}) => { setBusy(true); setErr(''); try { const r = await call<{ steps: Step[]; team?: Mate[] }>(a, token ? { token, ...b } : b); const n = { steps: token ? r.steps : r.steps.map((x) => ({ ...x, done: x.id === 'ready' && ready === 100 })), team: r.team || [] }; setD(n); if (token) kept = { token, d: n }; setPick(''); } catch (e) { setErr((e as Problem).message); } setBusy(false); };
   useEffect(() => { if (token) run('journey'); else setD(built('', ready)); }, [token]);
   useEffect(() => { if (jump) setAt(jump); }, [jump]);
+  const [mine] = useMine(token), deal = mine?.deal, APP: Record<string, string> = { ordered: 'The appraisal is ordered.', scheduled: 'The appraisal visit is scheduled.', done: 'The appraiser has visited the home.', in: 'The appraisal report is in.' };
   const now = d.steps.find((x) => !x.done)?.id || '', show = at || now, n = d.steps.filter((x) => x.done).length;
   const Card = ({ p, role, t }: { p: Pro; role: string; t: string }) => <View style={{ borderWidth: 1, borderColor: L, borderRadius: 4, padding: 16, gap: 10 }}><View><Text style={s.b}>{p.name}</Text>{p.person !== p.name && <Text style={s.mut}>{p.person}</Text>}{!!p.areas && <Text style={s.mut}>{p.areas}</Text>}<Text style={[s.mut, { color: R, fontWeight: '600' }]}>{t}</Text></View><View style={{ flexDirection: 'row', gap: 10 }}>{!!p.phone && <View style={{ flex: 1 }}><Btn line t="Call" on={() => open('tel:' + p.phone)} /></View>}{p.listed ? !!p.online && <View style={{ flex: 1.4 }}><Btn t={role === 'insurance' ? 'Get a quote' : 'Book online'} on={() => open(p.online!)} /></View> : <View style={{ flex: 1 }}><Btn line t="Message" on={() => talk(p.id, p.person)} /></View>}</View><Pressable accessibilityRole="button" onPress={() => setPick(pick === role ? '' : role)} style={s.link2}><Text style={s.a}>Pick someone else</Text></Pressable></View>;
   const Help = ({ role }: { role: string }) => { const m = d.team.find((x) => x.role === role); if (!m || role === 'loan' || role === 'realtor') return null; const list = m.choices || [], choose = !m.pro || pick === role;
@@ -30,6 +32,9 @@ export default function Steps({ token, ready, jump, talk, go }: { token: string;
           {x.id === 'ready' && !x.done && <Btn t={ready === null ? 'Check DPA eligibility' : 'Open my plan'} on={() => go(ready === null ? 'dpa' : 'plan')} />}
           {x.id === 'approved' && !x.done && <><Btn t={ready === null ? 'Get pre-approved' : 'Open my loan account'} on={() => go(ready === null ? 'dpa' : 'plan')} /><Btn line t="I have my code" on={() => go('unlock')} /></>}
           {x.id === 'shop' && !x.done && <Btn t="See homes" on={() => go('homes')} />}{x.id === 'contract' && !!token && <Btn line t="Add my purchase contract" on={() => go('docs')} />}
-          {token ? x.pros.map((r) => <Help key={r} role={r} />) : later && x.id !== 'shop' && <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Lock /><Text style={[s.mut, { flex: 1 }]}>Opens when you're pre-approved.</Text></View>}
+          {!!token && x.id === 'contract' && <Signs token={token} />}
+          {!!token && (x.id === 'deposit' || x.id === 'keys') && !!deal?.title && <Contact t="Your title company" p={deal.title} />}
+          {!!token && x.id === 'loan' && <>{!!deal?.lender && <Contact t="Your lender" p={deal.lender} />}{!!deal?.appraisal && <Text style={s.b}>{APP[deal.appraisal]}</Text>}{!!deal?.needs && <View><Text style={s.mut}>Your lender still needs</Text><Text style={s.b}>{deal.needs}</Text></View>}</>}
+          {token ? x.pros.filter((r) => !(r === 'title' && deal?.title)).map((r) => <Help key={r} role={r} />) : later && x.id !== 'shop' && <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Lock /><Text style={[s.mut, { flex: 1 }]}>Opens when you're pre-approved.</Text></View>}
           {!!token && i > 1 && <Btn line={x.done} dark={!x.done} t={x.done ? 'Not done yet' : 'Mark this step done'} on={() => { setAt(''); run('step', { step: x.id, done: !x.done }); }} />}</View>}</View></View>; })}</View></View>;
 }

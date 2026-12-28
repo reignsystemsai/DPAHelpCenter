@@ -1,7 +1,8 @@
 // @ts-nocheck
-// Daisy calls a home inspector or a home insurance company for one buyer. Her own script, shared with no other call.
+// Daisy calls the people working on one buyer's purchase. Inspection and insurance have one script, title and the lender have another. Shared with no other call.
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { brief, closings, tools } from "./daisy.ts";
+import * as DEAL from "./deal.ts";
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 const VOICE = "https://helux-ai-workforce.onrender.com/api/v1/ft-call";
@@ -15,13 +16,14 @@ async function dial(id: string) {
   take(await db.from("ft_calls").update({ status: "failed", ended_at: new Date().toISOString() }).eq("id", id)); return false;
 }
 async function voice(b: any) {
-  const c = await get(s(b.call_id)); if (!c?.ft_agents) return [404, { error: "No call." }];
-  const p = { company: c.ft_agents.company, kind: c.kind, buyer: c.buyer, ...c.ask };
-  if (b.action === "voice_context") return c.status !== "dialing" || (!c.practice && !(c.ft_agents.listed && c.ft_agents.active)) ? [403, { error: "locked" }] : [200, { phone: "+1" + c.ft_agents.phone, name: c.ft_agents.company, kind: "company", mode: c.practice ? "loop" : "phone", patient: 5, instructions: brief(p), tools: tools(c.kind), closings: closings(), buyer: c.practice || "" }];
+  const c = await get(s(b.call_id)); const deal = ["title", "lender"].includes(c?.kind), at = deal ? c.ask : c?.ft_agents; if (!at?.phone) return [404, { error: "No call." }];
+  const p = { company: at.company, kind: c.kind, buyer: c.buyer, ...c.ask };
+  if (b.action === "voice_context") return c.status !== "dialing" || (!c.practice && !deal && !(at.listed && at.active)) ? [403, { error: "locked" }] : [200, { phone: "+1" + at.phone, name: at.company, kind: "company", mode: c.practice ? "loop" : "phone", patient: 5, instructions: deal ? DEAL.brief(p) : brief(p), tools: deal ? DEAL.tools() : tools(c.kind), closings: closings(), buyer: c.practice || "" }];
   if (b.action === "voice_tool") {
     const a = b.args || {};
     if (b.name === "save_booking") { await add(c.id, { when: s(a.when), price: s(a.price), contact: s(a.contact), confirmation: s(a.confirmation) }); return [200, { saved: true, next: "Read the day, time and price back once, then finish the call." }]; }
     if (b.name === "save_quote") { await add(c.id, { price: s(a.price), contact: s(a.contact), need: s(a.need, 400) }); return [200, { saved: true, next: "Thank them and finish the call." }]; }
+    if (b.name === "save_answer") { const safe = (x: string) => x.replace(/\d{8,}/g, "(number left out)"); await add(c.id, { answer: safe(s(a.answer, 500)), need: safe(s(a.need, 400)), contact: s(a.contact) }); return [200, { saved: true, next: "Thank them and finish the call." }]; }
     if (b.name === "save_note") { await add(c.id, { notes: [...(c.result.notes || []), s(a.note, 400)].slice(0, 10) }); return [200, { saved: true }]; }
     if (b.name === "end_call") { await add(c.id, { outcome: s(a.outcome, 30) }); return [200, { ended: true }]; }
     return [200, { error: "Unknown tool" }];

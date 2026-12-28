@@ -8,10 +8,10 @@ export const useVoice = () => {
   const rec = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, sampleRate: 24000, numberOfChannels: 1, bitRate: 48000, isMeteringEnabled: true }), stopper = useRef<((keep: boolean) => void) | null>(null), player = useRef<AudioPlayer | null>(null);
   const hush = () => { player.current?.remove(); player.current = null; };
   useEffect(() => () => { stopper.current?.(false); hush(); }, []);
-  const listen = async (level: (n: number) => void): Promise<Clip | null> => {
+  const listen = async (level: (n: number) => void, rest = 1400, most = 20000): Promise<Clip | null> => {
     hush(); const p = await requestRecordingPermissionsAsync(); if (!p.granted) throw new Error('Turn on the microphone for FT Homebuyers in Settings, or type to Daisy instead.');
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true }); await rec.prepareToRecordAsync(); rec.record();
-    const keep = await new Promise<boolean>((done) => { let spoke = false, quiet = 0; const t0 = Date.now(), t = setInterval(() => { const db = rec.getStatus().metering ?? -60, loud = db > -34; level(Math.max(0, Math.min(1, (db + 55) / 45))); if (loud) { spoke = true; quiet = 0; } else quiet += 100; if ((spoke && quiet > 1400) || Date.now() - t0 > 20000) end(true); else if (!spoke && Date.now() - t0 > 8000) end(false); }, 100); const end = (k: boolean) => { clearInterval(t); stopper.current = null; done(k); }; stopper.current = end; });
+    const keep = await new Promise<boolean>((done) => { let spoke = false, quiet = 0; const t0 = Date.now(), t = setInterval(() => { const db = rec.getStatus().metering ?? -60, loud = db > -34; level(Math.max(0, Math.min(1, (db + 55) / 45))); if (loud) { spoke = true; quiet = 0; } else quiet += 100; if ((spoke && quiet > rest) || Date.now() - t0 > most) end(true); else if (!spoke && Date.now() - t0 > 8000) end(false); }, 100); const end = (k: boolean) => { clearInterval(t); stopper.current = null; done(k); }; stopper.current = end; });
     await rec.stop(); await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }); if (!keep || !rec.uri) return null;
     const f = new File(rec.uri), audio = await f.base64(); try { f.delete(); } catch {} return { audio, mime: 'audio/m4a' };
   };
