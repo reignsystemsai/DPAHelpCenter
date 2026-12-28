@@ -70,7 +70,7 @@ const card = p => `<details class="sd-card"><summary>
 /** Newest first, one line per program and kind, so a daily scan never floods the desk. */
 export function recent(updates, max = 6) {
   const seen = new Set();
-  return updates.filter(u => { const k = u.program_slug + u.kind; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, max);
+  return updates.filter(u => { const k = (u.program_slug || u.what) + u.kind; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, max);
 }
 const KIND = { opened: 'ok', 'new program': 'ok', 'opening soon': 'mid', 'running low': 'off', closed: 'off', paused: 'off', 'rule change': 'mid', correction: 'mid' };
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
