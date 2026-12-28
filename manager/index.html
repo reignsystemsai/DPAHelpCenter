@@ -280,6 +280,7 @@
             <button class="nav-btn" data-view="credit">Credit Department</button>
             <button class="nav-btn" data-view="tax">Tax Department</button>
             <button class="nav-btn" data-view="review">Income Department</button>
+            <button class="nav-btn" data-view="scenario-desk">DPA Scenario Desk</button>
             <button class="nav-btn nav-placeholder" type="button" disabled aria-disabled="true">Solar Department<span class="nav-placeholder-tag">Later</span></button>
           </div>
         </div>
@@ -447,6 +448,7 @@
         </section>
 
         <section class="view" id="view-calendar"><div id="dougCalendar"></div></section>
+        <section class="view" id="view-scenario-desk"><div id="scenarioDesk"></div></section>
         <section class="view" id="view-referral-agreements"><div id="referralAgreements"></div></section>
         <section class="view" id="view-buyer-agreements"><div id="buyerAgreements"></div></section>
         <section class="view" id="view-prephub">
@@ -1308,7 +1310,7 @@
 
     const titles={
       calendar:["Calendar","Calls 2–4 PM · Showings 5–8 PM · Classes and webinars blocked."],
-      "buyer-agreements":["Buyer Agreements","Every agreement buyers sign on FT Homebuyers."],"referral-agreements":["Referral Agreements","Every La Rosa Realty Referral Agreement signed in RealtorLeve."],"build-board":["Build Board","GitHub work cards by worker"],
+      "scenario-desk":["DPA Scenario Desk","Put in one buyer and see the programs and combinations that fit."],"buyer-agreements":["Buyer Agreements","Every agreement buyers sign on FT Homebuyers."],"referral-agreements":["Referral Agreements","Every La Rosa Realty Referral Agreement signed in RealtorLeve."],"build-board":["Build Board","GitHub work cards by worker"],
       crm:["DPA Department","Qualified buyers moving from readiness to closing."],
       credit:["Credit Department","Credit readiness, bureau work, disputes and PrepHub routing."],
       tax:["Tax Department","Tax-filing readiness, active work and PrepHub return routing."],
@@ -2533,7 +2535,7 @@
       window.open(url,"_blank","noopener");
     });
     const initialView=new URLSearchParams(location.search).get("view");
-    if(initialView==="prephub"||initialView==="marketing"||initialView==="webinar"||initialView==="self-audit"||initialView==="engagement"||initialView==="build-board")document.querySelector('[data-view="'+initialView+'"]').click();
+    if(initialView==="prephub"||initialView==="marketing"||initialView==="webinar"||initialView==="self-audit"||initialView==="engagement"||initialView==="build-board"||initialView==="scenario-desk")document.querySelector('[data-view="'+initialView+'"]').click();
     document.getElementById("webinarAnalyticsSelect").addEventListener("change",async event=>{await selectWebinar(event.target.value);refreshWebinarAnalytics()});
     document.getElementById("publishWebinar").addEventListener("click",activateWebinar);
     document.getElementById("webinarVideoFile").addEventListener("change",async event=>{
@@ -2665,6 +2667,8 @@
 <link rel="stylesheet" href="/manager/mobile.css?v=2">
 <script type="module" src="/manager/referral-agreements.mjs?v=2"></script>
 <script type="module" src="/manager/buyer-agreements.mjs?v=1"></script>
+<link rel="stylesheet" href="/manager/scenario-desk.css?v=1">
+<script type="module" src="/manager/scenario-desk.mjs?v=1"></script>
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-2"></script>
