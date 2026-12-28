@@ -51,8 +51,8 @@ test('the watch list shows one line per program and kind, newest first', () => {
   const u = [{ program_slug: 'a', kind: 'closed', n: 2 }, { program_slug: 'a', kind: 'closed', n: 1 }, { program_slug: 'b', kind: 'opened', n: 3 }];
   assert.deepEqual(recent(u).map(x => x.n), [2, 3]);
 });
-test('580 to 599: enough saved is ready for FHA, no savings on file means ask', () => {
+test('580 to 599: $5,000 or more saved is ready for FHA, no savings on file means ask', () => {
   const l = (savings_range, o = {}) => fhaCall({ credit_score: 590, home_price: 300000, household_income: 75000, employment_history: 'employed_2_years', tax_return_history: '2_years', assessment: { savings_range }, ...o }).step;
-  assert.equal(l('20000+'), 'ready'); assert.equal(l('0'), 'boost'); assert.equal(l('15000-20000'), 'boost'); assert.equal(l(), 'ask');
+  assert.equal(l('20000+'), 'ready'); assert.equal(l('0'), 'boost'); assert.equal(l('2500-5000'), 'boost'); assert.equal(l('5000-10000'), 'ready'); assert.equal(l(), 'ask');
   assert.equal(l('20000+', { home_price: 400000 }), 'income'); assert.equal(l('20000+', { employment_history: 'in_and_out_of_work' }), 'papers'); assert.equal(l('15000-20000', { home_price: 200000 }), 'ready');
 });

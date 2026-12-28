@@ -124,23 +124,23 @@ export const GOOD_INCOME = 70000;
 /** Client filter: score range, and income of $70,000 or more. */
 export const wanted = (c, score, rich) => { const s = c.lead.credit_score || 0; return (score === 'all' || (score === '640' ? s >= 640 : score === '580' ? s >= 580 && s < 600 : s >= 600 && s < 640)) && (!rich || (c.lead.household_income || 0) >= GOOD_INCOME); };
 export const canSend = (c, sent, now = Date.now()) => !c.missing && !c.archived && c.programs.length > 0 && !(sent[c.lead_id] && now - new Date(sent[c.lead_id]) < 7 * 864e5);
-/** 580 to 599: FHA takes 580 and up with 3.5% down. Same math as the website: closing costs at 3% of the price, home price up to 4.5 times income. */
+/** 580 to 599: FHA takes 580 and up with 3.5% down. Same rule as the website: $5,000 or more saved, home price up to 4.5 times income. */
 export const SAVED = { 0: ['$0 saved', 0], '2500-5000': ['$2,500 to $5,000 saved', 2500], '5000-10000': ['$5,000 to $10,000 saved', 5000], '10000-15000': ['$10,000 to $15,000 saved', 10000], '15000-20000': ['$15,000 to $20,000 saved', 15000], '20000+': ['$20,000+ saved', 20000] };
 export const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' };
 export function fhaCall(l) {
   const price = Number(l.home_price) || 0, saved = SAVED[l.assessment?.savings_range], down = Math.round(price * 0.035);
   const papers = /^(employed|switched|recent_college|yes)/i.test(l.employment_history || '') && /2.?_?years/i.test(l.tax_return_history || '');
-  const enough = saved && price && (l.assessment.savings_range === '20000+' ? saved[1] >= down : saved[1] >= price * 0.065);
+  const enough = saved && saved[1] >= 5000;
   const fits = price > 0 && price <= (Number(l.household_income) || 0) * 4.5 && price * 0.965 <= 541287;
   const step = !price ? 'price' : !papers ? 'papers' : !fits ? 'income' : !saved ? 'ask' : enough ? 'ready' : 'boost';
   return { step, down, papers };
 }
-const FHA = { ready: ['Ready for FHA', 'Go now. They told us they have enough saved for FHA. Send them to the application.'], ask: ['Ask savings', 'Ask how much they have saved. The rest lines up for FHA.'], boost: ['Get to 600', 'Not enough saved for FHA yet. Getting to 600 could open down payment assistance.'], income: ['Home price too high', 'Talk about a lower home price. This one looks high for their income or for the FHA limit.'], papers: ['Work or taxes first', 'Two years of work and tax returns still need to be finished.'], price: ['Needs home price', 'Add their home price to their record.'] };
+const FHA = { ready: ['Ready for FHA', 'Go now. They have $5,000 or more saved. Send them to the application.'], ask: ['Ask savings', 'Ask how much they have saved. The rest lines up for FHA.'], boost: ['Get to 600', 'Under $5,000 saved. Getting to 600 could open down payment assistance.'], income: ['Home price too high', 'Talk about a lower home price. This one looks high for their income or for the FHA limit.'], papers: ['Work or taxes first', 'Two years of work and tax returns still need to be finished.'], price: ['Needs home price', 'Add their home price to their record.'] };
 const FHA_ORDER = Object.keys(FHA);
 const fhaRow = l => { const f = fhaCall(l), [pill, say] = FHA[f.step], a = l.assessment || {};
   return `<details class="sd-card"><summary><span class="sd-name"><b>${esc(`${l.first_name || ''} ${l.last_name || ''}`.trim() || 'No name')}</b><small>${esc([l.city, l.credit_score + ' score', l.household_income && money(l.household_income) + ' income', SAVED[a.savings_range]?.[0], PAY[a.pay_type]].filter(Boolean).join(' · '))}</small></span>
     <span class="sd-amt">${f.down ? `<small>3.5% down</small>${money(f.down)}` : ''}</span><span class="sd-pill ${f.step === 'ready' ? 'ok' : 'mid'}">${pill}</span></summary>
-    <p class="sd-open"><b>${say}</b>${l.home_price ? ` Home price ${money(l.home_price)}, so ${money(f.down)} down plus closing costs.` : ''}${l.credit_score === 580 && !a.savings_range ? ' 580 was the lowest the old form allowed, so confirm the score.' : ''}</p></details>`; };
+    <p class="sd-open"><b>${say}</b>${l.home_price ? ` Home price ${money(l.home_price)}, so ${money(f.down)} down plus closing costs.` : ''}${l.credit_score === 580 ? ' 580 is the lowest the form allows, so confirm the score.' : ''}</p></details>`; };
 
 /** What a 600 to 639 client can get today against what a 640 score would add. */
 export function nowVs640(c) {
