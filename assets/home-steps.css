@@ -201,3 +201,4 @@
 .fx .hero-job{display:flex;align-items:flex-start;gap:14px;margin:20px 0 24px;font-size:17px;line-height:1.4;color:var(--n);text-align:left;cursor:pointer}.fx .hero-job input{flex:none;width:24px;height:24px;margin:0;accent-color:#D22630}
 @media(max-width:520px){.fx .hh div{width:100%;justify-content:space-between}.fx .hh button{width:46px;height:46px}}
 @media(max-width:820px){.fx .pm-h{font-size:34px}.fx .pm-list b{font-size:23px}.fx .pm-next p{font-size:17px}}
+.fx .first-note{margin:0 0 20px;font-size:17px;line-height:1.45;color:var(--s);text-align:inherit}.fx .first-note[hidden]{display:none}

@@ -754,6 +754,7 @@ app.innerHTML=`
 <div id="screenOne" class="dpa-step-screen show">
 <div class="dpa-question-kicker">Check Your Eligibility</div>
 <div class="dpa-question">Are you a first-time homebuyer?</div>
+<p id="firstHomeNote" class="first-note">A first-time homebuyer is someone who has not owned a home in the past three years.</p>
 <div id="firstHomeBtns" class="dpa-btns">
 <button type="button" class="dpa-choice primary" onclick="dpaShowLocation()">YES</button>
 <button type="button" class="dpa-choice" onclick="dpaNoPath()">NO</button>
@@ -885,6 +886,10 @@ app.innerHTML=`
 <article class="ga-program" id="flOrange">
 <button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('flOrange')"><span><span class="ga-program-name">Orange County Down Payment Assistance</span><span class="ga-program-status">General applications paused</span></span><span class="ga-program-cap">Up to $70,000</span><span class="ga-chevron">›</span></button>
 <div class="ga-program-detail"><ul class="ga-facts"><li>Helps eligible first-time homebuyers purchase in Orange County, Florida. Assistance depends on household income and size.</li><li>General applications are paused. The county lists exceptions for certain newly built homes.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Orange County Down Payment Assistance', 'FL')">CHECK MY ELIGIBILITY</button></div>
+</article>
+<article class="ga-program" id="flLender">
+<button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('flLender')"><span><span class="ga-program-name">Lender Down Payment Assistance</span></span><span class="ga-program-cap">Up to 5%</span><span class="ga-chevron">›</span></button>
+<div class="ga-program-detail"><ul class="ga-facts"><li>Up to 5% of the home price toward your down payment / closing costs, with an FHA home loan.</li><li>Credit scores from 600. The 5% option is repaid monthly over 10 years.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Lender Down Payment Assistance', 'FL')">CHECK MY ELIGIBILITY</button></div>
 </article>
 </div>
 </div>
@@ -1344,6 +1349,7 @@ document.getElementById("locationNextBtn").classList.remove("ready");
 const program=document.getElementById("gaEntryProgram");
 program.classList.toggle("show",program.dataset.state===state);
 document.getElementById("firstHomeBtns").style.display="grid";
+document.getElementById("firstHomeNote").hidden=false;
 document.querySelector("#screenOne .dpa-question-kicker").textContent=buyerStates[state];
 document.querySelector("#screenOne .dpa-question").textContent="Are you a first-time homebuyer?";
 document.getElementById("buyerZipNote").hidden=true;
@@ -1356,6 +1362,7 @@ leadData.first_home=answer;
 if(answer==="no")document.getElementById("gaEntryProgram").classList.remove("show");
 leadData.submission_stage=answer==="yes"?"First Home Yes":"First Home No";
 document.getElementById("firstHomeBtns").style.display="none";
+document.getElementById("firstHomeNote").hidden=true;
 document.querySelector("#screenOne .dpa-question-kicker").textContent="YOUR LOCATION";
 document.querySelector("#screenOne .dpa-question").textContent="Where in "+buyerStates[leadData.state]+" would you like to own a home?";
 document.getElementById("locationBox").classList.add("show");
