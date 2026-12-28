@@ -7,7 +7,7 @@ import { Board, Home, Showing, Slot, Who, call, mapsTo, route } from './api';
 import { money } from './lead';
 import { Mic, URL_ } from './Daisy';
 import { useVoice } from './useVoice';
-import { Address, Adr, Btn, G, H, L, N, NOWHERE, R, W, line, open, s, wrong } from './ui';
+import { Back, Address, Adr, Btn, G, H, L, N, NOWHERE, R, W, line, open, s, wrong } from './ui';
 
 type Stop = { set?: boolean; h: Home; at: string; day: string; time: string; drive: number | null };
 type Trip = { stops: Stop[]; home: number | null; miles: number; saves: number; rough?: boolean; from: string | null; to: string | null; trip: unknown };
@@ -37,7 +37,7 @@ export function Move({ tok, id, address, done, back }: { tok: string; id: string
   const [f, setF] = useState<Fix | null>(null), [open_, setOpen_] = useState<Slot[]>([]), [day, setDay] = useState(''), [pick, setPick] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const go = async (x: Record<string, unknown>) => { setBusy(true); setErr(''); try { const r = await call<Fix & Board>('pro_move', { pro_token: tok, id, ...x }); if (r.showings) done(r); else if (r.open) { setOpen_(r.open); setDay(r.open.some((x) => x.day === r.day) ? r.day! : r.open[0]?.day || ''); } else if (r.stops) { setF(r); if (r.fresh) setErr('Something just changed, so here is the new best route.'); } } catch (e) { setErr((e as Error).message); } setBusy(false); };
   useEffect(() => { go({}); }, []);
-  return <View style={s.col}><Pressable accessibilityRole="button" onPress={f?.stops ? () => { setF(null); setErr(''); } : back} style={s.link}><Text style={s.a}>Back</Text></Pressable>
+  return <View style={s.col}><Back on={f?.stops ? () => { setF(null); setErr(''); } : back} />
     {f?.stops ? <><View style={{ gap: 6 }}><H>Here's your best route now</H><Text style={s.mut}>{f.stops.some((x) => x.was && x.id !== id) ? 'We moved the rest around the new time so you stay on track.' : 'Nothing else has to move.'}</Text></View>
       <View>{f.stops.map((x, i) => <View key={x.id}>{(!i || f.stops![i - 1].day !== x.day) && <Text style={[s.b, { color: R, paddingTop: i ? 18 : 0 }]}>{x.day}</Text>}<Drive m={x.drive} /><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 }}><Num n={i + 1} /><View style={{ flex: 1 }}><Text style={s.b}>{x.time}{x.set ? ', set' : ''}</Text><Text style={s.mut}>{x.h.address}, {x.h.city}</Text>{!!x.was && <Text style={[s.small, { color: R, fontWeight: '600' }]}>Was {x.was}</Text>}{x.tight && <Text style={[s.small, { color: '#A5141E', fontWeight: '600' }]}>This one is tight. Call ahead.</Text>}</View></View></View>)}</View>
       {!!err && <Text accessibilityRole="alert" style={s.err}>{err}</Text>}<Btn off={busy} t={busy ? 'One moment' : 'Use this route'} on={() => go({ at: pick, sure: f.stops!.map((x) => [x.id, x.at]) })} /><Text style={s.mut}>Your buyer gets a text with the new times. Homes that aren't set still need the listing office to agree.</Text></>

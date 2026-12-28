@@ -10,7 +10,7 @@ import Map from './Map';
 import { Move, Num } from './Trips';
 import { Board, Problem, call, face, mapsTo, route } from './api';
 import { money } from './lead';
-import { Btn, Field, H, L, N, Phone, R, W, open, Wait, s } from './ui';
+import { Back, Btn, Field, H, L, N, Phone, R, W, open, Wait, s } from './ui';
 
 export const PRO_TABS = ['Showings', 'Calendar', 'Documents', 'Inbox'] as const, PART_TABS = ['Clients', 'Inbox'] as const;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], HOURS = [['Off', '', ''], ['Mornings, 9 to 12', '09:00', '12:00'], ['Afternoons, 12 to 5', '12:00', '17:00'], ['Evenings, 5 to 8', '17:00', '20:00'], ['10 AM to 6 PM', '10:00', '18:00'], ['All day, 9 to 8', '09:00', '20:00']];
@@ -31,9 +31,9 @@ export default function ProSide({ tab, setTab, role, leave, preview, top }: { ta
   if (!b) return <View style={s.col}>{err ? <Text style={s.p}>{err}</Text> : <Wait rows={5} />}{!!err && <Btn t="Try again" on={() => run('pro_board')} />}</View>;
   const chat = b.clients.find((c) => c.id === who); if (chat) return <Talk title={chat.first} me="agent" get="pro_talk" say="pro_say" auth={{ pro_token: tok, client: chat.id }} back={() => { setWho(''); run('pro_board'); }} />;
   if (deal && deal !== '?') return <OfferDesk key={deal} tok={tok} client={deal} top={top} back={() => { setDeal(''); run('pro_board'); top(); }} />;
-  if (deal) return <View style={s.col}><Pressable accessibilityRole="button" onPress={() => setDeal('')} style={s.link}><Text style={s.a}>Back</Text></Pressable><H>Who is the offer for?</H>{b.clients.map((c) => <Btn key={c.id} line t={c.first} on={() => setDeal(c.id)} />)}</View>;
+  if (deal) return <View style={s.col}><Back on={() => setDeal('')} /><H>Who is the offer for?</H>{b.clients.map((c) => <Btn key={c.id} line t={c.first} on={() => setDeal(c.id)} />)}</View>;
   const mv = b.showings.find((x) => x.id === move); if (mv) return <Move tok={tok} id={mv.id} address={`${mv.address}, ${mv.city}`} back={() => setMove('')} done={(r) => { setB(r); setMove(''); top(); }} />;
-  if (text) return <View style={s.col}><Pressable accessibilityRole="button" onPress={() => setText('')} style={s.link}><Text style={s.a}>Back</Text></Pressable><H>Buyer agreement</H><Text style={s.p}>{text}</Text></View>;
+  if (text) return <View style={s.col}><Back on={() => setText('')} /><H>Buyer agreement</H><Text style={s.p}>{text}</Text></View>;
   const view = (client: string, kind: string) => call<{ url?: string; text?: string }>('pro_doc', { pro_token: tok, client, kind }).then((r) => { if (r.url) open(r.url); else { setText(r.text || ''); top(); } }).catch((e) => setErr(e.message));
   const pic = async () => { setErr(''); setBusy(true); try { const r = await face(tok); if (r) setB(r); } catch (e) { setErr((e as Error).message); } setBusy(false); }, realtor = ['agent', 'owner'].includes(b.role);
   const n = b.showings.length, hello: Record<string, string> = { Showings: 'Assigned to you', Calendar: 'Clients only see times you are open', Documents: 'Only what your clients share with you', Inbox: 'Messages from your clients', Clients: 'Buyers who picked you' };

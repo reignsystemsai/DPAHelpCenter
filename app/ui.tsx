@@ -18,6 +18,8 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') { const c = docume
 export const Btn = ({ t, on, line, off, dark }: { t: string; on: () => void; line?: boolean; off?: boolean; dark?: boolean }) => (
   <Pressable accessibilityRole="button" disabled={off} onPress={on} {...LIFT} style={({ pressed }) => [s.btn, dark && { backgroundColor: N }, line && s.line, off && s.off, pressed && up]}><Text style={[s.btnT, line && { color: N, fontSize: 16, fontWeight: '600' as const }, off && { color: '#6B7689' }]}>{t}</Text></Pressable>
 );
+// One way back everywhere: a floating arrow, no words and no lines.
+export const Back = ({ on }: { on: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={on} hitSlop={6} style={({ pressed }) => [{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: N, shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 6 }, pressed && up]}><Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M19 12H5.500M11.500 5.500 5 12l6.500 6.500" stroke={R} strokeWidth={2.600} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg></Pressable>;
 export const Opt = ({ t, sel, on }: { t: string; sel: boolean; on: () => void }) => (
   <Pressable accessibilityRole="button" accessibilityState={{ selected: sel }} onPress={on} {...LIFT} style={({ pressed }) => [s.opt, { backgroundColor: sel ? N : '#fff' }, pressed && up]}><Text style={[s.optT, sel && { color: '#fff' }]}>{t}</Text></Pressable>
 );

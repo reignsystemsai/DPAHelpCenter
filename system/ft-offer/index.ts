@@ -2,7 +2,7 @@
 // Offers, start to finish: the realtor says the terms, the buyer signs, the seller signs, and the signed copy lands with the buyer's documents and their lender.
 // Made-up people can only ever sign the sample page. Real people only ever sign a real contract the agent added.
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { LOANS, MARK, missing, pages, rows, usd } from "./form.ts";
+import { LOANS, MARK, missing, pages, paper, rows, usd } from "./form.ts";
 import { hear, type } from "./words.ts";
 const env = (k: string) => (Deno.env.get(k) || "").trim(), db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } }), BUCKET = "ft-documents", LINK = "https://www.fthomebuyers.com/offer/?k=";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -29,6 +29,8 @@ async function build(o: any) {
   const old = o.doc_path; o.doc_path = path; o.doc_sha = await sha(pdf); take(await db.from("ft_offers").update({ doc_path: path, doc_sha: o.doc_sha }).eq("id", o.id)); if (old) await db.storage.from(BUCKET).remove([old]); return pdf.length;
 }
 const link = async (o: any) => o.doc_path ? take(await db.storage.from(BUCKET).createSignedUrl(o.doc_path, 600)).signedUrl : null;
+// The sample opens as words inside the app. A contract the agent added opens as its own pages.
+const show = async (o: any) => ({ url: await link(o), paper: o.base_path ? null : { title: "Offer to buy a home", home: o.home, parts: paper(o), signs: (await signs(o)).map((x: any) => ({ who: x.who, name: x.name, mark: x.mark, on: new Date(x.at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) })) } });
 const mark = (m: any) => { const x = String(m || ""); return x.length > 6 && x.length <= 12000 && MARK.test(x) ? x : null; };
 async function sign(o: any, who: string, b: any, req: Request) {
   const name = s(b.name); if (!/\S+\s+\S+/.test(name)) return "Type your first and last name."; if (b.mark && !mark(b.mark)) return "That signature didn't come through. Clear it and try again."; if (b.sha !== o.doc_sha) return "This offer was just updated. Read it again, then sign.";
@@ -107,7 +109,7 @@ async function agent(b: any, req: Request) {
     if (!new RegExp(`^${c.id}/contract-[0-9a-f-]{36}\\.pdf$`).test(String(b.done))) return no("Choose the file again."); try { const f = await file(b.done); if (new TextDecoder().decode(f.slice(0, 4)) !== "%PDF") throw 0; await pages({ ...o, terms: o.terms }, [], f); } catch { return no("We couldn't open that PDF. Save it again without a password, then add it."); }
     const old = o.base_path; if (!(await edit(o, o.terms, { base_path: b.done }))) return no("Everyone already signed this one.", 409); if (old) await db.storage.from(BUCKET).remove([old]); return await desk(a, c);
   }
-  if (b.action === "pro_view") { if (o.status === "draft" || !o.doc_path) await build(o); return { url: await link(o) }; }
+  if (b.action === "pro_view") { if (o.status === "draft" || !o.doc_path) await build(o); return await show(o); }
   if (b.action === "pro_send") {
     if (!["draft", "hold"].includes(o.status)) return no("This one was already sent.", 409); if (!a.signature) return { ...no("Save your signature first."), signature: true }; const m = missing(o); if (m.length) return no(`Add the ${m.join(", ")}.`); if (!o.base_path && !c.sample) return no("Add the filled-in contract first. The Florida contract isn't licensed for our system yet.");
     if (o.status === "hold") { if (!(await move(o, ["hold"], { status: o.seller_hash ? "seller" : "buyer" }))) return no("That offer just changed.", 409); return await desk(a, c); }
@@ -124,7 +126,7 @@ async function buyer(b: any, req: Request) {
   const c = /^[a-f0-9]{48}$/.test(b.token || "") ? take(await db.from("ft_clients").select("*").eq("token_hash", await sha(b.token)).gt("code_expires_at", new Date().toISOString()).maybeSingle()) : null; if (!c) return { ...no("Enter your pre-approval code again.", 401), locked: true };
   const list = async () => { const d = c.deal || {}; return { offers: (await offersOf(c)).filter((x: any) => x.status !== "draft").map(seen), deal: { title: d.title || null, lender: d.lender || null, appraisal: d.appraisal || null, needs: d.needs || null } }; };
   if (b.action === "offers") return await list(); const o = take(await db.from("ft_offers").select("*").eq("id", String(b.id)).eq("client_id", c.id).neq("status", "draft").maybeSingle()); if (!o) return no("That offer changed. Pull it up again.", 404);
-  if (b.action === "offer_view") return { url: await link(o) };
+  if (b.action === "offer_view") return await show(o);
   if (b.action === "offer_sign") {
     if (o.status !== "buyer") return no("This one isn't waiting for you.", 409); const e = await sign(o, "buyer", b, req); if (e) return no(e); const k = hex(24), a = take(await db.from("ft_agents").select("*").eq("id", o.agent_id).single()); await build(o); if (!(await move(o, ["buyer"], { status: "seller", seller_hash: await sha(k) }))) return no("This offer just changed. Pull it up again.", 409);
     const sent = !c.sample && o.terms.seller_email ? await toSeller(o, k, a) : false; await tellPro(o.agent_id, `${c.first_name} signed the offer on ${o.home.address}.\n\n${sent ? "It's on its way to the listing agent now." : "Open the app to send it to the listing agent."}`); return { ...(await list()), ...(c.sample ? { seller: "/offer/?k=" + k } : {}) };
@@ -135,7 +137,7 @@ async function buyer(b: any, req: Request) {
 // ---- The seller, from their private link
 async function seller(b: any, req: Request) {
   const o = /^[a-f0-9]{48}$/.test(b.k || "") ? take(await db.from("ft_offers").select("*").eq("seller_hash", await sha(b.k)).maybeSingle()) : null; if (!o) return no("This link isn't open anymore. Ask the buyer's agent for a new one.", 404);
-  const a = take(await db.from("ft_agents").select("first_name,last_name,phone").eq("id", o.agent_id).single()), view = async () => ({ home: o.home, buyer: o.buyer, rows: rows(o), status: o.status, sha: o.doc_sha, late: !!o.terms.expires && o.terms.expires < today(), agent: { name: `${a.first_name} ${a.last_name}`, phone: a.phone }, seller: o.terms.seller || "", asked: !!o.ask, url: await link(o) });
+  const a = take(await db.from("ft_agents").select("first_name,last_name,phone").eq("id", o.agent_id).single()), view = async () => ({ home: o.home, buyer: o.buyer, rows: rows(o), status: o.status, sha: o.doc_sha, late: !!o.terms.expires && o.terms.expires < today(), agent: { name: `${a.first_name} ${a.last_name}`, phone: a.phone }, seller: o.terms.seller || "", asked: !!o.ask, ...(await show(o)) });
   if (b.action === "seller") { if (!o.seller_opened) take(await db.from("ft_offers").update({ seller_opened: new Date().toISOString() }).eq("id", o.id)); return await view(); }
   if (o.status !== "seller") return no(o.status === "hold" ? "This offer is on hold. Call the buyer's agent." : "This offer was already answered.", 409); if (o.terms.expires && o.terms.expires < today()) return no("This offer has ended. Call the buyer's agent.", 410);
   if (b.action === "seller_ask") { const t = s(b.text, 600); if (t.length < 3) return no("Tell the buyer what you'd like to change."); if (!(await move(o, ["seller"], { ask: t }))) return no("This offer just changed.", 409); await tellPro(o.agent_id, `The seller asked for a change on ${o.home.address}.\n\n"${t.slice(0, 200)}"\n\nOpen the app to answer.`); return await view(); }
