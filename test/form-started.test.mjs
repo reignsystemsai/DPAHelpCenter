@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {digits,STOPPED} from "../manager/form-started.mjs";
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 const html=read("index.html"),sql=read("supabase/migrations/20261226140000_form_started.sql");
-test("tapping YES, I WANT HELP saves their contact info before any question",()=>{
+test("tapping Yes, I want help saves their contact info before any question",()=>{
   const tap=html.slice(html.indexOf("window.dpaSaveLeadAndContinue"),html.indexOf("function dpaRenderQuestion"));
   assert.ok(tap.indexOf("leadData.application_terms=")<tap.indexOf('dpaSaveStart("credit")'));
   assert.ok(tap.indexOf('dpaSaveStart("credit")')<tap.indexOf("dpaGoToStep(3),300"));
