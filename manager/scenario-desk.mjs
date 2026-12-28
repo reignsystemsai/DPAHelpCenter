@@ -18,9 +18,9 @@ export function place(text, zips) {
   return hit ? { zip: hit.zip, city: (hit.cities || []).find(c => cityKey(c) === k) || hit.city } : null;
 }
 /** Programs split the way the desk shows them. */
-export function groups(programs) {
-  const of = r => programs.filter(p => p.result === r);
-  return { fit: of('POSSIBLE FIT'), info: of('NEED INFO'), nofunds: of('NO FUNDS NOW'), lender: of('NEEDS LENDER APPROVAL'), no: of('NO') };
+export function groups(programs, rules = {}) {
+  const known = p => rules[p.slug]?.rules_loaded !== false, of = (...r) => programs.filter(p => r.includes(p.result)), when = p => rules[p.slug]?.opens_on || '9999';
+  return { fit: of('POSSIBLE FIT'), later: of('NO FUNDS NOW').filter(known).sort((a, b) => when(a).localeCompare(when(b))), tbd: [...of('NEEDS LENDER APPROVAL', 'NEED INFO'), ...of('NO FUNDS NOW').filter(p => !known(p))], no: of('NO') };
 }
 export const bestStack = stacks => (stacks || []).find(s => s.status === 'ALLOWED BY BOTH') || null;
 
@@ -59,10 +59,12 @@ function rulesFor(p) {
     ${row('Checked', p.last_checked && day(p.last_checked))}
   </dl>${link ? `<a class="sd-link" href="${esc(link)}" target="_blank" rel="noopener">Open the program’s own page</a>` : ''}`;
 }
+const opens = p => { const d = state.rules[p.slug]?.opens_on; return d ? 'Opens ' + day(d) : 'No date yet'; };
 const card = p => `<details class="sd-card"><summary>
     <span class="sd-name"><b>${esc(p.program)}</b><small>${esc(p.agency)}</small></span>
     <span class="sd-amt">${p.est_max_amount != null ? `<small>up to</small>${money(p.est_max_amount)}` : '<small>amount</small>Ask'}</span>
-    ${pill(p.funding_status)}</summary>
+    ${p.result === 'NO FUNDS NOW' ? `<span class="sd-pill mid">${opens(p)}</span>` : pill(p.funding_status)}</summary>
+    ${p.result === 'NO FUNDS NOW' && state.rules[p.slug]?.opens_note ? `<p class="sd-open">${esc(state.rules[p.slug].opens_note)}</p>` : ''}
     ${p.why_not?.length ? `<ul class="sd-why">${p.why_not.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     ${rulesFor(p)}
     ${p.to_confirm?.length && !p.why_not?.length ? `<div class="sd-check"><b>Confirm first</b><ul>${p.to_confirm.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
@@ -75,7 +77,7 @@ export function recent(updates, max = 6) {
 const KIND = { opened: 'ok', 'new program': 'ok', 'opening soon': 'mid', 'running low': 'off', closed: 'off', paused: 'off', 'rule change': 'mid', correction: 'mid' };
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 function tracking() {
-  const u = recent(state.updates), f = state.funding, last = f[f.length - 1], w = state.watch, soon = w.filter(p => p.opens_on || (p.opens_note && ['closed', 'paused'].includes(p.funding_status)));
+  const u = recent(state.updates), f = state.funding, last = f[f.length - 1], w = state.watch, soon = w.filter(p => p.uwm_listed && p.rules_loaded).filter(p => p.opens_on || (p.opens_note && ['closed', 'paused'].includes(p.funding_status)));
   const open = w.filter(p => p.funding_status === 'open').length, shut = w.filter(p => ['closed', 'paused'].includes(p.funding_status)).length;
   if (!u.length && !last && !w.length) return '';
   const pct = last?.amount_total ? Math.round(last.amount_left / last.amount_total * 100) : 0, m = n => '$' + Math.round(n / 1e6) + 'M';
@@ -84,7 +86,7 @@ function tracking() {
       ${last ? `<div><h4>Hometown Heroes money left</h4><strong>${last.is_floor ? 'Over ' : ''}${m(last.amount_left)}</strong><small>of ${m(last.amount_total)} · ${day(last.as_of)}</small>
         <div class="sd-bar" role="img" aria-label="${pct}% left"><b style="width:${pct}%"></b></div>
         <ul>${f.slice(-5).map(x => `<li><span>${day(x.as_of)}</span><b>${x.is_floor ? 'over ' : ''}${m(x.amount_left)}</b></li>`).join('')}</ul></div>` : ''}
-      ${soon.length ? `<div><h4>Opening dates</h4><ul class="sd-soon">${soon.sort((a, b) => (a.opens_on || '9').localeCompare(b.opens_on || '9')).map(p => `<li><b>${esc(p.name)}</b><span>${p.opens_on ? 'Expected ' + day(p.opens_on) : esc(p.opens_note)}</span></li>`).join('')}</ul></div>` : ''}
+      ${soon.length ? `<div><h4>Opening dates</h4><ul class="sd-soon">${soon.sort((a, b) => (a.opens_on || '9').localeCompare(b.opens_on || '9')).map(p => `<li><b>${esc(p.name)}</b><span>${esc(p.agency)}</span><span>${p.opens_on ? 'Expected ' + day(p.opens_on) : esc(p.opens_note)}</span></li>`).join('')}</ul></div>` : ''}
       <div><h4>Latest changes</h4>${u.length ? `<ul class="sd-news">${u.map(x => `<li><span class="sd-pill ${KIND[x.kind] || 'mid'}">${esc(cap(x.kind))}</span><small>${day(x.found_on)}</small><p>${esc(x.what)}${x.needs_review ? ' <b>Needs your review.</b>' : ''}</p></li>`).join('')}</ul>` : '<p>No changes found.</p>'}</div>
     </div></details>`;
 }
@@ -99,19 +101,17 @@ function results() {
   if (state.error) return `<div class="sd-panel sd-msg">${esc(state.error)}</div>`;
   if (state.busy) return '<div class="sd-panel sd-msg">Checking every program…</div>';
   const o = state.out; if (!o) return '<div class="sd-panel sd-msg">Put in the buyer’s scenario, then tap Show programs.</div>';
-  const g = groups(o.programs), stacks = o.stacks || [], best = bestStack(stacks), f = o.fha_basics, top = g.fit.reduce((m, p) => Math.max(m, p.est_max_amount || 0), 0);
+  const g = groups(o.programs, state.rules), stacks = o.stacks || [], best = bestStack(stacks), f = o.fha_basics, top = g.fit.reduce((m, p) => Math.max(m, p.est_max_amount || 0), 0);
   const city = o.location?.possible_cities?.length === 1 ? o.location.possible_cities[0] : o.location?.county + ' County';
   return `<div class="sd-top"><div><small>${esc(city)}</small><strong>${g.fit.length}</strong><span>programs could fit</span></div>
       <div><small>Largest single program</small><strong>${top ? money(top) : '—'}</strong><span>before the 105% loan limit</span></div>
       <div><small>Best confirmed combination</small><strong>${best ? money(best.max_within_105_cltv) : '—'}</strong><span>${best ? esc(best.programs.join(' + ')) : 'none allowed in writing yet'}</span></div>
       ${f ? `<div><small>FHA basics</small><strong class="sd-word">${{ 'LOOKS OK': 'Looks OK', CHECK: 'Check', NO: 'No' }[f.result]}</strong><span>${esc(f.notes.filter(n => !/minimum score$/.test(n)).join('. ') || 'on a ' + money(f.loan_used) + ' loan')}</span></div>` : ''}</div>
-    <div class="sd-cols${g.lender.length ? '' : ' one'}">
-      ${g.lender.length ? `<aside>${section('Needs lender approval', g.lender, true, 'Real programs, but not on UWM’s approved list.')}</aside>` : ''}
-      <div>${section('Programs that fit', g.fit, true) || '<div class="sd-panel sd-msg">No loaded program fits this scenario yet. See the lists below for why.</div>'}
-        ${stacks.length ? `<details class="sd-sec" open><summary><h3>Combinations</h3><i>${stacks.length}</i></summary><p>Usable amount keeps all loans at or under 105% of the price.</p>${stacks.map(stackRow).join('')}</details>` : ''}
-        ${section('Could fit, guidelines still to load', g.info, false)}
-        ${section('Fits, but no funds right now', g.nofunds, false)}
-        ${section('Does not fit', g.no, false)}</div></div>
+    ${section('Programs that fit', g.fit, true) || '<div class="sd-panel sd-msg">Nothing with money available fits this buyer today. Check the programs opening later.</div>'}
+    ${section('Fits, opening later', g.later, true, 'This buyer fits. The money is out right now.')}
+    ${stacks.length ? `<details class="sd-sec"><summary><h3>Combinations</h3><i>${stacks.length}</i></summary><p>Usable amount keeps all loans at or under 105% of the price.</p>${stacks.map(stackRow).join('')}</details>` : ''}
+    ${section('Does not fit', g.no, false)}
+    ${section('To be determined', g.tbd, false, 'These exist, but we can’t use them yet: not on UWM’s list, or still missing rules.')}
     <p class="sd-fine">Program possibilities only. Subject to full qualification by a lender and program funding.</p>`;
 }
 
@@ -184,7 +184,7 @@ async function fetchLists() {
     db.from('prephub_leads').select('first_name,last_name,city,zip,home_price,household_income,credit_score,employment_history,assessment').order('created_at', { ascending: false }).limit(500),
     db.from('dpa_tool_updates').select('program_slug,found_on,kind,what,needs_review').order('found_on', { ascending: false }).order('id', { ascending: false }).limit(40),
     db.from('dpa_tool_funding_history').select('as_of,amount_left,amount_total,is_floor').eq('program_slug', 'fl-hometown').order('as_of').limit(200),
-    db.from('dpa_tool_programs').select('slug,name,funding_status,opens_on,opens_note').eq('watch_daily', true)]);
+    db.from('dpa_tool_programs').select('slug,name,agency,uwm_listed,rules_loaded,funding_status,opens_on,opens_note').eq('watch_daily', true)]);
   if (z.error) { state.error = 'Could not load the city list: ' + z.error.message; return show(); }
   state.zips = z.data || []; if (!state.zips.length) return; // not signed in yet; the next click or focus tries again
   state.ready = true;

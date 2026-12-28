@@ -10,9 +10,9 @@ test('a city or a ZIP finds the right place', () => {
   assert.equal(place('saint cloud', [{ zip: '34769', city: 'St. Cloud', cities: ['St. Cloud'] }]).city, 'St. Cloud');
   assert.equal(place('Atlanta', zips), null); assert.equal(place('', zips), null);
 });
-test('programs that need lender approval stay apart from the ones that fit', () => {
-  const g = groups([{ result: 'POSSIBLE FIT' }, { result: 'NEEDS LENDER APPROVAL' }, { result: 'NO' }]);
-  assert.deepEqual([g.fit.length, g.lender.length, g.no.length, g.info.length], [1, 1, 1, 0]);
+test('programs we cannot use yet stay on their own list, and closed ones sort by opening date', () => {
+  const g = groups([{ slug: 'a', result: 'POSSIBLE FIT' }, { slug: 'b', result: 'NEEDS LENDER APPROVAL' }, { slug: 'c', result: 'NEED INFO' }, { slug: 'd', result: 'NO FUNDS NOW' }, { slug: 'e', result: 'NO FUNDS NOW' }, { slug: 'f', result: 'NO' }, { slug: 'g', result: 'NO FUNDS NOW' }], { g: { rules_loaded: false }, e: { opens_on: '2027-03-01' } });
+  assert.deepEqual([g.fit, g.later, g.tbd, g.no].map(x => x.map(p => p.slug).join('')), ['a', 'ed', 'bcg', 'f']);
 });
 test('only a combination both programs allow is called best', () => {
   assert.equal(bestStack([{ status: 'ASK FIRST' }]), null);
