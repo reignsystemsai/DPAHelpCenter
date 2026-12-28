@@ -30,7 +30,7 @@ export default function ProSide({ tab, setTab, role, leave, preview, top }: { ta
     <View style={{ height: 12 }} /><Text style={s.mut}>Buying your first home?</Text><Btn dark t="Switch to buying a home" on={leave} /></View></>;
   if (!b) return <View style={s.col}>{err ? <Text style={s.p}>{err}</Text> : <Wait rows={5} />}{!!err && <Btn t="Try again" on={() => run('pro_board')} />}</View>;
   const chat = b.clients.find((c) => c.id === who); if (chat) return <Talk title={chat.first} me="agent" get="pro_talk" say="pro_say" auth={{ pro_token: tok, client: chat.id }} back={() => { setWho(''); run('pro_board'); }} />;
-  if (deal && deal !== '?') return <OfferDesk key={deal} tok={tok} client={deal} top={top} back={() => { setDeal(''); run('pro_board'); top(); }} />;
+  if (deal && deal !== '?') return <OfferDesk key={deal} auth={{ pro_token: tok, client: deal }} top={top} back={() => { setDeal(''); run('pro_board'); top(); }} />;
   if (deal) return <View style={s.col}><Back on={() => setDeal('')} /><H>Who is the offer for?</H>{b.clients.map((c) => <Btn key={c.id} line t={c.first} on={() => setDeal(c.id)} />)}</View>;
   const mv = b.showings.find((x) => x.id === move); if (mv) return <Move tok={tok} id={mv.id} address={`${mv.address}, ${mv.city}`} back={() => setMove('')} done={(r) => { setB(r); setMove(''); top(); }} />;
   if (text) return <View style={s.col}><Back on={() => setText('')} /><H>Buyer agreement</H><Text style={s.p}>{text}</Text></View>;

@@ -9,6 +9,8 @@ const VOICE = "https://helux-ai-workforce.onrender.com/api/v1/ft-call";
 const take = ({ data, error }: any) => { if (error) throw Error(error.message); return data; };
 const same = (a: string, b: string) => { if (!a || !b || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 const get = async (id: string) => (/^[0-9a-f-]{36}$/.test(id) ? take(await db.from("ft_calls").select("*,ft_agents(company,phone,listed,active)").eq("id", id).maybeSingle()) : null);
+// A realtor under another broker: Daisy says that broker's name, never ours.
+const named = (t: string, brand?: string) => (brand ? t.replaceAll("info at F T homebuyers dot com, or ", "").replaceAll("Then give our email and number.", "Then give our number.").replaceAll("First-Time Homebuyers", String(brand).slice(0, 80)) : t);
 const add = async (id: string, p: any) => take(await db.rpc("ft_call_merge", { p_id: id, p }));
 const s = (x: unknown, n = 200) => String(x || "").trim().slice(0, n);
 async function dial(id: string) {
@@ -18,7 +20,7 @@ async function dial(id: string) {
 async function voice(b: any) {
   const c = await get(s(b.call_id)); const deal = ["title", "lender"].includes(c?.kind), at = deal ? c.ask : c?.ft_agents; if (!at?.phone) return [404, { error: "No call." }];
   const p = { company: at.company, kind: c.kind, buyer: c.buyer, ...c.ask };
-  if (b.action === "voice_context") return c.status !== "dialing" || (!c.practice && !deal && !(at.listed && at.active)) ? [403, { error: "locked" }] : [200, { phone: "+1" + at.phone, name: at.company, kind: "company", mode: c.practice ? "loop" : "phone", patient: 5, instructions: deal ? DEAL.brief(p) : brief(p), tools: deal ? DEAL.tools() : tools(c.kind), closings: closings(), buyer: c.practice || "" }];
+  if (b.action === "voice_context") return c.status !== "dialing" || (!c.practice && !deal && !(at.listed && at.active)) ? [403, { error: "locked" }] : [200, { phone: "+1" + at.phone, name: at.company, kind: "company", mode: c.practice ? "loop" : "phone", patient: 5, instructions: named(deal ? DEAL.brief(p) : brief(p), c.ask?.brand), tools: deal ? DEAL.tools() : tools(c.kind), closings: closings(), buyer: c.practice || "" }];
   if (b.action === "voice_tool") {
     const a = b.args || {};
     if (b.name === "save_booking") { await add(c.id, { when: s(a.when), price: s(a.price), contact: s(a.contact), confirmation: s(a.confirmation) }); return [200, { saved: true, next: "Read the day, time and price back once, then finish the call." }]; }
