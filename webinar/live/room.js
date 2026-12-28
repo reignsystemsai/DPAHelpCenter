@@ -278,7 +278,9 @@
         render();
         try {
           const deviceId=$(`${id}-device`)?.value;
-          const constraints=deviceId?{deviceId:{exact:deviceId}}:true;
+          // Without a size, browsers hand back 640×480. "ideal" asks for full HD and still accepts less.
+          const wanted={...(deviceId&&{deviceId:{exact:deviceId}}),...(id==="camera"&&{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}})};
+          const constraints=Object.keys(wanted).length?wanted:true;
           const stream = id === "screen"
             ? await media.getDisplayMedia({ video: true, audio: true })
             : await media.getUserMedia({ video: id === "camera" ? constraints : false, audio: id === "microphone" ? constraints : false });
