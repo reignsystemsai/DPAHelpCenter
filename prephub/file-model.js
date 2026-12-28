@@ -1,5 +1,5 @@
 // Steps 5 and 6, worked out in the browser so an item checks off the moment it saves.
-// Same rules as private.prephub_file in the database, which the Manager and MortgageLeve read.
+// The same rules run in the database, so every count agrees.
 (function(root){
 const DAY=864e5;
 function taxYear(now=new Date()){const [y,m,d]=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(now).split('-').map(Number);return y-(m>4||m===4&&d>15?1:2);}
