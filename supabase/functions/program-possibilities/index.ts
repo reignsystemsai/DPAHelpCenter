@@ -27,7 +27,8 @@ Deno.serve(async (req) => {
       db.from("prephub_leads").select("id,email,first_name,city,route,current_readiness_score").eq("id", id).single(),
       fresh.data ? db.from("dpa_client_programs").select("*").eq("lead_id", id).maybeSingle() : { data: null, error: null }]);
     if (lead.error || run.error) throw lead.error || run.error;
-    if (!run.data) return reply({ error: "This client is not at 100% or a 640 score yet, or is archived." }, 409);
+    if (!run.data) return reply({ error: "This client is below a 600 score, or was deleted." }, 409);
+    if (send && run.data.archived) return reply({ error: "This client is archived. Restore them first." }, 409);
     if (run.data.missing) return reply({ error: `Add their ${run.data.missing} first.` }, 409);
     if (!run.data.programs.length) return reply({ error: "No programs fit this client right now." }, 409);
     const to = String(lead.data.email || "").trim().toLowerCase();
@@ -41,7 +42,7 @@ Deno.serve(async (req) => {
     if (send && before.data?.length) return reply({ error: "Already sent in the last 7 days" }, 409);
     const publisher = await dpaEmailPublisher(db, to), ready = run.data.bucket === "ready", demo = "https://www.dpahelpcenter.com/";
     const mail = possibilitiesEmail({ ...publisher, firstName: String(lead.data.first_name || "").trim(), bucket: run.data.bucket, score: Math.max(0, Math.min(100, Number(lead.data.current_readiness_score) || 0)),
-      city: String(lead.data.city || "").trim().toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()), route: lead.data.route, programs: run.data.programs, stacks: run.data.stacks,
+      city: String(lead.data.city || "").trim().toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()), route: lead.data.route, programs: run.data.programs, stacks: run.data.stacks, at640: run.data.at_640,
       applyUrl: send && ready ? await prephubEntry(db, id, "application") : demo, prephubUrl: send && !ready ? await prephubEntry(db, id) : demo, bookUrl: send ? await bookingLink(id) : demo });
     if (!send) return reply({ ok: true, to, subject: mail.subject, html: mail.html, recent: before.data?.[0]?.occurred_at || null });
     const key = Deno.env.get("RESEND_API_KEY"); if (!key) return reply({ error: "Email is not set up" }, 503);
