@@ -13,7 +13,7 @@ async function look(){
   const box=document.createElement('section'),put=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;box.append(x);return x;};box.id='my-home';
   put('small','MY HOME PURCHASE');put('h2',h.sign?'You have something to sign':h.note?'Message from '+h.from:'Your home purchase');
   put('p',h.note?h.note.body:h.tour?'Your showings, steps and messages are all in one place.':'Your steps, documents and messages are all in one place.');
-  const a=put('a',h.sign?'Read and sign':h.note?'Read and reply':'Open my home purchase');a.href=sample?'/deal/'+new URL(h.page).search+'&next=1':h.page;
+  const a=put('a',h.sign?'Read and sign':h.note?'Read and reply':'Open my home purchase');a.href=sample?'/deal/'+new URL(h.page).search:h.page;
   intro.after(box);
 }
 look();setInterval(look,sample?4000:30000);document.addEventListener('visibilitychange',look);
