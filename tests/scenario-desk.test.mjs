@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { place, groups, bestStack, num } from '../manager/scenario-desk.mjs';
+import { place, groups, bestStack, num, recent } from '../manager/scenario-desk.mjs';
 const zips = [{ zip: '33109', city: 'Miami Beach', cities: ['Miami Beach', 'Miami'] }, { zip: '33130', city: 'Miami', cities: ['Miami'] }, { zip: '33313', city: 'Fort Lauderdale', cities: ['Fort Lauderdale', 'Lauderhill'] }];
 test('a city or a ZIP finds the right place', () => {
   assert.deepEqual(place('miami, FL', zips), { zip: '33130', city: 'Miami' });
@@ -18,4 +18,8 @@ test('only a combination both programs allow is called best', () => {
   assert.equal(bestStack([{ status: 'ASK FIRST' }]), null);
   assert.equal(bestStack([{ status: 'ASK FIRST' }, { status: 'ALLOWED BY BOTH', n: 1 }]).n, 1);
   assert.equal(num('$70,000'), 70000); assert.equal(num(''), null);
+});
+test('the watch list shows one line per program and kind, newest first', () => {
+  const u = [{ program_slug: 'a', kind: 'closed', n: 2 }, { program_slug: 'a', kind: 'closed', n: 1 }, { program_slug: 'b', kind: 'opened', n: 3 }];
+  assert.deepEqual(recent(u).map(x => x.n), [2, 3]);
 });
