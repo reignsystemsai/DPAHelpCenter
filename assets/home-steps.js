@@ -4,7 +4,7 @@
   if (!fx) return;
   const LINES = ['How close are you to owning a home? Find out in about 2 minutes.',
     'You’re one step away from your match. Funds are first come, first served.',
-    'Watch your score climb with every answer. Your best guess is fine.'];
+    'Every answer gets you closer to your match. Your best guess is fine.'];
   let ready = false;
   const show = () => ready && setTimeout(() => fx.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   window.DpaSteps = {
