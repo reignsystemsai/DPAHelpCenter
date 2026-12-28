@@ -412,7 +412,7 @@
       people().forEach((person,index)=>fields.append(checkbox((together()?nameOf(person,index?'Co-borrower':'Borrower')+': ':'')+line,!!person.creditPermission,checked=>{person.creditPermission=checked;})));
     },
     () => {
-      fields.append(node('p','Tap any step at the top to check it before you submit.'),
+      fields.append(node('p','Tap any step to check it before you submit.'),
         ...(lender ? [node('p','Receiving lender: '+lender,'note')] : []),
         node('p',(together()?'Borrowers: ':'Borrower: ')+draft.borrowers.slice(0,together()?2:1).map(person=>[person.firstName,person.lastName].filter(Boolean).join(' ')).filter(Boolean).join(' and ')),
         checkbox((together()?nameOf(draft.borrowers[0],'Borrower')+': ':'')+'I certify that the information is accurate to the best of my knowledge and intend to submit it for review.',attested,checked=>{attested=checked;el('next').disabled=!ready();}));
