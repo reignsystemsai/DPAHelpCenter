@@ -830,7 +830,7 @@ app.innerHTML=`
 <div class="dpa-question up">Get up to $35,000</div>
 <div class="dpa-score-label">MATCH PROGRESS</div>
 <div class="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="t" cx="110" cy="110" r="98"/><circle class="v" cx="110" cy="110" r="98" stroke-dasharray="615.8" stroke-dashoffset="615.8"/><g><circle cx="110" cy="12" r="11"/></g></svg><div id="readinessScore" class="dpa-score-num">0%</div></div>
-<div id="readinessStatus" class="dpa-score-status">Start with credit</div>
+<div id="readinessStatus" class="dpa-score-status">4 questions to go</div>
 <div class="dpa-score-bar"><div id="readinessFill" class="dpa-score-fill"></div></div>
 </div>
 <div id="premiumQuestionWrap"></div>
@@ -1839,11 +1839,13 @@ document.getElementById("resultsIntro").textContent="Check your inbox for your p
 };
 
 function dpaUpdateScore(){
-const s=calculateScore();
+calculateScore();
+// The circle counts questions answered. The readiness score itself is still worked out and saved with the lead.
+const done=[leadData.credit_answered,leadData.income_answered,leadData.employment_answered,leadData.taxes_answered].filter(Boolean).length,left=4-done;
 
-document.getElementById("readinessScore").textContent=s+"%";
-document.getElementById("readinessFill").style.width=s+"%";
-document.getElementById("readinessStatus").textContent=s===100?"Strong Match":s===75?"Almost Prepared":s===50?"Needs Review":s>0?"Needs Help First":"Start with credit";
+document.getElementById("readinessScore").textContent=done*25+"%";
+document.getElementById("readinessFill").style.width=done*25+"%";
+document.getElementById("readinessStatus").textContent=left?left+(left===1?" question":" questions")+" to go":"Ready for your match";
 
 updateHiddenPayload();
 }
