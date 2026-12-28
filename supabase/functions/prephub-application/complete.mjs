@@ -46,7 +46,7 @@ export function personGaps(person, contactStep = 1) {
   if (!rows(person.assets).length) { if (!person.noAssets) add(5, 'Add your accounts and savings, or check that you have none.'); }
   else for (const entry of person.assets) need(5, lacks(entry, [['type','the asset type'],['institution','the bank or who it is from'],['value','the asset amount'], ...(isGift(entry) ? [['giver','who is giving the gift']] : [])]));
   if (!rows(person.liabilities).length) { if (!person.noLiabilities) add(5, 'Add your debts, or check that you have none.'); }
-  else for (const entry of person.liabilities) need(5, lacks(entry, [['type','the debt type'],['creditor','who you pay'],['payment','the monthly payment'], ...(isSupport(entry) ? [] : [['balance','the balance you owe']])]));
+  else for (const entry of person.liabilities) need(5, lacks(entry, [['type','the debt type'],['creditor','who you pay'],['payment','the monthly payment'], ...(isSupport(entry) ? [['months','how many months are left to pay']] : [['balance','the balance you owe']])]));
   if (!rows(person.properties).length) { if (!person.noProperties) add(6, 'Add the real estate you own, or check that you have none.'); }
   else for (const entry of person.properties) need(6, lacks(entry, [...place('the property'),['value','the property value'],['occupancy','the property use'],['disposition','the plan for the property']]));
   const says = person.declarations || {};

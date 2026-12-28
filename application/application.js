@@ -338,7 +338,7 @@
     () => applyForEach((box,p)=>{
       repeat(box,p,'assets','Asset',[['type','Type',[['CheckingAccount','Checking'],['SavingsAccount','Savings'],['MoneyMarketFund','Money market'],['CertificateOfDepositTimeDeposit','Certificate of deposit'],['RetirementFund','Retirement'],['Stocks','Stocks'],['MutualFund','Mutual fund'],['Bond','Bonds'],['LifeInsurance','Life insurance'],['EarnestMoneyCashDepositTowardPurchase','Escrow deposit already paid'],['GiftOfCash','Gift'],['Grant','Grant'],['Other','Other']]],['institution','Bank, or who it’s from'],['value','Amount','money'],
         ['giver','Who is giving the gift?',[['Relative','Family member'],['UnmarriedPartner','Partner'],['Employer','Employer'],['ReligiousNonProfit','Church or religious group'],['CommunityNonProfit','Nonprofit'],['Other','Someone else']],entry=>entry.type==='GiftOfCash']],['noAssets','I don’t have any accounts or savings']);
-      repeat(box,p,'liabilities','Liability',[['type','Type',[['Revolving','Credit card'],['Installment','Loan, like a car or student loan'],['LeasePayment','Car lease'],['MortgageLoan','Mortgage'],['HELOC','Home equity line'],['Open30DayChargeAccount','Account paid in full each month'],['ChildSupport','Child support you pay'],['Alimony','Alimony you pay'],['Other','Other']]],['creditor','Who you pay'],['balance','Balance you owe','money',entry=>!['ChildSupport','Alimony'].includes(entry.type)],['payment','Monthly payment','money']],['noLiabilities','I don’t have any debts']);
+      repeat(box,p,'liabilities','Liability',[['type','Type',[['Revolving','Credit card'],['Installment','Loan, like a car or student loan'],['LeasePayment','Car lease'],['MortgageLoan','Mortgage'],['HELOC','Home equity line'],['Open30DayChargeAccount','Account paid in full each month'],['ChildSupport','Child support you pay'],['Alimony','Alimony you pay'],['Other','Other']]],['creditor','Who you pay'],['balance','Balance you owe','money',entry=>!['ChildSupport','Alimony'].includes(entry.type)],['months','Months left to pay','integer',entry=>['ChildSupport','Alimony'].includes(entry.type)],['payment','Monthly payment','money']],['noLiabilities','I don’t have any debts']);
     }),
     () => applyForEach((box,p)=>repeat(box,p,'properties','Property',[...address,['value','Estimated value','money'],['balance','Total mortgage balance','money'],['expenses','Monthly expenses','money'],['occupancy','Property use',occupancy],['disposition','Disposition',[['Retain','Retain'],['PendingSale','Pending sale'],['Sold','Sold']]],['rent','Monthly rent you collect, if any','money']],['noProperties','I don’t own any real estate'])),
     () => fields.append(node('p','Buying a single-family home'),row(draft.loan,[['value','Home price','money'],['amount','Loan amount you want','money'],['occupancy','Intended occupancy',occupancy],...address])),
@@ -687,7 +687,7 @@
     const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
     qa=result.qa===true;
     // The same list the server checks (supabase/functions/prephub-application/complete.mjs).
-    rules=await import('/supabase/functions/prephub-application/complete.mjs?v=2');
+    rules=await import('/supabase/functions/prephub-application/complete.mjs?v=3');
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
     if (!lender) skippedSteps.add(0); // privacy is on the homepage form
     agreed=result.consented;consent=agreed||!lender;
