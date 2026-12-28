@@ -94,7 +94,7 @@ export function exportMismo(draft, createdAt) {
       // Alimony and child support go in as expenses, not as loans.
       if (isSupport(entry)) {
         const name = 'EXPENSE_'+(expenses.length+1);
-        expenses.push(tag('EXPENSE',element('ExpenseMonthlyPaymentAmount',entry.payment)+element('ExpenseType',entry.type),seq(expenses.length+1,name)));
+        expenses.push(tag('EXPENSE',element('ExpenseMonthlyPaymentAmount',entry.payment)+element('ExpenseRemainingTermMonthsCount',entry.months)+element('ExpenseType',entry.type),seq(expenses.length+1,name)));
         relate(name,borrower,'EXPENSE_IsAssociatedWith_ROLE');
         continue;
       }
@@ -171,7 +171,12 @@ export function exportMismo(draft, createdAt) {
   const collateral = group('COLLATERALS',tag('COLLATERAL',tag('SUBJECT_PROPERTY',address(loan)+group('PROPERTY_DETAIL',
     select(loan,[['units','FinancedUnitCount'],['value','PropertyEstimatedValueAmount'],['occupancy','PropertyUsageType']]))
     + (loan.purpose==='Purchase' ? group('SALES_CONTRACTS',group('SALES_CONTRACT',group('SALES_CONTRACT_DETAIL',element('SalesContractAmount',loan.value)))) : ''))));
-  const terms = group('LOANS',tag('LOAN',group('TERMS_OF_LOAN',element('BaseLoanAmount',loan.amount)+element('LienPriorityType','FirstLien')+select(loan,[['purpose','LoanPurposeType'],['mortgageType','MortgageType']])),' LoanRoleType="SubjectLoan" xlink:label="LOAN_1"'));
+  // UWM doesn't pick up rent from the address, so it also goes in as a present housing expense, once per address.
+  const rented = new Map(draft.borrowers.filter((person,index) => !index || person.ssn).map(person=>list(person.addresses).find(row=>row.type==='Current' && row.basis==='Rent' && row.rent))
+    .filter(Boolean).reverse().map(row=>[String(row.street).trim().toLowerCase(),Number(row.rent)||0]));
+  const rent = [...rented.values()].reduce((sum,amount)=>sum+amount,0);
+  const housing = rent ? tag('HOUSING_EXPENSES',tag('HOUSING_EXPENSE',element('HousingExpensePaymentAmount',rent)+element('HousingExpenseTimingType','Present')+element('HousingExpenseType','Rent'))) : '';
+  const terms = group('LOANS',tag('LOAN',housing+group('TERMS_OF_LOAN',element('BaseLoanAmount',loan.amount)+element('LienPriorityType','FirstLien')+select(loan,[['purpose','LoanPurposeType'],['mortgageType','MortgageType']])),' LoanRoleType="SubjectLoan" xlink:label="LOAN_1"'));
   const deal = group('ASSETS',assets.join(''))+collateral+group('EXPENSES',expenses.join(''))+group('LIABILITIES',liabilities.join(''))+terms+tag('PARTIES',parties)
     + group('RELATIONSHIPS',relationships.join(''));
   return '<?xml version="1.0" encoding="UTF-8"?>\n'+tag('MESSAGE',

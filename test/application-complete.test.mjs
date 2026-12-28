@@ -25,7 +25,8 @@ test('a finished person passes and each gap is named', () => {
     [says({bankruptcy:'Yes'}),/chapter/],[{demographics:{}},/demographic/],[{creditPermission:false},/credit permission/],
     [{assets:[{type:'GiftOfCash',institution:'Mom',value:'5'}]},/giving the gift/],[{liabilities:[{type:'Revolving',creditor:'Bank',payment:'5'}]},/balance/]])
     assert.match(missingFromPerson({...full(), ...change}), words);
-  assert.equal(missingFromPerson({...full(), liabilities:[{type:'ChildSupport',creditor:'State',payment:'100'}]}), '');
+  assert.equal(missingFromPerson({...full(), liabilities:[{type:'ChildSupport',creditor:'State',payment:'100',months:'60'}]}), '');
+  assert.match(missingFromPerson({...full(), liabilities:[{type:'Alimony',creditor:'X',payment:'100'}]}), /months are left/);
   assert.equal(missingFromPerson({...full(), dependents:'0', dependentAges:'', maritalStatus:'Married', domesticRelationship:''}), '');
   assert.equal(missingFromLoan(loan()), '');
   assert.match(missingFromLoan({...loan(),value:''}), /home price/);
@@ -34,14 +35,14 @@ test('a finished person passes and each gap is named', () => {
 test('the 3.4 file carries what UWM asks for, in the standard order', () => {
   const person = {...full(), mailingSame:'No', mailing:{street:'PO Box 5',city:'Miami',state:'FL',postal:'33102'}, domesticRelationship:'Yes', domesticType:'CivilUnion', domesticState:'NJ',
     assets:[{type:'GiftOfCash',institution:'Mom',value:'5000',giver:'Relative'},{type:'Stocks',institution:'Broker',value:'10'}],
-    liabilities:[{type:'ChildSupport',creditor:'State',payment:'100'},{type:'Revolving',creditor:'Bank',payment:'25',balance:'900'}],
+    liabilities:[{type:'ChildSupport',creditor:'State',payment:'100',months:'60'},{type:'Revolving',creditor:'Bank',payment:'25',balance:'900'}],
     declarations:{...full().declarations,priorOwnership:'Yes',priorUse:'Investment',priorTitle:'Sole',borrowedFunds:'Yes',borrowedAmount:'700',bankruptcy:'Yes',chapters:['7','13']}};
   const xml = exportMismo({borrowers:[person],loan:loan()}, 'T');
   for (const part of ['<ContactPointTelephoneValue>3055550100</ContactPointTelephoneValue></CONTACT_POINT_TELEPHONE><CONTACT_POINT_DETAIL><ContactPointRoleType>Mobile<',
     '<DEPENDENTS><DEPENDENT><DependentAgeYearsCount>4<','<DomesticRelationshipIndicator>true</DomesticRelationshipIndicator><DomesticRelationshipStateCode>NJ</DomesticRelationshipStateCode><DomesticRelationshipType>CivilUnion</DomesticRelationshipType><MaritalStatusType>',
     '</ADDRESS><LANDLORD><LANDLORD_DETAIL><MonthlyRentAmount>1500</MonthlyRentAmount></LANDLORD_DETAIL></LANDLORD><RESIDENCE_DETAIL>','<AddressLineText>PO Box 5</AddressLineText><AddressType>Mailing<',
     '</LEGAL_ENTITY><ADDRESS>','<ContactPointTelephoneValue>3055550101<','<EmploymentClassificationType>Primary<','<SpecialBorrowerEmployerRelationshipIndicator>false<','<IncomeType>Overtime<',
-    '<AssetType>GiftOfCash</AssetType><FundsSourceType>Relative<','<AssetType>Stock<','<ExpenseType>ChildSupport<','<BankruptcyChapterType>ChapterThirteen<',
+    '<AssetType>GiftOfCash</AssetType><FundsSourceType>Relative<','<AssetType>Stock<','<ExpenseRemainingTermMonthsCount>60</ExpenseRemainingTermMonthsCount><ExpenseType>ChildSupport<','<HousingExpensePaymentAmount>1500</HousingExpensePaymentAmount><HousingExpenseTimingType>Present</HousingExpenseTimingType><HousingExpenseType>Rent</HousingExpenseType></HOUSING_EXPENSE></HOUSING_EXPENSES><TERMS_OF_LOAN>','<BankruptcyChapterType>ChapterThirteen<',
     '<PriorPropertyTitleType>Sole</PriorPropertyTitleType><PriorPropertyUsageType>Investment</PriorPropertyUsageType><PropertyProposedCleanEnergyLienIndicator>','<UndisclosedBorrowedFundsAmount>700</UndisclosedBorrowedFundsAmount><UndisclosedBorrowedFundsIndicator>true<',
     '<SalesContractAmount>300000<','<LienPriorityType>FirstLien</LienPriorityType><LoanPurposeType>Purchase<'])
     assert(xml.includes(part), part);
