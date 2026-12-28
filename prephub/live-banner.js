@@ -64,5 +64,5 @@ find('file').onclick=()=>{
 };
 update();
 setInterval(update,30000);
-intro.after(bar);
+(document.querySelector('.steps-tour')||intro).after(bar);
 })();

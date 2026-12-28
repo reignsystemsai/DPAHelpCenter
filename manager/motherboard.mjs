@@ -7,6 +7,7 @@ import { nurture } from './nurture-tracks.mjs?v=12';
 import { inboxes } from './inboxes.mjs?v=3';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
+import { clientFiles } from './client-files.mjs?v=4';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
 const $ = s => document.querySelector(s), nav = v => $('.nav-btn[data-view=' + v + ']');
@@ -62,7 +63,7 @@ const oneClient = a => samePerson(a).map(g => {
 
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -77,6 +78,7 @@ async function load() {
     rpc('manager_journey_facts').catch(e => { console.warn('Journey steps unavailable:', e.message); return null; }),
     rpc('manager_form_started').catch(e => { console.warn('Unfinished forms unavailable:', e.message); return null; }),
     rpc('manager_tax_help').catch(e => { console.warn('Tax help requests unavailable:', e.message); return null; }),
+    rpc('manager_prephub_files').catch(e => { console.warn('Client files unavailable:', e.message); return null; }),
   ]);
   UNDONE = FS; REFS = TH;
   BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
@@ -139,6 +141,8 @@ async function load() {
   P = onePerson(P);
   P.forEach(x => { if (!x.nx) { const m = P.find(y => y !== x && y.em && y.em === x.em && y.nx); if (m) x.nx = m.nx; } });
   P.forEach(x => beat('leads', x.t));
+  // One person can have more than one form; the furthest along file is theirs.
+  P.forEach(x => { x.f = x.ids.map(i => CF?.[i] && { ...CF[i], lead: i }).filter(Boolean).sort((p, q) => q.done - p.done)[0] || null; });
   const byId = new Map(P.flatMap(x => x.ids.map(i => [i, x])));
   CV = MR && MR.filter(m => !/^test\b/i.test(m.name || '') && !own.has(m.id)).map(m => {
     const x = byId.get(m.id), city = x?.city || cap(m.city), s = {}, st = x ? x.st : m.st || '';
@@ -223,6 +227,7 @@ const row = (x, k) => {
   const line = H('div', 'pr' + (on(x) ? ' lit' : ''), nm, H('div', '', a), need, tr, lm, H('div', 'nx' + (rd ? ' red' : ''), nt)); line.dataset.person = x.id; return line;
 };
 const opened = new Set();
+const FILES = clientFiles({ H, btn, ring, opened, pull: async (lead, on) => ({ ...await rpc('manager_credit_pulled', { p_lead: lead, p_on: on }), lead }) });
 // Tap any "active now": a glass screen with the people who are on, a call button each, and a jump to their row.
 const GLASS = H('dialog', 'liveBox'); let liveList = null;
 const tel = v => '(' + v.slice(0, 3) + ') ' + v.slice(3, 6) + '-' + v.slice(6);
@@ -623,7 +628,7 @@ const page = {
   crm() {
     const a = sel().filter(x => x.D && !isArc(x)), nw = a.filter(born), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(nw, 'hp'), cl = sum(nw.filter(x => /closed/i.test(x.stg || '')), 'hp');
     return [track(...ROADS.D.slice(0, 2), pool(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),
-      tiles([['Active Buyers', nw.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(nw, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), messages('D', sel().filter(x => x.D))];
+      tiles([['Active Buyers', nw.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(nw, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), FILES(a.filter(x => x.D)), messages('D', sel().filter(x => x.D))];
   },
 };
 

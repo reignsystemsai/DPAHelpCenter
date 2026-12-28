@@ -1,0 +1,18 @@
+const a=require('node:assert/strict'),m=require('./self-income.js'),now=new Date(2026,11,27);
+const near=(x,y)=>a.ok(Math.abs(x-y)<.01,x+' vs '+y);
+let s=m.clean(null,'48000');near(m.result(s,now).monthly,4000);a.equal(m.result(s,now).use,'tax','what they saved before still counts');
+s.tax[0]={profit:'30,000',depreciation:'6,000',home:'2,400',amortization:'',meals:'600',onetime:'1,800'};near(m.tax(s).monthly,3000);
+s.tax[1].profit='24000';near(m.tax(s).monthly,(36000+24000)/24);s.tax[1].profit='60000';near(m.tax(s).monthly,3000);a.match(m.tax(s).why,/lower/);
+s.tax[0]={...s.tax[0],profit:'-20000',depreciation:'',home:''};a.equal(m.result(s,now).monthly,0,'a loss is never negative income');
+const months=m.months(now);a.equal(months[0].key,'2026-11');a.equal(months[11].key,'2025-12');
+s=m.clean({});months.slice(0,11).forEach(x=>s.months[x.key]={in:'10,000',out:'2,000'});let r=m.result(s,now);a.equal(r.use,'','11 months is not enough');near(r.bank.monthly,8000);
+s.months['2025-12']={in:'10000',out:'2000'};r=m.result(s,now);a.equal(r.use,'bank');near(r.monthly,8000);
+s.account='business';near(m.result(s,now).monthly,4000);s.costs='30';s.own='50';near(m.result(s,now).monthly,2800);
+s.months['2020-01']={in:'999999',out:''};near(m.result(s,now).monthly,2800);
+s.tax[0].profit='12000';a.equal(m.result(s,now).use,'tax');s.use='bank';a.equal(m.result(s,now).use,'bank');a.deepEqual(m.clean(JSON.parse(JSON.stringify(s))),s,'saves and comes back the same');
+let x=m.read('CHASE October 25, 2026 through November 24, 2026 CHECKING SUMMARY Beginning Balance $1,000.00 Deposits and Additions 8,250.00 ATM -300.00 10/28 Online Transfer From Sav ...4431 Transaction#: 223344 500.00 1,500.00 11/02 Online Transfer To Chk 200.00 Card Purchase Return Refund Amazon 50.25');
+a.equal(x.month,'2026-11');a.equal(x.deposits,8250);a.equal(x.other,550.25);
+x=m.read('Statement period 12/01/25 - 12/31/25 Total deposits and other additions 14 $6,100.10 Total deposits and other additions $6,100.10');a.equal(x.month,'2025-12');a.equal(x.deposits,6100.10);
+x=m.read('for November 1, 2026 to November 30, 2026 Deposits and other additions 5,000.00 Withdrawals');a.equal(x.month,'2026-11');a.equal(x.deposits,5000);
+x=m.read('Total deposits 100.00 savings Total deposits 900.00 checking');a.equal(x.deposits,null,'two accounts, two totals: never guess');a.equal(x.month,'');
+a.equal(m.read('nothing here').deposits,null);console.log('self income ok');
