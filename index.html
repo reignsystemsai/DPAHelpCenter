@@ -1122,6 +1122,8 @@ readiness_score:0,
 credit_score:680,
 household_income:90000,
 household_size:0,
+income_moved:false,
+hometown_job:false,
 employment_history:"",
 tax_return_history:"",
 tax_years_asked:[],
@@ -1144,11 +1146,10 @@ sessionStorage.setItem("dpa_created_at",leadData.created_at);
 document.getElementById("leadIdField").value=leadData.lead_id;
 
 const questions=[
-{type:"credit",mini:"QUESTION 1 OF 5"},
-{type:"income",mini:"QUESTION 2 OF 5"},
-{type:"household",mini:"QUESTION 3 OF 5"},
-{type:"employment",mini:"QUESTION 4 OF 5"},
-{type:"taxes",mini:"QUESTION 5 OF 5"}
+{type:"credit",mini:"QUESTION 1 OF 4"},
+{type:"income",mini:"QUESTION 2 OF 4"},
+{type:"employment",mini:"QUESTION 3 OF 4"},
+{type:"taxes",mini:"QUESTION 4 OF 4"}
 ];
 
 function fmt(n){return "$"+Math.round(n).toLocaleString()}
@@ -1228,6 +1229,7 @@ readiness_score:Number(leadData.readiness_score)||0,
 credit_score:Number(leadData.credit_score)||0,
 household_income:Number(leadData.household_income)||0,
 household_size:Number(leadData.household_size)||0,
+hometown_job:leadData.hometown_job===true,
 program_match:leadData.program_match,
 employment_history:leadData.employment_history||"",
 tax_return_history:leadData.tax_return_history||"",
@@ -1586,24 +1588,12 @@ wrap.innerHTML=`
 <div class="dpa-premium-panel">
 <div class="dpa-premium-mini">${q.mini}</div>
 <div class="dpa-premium-title">What is your household income?</div>
-<div id="incomeDisplay" class="dpa-premium-value">${fmt(leadData.household_income)}</div>
-<div class="dpa-premium-explain">Slide bar to your estimated household income.</div>
-<input id="incomeSlider" class="dpa-range" type="range" min="60000" max="200000" step="1000" value="${leadData.household_income}" oninput="dpaUpdatePremiumIncome(this.value)">
-<div class="dpa-range-labels"><span>$60K</span><span>$120K</span><span>$200K</span></div>
-<button type="button" id="incomeNextBtn" class="dpa-submit ready" onclick="dpaIncomeNext()">CONTINUE</button>
-</div>`;
-}
-
-if(q.type==="household"){
-wrap.innerHTML=`
-<div class="dpa-premium-panel">
-<div class="dpa-premium-mini">${q.mini}</div>
-<div class="dpa-premium-title">How many people will live in the home?</div>
-<div class="dpa-premium-explain">Count yourself and any children. Program income limits depend on it.</div>
-<div class="dpa-select-grid people">
-${[1,2,3,4,5,6].map(n=>`<button type="button" class="dpa-select-card${leadData.household_size===n?" active":""}" aria-pressed="${leadData.household_size===n}" onclick="dpaSelectHousehold(this,${n})"><div class="dpa-select-title">${n===6?"6 or more":n}</div></button>`).join("")}
-</div>
-<button type="button" id="householdNextBtn" class="dpa-submit${leadData.household_size?" ready":""}" onclick="dpaPremiumNext()"${leadData.household_size?"":" disabled"}>CONTINUE</button>
+<div id="incomeDisplay" class="dpa-premium-value">${leadData.income_moved?fmt(leadData.household_income):"$"}</div>
+<div class="dpa-premium-explain">Slide to the yearly total for everyone 18 and older in the home.</div>
+<input id="incomeSlider" class="dpa-range" type="range" min="20000" max="200000" step="1000" value="${leadData.household_income}" oninput="dpaUpdatePremiumIncome(this.value)">
+<div class="dpa-range-labels"><span>$20K</span><span>$110K</span><span>$200K</span></div>
+<div class="hh" role="group" aria-label="People who will live in the home"><span>People in the home</span><div>${[1,2,3,4,5,6].map(n=>`<button type="button" aria-pressed="${leadData.household_size===n}" onclick="dpaSelectHousehold(this,${n})">${n===6?"6+":n}</button>`).join("")}</div></div>
+<button type="button" id="incomeNextBtn" class="dpa-submit" onclick="dpaIncomeNext()" disabled>CONTINUE</button>
 </div>`;
 }
 
@@ -1619,6 +1609,7 @@ wrap.innerHTML=`
 <button type="button" class="dpa-select-card" onclick="dpaSelectEmployment(this,'recent_college_graduate',true)"><div class="dpa-select-title">Just graduated college</div><div class="dpa-select-copy">School counts as work history as long as you graduated and began work within 6 months.</div></button>
 <button type="button" class="dpa-select-card" onclick="dpaSelectEmployment(this,'in_and_out_of_work',false)"><div class="dpa-select-title">In and out of work</div><div class="dpa-select-copy">This may need employment prep first.</div></button>
 </div>
+<label class="hero-job"><input type="checkbox" onchange="dpaSelectHeroJob(this)"${leadData.hometown_job?" checked":""}><span>I work in healthcare, a school or as a first responder, or I’m military or a veteran.</span></label>
 <button type="button" id="employmentNextBtn" class="dpa-submit" onclick="dpaPremiumNext()" disabled>CONTINUE</button>
 </div>`;
 }
@@ -1637,6 +1628,7 @@ ${dpaTaxYears().offered.map(y=>`<button type="button" class="dpa-select-card" ar
 </div>`;
 }
 
+if(q.type==="income")dpaIncomeReady();
 dpaUpdateScore();
 updateHiddenPayload();
 }
@@ -1655,6 +1647,7 @@ updateHiddenPayload();
 
 window.dpaUpdatePremiumIncome=function(v){
 leadData.household_income=parseInt(v,10);
+leadData.income_moved=true;
 const el=document.getElementById("incomeDisplay");
 
 el.textContent=fmt(leadData.household_income);
@@ -1662,6 +1655,7 @@ el.classList.toggle("dpa-premium-good",leadData.household_income>=70000);
 el.classList.toggle("dpa-premium-warn",leadData.household_income<70000);
 
 leadData.submission_stage="Income Slider Updated";
+dpaIncomeReady();
 updateHiddenPayload();
 };
 
@@ -1677,13 +1671,21 @@ leadData.income_70k_plus=leadData.household_income>=70000;
 dpaPremiumNext();
 };
 
+function dpaIncomeReady(){
+const next=document.getElementById("incomeNextBtn"),ok=leadData.income_moved===true&&leadData.household_size>0;
+next.disabled=!ok;
+next.classList.toggle("ready",ok);
+}
+
 window.dpaSelectHousehold=function(btn,n){
 leadData.household_size=n;
-document.querySelectorAll("#premiumQuestionWrap .dpa-select-card").forEach(b=>{b.classList.toggle("active",b===btn);b.setAttribute("aria-pressed",b===btn);});
-const next=document.getElementById("householdNextBtn");
-next.disabled=false;
-next.classList.add("ready");
-leadData.submission_stage="Household Size Selected";
+document.querySelectorAll("#premiumQuestionWrap .hh button").forEach(b=>b.setAttribute("aria-pressed",b===btn));
+dpaIncomeReady();
+updateHiddenPayload();
+};
+
+window.dpaSelectHeroJob=function(box){
+leadData.hometown_job=box.checked;
 updateHiddenPayload();
 };
 
