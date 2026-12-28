@@ -332,7 +332,7 @@ Deno.serve(async (req: Request) => {
     }
 
 
-    if (['adminReview','adminExport','retryNotification'].includes(body?.action)) {
+    if (['adminReview','adminShowSsn','adminExport','retryNotification'].includes(body?.action)) {
       if (!uuid(body.leadId)) throw new RequestError('Choose a lead record.', 400);
       const member = await db.from('manager_members').select('role,active').eq('user_id', uid).maybeSingle();
       check(member.error);
@@ -354,6 +354,14 @@ Deno.serve(async (req: Request) => {
         preview.borrowers = preview.borrowers.map(({ demographics, ...person }: any) => person);
         return reply({draft:preview, submittedAt:row.submitted_at, notified:!!row.notification_sent_at,
           canExport:Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') !== 'false'});
+      }
+      if (body.action === 'adminShowSsn') {
+        // One person at a time, and the look is logged before the number goes out.
+        const people = (await withCoBorrower(application.draft, row.lead_id, key)).borrowers;
+        const ssn = [0,1].includes(body.person) ? people[body.person]?.ssn : '';
+        if (!ssn) throw new RequestError('There is no Social Security number on file.', 404);
+        await audit(row.lead_id, uid, 'ssn_viewed');
+        return reply({ssn});
       }
       if (Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') === 'false') throw new RequestError('The 1003 download is switched off.', 409);
       const xml = exportMismo(await withCoBorrower(application.draft, row.lead_id, key), row.submitted_at);

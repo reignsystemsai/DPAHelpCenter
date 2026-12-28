@@ -15,13 +15,13 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
   panel.append(title,review,status,lock,details);
   container.append(panel);
 
-  async function request(action) {
+  async function request(action,extra = {}) {
     const {data} = await client.auth.getSession();
     if (!data.session) throw new Error('Sign in to Manager again.');
     const result = await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/prephub-application',{
       method:'POST',cache:'no-store',credentials:'omit',
       headers:{'Content-Type':'application/json',apikey:'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk',Authorization:'Bearer '+data.session.access_token},
-      body:JSON.stringify({action,leadId}),
+      body:JSON.stringify({action,leadId,...extra}),
     });
     if (!result.ok) {
       const body=await result.json();
@@ -109,6 +109,27 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
     details.append(term,definition);
   }
 
+  const dots = '•••-••-••••';
+  // Dots until the owner taps Show. Closing the record clears it, and each look is logged.
+  function showButton(place,person) {
+    const number = make('span',dots), toggle = make('button','Show','margin-left:12px');
+    toggle.type = 'button';
+    toggle.addEventListener('click',async()=>{
+      if (toggle.textContent === 'Hide') {number.textContent=dots;toggle.textContent='Show';return;}
+      toggle.disabled = true;
+      try {
+        const {ssn} = await (await request('adminShowSsn',{person})).json();
+        if (!place.isConnected) return;
+        number.textContent = ssn.replace(/^(\d{3})(\d{2})(\d{4})$/,'$1-$2-$3');
+        toggle.textContent = 'Hide';
+      } catch(error) {
+        status.textContent = error.message;
+        if (error.twoFactor) await unlock().catch(problem=>{status.textContent='Two-factor could not start: '+problem.message;});
+      } finally {toggle.disabled = false;}
+    });
+    place.replaceChildren(number,toggle);
+  }
+
   review.addEventListener('click',async()=>{
     review.disabled=true;
     status.textContent='Opening…';
@@ -122,7 +143,8 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
       record.draft.borrowers.forEach(({ssn,ssnOnFile,...borrower},index)=>{
         const label=index?'Co-borrower':'Borrower';
         appendValue(label,borrower);
-        appendValue(label+' · SSN',ssnOnFile?'•••-••-••••':'Unavailable');
+        appendValue(label+' · SSN',ssnOnFile?dots:'Unavailable');
+        if (ssnOnFile) showButton(details.lastElementChild,index);
       });
       appendValue('Loan',record.draft.loan);
       const exportButton=document.createElement('button');
