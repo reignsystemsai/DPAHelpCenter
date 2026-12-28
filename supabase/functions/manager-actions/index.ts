@@ -1,6 +1,7 @@
 import {renderDpaEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import { prepareInstagramOperatorDraft } from "../_shared/ig-operator-follow-up.mjs";
+import { clientEmailHtml } from "./client-email.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 
@@ -78,6 +79,42 @@ Deno.serve(async (request) => {
       draftText: typeof body.draft_text === "string" ? body.draft_text.trim().slice(0, 2000) : "",
     });
     return response(draft, draft.ok ? 200 : 409);
+  }
+  // One email the owner wrote, to one client. Replies land in the DPA Help Center inbox.
+  if (action === "send_client_email") {
+    if (member.role !== "owner") return response({ error: "Owner access required" }, 403);
+    const uuid = /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+    const requestId = clean(body.request_id, 80), id = clean(body.lead_id, 80);
+    const subject = clean(body.subject, 200).replace(/\s+/g, " "), text = clean(body.text, 10000);
+    if (!uuid.test(requestId) || !uuid.test(id) || !subject || !text) return response({ error: "Lead, subject and message are required" }, 400);
+    const key = clean(Deno.env.get("RESEND_API_KEY"), 500);
+    if (!key) return response({ error: "Resend is not configured" }, 503);
+    const client = await supabase.from("prephub_leads").select("id,email").eq("id", id).maybeSingle();
+    if (client.error) return response({ error: "Client record is unavailable" }, 503);
+    const to = clean(client.data?.email, 254).toLowerCase();
+    if (!to) return response({ error: "Client email is unavailable" }, 404);
+    if (clean(body.to, 254).toLowerCase() !== to) return response({ error: "That is not the email on this client's record" }, 409);
+    const [stopped, paused] = await Promise.all([
+      supabase.from("prephub_email_suppressions").select("email").eq("email", to).maybeSingle(),
+      supabase.from("prephub_contact_preferences").select("email_paused").eq("lead_id", id).maybeSingle(),
+    ]);
+    if (stopped.error || paused.error) return response({ error: "Email preferences could not be verified" }, 503);
+    if (stopped.data || paused.data?.email_paused) return response({ error: "This client's email is paused" }, 409);
+    const result = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": "client-email/" + requestId },
+      body: JSON.stringify({ from: '"Doug Thompson, DPA Help Center" <ready@mail.dpahelpcenter.com>', reply_to: "info@dpahelpcenter.com",
+        to: [to], subject, text, html: clientEmailHtml(text), tags: [{ name: "email_type", value: "manager_client_email" }] }),
+    });
+    const mail = await result.json().catch(() => ({}));
+    if (!result.ok) return response({ error: clean(mail.message || "Email could not be sent") }, 502);
+    const logged = await supabase.from("lead_communications").upsert({
+      id: requestId, lead_id: id, channel: "email", direction: "outbound", provider: "resend", template_key: "manager_client_email",
+      subject, summary: "Email from Doug sent from the Manager", status: "sent", provider_message_id: clean(mail.id, 250) || null,
+      metadata: { initiated_by: authData.user.id }, occurred_at: new Date().toISOString(),
+    }, { onConflict: "id", ignoreDuplicates: true });
+    if (logged.error) console.error("client email log", logged.error.code);
+    return response({ ok: true, id: mail.id, logged: !logged.error });
   }
   if (action !== "send_buyer_email") return response({ error: "Unsupported action" }, 400);
 
