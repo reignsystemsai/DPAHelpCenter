@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 
 const BUCKET='prephub-documents',MAX_FILE=50*1024*1024,MAX_FILES=200,LINK_SECONDS=7*86400,OUR_LENDER='info@dpahelpcenter.com';
 const origins=new Set(['https://www.dpahelpcenter.com','https://dpahelpcenter.com','https://dpahelpcenter-pr-46.onrender.com']);
-const categories=new Set(['identity','pay','w2','tax','bank','contract','business','benefit','other']);
+const categories=new Set(['identity','pay','w2','tax','bank','contract','business','benefit','other','deposit','gift']);
 const uuid=(x:any)=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x);
 const clean=(x:any,n=100)=>typeof x==='string'?x.trim().slice(0,n):'';
 const escape=(x:any)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
