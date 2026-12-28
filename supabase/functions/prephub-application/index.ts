@@ -195,7 +195,7 @@ function shortWork(person: any) {
 function checkComplete(step: number, people: any[], loan: any = null) {
   if (step < lastStep) throw new RequestError('We added a few questions. Refresh this page to finish your application.',409);
   const missing = people.map(missingFromPerson).find(Boolean) || (loan ? missingFromLoan(loan) : '');
-  if (missing) throw new RequestError(missing,400);
+  if (missing) throw new RequestError(missing+' If you don’t see it, refresh this page.',400);
 }
 function checkHistory(person: any) {
   if (shortHistory(person)) throw new RequestError('Address history needs to cover the last 2 years.',400);

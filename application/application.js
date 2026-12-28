@@ -19,7 +19,12 @@
   const states = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
   const occupancy = [['PrimaryResidence','Primary residence'],['SecondHome','Second home'],['Investment','Investment property']];
   const address = [['street','Street address'],['unit','Unit'],['city','City'],['state','State',states],['postal','ZIP code']];
-  const contact = [['firstName','Legal first name'],['middleName','Middle name'],['lastName','Legal last name'],['suffix','Suffix'],['email','Email','email'],['phone','Phone','tel'],['birthDate','Date of birth','date'],['maritalStatus','Marital status',['Married','Separated','Unmarried']],['dependents','Number of dependents','integer']];
+  const hasPartner = person => person.maritalStatus==='Unmarried' && person.domesticRelationship==='Yes';
+  const contact = [['firstName','Legal first name'],['middleName','Middle name'],['lastName','Legal last name'],['suffix','Suffix'],['email','Email','email'],['phone','Phone','tel'],['birthDate','Date of birth','date'],['maritalStatus','Marital status',['Married','Separated','Unmarried']],['dependents','Number of dependents','integer'],
+    ['dependentAges','Ages of dependents, like 4, 9, 12','text',person=>Number(person.dependents)>0],
+    ['domesticRelationship','Does someone who isn’t your legal spouse have property rights like a spouse would?',yesNo,person=>person.maritalStatus==='Unmarried'],
+    ['domesticType','Type of relationship',[['CivilUnion','Civil union'],['DomesticPartnership','Domestic partnership'],['RegisteredReciprocalBeneficiaryRelationship','Registered reciprocal beneficiary'],['Other','Other']],hasPartner],
+    ['domesticState','State where it was formed',states,hasPartner]];
   const questions = [
     ['occupy','Will you occupy the property as your primary residence?'],['priorOwnership','Have you owned a property in the past three years?'],
     ['sellerRelationship','Do you have a family or business relationship with the seller?'],['borrowedFunds','Are you borrowing any funds for this transaction that you have not disclosed?'],
@@ -29,8 +34,14 @@
     ['lawsuit','Are you in a lawsuit where you may have personal financial liability?'],['deedInLieu','Have you transferred title in lieu of foreclosure in the past seven years?'],
     ['shortSale','Have you completed a short sale in the past seven years?'],['foreclosure','Has a property been foreclosed on in the past seven years?'],
     ['bankruptcy','Have you declared bankruptcy in the past seven years?'],
+    ['counseling','Have you completed a HUD-approved homebuyer class or counseling?'],
   ];
-  let token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, agreed = false, attested = false, coAttested = false, busy = false;
+  const followUps = {
+    priorOwnership:[['priorUse','What type of property was it?',[['PrimaryResidence','Primary residence'],['FHASecondaryResidence','FHA secondary residence'],['SecondHome','Second home'],['Investment','Investment property']],says=>says.priorOwnership==='Yes'],
+      ['priorTitle','How did you hold title?',[['Sole','By yourself'],['JointWithSpouse','With your spouse'],['JointWithOtherThanSpouse','With someone else']],says=>says.priorOwnership==='Yes']],
+    borrowedFunds:[['borrowedAmount','How much are you borrowing?','money',says=>says.borrowedFunds==='Yes']],
+  };
+  let rules, token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, agreed = false, attested = false, coAttested = false, busy = false;
   const ready = () => attested && (!together() || coAttested);
   let qa = false;
   const fields = el('fields');
@@ -68,7 +79,11 @@
   }
   function row(record,options) {
     const container = node('div',null,'row');
-    options.forEach(option=>container.append(field(record,option)));
+    // The fourth part of an option says when it applies. It shows and hides as people answer.
+    const shown = options.map(option=>{const item=field(record,option);container.append(item);return [item,option[3]];});
+    const refresh = () => shown.forEach(([item,when])=>{if(when)item.hidden=!when(record);});
+    container.addEventListener('input',refresh);
+    refresh();
     return container;
   }
   function checkbox(text,checked,toggle) {
@@ -157,11 +172,13 @@
       type.querySelector('select').addEventListener('change',redraw);
       const options = [];
       if (works) options.push(['name',kind==='SelfEmployed'?'Business name':kind==='Military'?'Branch':'Employer'],['position',kind==='Military'?'Rank or role':'Position']);
-      if (works && kind!=='Military') options.push(['street',kind==='SelfEmployed'?'Business address':'Employer address'],['phone',kind==='SelfEmployed'?'Business phone':'Employer phone','tel']);
+      if (works && kind!=='Military') options.push(['street',kind==='SelfEmployed'?'Business street address':'Employer street address'],['unit','Suite or unit'],['city','City'],['state','State',states],['postal','ZIP code'],['phone',kind==='SelfEmployed'?'Business phone':'Employer phone','tel']);
       if (kind==='School') options.push(['name','School']);
       options.push(['start','Start date','date']);
       if (previous) options.push(['end','End date','date']);
       if (works && !previous) options.push(['monthly','Monthly income before taxes','money']);
+      if (kind==='Job' && !previous) options.push(['overtime','Monthly overtime, if any','money'],['bonus','Monthly bonus, if any','money'],['commission','Monthly commission, if any','money'],['tips','Monthly tips or other pay, if any','money']);
+      if (works && kind!=='Military' && !previous) options.push(['related','Do you work for a family member, the home’s seller, or an agent on this purchase?',yesNo]);
       const details = row(entry,options);
       details.prepend(type);
       details.querySelectorAll('input[type=date]').forEach(input=>input.addEventListener('input',measure));
@@ -201,13 +218,22 @@
         return wrapper;
       };
       time.append(count(['years','Years there','integer']),count(['left','Months there','integer']));
-      item.append(row(entry,[...address,['basis','Housing',['Own','Rent','LivingRentFree'].map(value=>[value,value==='LivingRentFree'?'Living rent free':value])]]),time);
+      item.append(row(entry,[...address,['basis','Housing',['Own','Rent','LivingRentFree'].map(value=>[value,value==='LivingRentFree'?'Living rent free':value])],['rent','Monthly rent','money',row=>!index && row.basis==='Rent']]),time);
       if (index) item.append(button('Remove',()=>{person.addresses.splice(index,1);redraw();}));
       box.append(item);
     });
     measure();
     box.append(meter);
     if (person.addresses.length < 16) box.append(button('Add previous address',()=>{person.addresses.push({type:'Former'});redraw();}));
+    const mail = group('Mailing address');
+    person.mailing ||= {};
+    const other = row(person.mailing,address);
+    const same = row(person,[['mailingSame','Same as where you live now?',yesNo]]);
+    const toggle = () => {other.hidden = person.mailingSame !== 'No';};
+    same.addEventListener('input',toggle);
+    toggle();
+    mail.append(same,other);
+    box.append(mail);
   }
   function voluntaryChoices(box,demo,key,title,values) {
     const item = group(title);
@@ -307,17 +333,28 @@
     () => applyForEach((box,p)=>{
       jobHistory(box,p);
       box.append(node('p','Include alimony, child support, or separate maintenance only if you want it considered.'));
-      repeat(box,p,'otherIncome','Other income',[['type','Income source',[['SocialSecurity','Social Security'],['Pension','Pension'],['MilitaryEntitlements','Military entitlements'],['Alimony','Alimony'],['ChildSupport','Child support'],['Other','Other']]],['monthly','Monthly income','money']]);
+      repeat(box,p,'otherIncome','Other income',[['type','Income source',[['SocialSecurity','Social Security'],['Pension','Pension'],['MilitaryEntitlements','Military entitlements'],['Disability','Disability'],['VABenefitsNonEducational','VA benefits'],['FosterCare','Foster care'],['PublicAssistance','Public assistance'],['Alimony','Alimony'],['ChildSupport','Child support'],['Other','Other']]],['monthly','Monthly income','money']]);
     }),
     () => applyForEach((box,p)=>{
-      repeat(box,p,'assets','Asset',[['type','Type',[['CheckingAccount','Checking'],['SavingsAccount','Savings'],['RetirementFund','Retirement'],['Stocks','Stocks'],['Other','Other']]],['institution','Financial institution'],['value','Cash or market value','money']],['noAssets','I don’t have any accounts or savings']);
-      repeat(box,p,'liabilities','Liability',[['type','Type',[['Installment','Installment'],['Revolving','Revolving'],['MortgageLoan','Mortgage'],['LeasePayment','Lease'],['Other','Other']]],['creditor','Creditor'],['balance','Unpaid balance','money'],['payment','Monthly payment','money']],['noLiabilities','I don’t have any debts']);
+      repeat(box,p,'assets','Asset',[['type','Type',[['CheckingAccount','Checking'],['SavingsAccount','Savings'],['MoneyMarketFund','Money market'],['CertificateOfDepositTimeDeposit','Certificate of deposit'],['RetirementFund','Retirement'],['Stocks','Stocks'],['MutualFund','Mutual fund'],['Bond','Bonds'],['LifeInsurance','Life insurance'],['EarnestMoneyCashDepositTowardPurchase','Escrow deposit already paid'],['GiftOfCash','Gift'],['Grant','Grant'],['Other','Other']]],['institution','Bank, or who it’s from'],['value','Amount','money'],
+        ['giver','Who is giving the gift?',[['Relative','Family member'],['UnmarriedPartner','Partner'],['Employer','Employer'],['ReligiousNonProfit','Church or religious group'],['CommunityNonProfit','Nonprofit'],['Other','Someone else']],entry=>entry.type==='GiftOfCash']],['noAssets','I don’t have any accounts or savings']);
+      repeat(box,p,'liabilities','Liability',[['type','Type',[['Revolving','Credit card'],['Installment','Loan, like a car or student loan'],['LeasePayment','Car lease'],['MortgageLoan','Mortgage'],['HELOC','Home equity line'],['Open30DayChargeAccount','Account paid in full each month'],['ChildSupport','Child support you pay'],['Alimony','Alimony you pay'],['Other','Other']]],['creditor','Who you pay'],['balance','Balance you owe','money',entry=>!['ChildSupport','Alimony'].includes(entry.type)],['payment','Monthly payment','money']],['noLiabilities','I don’t have any debts']);
     }),
-    () => applyForEach((box,p)=>repeat(box,p,'properties','Property',[...address,['value','Estimated value','money'],['balance','Total mortgage balance','money'],['expenses','Monthly expenses','money'],['occupancy','Property use',occupancy],['disposition','Disposition',[['Retain','Retain'],['PendingSale','Pending sale'],['Sold','Sold']]]])),
-    () => fields.append(node('p','Buying a single-family home'),row(draft.loan,[['amount','Loan amount requested','money'],['value','Estimated property value','money'],['occupancy','Intended occupancy',occupancy],...address])),
+    () => applyForEach((box,p)=>repeat(box,p,'properties','Property',[...address,['value','Estimated value','money'],['balance','Total mortgage balance','money'],['expenses','Monthly expenses','money'],['occupancy','Property use',occupancy],['disposition','Disposition',[['Retain','Retain'],['PendingSale','Pending sale'],['Sold','Sold']]],['rent','Monthly rent you collect, if any','money']],['noProperties','I don’t own any real estate'])),
+    () => fields.append(node('p','Buying a single-family home'),row(draft.loan,[['value','Home price','money'],['amount','Loan amount you want','money'],['occupancy','Intended occupancy',occupancy],...address])),
     () => applyForEach((box,p)=>{
       p.declarations ||= {};
-      box.append(row(p.declarations,[['citizenship','Citizenship or residency',[['USCitizen','U.S. citizen'],['PermanentResidentAlien','Permanent resident'],['NonPermanentResidentAlien','Non-permanent resident']]],...questions.map(([key,label])=>[key,label,yesNo])]));
+      box.append(row(p.declarations,[['citizenship','Citizenship or residency',[['USCitizen','U.S. citizen'],['PermanentResidentAlien','Permanent resident'],['NonPermanentResidentAlien','Non-permanent resident']]],...questions.flatMap(([key,label])=>[[key,label,yesNo],...(followUps[key]||[])])]));
+      // Bankruptcy can be more than one chapter, so these are checkboxes.
+      const chapters = node('div'), says = p.declarations;
+      chapters.append(node('p','Which bankruptcy chapter? Check all that apply.'),...['7','11','12','13'].map(chapter=>checkbox('Chapter '+chapter,!!says.chapters?.includes(chapter),checked=>{
+        says.chapters = (says.chapters||[]).filter(value=>value!==chapter);
+        if (checked) says.chapters.push(chapter);
+      })));
+      const toggle = () => {chapters.hidden = says.bankruptcy !== 'Yes';};
+      box.addEventListener('input',toggle);
+      toggle();
+      box.append(chapters);
     }),
     () => {
       // "No" moves on by itself. Continue also works without an answer.
@@ -393,20 +430,14 @@
       status.textContent='Their link is ready. Copy it, then continue.';
     } catch(error){status.textContent=error.message;}
   }
-  // What each step needs before the application can go in. The server checks the same things (complete.mjs).
+  // What a step still needs before the application can go in. Empty means it's done.
   const filled = value => String(value ?? '').trim() !== '';
-  const listed = (rows,keys) => !!rows?.length && rows.every(entry=>keys.every(key=>filled(entry[key])));
-  const answered = (demo,key) => !!demo?.[key+'Declined'] || !!demo?.[key]?.length;
-  const needs = {
-    2: () => draft.borrowers.length > 1 && !together() && !jointInvitation && 'Add your co-borrower’s email and get their link, or choose Just me.',
-    5: () => people().some(person=>!person.noAssets && !listed(person.assets,['type','value'])) ? 'Add your accounts and savings, or check that you have none.'
-      : people().some(person=>!person.noLiabilities && !listed(person.liabilities,['type','payment'])) && 'Add your debts, or check that you have none.',
-    7: () => !(Number(draft.loan.amount) > 0) && 'Enter the loan amount you want.',
-    8: () => people().some(person=>!['citizenship',...questions.map(([key])=>key)].every(key=>filled(person.declarations?.[key]))) && 'Answer every question to continue.',
-    10: () => people().some(person=>!['ethnicity','race','sex'].every(key=>answered(person.demographics,key))) && 'Answer each one, or choose not to provide it.',
-    11: () => people().some(person=>!person.creditPermission) && 'Check the box to continue.',
-  };
-  const need = index => !skippedSteps.has(index) && needs[index]?.() || '';
+  function gaps() {
+    const linked = draft.borrowers.length > 1 && !together() && !jointInvitation;
+    return [...people().flatMap((person,index)=>rules.personGaps(person,index+1).map(([at,say])=>[at,index && at>2 ? nameOf(person,'Co-borrower')+': '+say : say])),
+      ...(linked ? [[2,'Add your co-borrower’s email and get their link, or choose Just me.']] : []),
+      ...(coBorrowerOnly ? [] : rules.loanGaps(draft.loan))].filter(([at])=>!skippedSteps.has(at)).sort((a,b)=>a[0]-b[0]);
+  }
 
   async function request(action,body = {}) {
     const response = await fetch(apiUrl+'/functions/v1/prephub-application',{
@@ -531,12 +562,12 @@
         : 'Job history needs to cover the last 2 years. Add what you did before.';
       return;
     }
-    const open = qa ? -1 : last ? steps.findIndex((_,index)=>need(index)) : need(step) ? step : -1;
-    if (open >= 0) {
-      const message = need(open);
-      if (open===2 && !last && filled(draft.borrowers[1].email)) {getLink();return;}
-      if (last) {step=open;render();}
-      status.textContent = message;
+    const gap = qa ? null : gaps().find(([at])=>last || at===step);
+    if (gap) {
+      const linking = step===2 && !together() && draft.borrowers.length>1 && !jointInvitation;
+      if (linking && filled(draft.borrowers[1].email)) {getLink();return;}
+      if (last) {step=gap[0];render();}
+      status.textContent = gap[1];
       return;
     }
     persist(nextStep(1),false,last);
@@ -655,10 +686,13 @@
     token=session.access_token;
     const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
     qa=result.qa===true;
+    // The same list the server checks (supabase/functions/prephub-application/complete.mjs).
+    rules=await import('/supabase/functions/prephub-application/complete.mjs?v=2');
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
     if (!lender) skippedSteps.add(0); // privacy is on the homepage form
     agreed=result.consented;consent=agreed||!lender;
     jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
+    if (!coBorrowerOnly && !result.submittedAt) {draft.loan.occupancy ||= 'PrimaryResidence';draft.loan.state ||= result.leadState || '';}
     step=agreed && !skippedSteps.has(result.step)?result.step:firstStep();
     if (result.submittedAt) {receipt(result.call);return;}
     if(qa)el('application-offer').hidden=true;
