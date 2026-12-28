@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { place, groups, bestStack, bondStacks, canSend, wanted, num, recent } from '../manager/scenario-desk.mjs';
+import { place, groups, bestStack, bondStacks, canSend, wanted, nowVs640, num, recent } from '../manager/scenario-desk.mjs';
 import { possibilitiesEmail, DISCLAIMER } from '../supabase/functions/program-possibilities/email.mjs';
 const zips = [{ zip: '33109', city: 'Miami Beach', cities: ['Miami Beach', 'Miami'] }, { zip: '33130', city: 'Miami', cities: ['Miami'] }, { zip: '33313', city: 'Fort Lauderdale', cities: ['Fort Lauderdale', 'Lauderhill'] }];
 test('a city or a ZIP finds the right place', () => {
@@ -33,12 +33,18 @@ test('the client filter finds 600 to 639 scores with good income, and archived c
   assert.equal(wanted(c(700, 0), '640', false), true);
   assert.equal(canSend({ lead_id: 'x', programs: [{}], archived: true }, {}), false);
 });
+test('a 600 to 639 client shows money now against what 640 adds', () => {
+  const c = (now, gain, stack) => nowVs640({ programs: [{ amount: now }, { amount: 999999, later: true }], gain_640: gain, stack_640: stack }).call;
+  assert.equal(c(100000, [{ amount: 12500 }, { amount: 18000, job: true }]), 'now');
+  assert.equal(c(20000, [{ amount: 12500 }, { amount: 24000, job: true }]), 'job');
+  assert.equal(c(20000, [{ amount: 12500 }], 92500), 'wait');
+});
 test('the program email keeps the disclaimer and says what is holding them back', () => {
   const base = { address: 'A', unsubscribeUrl: 'https://x.co/u', applyUrl: 'https://x.co/a', bookUrl: 'https://x.co/b', prephubUrl: 'https://x.co/p', firstName: 'Ana', score: 75, route: 'dti_review|taxes_review', programs: [{ slug: 'a', name: 'City <b>', agency: 'C', amount: 5000 }] };
   const almost = possibilitiesEmail({ ...base, bucket: 'almost' }), ready = possibilitiesEmail({ ...base, bucket: 'ready' });
-  for (const m of [almost, ready]) { assert.ok(m.html.includes(DISCLAIMER) && m.text.includes(DISCLAIMER)); assert.ok(!m.html.includes('City <b>')); }
+  for (const m of [almost, ready]) { assert.ok(m.html.includes(DISCLAIMER) && m.text.includes(DISCLAIMER)); assert.ok(!/City|name|agency C/.test(m.text.replace(/firstName/g, ''))); assert.ok(!m.html.includes('City')); assert.match(m.text, /1 program/); }
   assert.match(almost.text, /your debt and income and your tax returns/); assert.match(ready.text, /Finish my application/);
-  const low = possibilitiesEmail({ ...base, bucket: 'credit', at640: ['Florida Hometown Heroes'] }); assert.ok(low.text.includes(DISCLAIMER)); assert.match(low.text, /Getting to 640 could open up more, like Florida Hometown Heroes/);
+  const low = possibilitiesEmail({ ...base, bucket: 'credit', at640: ['Florida Hometown Heroes'] }); assert.ok(low.text.includes(DISCLAIMER)); assert.match(low.text, /Getting to 640 could open up 1 more/);
   assert.throws(() => possibilitiesEmail({ ...base, bucket: 'ready', programs: [] }));
 });
 test('the watch list shows one line per program and kind, newest first', () => {

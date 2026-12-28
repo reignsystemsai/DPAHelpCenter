@@ -124,14 +124,24 @@ export const GOOD_INCOME = 70000;
 /** Client filter: score range, and income of $70,000 or more. */
 export const wanted = (c, score, rich) => { const s = c.lead.credit_score || 0; return (score === 'all' || (score === '640' ? s >= 640 : s >= 600 && s < 640)) && (!rich || (c.lead.household_income || 0) >= GOOD_INCOME); };
 export const canSend = (c, sent, now = Date.now()) => !c.missing && !c.archived && c.programs.length > 0 && !(sent[c.lead_id] && now - new Date(sent[c.lead_id]) < 7 * 864e5);
-const GROUP = { ready: ['Ready at 100%', 'Gets “Programs you may qualify for”, with a button to finish the application.'], almost: ['640+ score, not at 100% yet', 'Gets “What 100% could open up for you”, with a button to finish PREPHUB.'], credit: ['600 to 639 score', 'Gets “Your score may already work”, with a button to talk to their DPA specialist.'] };
+/** What a 600 to 639 client can get today against what a 640 score would add. */
+export function nowVs640(c) {
+  const top = l => l.reduce((m, p) => Math.max(m, p.amount || 0), 0), open = c.programs.filter(p => !p.later), gain = c.gain_640 || [];
+  const now = top(open), sure = Math.max(top(gain.filter(p => !p.job)), c.stack_640 || 0), job = top(gain.filter(p => p.job));
+  return { count: open.length, now, sure, job, adds: gain.length, call: sure > now ? 'wait' : job > now ? 'job' : 'now' };
+}
+const ADVICE = { now: 'Go now. The biggest amount is already open at this score.', job: 'Ask about their job. If it fits Hometown Heroes, 640 brings more. If not, go now.', wait: 'Tell them about 640. It could bring more than they can get today.' };
+const versus = c => { const v = nowVs640(c); return `<div class="sd-vs"><div><small>At ${c.lead.credit_score} today</small><b>${v.now ? 'Up to ' + money(v.now) : 'Ask'}</b><span>${v.count} program${v.count === 1 ? '' : 's'} fit</span></div>
+    <div><small>At 640</small><b>${v.adds} more</b><span>${[v.sure && 'Up to ' + money(v.sure) + (c.stack_640 >= v.sure ? ' stacked' : ''), v.job && money(v.job) + ' if the job fits'].filter(Boolean).join(' · ') || 'No new money'}</span></div>
+    <p><b>${ADVICE[v.call]}</b> ${c.ready_now ? '' : 'Work history or tax returns still need to be finished first. '}Confirm funds before you quote.</p></div>`; };
+const GROUP = { ready: ['Ready at 100%', 'Gets “Programs you may qualify for”, with a button to finish the application.'], almost: ['640+ score, not at 100% yet', 'Gets “What 100% could open up for you”, with a button to finish PREPHUB.'], credit: ['600 to 639, your call list', 'What they can get now, and what 640 would add. Their PREPHUB tracks don’t change.'] };
 const clientRow = c => {
   const l = c.lead, when = state.sent[c.lead_id], ok = canSend(c, state.sent), stack = bestStack(c.stacks), busy = state.busyId === c.lead_id;
   return `<details class="sd-card"><summary><span class="sd-name"><b>${esc(`${l.first_name || ''} ${l.last_name || ''}`.trim() || 'No name')}${l.assessment?.owner_test ? ' (test)' : ''}</b><small>${esc([l.city, (l.current_readiness_score ?? 0) + '% ready', l.credit_score && l.credit_score + ' score', l.household_income && money(l.household_income) + ' income'].filter(Boolean).join(' · '))}</small></span>
     <span class="sd-amt">${c.missing ? '' : `<small>programs</small>${c.programs.length}`}</span>
-    <span class="sd-pill ${c.archived || when ? 'mid' : c.missing ? 'off' : 'ok'}">${when ? 'Sent ' + new Date(when).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : c.missing ? 'Needs ' + c.missing : c.archived ? 'Archived' : 'Not sent'}</span></summary>
+    <span class="sd-pill ${c.archived || when ? 'mid' : c.missing ? 'off' : 'ok'}">${when ? 'Sent ' + new Date(when).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : c.missing ? 'Needs ' + c.missing : c.archived ? 'Archived' : c.bucket === 'credit' && c.ready_now ? 'Ready now' : 'Not sent'}</span></summary>
     ${c.programs.length ? `<div class="sd-tags">${c.programs.map(p => `<span>${esc(p.name)}${p.amount ? ' · ' + money(p.amount) : ''}${p.later ? ' · ' + (p.opens_on ? 'opens ' + day(p.opens_on) : 'closed now') : ''}${p.job ? ' · if the job fits' : ''}${p.conventional ? ' · conventional' : ''}</span>`).join('')}</div>` : ''}
-    ${c.at_640?.length ? `<p class="sd-open">At a 640 score, adds: ${esc(c.at_640.join(', '))}.</p>` : ''}
+    ${c.bucket === 'credit' && !c.missing ? versus(c) : ''}
     ${c.archived ? '<p class="sd-open">Archived. Restore this client before sending.</p>' : ''}
     ${stack ? `<p class="sd-open">Best stack: Florida bond + ${esc(stack.programs[1])}, up to ${money(stack.total)} together.</p>` : ''}
     ${c.missing ? `<p class="sd-open">Add their ${esc(c.missing)} to their record and this fills in.</p>` : `<div class="sd-act"><button type="button" data-see="${c.lead_id}" ${busy ? 'disabled' : ''}>See the email</button>${ok ? `<button type="button" class="red" data-send="${c.lead_id}" ${busy ? 'disabled' : ''}>${busy ? 'Working…' : state.arm === c.lead_id ? 'Tap again to send' : 'Send programs'}</button>` : ''}</div>`}
@@ -144,7 +154,7 @@ function clients() {
     <p>Every Florida client with a 600+ score, matched to programs. Household size isn’t on file, so income limits are checked at the strictest size, one person.</p>
     <div class="sd-filter" role="group" aria-label="Filter clients">${[['all', 'All'], ['640', '640 and up'], ['600', '600 to 639']].map(([v, t]) => `<button type="button" data-score="${v}" aria-pressed="${state.score === v}">${t}</button>`).join('')}<button type="button" data-rich="1" aria-pressed="${state.rich}">$70,000+ income</button><small>${shown.length} shown</small></div>
     ${shown.length ? '' : '<p>No clients match this filter.</p>'}
-    ${Object.entries(GROUP).map(([k, [title, sub]]) => { const list = shown.filter(c => c.bucket === k).sort((a, b) => a.archived - b.archived || (b.lead.household_income || 0) - (a.lead.household_income || 0)), todo = list.filter(c => canSend(c, state.sent) && !c.lead.assessment?.owner_test);
+    ${Object.entries(GROUP).map(([k, [title, sub]]) => { const list = shown.filter(c => c.bucket === k).sort((a, b) => a.archived - b.archived || (k === 'credit' && b.ready_now - a.ready_now) || (b.lead.household_income || 0) - (a.lead.household_income || 0)), todo = list.filter(c => canSend(c, state.sent) && !c.lead.assessment?.owner_test);
       return !list.length ? '' : `<div class="sd-group"><div class="sd-ghead"><div><b>${title}</b><small>${sub}</small></div>${todo.length ? `<button type="button" class="red" data-all="${k}" ${state.busyId ? 'disabled' : ''}>${state.busyId === k ? 'Sending…' : state.arm === k ? `Tap again to send ${todo.length}` : `Send to all ${todo.length}`}</button>` : ''}</div>${state.note[k] ? `<p role="status">${esc(state.note[k])}</p>` : ''}${list.map(clientRow).join('')}</div>`; }).join('')}
   </details>`;
 }
