@@ -13,12 +13,16 @@
   };
   // Manager: a button in the buyer's record, and one at the top of the DPA Department. RealtorLeve: one card at the top of its first page.
   const btn = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rt-go'; b.textContent = t; b.onclick = f; return b; };
+  // Only the realtor these tools belong to sees the button.
+  let mine = demo, tried = '', wait = 0;
+  const check = async () => { if (Date.now() < wait) return; wait = Date.now() + 3000; const k = await key(), v = k.session || k.manager; if (!v || v === tried) return; tried = v; try { const r = await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-offer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'pro_clients', app: true, desk: true, ...k }) }); if (r.ok) { mine = true; place(); } else if (r.status >= 500) tried = ''; } catch (e) { tried = ''; } };
   const place = () => {
+    if (!mine) { check(); return; }
     const only = () => { const c = document.createElement('div'); c.className = 'rt-card'; c.append(btn('Open realtor tools', () => window.realtorTools())); return c; };
     if (leve) { const name = document.querySelector('.shell')?.textContent || '', first = document.querySelector('.shell nav button.on') === document.querySelector('.shell nav button:not(.navtoggle):not(.navtoggle *)'), m = document.querySelector('.shell main'), old = document.querySelector('.rt-card'); if (!m || !first || !/realtor\s*leve/i.test(name)) return old?.remove(); if (!old) m.prepend(only()); return; }
     const rl = document.getElementById('view-realtorleve'); if (rl && !rl.querySelector('.rt-card')) rl.prepend(only());
     const add = document.getElementById('addQualifiedLead'); if (add && !add.parentNode.querySelector('.rt-go')) add.before(btn('Open realtor tools', () => window.realtorTools()));
     const s = document.getElementById('buyerWebinarActivity')?.closest('.drawer-section'), id = s?.querySelector('[data-nurture-lead]')?.dataset.nurtureLead; if (s && id && !s.parentNode.querySelector('.rt-go')) { const x = document.createElement('section'); x.className = 'drawer-section'; x.append(btn('Open realtor tools', () => window.realtorTools(id))); s.before(x); }
   };
-  new MutationObserver(place).observe(document.body, { childList: true, subtree: true }); place();
+  new MutationObserver(place).observe(document.body, { childList: true, subtree: true }); place(); if (!mine) { const again = setInterval(() => (mine ? clearInterval(again) : check()), 3500); }
 })();
