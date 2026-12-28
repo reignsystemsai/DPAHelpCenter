@@ -30,7 +30,8 @@ async function voice(b: any) {
     if (b.name === "end_call") { await add(c.id, { outcome: s(a.outcome, 30) }); return [200, { ended: true }]; }
     return [200, { error: "Unknown tool" }];
   }
-  if (b.action === "voice_end") { take(await db.from("ft_calls").update({ status: b.no_answer === true ? "no_answer" : b.status === "failed" ? "failed" : "done", sid: b.sid || null, transcript: b.transcript || [], ended_at: new Date().toISOString() }).eq("id", c.id)); return [200, { ok: true }]; }
+  if (b.action === "voice_end") {
+    if (c.client_id && !c.practice) { const r = c.result || {}, line = [r.answer, r.when && `Booked for ${r.when}.`, r.price && `Price: ${r.price}.`, r.need && `They still need: ${r.need}`, ...(r.notes || [])].filter(Boolean).join(" "), talk = `I called ${at.company}. ${line || (b.no_answer === true || r.outcome === "voicemail" ? "No one picked up, so I left word when I could." : "They didn't have an answer yet.")}`; await db.from("ft_notes").insert({ client_id: c.client_id, area: c.kind, who: "daisy", body: talk.replace(/\d{8,}/g, "(number left out)").slice(0, 1200) }); } take(await db.from("ft_calls").update({ status: b.no_answer === true ? "no_answer" : b.status === "failed" ? "failed" : "done", sid: b.sid || null, transcript: b.transcript || [], ended_at: new Date().toISOString() }).eq("id", c.id)); return [200, { ok: true }]; }
   return [400, { error: "Unknown action." }];
 }
 Deno.serve(async (req) => {

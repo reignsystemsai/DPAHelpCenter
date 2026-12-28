@@ -38,9 +38,9 @@ const ids = (x, n = 100) => [...new Set((Array.isArray(x) ? x : []).filter((y) =
 
 export function shop({ db, take, sha, spot, HOME, LETTERS }) {
   const LIST = `${HOME},${PLUS}`;
-  const from = (b, o) => { const p = shape(b); return p ? db.rpc("ft_inside", { p }, o?.count ? { count: o.count } : {}).select(LIST + ",status,opens_until,added_at,modified_at") : db.from("ft_homes").select(LIST, o); };
+  const from = (b, o) => { const p = shape(b); return p ? db.rpc("ft_inside", { p }, o?.count ? { count: o.count } : {}).select(LIST + ",status,opens_until,added_at,modified_at,mine") : db.from("ft_homes").select(LIST, o); }, ours = (q) => q.is("mine", null); // a home someone added for one client is never in a search
   // Only homes for sale, and only from feeds that are turned on. Handed back in a box, because a query runs the moment it's awaited.
-  const live = async (q, sample) => { q = q.eq("sample", sample).eq("status", "Active"); if (!sample) q = q.in("feed_id", take(await db.from("ft_feeds").select("id").eq("visible", true)).map((f) => f.id)); return { q }; };
+  const live = async (q, sample) => { q = ours(q.eq("sample", sample).eq("status", "Active")); if (!sample) q = q.in("feed_id", take(await db.from("ft_feeds").select("id").eq("visible", true)).map((f) => f.id)); return { q }; };
 
   // FEMA's own flood map, asked once per home and kept for half a year. No answer means we say so, never a guess.
   async function flood(h) {
