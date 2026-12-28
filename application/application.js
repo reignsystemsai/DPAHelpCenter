@@ -14,7 +14,7 @@
   if (!coBorrowerOnly) window.DpaGoogleTracking?.event("begin_application");
   const skippedSteps = new Set(coBorrowerOnly?[2,7]:[]);
   let jointInvitation, jointSubmitted = false;
-  const steps = ['Privacy and electronic records','Borrower','Co-borrower','Address history','Employment and income','Assets and liabilities','Real estate owned','Loan and property','Declarations','Military service','Optional demographic information','Review and submit'];
+  const steps = ['Privacy and electronic records','Borrower','Co-borrower','Address history','Employment and income','Assets and liabilities','Real estate owned','Loan and property','Declarations','Military service','Demographic information','Credit permission','Review and submit'];
   const yesNo = ['Yes','No'];
   const states = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
   const occupancy = [['PrimaryResidence','Primary residence'],['SecondHome','Second home'],['Investment','Investment property']];
@@ -84,16 +84,19 @@
     box.append(node('legend',title));
     return box;
   }
-  function repeat(box,holder,key,title,options,seed = {}) {
+  function repeat(box,holder,key,title,options,none) {
     holder[key] ||= [];
     const current = holder[key];
     box.append(node('h2',title));
+    // Some sections need an answer, so there's a way to say there's nothing to add.
+    if (none && !current.length) box.append(checkbox(none[1],!!holder[none[0]],checked=>{holder[none[0]]=checked;redraw();}));
+    if (none && holder[none[0]]) return;
     current.forEach((entry,index)=>{
       const item = group(title+' '+(index+1));
-      item.append(row(entry,options),button('Remove entry',()=>{current.splice(index,1);render();}));
+      item.append(row(entry,options),button('Remove entry',()=>{current.splice(index,1);redraw();}));
       box.append(item);
     });
-    if (current.length < 16) box.append(button('Add '+title.toLowerCase(),()=>{current.push({...seed});render();}));
+    if (current.length < 16) box.append(button('Add '+title.toLowerCase(),()=>{current.push({});redraw();}));
   }
   // Together means both people fill it out here. With a link, the co-borrower does their part on their own.
   const together = () => draft.coBorrower === 'together' && draft.borrowers.length > 1;
@@ -136,7 +139,7 @@
   const workDone = person => workMonths(person) >= historyMonths-1;
   const shortWork = () => people().some(person=>!workDone(person));
   // Redraw without jumping back to the top.
-  function redraw() { const y = window.scrollY; render(); window.scrollTo(0,y); }
+  function redraw() { status.textContent = ''; const y = window.scrollY; render(); window.scrollTo(0,y); }
   function jobHistory(box,person) {
     person.employment ||= [];
     if (!person.employment.length) person.employment.push({status:'Current'});
@@ -213,7 +216,7 @@
     values.forEach(([code,label]) => item.append(checkbox(label,demo[key].includes(code),checked=>{
       demo[key] = demo[key].filter(value=>value!==code);
       if (checked) {demo[key].push(code);demo[refusal]=false;}
-      render();
+      redraw();
     })));
     item.append(checkbox('I do not wish to provide this information',!!demo[refusal],checked=>{
       demo[refusal]=checked;
@@ -223,7 +226,7 @@
           ? ['asianDesignation','pacificDesignation','tribe','asianOther','pacificOther'] : [];
         related.forEach(field=>delete demo[field]);
       }
-      render();
+      redraw();
     }));
     box.append(item);
   }
@@ -298,18 +301,7 @@
         email.querySelector('input').readOnly=true;
         fields.append(node('p',jointSubmitted?'Their part is done.':'Send this to your co-borrower. It opens only for their email.'));
         if (!jointSubmitted) fields.append(...invitationLink());
-      } else fields.append(button('Get their link',async event=>{
-        const control = event.currentTarget;
-        control.disabled=true;
-        try {
-          await persist(step,false,false,false);
-          const result = await request('inviteCoBorrower',{leadId});
-          jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
-          status.textContent='';
-          render();
-        } catch(error){status.textContent=error.message;}
-        finally{control.disabled=false;}
-      }));
+      } else fields.append(button('Get their link',getLink));
     },
     () => applyForEach(addressHistory),
     () => applyForEach((box,p)=>{
@@ -318,11 +310,11 @@
       repeat(box,p,'otherIncome','Other income',[['type','Income source',[['SocialSecurity','Social Security'],['Pension','Pension'],['MilitaryEntitlements','Military entitlements'],['Alimony','Alimony'],['ChildSupport','Child support'],['Other','Other']]],['monthly','Monthly income','money']]);
     }),
     () => applyForEach((box,p)=>{
-      repeat(box,p,'assets','Asset',[['type','Type',[['CheckingAccount','Checking'],['SavingsAccount','Savings'],['RetirementFund','Retirement'],['Stocks','Stocks'],['Other','Other']]],['institution','Financial institution'],['value','Cash or market value','money']]);
-      repeat(box,p,'liabilities','Liability',[['type','Type',[['Installment','Installment'],['Revolving','Revolving'],['MortgageLoan','Mortgage'],['LeasePayment','Lease'],['Other','Other']]],['creditor','Creditor'],['balance','Unpaid balance','money'],['payment','Monthly payment','money']]);
+      repeat(box,p,'assets','Asset',[['type','Type',[['CheckingAccount','Checking'],['SavingsAccount','Savings'],['RetirementFund','Retirement'],['Stocks','Stocks'],['Other','Other']]],['institution','Financial institution'],['value','Cash or market value','money']],['noAssets','I don’t have any accounts or savings']);
+      repeat(box,p,'liabilities','Liability',[['type','Type',[['Installment','Installment'],['Revolving','Revolving'],['MortgageLoan','Mortgage'],['LeasePayment','Lease'],['Other','Other']]],['creditor','Creditor'],['balance','Unpaid balance','money'],['payment','Monthly payment','money']],['noLiabilities','I don’t have any debts']);
     }),
     () => applyForEach((box,p)=>repeat(box,p,'properties','Property',[...address,['value','Estimated value','money'],['balance','Total mortgage balance','money'],['expenses','Monthly expenses','money'],['occupancy','Property use',occupancy],['disposition','Disposition',[['Retain','Retain'],['PendingSale','Pending sale'],['Sold','Sold']]]])),
-    () => fields.append(row(draft.loan,[['purpose','Loan purpose',[['Purchase','Purchase'],['Refinance','Refinance']]],['amount','Loan amount requested','money'],['value','Estimated property value','money'],['occupancy','Intended occupancy',occupancy],['units','Units','integer'],...address])),
+    () => fields.append(node('p','Buying a single-family home'),row(draft.loan,[['amount','Loan amount requested','money'],['value','Estimated property value','money'],['occupancy','Intended occupancy',occupancy],...address])),
     () => applyForEach((box,p)=>{
       p.declarations ||= {};
       box.append(row(p.declarations,[['citizenship','Citizenship or residency',[['USCitizen','U.S. citizen'],['PermanentResidentAlien','Permanent resident'],['NonPermanentResidentAlien','Non-permanent resident']]],...questions.map(([key,label])=>[key,label,yesNo])]));
@@ -379,6 +371,10 @@
       });
     },
     () => {
+      const line = 'I authorize The Down Payment Assistance Help Center LLC and the mortgage lenders it works with to pull my credit report for this home loan.';
+      people().forEach((person,index)=>fields.append(checkbox((together()?nameOf(person,index?'Co-borrower':'Borrower')+': ':'')+line,!!person.creditPermission,checked=>{person.creditPermission=checked;})));
+    },
+    () => {
       fields.append(node('p','Tap any step at the top to check it before you submit.'),
         ...(lender ? [node('p','Receiving lender: '+lender,'note')] : []),
         node('p',(together()?'Borrowers: ':'Borrower: ')+draft.borrowers.slice(0,together()?2:1).map(person=>[person.firstName,person.lastName].filter(Boolean).join(' ')).filter(Boolean).join(' and ')),
@@ -386,6 +382,31 @@
       if (together()) fields.append(checkbox(nameOf(draft.borrowers[1],'Co-borrower')+': I’m applying jointly, my information is accurate, and I agree to the Privacy Policy and to apply electronically.',coAttested,checked=>{coAttested=checked;el('next').disabled=!ready();}));
     },
   ];
+
+  async function getLink() {
+    if (busy) return;
+    try {
+      await persist(step,false,false,false);
+      const result = await request('inviteCoBorrower',{leadId});
+      jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
+      render();
+      status.textContent='Their link is ready. Copy it, then continue.';
+    } catch(error){status.textContent=error.message;}
+  }
+  // What each step needs before the application can go in. The server checks the same things (complete.mjs).
+  const filled = value => String(value ?? '').trim() !== '';
+  const listed = (rows,keys) => !!rows?.length && rows.every(entry=>keys.every(key=>filled(entry[key])));
+  const answered = (demo,key) => !!demo?.[key+'Declined'] || !!demo?.[key]?.length;
+  const needs = {
+    2: () => draft.borrowers.length > 1 && !together() && !jointInvitation && 'Add your co-borrower’s email and get their link, or choose Just me.',
+    5: () => people().some(person=>!person.noAssets && !listed(person.assets,['type','value'])) ? 'Add your accounts and savings, or check that you have none.'
+      : people().some(person=>!person.noLiabilities && !listed(person.liabilities,['type','payment'])) && 'Add your debts, or check that you have none.',
+    7: () => !(Number(draft.loan.amount) > 0) && 'Enter the loan amount you want.',
+    8: () => people().some(person=>!['citizenship',...questions.map(([key])=>key)].every(key=>filled(person.declarations?.[key]))) && 'Answer every question to continue.',
+    10: () => people().some(person=>!['ethnicity','race','sex'].every(key=>answered(person.demographics,key))) && 'Answer each one, or choose not to provide it.',
+    11: () => people().some(person=>!person.creditPermission) && 'Check the box to continue.',
+  };
+  const need = index => !skippedSteps.has(index) && needs[index]?.() || '';
 
   async function request(action,body = {}) {
     const response = await fetch(apiUrl+'/functions/v1/prephub-application',{
@@ -440,7 +461,7 @@
     done.hidden = false;
     if (coBorrowerOnly) {
       done.replaceChildren(node('p','Submitted','kicker'),node('h1','Your information is in.'),
-        node('p','It’s now with the application you’re on together. No credit report was pulled.','lead'));
+        node('p','It’s now with the application you’re on together. No credit report has been pulled yet.','lead'));
     } else {
       const list = node('ol',null,'next'), review = node('li'), talk = node('li');
       review.append(node('b','We review your application'),node('span','Our team goes over everything you sent.'));
@@ -460,7 +481,7 @@
       }
       list.append(review,talk);
       done.replaceChildren(node('p','Application received','kicker'),node('h1',first ? 'Your application is in, '+first+'.' : 'Your application is in.'),
-        node('p','You did the hard part. No credit report was pulled.','lead'),list);
+        node('p','You did the hard part. No credit report has been pulled yet.','lead'),list);
     }
     window.scrollTo(0,0);
     done.focus({preventScroll:true});
@@ -508,6 +529,14 @@
       if (last) {step=short;render();}
       status.textContent = short===3 ? 'Address history needs to cover the last 2 years. Add where you lived before.'
         : 'Job history needs to cover the last 2 years. Add what you did before.';
+      return;
+    }
+    const open = qa ? -1 : last ? steps.findIndex((_,index)=>need(index)) : need(step) ? step : -1;
+    if (open >= 0) {
+      const message = need(open);
+      if (open===2 && !last && filled(draft.borrowers[1].email)) {getLink();return;}
+      if (last) {step=open;render();}
+      status.textContent = message;
       return;
     }
     persist(nextStep(1),false,last);
@@ -627,7 +656,7 @@
     const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
     qa=result.qa===true;
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
-    if (!lender) skippedSteps.add(0).add(8).add(10); // privacy is on the homepage form; declarations come later
+    if (!lender) skippedSteps.add(0); // privacy is on the homepage form
     agreed=result.consented;consent=agreed||!lender;
     jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
     step=agreed && !skippedSteps.has(result.step)?result.step:firstStep();

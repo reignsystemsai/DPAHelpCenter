@@ -3,6 +3,7 @@ import {dpaEmailPublisher} from "../_shared/dpa-email-publisher.ts";
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { applicationKey, encryptApplication, decryptApplication } from './crypto.mjs';
 import { exportMismo } from './mismo.mjs';
+import { lastStep, missingFromPerson, missingFromLoan, purchaseOnly, recordPermission } from './complete.mjs';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -158,10 +159,10 @@ async function sendApplicationLink(body: Record<string, unknown>, resume: boolea
 
 function revisionAndStep(body: any) {
   if (!Number.isSafeInteger(body.revision) || body.revision < 0) throw new RequestError('Invalid draft revision.',400);
-  if (!Number.isInteger(body.step) || body.step < 0 || body.step > 11) throw new RequestError('Invalid application step.',400);
+  if (!Number.isInteger(body.step) || body.step < 0 || body.step > lastStep) throw new RequestError('Invalid application step.',400);
 }
-function preparePerson(person: any, previous: any, lender: string) {
-  if (!lender) delete person.demographics;
+function preparePerson(person: any, previous: any) {
+  recordPermission(person,previous);
   const ssn = person.ssn ? String(person.ssn).replace(/[ -]/g,'') : previous?.ssn || '';
   if (ssn && !/^\d{9}$/.test(ssn)) throw new RequestError('Enter a nine-digit Social Security number.',400);
   person.ssn = ssn;
@@ -189,6 +190,12 @@ function shortWork(person: any) {
   let total = 0, reached = from;
   for (const [start, end] of spans) if (end > reached) { total += end - Math.max(start, reached); reached = end; }
   return Math.floor(total / day / 30.4) < 23;
+}
+// A page opened before these questions were added can't show them, so ask for a refresh.
+function checkComplete(step: number, people: any[], loan: any = null) {
+  if (step < lastStep) throw new RequestError('We added a few questions. Refresh this page to finish your application.',409);
+  const missing = people.map(missingFromPerson).find(Boolean) || (loan ? missingFromLoan(loan) : '');
+  if (missing) throw new RequestError(missing,400);
 }
 function checkHistory(person: any) {
   if (shortHistory(person)) throw new RequestError('Address history needs to cover the last 2 years.',400);
@@ -310,9 +317,9 @@ Deno.serve(async (req: Request) => {
       const person = draft.borrowers[0];
       person.email = recipient;
       draft.loan = {};
-      preparePerson(person,previous?.draft?.borrowers[0],lender);
+      preparePerson(person,previous?.draft?.borrowers[0]);
       if (submit && (body.attested !== true || !readyPerson(person))) throw new RequestError('Review your consent and complete your borrower information.',400);
-      if (submit) checkHistory(person);
+      if (submit) {checkHistory(person);checkComplete(body.step,[person]);}
       const consent = recordedConsent(previous,noticeVersion);
       const ciphertext = await encryptApplication(key,scope,{draft,step:body.step,consent,...(submit?{attestedAt:new Date().toISOString()}: {})});
       const saved = await db.rpc('save_prephub_coborrower',{
@@ -475,17 +482,19 @@ Deno.serve(async (req: Request) => {
     const draft = validatedDraft(body.draft);
     revisionAndStep(body);
     const person = draft.borrowers[0];
-    preparePerson(person,previous?.draft?.borrowers[0],lender);
+    preparePerson(person,previous?.draft?.borrowers[0]);
+    purchaseOnly(draft.loan);
     let jointConsent = null;
     if (draft.borrowers.length === 2 && draft.coBorrower === 'together') {
       // Both people are filling it out on this screen.
       if (invitation) throw new RequestError('Your co-borrower already has a link. Contact the team to change it.',409);
       const partner = draft.borrowers[1];
-      preparePerson(partner,previous?.draft?.coBorrower === 'together' ? previous.draft.borrowers[1] : null,lender);
+      preparePerson(partner,previous?.draft?.coBorrower === 'together' ? previous.draft.borrowers[1] : null);
       if (submit) {
         if (!clean(partner.firstName) || !clean(partner.lastName) || !/^\d{9}$/.test(partner.ssn)) throw new RequestError('Add your co-borrower’s name and Social Security number.',400);
         if (body.coAttested !== true) throw new RequestError('Your co-borrower needs to check their box.',400);
         checkHistory(partner);
+        checkComplete(body.step,[partner]);
         const now = new Date().toISOString();
         jointConsent = {method:'in_person',consent:{version:noticeVersion,acceptedAt:now},attestedAt:now};
       }
@@ -493,6 +502,7 @@ Deno.serve(async (req: Request) => {
       // Their own link. It never holds up the main application.
       const email = clean(draft.borrowers[1].email,320).toLowerCase();
       if (invitation && invitation.recipient !== email) throw new RequestError('The active invitation uses a different email address.',409);
+      if (submit && !invitation) throw new RequestError('Add your co-borrower’s email and get their link, or choose Just me.',400);
       draft.coBorrower = 'link';
       draft.borrowers[1] = {email};
       if (submit && invitation?.submitted_at && invitation.user_id && invitation.encrypted_payload) {
@@ -501,7 +511,7 @@ Deno.serve(async (req: Request) => {
         jointConsent = {method:'own_link',consent:coBorrower.consent,attestedAt:coBorrower.attestedAt};
       }
     } else if (invitation) throw new RequestError('Resolve your active co-borrower invitation before switching to an individual application.',409);
-    if (submit) checkHistory(person);
+    if (submit) {checkHistory(person);checkComplete(body.step,[person],draft.loan);}
     if (submit && (body.attested !== true || !readyPerson(person))) {
       throw new RequestError('Review the consent and required borrower details.',400);
     }
