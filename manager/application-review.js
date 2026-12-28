@@ -130,6 +130,54 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
     place.replaceChildren(number,toggle);
   }
 
+  // What the 3.4 file can't do on its own. Items that don't apply to this client stay off the list.
+  function uwmList(draft) {
+    const people = draft.borrowers.filter((person,index)=>!index || person.ssnOnFile);
+    const names = test => people.filter(test).map(person=>person.firstName || 'Borrower').join(' and ');
+    const noPermission = names(person=>!person.creditPermission);
+    const answers = people.map(person=>{
+      const says = person.declarations || {};
+      return (people.length>1 ? (person.firstName || 'Borrower')+': ' : '')+'owned a home in the last 3 years: '+(says.priorOwnership || 'ask them')+', HUD class: '+(says.counseling || 'ask them');
+    }).join('. ');
+    return [
+      ['permission','Have credit permission before pulling credit',noPermission ? 'Not on file for '+noPermission+'. Get it in writing.' : 'On file.'],
+      ['import','Import page: enter the credit score and closing date'],
+      ['compare','Check names, income, home price and that it says Purchase'],
+      people.length>1 && ['housing','Check rent or rent free for both borrowers'],
+      people.some(person=>(person.liabilities || []).some(debt=>['Alimony','ChildSupport'].includes(debt.type))) && ['support','Liabilities: check that alimony or child support isn’t left out','UWM can mark it Exclude by itself.'],
+      ['declarations','Declarations: set first-time homebuyer and HUD counseling',answers+'.'],
+      ['accounts','Assets: add account numbers from their statements'],
+      ['product','Pick the mortgage type, amortization and product'],
+    ].filter(Boolean);
+  }
+  function uwmChecklist(record) {
+    const box = make('div','','margin:14px 0 18px;padding:16px;border-radius:12px;background:#EFF5FF;color:#021124');
+    const count = make('span','','color:#D22630;font-weight:700'), head = make('div','','display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;font-size:16px');
+    const checks = {...record.checks}, items = uwmList(record.draft);
+    const tally = () => {const done=items.filter(([key])=>checks[key]).length;count.textContent=done===items.length?'All done':done+' of '+items.length;};
+    head.append(make('strong','UWM checklist'),count);
+    box.append(head);
+    items.forEach(([key,label,hint])=>{
+      const line = make('label','','display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #D5DFF0;font-size:14px;line-height:1.4;cursor:pointer');
+      const input = make('input','','flex:0 0 20px;width:20px;height:20px;margin:0;accent-color:#021124'), words = make('span',label);
+      input.type = 'checkbox'; input.checked = !!checks[key];
+      if (hint) words.append(make('small',hint,'display:block;color:#51607F;font-size:12.5px'));
+      input.addEventListener('change',async()=>{
+        input.disabled = true;
+        try {
+          await request('adminUwmCheck',{item:key,done:input.checked});
+          if (input.checked) checks[key]=true; else delete checks[key];
+          tally();
+        } catch(error) {input.checked=!input.checked;status.textContent='That check didn’t save. '+error.message;}
+        finally {input.disabled=false;}
+      });
+      line.append(input,words);
+      box.append(line);
+    });
+    tally();
+    return box;
+  }
+
   review.addEventListener('click',async()=>{
     review.disabled=true;
     status.textContent='Opening…';
@@ -140,6 +188,8 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
       const record=await result.json();
       if (!panel.isConnected || panel.closest('[aria-hidden=true]')) return;
       status.textContent='Submitted '+new Date(record.submittedAt).toLocaleString();
+      const checklist=uwmChecklist(record);
+      details.append(checklist);
       record.draft.borrowers.forEach(({ssn,ssnOnFile,...borrower},index)=>{
         const label=index?'Co-borrower':'Borrower';
         appendValue(label,borrower);
@@ -165,7 +215,8 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
         }
         finally {exportButton.disabled=false;}
       });
-      details.append(exportButton);
+      exportButton.style.cssText='width:100%;min-height:44px;margin-top:10px;border:0;border-radius:8px;background:#021124;color:#fff;font-weight:700;cursor:pointer';
+      checklist.append(exportButton);
       if (!record.notified) {
         const retry=document.createElement('button');
         retry.type='button';

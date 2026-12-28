@@ -332,14 +332,14 @@ Deno.serve(async (req: Request) => {
     }
 
 
-    if (['adminReview','adminShowSsn','adminExport','retryNotification'].includes(body?.action)) {
+    if (['adminReview','adminUwmCheck','adminShowSsn','adminExport','retryNotification'].includes(body?.action)) {
       if (!uuid(body.leadId)) throw new RequestError('Choose a lead record.', 400);
       const member = await db.from('manager_members').select('role,active').eq('user_id', uid).maybeSingle();
       check(member.error);
       if (!member.data?.active || member.data.role !== 'owner') throw new RequestError('Access denied.', 403);
       const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
       if (claims.aal !== 'aal2') throw new RequestError('Complete two-factor authentication before opening applications.', 403);
-      const result = await db.from('prephub_applications').select(metadata+',encrypted_payload')
+      const result = await db.from('prephub_applications').select(metadata+',uwm_checks,encrypted_payload')
         .eq('lead_id', body.leadId).not('submitted_at','is',null).maybeSingle();
       check(result.error);
       if (!result.data) throw new RequestError('No submitted application for this lead.', 404);
@@ -347,12 +347,21 @@ Deno.serve(async (req: Request) => {
       if (body.action === 'retryNotification') {
         return reply({notified: !!row.notification_sent_at || await notifyOwner(row.lead_id, row.submitted_at)});
       }
+      // The UWM checklist: one item on or off at a time.
+      if (body.action === 'adminUwmCheck') {
+        if (!['permission','import','compare','housing','support','declarations','accounts','product'].includes(body.item)) throw new RequestError('Unknown checklist item.', 400);
+        const checks = {...(row.uwm_checks || {})};
+        if (body.done === true) checks[body.item] = new Date().toISOString(); else delete checks[body.item];
+        const kept = await db.from('prephub_applications').update({uwm_checks:checks}).eq('lead_id', row.lead_id);
+        check(kept.error);
+        return reply({checks});
+      }
       const application = await decryptApplication(key, row.lead_id + ':' + row.user_id, row.encrypted_payload);
       if (body.action === 'adminReview') {
         await audit(row.lead_id, uid, 'reviewed');
         const preview = maskedCopy(await withCoBorrower(application.draft, row.lead_id, key));
         preview.borrowers = preview.borrowers.map(({ demographics, ...person }: any) => person);
-        return reply({draft:preview, submittedAt:row.submitted_at, notified:!!row.notification_sent_at,
+        return reply({draft:preview, submittedAt:row.submitted_at, notified:!!row.notification_sent_at, checks:row.uwm_checks || {},
           canExport:Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') !== 'false'});
       }
       if (body.action === 'adminShowSsn') {
