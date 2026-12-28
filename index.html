@@ -620,7 +620,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-savings2">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-pay">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -1128,6 +1128,7 @@ credit_score:680,
 household_income:90000,
 household_size:0,
 savings_range:"",
+pay_type:"",
 income_moved:false,
 hometown_job:false,
 employment_history:"",
@@ -1236,6 +1237,7 @@ credit_score:Number(leadData.credit_score)||0,
 household_income:Number(leadData.household_income)||0,
 household_size:Number(leadData.household_size)||0,
 savings_range:leadData.savings_range||"",
+pay_type:leadData.pay_type||"",
 hometown_job:leadData.hometown_job===true,
 program_match:leadData.program_match,
 employment_history:leadData.employment_history||"",
@@ -1619,6 +1621,7 @@ wrap.innerHTML=`
 <button type="button" class="dpa-select-card" onclick="dpaSelectEmployment(this,'recent_college_graduate',true)"><div class="dpa-select-title">Just graduated college</div><div class="dpa-select-copy">School counts as work history as long as you graduated and began work within 6 months.</div></button>
 <button type="button" class="dpa-select-card" onclick="dpaSelectEmployment(this,'in_and_out_of_work',false)"><div class="dpa-select-title">In and out of work</div><div class="dpa-select-copy">This may need employment prep first.</div></button>
 </div>
+<div class="hh hh-pay" role="group" aria-label="Are you W-2 or 1099?"><span>Are you W-2 or 1099?</span><div>${[["w2","W-2"],["1099","1099"],["both","Both"]].map(([v,t])=>`<button type="button" aria-pressed="${leadData.pay_type===v}" onclick="dpaSelectPay(this,'${v}')">${t}</button>`).join("")}</div></div>
 <label class="hero-job"><input type="checkbox" onchange="dpaSelectHeroJob(this)"${leadData.hometown_job?" checked":""}><span>I work in healthcare, a school or as a first responder, or I’m military or a veteran.</span></label>
 <button type="button" id="employmentNextBtn" class="dpa-submit" onclick="dpaPremiumNext()" disabled>Continue</button>
 </div>`;
@@ -1707,20 +1710,29 @@ updateHiddenPayload();
 };
 
 window.dpaSelectEmployment=function(btn,value,pass){
-leadData.employment_answered=true;
 leadData.employment_history=value;
 leadData.job_history_2yrs=pass;
 
 document.querySelectorAll("#premiumQuestionWrap .dpa-select-card").forEach(b=>b.classList.remove("active"));
 btn.classList.add("active");
 
-const next=document.getElementById("employmentNextBtn");
-next.disabled=false;
-next.classList.add("ready");
+dpaEmploymentReady();
+};
 
+window.dpaSelectPay=function(btn,v){
+leadData.pay_type=v;
+for(const b of btn.parentElement.children)b.setAttribute("aria-pressed",String(b===btn));
+dpaEmploymentReady();
+};
+
+function dpaEmploymentReady(){
+const next=document.getElementById("employmentNextBtn"),ok=!!document.querySelector("#premiumQuestionWrap .dpa-select-card.active")&&!!leadData.pay_type;
+leadData.employment_answered=ok;
+next.disabled=!ok;
+next.classList.toggle("ready",ok);
 leadData.submission_stage="Employment History Selected";
 dpaUpdateScore();
-};
+}
 
 // The two years a lender needs are the last two that were due (April 15). The form shows those and the one coming up, and moves forward on its own.
 function dpaTaxYears(now=new Date()){
