@@ -6,7 +6,7 @@ const money = n => n == null || n === '' ? '' : '$' + Math.round(Number(n)).toLo
 export const num = v => { const s = String(v ?? '').replace(/[^\d.]/g, ''); return s === '' ? null : Number(s); };
 const tri = v => v === 'yes' ? true : v === 'no' ? false : null;
 const safeUrl = u => /^https:\/\//.test(u || '') ? u : '';
-const state = { zips: [], leads: [], updates: [], funding: [], watch: [], out: null, clients: [], sent: {}, busyId: '', arm: '', note: {}, score: 'all', rich: false, rules: {}, busy: false, error: '', ready: false };
+const state = { zips: [], leads: [], updates: [], funding: [], watch: [], out: null, clients: [], fha: [], sent: {}, busyId: '', arm: '', note: {}, score: 'all', rich: false, rules: {}, busy: false, error: '', ready: false };
 
 /** "Miami" or "33130" → the ZIP to search with, and the city when a city was typed. */
 const cityKey = c => String(c || '').toLowerCase().replace(/\bsaint\b/g, 'st').replace(/\bft\b/g, 'fort').replace(/[^a-z]/g, '');
@@ -122,8 +122,26 @@ function stacking(all) {
 /** Clients who have not been sent their programs in the last 7 days and have something to send. */
 export const GOOD_INCOME = 70000;
 /** Client filter: score range, and income of $70,000 or more. */
-export const wanted = (c, score, rich) => { const s = c.lead.credit_score || 0; return (score === 'all' || (score === '640' ? s >= 640 : s >= 600 && s < 640)) && (!rich || (c.lead.household_income || 0) >= GOOD_INCOME); };
+export const wanted = (c, score, rich) => { const s = c.lead.credit_score || 0; return (score === 'all' || (score === '640' ? s >= 640 : score === '580' ? s >= 580 && s < 600 : s >= 600 && s < 640)) && (!rich || (c.lead.household_income || 0) >= GOOD_INCOME); };
 export const canSend = (c, sent, now = Date.now()) => !c.missing && !c.archived && c.programs.length > 0 && !(sent[c.lead_id] && now - new Date(sent[c.lead_id]) < 7 * 864e5);
+/** 580 to 599: FHA takes 580 and up with 3.5% down. Same math as the website: closing costs at 3% of the price, home price up to 4.5 times income. */
+export const SAVED = { 0: ['$0 saved', 0], '2500-5000': ['$2,500 to $5,000 saved', 2500], '5000-10000': ['$5,000 to $10,000 saved', 5000], '10000-15000': ['$10,000 to $15,000 saved', 10000], '15000-20000': ['$15,000 to $20,000 saved', 15000], '20000+': ['$20,000+ saved', 20000] };
+export const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' };
+export function fhaCall(l) {
+  const price = Number(l.home_price) || 0, saved = SAVED[l.assessment?.savings_range], down = Math.round(price * 0.035);
+  const papers = /^(employed|switched|recent_college|yes)/i.test(l.employment_history || '') && /2.?_?years/i.test(l.tax_return_history || '');
+  const enough = saved && price && (l.assessment.savings_range === '20000+' ? saved[1] >= down : saved[1] >= price * 0.065);
+  const fits = price > 0 && price <= (Number(l.household_income) || 0) * 4.5 && price * 0.965 <= 541287;
+  const step = !price ? 'price' : !papers ? 'papers' : !fits ? 'income' : !saved ? 'ask' : enough ? 'ready' : 'boost';
+  return { step, down, papers };
+}
+const FHA = { ready: ['Ready for FHA', 'Go now. They told us they have enough saved for FHA. Send them to the application.'], ask: ['Ask savings', 'Ask how much they have saved. The rest lines up for FHA.'], boost: ['Get to 600', 'Not enough saved for FHA yet. Getting to 600 could open down payment assistance.'], income: ['Home price too high', 'Talk about a lower home price. This one looks high for their income or for the FHA limit.'], papers: ['Work or taxes first', 'Two years of work and tax returns still need to be finished.'], price: ['Needs home price', 'Add their home price to their record.'] };
+const FHA_ORDER = Object.keys(FHA);
+const fhaRow = l => { const f = fhaCall(l), [pill, say] = FHA[f.step], a = l.assessment || {};
+  return `<details class="sd-card"><summary><span class="sd-name"><b>${esc(`${l.first_name || ''} ${l.last_name || ''}`.trim() || 'No name')}</b><small>${esc([l.city, l.credit_score + ' score', l.household_income && money(l.household_income) + ' income', SAVED[a.savings_range]?.[0], PAY[a.pay_type]].filter(Boolean).join(' · '))}</small></span>
+    <span class="sd-amt">${f.down ? `<small>3.5% down</small>${money(f.down)}` : ''}</span><span class="sd-pill ${f.step === 'ready' ? 'ok' : 'mid'}">${pill}</span></summary>
+    <p class="sd-open"><b>${say}</b>${l.home_price ? ` Home price ${money(l.home_price)}, so ${money(f.down)} down plus closing costs.` : ''}${l.credit_score === 580 && !a.savings_range ? ' 580 was the lowest the old form allowed, so confirm the score.' : ''}</p></details>`; };
+
 /** What a 600 to 639 client can get today against what a 640 score would add. */
 export function nowVs640(c) {
   const top = l => l.reduce((m, p) => Math.max(m, p.amount || 0), 0), open = c.programs.filter(p => !p.later), gain = c.gain_640 || [];
@@ -137,7 +155,7 @@ const versus = c => { const v = nowVs640(c); return `<div class="sd-vs"><div><sm
 const GROUP = { ready: ['Ready at 100%', 'Gets “Programs you may qualify for”, with a button to finish the application.'], almost: ['640+ score, not at 100% yet', 'Gets “What 100% could open up for you”, with a button to finish PREPHUB.'], credit: ['600 to 639, your call list', 'What they can get now, and what 640 would add. Their PREPHUB tracks don’t change.'] };
 const clientRow = c => {
   const l = c.lead, when = state.sent[c.lead_id], ok = canSend(c, state.sent), stack = bestStack(c.stacks), busy = state.busyId === c.lead_id;
-  return `<details class="sd-card"><summary><span class="sd-name"><b>${esc(`${l.first_name || ''} ${l.last_name || ''}`.trim() || 'No name')}${l.assessment?.owner_test ? ' (test)' : ''}</b><small>${esc([l.city, (l.current_readiness_score ?? 0) + '% ready', l.credit_score && l.credit_score + ' score', l.household_income && money(l.household_income) + ' income'].filter(Boolean).join(' · '))}</small></span>
+  return `<details class="sd-card"><summary><span class="sd-name"><b>${esc(`${l.first_name || ''} ${l.last_name || ''}`.trim() || 'No name')}${l.assessment?.owner_test ? ' (test)' : ''}</b><small>${esc([l.city, (l.current_readiness_score ?? 0) + '% ready', l.credit_score && l.credit_score + ' score', l.household_income && money(l.household_income) + ' income', SAVED[l.assessment?.savings_range]?.[0], PAY[l.assessment?.pay_type]].filter(Boolean).join(' · '))}</small></span>
     <span class="sd-amt">${c.missing ? '' : `<small>programs</small>${c.programs.length}`}</span>
     <span class="sd-pill ${c.archived || when ? 'mid' : c.missing ? 'off' : 'ok'}">${when ? 'Sent ' + new Date(when).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : c.missing ? 'Needs ' + c.missing : c.archived ? 'Archived' : c.bucket === 'credit' && c.ready_now ? 'Ready now' : 'Not sent'}</span></summary>
     ${c.programs.length ? `<div class="sd-tags">${c.programs.map(p => `<span>${esc(p.name)}${p.amount ? ' · ' + money(p.amount) : ''}${p.later ? ' · ' + (p.opens_on ? 'opens ' + day(p.opens_on) : 'closed now') : ''}${p.job ? ' · if the job fits' : ''}${p.conventional ? ' · conventional' : ''}</span>`).join('')}</div>` : ''}
@@ -150,12 +168,14 @@ const clientRow = c => {
 function clients() {
   if (!state.clients.length) return '';
   const shown = state.clients.filter(c => wanted(c, state.score, state.rich));
+  const fha = (state.fha || []).filter(l => wanted({ lead: l }, state.score, state.rich)).sort((a, b) => FHA_ORDER.indexOf(fhaCall(a).step) - FHA_ORDER.indexOf(fhaCall(b).step) || (b.household_income || 0) - (a.household_income || 0));
   return `<details class="sd-sec sd-clients"><summary><h3>Client programs</h3><em>${state.clients.filter(c => canSend(c, state.sent)).length} not sent yet</em><i>${state.clients.length}</i></summary>
     <p>Every Florida client with a 600+ score, matched to programs. Household size isn’t on file, so income limits are checked at the strictest size, one person.</p>
-    <div class="sd-filter" role="group" aria-label="Filter clients">${[['all', 'All'], ['640', '640 and up'], ['600', '600 to 639']].map(([v, t]) => `<button type="button" data-score="${v}" aria-pressed="${state.score === v}">${t}</button>`).join('')}<button type="button" data-rich="1" aria-pressed="${state.rich}">$70,000+ income</button><small>${shown.length} shown</small></div>
-    ${shown.length ? '' : '<p>No clients match this filter.</p>'}
+    <div class="sd-filter" role="group" aria-label="Filter clients">${[['all', 'All'], ['640', '640 and up'], ['600', '600 to 639'], ['580', '580 to 599 FHA']].map(([v, t]) => `<button type="button" data-score="${v}" aria-pressed="${state.score === v}">${t}</button>`).join('')}<button type="button" data-rich="1" aria-pressed="${state.rich}">$70,000+ income</button><small>${shown.length + fha.length} shown</small></div>
+    ${shown.length + fha.length ? '' : '<p>No clients match this filter.</p>'}
     ${Object.entries(GROUP).map(([k, [title, sub]]) => { const list = shown.filter(c => c.bucket === k).sort((a, b) => a.archived - b.archived || (k === 'credit' && b.ready_now - a.ready_now) || (b.lead.household_income || 0) - (a.lead.household_income || 0)), todo = list.filter(c => canSend(c, state.sent) && !c.lead.assessment?.owner_test);
       return !list.length ? '' : `<div class="sd-group"><div class="sd-ghead"><div><b>${title}</b><small>${sub}</small></div>${todo.length ? `<button type="button" class="red" data-all="${k}" ${state.busyId ? 'disabled' : ''}>${state.busyId === k ? 'Sending…' : state.arm === k ? `Tap again to send ${todo.length}` : `Send to all ${todo.length}`}</button>` : ''}</div>${state.note[k] ? `<p role="status">${esc(state.note[k])}</p>` : ''}${list.map(clientRow).join('')}</div>`; }).join('')}
+    ${fha.length ? `<div class="sd-group"><div class="sd-ghead"><div><b>580 to 599, FHA list</b><small>FHA takes 580 and up with 3.5% down. Nothing is emailed from here.</small></div></div>${fha.map(fhaRow).join('')}</div>` : ''}
   </details>`;
 }
 function showClients(fresh = false) {
@@ -290,8 +310,11 @@ async function fetchLists() {
   const track = document.getElementById('sdTrack'); if (track) track.innerHTML = tracking();
   const ran = await db.rpc('dpa_tool_run_clients');
   if (ran.error) console.error('client programs', ran.error.message);
-  const [c, s] = await Promise.all([db.from('dpa_client_programs').select('*,lead:prephub_leads(first_name,last_name,city,credit_score,household_income,current_readiness_score,assessment)').limit(500),
-    db.from('lead_communications').select('lead_id,occurred_at').eq('template_key', 'program_possibilities').order('occurred_at').limit(1000)]);
+  const [c, s, fh] = await Promise.all([db.from('dpa_client_programs').select('*,lead:prephub_leads(first_name,last_name,city,credit_score,household_income,current_readiness_score,assessment)').limit(500),
+    db.from('lead_communications').select('lead_id,occurred_at').eq('template_key', 'program_possibilities').order('occurred_at').limit(1000),
+    db.from('prephub_leads').select('first_name,last_name,city,home_price,household_income,credit_score,employment_history,tax_return_history,assessment,lead_operations(archived_at,deleted_at,purging_at)').gte('credit_score', 580).lte('credit_score', 599).limit(500)]);
+  if (fh.error) console.error('fha list', fh.error.message);
+  state.fha = (fh.data || []).filter(l => l.assessment?.owner_test !== true && l.assessment?.owner_test !== 'true' && !(l.lead_operations && [].concat(l.lead_operations).some(o => o.archived_at || o.deleted_at || o.purging_at)));
   state.clients = (c.data || []).filter(x => x.lead).sort((a, b) => b.programs.length - a.programs.length); state.sent = Object.fromEntries((s.data || []).map(x => [x.lead_id, x.occurred_at])); showClients();
   const seen = {};
   state.leads = (l.data || []).filter(x => x.assessment?.is_test !== true && (x.first_name || x.last_name)).map(x => { const n = `${x.first_name || ''} ${x.last_name || ''}`.trim(); seen[n] = (seen[n] || 0) + 1; return { ...x, label: seen[n] > 1 ? `${n} (${seen[n]})` : n }; });

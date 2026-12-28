@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { place, groups, bestStack, bondStacks, canSend, wanted, nowVs640, num, recent } from '../manager/scenario-desk.mjs';
+import { place, groups, bestStack, bondStacks, canSend, wanted, nowVs640, fhaCall, num, recent } from '../manager/scenario-desk.mjs';
 import { possibilitiesEmail, DISCLAIMER } from '../supabase/functions/program-possibilities/email.mjs';
 const zips = [{ zip: '33109', city: 'Miami Beach', cities: ['Miami Beach', 'Miami'] }, { zip: '33130', city: 'Miami', cities: ['Miami'] }, { zip: '33313', city: 'Fort Lauderdale', cities: ['Fort Lauderdale', 'Lauderhill'] }];
 test('a city or a ZIP finds the right place', () => {
@@ -50,4 +50,9 @@ test('the program email keeps the disclaimer and says what is holding them back'
 test('the watch list shows one line per program and kind, newest first', () => {
   const u = [{ program_slug: 'a', kind: 'closed', n: 2 }, { program_slug: 'a', kind: 'closed', n: 1 }, { program_slug: 'b', kind: 'opened', n: 3 }];
   assert.deepEqual(recent(u).map(x => x.n), [2, 3]);
+});
+test('580 to 599: enough saved is ready for FHA, no savings on file means ask', () => {
+  const l = (savings_range, o = {}) => fhaCall({ credit_score: 590, home_price: 300000, household_income: 75000, employment_history: 'employed_2_years', tax_return_history: '2_years', assessment: { savings_range }, ...o }).step;
+  assert.equal(l('20000+'), 'ready'); assert.equal(l('0'), 'boost'); assert.equal(l('15000-20000'), 'boost'); assert.equal(l(), 'ask');
+  assert.equal(l('20000+', { home_price: 400000 }), 'income'); assert.equal(l('20000+', { employment_history: 'in_and_out_of_work' }), 'papers'); assert.equal(l('15000-20000', { home_price: 200000 }), 'ready');
 });
