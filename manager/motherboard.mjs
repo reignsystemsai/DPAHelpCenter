@@ -723,7 +723,7 @@ function build() {
   inbox.append(IN.badge); IN.badge.hidden = true;
   const bdm = mk('bdm', 'BDM Teams', 'BDM Teams', 'Your BDMs, their agents and every client they sent in.');
   bdm.addEventListener('click', () => { if (BT.isOpen()) BT.close(); });
-  $('#nav-group-dashboards').prepend(home, nav('crm'));
+  $('#nav-group-dashboards').prepend(home, nav('crm'), nav('scenario-desk'));
   const subs = H('div'); subs.id = 'mbSubs'; nav('prephub').after(subs);
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
   const tracks = mk('nurture', 'Nurture tracks', 'Nurture tracks', 'Every text, email and call, track by track.'); tracks.addEventListener('click', () => NT.close(), true); subs.append(tracks);

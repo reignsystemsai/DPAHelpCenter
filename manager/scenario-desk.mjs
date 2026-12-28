@@ -9,11 +9,13 @@ const safeUrl = u => /^https:\/\//.test(u || '') ? u : '';
 const state = { zips: [], leads: [], out: null, rules: {}, busy: false, error: '', ready: false };
 
 /** "Miami" or "33130" → the ZIP to search with, and the city when a city was typed. */
+const cityKey = c => String(c || '').toLowerCase().replace(/\bsaint\b/g, 'st').replace(/\bft\b/g, 'fort').replace(/[^a-z]/g, '');
 export function place(text, zips) {
-  const t = String(text || '').trim().replace(/,?\s*(fl|florida)$/i, ''), k = t.toLowerCase();
+  const t = String(text || '').trim().replace(/,?\s*(fl|florida)$/i, ''), k = cityKey(t);
   if (/^\d{5}$/.test(t)) return zips.some(z => z.zip === t) ? { zip: t, city: null } : null;
-  const hit = zips.find(z => z.city.toLowerCase() === k) || zips.find(z => (z.cities || []).some(c => c.toLowerCase() === k));
-  return hit ? { zip: hit.zip, city: hit.cities.find(c => c.toLowerCase() === k) || hit.city } : null;
+  if (!k) return null;
+  const hit = zips.find(z => cityKey(z.city) === k) || zips.find(z => (z.cities || []).some(c => cityKey(c) === k));
+  return hit ? { zip: hit.zip, city: (hit.cities || []).find(c => cityKey(c) === k) || hit.city } : null;
 }
 /** Programs split the way the desk shows them. */
 export function groups(programs) {
@@ -129,6 +131,7 @@ function lists() {
 const show = () => { const o = document.getElementById('sdOut'); if (o) o.innerHTML = results(); };
 
 async function run(v) {
+  await load();
   const at = place(v('where'), state.zips), price = num(v('price')), income = num(v('income'));
   state.out = null; state.error = !at ? 'I don’t have that Florida city or ZIP. Try the city name or a 5-digit ZIP.' : !price || income == null ? 'Add the home price and the household income.' : '';
   if (state.error) return show();
@@ -147,12 +150,15 @@ async function run(v) {
   }
   state.busy = false; state.out = error ? null : data; state.error = error ? 'Could not check programs: ' + error.message : ''; show();
 }
-async function load() {
-  const db = client(); if (!db || state.ready) return; state.ready = true;
+let loading = null;
+const load = () => state.ready ? Promise.resolve() : (loading ||= fetchLists().finally(() => { loading = null; }));
+async function fetchLists() {
+  const db = client(); if (!db) return;
   const [z, l] = await Promise.all([db.from('dpa_tool_zips').select('zip,city,county,cities').order('zip').limit(1000),
     db.from('prephub_leads').select('first_name,last_name,city,zip,home_price,household_income,credit_score,employment_history,assessment').order('created_at', { ascending: false }).limit(500)]);
-  if (z.error) { state.ready = false; state.error = 'Could not load the city list: ' + z.error.message; return show(); }
-  state.zips = z.data || []; if (!state.zips.length) { state.ready = false; return; } // not signed in yet
+  if (z.error) { state.error = 'Could not load the city list: ' + z.error.message; return show(); }
+  state.zips = z.data || []; if (!state.zips.length) return; // not signed in yet; the next click or focus tries again
+  state.ready = true;
   const seen = {};
   state.leads = (l.data || []).filter(x => x.assessment?.is_test !== true && (x.first_name || x.last_name)).map(x => { const n = `${x.first_name || ''} ${x.last_name || ''}`.trim(); seen[n] = (seen[n] || 0) + 1; return { ...x, label: seen[n] > 1 ? `${n} (${seen[n]})` : n }; });
   lists();
@@ -160,5 +166,6 @@ async function load() {
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => { if (e.target.closest('[data-view="scenario-desk"]')) load(); });
   window.addEventListener('prephub-manager-authenticated', load);
-  render();
+  render(); load();
+  document.getElementById('scenarioDesk')?.addEventListener('focusin', load);
 }
