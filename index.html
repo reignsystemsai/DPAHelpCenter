@@ -1779,7 +1779,7 @@ dpaGoToStep(4);
 document.getElementById("finalTitle").textContent="Saving your personal plan...";
 document.getElementById("resultsIntro").textContent="We’re saving your results. Your PREPHUB sign-in email follows shortly.";
 
-const match=await window.DpaProgramMatch?.find(leadData)||null;
+const match=window.DpaProgramMatch?await window.DpaProgramMatch.find(leadData)||null:null;
 leadData.program_match=match?{count:match.count,apply:match.apply}:undefined;
 let intakeResult={};
 try{
