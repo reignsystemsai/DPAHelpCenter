@@ -25,7 +25,7 @@ export const clientFiles = ({ H, btn, ring, opened, pull }) => {
     const list = rows.filter(x => x.f), done = list.filter(x => x.f.complete), started = list.filter(x => x.f.done > 0);
     const g = H('div', 'card gp cf' + (opened.has(id) ? ' open' : '')), pct = list.length ? Math.round(done.length / list.length * 100) : 0;
     const count = (n, t) => H('span', 'cf-n', H('b', '', n), t);
-    const b = btn('', ring(pct), H('div', '', H('h3', '', 'Lender Ready'), H('p', '', list.length + (list.length === 1 ? ' person' : ' people') + ' at 100% · adding documents & fees')), H('div', 'r', count(started.length, 'started'), count(done.length, 'Lender Ready')), H('span', 'ch', '⌄'));
+    const b = btn('', ring(pct), H('div', '', H('h3', '', 'Lender Ready'), H('p', '', list.length + (list.length === 1 ? ' person' : ' people') + ' at 100%, any date · adding documents & fees')), H('div', 'r', count(started.length, 'started'), count(done.length, 'Lender Ready')), H('span', 'ch', '⌄'));
     b.setAttribute('aria-expanded', opened.has(id));
     b.onclick = () => { const on = g.classList.toggle('open'); opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); };
     const bd = H('div', 'bd');
@@ -40,7 +40,7 @@ export const clientFiles = ({ H, btn, ring, opened, pull }) => {
         bd.append(H('div', 'pr cf-r', name, H('div', '', call), dots, H('strong', '', f.done + '/' + f.total), H('div', 'nx' + (miss.length ? ' red' : ''), !miss.length ? (f.complete ? 'Lender Ready' + (f.sent ? '. Sent ' + day(f.sent) : '. Review the file.') : 'File is in. Not at 100% yet.') : !f.done ? 'Everything. Not started.' : miss.slice(0, 2).map(i => i.label).join(', ') + (miss.length > 2 ? ' +' + (miss.length - 2) : ''))));
         if (person === x.id) bd.append(detail(x, paint));
       });
-      if (!list.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
+      if (!list.length) bd.append(H('p', 'note', 'Nobody at 100% yet.'));
     };
     paint(); g.append(b, bd); return g;
   };

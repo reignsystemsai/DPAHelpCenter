@@ -7,7 +7,7 @@ import { nurture } from './nurture-tracks.mjs?v=12';
 import { inboxes } from './inboxes.mjs?v=3';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
-import { clientFiles } from './client-files.mjs?v=4';
+import { clientFiles } from './client-files.mjs?v=5';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
 const $ = s => document.querySelector(s), nav = v => $('.nav-btn[data-view=' + v + ']');
@@ -628,7 +628,7 @@ const page = {
   crm() {
     const a = sel().filter(x => x.D && !isArc(x)), nw = a.filter(born), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(nw, 'hp'), cl = sum(nw.filter(x => /closed/i.test(x.stg || '')), 'hp');
     return [track(...ROADS.D.slice(0, 2), pool(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),
-      tiles([['Active Buyers', nw.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(nw, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), FILES(a.filter(x => x.D)), messages('D', sel().filter(x => x.D))];
+      tiles([['Active Buyers', nw.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(nw, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), FILES(P.filter(x => inL(x) && x.D && !isArc(x))), messages('D', sel().filter(x => x.D))];
   },
 };
 
