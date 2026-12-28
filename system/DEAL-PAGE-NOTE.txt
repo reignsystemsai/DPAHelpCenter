@@ -1,0 +1,1 @@
+// When site/deal/index.html is copied to the DPA repo, its style link must be /offer/page.css there, not /assets/style.css.
