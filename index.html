@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261223-prephub" defer></script><script src="/assets/home-steps.js?v=20261223-final" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261223-prephub" defer></script><script src="/assets/home-steps.js?v=20261228-match" defer></script>
+<script src="/assets/program-match.js?v=1" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -619,7 +620,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261226-phone">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-match">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -1120,6 +1121,7 @@ phone:"",
 readiness_score:0,
 credit_score:680,
 household_income:90000,
+household_size:0,
 employment_history:"",
 tax_return_history:"",
 tax_years_asked:[],
@@ -1142,10 +1144,11 @@ sessionStorage.setItem("dpa_created_at",leadData.created_at);
 document.getElementById("leadIdField").value=leadData.lead_id;
 
 const questions=[
-{type:"credit",mini:"QUESTION 1 OF 4"},
-{type:"income",mini:"QUESTION 2 OF 4"},
-{type:"employment",mini:"QUESTION 3 OF 4"},
-{type:"taxes",mini:"QUESTION 4 OF 4"}
+{type:"credit",mini:"QUESTION 1 OF 5"},
+{type:"income",mini:"QUESTION 2 OF 5"},
+{type:"household",mini:"QUESTION 3 OF 5"},
+{type:"employment",mini:"QUESTION 4 OF 5"},
+{type:"taxes",mini:"QUESTION 5 OF 5"}
 ];
 
 function fmt(n){return "$"+Math.round(n).toLocaleString()}
@@ -1224,6 +1227,8 @@ sms_consent:{opted_in:document.getElementById("smsOptIn")?.checked===true,disclo
 readiness_score:Number(leadData.readiness_score)||0,
 credit_score:Number(leadData.credit_score)||0,
 household_income:Number(leadData.household_income)||0,
+household_size:Number(leadData.household_size)||0,
+program_match:leadData.program_match,
 employment_history:leadData.employment_history||"",
 tax_return_history:leadData.tax_return_history||"",
 tax_years_asked:leadData.tax_years_asked,
@@ -1589,6 +1594,19 @@ wrap.innerHTML=`
 </div>`;
 }
 
+if(q.type==="household"){
+wrap.innerHTML=`
+<div class="dpa-premium-panel">
+<div class="dpa-premium-mini">${q.mini}</div>
+<div class="dpa-premium-title">How many people will live in the home?</div>
+<div class="dpa-premium-explain">Count yourself and any children. Program income limits depend on it.</div>
+<div class="dpa-select-grid people">
+${[1,2,3,4,5,6].map(n=>`<button type="button" class="dpa-select-card${leadData.household_size===n?" active":""}" aria-pressed="${leadData.household_size===n}" onclick="dpaSelectHousehold(this,${n})"><div class="dpa-select-title">${n===6?"6 or more":n}</div></button>`).join("")}
+</div>
+<button type="button" id="householdNextBtn" class="dpa-submit${leadData.household_size?" ready":""}" onclick="dpaPremiumNext()"${leadData.household_size?"":" disabled"}>CONTINUE</button>
+</div>`;
+}
+
 if(q.type==="employment"){
 wrap.innerHTML=`
 <div class="dpa-premium-panel">
@@ -1657,6 +1675,16 @@ window.dpaIncomeNext=function(){
 leadData.income_answered=true;
 leadData.income_70k_plus=leadData.household_income>=70000;
 dpaPremiumNext();
+};
+
+window.dpaSelectHousehold=function(btn,n){
+leadData.household_size=n;
+document.querySelectorAll("#premiumQuestionWrap .dpa-select-card").forEach(b=>{b.classList.toggle("active",b===btn);b.setAttribute("aria-pressed",b===btn);});
+const next=document.getElementById("householdNextBtn");
+next.disabled=false;
+next.classList.add("ready");
+leadData.submission_stage="Household Size Selected";
+updateHiddenPayload();
 };
 
 window.dpaSelectEmployment=function(btn,value,pass){
@@ -1742,6 +1770,8 @@ dpaGoToStep(4);
 document.getElementById("finalTitle").textContent="Saving your personal plan...";
 document.getElementById("resultsIntro").textContent="We’re saving your results. Your PREPHUB sign-in email follows shortly.";
 
+const match=await window.DpaProgramMatch?.find(leadData)||null;
+leadData.program_match=match?{count:match.count,apply:match.apply}:undefined;
 let intakeResult={};
 try{
 intakeResult=await sendPrepHubIntake("qualification_final");
@@ -1755,6 +1785,19 @@ return;
 
 window.DpaGoogleTracking?.event("results_view");
 await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadData.readiness_score);
+
+// Programs fit: they go straight to the application, or to PREPHUB when something is still open. No call in between.
+const gaps=buildDeficiencyList().map(i=>i.key).filter(k=>k!=="dti"&&!(k==="credit"&&leadData.credit_score>=600&&buildDeficiencyList().some(i=>i.key==="job"||i.key==="taxes")));
+if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city},gaps,{apply:dpaStartApplication,prephub:()=>window.top.location.assign(destination)})){
+document.getElementById("finalSaving").hidden=true;
+if(match.apply){
+const num=document.getElementById("finalScoreNum");
+document.querySelector("#screenFinal .dpa-score-label").textContent="PROGRAM MATCH";
+num.dataset.ring="100";num.textContent=String(match.count);
+document.getElementById("finalScoreStatus").textContent=match.count===1?"Program to go after":"Programs to go after";
+}
+return;
+}
 
 // Next step: book the call. 100% ready opens Doug's calendar, under 100% opens Bobby's (the server decides from the saved score).
 if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,gaps:buildDeficiencyList().map(i=>i.key)})){

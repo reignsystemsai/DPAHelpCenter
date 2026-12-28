@@ -24,7 +24,7 @@
   for (const id of ['readinessScore', 'finalScoreNum']) {
     const num = $(id), ring = num.parentElement;
     const draw = () => {
-      const v = parseInt(num.textContent, 10) || 0;
+      const v = Number(num.dataset.ring) || parseInt(num.textContent, 10) || 0;
       ring.querySelector('.v').style.strokeDashoffset = 615.8 * (1 - v / 100);
       ring.querySelector('g').style.transform = `rotate(${v * 3.6}deg)`;
     };
