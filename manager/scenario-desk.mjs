@@ -1,0 +1,164 @@
+// DPA Scenario Desk (Dashboards → Scenario Desk): put in one buyer, see every program that fits, what each one requires,
+// and which ones can be combined. The matching runs in Supabase (dpa_tool_search); managers only, nothing here is public.
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const client = () => (typeof supabaseClient !== 'undefined' ? supabaseClient : window.supabaseClient);
+const money = n => n == null || n === '' ? '' : '$' + Math.round(Number(n)).toLocaleString('en-US');
+export const num = v => { const s = String(v ?? '').replace(/[^\d.]/g, ''); return s === '' ? null : Number(s); };
+const tri = v => v === 'yes' ? true : v === 'no' ? false : null;
+const safeUrl = u => /^https:\/\//.test(u || '') ? u : '';
+const state = { zips: [], leads: [], out: null, rules: {}, busy: false, error: '', ready: false };
+
+/** "Miami" or "33130" → the ZIP to search with, and the city when a city was typed. */
+export function place(text, zips) {
+  const t = String(text || '').trim().replace(/,?\s*(fl|florida)$/i, ''), k = t.toLowerCase();
+  if (/^\d{5}$/.test(t)) return zips.some(z => z.zip === t) ? { zip: t, city: null } : null;
+  const hit = zips.find(z => z.city.toLowerCase() === k) || zips.find(z => (z.cities || []).some(c => c.toLowerCase() === k));
+  return hit ? { zip: hit.zip, city: hit.cities.find(c => c.toLowerCase() === k) || hit.city } : null;
+}
+/** Programs split the way the desk shows them. */
+export function groups(programs) {
+  const of = r => programs.filter(p => p.result === r);
+  return { fit: of('POSSIBLE FIT'), info: of('NEED INFO'), nofunds: of('NO FUNDS NOW'), lender: of('NEEDS LENDER APPROVAL'), no: of('NO') };
+}
+export const bestStack = stacks => (stacks || []).find(s => s.status === 'ALLOWED BY BOTH') || null;
+
+const FUNDS = { open: ['Funds open', 'ok'], limited: ['Limited funds', 'mid'], paused: ['Paused', 'off'], closed: ['Closed', 'off'], unknown: ['Confirm funds', 'mid'] };
+const pill = s => { const [t, c] = FUNDS[s] || FUNDS.unknown; return `<span class="sd-pill ${c}">${t}</span>`; };
+const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '';
+const yes = v => v === true ? 'Yes' : v === false ? 'No' : '';
+
+function rulesFor(p) {
+  const r = state.rules[p.slug] || {}, own = r.custom_income_limits || {}, county = (r.county_income_limits || {})[state.out?.location?.county];
+  const income = r.no_income_cap ? 'No income cap shown' : county ? `Up to ${money(county)} in this county` : Object.keys(own).length ? Object.entries(own).map(([n, v]) => `${n} in home ${money(v)}`).join(' · ') : r.max_ami_pct ? `Up to ${r.max_ami_pct}% of area median income` : 'Not loaded yet';
+  const link = safeUrl(p.official_url);
+  return `<dl class="sd-rules">
+    ${row('Assistance', [r.amount_note, p.assistance_type].filter(Boolean).join('. '))}
+    ${row('Paying it back', p.repayment)}
+    ${row('Income', income)}
+    ${row('First-time buyer', yes(r.first_time_required) + (r.first_time_note && r.first_time_required ? `. ${r.first_time_note}` : ''))}
+    ${row('Job rule', r.occupation_rule)}
+    ${row('Lowest score', r.min_credit)}
+    ${row('Highest DTI', r.max_dti && r.max_dti + '%')}
+    ${row('Price cap', [money(r.max_price), r.price_note].filter(Boolean).join('. '))}
+    ${row('Savings limit', money(r.max_assets))}
+    ${row('Buyer puts in', r.buyer_contribution)}
+    ${row('Homebuyer class', yes(r.education_required))}
+    ${row('Where', [r.city || (r.county ? r.county + ' County' : 'Statewide'), r.coverage_note].filter(Boolean).join('. '))}
+    ${row('Other rules', r.other_rules)}
+    ${row('Combining', p.stack_note)}
+    ${row('Funding', p.funding_note)}
+    ${row('UWM', p.uwm_listed ? ['Approved for ' + (r.uwm_products || []).join(', '), r.uwm_product_note, p.uwm_expires_on && 'through ' + new Date(p.uwm_expires_on + 'T12:00:00').toLocaleDateString('en-US')].filter(Boolean).join('. ') : 'Not on UWM’s approved list')}
+    ${row('Call', p.contact)}
+    ${row('Checked', p.last_checked && new Date(p.last_checked + 'T12:00:00').toLocaleDateString('en-US'))}
+  </dl>${link ? `<a class="sd-link" href="${esc(link)}" target="_blank" rel="noopener">Open the program’s own page</a>` : ''}`;
+}
+const card = p => `<details class="sd-card"><summary>
+    <span class="sd-name"><b>${esc(p.program)}</b><small>${esc(p.agency)}</small></span>
+    <span class="sd-amt">${p.est_max_amount != null ? `<small>up to</small>${money(p.est_max_amount)}` : '<small>amount</small>Ask'}</span>
+    ${pill(p.funding_status)}</summary>
+    ${p.why_not?.length ? `<ul class="sd-why">${p.why_not.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+    ${rulesFor(p)}
+    ${p.to_confirm?.length && !p.why_not?.length ? `<div class="sd-check"><b>Confirm first</b><ul>${p.to_confirm.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+  </details>`;
+const section = (title, list, open, note = '') => !list.length ? '' : `<details class="sd-sec"${open ? ' open' : ''}><summary><h3>${title}</h3><i>${list.length}</i></summary>${note ? `<p>${note}</p>` : ''}${list.map(card).join('')}</details>`;
+
+const TAG = { 'ALLOWED BY BOTH': ['Can be combined', 'ok'], 'ASK FIRST': ['Ask first', 'mid'], 'LIKELY CONFLICT': ['Likely conflict', 'off'] };
+const stackRow = s => `<div class="sd-stack"><div class="sd-pair"><b>${esc(s.programs[0])}</b><em>+</em><b>${esc(s.programs[1])}</b></div>
+    <span class="sd-amt">${s.max_within_105_cltv != null ? `<small>usable, about</small>${money(s.max_within_105_cltv)}` : '<small>amount</small>Ask'}</span>
+    <span class="sd-pill ${TAG[s.status][1]}">${TAG[s.status][0]}</span><p>${esc(s.why)}</p></div>`;
+
+function results() {
+  if (state.error) return `<div class="sd-panel sd-msg">${esc(state.error)}</div>`;
+  if (state.busy) return '<div class="sd-panel sd-msg">Checking every program…</div>';
+  const o = state.out; if (!o) return '<div class="sd-panel sd-msg">Put in the buyer’s scenario, then tap Show programs.</div>';
+  const g = groups(o.programs), stacks = o.stacks || [], best = bestStack(stacks), f = o.fha_basics, top = g.fit.reduce((m, p) => Math.max(m, p.est_max_amount || 0), 0);
+  const city = o.location?.possible_cities?.length === 1 ? o.location.possible_cities[0] : o.location?.county + ' County';
+  return `<div class="sd-top"><div><small>${esc(city)}</small><strong>${g.fit.length}</strong><span>programs could fit</span></div>
+      <div><small>Largest single program</small><strong>${top ? money(top) : '—'}</strong><span>before the 105% loan limit</span></div>
+      <div><small>Best confirmed combination</small><strong>${best ? money(best.max_within_105_cltv) : '—'}</strong><span>${best ? esc(best.programs.join(' + ')) : 'none allowed in writing yet'}</span></div>
+      ${f ? `<div><small>FHA basics</small><strong class="sd-word">${{ 'LOOKS OK': 'Looks OK', CHECK: 'Check', NO: 'No' }[f.result]}</strong><span>${esc(f.notes.filter(n => !/minimum score$/.test(n)).join('. ') || 'on a ' + money(f.loan_used) + ' loan')}</span></div>` : ''}</div>
+    <div class="sd-cols${g.lender.length ? '' : ' one'}">
+      ${g.lender.length ? `<aside>${section('Needs lender approval', g.lender, true, 'Real programs, but not on UWM’s approved list.')}</aside>` : ''}
+      <div>${section('Programs that fit', g.fit, true) || '<div class="sd-panel sd-msg">No loaded program fits this scenario yet. See the lists below for why.</div>'}
+        ${stacks.length ? `<details class="sd-sec" open><summary><h3>Combinations</h3><i>${stacks.length}</i></summary><p>Usable amount keeps all loans at or under 105% of the price.</p>${stacks.map(stackRow).join('')}</details>` : ''}
+        ${section('Could fit, guidelines still to load', g.info, false)}
+        ${section('Fits, but no funds right now', g.nofunds, false)}
+        ${section('Does not fit', g.no, false)}</div></div>
+    <p class="sd-fine">Program possibilities only. Subject to full qualification by a lender and program funding.</p>`;
+}
+
+const field = (k, label, html) => `<label class="sd-f"><span>${label}</span>${html}</label>`;
+const pick = (k, opts) => `<select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
+const YN = [['', 'Not sure'], ['yes', 'Yes'], ['no', 'No']];
+function render() {
+  const host = document.getElementById('scenarioDesk'); if (!host) return;
+  host.innerHTML = `<div class="hs-top"><h2>SCENARIO <span>DESK</span></h2><em>One buyer in, every program out</em></div>
+    <form class="sd-panel sd-form" autocomplete="off">
+      ${field('lead', 'Load a client (optional)', '<input data-k="lead" list="sdLeads" placeholder="Start typing a name"><datalist id="sdLeads"></datalist>')}
+      ${field('where', 'Where do they want to buy?', '<input data-k="where" list="sdCities" placeholder="Miami, or a ZIP" required><datalist id="sdCities"></datalist>')}
+      ${field('price', 'Home price', '<input data-k="price" inputmode="numeric" placeholder="$300,000" required>')}
+      ${field('income', 'Household income, yearly', '<input data-k="income" inputmode="numeric" placeholder="$70,000" required>')}
+      ${field('adults', 'Adults in the home', pick('adults', [1, 2, 3, 4, 5, 6].map(n => [n, n])))}
+      ${field('kids', 'Children in the home', pick('kids', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [n, n])))}
+      ${field('score', 'Middle credit score', '<input data-k="score" inputmode="numeric" placeholder="640">')}
+      ${field('product', 'Loan type', pick('product', [['FHA', 'FHA'], ['Conventional', 'Conventional'], ['VA', 'VA'], ['USDA', 'USDA']]))}
+      ${field('first', 'First-time buyer?', pick('first', [['yes', 'Yes'], ['no', 'No'], ['', 'Not sure']]))}
+      ${field('job', 'Hometown Heroes job?', pick('job', YN))}
+      ${field('work', 'Two years of job history?', pick('work', YN))}
+      ${field('vet', 'Military or veteran?', pick('vet', [['no', 'No'], ['yes', 'Yes']]))}
+      ${field('dti', 'DTI %', '<input data-k="dti" inputmode="decimal" placeholder="Optional">')}
+      ${field('assets', 'Savings', '<input data-k="assets" inputmode="numeric" placeholder="Optional">')}
+      ${field('binc', 'Income of people on the loan', '<input data-k="binc" inputmode="numeric" placeholder="If different">')}
+      <button class="primary" type="submit">Show programs</button></form>
+    <div id="sdOut" aria-live="polite">${results()}</div>`;
+  const form = host.querySelector('form'), el = k => form.querySelector(`[data-k="${k}"]`);
+  form.onsubmit = e => { e.preventDefault(); run(k => el(k).value); };
+  el('lead').onchange = () => {
+    const l = state.leads.find(x => x.label === el('lead').value); if (!l) return;
+    el('where').value = place(l.city, state.zips) ? l.city : (l.zip || ''); el('price').value = money(l.home_price); el('income').value = money(l.household_income); el('score').value = l.credit_score || '';
+    el('work').value = /less than|in_and_out/i.test(l.employment_history || '') ? 'no' : l.employment_history ? 'yes' : '';
+  };
+  ['price', 'income', 'assets', 'binc'].forEach(k => { el(k).onblur = () => { el(k).value = money(num(el(k).value)); }; });
+  lists();
+}
+function lists() {
+  const c = document.getElementById('sdCities'), l = document.getElementById('sdLeads'); if (!c) return;
+  c.innerHTML = [...new Set(state.zips.flatMap(z => z.cities || []))].sort().map(x => `<option value="${esc(x)}">`).join('');
+  l.innerHTML = state.leads.map(x => `<option value="${esc(x.label)}">`).join('');
+}
+const show = () => { const o = document.getElementById('sdOut'); if (o) o.innerHTML = results(); };
+
+async function run(v) {
+  const at = place(v('where'), state.zips), price = num(v('price')), income = num(v('income'));
+  state.out = null; state.error = !at ? 'I don’t have that Florida city or ZIP. Try the city name or a 5-digit ZIP.' : !price || income == null ? 'Add the home price and the household income.' : '';
+  if (state.error) return show();
+  state.busy = true; show();
+  const { data, error } = await client().rpc('dpa_tool_search', {
+    p_zip: at.zip, p_city: at.city, p_household: Math.min(8, Number(v('adults')) + Number(v('kids'))), p_income: income, p_price: price, p_product: v('product'),
+    p_first_time: tri(v('first')), p_credit: num(v('score')), p_dti: num(v('dti')), p_assets: num(v('assets')), p_veteran: v('vet') === 'yes',
+    p_hometown_job: v('vet') === 'yes' ? true : tri(v('job')), p_borrower_income: num(v('binc')) });
+  if (!error && data?.programs?.length) {
+    const r = await client().from('dpa_tool_programs').select('*').in('slug', data.programs.map(p => p.slug));
+    state.rules = Object.fromEntries((r.data || []).map(x => [x.slug, x]));
+  }
+  if (!error && data?.fha_basics && v('work') !== 'yes') {
+    const f = data.fha_basics; f.notes = [...f.notes, v('work') === 'no' ? 'Under two years of job history: lender must review' : 'Job history not confirmed'];
+    if (f.result === 'LOOKS OK') f.result = 'CHECK';
+  }
+  state.busy = false; state.out = error ? null : data; state.error = error ? 'Could not check programs: ' + error.message : ''; show();
+}
+async function load() {
+  const db = client(); if (!db || state.ready) return; state.ready = true;
+  const [z, l] = await Promise.all([db.from('dpa_tool_zips').select('zip,city,county,cities').order('zip').limit(1000),
+    db.from('prephub_leads').select('first_name,last_name,city,zip,home_price,household_income,credit_score,employment_history,assessment').order('created_at', { ascending: false }).limit(500)]);
+  if (z.error) { state.ready = false; state.error = 'Could not load the city list: ' + z.error.message; return show(); }
+  state.zips = z.data || []; if (!state.zips.length) { state.ready = false; return; } // not signed in yet
+  const seen = {};
+  state.leads = (l.data || []).filter(x => x.assessment?.is_test !== true && (x.first_name || x.last_name)).map(x => { const n = `${x.first_name || ''} ${x.last_name || ''}`.trim(); seen[n] = (seen[n] || 0) + 1; return { ...x, label: seen[n] > 1 ? `${n} (${seen[n]})` : n }; });
+  lists();
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', e => { if (e.target.closest('[data-view="scenario-desk"]')) load(); });
+  window.addEventListener('prephub-manager-authenticated', load);
+  render();
+}
