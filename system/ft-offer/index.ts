@@ -155,5 +155,5 @@ Deno.serve(async (req: Request) => {
     const raw = await req.text(); if (raw.length > 4_000_000) return reply({ error: "That was a little long. Try a shorter one." }, 413); const b = JSON.parse(raw), act = String(b.action);
     if (act === "pro_say") { const ok = await db.rpc("ft_daisy_ok", { p_who: (await sha("offer:" + b.pro_token)).slice(0, 24) }); if (ok.error) throw Error(ok.error.message); if (!ok.data) return reply({ error: "Daisy needs a short break. You can type the terms." }, 429); }
     const { status, ...r }: any = await (act.startsWith("pro_") ? agent : act.startsWith("seller") ? seller : buyer)(b, req).then((x: any) => (x.error ? x : { data: x })); return r.error ? reply(r, status) : reply(r.data);
-  } catch (e) { console.error("ft-offer", e instanceof Error ? e.message : e); return reply({ error: "Something went wrong. Please try again." }, 500); }
+  } catch (e) { console.error("ft-offer", e instanceof Error ? e.message : e); if (/^offer (words|hear)/.test((e as Error)?.message || "")) return reply({ error: "Daisy can't listen right now. Tap Offer on a home, then Edit terms to type it in." }, 503); return reply({ error: "Something went wrong. Please try again." }, 500); }
 });
