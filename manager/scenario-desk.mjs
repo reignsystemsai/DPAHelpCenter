@@ -6,7 +6,7 @@ const money = n => n == null || n === '' ? '' : '$' + Math.round(Number(n)).toLo
 export const num = v => { const s = String(v ?? '').replace(/[^\d.]/g, ''); return s === '' ? null : Number(s); };
 const tri = v => v === 'yes' ? true : v === 'no' ? false : null;
 const safeUrl = u => /^https:\/\//.test(u || '') ? u : '';
-const state = { zips: [], leads: [], updates: [], funding: [], watch: [], out: null, clients: [], sent: {}, busyId: '', arm: '', note: {}, rules: {}, busy: false, error: '', ready: false };
+const state = { zips: [], leads: [], updates: [], funding: [], watch: [], out: null, clients: [], sent: {}, busyId: '', arm: '', note: {}, score: 'all', rich: false, rules: {}, busy: false, error: '', ready: false };
 
 /** "Miami" or "33130" → the ZIP to search with, and the city when a city was typed. */
 const cityKey = c => String(c || '').toLowerCase().replace(/\bsaint\b/g, 'st').replace(/\bft\b/g, 'fort').replace(/[^a-z]/g, '');
@@ -120,30 +120,38 @@ function stacking(all) {
 }
 
 /** Clients who have not been sent their programs in the last 7 days and have something to send. */
-export const canSend = (c, sent, now = Date.now()) => !c.missing && c.programs.length > 0 && !(sent[c.lead_id] && now - new Date(sent[c.lead_id]) < 7 * 864e5);
-const GROUP = { ready: ['Ready at 100%', 'Gets “Programs you may qualify for”, with a button to finish the application.'], almost: ['640+ score, not at 100% yet', 'Gets “What 100% could open up for you”, with a button to finish PREPHUB.'] };
+export const GOOD_INCOME = 70000;
+/** Client filter: score range, and income of $70,000 or more. */
+export const wanted = (c, score, rich) => { const s = c.lead.credit_score || 0; return (score === 'all' || (score === '640' ? s >= 640 : s >= 600 && s < 640)) && (!rich || (c.lead.household_income || 0) >= GOOD_INCOME); };
+export const canSend = (c, sent, now = Date.now()) => !c.missing && !c.archived && c.programs.length > 0 && !(sent[c.lead_id] && now - new Date(sent[c.lead_id]) < 7 * 864e5);
+const GROUP = { ready: ['Ready at 100%', 'Gets “Programs you may qualify for”, with a button to finish the application.'], almost: ['640+ score, not at 100% yet', 'Gets “What 100% could open up for you”, with a button to finish PREPHUB.'], credit: ['600 to 639 score', 'Gets “Your score may already work”, with a button to talk to their DPA specialist.'] };
 const clientRow = c => {
   const l = c.lead, when = state.sent[c.lead_id], ok = canSend(c, state.sent), stack = bestStack(c.stacks), busy = state.busyId === c.lead_id;
-  return `<details class="sd-card"><summary><span class="sd-name"><b>${esc(`${l.first_name || ''} ${l.last_name || ''}`.trim() || 'No name')}${l.assessment?.owner_test ? ' (test)' : ''}</b><small>${esc([l.city, (l.current_readiness_score ?? 0) + '% ready', l.credit_score && l.credit_score + ' score'].filter(Boolean).join(' · '))}</small></span>
+  return `<details class="sd-card"><summary><span class="sd-name"><b>${esc(`${l.first_name || ''} ${l.last_name || ''}`.trim() || 'No name')}${l.assessment?.owner_test ? ' (test)' : ''}</b><small>${esc([l.city, (l.current_readiness_score ?? 0) + '% ready', l.credit_score && l.credit_score + ' score', l.household_income && money(l.household_income) + ' income'].filter(Boolean).join(' · '))}</small></span>
     <span class="sd-amt">${c.missing ? '' : `<small>programs</small>${c.programs.length}`}</span>
-    <span class="sd-pill ${when ? 'mid' : c.missing ? 'off' : 'ok'}">${when ? 'Sent ' + new Date(when).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : c.missing ? 'Needs ' + c.missing : 'Not sent'}</span></summary>
+    <span class="sd-pill ${c.archived || when ? 'mid' : c.missing ? 'off' : 'ok'}">${when ? 'Sent ' + new Date(when).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : c.missing ? 'Needs ' + c.missing : c.archived ? 'Archived' : 'Not sent'}</span></summary>
     ${c.programs.length ? `<div class="sd-tags">${c.programs.map(p => `<span>${esc(p.name)}${p.amount ? ' · ' + money(p.amount) : ''}${p.later ? ' · ' + (p.opens_on ? 'opens ' + day(p.opens_on) : 'closed now') : ''}${p.job ? ' · if the job fits' : ''}${p.conventional ? ' · conventional' : ''}</span>`).join('')}</div>` : ''}
+    ${c.at_640?.length ? `<p class="sd-open">At a 640 score, adds: ${esc(c.at_640.join(', '))}.</p>` : ''}
+    ${c.archived ? '<p class="sd-open">Archived. Restore this client before sending.</p>' : ''}
     ${stack ? `<p class="sd-open">Best stack: Florida bond + ${esc(stack.programs[1])}, up to ${money(stack.total)} together.</p>` : ''}
     ${c.missing ? `<p class="sd-open">Add their ${esc(c.missing)} to their record and this fills in.</p>` : `<div class="sd-act"><button type="button" data-see="${c.lead_id}" ${busy ? 'disabled' : ''}>See the email</button>${ok ? `<button type="button" class="red" data-send="${c.lead_id}" ${busy ? 'disabled' : ''}>${busy ? 'Working…' : state.arm === c.lead_id ? 'Tap again to send' : 'Send programs'}</button>` : ''}</div>`}
     ${state.note[c.lead_id] ? `<p class="sd-open" role="status">${esc(state.note[c.lead_id])}</p>` : ''}</details>`;
 };
 function clients() {
   if (!state.clients.length) return '';
+  const shown = state.clients.filter(c => wanted(c, state.score, state.rich));
   return `<details class="sd-sec sd-clients"><summary><h3>Client programs</h3><em>${state.clients.filter(c => canSend(c, state.sent)).length} not sent yet</em><i>${state.clients.length}</i></summary>
-    <p>Every Florida client at 100%, or at 640+ and working toward it, matched to programs. Household size isn’t on file, so income is checked at the strictest size, one person. A bigger household can only add programs.</p>
-    ${Object.entries(GROUP).map(([k, [title, sub]]) => { const list = state.clients.filter(c => c.bucket === k), todo = list.filter(c => canSend(c, state.sent) && !c.lead.assessment?.owner_test);
+    <p>Every Florida client with a 600+ score, matched to programs. Household size isn’t on file, so income limits are checked at the strictest size, one person.</p>
+    <div class="sd-filter" role="group" aria-label="Filter clients">${[['all', 'All'], ['640', '640 and up'], ['600', '600 to 639']].map(([v, t]) => `<button type="button" data-score="${v}" aria-pressed="${state.score === v}">${t}</button>`).join('')}<button type="button" data-rich="1" aria-pressed="${state.rich}">$70,000+ income</button><small>${shown.length} shown</small></div>
+    ${shown.length ? '' : '<p>No clients match this filter.</p>'}
+    ${Object.entries(GROUP).map(([k, [title, sub]]) => { const list = shown.filter(c => c.bucket === k).sort((a, b) => a.archived - b.archived || (b.lead.household_income || 0) - (a.lead.household_income || 0)), todo = list.filter(c => canSend(c, state.sent) && !c.lead.assessment?.owner_test);
       return !list.length ? '' : `<div class="sd-group"><div class="sd-ghead"><div><b>${title}</b><small>${sub}</small></div>${todo.length ? `<button type="button" class="red" data-all="${k}" ${state.busyId ? 'disabled' : ''}>${state.busyId === k ? 'Sending…' : state.arm === k ? `Tap again to send ${todo.length}` : `Send to all ${todo.length}`}</button>` : ''}</div>${state.note[k] ? `<p role="status">${esc(state.note[k])}</p>` : ''}${list.map(clientRow).join('')}</div>`; }).join('')}
   </details>`;
 }
-function showClients() {
+function showClients(fresh = false) {
   const box = document.getElementById('sdClients'); if (!box) return;
   const open = [...box.querySelectorAll('details')].map(d => d.open); box.innerHTML = clients();
-  box.querySelectorAll('details').forEach((d, i) => { if (open[i]) d.open = true; });
+  box.querySelectorAll('details').forEach((d, i) => { if (open[i] && (!fresh || i === 0)) d.open = true; });
 }
 async function call(action, id) {
   const { data, error } = await client().functions.invoke('program-possibilities', { body: { action, lead_id: id } });
@@ -154,6 +162,7 @@ async function call(action, id) {
 async function sendOne(id) { await call('send', id); state.sent[id] = new Date().toISOString(); }
 async function clientClick(e) {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.score || b.dataset.rich) { if (b.dataset.rich) state.rich = !state.rich; else state.score = b.dataset.score; state.arm = ''; showClients(true); return; }
   const { see, send, all } = b.dataset, key = see || send || all; if (!key || state.busyId) return;
   if (!see && state.arm !== key) { state.arm = key; showClients(); setTimeout(() => { if (state.arm === key) { state.arm = ''; showClients(); } }, 6000); return; }
   state.arm = ''; state.note = {}; state.busyId = key; showClients();
@@ -161,7 +170,7 @@ async function clientClick(e) {
     if (see) mail(await call('preview', see), see);
     else if (send) { await sendOne(send); state.note[send] = 'Sent.'; }
     else {
-      const todo = state.clients.filter(c => c.bucket === all && canSend(c, state.sent) && !c.lead.assessment?.owner_test); let n = 0; const no = [];
+      const todo = state.clients.filter(c => c.bucket === all && wanted(c, state.score, state.rich) && canSend(c, state.sent) && !c.lead.assessment?.owner_test); let n = 0; const no = [];
       for (const c of todo) { try { await sendOne(c.lead_id); n++; } catch (x) { no.push(`${c.lead.first_name || 'A client'}: ${x.message}`); } }
       state.note[all] = `Sent ${n} of ${todo.length}.${no.length ? ' Not sent: ' + no.join(' ') : ''}`;
     }
@@ -271,7 +280,7 @@ async function fetchLists() {
   const track = document.getElementById('sdTrack'); if (track) track.innerHTML = tracking();
   const ran = await db.rpc('dpa_tool_run_clients');
   if (ran.error) console.error('client programs', ran.error.message);
-  const [c, s] = await Promise.all([db.from('dpa_client_programs').select('*,lead:prephub_leads(first_name,last_name,city,credit_score,current_readiness_score,assessment)').limit(500),
+  const [c, s] = await Promise.all([db.from('dpa_client_programs').select('*,lead:prephub_leads(first_name,last_name,city,credit_score,household_income,current_readiness_score,assessment)').limit(500),
     db.from('lead_communications').select('lead_id,occurred_at').eq('template_key', 'program_possibilities').order('occurred_at').limit(1000)]);
   state.clients = (c.data || []).filter(x => x.lead).sort((a, b) => b.programs.length - a.programs.length); state.sent = Object.fromEntries((s.data || []).map(x => [x.lead_id, x.occurred_at])); showClients();
   const seen = {};
