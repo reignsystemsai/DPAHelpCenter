@@ -26,7 +26,7 @@
     const h = make('h2', m.apply ? `${first ? first + ', you' : 'You'} may qualify for ${n}${place ? ' in ' + place : ''}.` : `Getting ready could open up ${n}${place ? ' in ' + place : ''}.`, 'big pm-h');
     h.tabIndex = -1;
     const list = make('ul', '', 'pm-list');
-    for (const p of m.programs.slice(0, 6)) {
+    for (const p of m.programs.slice(0, 10)) {
       const li = make('li'); li.append(make('span', WHERE[p.where] || 'Program'), make('b', p.amount ? 'Up to ' + money(p.amount) : 'Amount varies')); list.append(li);
     }
     const left = named(gaps.map((g) => GAPS[g]).filter(Boolean));
