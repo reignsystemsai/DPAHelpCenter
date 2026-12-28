@@ -620,7 +620,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-savings">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-savings2">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -1602,7 +1602,7 @@ wrap.innerHTML=`
 <input id="incomeSlider" class="dpa-range" type="range" min="60000" max="200000" step="1000" value="${leadData.household_income}" oninput="dpaUpdatePremiumIncome(this.value)">
 <div class="dpa-range-labels"><span>$60K</span><span>$130K</span><span>$200K</span></div>
 <div class="hh" role="group" aria-label="People who will live in the home"><span>People in the home</span><div>${[1,2,3,4,5,6].map(n=>`<button type="button" aria-pressed="${leadData.household_size===n}" onclick="dpaSelectHousehold(this,${n})">${n===6?"6+":n}</button>`).join("")}</div></div>
-<div class="hh hh-save" role="group" aria-label="Money set aside to go toward purchasing a home"><span>How much money do you have set aside to go toward purchasing a home?</span><div>${[["0-5000","$0 to $5,000"],["5000-10000","$5,000 to $10,000"],["10000-15000","$10,000 to $15,000"],["15000-20000","$15,000 to $20,000"],["20000+","$20,000+"]].map(([v,t])=>`<button type="button" aria-pressed="${leadData.savings_range===v}" onclick="dpaSelectSavings(this,'${v}')">${t}</button>`).join("")}</div></div>
+<div class="hh hh-save" role="group" aria-label="Money set aside to go toward purchasing a home"><span>How much money do you have set aside to go toward purchasing a home?</span><div>${[["0","$0"],["2500-5000","$2,500 to $5,000"],["5000-10000","$5,000 to $10,000"],["10000-15000","$10,000 to $15,000"],["15000-20000","$15,000 to $20,000"],["20000+","$20,000+"]].map(([v,t])=>`<button type="button" aria-pressed="${leadData.savings_range===v}" onclick="dpaSelectSavings(this,'${v}')">${t}</button>`).join("")}</div></div>
 <button type="button" id="incomeNextBtn" class="dpa-submit" onclick="dpaIncomeNext()" disabled>Continue</button>
 </div>`;
 }
