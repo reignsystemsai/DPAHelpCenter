@@ -60,6 +60,8 @@ const render = credentials[0] ? new Render() : null;
 const recentlyStarted = new Map();
 const stop = new AbortController();
 const pollInterval = 5000;
+// Each queue check is a billed Supabase function call. 15 seconds keeps Helix under the monthly plan limit.
+const queueInterval = 15_000;
 const redispatchDelay = 180_000;
 
 process.on("SIGTERM", () => stop.abort());
@@ -375,9 +377,9 @@ await Promise.all([
     const result = await watchRender();
     console.log(JSON.stringify({ agent_id: "helix", event: "render_watch", ...result }));
   }, 120_000),
-  poll(pollBrowser),
+  poll(pollBrowser, queueInterval),
   poll(routePending),
-  poll(daisyJobs),
-  poll(dispatch),
+  poll(daisyJobs, queueInterval),
+  poll(dispatch, queueInterval),
   poll(() => render && startMillieAudit(Date.now())),
 ]);
