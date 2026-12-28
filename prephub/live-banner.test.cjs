@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),{state,nextEvent,googleLink,calendarFile}=require('./live-banner.js');
+const at=s=>state(Date.parse(s));
+assert.deepEqual([at('2026-12-28T00:10Z').date,at('2026-12-28T00:10Z').when],['Tuesday, December 29','In 2 days']);
+assert.equal(at('2026-12-28T15:00Z').when,'Tomorrow');
+assert.equal(at('2026-12-29T15:00Z').when,'Tonight');
+assert.equal(at('2026-12-29T23:49Z').live,false);
+assert.equal(at('2026-12-29T23:50Z').when,'Live now');
+assert.equal(at('2026-12-30T00:59Z').live,true);
+assert.equal(at('2026-12-30T01:00Z').date,'Tuesday, January 26');
+assert.equal(new Date(nextEvent(Date.parse('2027-07-01T12:00Z')).start).toISOString(),'2027-07-27T23:00:00.000Z');
+assert.equal(new Date(nextEvent(Date.parse('2027-03-20T12:00Z')).start).toISOString(),'2027-03-30T23:00:00.000Z');
+assert.equal(at('2027-08-31T12:00Z').when,'Tonight');
+const e=nextEvent(Date.parse('2026-12-28T00:00Z'));
+assert.match(googleLink(e),/20261229T190000%2F20261229T200000/);
+assert.match(calendarFile(e),/RRULE:FREQ=MONTHLY;BYDAY=-1TU\r\n/);
+console.log('live banner ok');
