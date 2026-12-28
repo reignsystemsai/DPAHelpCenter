@@ -61,7 +61,9 @@ export function exportMismo(draft, createdAt) {
     relationships.push('<RELATIONSHIP SequenceNumber="'+(relationships.length+1)+'" xlink:from="'+from
       +'" xlink:to="'+to+'" xlink:arcrole="urn:fdc:mismo.org:2009:residential/'+arcrole+'"/>');
   }
-  const parties = draft.borrowers.map((person,index) => {
+  // Lenders turn away a file with a borrower who has no Social Security number.
+  // A co-borrower is added as soon as they finish their part.
+  const parties = draft.borrowers.filter((person,index) => !index || person.ssn).map((person,index) => {
     const borrower = 'BORROWER_'+(index+1);
     for (const entry of list(person.assets)) {
       const count = assets.length+1;
@@ -109,6 +111,7 @@ export function exportMismo(draft, createdAt) {
     const detail = [
       element('BankruptcyIndicator',bool(d.bankruptcy)),
       element('CitizenshipResidencyType',d.citizenship),
+      element('HomeownerPastThreeYearsType',['Yes','No'].includes(d.priorOwnership) ? d.priorOwnership : undefined),
       element('IntentToOccupyType',d.occupy === 'Yes' ? 'Yes' : d.occupy === 'No' ? 'No' : undefined),
       ...declarations.slice(1).map(([key,name])=>element(name,bool(d[key]))),
       group('EXTENSION',group('OTHER',group('ULAD:DECLARATION_DETAIL_EXTENSION',element('ULAD:SpecialBorrowerSellerRelationshipIndicator',bool(d.sellerRelationship))))),
