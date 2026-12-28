@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261228-brand" defer></script><script src="/assets/home-steps.js?v=20261228-match3" defer></script>
-<script src="/assets/program-match.js?v=2" defer></script>
+<script src="/assets/program-match.js?v=3" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -1799,11 +1799,11 @@ await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadDat
 const gaps=buildDeficiencyList().map(i=>i.key).filter(k=>k!=="dti"&&!(k==="credit"&&leadData.credit_score>=600&&buildDeficiencyList().some(i=>i.key==="job"||i.key==="taxes")));
 if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city},gaps,{apply:dpaStartApplication,prephub:()=>window.top.location.assign(destination)})){
 document.getElementById("finalSaving").hidden=true;
-if(match.apply){
+if(match.apply||!match.count){
 const num=document.getElementById("finalScoreNum");
 document.querySelector("#screenFinal .dpa-score-label").textContent="PROGRAM MATCH";
-num.dataset.ring="100";num.textContent=String(match.count);
-document.getElementById("finalScoreStatus").textContent=match.count===1?"Program to go after":"Programs to go after";
+num.dataset.ring=match.count?"100":"0";num.textContent=String(match.count);
+document.getElementById("finalScoreStatus").textContent=match.count===0?"No matches right now":match.count===1?"Program to go after":"Programs to go after";
 }
 return;
 }

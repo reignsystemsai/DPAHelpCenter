@@ -19,9 +19,20 @@
     } catch { return null; } finally { clearTimeout(timer); }
   }
 
+  /** Nothing fits right now. Say so plainly. */
+  function none(box, go) {
+    const h = make('h2', 'Based on the information you shared, there are currently no matches.', 'big pm-h'); h.tabIndex = -1;
+    const next = make('div', '', 'pm-next'), b = make('button', 'Finish PREPHUB', 'dpa-final-btn'); b.type = 'button'; b.onclick = go.prephub; next.append(b);
+    box.replaceChildren(make('div', 'Your program match', 'dpa-question-kicker'), h, next);
+    box.hidden = false; h.focus({ preventScroll: true });
+    (document.getElementById('fx') || box).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
+  }
+
   /** m: {count, programs:[{amount, where}], apply}. go: {apply(), prephub()}. gaps: what is still open. */
   function show(box, m, who, gaps, go) {
-    if (!m?.count) return false;
+    if (!m) return false; // the check did not run: never tell a buyer there are no matches
+    if (!m.count) return none(box, go);
     const place = city(who.city), n = m.count + (m.count === 1 ? ' program' : ' programs'), first = city(who.name);
     const h = make('h2', m.apply ? `${first ? first + ', you' : 'You'} may qualify for ${n}${place ? ' in ' + place : ''}.` : `Getting ready could open up ${n}${place ? ' in ' + place : ''}.`, 'big pm-h');
     h.tabIndex = -1;
