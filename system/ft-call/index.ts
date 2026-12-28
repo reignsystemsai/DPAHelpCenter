@@ -18,9 +18,9 @@ async function dial(id: string) {
   take(await db.from("ft_calls").update({ status: "failed", ended_at: new Date().toISOString() }).eq("id", id)); return false;
 }
 async function voice(b: any) {
-  const c = await get(s(b.call_id)); const deal = ["title", "lender"].includes(c?.kind), at = deal ? c.ask : c?.ft_agents; if (!at?.phone) return [404, { error: "No call." }];
+  const c = await get(s(b.call_id)); const deal = ["title", "lender"].includes(c?.kind), own = !!c?.ask?.phone, at = own ? c.ask : deal ? null : c?.ft_agents; // own: a company the realtor typed in for this client if (!at?.phone) return [404, { error: "No call." }];
   const p = { company: at.company, kind: c.kind, buyer: c.buyer, ...c.ask };
-  if (b.action === "voice_context") return c.status !== "dialing" || (!c.practice && !deal && !(at.listed && at.active)) ? [403, { error: "locked" }] : [200, { phone: "+1" + at.phone, name: at.company, kind: "company", mode: c.practice ? "loop" : "phone", patient: 5, instructions: named(deal ? DEAL.brief(p) : brief(p), c.ask?.brand), tools: deal ? DEAL.tools() : tools(c.kind), closings: closings(), buyer: c.practice || "" }];
+  if (b.action === "voice_context") return c.status !== "dialing" || (!c.practice && !own && !(at.listed && at.active)) ? [403, { error: "locked" }] : [200, { phone: "+1" + at.phone, name: at.company, kind: "company", mode: c.practice ? "loop" : "phone", patient: 5, instructions: named(deal ? DEAL.brief(p) : brief(p), c.ask?.brand), tools: deal ? DEAL.tools() : tools(c.kind), closings: closings(), buyer: c.practice || "" }];
   if (b.action === "voice_tool") {
     const a = b.args || {};
     if (b.name === "save_booking") { await add(c.id, { when: s(a.when), price: s(a.price), contact: s(a.contact), confirmation: s(a.confirmation) }); return [200, { saved: true, next: "Read the day, time and price back once, then finish the call." }]; }

@@ -28,7 +28,7 @@ export class Problem extends Error { locked = false; signin = false; sign = fals
 export const desk: { on: Record<string, unknown> | null } = { on: null };
 export async function call<T>(action: string, body: Record<string, unknown> = {}, url = URL_, wait = 20000): Promise<T> {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), wait);
-  const r = await fetch(url, { method: 'POST', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, app: true, ...body, ...desk.on }) }).catch(() => null).finally(() => clearTimeout(t));
+  const r = await fetch(url, { method: 'POST', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, app: true, ...(process.env.EXPO_PUBLIC_NEXT ? { next: true } : {}), ...body, ...desk.on }) }).catch(() => null).finally(() => clearTimeout(t));
   if (!r) throw new Problem("We couldn't connect. Check your signal and try again.");
   const j = await r.json().catch(() => ({})); if (r.ok) return j as T;
   throw Object.assign(new Problem(j.error || 'Something went wrong. Please try again.'), { locked: !!j.locked, signin: !!j.signin, sign: !!j.sign });
@@ -37,7 +37,7 @@ export async function call<T>(action: string, body: Record<string, unknown> = {}
 const OFFER = process.env.EXPO_PUBLIC_OFFER || 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/ft-offer';
 export const offer = <T,>(action: string, body: Record<string, unknown> = {}) => call<T>(action, body, OFFER, 60000);
 export type Person = { company: string; person: string; phone: string; email: string };
-export type Deal = { title?: Person | null; lender?: Person | null; appraisal?: string | null; needs?: string | null };
+export type Deal = { title?: Person | null; lender?: Person | null; inspector?: Person | null; insurance?: Person | null; appraisal?: string | null; needs?: string | null };
 export type Note = { id: number; area: string; who: 'agent' | 'client' | 'daisy'; body: string; shared: boolean; at: string };
 export type Offer = { id: string; kind?: 'offer' | 'agreement'; home: { id: string; address: string; city: string; state: string; price: number; phone?: string | null }; buyer: string; terms: Record<string, string | number>; rows: [string, string][]; status: 'draft' | 'buyer' | 'seller' | 'signed' | 'declined' | 'hold'; sha: string; on: string; state?: string; missing?: string[]; ask?: string | null; own?: boolean; opened?: boolean };
 export type Shown = { url: string; paper: { title: string; home: Offer['home'] & { zip?: string }; parts: { h: string; t: string }[]; signs: { who: string; name: string; mark: string | null; on: string }[] } | null };

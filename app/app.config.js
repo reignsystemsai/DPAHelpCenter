@@ -6,7 +6,7 @@ module.exports = {
   orientation: 'portrait', userInterfaceStyle: 'light', icon: './assets/icon.png', platforms: ['ios', 'web'],
   ios: { bundleIdentifier: 'com.fthomebuyers.app', supportsTablet: false, infoPlist: { ITSAppUsesNonExemptEncryption: false, NSLocationWhenInUseUsageDescription: 'FT Homebuyers does not ask for your location. The map only shows homes.' } },
   web: { output: 'single', bundler: 'metro' },
-  ...(process.env.PREVIEW ? { experiments: { baseUrl: '/m' } } : {}),
+  ...(process.env.PREVIEW ? { experiments: { baseUrl: process.env.EXPO_PUBLIC_NEXT ? '/next' : '/m' } } : {}),
   extra: { eas: { projectId } },
   // Free updates: phones pick these up when the app opens, no TestFlight build. Raise runtimeVersion only when a new native piece is added, and send a build with it.
   runtimeVersion: '1', updates: { url: `https://u.expo.dev/${projectId}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 4000 },

@@ -601,7 +601,7 @@ Deno.serve(async (req) => {
       const r = await db.storage.from(BUCKET).remove([f.path]); if (r.error) throw Error(r.error.message); take(await db.from("ft_documents").delete().eq("id", f.id));
       c.shared = c.shared.filter((x: string) => x !== b.kind); take(await db.from("ft_clients").update({ shared: c.shared }).eq("id", c.id)); return reply(await docs(c));
     }
-    if (b.action === "doc_add") { const r: any = await docReserve(c, b, "client"); return reply(r, r.error ? 400 : 200); }
+    if (b.action === "doc_add") { const r: any = await docReserve(c, b, deskC ? "realtor" : "client"); return reply(r, r.error ? 400 : 200); }
     if (b.action === "doc_done") return (await docDone(c, String(b.id || ""))) ? reply(await docs(c)) : reply({ error: "That file didn't come through. Try it again." }, 400);
     if (b.action === "journey") return reply(await journey(c));
     if (b.action === "step") { await mark(c, b); return reply(await journey(c)); }
