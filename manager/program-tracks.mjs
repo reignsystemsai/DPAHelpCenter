@@ -200,7 +200,7 @@ export function show(p) {
   page = p; opened.clear(); seen.clear(); stay.clear(); Object.keys(note).forEach(k => delete note[k]);
   const t = TRACKS.find(q => q[0] === p), v = document.getElementById('view-program-tracks'); document.querySelectorAll('.view.active,.nav-btn.active').forEach(e => e.classList.remove('active'));
   v?.classList.add('active'); document.querySelector(`[data-pt="${p}"]`)?.classList.add('active'); const [a, b] = t ? [t[1], 'Who fits, who’s a cherry, and what’s in the way.'] : NAMES.programs; const h = document.getElementById('topTitle'), s = document.getElementById('topSub'); if (h) h.textContent = a; if (s) s.textContent = b;
-  window.scrollTo(0, 0); draw(); if (!P.length) load();
+  window.scrollTo(0, 0); draw(); if (!P.length || Date.now() - at > 30000) load();
 }
 async function answer(id, field, value) {
   if (!value) return; const { data, error: bad } = await db().rpc('program_lane_answer', { p_lead: id, p_field: field, p_value: value }), i = P.findIndex(x => x.id === id);
@@ -218,4 +218,12 @@ export function mount() {
   const v = H('section', 'view mbv', H('div', 'mbx')); v.id = 'view-program-tracks'; v.firstChild.id = 'programTracks'; document.querySelector('.content').append(v);
   const item = (p, label) => { const b = btn('nav-btn', label); b.dataset.pt = p; b.onclick = () => show(p); return b; }, subs = H('div', '', TRACKS.map(q => item(q[0], q[1]))); subs.id = 'mbTracks';
   document.querySelector('.nav-btn[data-view="crm"]').after(item('programs', 'Program Tracks'), subs);
+}
+
+// The menu goes in once the Motherboard has laid out its own. If that never happens, the original Manager is left as it was.
+if (typeof document !== 'undefined' && document.body) {
+  const ready = () => document.body.classList.contains('mb-on') && document.querySelector('.content') && document.querySelector('.nav-btn[data-view="crm"]');
+  if (ready()) mount(); else { const o = new MutationObserver(() => { if (ready()) { o.disconnect(); setTimeout(mount); } }); o.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  // Someone new came in or something changed: refresh, unless a person is mid-answer.
+  window.addEventListener('manager-data-changed', () => { if (document.getElementById('view-program-tracks')?.classList.contains('active') && !document.activeElement?.closest?.('#programTracks select, #programTracks input')) load(); });
 }
