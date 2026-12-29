@@ -2,6 +2,11 @@
 // The form on the website loads this same file, so the form and the server always ask for the same things.
 export const lastStep = 12;
 export const creditPermission = {
+  version: '2026-12-29',
+  wording: 'Yes, I want my credit pulled to see what programs I qualify for.',
+};
+// The words before Dec 29. Pages already open send a plain yes, and that yes is to these.
+export const earlierCreditPermission = {
   version: '2026-12-28',
   wording: 'I authorize The Down Payment Assistance Help Center LLC and the mortgage lenders it works with to pull my credit report for this home loan.',
 };
@@ -73,9 +78,11 @@ export function purchaseOnly(loan) {
   loan.purpose = 'Purchase';
   loan.units = '1';
 }
-// The server keeps the time and the exact words. Whatever the browser sends is only a yes or no.
+// The server keeps the time and the exact words they saw. The browser sends only a yes and which wording was on the page.
+// Once given, a permission keeps its own words and time, even after the wording changes.
 export function recordPermission(person, previous, now = new Date().toISOString()) {
   if (!person.creditPermission) { delete person.creditPermission; return; }
   const kept = previous?.creditPermission;
-  person.creditPermission = kept?.version === creditPermission.version && kept.acceptedAt ? kept : { ...creditPermission, acceptedAt: now };
+  const words = person.creditPermission.version === creditPermission.version ? creditPermission : earlierCreditPermission;
+  person.creditPermission = kept?.acceptedAt && kept.wording ? kept : { ...words, acceptedAt: now };
 }
