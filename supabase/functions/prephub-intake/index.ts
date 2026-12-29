@@ -7,7 +7,7 @@ import {renderDpaAccessEmail,renderDpaEmail,escapeDpaEmail} from "../../../manag
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {renderDpaReadinessEmail} from "../../../manager/dpa-readiness-templates.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
-import {savingsShort,savingsPage} from "../_shared/savings-short.ts";
+import {savingsShort,savingsPage,loanMatch} from "../_shared/savings-short.ts";
 import {application} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {enqueueIntakeCall,runIntakeCalls} from '../_shared/automatic-intake-calls.ts';
@@ -216,9 +216,18 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
 }
 
 // First email for leads who are not 100% ready: "Let's talk" + book a free 15-minute call, with their state's offer.
-async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,_accessUrl:string,nextStep="") {
+async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,_accessUrl:string,nextStep="",tracking?:Awaited<ReturnType<typeof emailActivity>>) {
   // Welcome v2 (Dec 19 2026): keeps the subject that earned the best opens; one goal, book the call.
   const publisher=await dpaEmailPublisher(db,email);
+  // The website matched them to FHA or a bank statement loan: say that, with the same numbers and the same next step.
+  const loan=loanMatch(lead.assessment);
+  if(loan){
+    const track=(url:string)=>url&&tracking?tracking.link(url):url;
+    const save=loan.letter==="fhasave";
+    const go=await (save?savingsPage(db,lead.id):application(db,lead.id)).catch(()=>save?"https://www.dpahelpcenter.com/prephub/?view=savings":"https://www.dpahelpcenter.com/application/");
+    const letter=renderDpaReadinessEmail(loan.letter,{...publisher,loan,firstName,bookUrl:await bookingLink(lead.id),...(save?{savingsUrl:track(go)}:{applicationUrl:track(go)})});
+    return {subject:letter.subject,html:letter.html,text:letter.text};
+  }
   const score=Math.max(0,Math.min(100,Number(lead.current_readiness_score)||0));
   const subject=`${firstName}, your match plan is ready`;
   const v2=renderWelcomeV2({firstName,score,state:resolveDpaOfferState(lead),bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject,nextStep});
@@ -579,7 +588,7 @@ Deno.serve(async (req: Request) => {
     let letsTalk:any;
     if(letsTalkFirst)try{
       const access=dpa?await prephubEntry(supabase,lead.id,"application").catch(()=>""):loginUrl;
-      letsTalk=await renderLetsTalkEmail(supabase,lead,email,firstName,access?(tracking?.link(access)||access):"",focusAreas[0]||"");
+      letsTalk=await renderLetsTalkEmail(supabase,lead,email,firstName,access?(tracking?.link(access)||access):"",focusAreas[0]||"",tracking);
     }catch(error){console.error("Lets-talk email unavailable",error instanceof Error?error.message:"Unknown");}
     const override=handoff||letsTalk||dpaWelcome||(dpa&&letsTalkFirst?await renderDpaIntakeWelcome(supabase,lead,email,tracking):undefined);
     const result=dpa||loginUrl||letsTalk ? await sendPrepHubEmail(supabase, email,firstName,score,focusAreas,loginUrl,
