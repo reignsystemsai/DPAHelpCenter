@@ -7,7 +7,7 @@ import {renderDpaAccessEmail,renderDpaEmail,escapeDpaEmail} from "../../../manag
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {renderDpaReadinessEmail} from "../../../manager/dpa-readiness-templates.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
-import {savingsShort,savingsPage,loanMatch} from "../_shared/savings-short.ts";
+import {savingsShort,savingsPage,loanMatch,priceHigh} from "../_shared/savings-short.ts";
 import {application} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {enqueueIntakeCall,runIntakeCalls} from '../_shared/automatic-intake-calls.ts';
@@ -210,6 +210,11 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
     return {subject:note.subject,html:note.html,text:note.text,secureEntry:save.includes("open.html")};
   }
   const url=await application(db,lead.id).catch(()=>"");
+  const high=url?priceHigh(lead.assessment):null;
+  if(high){
+    const note=renderDpaReadinessEmail("price",{...publisher,high,firstName:clean(lead.first_name,60)||"",applicationUrl:tracking?tracking.link(url):url});
+    return {subject:note.subject,html:note.html,text:note.text,secureEntry:true};
+  }
   const letter=renderDpaReadinessEmail("ready",{...publisher,short,firstName:clean(lead.first_name,60)||"",state:resolveDpaOfferState(lead),
     bookUrl:await bookingLink(lead.id),applicationUrl:url&&tracking?tracking.link(url):url});
   return {subject:letter.subject,html:letter.html,text:letter.text,secureEntry:Boolean(url)};
@@ -262,6 +267,20 @@ Deno.serve(async (req: Request) => {
     const payload = JSON.parse(raw);
     if (!payload || typeof payload!=="object" || Array.isArray(payload))
       return json({error:"Invalid intake payload"},400,origin);
+    // They tapped the price that fits on their results. Only on the lead they just saved, with its email, and only down to the price worked out here.
+    if (req.method === "POST" && payload.action === "fit_price") {
+      const { data: found, error: findError } = await supabase.from("prephub_leads").select("id,home_price,assessment")
+        .eq("lead_id", clean(payload.lead_id, 100)).eq("email", clean(payload.email, 320).toLowerCase()).maybeSingle();
+      if (findError) throw findError;
+      const sent = Date.parse(String(found?.assessment?.website_readiness_submitted_at || "")), high = priceHigh(found?.assessment);
+      if (found && high && Date.now() - sent < 2 * 3600_000) {
+        const { error: priceError } = await supabase.from("prephub_leads").update({ home_price: high.fit, estimated_dpa: Math.round(high.fit * 0.05), updated_at: new Date().toISOString(),
+          assessment: { ...found.assessment, home_price: high.fit, estimated_dpa: Math.round(high.fit * 0.05), first_home_price: high.price, price_lowered_at: new Date().toISOString(),
+            program_match: { ...(found.assessment.program_match || {}), apply: true, track: "" } } }).eq("id", found.id);
+        if (priceError) throw priceError;
+      }
+      return json({ ok: true }, 200, origin);
+    }
     if (req.method === "POST" && (payload.action === "send_login" || payload.action === "send_application_login")) {
       const applicationLogin = payload.action === "send_application_login";
       const callerWelcome = !applicationLogin && payload.template === "welcome";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { READY_LETTERS, loanMatch, renderDpaReadinessEmail, renderCompactDpaReadinessSms, dpaReadinessSmsSegments } from "../manager/dpa-readiness-templates.mjs";
+import { READY_LETTERS, loanMatch, priceHigh, renderDpaReadinessEmail, renderCompactDpaReadinessSms, dpaReadinessSmsSegments } from "../manager/dpa-readiness-templates.mjs";
 import { spaceText } from "../manager/text-spacing.mjs";
 import { TRACKS } from "../manager/nurture-tracks.mjs";
 import { deliveryWindow, localZone } from "../supabase/functions/prephub-sms/policy.mjs";
@@ -23,7 +23,7 @@ for (const [stage, letter] of Object.entries(READY_LETTERS)) test(`${stage} read
   assert.match(sms, /^Hi Christopher,\n\n/); assert.match(sms, /Doug/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 2, sms); assert.equal(dpaReadinessSmsSegments(sms).encoding, "GSM-7");
 });
 test("an email never goes out without an address and a way to unsubscribe", () => { assert.throws(() => renderDpaReadinessEmail("ready", { ...links, address: "", unsubscribeUrl: publisher.unsubscribeUrl })); });
-test("the Manager shows every letter and text word for word", () => { const s = TRACKS.find(t => t.id === "ready").steps(); assert.equal(s.filter(q => q.ch === "email").length, 13); assert.equal(s.filter(q => q.ch === "text").length, 9); });
+test("the Manager shows every letter and text word for word", () => { const s = TRACKS.find(t => t.id === "ready").steps(); assert.equal(s.filter(q => q.ch === "email").length, 14); assert.equal(s.filter(q => q.ch === "text").length, 10); });
 test("quiet hours preserve the delivery window in each Florida time zone", () => {
   const openingEastern = Date.parse("2026-12-07T14:00:00Z"), openingCentral = Date.parse("2026-12-07T15:00:00Z");
   assert.equal(deliveryWindow(openingEastern, localZone({ state: "GA" })), openingEastern);
@@ -42,4 +42,15 @@ test("someone matched to a loan gets the numbers the website showed them", () =>
   assert.match(bank.text, /\$31,000/); assert.doesNotMatch(bank.text, /heads up/); assert.match(bank.html, /Start my application/);
   for (const e of [near, far, bank]) { assert.match(e.text, /bare minimum example/); assert.match(e.text, /subject to availability, change, lender qualification/); assert.doesNotMatch(e.subject + e.text, /\{|undefined|NaN|Infinity|—/); }
   assert.equal(loanMatch({ home_price: 300000, savings_range: "0", program_match: { track: "" } }), null); assert.equal(loanMatch({}), null);
+});
+
+test("a home price over 4.5 times their income gets what fits, and no booking link", () => {
+  const high = priceHigh({ home_price: 700000, household_income: 65000 }), e = renderDpaReadinessEmail("price", { ...publisher, ...links, high }), sms = spaceText(renderCompactDpaReadinessSms("price", { firstName: "Christopher", high }));
+  assert.deepEqual(high, { price: 700000, income: 65000, fit: 290000 });
+  assert.match(e.text, /\$700,000 home\. On a \$65,000 income, homes up to about \$290,000/); assert.deepEqual(e.ctas.map(([l]) => l), ["Start my application"]);
+  assert.doesNotMatch(e.html + e.text + sms, /\/book\/|Book my call|\{|undefined|NaN|—/); assert.match(e.text, /not an approval/);
+  assert.match(sms, /\$290,000/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 2); assert.equal(dpaReadinessSmsSegments(sms).encoding, "GSM-7");
+  assert.equal(priceHigh({ home_price: 292500, household_income: 65000 }), null); assert.equal(priceHigh({ home_price: 290000, household_income: 65000 }), null);
+  assert.equal(priceHigh({ home_price: 700000 }), null); assert.equal(priceHigh(null), null);
+  assert.throws(() => renderCompactDpaReadinessSms("price", { firstName: "Maria" }));
 });
