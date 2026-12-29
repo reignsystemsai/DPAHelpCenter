@@ -3,8 +3,8 @@
   const $ = (id) => document.getElementById(id), fx = $('fx');
   if (!fx) return;
   const LINES = ['How close are you to owning a home? Find out in about 2 minutes.',
-    'You’re one step away from your score. Hometown Heroes funds are first come, first served.',
-    'Watch your score climb with every answer. Your best guess is fine.'];
+    'You’re one step away from your match. Funds are first come, first served.',
+    'Every answer gets you closer to your match. Your best guess is fine.'];
   let ready = false;
   const show = () => ready && setTimeout(() => fx.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   window.DpaSteps = {
@@ -24,7 +24,7 @@
   for (const id of ['readinessScore', 'finalScoreNum']) {
     const num = $(id), ring = num.parentElement;
     const draw = () => {
-      const v = parseInt(num.textContent, 10) || 0;
+      const v = Number(num.dataset.ring) || parseInt(num.textContent, 10) || 0;
       ring.querySelector('.v').style.strokeDashoffset = 615.8 * (1 - v / 100);
       ring.querySelector('g').style.transform = `rotate(${v * 3.6}deg)`;
     };

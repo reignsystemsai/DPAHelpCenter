@@ -30,7 +30,7 @@ export function possibilitiesEmail({ firstName, bucket, score, city, route, prog
   const stack = stacks.length ? "Some of these may be used together, which can mean more help. We’ll go over which ones." : "";
   const next = credit ? `${at640.length ? `Getting to 640 could open up ${at640.length} more. ` : ""}${soon} You’ll go over whether to move now or raise your score first.`
     : ready ? `${soon} You don’t have to wait. Finish your application now, so a lender can confirm which of these fit you.`
-    : "Work with your DPA specialist to get your readiness score up to 100%. That’s the step that puts you in position for these.";
+    : "Work with your DPA specialist to finish what’s left. That’s how you get ready to be matched to these.";
   const actions = credit ? [{ label: "Talk to my DPA specialist", url: bookUrl }, { label: "Work on my score", url: prephubUrl }] : ready ? [{ label: "Finish my application", url: applyUrl }] : [{ label: "Get me to 100%", url: prephubUrl }, { label: "Talk to my DPA specialist", url: bookUrl }];
   const rows = list.map(p => `<tr><td style="padding:14px 12px 14px 0;border-top:1px solid #DCE5F5"><b style="display:block;font-size:16px;line-height:1.35">${esc(kind(p))}</b><span style="font-size:13px;color:#52617C">${esc(note(p))}</span></td>
     <td align="right" style="padding:14px 0;border-top:1px solid #DCE5F5;white-space:nowrap;font-size:18px;font-weight:800">${p.amount ? `<span style="display:block;font-size:11px;font-weight:500;color:#52617C">up to</span>${money(p.amount)}` : ""}</td></tr>`).join("");

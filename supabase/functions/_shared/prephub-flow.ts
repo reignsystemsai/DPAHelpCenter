@@ -5,7 +5,7 @@ export const escapeHtml=(x:unknown)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'
 export function creditNeed(lead:any,operation:any={}){
  const override=operation.department_status?.prep_fields?.creditStatus;
  if(override)return override!=='Complete';
- return (Number(lead.credit_score)>0&&Number(lead.credit_score)<640)||lead.assessment?.credit_640_plus===false||(lead.focus_areas||[]).includes('credit');
+ return (Number(lead.credit_score)>0&&Number(lead.credit_score)<600)||(lead.assessment?.credit_ready??lead.assessment?.credit_640_plus)===false||(lead.focus_areas||[]).includes('credit');
 }
 export function callEvidence(call:any){
  return !!call&&(!!call.last_call_at||Number(call.attempts_used)>0||!!call.metadata?.twilio_call_sid);

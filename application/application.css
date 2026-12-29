@@ -74,3 +74,10 @@ button:disabled{opacity:.45;cursor:default}
 #editor #fields>fieldset+fieldset{padding-top:26px;border-top:2px solid var(--navy)}
 .more{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}
 .ssn{margin:0 0 22px}.ssn .field{margin:0}#fields .ssn .fine{margin:8px 0 0;color:var(--muted);font-size:15px}
+/* Same header, buttons and margins as the homepage */
+.brand{align-items:center!important}.brand i{margin-top:0!important}.brand .logo{display:block;width:auto;height:64px}
+html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
+.primary:disabled{border-color:#E3E8F0;background:#E3E8F0;color:#66738A;opacity:1}
+@media(min-width:620px){.actions{flex-direction:row;justify-content:flex-start}.actions .primary{order:-1}}
+@media(min-width:900px){.brand .logo{height:83px}.wrap{width:min(1270px,calc(100% - 96px))}}
+#fields>a{display:inline-block;margin:0 0 22px}

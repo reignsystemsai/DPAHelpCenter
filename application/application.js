@@ -412,7 +412,7 @@
       people().forEach((person,index)=>fields.append(checkbox((together()?nameOf(person,index?'Co-borrower':'Borrower')+': ':'')+line,!!person.creditPermission,checked=>{person.creditPermission=checked;})));
     },
     () => {
-      fields.append(node('p','Tap any step at the top to check it before you submit.'),
+      fields.append(node('p','Tap any step to check it before you submit.'),
         ...(lender ? [node('p','Receiving lender: '+lender,'note')] : []),
         node('p',(together()?'Borrowers: ':'Borrower: ')+draft.borrowers.slice(0,together()?2:1).map(person=>[person.firstName,person.lastName].filter(Boolean).join(' ')).filter(Boolean).join(' and ')),
         checkbox((together()?nameOf(draft.borrowers[0],'Borrower')+': ':'')+'I certify that the information is accurate to the best of my knowledge and intend to submit it for review.',attested,checked=>{attested=checked;el('next').disabled=!ready();}));
@@ -496,14 +496,14 @@
     } else {
       const list = node('ol',null,'next'), review = node('li'), talk = node('li');
       review.append(node('b','We review your application'),node('span','Our team goes over everything you sent.'));
-      if (call?.completed) talk.append(node('b','Your call with Douglas is complete'),node('span','Questions? Reach us anytime using the contact below.'));
+      if (call?.completed) talk.append(node('b','Your call with your DPA specialist is complete'),node('span','Questions? Reach us anytime using the contact below.'));
       else if (call?.slot) {
         const time = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(call.slot));
-        talk.append(node('b','Your call with Douglas'),node('span',time+' ET. You’re already booked.'));
+        talk.append(node('b','Your call with your DPA specialist'),node('span',time+' ET. You’re already booked.'));
       } else {
         const go = node('a','Pick a time','button');
         go.href = call?.url || '/book/';
-        talk.append(node('b','Book your call with Douglas'),node('span','Go over your application and your next step.'),go);
+        talk.append(node('b','Book your call with a DPA specialist'),node('span','Go over your application and your next step.'),go);
       }
       if (waiting) {
         const partner = node('li');

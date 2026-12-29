@@ -138,7 +138,7 @@
       const { method, slot, completed } = data.booking;
       confirmedBooking = data.booking;
       heading.textContent = completed ? 'Appointment complete' : 'Booking confirmed';
-      status.textContent = completed ? 'Your call with Doug is complete.'
+      status.textContent = completed ? 'Your call with your DPA specialist is complete.'
         : `Your ${method === 'video' ? 'video call' : 'phone call'} is booked for ${formatter.format(new Date(slot))} ET.`;
       controls.hidden = completed || method !== 'video';
       addCalendar.hidden = completed;
@@ -178,12 +178,12 @@
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DPA Help Center//Booking//EN', 'BEGIN:VEVENT',
       'UID:' + calendarDate(start) + '@dpahelpcenter.com', 'DTSTAMP:' + calendarDate(new Date()),
       'DTSTART:' + calendarDate(start), 'DTEND:' + calendarDate(end),
-      'SUMMARY:Appointment with Doug', 'LOCATION:' + location,
+      'SUMMARY:Appointment with your DPA specialist', 'LOCATION:' + location,
       'DESCRIPTION:See your booking confirmation for call details.', 'END:VEVENT', 'END:VCALENDAR', '',
     ].join('\r\n');
     const download = document.createElement('a');
     download.href = URL.createObjectURL(new Blob([calendar], { type: 'text/calendar;charset=utf-8' }));
-    download.download = 'appointment-with-doug.ics';
+    download.download = 'dpa-specialist-appointment.ics';
     download.click();
     setTimeout(() => URL.revokeObjectURL(download.href), 1000);
   };

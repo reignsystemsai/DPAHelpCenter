@@ -16,7 +16,7 @@
   ];
   const isNo = value => value === false || /^no$/i.test(String(value));
   const leadTracks = lead => tracks.filter(track =>
-    track.aliases.some(alias => lead.intakeFocus.includes(alias)) || isNo(lead.assessment[track.answer]));
+    track.aliases.some(alias => lead.intakeFocus.includes(alias)) || isNo(lead.assessment[track.key + "_ready"] ?? lead.assessment[track.answer]));
 
   function progress(lead) {
     const score = Number(lead.readinessScore ?? lead.intakeScore) || 0;

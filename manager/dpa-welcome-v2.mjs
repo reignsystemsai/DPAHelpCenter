@@ -18,11 +18,11 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
   const name = /^[\p{L}\p{M}’' -]{1,40}$/u.test(firstName || "") ? String(firstName).trim() : "";
   const offer = dpaStateOffer(state);
   const where = STATES[String(state || "").toUpperCase()] || "";
-  const sub = ready ? "On reaching 100% readiness." : "On taking your first step toward homeownership.";
-  const next = ready ? "See your next step &rarr;" : "See what&rsquo;s left to reach 100% &rarr;";
+  const sub = ready ? "You&rsquo;re ready to be matched to a program." : "On taking your first step toward homeownership.";
+  const next = ready ? "See your next step &rarr;" : "See what&rsquo;s left to get matched &rarr;";
   const bullets = ready
     ? ["The programs you may qualify for", "How much you could get", "Starting your application together"]
-    : ["What you may qualify for", "What&rsquo;s holding your score back", "Your fastest path to 100%"];
+    : ["What you may qualify for", "What&rsquo;s holding up your match", "Your fastest path to a match"];
   const a = (t, st = "") => `<a href="${esc(book)}" style="color:${R};font-weight:700;text-decoration:none;${st}">${t}</a>`;
   const button = t => `<a href="${esc(book)}" style="display:inline-block;background:${R};color:#ffffff;text-decoration:none;font:800 15px/1 ${SANS};letter-spacing:.06em;padding:16px 26px;border-radius:4px;white-space:nowrap">${t}</a>`;
   const money = offer.amount ? `
@@ -63,7 +63,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
  <table role="presentation" cellpadding="0" cellspacing="0" class="stack"><tr>
   <td valign="middle" style="padding-right:18px"><div class="pct" style="font:900 72px/1 ${SANS};letter-spacing:-.04em;color:${N}">${pct}%</div></td>
   <td valign="middle" class="pct-label">
-   <div style="font:700 17px/1.3 ${SANS};color:${N}">Your Readiness Score</div>
+   <div style="font:700 17px/1.3 ${SANS};color:${N}">Ready to be matched</div>
    ${!ready && nextStep ? `<div style="font:400 15px/1.4 ${SANS};color:${M};margin:3px 0 4px">Your next step: ${esc(nextWords(nextStep))}</div>` : ""}
    ${a(next, "font-size:14px")}
   </td></tr></table>
@@ -87,7 +87,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
  <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:16px">${bullets.map(t => `<tr><td style="padding:3px 10px 3px 0;color:${R};font-weight:900;vertical-align:top;font-family:${SANS}">&#10003;</td><td style="padding:3px 0;font:400 15px/1.5 ${SANS};color:${N}">${t}</td></tr>`).join("")}</table>
  <div style="font:400 16px/1.5 ${SANS};color:${N};clear:both"><b>Let&rsquo;s talk now.</b> ${a("Pick a time that works for you &rarr;", "white-space:nowrap")}</div>
 
- <p style="font:400 12px/1.5 ${SANS};color:#7A86A3;margin:28px 0 0">Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary. Program rules apply.</p>
+ <p style="font:400 12px/1.5 ${SANS};color:#7A86A3;margin:28px 0 0">This percentage is based on your responses and is not a loan approval. Program availability and qualification requirements vary. Program rules apply.</p>
 </td></tr></table>
 <div style="padding:18px 22px;font:11px/1.6 ${SANS};color:#5B6A8E;text-align:center">
  <a href="${esc(unsub)}" style="color:#5B6A8E">Unsubscribe</a> &middot; <a href="https://www.dpahelpcenter.com/privacy/" style="color:#5B6A8E">Privacy</a> &middot; <a href="https://www.dpahelpcenter.com/sms-terms/" style="color:#5B6A8E">SMS terms</a>
@@ -96,7 +96,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
 
   const text = [
     `Congratulations${name ? ", " + name : ""}!`, sub.replace(/&rsquo;/g, "’"),
-    `Your Readiness Score: ${pct}%`,
+    `You’re ${pct}% ready to be matched to a program.`,
     !ready && nextStep ? "Your next step: " + nextWords(nextStep) : "",
     "You’re closer to homeownership than you think. And we want to tell you why.",
     "Book your call: " + book,
@@ -104,7 +104,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
     "Your call: fifteen minutes with a DPA specialist.",
     ...bullets.map(b => "- " + b.replace(/&rsquo;/g, "’")),
     "Let’s talk now. Pick a time that works for you: " + book,
-    "Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary. Program rules apply.",
+    "This percentage is based on your responses and is not a loan approval. Program availability and qualification requirements vary. Program rules apply.",
     "Unsubscribe: " + unsub
   ].filter(Boolean).join("\n\n");
   return { html, text };

@@ -4,7 +4,7 @@ import { READY_LETTERS, renderDpaReadinessEmail, renderCompactDpaReadinessSms, d
 import { spaceText } from "../manager/text-spacing.mjs";
 import { TRACKS } from "../manager/nurture-tracks.mjs";
 import { deliveryWindow, localZone } from "../supabase/functions/prephub-sms/policy.mjs";
-const links = { workshopUrl: "https://www.dpahelpcenter.com/v", applicationUrl: "https://www.dpahelpcenter.com/application/?ref=t", bookUrl: "https://www.dpahelpcenter.com/book/?t=1" };
+const links = { savingsUrl: "https://www.dpahelpcenter.com/prephub/?view=savings", workshopUrl: "https://www.dpahelpcenter.com/v", applicationUrl: "https://www.dpahelpcenter.com/application/?ref=t", bookUrl: "https://www.dpahelpcenter.com/book/?t=1" };
 const publisher = { address: "Example address, Cheyenne, WY", unsubscribeUrl: "https://www.dpahelpcenter.com/unsubscribe/", firstName: "Maria" };
 for (const [stage, letter] of Object.entries(READY_LETTERS)) test(`${stage} reads like a letter from Doug`, () => {
   for (const state of ["FL", null]) {
@@ -14,19 +14,23 @@ for (const [stage, letter] of Object.entries(READY_LETTERS)) test(`${stage} read
     assert.deepEqual(e.ctas.map(([l]) => l), letter.buttons);
     assert.match(e.html, /Book my call/);
     assert.doesNotMatch(e.subject + e.text, /[—⏰👀🏡]|\{|undefined|STARTED|Reel|Georgia|payment and closing/);
-    if (state !== "FL") assert.doesNotMatch(e.text, /\$|Hometown/);
+    if (state !== "FL") assert.doesNotMatch(e.text, /\$[1-9]|Hometown/);
   }
   const plain = renderDpaReadinessEmail(stage, { ...publisher, ...links, firstName: "" });
   assert.match(plain.text, /^Hi,/); assert.doesNotMatch(plain.subject, /^,|\{/);
   if (!letter.text) return assert.throws(() => renderCompactDpaReadinessSms(stage, { bookUrl: "x" }));
-  const sms = spaceText(renderCompactDpaReadinessSms(stage, { firstName: "Christopher", bookUrl: "dpahelpcenter.com/35k?ABC234" }));
+  const sms = spaceText(renderCompactDpaReadinessSms(stage, { firstName: "Christopher", bookUrl: "dpahelpcenter.com/35k?ABC234", savingsUrl: "https://dpahelpcenter.com/prephub/?view=savings" }));
   assert.match(sms, /^Hi Christopher,\n\n/); assert.match(sms, /Doug/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 2, sms); assert.equal(dpaReadinessSmsSegments(sms).encoding, "GSM-7");
 });
 test("an email never goes out without an address and a way to unsubscribe", () => { assert.throws(() => renderDpaReadinessEmail("ready", { ...links, address: "", unsubscribeUrl: publisher.unsubscribeUrl })); });
-test("the Manager shows every letter and text word for word", () => { const s = TRACKS.find(t => t.id === "ready").steps(); assert.equal(s.filter(q => q.ch === "email").length, 12); assert.equal(s.filter(q => q.ch === "text").length, 8); });
+test("the Manager shows every letter and text word for word", () => { const s = TRACKS.find(t => t.id === "ready").steps(); assert.equal(s.filter(q => q.ch === "email").length, 13); assert.equal(s.filter(q => q.ch === "text").length, 9); });
 test("quiet hours preserve the delivery window in each Florida time zone", () => {
   const openingEastern = Date.parse("2026-12-07T14:00:00Z"), openingCentral = Date.parse("2026-12-07T15:00:00Z");
   assert.equal(deliveryWindow(openingEastern, localZone({ state: "GA" })), openingEastern);
   assert.equal(deliveryWindow(openingEastern, localZone({ state: "FL", zip: "32501" })), openingCentral);
   assert.equal(deliveryWindow(openingEastern, "Florida/Conservative"), openingCentral);
+});
+test("$0 saved at 100% points to Savings & Fees, never to the application", () => {
+  const e = renderDpaReadinessEmail("nosave", { ...publisher, ...links });
+  assert.match(e.text, /escrow deposit, your appraisal and your inspection/); assert.doesNotMatch(e.html, /Start my application/); assert.match(e.html, /view=savings/);
 });

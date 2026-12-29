@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261223-prephub" defer></script><script src="/assets/home-steps.js?v=20261223-final" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261228-brand" defer></script><script src="/assets/home-steps.js?v=20261228-match3" defer></script>
+<script src="/assets/program-match.js?v=7" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -619,7 +620,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261226-phone">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-save">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -747,15 +748,16 @@ app.innerHTML=`
 </section>
 
 <div class="fx" id="fx">
-<ol class="fx-road" id="fxRoad"><li><b>1</b><span><em>Your </em>start</span></li><li><b>2</b><span><em>Your </em>details</span></li><li><b>3</b><span><em>Your </em>score</span></li><li><b>4</b><span><em>Your </em>readiness</span></li><i aria-hidden="true"></i></ol>
+<ol class="fx-road" id="fxRoad"><li><b>1</b><span><em>Your </em>start</span></li><li><b>2</b><span><em>Your </em>details</span></li><li><b>3</b><span><em>Your </em>answers</span></li><li><b>4</b><span><em>Your </em>match</span></li><i aria-hidden="true"></i></ol>
 <div class="hook" id="hook"><p id="hookText"></p><strong>No credit check</strong></div>
 <section class="ga-entry-stage" id="gaEntryStage"><div class="ga-entry-program" id="gaEntryProgram"></div>
 <div id="screenOne" class="dpa-step-screen show">
 <div class="dpa-question-kicker">Check Your Eligibility</div>
 <div class="dpa-question">Are you a first-time homebuyer?</div>
+<p id="firstHomeNote" class="first-note">A first-time homebuyer is someone who has not owned a home in the past three years.</p>
 <div id="firstHomeBtns" class="dpa-btns">
-<button type="button" class="dpa-choice primary" onclick="dpaShowLocation()">YES</button>
-<button type="button" class="dpa-choice" onclick="dpaNoPath()">NO</button>
+<button type="button" class="dpa-choice primary" onclick="dpaShowLocation()">Yes</button>
+<button type="button" class="dpa-choice" onclick="dpaNoPath()">No</button>
 </div>
 <div id="locationBox" class="dpa-location-box">
 <div class="dpa-note">What city and ZIP code are you buying in?</div>
@@ -764,7 +766,7 @@ app.innerHTML=`
 <input id="buyerZip" class="dpa-field" type="tel" placeholder="ZIP Code" maxlength="5" oninput="dpaValidateLocation()">
 </div>
 <div id="buyerZipNote" class="dpa-note" role="status" hidden>Right now we help buyers in Florida. Enter a Florida ZIP code.</div>
-<button type="button" id="locationNextBtn" class="dpa-submit" onclick="dpaContinueFromLocation()" disabled>CONTINUE</button>
+<button type="button" id="locationNextBtn" class="dpa-submit" onclick="dpaContinueFromLocation()" disabled>Continue</button>
 </div>
 </div>
 </section>
@@ -786,8 +788,8 @@ app.innerHTML=`
 <div class="fx-two">
 <div id="homePriceEstimate" class="glass">
 <div class="dpa-question-kicker">Home Price Slider</div>
-<div class="dpa-slider-title">How Much Are the Homes You Like?</div>
-<div class="dpa-slider-sub">Move the home price slider to see how much 5% DPA may be able to help you.</div>
+<div class="dpa-slider-title">How much are the homes you like?</div>
+<div class="dpa-slider-sub">Move the home price slider to see what 5% in assistance could look like.</div>
 <div id="homePriceDisplay" class="dpa-price">$400,000</div>
 <input id="homePriceSlider" class="dpa-range" type="range" min="200000" max="700000" step="10000" value="400000" oninput="dpaUpdateEstimate(this.value)">
 <div class="dpa-range-labels"><span>$200K</span><span>$700K</span></div>
@@ -809,7 +811,7 @@ app.innerHTML=`
 </div>
 <div class="fx-ok"><label for="smsOptIn"><input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()"><span><span id="smsDisclosure" data-version="2026-12-01">Yes, I want calls and texts to help me get access to down payment assistance</span> <button type="button" class="fx-tl" data-sheet>Terms</button></span></label></div>
 <p class="fx-partner" id="partnerNotice" hidden></p>
-<button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>YES, I WANT HELP</button>
+<button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>Yes, I want help</button>
 <p class="fx-terms">By tapping Yes, I want help, you agree to our <button type="button" data-sheet>Terms and Privacy Policy</button>.</p>
 </div>
 </div>
@@ -825,10 +827,10 @@ app.innerHTML=`
 <div id="screenThree" class="dpa-step-screen">
 <div class="fx-three">
 <div class="dpa-score-top">
-<div class="dpa-question up">GET UP TO $35K</div>
-<div class="dpa-score-label">READINESS SCORE</div>
+<div class="dpa-question up">Get up to $35,000</div>
+<div class="dpa-score-label">MATCH PROGRESS</div>
 <div class="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="t" cx="110" cy="110" r="98"/><circle class="v" cx="110" cy="110" r="98" stroke-dasharray="615.8" stroke-dashoffset="615.8"/><g><circle cx="110" cy="12" r="11"/></g></svg><div id="readinessScore" class="dpa-score-num">0%</div></div>
-<div id="readinessStatus" class="dpa-score-status">Start with credit</div>
+<div id="readinessStatus" class="dpa-score-status">4 questions to go</div>
 <div class="dpa-score-bar"><div id="readinessFill" class="dpa-score-fill"></div></div>
 </div>
 <div id="premiumQuestionWrap"></div>
@@ -850,8 +852,8 @@ app.innerHTML=`
 <div class="dpa-question-kicker">Your readiness</div>
 <div id="finalTitle" class="dpa-route-title">Getting your results ready...</div>
 <div id="resultsIntro" class="dpa-route-copy">This only takes a few seconds.</div>
-<button type="button" id="retryResultsBtn" class="dpa-final-btn" style="display:none" onclick="dpaSubmitQualification()">TRY AGAIN</button>
-<button type="button" id="beginAppBtn" class="dpa-final-btn" style="display:none" onclick="dpaStartApplication()">BEGIN APPLICATION</button>
+<button type="button" id="retryResultsBtn" class="dpa-final-btn" style="display:none" onclick="dpaSubmitQualification()">Try again</button>
+<button type="button" id="beginAppBtn" class="dpa-final-btn" style="display:none" onclick="dpaStartApplication()">Begin application</button>
 </div>
 </div>
 </div>
@@ -875,15 +877,19 @@ app.innerHTML=`
 <h2>Florida Homebuyer Programs</h2>
 <article class="ga-program" id="flHeroes">
 <button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('flHeroes')"><span><span class="ga-program-name">Florida Hometown Heroes</span></span><span class="ga-program-cap">Up to $35,000</span><span class="ga-chevron">›</span></button>
-<div class="ga-program-detail"><ul class="ga-facts"><li>Assistance toward your down payment / closing costs for eligible Florida homebuyers.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Florida Hometown Heroes', 'FL')">CHECK MY ELIGIBILITY</button></div>
+<div class="ga-program-detail"><ul class="ga-facts"><li>Assistance toward your down payment / closing costs for eligible Florida homebuyers.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Florida Hometown Heroes', 'FL')">Check my eligibility</button></div>
 </article>
 <article class="ga-program" id="flBond">
 <button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('flBond')"><span><span class="ga-program-name">Florida Bond Program</span></span><span class="ga-program-cap">Up to $12,500</span><span class="ga-chevron">›</span></button>
-<div class="ga-program-detail"><ul class="ga-facts"><li>A 30-year fixed-rate home loan through Florida Housing, with assistance toward your down payment / closing costs.</li><li>For eligible first-time homebuyers. Income and purchase price limits apply.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Florida Bond Program', 'FL')">CHECK MY ELIGIBILITY</button></div>
+<div class="ga-program-detail"><ul class="ga-facts"><li>A 30-year fixed-rate home loan through Florida Housing, with assistance toward your down payment / closing costs.</li><li>For eligible first-time homebuyers. Income and purchase price limits apply.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Florida Bond Program', 'FL')">Check my eligibility</button></div>
 </article>
 <article class="ga-program" id="flOrange">
 <button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('flOrange')"><span><span class="ga-program-name">Orange County Down Payment Assistance</span><span class="ga-program-status">General applications paused</span></span><span class="ga-program-cap">Up to $70,000</span><span class="ga-chevron">›</span></button>
-<div class="ga-program-detail"><ul class="ga-facts"><li>Helps eligible first-time homebuyers purchase in Orange County, Florida. Assistance depends on household income and size.</li><li>General applications are paused. The county lists exceptions for certain newly built homes.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Orange County Down Payment Assistance', 'FL')">CHECK MY ELIGIBILITY</button></div>
+<div class="ga-program-detail"><ul class="ga-facts"><li>Helps eligible first-time homebuyers purchase in Orange County, Florida. Assistance depends on household income and size.</li><li>General applications are paused. The county lists exceptions for certain newly built homes.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Orange County Down Payment Assistance', 'FL')">Check my eligibility</button></div>
+</article>
+<article class="ga-program" id="flLender">
+<button type="button" class="ga-program-toggle" aria-expanded="false" onclick="dpaToggleGeorgiaProgram('flLender')"><span><span class="ga-program-name">Lender Down Payment Assistance</span></span><span class="ga-program-cap">Up to 5%</span><span class="ga-chevron">›</span></button>
+<div class="ga-program-detail"><ul class="ga-facts"><li>Up to 5% of the home price toward your down payment / closing costs, with an FHA home loan.</li><li>Credit scores from 600. The 5% option is repaid monthly over 10 years.</li></ul><button type="button" class="ga-detail-cta" onclick="dpaOpenGeorgiaMatch('Lender Down Payment Assistance', 'FL')">Check my eligibility</button></div>
 </article>
 </div>
 </div>
@@ -1120,6 +1126,11 @@ phone:"",
 readiness_score:0,
 credit_score:680,
 household_income:90000,
+household_size:0,
+savings_range:"",
+pay_type:"",
+income_moved:false,
+hometown_job:false,
 employment_history:"",
 tax_return_history:"",
 tax_years_asked:[],
@@ -1129,7 +1140,9 @@ income_answered:false,
 employment_answered:false,
 taxes_answered:false,
 credit_640_plus:null,
+credit_ready:null,
 income_70k_plus:null,
+income_ready:null,
 job_history_2yrs:null,
 tax_returns_2yrs:null,
 route:"",
@@ -1158,21 +1171,23 @@ return n||leadData.email||leadData.phone||(leadData.city&&leadData.zip?"DPA Lead
 
 function calculateScore(){
 let s=0;
-if(leadData.credit_answered&&leadData.credit_score>=640)s+=25;
-if(leadData.income_answered&&leadData.household_income>=70000)s+=25;
+if(leadData.credit_answered&&leadData.credit_score>=600)s+=25; // 600 finishes credit, 640 opens more programs
+if(leadData.income_answered&&leadData.household_income>=60000)s+=25;
 if(leadData.employment_answered&&leadData.job_history_2yrs===true)s+=25;
 if(leadData.taxes_answered&&leadData.tax_returns_2yrs===true)s+=25;
 
 leadData.credit_640_plus=leadData.credit_answered?leadData.credit_score>=640:null;
+leadData.credit_ready=leadData.credit_answered?leadData.credit_score>=600:null;
 leadData.income_70k_plus=leadData.income_answered?leadData.household_income>=70000:null;
+leadData.income_ready=leadData.income_answered?leadData.household_income>=60000:null;
 leadData.readiness_score=s;
 return s;
 }
 
 function buildDeficiencyList(){
 let a=[];
-if(leadData.credit_640_plus===false)a.push({key:"credit",param:"credit=1",url:CREDIT_URL});
-if(leadData.income_70k_plus===false)a.push({key:"dti",param:"dti=1",url:DTI_URL});
+if(leadData.credit_ready===false)a.push({key:"credit",param:"credit=1",url:CREDIT_URL});
+if(leadData.income_ready===false)a.push({key:"dti",param:"dti=1",url:DTI_URL});
 if(leadData.job_history_2yrs===false)a.push({key:"job",param:"job=1",url:JOB_URL});
 if(leadData.tax_returns_2yrs===false)a.push({key:"taxes",param:"taxes=1",url:TAXES_URL});
 return a;
@@ -1224,6 +1239,11 @@ sms_consent:{opted_in:document.getElementById("smsOptIn")?.checked===true,disclo
 readiness_score:Number(leadData.readiness_score)||0,
 credit_score:Number(leadData.credit_score)||0,
 household_income:Number(leadData.household_income)||0,
+household_size:Number(leadData.household_size)||0,
+savings_range:leadData.savings_range||"",
+pay_type:leadData.pay_type||"",
+hometown_job:leadData.hometown_job===true,
+program_match:leadData.program_match,
 employment_history:leadData.employment_history||"",
 tax_return_history:leadData.tax_return_history||"",
 tax_years_asked:leadData.tax_years_asked,
@@ -1233,7 +1253,9 @@ income_answered:leadData.income_answered?"Yes":"No",
 employment_answered:leadData.employment_answered?"Yes":"No",
 taxes_answered:leadData.taxes_answered?"Yes":"No",
 credit_640_plus:yn(leadData.credit_640_plus),
+credit_ready:yn(leadData.credit_ready),
 income_70k_plus:yn(leadData.income_70k_plus),
+income_ready:yn(leadData.income_ready),
 job_history_2yrs:yn(leadData.job_history_2yrs),
 tax_returns_2yrs:yn(leadData.tax_returns_2yrs),
 route:leadData.route||"",
@@ -1249,7 +1271,7 @@ function updateHiddenPayload(){
 document.getElementById("leadPayloadField").value=JSON.stringify(makePayload());
 }
 
-// Keeps their contact info from the moment they tap YES, I WANT HELP, so someone who leaves partway is not lost.
+// Keeps their contact info from the moment they tap Yes, I want help, so someone who leaves partway is not lost.
 // It runs in the background and never holds up the form. Finishing the form is still what makes them a lead.
 function dpaSaveStart(step){
 try{
@@ -1298,7 +1320,7 @@ localStorage.setItem("dpa_prephub_score",String(leadData.readiness_score));
 localStorage.setItem("dpa_prephub_first_name",leadData.first_name);
 }catch{/* A blocked browser storage setting must not turn a saved lead into an error. */}
 return result;
-}catch(error){if(error?.name==="AbortError")throw new Error("Saving is taking longer than expected. Please tap TRY AGAIN. Your details are still here.");throw error;}finally{clearTimeout(timeout);}
+}catch(error){if(error?.name==="AbortError")throw new Error("Saving is taking longer than expected. Please tap Try again. Your details are still here.");throw error;}finally{clearTimeout(timeout);}
 }
 
 
@@ -1337,6 +1359,7 @@ document.getElementById("locationNextBtn").classList.remove("ready");
 const program=document.getElementById("gaEntryProgram");
 program.classList.toggle("show",program.dataset.state===state);
 document.getElementById("firstHomeBtns").style.display="grid";
+document.getElementById("firstHomeNote").hidden=false;
 document.querySelector("#screenOne .dpa-question-kicker").textContent=buyerStates[state];
 document.querySelector("#screenOne .dpa-question").textContent="Are you a first-time homebuyer?";
 document.getElementById("buyerZipNote").hidden=true;
@@ -1349,6 +1372,7 @@ leadData.first_home=answer;
 if(answer==="no")document.getElementById("gaEntryProgram").classList.remove("show");
 leadData.submission_stage=answer==="yes"?"First Home Yes":"First Home No";
 document.getElementById("firstHomeBtns").style.display="none";
+document.getElementById("firstHomeNote").hidden=true;
 document.querySelector("#screenOne .dpa-question-kicker").textContent="YOUR LOCATION";
 document.querySelector("#screenOne .dpa-question").textContent="Where in "+buyerStates[leadData.state]+" would you like to own a home?";
 document.getElementById("locationBox").classList.add("show");
@@ -1491,7 +1515,7 @@ const btn=document.getElementById("leadNextBtn");
 const errorMessage=document.getElementById("repeatBuyerError");
 repeatBuyerSaving=true;
 btn.disabled=true;
-btn.textContent="SAVING...";
+btn.textContent="Saving…";
 errorMessage.hidden=true;
 try{
   const result=await sendPrepHubIntake("repeat_buyer_capture");
@@ -1505,7 +1529,7 @@ try{
   errorMessage.hidden=false;
 }finally{
   repeatBuyerSaving=false;
-  btn.textContent="YES, I WANT HELP";
+  btn.textContent="Yes, I want help";
   dpaValidateLead();
 }
 }
@@ -1525,7 +1549,7 @@ leadSubmitted=true;
 leadData.application_terms={version:"2026-12-26",accepted_at:new Date().toISOString(),text:"By tapping Yes, I want help, you agree to our Terms and Privacy Policy."};
 
 document.getElementById("leadNextBtn").disabled=true;
-document.getElementById("leadNextBtn").textContent="SAVED";
+document.getElementById("leadNextBtn").textContent="Saved";
 
 updateHiddenPayload();
 dpaSaveStart("credit");
@@ -1572,7 +1596,7 @@ wrap.innerHTML=`
 <div class="dpa-premium-explain">Slide this bar to your estimated credit score.</div>
 <input id="creditScoreSlider" class="dpa-range" type="range" min="580" max="800" step="1" value="${leadData.credit_score}" oninput="dpaUpdatePremiumCredit(this.value)">
 <div class="dpa-range-labels"><span>580</span><span>690</span><span>800</span></div>
-<button type="button" id="creditNextBtn" class="dpa-submit ready" onclick="dpaCreditNext()">CONTINUE</button>
+<button type="button" id="creditNextBtn" class="dpa-submit ready" onclick="dpaCreditNext()">Continue</button>
 </div>`;
 }
 
@@ -1581,11 +1605,13 @@ wrap.innerHTML=`
 <div class="dpa-premium-panel">
 <div class="dpa-premium-mini">${q.mini}</div>
 <div class="dpa-premium-title">What is your household income?</div>
-<div id="incomeDisplay" class="dpa-premium-value">${fmt(leadData.household_income)}</div>
-<div class="dpa-premium-explain">Slide bar to your estimated household income.</div>
+<div id="incomeDisplay" class="dpa-premium-value">${leadData.income_moved?fmt(leadData.household_income):"$"}</div>
+<div class="dpa-premium-explain">Slide to the yearly total for everyone 18 and older in the home.</div>
 <input id="incomeSlider" class="dpa-range" type="range" min="60000" max="200000" step="1000" value="${leadData.household_income}" oninput="dpaUpdatePremiumIncome(this.value)">
-<div class="dpa-range-labels"><span>$60K</span><span>$120K</span><span>$200K</span></div>
-<button type="button" id="incomeNextBtn" class="dpa-submit ready" onclick="dpaIncomeNext()">CONTINUE</button>
+<div class="dpa-range-labels"><span>$60K</span><span>$130K</span><span>$200K</span></div>
+<div class="hh" role="group" aria-label="People who will live in the home"><span>People in the home</span><div>${[1,2,3,4,5,6].map(n=>`<button type="button" aria-pressed="${leadData.household_size===n}" onclick="dpaSelectHousehold(this,${n})">${n===6?"6+":n}</button>`).join("")}</div></div>
+<div class="hh hh-save" role="group" aria-label="Money set aside to go toward purchasing a home"><span>How much money do you have set aside to go toward purchasing a home?</span><div>${[["0","$0"],["2500-5000","$2,500 to $5,000"],["5000-10000","$5,000 to $10,000"],["10000-15000","$10,000 to $15,000"],["15000-20000","$15,000 to $20,000"],["20000+","$20,000+"]].map(([v,t])=>`<button type="button" aria-pressed="${leadData.savings_range===v}" onclick="dpaSelectSavings(this,'${v}')">${t}</button>`).join("")}</div></div>
+<button type="button" id="incomeNextBtn" class="dpa-submit" onclick="dpaIncomeNext()" disabled>Continue</button>
 </div>`;
 }
 
@@ -1601,7 +1627,9 @@ wrap.innerHTML=`
 <button type="button" class="dpa-select-card" onclick="dpaSelectEmployment(this,'recent_college_graduate',true)"><div class="dpa-select-title">Just graduated college</div><div class="dpa-select-copy">School counts as work history as long as you graduated and began work within 6 months.</div></button>
 <button type="button" class="dpa-select-card" onclick="dpaSelectEmployment(this,'in_and_out_of_work',false)"><div class="dpa-select-title">In and out of work</div><div class="dpa-select-copy">This may need employment prep first.</div></button>
 </div>
-<button type="button" id="employmentNextBtn" class="dpa-submit" onclick="dpaPremiumNext()" disabled>CONTINUE</button>
+<div class="hh hh-pay" role="group" aria-label="Are you W-2 or 1099?"><span>Are you W-2 or 1099?</span><div>${[["w2","W-2"],["1099","1099"],["both","Both"]].map(([v,t])=>`<button type="button" aria-pressed="${leadData.pay_type===v}" onclick="dpaSelectPay(this,'${v}')">${t}</button>`).join("")}</div></div>
+<label class="hero-job"><input type="checkbox" onchange="dpaSelectHeroJob(this)"${leadData.hometown_job?" checked":""}><span>I work in healthcare, a school or as a first responder, or I’m military or a veteran.</span></label>
+<button type="button" id="employmentNextBtn" class="dpa-submit" onclick="dpaPremiumNext()" disabled>Continue</button>
 </div>`;
 }
 
@@ -1615,10 +1643,11 @@ wrap.innerHTML=`
 ${dpaTaxYears().offered.map(y=>`<button type="button" class="dpa-select-card" aria-pressed="false" data-tax-year="${y}" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">${y}</div></button>`).join("")}
 <button type="button" class="dpa-select-card" aria-pressed="false" data-tax-other="not_filed_recently" onclick="dpaSelectTaxes(this)"><div class="dpa-select-title">Didn’t file</div></button>
 </div>
-<button type="button" id="taxesNextBtn" class="dpa-submit" onclick="dpaSubmitQualification()" disabled>GET MY RESULTS</button>
+<button type="button" id="taxesNextBtn" class="dpa-submit" onclick="dpaSubmitQualification()" disabled>Get my results</button>
 </div>`;
 }
 
+if(q.type==="income")dpaIncomeReady();
 dpaUpdateScore();
 updateHiddenPayload();
 }
@@ -1628,8 +1657,8 @@ leadData.credit_score=parseInt(v,10);
 const el=document.getElementById("creditScoreDisplay");
 
 el.textContent=leadData.credit_score;
-el.classList.toggle("dpa-premium-good",leadData.credit_score>=640);
-el.classList.toggle("dpa-premium-warn",leadData.credit_score<640);
+el.classList.toggle("dpa-premium-good",leadData.credit_score>=600);
+el.classList.toggle("dpa-premium-warn",leadData.credit_score<600);
 
 leadData.submission_stage="Credit Slider Updated";
 updateHiddenPayload();
@@ -1637,13 +1666,15 @@ updateHiddenPayload();
 
 window.dpaUpdatePremiumIncome=function(v){
 leadData.household_income=parseInt(v,10);
+leadData.income_moved=true;
 const el=document.getElementById("incomeDisplay");
 
 el.textContent=fmt(leadData.household_income);
-el.classList.toggle("dpa-premium-good",leadData.household_income>=70000);
-el.classList.toggle("dpa-premium-warn",leadData.household_income<70000);
+el.classList.toggle("dpa-premium-good",leadData.household_income>=60000);
+el.classList.toggle("dpa-premium-warn",leadData.household_income<60000);
 
 leadData.submission_stage="Income Slider Updated";
+dpaIncomeReady();
 updateHiddenPayload();
 };
 
@@ -1659,21 +1690,55 @@ leadData.income_70k_plus=leadData.household_income>=70000;
 dpaPremiumNext();
 };
 
+function dpaIncomeReady(){
+const next=document.getElementById("incomeNextBtn"),ok=leadData.income_moved===true&&leadData.household_size>0&&!!leadData.savings_range;
+next.disabled=!ok;
+next.classList.toggle("ready",ok);
+}
+
+window.dpaSelectSavings=function(btn,v){
+leadData.savings_range=v;
+for(const b of btn.parentElement.children)b.setAttribute("aria-pressed",String(b===btn));
+dpaIncomeReady();
+updateHiddenPayload();
+};
+
+window.dpaSelectHousehold=function(btn,n){
+leadData.household_size=n;
+for(const b of btn.parentElement.children)b.setAttribute("aria-pressed",String(b===btn));
+dpaIncomeReady();
+updateHiddenPayload();
+};
+
+window.dpaSelectHeroJob=function(box){
+leadData.hometown_job=box.checked;
+updateHiddenPayload();
+};
+
 window.dpaSelectEmployment=function(btn,value,pass){
-leadData.employment_answered=true;
 leadData.employment_history=value;
 leadData.job_history_2yrs=pass;
 
 document.querySelectorAll("#premiumQuestionWrap .dpa-select-card").forEach(b=>b.classList.remove("active"));
 btn.classList.add("active");
 
-const next=document.getElementById("employmentNextBtn");
-next.disabled=false;
-next.classList.add("ready");
+dpaEmploymentReady();
+};
 
+window.dpaSelectPay=function(btn,v){
+leadData.pay_type=v;
+for(const b of btn.parentElement.children)b.setAttribute("aria-pressed",String(b===btn));
+dpaEmploymentReady();
+};
+
+function dpaEmploymentReady(){
+const next=document.getElementById("employmentNextBtn"),ok=!!document.querySelector("#premiumQuestionWrap .dpa-select-card.active")&&!!leadData.pay_type;
+leadData.employment_answered=ok;
+next.disabled=!ok;
+next.classList.toggle("ready",ok);
 leadData.submission_stage="Employment History Selected";
 dpaUpdateScore();
-};
+}
 
 // The two years a lender needs are the last two that were due (April 15). The form shows those and the one coming up, and moves forward on its own.
 function dpaTaxYears(now=new Date()){
@@ -1742,19 +1807,32 @@ dpaGoToStep(4);
 document.getElementById("finalTitle").textContent="Saving your personal plan...";
 document.getElementById("resultsIntro").textContent="We’re saving your results. Your PREPHUB sign-in email follows shortly.";
 
+const match=window.DpaProgramMatch?await window.DpaProgramMatch.find(leadData)||null:null;
+leadData.program_match=match?{count:match.count,apply:match.apply,track:match.track||""}:undefined;
 let intakeResult={};
 try{
 intakeResult=await sendPrepHubIntake("qualification_final");
 }catch(error){
 qualificationSubmitted=false;
 document.getElementById("finalTitle").textContent="We couldn’t save your plan yet.";
-document.getElementById("resultsIntro").textContent=(error&&error.message?error.message:"Please try again.")+" Tap TRY AGAIN to finish saving.";
+document.getElementById("resultsIntro").textContent=(error&&error.message?error.message:"Please try again.")+" Tap Try again to finish saving.";
 document.getElementById("retryResultsBtn").style.display="block";
 return;
 }
 
 window.DpaGoogleTracking?.event("results_view");
 await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadData.readiness_score);
+
+// Programs fit: they go straight to the application, or to PREPHUB when something is still open. No call in between.
+const gaps=buildDeficiencyList().map(i=>i.key).filter(k=>k!=="dti"&&!(k==="credit"&&leadData.credit_score>=600&&buildDeficiencyList().some(i=>i.key==="job"||i.key==="taxes")));
+if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city,saved:leadData.savings_range,price:leadData.home_price},gaps,{apply:dpaStartApplication,savings:()=>{const u=new URL("/prephub/",window.location.origin);u.searchParams.set("view","savings");if(leadData.lead_id)u.searchParams.set("lead",leadData.lead_id);window.top.location.assign(u.href);},prephub:()=>window.top.location.assign(destination)})){
+document.getElementById("finalSaving").hidden=true;
+const num=document.getElementById("finalScoreNum");
+document.querySelector("#screenFinal .dpa-score-label").textContent="PROGRAM MATCH";
+num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":match.apply&&leadData.savings_range==="0"?"100%":String(match.count);
+document.getElementById("finalScoreStatus").textContent=match.track==="fha"?"Home loan match":match.apply&&leadData.savings_range==="0"?"One thing left: savings":match.count===0?"No matches right now":!match.apply?"Within reach":match.count===1?"Program to go after":"Programs to go after";
+return;
+}
 
 // Next step: book the call. 100% ready opens Doug's calendar, under 100% opens Bobby's (the server decides from the saved score).
 if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,gaps:buildDeficiencyList().map(i=>i.key)})){
@@ -1787,11 +1865,13 @@ document.getElementById("resultsIntro").textContent="Check your inbox for your p
 };
 
 function dpaUpdateScore(){
-const s=calculateScore();
+calculateScore();
+// The circle counts questions answered. The readiness score itself is still worked out and saved with the lead.
+const done=[leadData.credit_answered,leadData.income_answered,leadData.employment_answered,leadData.taxes_answered].filter(Boolean).length,left=4-done;
 
-document.getElementById("readinessScore").textContent=s+"%";
-document.getElementById("readinessFill").style.width=s+"%";
-document.getElementById("readinessStatus").textContent=s===100?"Strong Match":s===75?"Almost Prepared":s===50?"Needs Review":s>0?"Needs Help First":"Start with credit";
+document.getElementById("readinessScore").textContent=done*25+"%";
+document.getElementById("readinessFill").style.width=done*25+"%";
+document.getElementById("readinessStatus").textContent=left?left+(left===1?" question":" questions")+" to go":"Ready for your match";
 
 updateHiddenPayload();
 }

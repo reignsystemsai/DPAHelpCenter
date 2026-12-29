@@ -35,10 +35,10 @@
     const h = heading(r.completed ? 'We already spoke.' : who.name ? `Talk soon, ${who.name}.` : 'Talk soon.');
     const next = make('div', '', 'nxt');
     if (r.ready) {
-      const a = make('a', 'BEGIN APPLICATION', 'dpa-final-btn'); a.href = r.application;
+      const a = make('a', 'Begin application', 'dpa-final-btn'); a.href = r.application;
       next.append(make('h3', 'Your next step is your application'), make('p', 'It takes about 5 to 10 minutes. Finish it before your call and we can move faster.'), a);
     } else {
-      const a = make('a', 'LOG IN TO PREPHUB', 'dpa-final-btn'); a.href = r.prephub || '/prephub/';
+      const a = make('a', 'Log in to PREPHUB', 'dpa-final-btn'); a.href = r.prephub || '/prephub/';
       // The sign-in page fills in the email they just gave us.
       a.onclick = () => { try { localStorage.setItem('dpa_prephub_email', String(who.email || '').trim().toLowerCase()); } catch { /* they can type it */ } };
       next.append(make('h3', 'Last step: log in to PREPHUB'), make('p', 'Take a look around and start your preparation plan before your call.'), a);
@@ -49,7 +49,7 @@
 
   function schedule(box, who, first) {
     let days, keys, day, period, slot, busy = false, timer;
-    const note = make('p', '', 'err'), go = make('button', 'PICK A TIME', 'dpa-submit'), strip = make('div', '', 'dys'), parts = make('div', '', 'pts'), times = make('div', '', 'tms');
+    const note = make('p', '', 'err'), go = make('button', 'Pick a time', 'dpa-submit'), strip = make('div', '', 'dys'), parts = make('div', '', 'pts'), times = make('div', '', 'tms');
     note.setAttribute('role', 'alert'); go.type = 'button'; strip.tabIndex = -1;
     const utc = (k, o) => part(o, 'UTC').format(new Date(k + 'T12:00:00Z'));
     const arrow = (text, label, by) => { const b = make('button', text); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = () => strip.scrollBy({ left: by * strip.clientWidth, behavior: 'smooth' }); return b; };
@@ -73,7 +73,7 @@
       parts.replaceChildren(...PARTS.map((p) => { const b = pick('', p === period, () => { period = p; slot = null; draw(); }, !open.includes(p)); b.textContent = p[0]; return b; }));
       times.replaceChildren(...days[day].filter((d) => inside(d, period)).map((d) => { const iso = d.toISOString(), b = pick('', iso === slot, () => { slot = iso; note.textContent = ''; draw(); times.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); }); b.textContent = time(d); return b; }));
       go.disabled = !slot || busy; go.classList.toggle('ready', Boolean(slot));
-      go.textContent = busy ? 'BOOKING…' : slot ? `BOOK MY CALL, ${part({ weekday: 'short' }).format(new Date(slot))} ${part({ month: 'short', day: 'numeric' }).format(new Date(slot))}, ${time(new Date(slot))}`.toUpperCase() : 'PICK A TIME';
+      go.textContent = busy ? 'Booking…' : slot ? `Book my call, ${part({ weekday: 'short' }).format(new Date(slot))} ${part({ month: 'short', day: 'numeric' }).format(new Date(slot))}, ${time(new Date(slot))}` : 'Pick a time';
     }
     // The chosen day follows the dates on screen, so nobody books a day they can't see.
     strip.onscroll = () => {

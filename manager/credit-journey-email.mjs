@@ -75,7 +75,7 @@ export function renderCreditJourneyEmail(copy,publisher) {
   if(welcome(id)){
     const offers={FL:['$35,000','Florida Hometown Heroes']};
     const offer=offers[copy.state];
-    content=score(copy.readiness,'Your homebuyer readiness score.')+
+    content=score(copy.readiness,'Ready to be matched to a program.')+
       `<p style="text-align:center;margin:0 0 6px;"><strong>You’re closer than you think.</strong></p>
       ${start?`<p style="text-align:center;margin:0 0 19px;"><a href="${esc(start.url)}" style="font-weight:700;color:${red};">Open your plan →</a></p>`:''}
       <div style="text-align:center;padding:17px 0;border-top:1px solid ${line};border-bottom:1px solid ${line};">
@@ -100,7 +100,7 @@ export function renderCreditJourneyEmail(copy,publisher) {
   content+=remainder.map(a=>button(a)).join('');
   if(welcome(id))content+=`<p style="font-size:12px;color:${muted};text-align:center;margin:0 0 14px;">Free · takes a few minutes</p>
     ${paragraphs('Every step gets you closer to the keys to your first home.','center')}
-    <p style="font-size:11px;color:${muted};text-align:center;">Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary.</p>`;
+    <p style="font-size:11px;color:${muted};text-align:center;">This percentage is based on your responses and is not a loan approval. Program availability and qualification requirements vary.</p>`;
   const business=publisher.business||'DPA Help Center';
   const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <style>@media(max-width:480px){.credit-plan-cell{display:block!important;width:100%!important;box-sizing:border-box!important;padding-left:0!important;padding-right:0!important}}</style></head>
