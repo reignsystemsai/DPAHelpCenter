@@ -10,7 +10,7 @@ const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
 export const STOPS = [['cherry', 'Cherries', 'everything checks out, go now'], ['ask', 'Ask savings', 'one question away from a cherry'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
-  ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['credit', 'Credit', 'under 580, raising their score'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['area', 'Outside Florida', 'kept for when you open those states']];
+  ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['credit', 'Credit', 'under 580, raising their score'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today']];
 export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
 const AR = {
@@ -20,11 +20,11 @@ const AR = {
   'Orlando area': /orlando|kissimmee|altamonte|deltona|deba|sanford|apopka|ocoee|winter|clermont|lake mary/,
 };
 const ck = s => String(s || '').toLowerCase().replace(/^debart$/, 'debary').replace(/\bsaint\b/g, 'st').replace(/[^a-z]/g, '');
-const F = { loc: 'All states', cur: 'all', who: 'all', program: '', score: '', saved: '', pay: '', income: '' };
+const F = { loc: 'All Florida', cur: 'all', who: 'all', program: '', score: '', saved: '', pay: '', income: '' };
 let P = [], page = 'programs', busy = false, error = '', at = null; const opened = new Set(), seen = new Set(), stay = new Map(), note = {};
 
 const area = x => Object.keys(AR).find(q => AR[q].test(String(x.city || '').toLowerCase())) || 'Other Florida';
-export const inL = (x, l) => l === 'All states' || (x.track !== 'area' && (l === 'All Florida' || (l.startsWith('c:') ? ck(x.city) === ck(l.slice(2)) : area(x) === l)));
+export const inL = (x, l) => l === 'All Florida' || (l.startsWith('c:') ? ck(x.city) === ck(l.slice(2)) : area(x) === l);
 export const inDays = (x, v, now = Date.now()) => { if (v === 'all') return true; const [a, b] = range(v, now), t = +new Date(x.came); return t >= a && t < b + (v === '1' ? 0 : 1); };
 const inWho = (x, w) => w === 'open' ? !x.archived : w === 'arch' ? x.archived : w === 'test' ? x.test : true;
 /** Score, program, savings, pay and income. City, days and archive are checked on their own so the city list can count without itself. */
@@ -38,7 +38,7 @@ export function keep(x, f) {
 const base = l => P.filter(x => inL(x, l) && inDays(x, F.cur) && inWho(x, F.who) && keep(x, F)), mine = a => page === 'programs' ? a : a.filter(x => x.track === page);
 
 const WHY = { taxes: () => 'Two years of tax returns', job: () => 'Two years of work history', income: () => 'Income under $60,000', price: x => `Home price high for their income. About ${money(x.fits_price)} fits.`, ask: () => 'Savings not asked yet',
-  savings: x => `Savings. They need about ${money(x.need)}${x.gap ? ` and are around ${money(x.gap)} short` : ''}.`, credit: () => 'Credit under 580', none: () => 'No open program fits them today', info: x => !x.price ? 'No home price on file' : 'City or ZIP not on file', area: () => 'Outside Florida' };
+  savings: x => `Savings. They need about ${money(x.need)}${x.gap ? ` and are around ${money(x.gap)} short` : ''}.`, credit: () => 'Credit under 580', none: () => 'No open program fits them today', info: x => !x.price ? 'No home price on file' : 'City or ZIP not on file' };
 /** One plain next step per person. */
 export function move(x) {
   const b = x.bucket;
@@ -47,7 +47,7 @@ export function move(x) {
   if (b === 'price') return `Talk about homes around ${money(x.fits_price)}`;
   if (b === 'savings') return `Needs about ${money(x.need)}. It may be a gift`;
   if (b === 'taxes') return x.score >= 660 && !x.pay ? 'Ask if they’re 1099. Bank statements could work' : 'Help them file';
-  return { job: 'Build two years of work', income: 'See what else counts as income', info: 'Ask for the home price and city', credit: 'Raise the score to 580 for FHA, 600 for programs', none: 'Watch for new programs', area: 'Nothing to do today' }[b];
+  return { job: 'Build two years of work', income: 'See what else counts as income', info: 'Ask for the home price and city', credit: 'Raise the score to 580 for FHA, 600 for programs', none: 'Watch for new programs' }[b];
 }
 
 // The bar everyone knows: state, city with counts, and days.
@@ -57,11 +57,10 @@ function select(label, opts, now, set) {
   s.onchange = () => set(s.value); return s;
 }
 function bar(a, b) {
-  const all = F.loc === 'All states', c = l => mine(base(l)).length, with_ = FLC.map(n => [n, c('c:' + n)]).filter(q => q[1]).sort((x, y) => y[1] - x[1]), have = new Set(with_.map(q => q[0]));
+  const c = l => mine(base(l)).length, with_ = FLC.map(n => [n, c('c:' + n)]).filter(q => q[1]).sort((x, y) => y[1] - x[1]), have = new Set(with_.map(q => q[0]));
   const go = (k, v) => { F[k] = v; draw(); };
   return H('div', 'bar', H('h2', 'cv-wm', a, H('span', '', b)), H('span', 'dt', new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })),
-    select('State', [['All Florida', `Florida (${c('All Florida')})`], ['All states', `All states (${c('All states')})`]], all ? 'All states' : 'All Florida', v => go('loc', v)),
-    all ? null : select('City', [['All Florida', `All cities (${c('All Florida')})`], { group: 'Cities with leads', items: with_.map(([n, q]) => ['c:' + n, `${n} (${q})`]) }, { group: 'Areas', items: [...Object.keys(AR), 'Other Florida'].map(n => [n, `${n} (${c(n)})`]) }, { group: 'All other Florida cities', items: FLC.filter(n => !have.has(n)).map(n => ['c:' + n, n]) }], F.loc, v => go('loc', v)),
+    select('City', [['All Florida', `All Florida (${c('All Florida')})`], { group: 'Cities with leads', items: with_.map(([n, q]) => ['c:' + n, `${n} (${q})`]) }, { group: 'Areas', items: [...Object.keys(AR), 'Other Florida'].map(n => [n, `${n} (${c(n)})`]) }, { group: 'All other Florida cities', items: FLC.filter(n => !have.has(n)).map(n => ['c:' + n, n]) }], F.loc, v => go('loc', v)),
     select('Time', [['all', 'All time'], ...SPANS], F.cur, v => go('cur', v)));
 }
 function filters(rows) {
@@ -117,31 +116,30 @@ function lower(size, dy, ch, other, rows) {
   N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'PREPHUB', s: 'getting them ready', side: 1, go: 'nav:prephub' });
   return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr] };
 }
-const SIX = [['credit', 'Under 580', 'credit first'], ['area', 'Outside|Florida', '']];
+const SIX = [['credit', 'Under 580', 'credit first']];
 function overview(a) {
-  const ch = a.filter(x => x.bucket === 'cherry'), of = k => a.filter(x => x.track === k), other = a.filter(x => x.bucket !== 'cherry' && x.track !== 'area'), page_ = k => ['credit', 'area'].includes(k) ? 'list:' + k : 'page:' + k;
+  const ch = a.filter(x => x.bucket === 'cherry'), of = k => a.filter(x => x.track === k), other = a.filter(x => x.bucket !== 'cherry'), page_ = k => k === 'credit' ? 'list:' + k : 'page:' + k;
   const wide = () => {
-    const { N, W, T, tail, dpa, hub } = lower('wide', 0, ch, other, OTHER), top = [470, 62], xs = [72, 206, 340, 474, 608, 742, 868], first = `M${top[0]} ${top[1]}`;
+    const { N, W, T, tail, dpa, hub } = lower('wide', 0, ch, other, OTHER), top = [470, 62], xs = [84, 240, 396, 552, 708, 864], first = `M${top[0]} ${top[1]}`;
     N.push({ x: top[0], y: top[1], r: 42, n: a.length, t: 'Leads came in', s: F.cur === 'all' ? 'all time' : SPANS.find(q => q[0] === F.cur)[1].toLowerCase(), side: 1 });
     [...TRACKS.map(([k, t, , , s]) => [k, t.replace(' and ', ' +|').replace(' programs', '|programs'), s]), ...SIX].forEach(([k, t, s], i) => {
       const x = xs[i], m = of(k), y = 208, p = down(top[0], x, y, 138); W.push([first + p, m.length]); N.push({ x, y, r: 31, n: m.length, t, s, go: page_(k) });
-      if (k === 'area') return;
       if (k === 'credit') { const d = down(x, hub[0], hub[1], 530); W.push([`M${x} ${y}${d}`, m.length]); if (m.length) T.push(first + p + d); return; }
-      const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, l = down(x, x - 34, 408, 344), r = down(x, x + 34, 408, 344), z = down(x - 34, dpa[0], dpa[1], 500), h = down(x + 34, hub[0], hub[1], 530);
-      W.push([`M${x} ${y}${l}`, c], [`M${x} ${y}${r}`, o], [`M${x + 34} 408${h}`, o], [`M${x - 34} 408${z}`, c]); N.push({ x: x - 34, y: 408, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: x + 34, y: 408, r: 22, n: o, t: 'Not ready', go: 'page:' + k });
+      const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, l = down(x, x - 38, 408, 344), r = down(x, x + 38, 408, 344), z = down(x - 38, dpa[0], dpa[1], 500), h = down(x + 38, hub[0], hub[1], 530);
+      W.push([`M${x} ${y}${l}`, c], [`M${x} ${y}${r}`, o], [`M${x + 38} 408${h}`, o], [`M${x - 38} 408${z}`, c]); N.push({ x: x - 38, y: 408, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: x + 38, y: 408, r: 22, n: o, t: 'Not ready', go: 'page:' + k });
       if (c) T.push(first + p + l + z + tail); if (o) T.push(first + p + r + h);
     });
     return comb(N, W, T, [940, 1560], 'fun-w');
   };
   const tall = () => {
-    const { N, W, T, tail, dpa, hub } = lower('tall', 830, ch, other, OTHER), end = `V${hub[1] - 74}L334 ${hub[1] - 62}H192L180 ${hub[1] - 50}V${hub[1]}`; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
-    [...TRACKS.map(q => [q[0], q[1], q[4]]), ['credit', 'Under 580', 'credit first'], ['area', 'Outside Florida', '']].forEach(([k, t, s], i) => {
+    const { N, W, T, tail, dpa, hub } = lower('tall', 714, ch, other, OTHER), end = `V${hub[1] - 74}L334 ${hub[1] - 62}H192L180 ${hub[1] - 50}V${hub[1]}`; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
+    [...TRACKS.map(q => [q[0], q[1], q[4]]), ['credit', 'Under 580', 'credit first']].forEach(([k, t, s], i) => {
       const y = 168 + i * 116, m = of(k), p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H70`, h = `H334L346 ${y + 12}${end}`; W.push(['M180 50' + p, m.length]); N.push({ x: 70, y, r: 25, n: m.length, t, s, go: page_(k) });
-      if (k === 'area') return; if (k === 'credit') { W.push([`M70 ${y}${h}`, m.length]); if (m.length) T.push('M180 50' + p + h); return; }
+      if (k === 'credit') { W.push([`M70 ${y}${h}`, m.length]); if (m.length) T.push('M180 50' + p + h); return; }
       const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, over = `V${y - 42}L82 ${y - 54}H278L290 ${y - 42}V${y}`, z = `H226L238 ${y + 12}V${dpa[1] - 80}L226 ${dpa[1] - 68}H134L122 ${dpa[1] - 56}V${dpa[1]}`;
       W.push([`M70 ${y}H190`, c], [`M70 ${y}${over}`, o], [`M290 ${y}${h}`, o], [`M190 ${y}${z}`, c]); N.push({ x: 190, y, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: 290, y, r: 22, n: o, t: 'Not ready', go: 'page:' + k }); if (o) T.push('M180 50' + p + over + h); if (c) T.push('M180 50' + p + 'H190' + z + tail);
     });
-    return comb(N, W, T, [360, 2316], 'fun-p');
+    return comb(N, W, T, [360, 2200], 'fun-p');
   };
   return wide() + tall();
 }
@@ -187,7 +185,7 @@ export function draw() {
   const t = TRACKS.find(q => q[0] === page), a = mine(base(F.loc)), n = b => a.filter(x => x.bucket === b).length, wide = H('div', 'fun-s'); wide.innerHTML = t ? single(a, page) : overview(a);
   wide.querySelectorAll('[data-go]').forEach(g => { g.onclick = () => go(g.dataset.go); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(g.dataset.go); } }; });
   const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.bucket + x.app + x.approved), road(a, window.mbPeople?.() || [])]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.bucket + x.app + x.approved), road(a, window.mbPeople?.() || [])]);
-  const list = STOPS.filter(([b]) => (t ? !['credit', 'area'].includes(b) : true) && (n(b) || !['none', 'info', 'area'].includes(b)));
+  const list = STOPS.filter(([b]) => (!t || b !== 'credit') && (n(b) || !['none', 'info'].includes(b)));
   root.replaceChildren(H('div', 'card cv-hero', bar(t ? t[2] : 'PROGRAM ', t ? t[3] : 'TRACKS'), filters(P.filter(x => inL(x, F.loc) && inDays(x, F.cur) && inWho(x, F.who) && (!t || x.track === page))), H('p', 'note', `Showing ${a.length} of ${P.length} people${at ? ' · as of ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`),
     H('div', 'cv-strip', stat('Cherries', n('cherry')), stat('Ask savings', n('ask')), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
     H('div', 'card fun', H('h3', '', 'Where did the leads go'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => (stay.get(x.id) || x.bucket) === b), a.length)));
@@ -207,7 +205,7 @@ async function answer(id, field, value) {
 }
 export async function load() {
   if (!db() || busy) return; busy = true; draw(); const r = await db().rpc('program_lanes', { p_tests: F.who === 'test' }); busy = false;
-  error = r.error ? 'Your leads didn’t come through. Tap Program Tracks again.' : ''; if (!r.error) { P = r.data || []; at = new Date(); } draw();
+  error = r.error ? 'Your leads didn’t come through. Tap Program Tracks again.' : ''; if (!r.error) { P = (r.data || []).filter(x => x.track !== 'area'); at = new Date(); } draw();
 }
 /** Adds the page and its menu: Program Tracks, with one dashboard per program under it. */
 export function mount() {
