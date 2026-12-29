@@ -123,14 +123,14 @@ export function road(ch, people = []) {
 // Ready: DPA ready, application, lender, then the lender's side and the realtor's side meet at clear to close. Everyone else: PREPHUB and what's in the way.
 const SPOT = {
   wide: { dpa: [180, 612, 37], app: [180, 746, 28], lender: [180, 880, 37], price: [70, 1046, 28], realtor: [300, 1046, 28], under: [70, 1180, 28], title: [190, 1180, 28], home: [300, 1180, 28], look: [410, 1180, 28], clear: [240, 1352, 37], done: [240, 1486, 28], hub: [670, 612, 37], list: [752, 746, 123, 28] },
-  tall: { dpa: [78, 306, 26], app: [78, 432, 18], lender: [78, 530, 22], price: [38, 652, 18], realtor: [122, 652, 18], under: [38, 46, 18], title: [122, 46, 18], home: [214, 46, 18], look: [306, 46, 18], clear: [172, 174, 24], done: [172, 246, 18], hub: [216, 306, 26], list: [250, 374, 52, 17] },
+  tall: { dpa: [78, 306, 26], app: [78, 432, 18], lender: [78, 530, 22], price: [38, 652, 18], realtor: [122, 652, 18], under: [38, 46, 18], title: [122, 46, 18], home: [214, 46, 18], look: [306, 46, 18], clear: [172, 174, 24], done: [172, 246, 18], hub: [216, 306, 26], list: [250, 376, 55, 16] },
 };
 function lower(size, dy, ch, other, rows) {
   const S = SPOT[size], N = [], W = [], T = [], phone = size === 'tall', [lx, ly, gap, lr] = S.list;
   // One line down from Prep. Only the problems somebody has, the biggest first.
   const live = rows.map(([k, t]) => [k, t, count(other, k)]).filter(q => q[2]).sort((p, q) => q[2] - p[2]);
   // On a phone the closing steps use the full width, so they start under whichever side runs longer.
-  const turn = phone ? Math.max(728, ly + (live.length - 1) * gap + 40) : 0, late = ['under', 'title', 'home', 'look', 'clear', 'done'], at = k => [S[k][0], S[k][1] + dy + (late.includes(k) ? turn : 0), S[k][2]], R = road(ch, window.mbPeople?.() || []), n = { dpa: ch.length, ...R };
+  const turn = phone ? Math.max(728, ly + (live.length - 1) * gap + 38) : 0, late = ['under', 'title', 'home', 'look', 'clear', 'done'], at = k => [S[k][0], S[k][1] + dy + (late.includes(k) ? turn : 0), S[k][2]], R = road(ch, window.mbPeople?.() || []), n = { dpa: ch.length, ...R };
   const chip = (k, t, s, side, extra) => { const [x, y, r] = at(k); N.push({ x, y, r, n: n[k], t, s, side, go: k === 'dpa' ? 'list:cherry' : 'nav:crm', ...extra }); };
   const wire = (a, b, m) => { const [x, y] = at(a), [kx, ky] = at(b), d = down(x, kx, ky, m ?? (y + ky) / 2 + 4); W.push([`M${x} ${y}${d}`, n[b]]); return d; };
   const bend = at('clear')[1] - at('clear')[2] - 32, lead = [wire('dpa', 'app'), wire('app', 'lender')], split = phone ? 612 + dy : undefined, fan = phone ? turn + dy : undefined, legs = { price: wire('lender', 'price', split), realtor: wire('lender', 'realtor', split) }; legs.under = wire('price', 'under', fan); ['title', 'home', 'look'].forEach(k => { legs[k] = wire('realtor', k, fan); });
