@@ -408,8 +408,8 @@
       });
     },
     () => {
-      const line = 'I authorize The Down Payment Assistance Help Center LLC and the mortgage lenders it works with to pull my credit report for this home loan.';
-      people().forEach((person,index)=>fields.append(checkbox((together()?nameOf(person,index?'Co-borrower':'Borrower')+': ':'')+line,!!person.creditPermission,checked=>{person.creditPermission=checked;})));
+      const line = 'Yes, I want my credit pulled to see what programs I qualify for.';
+      people().forEach((person,index)=>fields.append(checkbox((together()?nameOf(person,index?'Co-borrower':'Borrower')+': ':'')+line,!!person.creditPermission,checked=>{person.creditPermission=checked&&{version:'2026-12-29'};})));
     },
     () => {
       fields.append(node('p','Tap any step to check it before you submit.'),

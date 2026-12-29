@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { missingFromPerson, missingFromLoan, purchaseOnly, recordPermission, declarationKeys, creditPermission } from '../supabase/functions/prephub-application/complete.mjs';
+import { missingFromPerson, missingFromLoan, purchaseOnly, recordPermission, declarationKeys, creditPermission, earlierCreditPermission } from '../supabase/functions/prephub-application/complete.mjs';
 import { exportMismo } from '../supabase/functions/prephub-application/mismo.mjs';
 
 const home = {street:'1 Main St',city:'Miami',state:'FL',postal:'33101'};
@@ -59,14 +59,19 @@ test('every loan is a purchase of a single-family home', () => {
   assert.deepEqual(loan, {purpose:'Purchase',units:'1'});
 });
 test('credit permission keeps its first time and exact words', () => {
-  const first = {creditPermission:true}; recordPermission(first, null, 'T1');
+  const first = {creditPermission:{version:creditPermission.version}}; recordPermission(first, null, 'T1');
   assert.deepEqual(first.creditPermission, {...creditPermission, acceptedAt:'T1'});
+  // A page opened before the wording changed, and a permission already given, keep the words that person saw.
+  const older = {creditPermission:true}; recordPermission(older, null, 'T0');
+  assert.deepEqual(older.creditPermission, {...earlierCreditPermission, acceptedAt:'T0'});
+  const back = {creditPermission:{version:creditPermission.version}}; recordPermission(back, older, 'T4');
+  assert.deepEqual(back.creditPermission, {...earlierCreditPermission, acceptedAt:'T0'});
   const again = {creditPermission:{acceptedAt:'forged'}}; recordPermission(again, first, 'T2');
   assert.equal(again.creditPermission.acceptedAt, 'T1');
   const forged = {creditPermission:{acceptedAt:'forged'}}; recordPermission(forged, null, 'T3');
   assert.equal(forged.creditPermission.acceptedAt, 'T3');
   const off = {creditPermission:false}; recordPermission(off, first); assert.equal('creditPermission' in off, false);
-  assert(readFileSync('application/application.js','utf8').includes(creditPermission.wording));
+  const page = readFileSync('application/application.js','utf8'); assert(page.includes(creditPermission.wording)); assert(page.includes("{version:'"+creditPermission.version+"'}"));
 });
 test('an unfinished co-borrower stays out of the 3.4 file and a finished one goes in', () => {
   const count = xml => xml.match(/<PARTY /g).length;

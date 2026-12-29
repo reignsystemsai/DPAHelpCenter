@@ -117,14 +117,14 @@ summary{min-height:44px;display:flex;align-items:center;justify-content:space-be
     return S.manage ? manage() : intro();
   }
   function gate(note = '') {
-    app.innerHTML = `<h1>Your booking link is personal.</h1><p class="muted">Calls are booked from the personal link we send by email and text after you complete your free readiness check.</p>
+    app.innerHTML = `<h1>Your booking link is personal.</h1><p class="muted">Calls are booked from the personal link we send by email and text after you get your free match score.</p>
       ${note ? `<div class="card"><span class="err">${esc(note)}</span></div>` : ''}
       <div class="card"><h2>Already completed it?</h2><p class="muted" style="margin:0">Enter your email and we'll send your personal booking link.</p>
       <form id="g" class="stack"><input class="field" name="email" type="email" required placeholder="Your email" autocomplete="email"><button class="btn" type="submit">Send me my link</button><div class="msg" id="gm"></div></form></div>
-      <div class="card"><h2>New here?</h2><p class="muted" style="margin:0 0 14px">Take the free readiness check to see how close you are and get your personal booking link.</p><a class="btn ghost" href="/" style="text-decoration:none">Start my free readiness check</a></div>`;
+      <div class="card"><h2>New here?</h2><p class="muted" style="margin:0 0 14px">Get your free match score to see how close you are and get your personal booking link.</p><a class="btn ghost" href="/" style="text-decoration:none">Get my free match score</a></div>`;
     const g = document.getElementById('g');
     g.onsubmit = async (e) => { e.preventDefault(); const b = g.querySelector('button'); b.disabled = true;
-      try { await call({ action: 'send_link', email: g.email.value.trim() }); document.getElementById('gm').innerHTML = "If that email has completed the readiness check, your personal link is on its way. Check your inbox."; }
+      try { await call({ action: 'send_link', email: g.email.value.trim() }); document.getElementById('gm').innerHTML = "If that email has a match score, your personal link is on its way. Check your inbox."; }
       catch (err) { document.getElementById('gm').innerHTML = `<span class="err">${esc(err.message)}</span>`; b.disabled = false; } };
   }
   function startQuestion() {

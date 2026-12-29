@@ -16,7 +16,7 @@ test("every step sends its own letter with working links", async () => {
     assert.deepEqual(e.ctas.map(([l]) => l), READY_LETTERS[stageFor(step)].buttons, step); assert.match(e.html, /\/book\/\?t=/);
   }
 });
-test("texts are in Doug's words, with his calendar when they need it", async () => {
+test("texts come from the company, with the calendar when they need it", async () => {
   for (const step of steps.filter(s => READY_LETTERS[stageFor(s)].text)) {
     const t = await makeJourneySms(db({ state: "FL" }), { step, lead_id: lead, first_name: "Maria" });
     assert.match(t, /^Hi Maria, /); if (READY_LETTERS[stageFor(step)].text.includes("{book}")) assert.ok(t.includes("dpahelpcenter.com/35k?ABC234"));

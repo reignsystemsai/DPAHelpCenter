@@ -204,7 +204,7 @@ h2{font-size:clamp(25px,6.6vw,34px);font-weight:500;letter-spacing:-.03em;line-h
       <div class="card" id="live" style="display:none"><div class="eyebrow">IMPORTANT!!!</div><h2 style="margin-top:6px">Join our next live strategy session</h2>
       <p class="muted" style="margin:0" id="lwhen"></p><p class="muted" style="margin:6px 0 0">Live with Doug. Bring your questions and meet other homebuyers.</p>
       <button class="btn pill" id="lgo">Save my spot</button><div id="lmsg"></div></div>
-      <div class="card"><div class="eyebrow">Your readiness score</div><div class="score" style="margin-top:6px">${m.score}%</div><div class="bar"><i style="width:${m.score}%"></i></div>
+      <div class="card"><div class="eyebrow">Your match score</div><div class="score" style="margin-top:6px">${m.score}%</div><div class="bar"><i style="width:${m.score}%"></i></div>
       ${area(m.income, 'Income')}${area(m.job, 'Work history')}${area(m.tax, 'Taxes')}${area(m.credit, 'Credit')}</div>`;
     if (r.application) { document.getElementById('appgo').addEventListener('click', () => { document.getElementById('amsg').innerHTML = `<p class="muted" style="margin:12px 0 0">When you're done, go back to Instagram and type <b style="color:var(--red)">FINISHED</b> so we know you're all set 👍</p><a class="btn pill ghost" href="https://www.instagram.com/direct/inbox/" style="text-decoration:none">Go back to Instagram</a>`; }); }
     else liveInvite();

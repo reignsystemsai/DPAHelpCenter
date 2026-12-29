@@ -7,7 +7,7 @@ export const smsLinks = {
 };
 export const smsSteps = [
   ["welcome","new","Right after signup", "Hi {first_name}, welcome to PREPHUB. Get ready to be matched to a program: {prephub_link}"],
-  ["missed","new","10 minutes after Daisy gets no answer or voicemail", "Hi {first_name}, Daisy from Doug's team just tried you. Your match plan is waiting: {prephub_link}. Call 1-833-302-8953 or text back anytime."],
+  ["missed","new","10 minutes after Daisy gets no answer or voicemail", "Hi {first_name}, Daisy from DPA Help Center just tried you. Your match plan is waiting: {prephub_link}. Call 1-833-302-8953 or text back anytime."],
   ["login_2","new","Day 2 · only before first login", "Hi {first_name}, {score_line}. See what's left: {prephub_link}"],
   ["login_4","new","Day 4 · only before first login", "Hi {first_name}, your next step to being matched is {next_step}. PREPHUB shows you what to do first: {step_link}"],
   ["login_7","new","Day 7 · only before first login", "Hi {first_name}, down payment money runs out, and it goes to the people who are prepared. Open your match plan today: {prephub_link}"],
@@ -16,8 +16,8 @@ export const smsSteps = [
   ["ready","ready","When a PREPHUB lead reaches 100%", "Hi {first_name}, you're at 100% and ready to be matched! Next: your documents, then your fees: {prephub_link}"],
   ["dpa_start","ready","Signup at 100% or entry to the DPA track", "Hi {first_name}, you're ready to be matched. Start your application here: {application_link}"],
   ["dpa_resume","applied","Application saved and unfinished after 3 days", "Hi {first_name}, your application is saved. Finish it here: {application_link}"],
-  ["callback","callback","After a callback from the verified voice number is scheduled", "Hi {first_name}, you asked for a callback. Doug's team will call you {day_time} from 689-268-1400."],
-  ["transfer","callback","Transfer did not connect and a same-day Doug callback is assigned", "Hi {first_name}, sorry we missed each other. Doug will call you back today."],
+  ["callback","callback","After a callback from the verified voice number is scheduled", "Hi {first_name}, you asked for a callback. Our team will call you {day_time} from 689-268-1400."],
+  ["transfer","callback","Transfer did not connect and a same-day Doug callback is assigned", "Hi {first_name}, sorry we missed each other. We'll call you back today."],
   ["live_registered","live","At registration", "You're registered for PREPHUB Live with Doug, Tue {date} at 7 PM ET. Link: {live_link}"],
   ["live_day","live","Day before", "PREPHUB Live with Doug is tomorrow at 7 PM ET. Bring your questions: {live_link}"],
   ["live_hour","live","1 hour before", "PREPHUB Live starts in 1 hour (7 PM ET): {live_link}"],

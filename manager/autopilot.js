@@ -1,7 +1,7 @@
 import {renderDpaAccessEmail,renderDpaAuditEmail} from "./dpa-email-brand.mjs";
 import {preparationEmailHtml} from "./prephub-plan-email.mjs";
-import {renderDpaReadinessEmail,renderCompactDpaReadinessSms,DPA_READINESS_STAGES,READY_LETTERS,hasReadyText} from "./dpa-readiness-templates.mjs?v=7";
-import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs";
+import {renderDpaReadinessEmail,renderCompactDpaReadinessSms,DPA_READINESS_STAGES,READY_LETTERS,hasReadyText} from "./dpa-readiness-templates.mjs?v=8";
+import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs?v=6";
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
 import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=16";
 
@@ -192,7 +192,7 @@ async function refresh() {
       ${Object.entries(stateNames).map(([value,label])=>`<option value="${value}" ${value===previewProfile?"selected":""}>${label}</option>`).join("")}
       </select></label><button type="button" class="secondary" id="nurtureRefresh">Refresh</button></div>
       <details style="margin:12px 18px"><summary>Instagram SMS opt-in setup</summary>
-      <p>After the lead provides their phone number, show “Want text updates from Doug’s team? Tap YES.” Explain that texts are optional, message frequency varies, message and data rates may apply, and they can reply STOP to opt out or HELP for help.</p>
+      <p>After the lead provides their phone number, show “Want text updates from DPA Help Center? Tap YES.” Explain that texts are optional, message frequency varies, message and data rates may apply, and they can reply STOP to opt out or HELP for help.</p>
       <p>On the YES branch only, post the existing lead fields with <code>prephub_sms_opt_in: true</code>, <code>prephub_sms_disclosure: "2026-12-03-ig-sms"</code>, and <code>prephub_sms_selected_at</code> set to the actual tap timestamp in ISO format.</p></details>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding:18px">
       ${lanes.map(([title,stage,steps])=>`<section><h4>${esc(title)}</h4>${steps.map(([key,channel,timing])=>{

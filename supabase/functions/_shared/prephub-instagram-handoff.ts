@@ -7,7 +7,7 @@ export function instagramHandoff(assessment: any) {
 
 export function instagramMessage(firstName: string) {
   const first = /^[\p{L}\p{M}’' -]{1,55}$/u.test(firstName || "") ? firstName : "there";
-  return `Hey ${first}, it's Doug — we spoke on Instagram. Here's your next step:`;
+  return `Hey ${first}, it's DPA Help Center. We spoke on Instagram. Here's your next step:`;
 }
 
 export function instagramEmail(firstName: string, link: string, publisher: any) {

@@ -1,5 +1,5 @@
-// The 100% ready track. These are Doug's best people, so every email here is a letter, not a flyer, signed by their DPA specialist:
-// a plain page, one thing to do, and a question they can answer. A reply stops the track until Doug has answered it.
+// The 100% ready track. These are the best people, so every email here is a letter, not a flyer, signed by their DPA specialist:
+// a plain page, one thing to do, and a question they can answer. A reply stops the track until someone has answered it.
 import { dpaStateOffer } from "./dpa-state-offer.mjs";
 import { SPECIALIST_CARD, SPECIALIST_TEXT } from "./specialist-signature.mjs";
 
@@ -11,11 +11,11 @@ export const READY_LETTERS = Object.freeze({
   ready: { label: "They reach 100%", when: "Right away", subject: "{first}, you’re ready to be matched",
     body: "You made it to 100%. From what you told us, your credit, your income, your taxes and your work history are where they need to be. That means you’re at 100% and ready to be matched.\n\nNext come your documents and your fees. Then a lender qualifies you and matches you to a program based on everything you shared.\n\nA lot of people work for months to get where you are right now.\n\n{money}{headsup}So let’s get you matched. Pick a time and we’ll go over it together on the phone. If you’d rather get a head start, you can begin your application now.\n\nHave a question first? Just reply to this email.",
     buttons: [CALL, APPLY],
-    text: "Hi {first}, it's Doug with DPA Help Center. You're ready to be matched to a program. Want to go over it together? Pick a time that works for you: {book} Reply STOP to opt out." },
+    text: "Hi {first}, it's DPA Help Center. You're ready to be matched to a program. Want to go over it together? Pick a time that works for you: {book} Reply STOP to opt out." },
   nosave: { label: "They reach 100% but have $0 saved, or are $5,000 or more short", when: "Right away, then once a month until they have it", subject: "{first}, you’re ready to be matched, except for one thing",
     body: "You made it to 100%. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing that could hold you back is your savings. You told us you have {saved} set aside.\n\nEven with down payment assistance, you’ll need money for your escrow deposit, your appraisal and your inspection. Those come up before closing, so it’s good to start now.\n\n{plan}Savings & Fees in PREPHUB breaks it down. That money may be a gift. If you’re getting one, reply and tell me before any money moves.\n\nAnd depending on how your contract is negotiated, you could get all, some or none of it back at closing.",
     buttons: [SAVE],
-    text: "Hi {first}, it's Doug with DPA Help Center. You're at 100%. The one thing that could hold you back is savings. You'll need a deposit, appraisal and inspection. See how much: {save} Reply STOP to opt out." },
+    text: "Hi {first}, it's DPA Help Center. You're at 100%. The one thing that could hold you back is savings. You'll need a deposit, appraisal and inspection. See how much: {save} Reply STOP to opt out." },
   unwatched: { label: "No call, no application", when: "The next day", subject: "Before you apply",
     body: "I have a short video for people who are right where you are, ready to buy and wondering what comes next. Give it a couple of minutes before you apply.\n\nThen, if you’d rather talk it through, pick a time and ask me anything. That’s what the call is for.",
     buttons: [VIDEO, CALL] },
@@ -25,37 +25,37 @@ export const READY_LETTERS = Object.freeze({
   start4: { label: "Still no application", when: "Day 4", subject: "What’s holding you up?",
     body: "You’re ready to be matched, but I haven’t seen an application from you yet. What’s holding you up?\n\nIf it’s because you haven’t found a house, that’s okay. You don’t need one picked out to apply. Applying first shows you what you can afford, so you know where to look.\n\nIf it’s something else, reply and tell me. There’s usually a way to work through it.",
     buttons: [APPLY, CALL],
-    text: "Hi {first}, Doug here. I haven't seen your application yet. Is something holding you up? Text me back and let me know." },
+    text: "Hi {first}, it's DPA Help Center. We haven't seen your application yet. Is something holding you up? Text us back and let us know." },
   start10: { label: "Still no application", when: "Day 10", subject: "Let’s do it together",
     body: "If the application feels like a lot, let’s do it together.\n\nPick a time and have your pay stubs and tax returns close by. We’ll go through it on the phone, one question at a time.",
     buttons: [CALL, APPLY],
-    text: "Hi {first}, Doug here. If the application feels like a lot, we can do it together on the phone. Pick a time: {book}" },
+    text: "Hi {first}, it's DPA Help Center. If the application feels like a lot, we can do it together on the phone. Pick a time: {book}" },
   start21: { label: "Still no application", when: "Day 21", subject: "The money doesn’t wait",
     body: "{runsout}You already did the hard part. I don’t want you to miss it because of an application.\n\nStart it today, or pick a time and we’ll get it done together.",
     buttons: [APPLY, CALL] },
   day2: { label: "Opened it, didn’t finish", when: "2 days after they open it", subject: "Did you get stuck on something?",
     body: "You opened your application, but I haven’t received it yet. Did you get stuck on something?\n\nIf a question stopped you, reply and tell me which one. I’ll help you with it.\n\nIf you just ran out of time, you can pick it back up here.",
     buttons: [FINISH, CALL],
-    text: "Hi {first}, Doug here. You opened your application but I haven't received it yet. Did you get stuck on something? Text me back and I'll help." },
+    text: "Hi {first}, it's DPA Help Center. You opened your application but we haven't received it yet. Did you get stuck on something? Text us back and we'll help." },
   day5: { label: "Opened it, didn’t finish", when: "Day 5", subject: "Want to finish it together?",
     body: "Your application is still open. Want to finish it together?\n\nPick a time and we’ll go through what’s left on the phone. If you’d rather do it yourself, it’s right here waiting for you.",
     buttons: [CALL, FINISH],
-    text: "Hi {first}, Doug here. Your application is still open. Want to finish it together on the phone? Pick a time: {book}" },
+    text: "Hi {first}, it's DPA Help Center. Your application is still open. Want to finish it together on the phone? Pick a time: {book}" },
   day10: { label: "Opened it, didn’t finish", when: "Day 10", subject: "Is it the paperwork?",
     body: "When an application stops halfway, it’s usually the paperwork. So here’s what to pull together:\n\nYour last two tax returns. Your last 30 days of pay stubs. Your last two months of bank statements. A photo ID.\n\nMissing one of those? Reply and tell me which one, and we’ll figure it out.",
     buttons: [FINISH, CALL],
-    text: "Hi {first}, Doug here. Is it the paperwork that's holding up your application? Tell me what you're missing and we'll figure it out." },
+    text: "Hi {first}, it's DPA Help Center. Is it the paperwork that's holding up your application? Tell us what you're missing and we'll figure it out." },
   day21: { label: "Opened it, didn’t finish", when: "Day 21", subject: "The money doesn’t wait",
     body: "{runsout}You’re already at 100% and your application is started. Let’s not leave it there.\n\nFinish it today, or pick a time and we’ll get it done together.",
     buttons: [FINISH, CALL] },
   month: { label: "Checking in", when: "Once a month, until they apply", subject: "Are you still looking to buy?",
     body: "I’m checking in to see where things stand. Are you still looking to buy a home?\n\nIf something changed, like your job, your income or your timing, reply and tell me. We’ll update your plan around it.\n\nIf now isn’t the time, tell me when I should check back. And if you’re ready, pick a time and let’s talk.",
     buttons: [CALL, APPLY],
-    text: "Hi {first}, it's Doug with DPA Help Center. Are you still looking to buy a home? If your timing changed, just text me back and let me know. Reply STOP to opt out." },
+    text: "Hi {first}, it's DPA Help Center. Are you still looking to buy a home? If your timing changed, just text us back and let us know. Reply STOP to opt out." },
   submitted: { label: "They apply", when: "Right away", subject: "I got your application",
     body: "Your application came through. Thank you.\n\nI’ll look it over and reach out to you about what comes next.\n\nUntil we talk, please don’t open new credit, finance a car or change jobs. Any of those can change your numbers. If one of them is about to happen, tell me first.",
     buttons: [CALL],
-    text: "Hi {first}, it's Doug. I got your application, thank you. I'll look it over and reach out about what comes next. Until then, please don't open any new credit." }
+    text: "Hi {first}, it's DPA Help Center. We got your application, thank you. We'll look it over and reach out about what comes next. Until then, please don't open any new credit." }
 });
 // The first email for people the website matched to a loan instead of down payment assistance. It says what they just saw.
 const EXAMPLE = "This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.", DISCLAIMER = "This is not an approval. Programs are subject to availability, change, lender qualification and real estate contract negotiations.";
@@ -72,7 +72,7 @@ export const MATCH_LETTERS = Object.freeze({
   price: { label: "100% ready, but the home price is over 4.5 times their income", when: "In place of the ready email and text", subject: "{first}, you’re ready to be matched, except for one thing",
     body: "You made it to 100%. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing in your way is the home price. You picked a {price} home. On a {income} income, homes up to about {fit} are a better fit.\n\nThis is an estimate. Your lender sets the final number, based on your income, your debts and your interest rate.\n\nIf homes around {fit} work for you, start your application now.\n\n" + DISCLAIMER,
     buttons: [APPLY],
-    text: "Hi {first}, it's Doug with DPA Help Center. You're at 100%. The home price you picked is high for your income. Homes up to about {fit} are a better fit. Check your email for your next step. Reply STOP to opt out." }
+    text: "Hi {first}, it's DPA Help Center. You're at 100%. The home price you picked is high for your income. Homes up to about {fit} are a better fit. Check your email for your next step. Reply STOP to opt out." }
 });
 export const DPA_READINESS_STAGES = Object.freeze(Object.fromEntries(Object.entries(READY_LETTERS).map(([k, l]) => [k, { label: l.label, preheader: l.body.split("\n\n")[0].replace(/\{\w+\}/g, "") || l.subject }])));
 
