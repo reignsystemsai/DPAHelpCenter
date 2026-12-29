@@ -40,7 +40,7 @@ export async function marketingDetails(db: any,email: string,key: string) {
   return {footer,unsubscribe:unsubscribe.href,from:Deno.env.get("RESEND_FROM_EMAIL") || "DPA Help Center PrepHub <ready@mail.dpahelpcenter.com>"};
 }
 const copy: Record<string,[string,string]> = {
-  welcome:["Welcome to PrepHub","I’m Douglas Thompson, also known as Down Payment Doug. PrepHub helps you organize the steps toward buying your first home. Start with the webinar or sign in to work through your preparation at your own pace."],
+  welcome:["Welcome to PrepHub","PrepHub helps you organize the steps toward buying your first home. Start with the webinar or sign in to work through your preparation at your own pace."],
   invite_1:["Pick a time for the homebuyer webinar","The webinar walks you through credit, budgeting, income records, and the cash you may need to close. Choose a session that works for you."],
   invite_2:["What’s your first homebuying step?","Bring one question about buying a home to the webinar. We cover how to pick a realistic next step and where to save it in PrepHub."],
   invite_3:["The first-time buyer webinar is available","If you’re still deciding where to begin, pick an hourly webinar session or sign in to PrepHub and choose one preparation task."],

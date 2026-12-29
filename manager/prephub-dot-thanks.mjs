@@ -1,3 +1,4 @@
+import { SPECIALIST_TEXT } from "./specialist-signature.mjs";
 import { dpaEmailParagraphs, renderDpaEmail } from "./dpa-email-brand.mjs";
 import { nextPrepHubWebinar, PREPHUB_TIME_ZONE } from "./prephub-webinar-schedule.mjs";
 
@@ -17,14 +18,14 @@ export function renderPrepHubDotThanks({firstName, callerId, login, register, no
     "Hey " + name + ",",
     "Thanks for taking a minute to chat with us on Instagram. I’m glad we connected. Buying a home can feel like a lot at first, but you can take it one step at a time.",
     "Keep an eye out for emails from DPA Help Center. If Daisy calls, her number will show up as " + caller + ".",
-    "Come hang out with me at the next PREPHUB Live on " + date + " at 7:00 PM ET. Bring your questions. You can log in to PREPHUB anytime to pick up where you left off.",
-    "And if we’re not already connected, follow me on Instagram @douglasrthompson.",
-    "Talk soon,\nDown Payment Doug",
+    "Come hang out with us at the next PREPHUB Live on " + date + " at 7:00 PM ET. Bring your questions. You can log in to PREPHUB anytime to pick up where you left off.",
+    "And if we’re not already connected, follow us on Instagram.",
+    "Talk soon,\n" + SPECIALIST_TEXT,
   ].join("\n\n");
   const actions = [
     {label:"Save my live spot",url:register},
     {label:"Log in to PREPHUB",url:login},
-    {label:"Follow @douglasrthompson",url:instagram},
+    {label:"Follow us on Instagram",url:instagram},
   ];
   const html = renderDpaEmail({...publisher,title:subject,preheader:"I’m glad we connected. Come hang out at the next PREPHUB Live.",
     eyebrow:"LET’S STAY IN TOUCH",bodyHtml:dpaEmailParagraphs(message),actions});

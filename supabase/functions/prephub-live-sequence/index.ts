@@ -1,3 +1,4 @@
+import {SPECIALIST_TEXT} from "../../../manager/specialist-signature.mjs";
 import { spaceText } from "../../../manager/text-spacing.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { RoomServiceClient } from "npm:livekit-server-sdk@2.20.1";
@@ -77,12 +78,12 @@ async function deliver(job: any) {
     const email=String(job.email||"").trim().toLowerCase(), publisher=await dpaEmailPublisher(db,email), subject=fill(words.subject,values), body=fill(words.body,values)+(book?"\n\n"+step.call:"");
     const day=new Intl.DateTimeFormat("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"}).format(new Date(job.event+"T12:00Z")).toUpperCase();
     const actions=[...(book?[BOOK]:[]),...(step.buttons||[])].map(([label,to]: string[])=>({label,url:links[to]}));
-    const html=renderDpaEmail({...publisher,title:subject,preheader:step.about,eyebrow:"PREPHUB LIVE · "+day+" · 7 PM ET",bodyHtml:dpaEmailParagraphs(body),actions,closing:"Doug",business:"DPA Help Center"})
+    const html=renderDpaEmail({...publisher,title:subject,preheader:step.about,eyebrow:"PREPHUB LIVE · "+day+" · 7 PM ET",bodyHtml:dpaEmailParagraphs(body),actions,closing:true,business:"DPA Help Center"})
       +'<img src="'+esc(link("open"))+'" width="1" height="1" alt="" style="display:block">';
     response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8000),
       headers:{Authorization:"Bearer "+get("RESEND_API_KEY"),"Content-Type":"application/json","Idempotency-Key":"prephub-live/"+job.id},
-      body:JSON.stringify({from:'"Doug Thompson, DPA Help Center" <ready@mail.dpahelpcenter.com>',reply_to:"info@dpahelpcenter.com",to:[email],subject,html,
-        text:body+"\n\n"+actions.map((a: any)=>a.label+": "+a.url).join("\n")+"\n\nDoug\nDPA Help Center\n"+publisher.address+"\nUnsubscribe: "+publisher.unsubscribeUrl,
+      body:JSON.stringify({from:"DPA Help Center <ready@mail.dpahelpcenter.com>",reply_to:"info@dpahelpcenter.com",to:[email],subject,html,
+        text:body+"\n\n"+actions.map((a: any)=>a.label+": "+a.url).join("\n")+"\n\n"+SPECIALIST_TEXT+"\n"+publisher.address+"\nUnsubscribe: "+publisher.unsubscribeUrl,
         headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl)})});
   }else response=await sendText(job,fill(words.body,values));
   if(!response)return ["held",null];

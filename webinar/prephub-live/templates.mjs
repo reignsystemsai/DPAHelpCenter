@@ -1,3 +1,4 @@
+import { SPECIALIST_LINES } from "../../manager/specialist-signature.mjs";
 import {dpaStateOffer,dpaOfferSummary} from "../../manager/dpa-state-offer.mjs";
 import { approvedCopy } from "./approved-copy.mjs";
 
@@ -29,8 +30,8 @@ export function renderLivePiece(key,input) {
     "MON, DEC 28":date(event-86400000,"short").toUpperCase(),"TUE, DEC 29":short.toUpperCase()
   })[matched]);
   const markup = {
-    portrait, stateHighlights:highlights, stateOffer:escape(dpaOfferSummary(dpaStateOffer(input.state))),
-    follow:link(INSTAGRAM,"Follow me on Instagram"),
+    portrait, specialist:SPECIALIST_LINES, stateHighlights:highlights, stateOffer:escape(dpaOfferSummary(dpaStateOffer(input.state))),
+    follow:link(INSTAGRAM,"Follow us on Instagram"),
     highlight:link(highlight("17928578454446765"),"PREPHUB highlight")
   };
   let html=piece.html;
@@ -61,7 +62,7 @@ export function renderLivePiece(key,input) {
 export function liveCalendar(event) {
   const toICS = t => new Date(t).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
   const start=toICS(event),end=toICS(event+3600000);
-  const title="PREPHUB Live with Doug";
+  const title="PREPHUB Live";
   const google="https://calendar.google.com/calendar/render?"+new URLSearchParams({action:"TEMPLATE",text:title,dates:start+"/"+end,details:"Your personal join link is in the PREPHUB Live confirmation email."});
   return {google,calendar:"data:text/calendar;charset=utf-8,"+encodeURIComponent([
     "BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//DPA Help Center//PREPHUB Live//EN","BEGIN:VEVENT",

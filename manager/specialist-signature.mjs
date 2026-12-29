@@ -1,0 +1,10 @@
+// How every email is signed: the company, never one person. One place, so every email matches.
+const PHONE = "(833) 302-8953", N = "#021124", F = "font-family:Inter,Arial,sans-serif";
+const TITLE = "Your DPA Specialist", COMPANY = "Down Payment Assistance Help Center";
+export const SPECIALIST_FROM = "DPA Help Center <ready@mail.dpahelpcenter.com>";
+export const SPECIALIST_TEXT = `${TITLE}\n${COMPANY}\nCall ${PHONE}`;
+export const SPECIALIST_LINES = `<strong>${TITLE}</strong><br>${COMPANY}<br>Call <a href="tel:+18333028953" style="color:${N};text-decoration:none">${PHONE}</a>`;
+// For emails with no logo at the top.
+export const SPECIALIST_CARD = `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:10px"><tr>
+<td style="padding-right:16px;vertical-align:middle"><img src="https://www.dpahelpcenter.com/assets/logo/dpa-help-center.png" width="100" height="56" alt="DPA Help Center" style="display:block;width:100px;height:56px;border:0"></td>
+<td style="vertical-align:middle;${F};font-size:15px;line-height:1.45;color:${N}">${SPECIALIST_LINES}</td></tr></table>`;

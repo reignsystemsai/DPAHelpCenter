@@ -1,13 +1,14 @@
 // PrepHub > Nurture tracks: every track in one place. Tap a track to see each step, tap a step to read the exact words.
 // The words come from the same files and tables that send them, so this page can't drift from what people really get.
-import { templates, taxHelpButton, startButton, creditCall, offersCreditCall, strongCall } from './nurture-templates.mjs?v=15';
+import { templates, taxHelpButton, startButton, creditCall, offersCreditCall, strongCall } from './nurture-templates.mjs?v=16';
 import { firstText } from './first-text.mjs?v=2';
 import { renderWelcomeV2 } from './dpa-welcome-v2.mjs?v=3';
 import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=5';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
-import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=9';
+import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=10';
+import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=6';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
@@ -32,7 +33,7 @@ const first = (k, when) => mail(k, when, new RegExp('autopilot_' + k + '$'), { .
 // People the website matched to a loan get one of these in place of the general welcome email.
 const MATCHED = { fha: [300000, '5000-10000', 'fha'], fhasave: [450000, '5000-10000', 'fha'], bank: [300000, '30000-50000', 'bank'] };
 const matched = () => Object.entries(MATCH_LETTERS).map(([k, l]) => { const [home_price, savings_range, track] = MATCHED[k], w = letterWords(k, { firstName: 'Maria', loan: loanMatch({ home_price, savings_range, program_match: { track } }) });
-  return { when: 'Right after signup', ch: 'email', subject: w.subject, about: l.label + ', in place of the welcome email', body: [w.greeting, ...w.paragraphs, 'Doug Thompson\nDPA Help Center'].join('\n\n'), buttons: w.buttons.map(b => [b]) }; });
+  return { when: 'Right after signup', ch: 'email', subject: w.subject, about: l.label + ', in place of the welcome email', body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), buttons: w.buttons.map(b => [b]) }; });
 const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text', body: firstText('Maria', 75, 'FL', '[their booking page]'), sent: /^prephub_sms_welcome$/ },
   { when: 'Right after signup', ch: 'email', subject: 'Maria, your match plan is ready', body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [['Book your call']] }, ...matched(),
   call('Right after signup', 'Daisy’s welcome call', 'She welcomes them, tells them about PREPHUB and offers the link.'), text('missed'), text('login_2', 'Day 2, if they haven’t logged in'), first('day-2', 'Day 2'),
@@ -41,7 +42,7 @@ const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text
 // DPA ready: letters from Doug. The words are the ones that send. Two paths, by what they do with the application.
 const JOURNEY = { ready: 'ready', nosave: 'with_no_savings', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', start4: 'application_start_4d', start10: 'application_start_10d', start21: 'application_start_21d', day2: 'application_open_2d', day5: 'application_open_5d', day10: 'application_open_10d', day21: 'application_open_21d', month: 'check_in_', submitted: 'application_submitted' };
 const letters = () => Object.entries(READY_LETTERS).flatMap(([k, l]) => { const w = letterWords(k, { firstName: 'Maria', state: 'FL', short: k === 'nosave' ? { said: '$0', price: 300000, hold: true } : null }), sent = new RegExp((k === 'ready' ? 'intake_dpa_welcome$|' : '') + 'dpa_journey_' + JOURNEY[k]), when = l.label + ' · ' + l.when;
-  return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, 'Doug Thompson\nDPA Help Center'].join('\n\n'), sent, one: true, buttons: w.buttons.map(b => [b]) },
+  return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), sent, one: true, buttons: w.buttons.map(b => [b]) },
     ...(l.text ? [{ when: ['ready', 'nosave', 'submitted'].includes(k) ? when : l.label + ' · a day after that email', ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms(k, { firstName: 'Maria', bookUrl: '[their booking page]', savingsUrl: '[Savings & Fees]' }), sent, one: true }] : [])]; });
 export const TRACKS = [
   { id: 'start', name: 'Getting started', who: 'New people, until they log in', people: x => !x.D && !x.lg, steps: () => starting() },
