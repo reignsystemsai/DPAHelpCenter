@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Contract</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Document</title>
 <style>*{scrollbar-width:none}*::-webkit-scrollbar{display:none}body{margin:0;background:linear-gradient(180deg,#fff,#E6EEFB);min-height:100vh;font:400 17px/1.5 Inter,Arial,sans-serif;color:#021124}main{max-width:860px;margin:0 auto;padding:16px;display:grid;gap:16px}canvas{width:100%;height:auto;display:block;background:#fff;border-radius:8px;box-shadow:0 8px 24px rgba(2,17,36,.14)}</style></head>
 <body><main id="v"></main><script type="module">
 import * as P from './pdf.js'; P.GlobalWorkerOptions.workerSrc = './worker.js';
 const v = document.querySelector('#v'), u = decodeURIComponent(location.hash.slice(1));
 try { if (!/^https:\/\/fklchtsxahepzfzgcqdp\.supabase\.co\/storage\/v1\/object\/sign\/ft-documents\//.test(u) && location.hostname !== '127.0.0.1') throw 0; // only our own contracts open here
-  const d = await P.getDocument({ url: u, isEvalSupported: false }).promise; for (let i = 1; i <= d.numPages; i++) { const p = await d.getPage(i), w = Math.min(828, innerWidth - 32), s = p.getViewport({ scale: w / p.getViewport({ scale: 1 }).width * Math.min(2.5, Math.max(2, devicePixelRatio)) }), c = document.createElement('canvas'); c.width = s.width; c.height = s.height; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Page ' + i); v.append(c); await p.render({ canvasContext: c.getContext('2d'), viewport: s }).promise; }
-} catch { v.textContent = "This contract didn't open. Close it and tap it again."; }
+  if (/\.(jpe?g|png)$/i.test(new URL(u).pathname)) { const g = new Image(); g.alt = 'Your document'; g.src = u; g.style.cssText = 'width:100%;height:auto;display:block;border-radius:8px;box-shadow:0 8px 24px rgba(2,17,36,.14)'; await g.decode(); v.append(g); } else {
+  const d = await P.getDocument({ url: u, isEvalSupported: false }).promise; for (let i = 1; i <= d.numPages; i++) { const p = await d.getPage(i), w = Math.min(828, innerWidth - 32), s = p.getViewport({ scale: w / p.getViewport({ scale: 1 }).width * Math.min(2.5, Math.max(2, devicePixelRatio)) }), c = document.createElement('canvas'); c.width = s.width; c.height = s.height; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Page ' + i); v.append(c); await p.render({ canvasContext: c.getContext('2d'), viewport: s }).promise; } }
+} catch { v.textContent = "This document didn't open. Close it and tap it again."; }
 </script></body></html>
