@@ -90,60 +90,66 @@ function comb(nodes, wires, trails, box, cls) {
 }
 const OTHER = [['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['credit', 'Credit'], ['info', 'Missing|info']];
 const count = (a, b) => a.filter(x => b === 'info' ? ['info', 'none'].includes(x.bucket) : x.bucket === b).length;
-// Cherries are DPA ready and move down the lender track. Everyone else gets ready in PREPHUB.
-const lender = c => ({ ap: c.filter(x => x.app).length, sb: c.filter(x => x.app === 'submitted').length, ok: c.filter(x => x.approved).length });
+// The road to closing, counted the same way as the DPA Department map.
+const filled = (w, ...k) => k.some(q => w[q] && !/^(—|-|no|none|pending|not .*|needed|select.*)$/i.test(String(w[q]).trim()));
+export function road(ch, people = []) {
+  const by = new Map(people.flatMap(p => (p.ids || [p.id]).map(i => [i, p]))), a = ch.map(x => { const p = by.get(x.id) || {}, w = p.wf || {}, stg = p.stg || '';
+    const title = filled(w, 'titlePhone', 'coordinateTitle', 'titleCommitmentReceived'), home = filled(w, 'insurancePhone', 'callInsurance', 'insuranceAmount', 'insuranceBinderReceived'), look = filled(w, 'inspectorPhone', 'callInspector', 'inspectionDate', 'inspectionResults');
+    const clear = /^(clear to close|closed date)$/i.test(stg) || /^yes$/i.test(w.clearToClose || ''), under = clear || /^(underwriting|conditional approval|approved)$/i.test(w.loanStatus || ''), lender = !!(p.la || x.approved);
+    return { app: !!(x.app || p.ap || p.sb || lender), lender, price: under || /^(ordered|scheduled|completed|waived)$/i.test(w.appraisalStatus || ''), under, realtor: !!p.ac || filled(w, 'realtorName', 'realtorPhone') || title || home || look, title, home, look, clear, done: /^closed date$/i.test(stg) || /^(funded|closed)$/i.test(w.fundingStatus || '') }; });
+  return Object.fromEntries(['app', 'lender', 'price', 'under', 'realtor', 'title', 'home', 'look', 'clear', 'done'].map(k => [k, a.filter(q => q[k]).length]));
+}
+// Cherries: DPA ready, application, lender, then the lender's side and the realtor's side meet at clear to close. Everyone else: PREPHUB and what's in the way.
+const SPOT = {
+  wide: { dpa: [180, 612, 37], app: [180, 746, 28], lender: [180, 880, 37], price: [70, 1046, 28], realtor: [300, 1046, 28], under: [70, 1180, 28], title: [190, 1180, 28], home: [300, 1180, 28], look: [410, 1180, 28], clear: [240, 1352, 37], done: [240, 1486, 28], hub: [710, 612, 37], cols: [548, 656, 764, 872], r: 28, rows: [752, 888] },
+  tall: { dpa: [122, 188, 32], app: [122, 312, 24], lender: [122, 436, 32], price: [46, 566, 24], realtor: [204, 566, 24], under: [46, 690, 24], title: [122, 690, 24], home: [204, 690, 24], look: [286, 690, 24], clear: [122, 856, 32], done: [122, 976, 24], hub: [180, 1140, 32], cols: [48, 136, 224, 312], r: 24, rows: [1268, 1392] },
+};
+function lower(size, dy, ch, other, rows) {
+  const S = SPOT[size], N = [], W = [], T = [], phone = size === 'tall', at = k => [S[k][0], S[k][1] + dy, S[k][2]], R = road(ch, window.mbPeople?.() || []), n = { dpa: ch.length, ...R };
+  const chip = (k, t, s, side, extra) => { const [x, y, r] = at(k); N.push({ x, y, r, n: n[k], t, s, side, go: k === 'dpa' ? 'list:cherry' : 'nav:crm', ...extra }); };
+  const wire = (a, b, m) => { const [x, y] = at(a), [kx, ky] = at(b), d = down(x, kx, ky, m ?? (y + ky) / 2 + 4); W.push([`M${x} ${y}${d}`, n[b]]); return d; };
+  const bend = at('clear')[1] - at('clear')[2] - 32, lead = [wire('dpa', 'app'), wire('app', 'lender')], legs = { price: wire('lender', 'price'), realtor: wire('lender', 'realtor') }; legs.under = wire('price', 'under'); ['title', 'home', 'look'].forEach(k => { legs[k] = wire('realtor', k); });
+  ['under', 'title', 'home', 'look'].forEach(k => wire(k, 'clear', bend)); wire('clear', 'done');
+  const tail = R.app ? lead[0] + (R.lender ? lead[1] + (R.price ? legs.price + (R.under ? legs.under : '') : R.realtor ? legs.realtor : '') : '') : '';
+  chip('dpa', 'DPA ready', phone ? '' : 'the cherries', 1, { red: 1 }); chip('app', 'Loan application', '', 1); chip('lender', 'Lender', 'pre-approval', 1); chip('price', 'Appraisal', phone ? '' : 'lender side', !phone); chip('realtor', 'Realtor', 'after approval', 1);
+  chip('under', 'Underwriting', '', 0); chip('title', 'Title|company', '', 0); chip('home', 'Home|insurance', '', 0); chip('look', 'Home|inspector', '', 0); chip('clear', 'Clear to close', 'both sides done', 1); chip('done', 'Closed', '', 1);
+  const [hx, hy, hr] = at('hub'); rows.forEach(([k, t], i) => { const x = S.cols[i % 4], y = S.rows[i < 4 ? 0 : 1] + dy, q = count(other, k), from = i < 4 ? hy : y - S.r - 54, d = down(hx, x, y, y - S.r - 42); W.push([`M${hx} ${from}${d}`, q]); N.push({ x, y, r: S.r, n: q, t: phone ? t : t.replace('|', ' '), go: 'list:' + k }); if (q && (!phone || i % 3 === 0)) T.push(`M${hx} ${hy}V${from}${d}`); });
+  N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'PREPHUB', s: 'getting them ready', side: 1, go: 'nav:prephub' });
+  return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr] };
+}
+const SIX = [['credit', 'Under 580', 'credit first'], ['area', 'Outside|Florida', '']];
 function overview(a) {
-  const ch = a.filter(x => x.bucket === 'cherry'), L = lender(ch), of = k => a.filter(x => x.track === k), other = a.filter(x => x.bucket !== 'cherry' && x.track !== 'area');
+  const ch = a.filter(x => x.bucket === 'cherry'), of = k => a.filter(x => x.track === k), other = a.filter(x => x.bucket !== 'cherry' && x.track !== 'area'), page_ = k => ['credit', 'area'].includes(k) ? 'list:' + k : 'page:' + k;
   const wide = () => {
-    const N = [], W = [], T = [], top = [470, 62], hub = [560, 612], dpa = [150, 612], xs = [72, 206, 340, 474, 608, 742, 868];
+    const { N, W, T, tail, dpa, hub } = lower('wide', 0, ch, other, OTHER), top = [470, 62], xs = [72, 206, 340, 474, 608, 742, 868], first = `M${top[0]} ${top[1]}`;
     N.push({ x: top[0], y: top[1], r: 42, n: a.length, t: 'Leads came in', s: F.cur === 'all' ? 'all time' : SPANS.find(q => q[0] === F.cur)[1].toLowerCase(), side: 1 });
-    [...TRACKS.map(([k, t, , , s]) => [k, t.replace(' and ', ' +|').replace(' programs', '|programs'), s]), ['credit', 'Under 580', 'credit first'], ['area', 'Outside|Florida', '']].forEach(([k, t, s], i) => {
-      const x = xs[i], m = of(k), y = 208, p = down(top[0], x, y, 138), first = `M${top[0]} ${top[1]}`; W.push([first + p, m.length]);
-      N.push({ x, y, r: 31, n: m.length, t, s, go: ['credit', 'area'].includes(k) ? 'list:' + k : 'page:' + k });
+    [...TRACKS.map(([k, t, , , s]) => [k, t.replace(' and ', ' +|').replace(' programs', '|programs'), s]), ...SIX].forEach(([k, t, s], i) => {
+      const x = xs[i], m = of(k), y = 208, p = down(top[0], x, y, 138); W.push([first + p, m.length]); N.push({ x, y, r: 31, n: m.length, t, s, go: page_(k) });
       if (k === 'area') return;
       if (k === 'credit') { const d = down(x, hub[0], hub[1], 530); W.push([`M${x} ${y}${d}`, m.length]); if (m.length) T.push(first + p + d); return; }
-      const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, z = down(x - 34, dpa[0], dpa[1], 500), l = down(x, x - 34, 408, 344), r = down(x, x + 34, 408, 344), h = down(x + 34, hub[0], hub[1], 530);
-      W.push([`M${x} ${y}${l}`, c], [`M${x} ${y}${r}`, o], [`M${x + 34} 408${h}`, o], [`M${x - 34} 408${z}`, c]);
-      N.push({ x: x - 34, y: 408, r: 22, n: c, t: 'Cherry', red: 1, go: `cherry:${k}` }, { x: x + 34, y: 408, r: 22, n: o, t: 'Not yet', go: 'page:' + k });
-      if (c) T.push(first + p + l + z); if (o) T.push(first + p + r + h);
+      const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, l = down(x, x - 34, 408, 344), r = down(x, x + 34, 408, 344), z = down(x - 34, dpa[0], dpa[1], 500), h = down(x + 34, hub[0], hub[1], 530);
+      W.push([`M${x} ${y}${l}`, c], [`M${x} ${y}${r}`, o], [`M${x + 34} 408${h}`, o], [`M${x - 34} 408${z}`, c]); N.push({ x: x - 34, y: 408, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: x + 34, y: 408, r: 22, n: o, t: 'Not ready', go: 'page:' + k });
+      if (c) T.push(first + p + l + z + tail); if (o) T.push(first + p + r + h);
     });
-    OTHER.forEach(([k, t], i) => { const x = 335 + (i % 4) * 150, y = i < 4 ? 752 : 888, n = count(other, k), from = i < 4 ? hub[1] : 806, d = down(hub[0], x, y, y - 70); W.push([`M${hub[0]} ${from}${d}`, n]); N.push({ x, y, r: 28, n, t: t.replace('|', ' '), go: 'list:' + k }); if (n) T.push(`M${hub[0]} ${hub[1]}` + (i < 4 ? '' : 'V806') + d); });
-    W.push([`M${dpa[0]} ${dpa[1]}V752`, L.ap], [`M${dpa[0]} 752V888`, L.sb]); if (L.sb || L.ap) T.push(`M${dpa[0]} ${dpa[1]}V${L.sb ? 888 : 752}`);
-    N.push({ x: dpa[0], y: dpa[1], r: 37, n: ch.length, t: 'DPA ready', s: 'the cherries', red: 1, side: 1, go: 'list:cherry' }, { x: dpa[0], y: 752, r: 28, n: L.ap, t: 'Application', s: 'started', side: 1 }, { x: dpa[0], y: 888, r: 28, n: L.sb, t: 'Lender track', s: L.ok ? L.ok + ' approved' : 'submitted', side: 1 }, { x: hub[0], y: hub[1], r: 37, n: other.length, t: 'PREPHUB', s: 'getting them ready', side: 1, go: 'nav:prephub' });
-    return comb(N, W, T, [940, 962], 'fun-w');
+    return comb(N, W, T, [940, 1560], 'fun-w');
   };
   const tall = () => {
-    const N = [], W = [], T = [], hub = [236, 1010]; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
+    const { N, W, T, tail, dpa, hub } = lower('tall', 830, ch, other, OTHER), end = `V${hub[1] - 74}L334 ${hub[1] - 62}H192L180 ${hub[1] - 50}V${hub[1]}`; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
     [...TRACKS.map(q => [q[0], q[1], q[4]]), ['credit', 'Under 580', 'credit first'], ['area', 'Outside Florida', '']].forEach(([k, t, s], i) => {
-      const y = 168 + i * 116, m = of(k), p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H70`; W.push(['M180 50' + p, m.length]); N.push({ x: 70, y, r: 25, n: m.length, t, s, go: ['credit', 'area'].includes(k) ? 'list:' + k : 'page:' + k });
-      if (k === 'area') return; const h = `H334L346 ${y + 12}V${hub[1] - 72}L334 ${hub[1] - 60}H248L236 ${hub[1] - 48}V${hub[1]}`;
-      if (k === 'credit') { W.push([`M70 ${y}${h}`, m.length]); if (m.length) T.push('M180 50' + p + h); return; }
-      const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, over = `V${y - 42}L82 ${y - 54}H278L290 ${y - 42}V${y}`;
-      W.push([`M70 ${y}H190`, c], [`M70 ${y}${over}`, o], [`M290 ${y}${h}`, o], [`M190 ${y}H226L238 ${y + 12}V914L226 926H70L58 938V1010`, c]); N.push({ x: 190, y, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: 290, y, r: 22, n: o, t: 'Not yet', go: 'page:' + k }); if (o) T.push('M180 50' + p + over + h);
+      const y = 168 + i * 116, m = of(k), p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H70`, h = `H334L346 ${y + 12}${end}`; W.push(['M180 50' + p, m.length]); N.push({ x: 70, y, r: 25, n: m.length, t, s, go: page_(k) });
+      if (k === 'area') return; if (k === 'credit') { W.push([`M70 ${y}${h}`, m.length]); if (m.length) T.push('M180 50' + p + h); return; }
+      const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, over = `V${y - 42}L82 ${y - 54}H278L290 ${y - 42}V${y}`, z = `H226L238 ${y + 12}V${dpa[1] - 80}L226 ${dpa[1] - 68}H134L122 ${dpa[1] - 56}V${dpa[1]}`;
+      W.push([`M70 ${y}H190`, c], [`M70 ${y}${over}`, o], [`M290 ${y}${h}`, o], [`M190 ${y}${z}`, c]); N.push({ x: 190, y, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: 290, y, r: 22, n: o, t: 'Not ready', go: 'page:' + k }); if (o) T.push('M180 50' + p + over + h); if (c) T.push('M180 50' + p + 'H190' + z + tail);
     });
-    OTHER.forEach(([k, t], i) => { const x = [164, 238, 312][i % 3], y = 1138 + Math.floor(i / 3) * 122, n = count(other, k); W.push([`M236 ${i < 3 ? hub[1] : y - 74}${down(236, x, y, y - 62)}`, n]); N.push({ x, y, r: 23, n, t, go: 'list:' + k }); });
-    W.push(['M58 1010V1138', L.ap], ['M58 1138V1260', L.sb]);
-    N.push({ x: 58, y: 1010, r: 30, n: ch.length, t: 'DPA ready', red: 1, go: 'list:cherry' }, { x: 58, y: 1138, r: 23, n: L.ap, t: 'Application' }, { x: 58, y: 1260, r: 23, n: L.sb, t: 'Lender track' }, { x: hub[0], y: hub[1], r: 30, n: other.length, t: 'PREPHUB', side: 1, go: 'nav:prephub' });
-    return comb(N, W, T, [360, 1450], 'fun-p');
+    return comb(N, W, T, [360, 2316], 'fun-p');
   };
   return wide() + tall();
 }
 function single(a, k) {
-  const t = TRACKS.find(q => q[0] === k), ch = a.filter(x => x.bucket === 'cherry'), o = a.length - ch.length, { ap, sb, ok } = lender(ch), rows = OTHER.filter(q => q[0] !== 'credit');
-  const make = (top, c, r, y2, xs, y3, box, cls, R) => {
-    const N = [{ x: top[0], y: top[1], r: R[0], n: a.length, t: t[1], s: t[4], side: 1 }], first = `M${top[0]} ${top[1]}`, l = down(top[0], c, y2, y2 - 74), q = down(top[0], r, y2, y2 - 74), W = [[first + l, ch.length], [first + q, o], [`M${c} ${y2}V${y2 + 262}`, ap]], T = [];
-    if (ch.length) T.push(first + l + (ap ? 'V' + (y2 + (sb ? 262 : 134)) : '')); if (o) T.push(first + q);
-    rows.forEach(([b, name], i) => { const n = count(a, b), x = xs[i % xs.length], y = y3 + Math.floor(i / xs.length) * 124, d = down(r, x, y, y - 68); W.push([`M${r} ${i < xs.length ? y2 : y - 80}${d}`, n]); N.push({ x, y, r: R[2], n, t: name, go: 'list:' + b }); if (n && i < xs.length) T.push(`M${r} ${y2}${d}`); });
-    N.push({ x: c, y: y2, r: R[1], n: ch.length, t: 'DPA ready', s: 'the cherries', red: 1, side: 1, go: 'list:cherry' }, { x: c, y: y2 + 134, r: R[2], n: ap, t: 'Application', s: 'started', side: 1 }, { x: c, y: y2 + 262, r: R[2], n: sb, t: 'Lender track', s: ok ? ok + ' approved' : 'submitted', side: 1 }, { x: r, y: y2, r: R[1], n: o, t: 'PREPHUB', s: 'getting them ready', side: 1, go: 'nav:prephub' });
-    return comb(N, W, T, box, cls);
-  };
-  return make([470, 62], 150, 640, 214, [360, 454, 548, 642, 736, 830, 906].map((x, i) => 356 + i * 90), 372, [940, 540], 'fun-w', [42, 39, 27]) + tallOne(a, t, ch, o, ap, sb, rows);
-}
-function tallOne(a, t, ch, o, ap, sb, rows) {
-  const N = [{ x: 180, y: 50, r: 34, n: a.length, t: t[1], side: 1 }], W = [['M180 50' + down(180, 60, 178, 112), ch.length], ['M180 50' + down(180, 212, 178, 112), o], ['M60 178V430', ap]], T = o ? ['M180 50' + down(180, 212, 178, 112)] : [];
-  N.push({ x: 60, y: 178, r: 30, n: ch.length, t: 'DPA ready', red: 1, go: 'list:cherry' }, { x: 60, y: 310, r: 24, n: ap, t: 'Application' }, { x: 60, y: 430, r: 24, n: sb, t: 'Lender track' });
-  rows.forEach(([b, name], i) => { const x = [168, 256, 324][i % 3] - (i % 3 === 2 ? 0 : 4), y = 310 + Math.floor(i / 3) * 122, n = count(a, b); W.push([`M212 ${i < 3 ? 178 : y - 76}${down(212, x, y, y - 64)}`, n]); N.push({ x, y, r: 23, n, t: name, go: 'list:' + b }); });
-  N.push({ x: 212, y: 178, r: 30, n: o, t: 'PREPHUB', side: 1, go: 'nav:prephub' }); return comb(N, W, T, [360, 640], 'fun-p');
+  const t = TRACKS.find(q => q[0] === k), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry'), rows = OTHER.filter(q => q[0] !== 'credit');
+  const make = (size, dy, x, y, r, box, cls, far) => { const { N, W, T, tail, dpa, hub } = lower(size, dy, ch, other, rows), l = down(x, dpa[0], dpa[1], dpa[1] - dpa[2] - 38), q = far ? far(hub) : down(x, hub[0], hub[1], hub[1] - hub[2] - 38), m = `M${x} ${y}`;
+    W.push([m + l, ch.length], [m + q, other.length]); if (ch.length) T.push(m + l + tail); if (other.length) T.push(m + q); N.push({ x, y, r, n: a.length, t: t[1], s: t[4], side: 1 }); return comb(N, W, T, box, cls); };
+  return make('wide', -398, 470, 62, 42, [940, 1162], 'fun-w') + make('tall', 0, 180, 50, 34, [360, 1486], 'fun-p', h => `V102L192 114H334L346 126V${h[1] - 74}L334 ${h[1] - 62}H192L180 ${h[1] - 50}V${h[1]}`);
 }
 
 // People, in the same rows as every other page.
@@ -180,7 +186,7 @@ export function draw() {
   if (error || !P.length) return root.replaceChildren(H('p', 'note', error || (busy ? 'Sorting your leads…' : 'No leads yet.')));
   const t = TRACKS.find(q => q[0] === page), a = mine(base(F.loc)), n = b => a.filter(x => x.bucket === b).length, wide = H('div', 'fun-s'); wide.innerHTML = t ? single(a, page) : overview(a);
   wide.querySelectorAll('[data-go]').forEach(g => { g.onclick = () => go(g.dataset.go); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(g.dataset.go); } }; });
-  const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.bucket + x.app + x.approved)]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.bucket + x.app + x.approved)]);
+  const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.bucket + x.app + x.approved), road(a, window.mbPeople?.() || [])]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.bucket + x.app + x.approved), road(a, window.mbPeople?.() || [])]);
   const list = STOPS.filter(([b]) => (t ? !['credit', 'area'].includes(b) : true) && (n(b) || !['none', 'info', 'area'].includes(b)));
   root.replaceChildren(H('div', 'card cv-hero', bar(t ? t[2] : 'PROGRAM ', t ? t[3] : 'TRACKS'), filters(P.filter(x => inL(x, F.loc) && inDays(x, F.cur) && inWho(x, F.who) && (!t || x.track === page))), H('p', 'note', `Showing ${a.length} of ${P.length} people${at ? ' · as of ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`),
     H('div', 'cv-strip', stat('Cherries', n('cherry')), stat('Ask savings', n('ask')), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
