@@ -11,7 +11,7 @@ root.addEventListener('click',event=>{const button=event.target.closest('[data-v
 q('#prep-department').addEventListener('change',event=>window.PrepHubView.show(event.target.value));
 let connected=false,desired=['overview','credit','income','employment','taxes','documents','savings'].includes(requested)?requested:null;
 const labels={credit:'Credit preparation',dti:'Income & DTI',job:'Employment history',taxes:'Taxes'};
-function score(value){const n=Math.max(0,Math.min(100,Number(value)||0));q('#prep-readiness-score').textContent=n+'%';q('#prep-readiness-copy').textContent=n===100?'Your assessment is ready for the next step. Continue preparing with your lender.':'Complete your remaining preparation areas and return to review your progress.';}
+function score(value){const n=Math.max(0,Math.min(100,Number(value)||0));q('#prep-readiness-score').textContent=n+'%';q('#prep-readiness-copy').textContent=n===100?'You’re prepared to be matched. A DPA specialist will go over your programs.':'Finish your remaining steps to be prepared to be matched.';}
 const loginForm=q('#prep-login-form'),emailInput=q('#prep-login-email'),loginStatus=q('#prep-login-status');
 const inlineLogin=q('#prep-inline-login');
 if(inlineLogin)inlineLogin.append(loginForm,loginStatus);

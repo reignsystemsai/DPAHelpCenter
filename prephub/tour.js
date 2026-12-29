@@ -10,14 +10,14 @@ const panel=()=>[...root.querySelectorAll('[data-panel]')].find(p=>!p.hidden),he
 const text=(re,tags='button,label,h2,h3,summary,strong,span,p')=>()=>[...panel().querySelectorAll(tags)].filter(e=>!e.closest('.sx')&&e.offsetWidth>10&&e.offsetHeight>8&&re.test((e.innerText||'').trim())).sort((a,b)=>a.innerText.length-b.innerText.length)[0];
 const field=s=>()=>{const e=q(s);return e?.closest('label')||e;};
 const stop=(i,t,d,el,o={})=>({t,d,s:7,go:()=>page(X.VIEWS[i],Math.min(i,4),o.on,o.src),el,...o});
-const finish=i=>({t:i===3?'That’s 100%. You’re ready to start the lending process.':`Step ${i+1} is done. That’s ${i?'another ':''}25%.`,d:i===3?'Next come your documents, then your fees. Then you’re Lender Ready.':'Your score goes up, and the DPA Help Center sees that you finished it.',go:()=>page('overview',i),el:goal,dot:segment(i),next:`Start Step ${i+1}`,to:i,
- run:async ok=>{await wait(1300);if(!ok())return;state.level=i+1;demo();point(segment(i));tap();await wait(500);if(ok())note(i===3?'100% DPA Ready.':`Step ${i+1} complete. You’re at ${(i+1)*25}%.`);}});
+const finish=i=>({t:i===3?'That’s 100%. You’re prepared to be matched.':`Step ${i+1} is done. That’s ${i?'another ':''}25%.`,d:i===3?'A DPA specialist will go over the programs that may work for you. Next come your documents, then your fees.':'You’re closer to your match, and the DPA Help Center sees that you finished it.',go:()=>page('overview',i),el:goal,dot:segment(i),next:`Start Step ${i+1}`,to:i,
+ run:async ok=>{await wait(1300);if(!ok())return;state.level=i+1;demo();point(segment(i));tap();await wait(500);if(ok())note(i===3?'100%. Prepared to be matched.':`Step ${i+1} complete. You’re at ${(i+1)*25}%.`);}});
 const checkOff=(keys,first=1300)=>async ok=>{for(const k of keys){await wait(first);if(!ok())return;point(item(k));tap();await wait(300);if(!ok())return;state.on.add(k);demo();}};
 const list=()=>panel().querySelector('.sx h2');
 const TOURS={
 home:[
- {t:'Welcome to PREPHUB.',d:'This is your place to work and get prepared to buy a home.',s:6,go:()=>page('overview',0),el:()=>panel().querySelector('h1')},
- {t:'Your score starts here.',d:'Each of the first four steps adds 25%. Watch it go up as you finish them.',s:9,go:()=>page('overview',0),el:goal,dot:segment(0),run:async ok=>{for(let i=1;i<5;i++){await wait(1100);if(!ok())return;state.level=i;demo();point(segment(i-1));tap();}}},
+ {t:'Welcome to PREPHUB.',d:'This is where you get prepared to be matched to a program that works for you.',s:6,go:()=>page('overview',0),el:()=>panel().querySelector('h1')},
+ {t:'Your match starts here.',d:'Each of the first four steps adds 25%. Watch it go up as you finish them.',s:9,go:()=>page('overview',0),el:goal,dot:segment(0),run:async ok=>{for(let i=1;i<5;i++){await wait(1100);if(!ok())return;state.level=i;demo();point(segment(i-1));tap();}}},
  {t:'Six steps. Go in order.',d:'Every step has its own short tour that shows you what to do.',s:7,go:()=>page('overview',0),el:()=>q('#steps-list .sx-part')},
  {t:'We see your progress too.',d:'When you finish something, the DPA Help Center gets it. No emails back and forth.',s:8,go:()=>page('overview',1),el:goal,dot:segment(0),run:async ok=>{await wait(900);if(ok())note('Step 1 complete. You’re at 25%.');}},
  {t:'Join us live every month.',d:'Last Tuesday, 7:00 PM ET. Save your seat, add it to your calendar, and bring your questions.',s:8,go:()=>page('overview',0),el:()=>q('.live-bar'),dot:()=>q('[data-live="calendar"]')},
