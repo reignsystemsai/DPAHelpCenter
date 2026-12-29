@@ -119,7 +119,7 @@ async function sendPrepHubEmail(
         from: dpaWelcome ? "DPA Help Center <ready@mail.dpahelpcenter.com>" : "DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>",
         to: [email],
         reply_to: "info@dpahelpcenter.com",
-        subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your ${score}% PREPHUB plan is ready`,
+        subject: dpaWelcome ? dpaWelcome.subject : `${firstName}, your match plan is ready`,
         html: tracking?.html(html) || html,
         headers:dpaUnsubscribeHeaders(publisher.unsubscribeUrl),
         ...(dpaWelcome?.text ? {text:dpaWelcome.text} : !dpaWelcome ? {text:preparationEmailText(firstName,score,focusAreas,loginUrl,state) +
@@ -213,7 +213,7 @@ async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string
   // Welcome v2 (Dec 19 2026): keeps the subject that earned the best opens; one goal, book the call.
   const publisher=await dpaEmailPublisher(db,email);
   const score=Math.max(0,Math.min(100,Number(lead.current_readiness_score)||0));
-  const subject=`${firstName}, your ${score}% PREPHUB plan is ready`;
+  const subject=`${firstName}, your match plan is ready`;
   const v2=renderWelcomeV2({firstName,score,state:resolveDpaOfferState(lead),bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject,nextStep});
   return {subject,html:v2.html,text:v2.text};
 }
@@ -585,7 +585,7 @@ Deno.serve(async (req: Request) => {
       direction: "outbound",
       provider: "resend",
       template_key: letsTalk ? "prephub_intake_lets_talk" : dpa ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
-      subject: handoff?.subject || letsTalk?.subject || override?.subject || `${firstName}, your ${score}% PREPHUB plan is ready`,
+      subject: handoff?.subject || letsTalk?.subject || override?.subject || `${firstName}, your match plan is ready`,
       summary: letsTalk ? "Let's talk: book a free 15-minute call" : dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,

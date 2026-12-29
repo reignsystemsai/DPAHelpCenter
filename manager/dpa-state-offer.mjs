@@ -39,14 +39,14 @@ export function prephubPlanSms({firstName,score,section,state,url}) {
   const next = {credit:"Credit",dti:"Income & DTI",income:"Income & DTI",job:"Employment",employment:"Employment",
     taxes:"Taxes",documents:"Documents",savings:"Savings"}[section] || "your PREPHUB checklist";
   const offer = dpaStateOffer(state);
-  return "DPA Help Center: Welcome to PREPHUB, " + name + ". " + score + "% ready. Next: " + next + ". " +
+  return "DPA Help Center: Welcome to PREPHUB, " + name + ". " + score + "% prepared to be matched. Next: " + next + ". " +
     offer.headline + ". " + (offer.qualifier ? offer.qualifier + " " : "") + url + " Reply STOP to opt out.";
 }
 
 export function readyJourneySms(state, url) {
   const {headline, qualifier} = dpaStateOffer(state);
   const offer = qualifier ? headline + " " + qualifier.toLowerCase() : headline + ".";
-  return "DPA Help Center: 100% ready. " +
+  return "DPA Help Center: You're prepared to be matched. " +
     offer + " Get my assistance: " + url + " Reply STOP to opt out.";
 }
 

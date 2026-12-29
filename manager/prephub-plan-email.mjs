@@ -53,7 +53,7 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
                     <td style="padding:18px 20px;">
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                         <tr>
-                          <td style="font-size:16px;line-height:1.35;font-weight:900;color:#021124;">Your first-time homebuyer readiness score is</td>
+                          <td style="font-size:16px;line-height:1.35;font-weight:900;color:#021124;">How prepared you are to be matched to a program</td>
                           <td align="right" style="font-size:24px;font-weight:900;color:#d22630;">${score}%</td>
                         </tr>
                       </table>
@@ -88,7 +88,7 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
                 ${reel01EmailHtml}
                 <p style="margin:18px 0 0;text-align:center;"><a href="${douglasInstagramUrl}" aria-label="Instagram" style="display:inline-block;padding:8px;">Follow Doug on Instagram</a></p>
 
-                <p style="font-size:12px">Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary.</p>
+                <p style="font-size:12px">This percentage is based on your responses and is not a loan approval. Program availability and qualification requirements vary.</p>
   `});
 }
 
@@ -108,7 +108,7 @@ export function preparationEmailText(firstName,score,focusAreas,loginUrl,state) 
 
 ${firstName}, you're not denied. You're just a little unprepared.
 
-Your first-time homebuyer readiness score is ${score}%.
+You’re ${score}% prepared to be matched to a program.
 
 You’re closer than you think.
 ${prepHubIntroduction}
@@ -132,5 +132,5 @@ ${douglasInstagramUrl}
 
 ${reel01EmailText}
 
-Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary.`;
+This percentage is based on your responses and is not a loan approval. Program availability and qualification requirements vary.`;
 }
