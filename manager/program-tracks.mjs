@@ -49,6 +49,12 @@ const base = l => P.filter(x => (x.track !== 'credit' || stay.has(x.id)) && inL(
 
 const WHY = { score: () => 'They’re not sure of their score', taxes: () => 'Two years of tax returns', job: () => 'Two years of work history', income: () => 'Income under $60,000', price: x => `Home price high for their income. About ${money(x.fits_price)} fits.`, ask: () => 'Savings not asked yet',
   savings: x => `Savings. They need about ${money(x.need)}${x.gap ? ` and are around ${money(x.gap)} short` : ''}.`, none: () => 'No open program fits them today', info: x => !x.price ? 'No home price on file' : 'City or ZIP not on file' };
+/** Same name and same phone is one person, even with two emails. An open record wins over an archived one, then the newest. */
+export function once(a) {
+  const best = new Map(), key = x => { const p = String(x.phone || '').replace(/\D/g, '').slice(-10), n = `${x.first || ''} ${x.last || ''}`.toLowerCase().replace(/[^a-z]/g, ''); return p.length === 10 && n ? n + p : x.id; };
+  a.forEach(x => { const k = key(x), o = best.get(k); if (!o || (!!o.archived !== !!x.archived ? o.archived : new Date(x.came) > new Date(o.came))) best.set(k, x); });
+  const keep = new Set(best.values()); return a.filter(x => keep.has(x));
+}
 /** One plain next step per person. */
 export function move(x) {
   const b = x.bucket;
@@ -225,7 +231,7 @@ async function answer(id, field, value) {
 }
 export async function load() {
   if (!db() || busy) return; busy = true; draw(); const r = await db().rpc('program_lanes', { p_tests: F.who === 'test' }); busy = false;
-  error = r.error ? 'Your leads didn’t come through. Tap Program Tracks again.' : ''; if (!r.error) { P = (r.data || []).filter(x => !['area', 'credit'].includes(x.track)).map(settle) /* Florida, 580 and up. Anyone who raises their score to 580 shows up on their own. */; at = new Date(); } draw();
+  error = r.error ? 'Your leads didn’t come through. Tap Program Tracks again.' : ''; if (!r.error) { P = once(r.data || []).filter(x => !['area', 'credit'].includes(x.track)).map(settle) /* Florida, 580 and up. Anyone who raises their score to 580 shows up on their own. */; at = new Date(); } draw();
 }
 /** Adds the page and its menu: Program Tracks, with one dashboard per program under it. */
 export function mount() {
