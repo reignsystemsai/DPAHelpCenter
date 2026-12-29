@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { keep, move, inL, inDays, road, maps, TRACKS } from '../manager/program-tracks.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { keep, move, inL, inDays, road, maps, TRACKS, has, count } from '../manager/program-tracks.mjs';
 const x = { track: 'local', city: 'Fort Lauderdale', came: '2026-12-27T15:00:00Z', bucket: 'cherry', programs: [{ slug: 'a' }, { slug: 'b', later: true }], score: 640, saved: '10000-15000', pay: 'w2', income: 80000, gap: 0 };
 test('filters', () => { assert(keep(x, {})); assert(keep(x, { program: 'a' })); assert(!keep(x, { program: 'b' })); assert(keep(x, { saved: '5000-10000' })); assert(!keep(x, { saved: '20000-30000' })); assert(keep({ ...x, saved: null }, { saved: 'ask' })); assert(!keep(x, { pay: '1099' })); assert(!keep(x, { income: '90000' })); assert(!keep(x, { score: '660' })); });
 test('city', () => { assert(inL(x, 'All Florida')); assert(inL(x, 'c:Fort Lauderdale')); assert(!inL(x, 'c:Miami')); assert(inL(x, 'Fort Lauderdale area')); });
@@ -18,3 +18,4 @@ for(const [name,set] of [['full',a],['one each',a.filter(x=>x.id%7===0)]])for(co
  for(const m of svg.matchAll(/animateMotion path="([^"]+)"/g)){n++;const off=pts(m[1]).filter(p=>!near(p));if(off.length){bad++;console.log(name,k||'overview','off line at',off[0])}}}
 assert(n > 100); assert.equal(bad, 0);
 });
+test('problems fill, people count once', () => { const a = [{ bucket: 'taxes', blocks: ['taxes', 'job'] }, { bucket: 'job', blocks: ['job'] }, { bucket: 'cherry', blocks: [] }]; assert.equal(count(a, 'job'), 2); assert.equal(count(a, 'taxes'), 1); assert(has(a[2], 'cherry')); assert(!has(a[0], 'cherry')); });

@@ -9,7 +9,7 @@ const money = n => n == null || n === '' ? '' : '$' + Math.round(Number(n)).toLo
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
-export const STOPS = [['cherry', 'Cherries', 'everything checks out, go now'], ['ask', 'Ask savings', 'one question away from a cherry'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
+export const STOPS = [['cherry', 'Cherries', 'everything checks out, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
   ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['credit', 'Credit', 'under 580, raising their score'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today']];
 export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
@@ -88,7 +88,9 @@ function comb(nodes, wires, trails, box, cls) {
   return `<svg class="${cls}" viewBox="0 0 ${box.join(' ')}" style="--navy:url(#${id}) #021124" role="group" aria-label="Where did the leads go"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>${w}${lights}${chips}</svg>`;
 }
 const OTHER = [['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['credit', 'Credit'], ['info', 'Missing|info']];
-const count = (a, b) => a.filter(x => b === 'info' ? ['info', 'none'].includes(x.bucket) : x.bucket === b).length;
+// A problem fills with everyone who has it. PREPHUB itself still counts each person once.
+export const has = (x, b) => b === 'cherry' ? x.bucket === 'cherry' : (x.blocks || [x.bucket]).includes(b);
+export const count = (a, b) => a.filter(x => has(x, b) || (b === 'info' && has(x, 'none'))).length;
 // The road to closing, counted the same way as the DPA Department map.
 const filled = (w, ...k) => k.some(q => w[q] && !/^(—|-|no|none|pending|not .*|needed|select.*)$/i.test(String(w[q]).trim()));
 export function road(ch, people = []) {
@@ -113,7 +115,7 @@ function lower(size, dy, ch, other, rows) {
   chip('dpa', 'DPA ready', phone ? '' : 'the cherries', 1, { red: 1 }); chip('app', 'Loan application', '', 1); chip('lender', 'Lender', 'pre-approval', 1); chip('price', 'Appraisal', phone ? '' : 'lender side', !phone); chip('realtor', 'Realtor', 'after approval', 1);
   chip('under', phone ? 'Under-|writing' : 'Underwriting', '', 0); chip('title', 'Title|company', '', 0); chip('home', 'Home|insurance', '', 0); chip('look', 'Home|inspector', '', 0); chip('clear', 'Clear to close', 'both sides done', 1); chip('done', 'Closed', '', 1);
   const [hx, hy, hr] = at('hub'); rows.forEach(([k, t], i) => { const x = S.cols[i % 4], y = S.rows[i < 4 ? 0 : 1] + dy, q = count(other, k), m = y - S.r - 40, from = i < 4 ? hy : m - 14, d = down(hx, x, y, m); W.push([`M${hx} ${hy}${i < 4 ? '' : 'V' + from}${d}`, q]); N.push({ x, y, r: S.r, n: q, t: phone ? t : t.replace('|', ' '), go: 'list:' + k }); if (q && (!phone || i % 3 === 0)) T.push(`M${hx} ${hy}${i < 4 ? '' : 'V' + from}${d}`); });
-  N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'PREPHUB', s: 'getting them ready', side: 1, go: 'nav:prephub' });
+  N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'PREPHUB', s: other.length === 1 ? 'person, counted once' : 'people, each counted once', side: 1, go: 'nav:prephub' });
   return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr] };
 }
 const SIX = [['credit', 'Under 580', 'credit first']];
@@ -167,11 +169,11 @@ function row(x) {
   const who = btn('pt-n', H('strong', '', `${x.first || ''} ${x.last || ''}`.trim() || 'No name'), H('em', '', `${x.city || 'No city'} · ${new Date(x.came).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}${x.archived ? ' · archive' : ''}`)), on = seen.has(x.id); who.setAttribute('aria-expanded', on);
   who.onclick = () => { on ? seen.delete(x.id) : seen.add(x.id); draw(); };
   return H('div', 'pt-p' + (on ? ' open' : ''), H('div', 'pr', who, H('div', '', a), H('div', '', H('strong', '', x.score || '—'), H('em', '', money(x.income) || 'No income')), H('div', '', H('strong', '', money(x.price) || 'No price'), H('em', '', x.saved ? SAVED[rank(x.saved)]?.[1] + ' saved' : 'savings not asked')),
-    H('div', '', H('strong', '', x.track === 'fha' ? money(x.price * .035) : x.bank ? '10% down' : top ? money(top) : '—'), H('em', '', x.track === 'fha' ? '3.5% down' : x.bank ? 'bank statements' : n ? n + (n === 1 ? ' program' : ' programs') : 'none yet')), H('div', 'nx' + (['cherry', 'ask'].includes(x.bucket) ? ' red' : ''), note[x.id] ? H('strong', 'pt-moved', note[x.id]) : null, move(x))), on ? detail(x) : null);
+    H('div', '', H('strong', '', x.track === 'fha' ? money(x.price * .035) : x.bank ? '10% down' : top ? money(top) : '—'), H('em', '', x.track === 'fha' ? '3.5% down' : x.bank ? 'bank statements' : n ? n + (n === 1 ? ' program' : ' programs') : 'none yet')), H('div', 'nx' + (['cherry', 'ask'].includes(x.bucket) ? ' red' : ''), note[x.id] ? H('strong', 'pt-moved', note[x.id]) : null, move(x), x.blocks.length > 1 ? H('em', '', 'Then: ' + x.blocks.slice(1).map(b => STOPS.find(q => q[0] === b)?.[1].toLowerCase()).join(', ')) : null)), on ? detail(x) : null);
 }
 function group(b, title, sub, rows, total) {
   const id = page + b, on = opened.has(id), r = H('div', 'rg'); r.innerHTML = '<svg width="68" height="68"><circle cx="34" cy="34" r="30"/><circle class="z" cx="34" cy="34" r="30" stroke-dasharray="188.5" stroke-dashoffset="' + 188.5 * (1 - rows.length / (total || 1)) + '"' + (rows.length ? '' : ' style="stroke:transparent"') + '/></svg>'; r.append(H('b', '', rows.length));
-  const head = btn('', r, H('div', '', H('h3', '', title), H('p', '', `${rows.length} ${rows.length === 1 ? 'person' : 'people'} · ${sub}`)), H('div', 'r', ''), H('span', 'ch', '⌄')), g = H('div', 'card gp' + (on ? ' open' : '')); g.dataset.g = b; head.setAttribute('aria-expanded', on); head.onclick = () => { opened[on ? 'delete' : 'add'](id); draw(); };
+  const head = btn('', r, H('div', '', H('h3', '', title), H('p', '', `${rows.length} ${rows.length === 1 ? 'person' : 'people'} · ${b !== 'cherry' && rows.some(x => x.bucket !== b) ? rows.filter(x => x.bucket === b).length + ' start here · ' : ''}${sub}`)), H('div', 'r', ''), H('span', 'ch', '⌄')), g = H('div', 'card gp' + (on ? ' open' : '')); g.dataset.g = b; head.setAttribute('aria-expanded', on); head.onclick = () => { opened[on ? 'delete' : 'add'](id); draw(); };
   g.append(head, H('div', 'bd', H('div', 'pr hd', ['Person', 'Tap to call', 'Score + income', 'Home price', 'Money open', 'Next step'].map(q => H('span', '', q))), rows.length ? rows.map(row) : H('p', 'note', 'Nobody here in this window.'))); return g;
 }
 function go(where) {
@@ -182,13 +184,13 @@ const stat = (l, v) => H('div', '', H('b', '', v), H('small', '', l));
 export function draw() {
   const root = document.getElementById('programTracks'); if (!root) return; root.className = 'mbx';
   if (error || !P.length) return root.replaceChildren(H('p', 'note', error || (busy ? 'Sorting your leads…' : 'No leads yet.')));
-  const t = TRACKS.find(q => q[0] === page), a = mine(base(F.loc)), n = b => a.filter(x => x.bucket === b).length, wide = H('div', 'fun-s'); wide.innerHTML = t ? single(a, page) : overview(a);
+  const t = TRACKS.find(q => q[0] === page), a = mine(base(F.loc)), n = b => a.filter(x => has(x, b)).length, one = a.filter(x => x.blocks.length === 1).length, wide = H('div', 'fun-s'); wide.innerHTML = t ? single(a, page) : overview(a);
   wide.querySelectorAll('[data-go]').forEach(g => { g.onclick = () => go(g.dataset.go); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(g.dataset.go); } }; });
-  const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.bucket + x.app + x.approved), road(a, window.mbPeople?.() || [])]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.bucket + x.app + x.approved), road(a, window.mbPeople?.() || [])]);
+  const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved), road(a, window.mbPeople?.() || [])]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved), road(a, window.mbPeople?.() || [])]);
   const list = STOPS.filter(([b]) => (!t || b !== 'credit') && (n(b) || !['none', 'info'].includes(b)));
   root.replaceChildren(H('div', 'card cv-hero', bar(t ? t[2] : 'PROGRAM ', t ? t[3] : 'TRACKS'), filters(P.filter(x => inL(x, F.loc) && inDays(x, F.cur) && inWho(x, F.who) && (!t || x.track === page))), H('p', 'note', `Showing ${a.length} of ${P.length} people${at ? ' · as of ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`),
-    H('div', 'cv-strip', stat('Cherries', n('cherry')), stat('Ask savings', n('ask')), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
-    H('div', 'card fun', H('h3', '', 'Where did the leads go'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => (stay.get(x.id) || x.bucket) === b), a.length)));
+    H('div', 'cv-strip', stat('Cherries', n('cherry')), stat('One step away', one), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
+    H('div', 'card fun', H('h3', '', 'Where did the leads go'), H('p', 'note', 'Someone with more than one problem fills each one, but they’re still one person in PREPHUB.'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => has(x, b) || stay.get(x.id)?.includes(b)).sort((p, q) => (q.bucket === b) - (p.bucket === b)), a.length)));
 }
 /** The drawings on their own, so a test can follow every light along its line. */
 export const maps = (a, k) => k ? single(a, k) : overview(a);
@@ -202,7 +204,7 @@ export function show(p) {
 async function answer(id, field, value) {
   if (!value) return; const { data, error: bad } = await db().rpc('program_lane_answer', { p_lead: id, p_field: field, p_value: value }), i = P.findIndex(x => x.id === id);
   if (bad || !data) note[id] = 'That didn’t save. Try again.';
-  else { const was = P[i], name = STOPS.find(q => q[0] === data.bucket)?.[1]; stay.set(id, stay.get(id) || was.bucket); P[i] = data; note[id] = data.bucket === was.bucket ? 'Saved.' : data.bucket === 'cherry' ? 'Saved. They’re a cherry now.' : `Saved. Moved to ${name}.`; }
+  else { const was = P[i], name = STOPS.find(q => q[0] === data.bucket)?.[1]; stay.set(id, stay.get(id) || (was.blocks.length ? was.blocks : ['cherry'])); P[i] = data; const gone = was.blocks.filter(b => !data.blocks.includes(b)).map(b => STOPS.find(q => q[0] === b)?.[1]); note[id] = data.bucket === was.bucket ? gone.length ? `Saved. ${gone.join(' and ')} cleared.` : 'Saved.' : data.bucket === 'cherry' ? 'Saved. They’re a cherry now.' : `Saved. Moved to ${name}.`; }
   draw();
 }
 export async function load() {
