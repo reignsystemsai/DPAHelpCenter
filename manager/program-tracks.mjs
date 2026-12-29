@@ -46,7 +46,7 @@ export function move(x) {
   if (b === 'ask') return `Ask savings. Needs ${money(x.need)}`;
   if (b === 'price') return `Talk about homes around ${money(x.fits_price)}`;
   if (b === 'savings') return `Needs about ${money(x.need)}. It may be a gift`;
-  if (b === 'taxes') return x.score >= 660 && !x.pay ? 'Ask if they’re 1099. Bank statements could work' : 'Help them file';
+  if (b === 'taxes') return x.score >= 660 && !x.pay && x.work_ok ? 'Ask if they’re 1099. Bank statements could work' : 'Help them file';
   return { job: 'Build two years of work', income: 'See what else counts as income', info: 'Ask for the home price and city', credit: 'Raise the score to 580 for FHA, 600 for programs', none: 'Watch for new programs' }[b];
 }
 
@@ -60,7 +60,7 @@ function bar(a, b) {
   const c = l => mine(base(l)).length, with_ = FLC.map(n => [n, c('c:' + n)]).filter(q => q[1]).sort((x, y) => y[1] - x[1]), have = new Set(with_.map(q => q[0]));
   const go = (k, v) => { F[k] = v; draw(); };
   return H('div', 'bar', H('h2', 'cv-wm', a, H('span', '', b)), H('span', 'dt', new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })),
-    select('City', [['All Florida', `All Florida (${c('All Florida')})`], { group: 'Cities with leads', items: with_.map(([n, q]) => ['c:' + n, `${n} (${q})`]) }, { group: 'Areas', items: [...Object.keys(AR), 'Other Florida'].map(n => [n, `${n} (${c(n)})`]) }, { group: 'All other Florida cities', items: FLC.filter(n => !have.has(n)).map(n => ['c:' + n, n]) }], F.loc, v => go('loc', v)),
+    select('City', [['All Florida', `Florida (${c('All Florida')})`], { group: 'Cities with leads', items: with_.map(([n, q]) => ['c:' + n, `${n} (${q})`]) }, { group: 'Areas', items: [...Object.keys(AR), 'Other Florida'].map(n => [n, `${n} (${c(n)})`]) }, { group: 'All other Florida cities', items: FLC.filter(n => !have.has(n)).map(n => ['c:' + n, n]) }], F.loc, v => go('loc', v)),
     select('Time', [['all', 'All time'], ...SPANS], F.cur, v => go('cur', v)));
 }
 function filters(rows) {
@@ -115,7 +115,7 @@ function lower(size, dy, ch, other, rows) {
   chip('dpa', 'DPA ready', phone ? '' : 'the cherries', 1, { red: 1 }); chip('app', 'Loan application', '', 1); chip('lender', 'Lender', 'pre-approval', 1); chip('price', 'Appraisal', phone ? '' : 'lender side', !phone); chip('realtor', 'Realtor', 'after approval', 1);
   chip('under', phone ? 'Under-|writing' : 'Underwriting', '', 0); chip('title', 'Title|company', '', 0); chip('home', 'Home|insurance', '', 0); chip('look', 'Home|inspector', '', 0); chip('clear', 'Clear to close', 'both sides done', 1); chip('done', 'Closed', '', 1);
   const [hx, hy, hr] = at('hub'); rows.forEach(([k, t], i) => { const x = S.cols[i % 4], y = S.rows[i < 4 ? 0 : 1] + dy, q = count(other, k), m = y - S.r - 40, from = i < 4 ? hy : m - 14, d = down(hx, x, y, m); W.push([`M${hx} ${hy}${i < 4 ? '' : 'V' + from}${d}`, q]); N.push({ x, y, r: S.r, n: q, t: phone ? t : t.replace('|', ' '), go: 'list:' + k }); if (q && (!phone || i % 3 === 0)) T.push(`M${hx} ${hy}${i < 4 ? '' : 'V' + from}${d}`); });
-  N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'PREPHUB', s: other.length === 1 ? 'person, counted once' : 'people, each counted once', side: 1, go: 'nav:prephub' });
+  N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'PREPHUB', s: other.length === 1 ? 'person' : 'people', side: 1, go: 'nav:prephub' });
   return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr] };
 }
 const SIX = [['credit', 'Under 580', 'credit first']];
