@@ -126,7 +126,7 @@ function overview(a) {
     [...TRACKS.map(([k, t, , , s]) => [k, t.replace(' and ', ' +|').replace(' programs', '|programs'), s])].forEach(([k, t, s], i) => {
       const x = xs[i], m = of(k), y = 208, p = down(top[0], x, y, 138); W.push([first + p, m.length]); N.push({ x, y, r: 31, n: m.length, t, s, go: page_(k) });
       const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, l = down(x, x - 38, 408, 344), r = down(x, x + 38, 408, 344), z = down(x - 38, dpa[0], dpa[1], 500), h = down(x + 38, hub[0], hub[1], 530);
-      W.push([`M${x} ${y}${l}`, c], [`M${x} ${y}${r}`, o], [`M${x + 38} 408${h}`, o], [`M${x - 38} 408${z}`, c]); N.push({ x: x - 38, y: 408, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: x + 38, y: 408, r: 22, n: o, t: 'Not ready', go: 'page:' + k });
+      W.push([`M${x} ${y}${l}`, c], [`M${x} ${y}${r}`, o], [`M${x + 38} 408${h}`, o], [`M${x - 38} 408${z}`, c]); N.push({ x: x - 38, y: 408, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: x + 38, y: 408, r: 22, n: o, t: 'Prep', go: 'page:' + k });
       if (c) T.push(first + p + l + z + tail); if (o) T.push(first + p + r + h);
     });
     return comb(N, W, T, [940, 1560], 'fun-w');
@@ -136,7 +136,7 @@ function overview(a) {
     TRACKS.map(q => [q[0], q[1], q[4]]).forEach(([k, t, s], i) => {
       const y = 168 + i * 116, m = of(k), p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H70`, h = `H334L346 ${y + 12}${end}`; W.push(['M180 50' + p, m.length]); N.push({ x: 70, y, r: 25, n: m.length, t, s, go: page_(k) });
       const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, over = `V${y - 42}L82 ${y - 54}H278L290 ${y - 42}V${y}`, z = `H226L238 ${y + 12}V${dpa[1] - 80}L226 ${dpa[1] - 68}H134L122 ${dpa[1] - 56}V${dpa[1]}`;
-      W.push([`M70 ${y}H190`, c], [`M70 ${y}${over}`, o], [`M290 ${y}${h}`, o], [`M190 ${y}${z}`, c]); N.push({ x: 190, y, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: 290, y, r: 22, n: o, t: 'Not ready', go: 'page:' + k }); if (o) T.push('M180 50' + p + over + h); if (c) T.push('M180 50' + p + 'H190' + z + tail);
+      W.push([`M70 ${y}H190`, c], [`M70 ${y}${over}`, o], [`M290 ${y}${h}`, o], [`M190 ${y}${z}`, c]); N.push({ x: 190, y, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: 290, y, r: 22, n: o, t: 'Prep', go: 'page:' + k }); if (o) T.push('M180 50' + p + over + h); if (c) T.push('M180 50' + p + 'H190' + z + tail);
     });
     return comb(N, W, T, [360, 2106], 'fun-p');
   };
