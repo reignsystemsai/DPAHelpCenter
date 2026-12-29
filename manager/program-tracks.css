@@ -32,3 +32,4 @@
 @media(max-width:1000px){.pl-lanes{grid-template-columns:1fr 1fr;row-gap:30px}.pl-lanes:before{left:25%;right:25%}.pl-lane:nth-child(n+3):before{top:-30px;height:30px}.pl-lane:nth-child(n+3) .pl-drop{top:-32px}.pl-lane header{min-height:70px}}
 @media(max-width:560px){.pl-lane{padding:18px 12px 12px}.pl-lane header{min-height:92px}.pl-tiles{grid-template-columns:1fr 1fr}.pl-filter{grid-template-columns:1fr 1fr}.pl-list{padding:18px 16px 6px}.pl-b{padding:0 10px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.pl-drop{animation:none;opacity:0}}
+#programTracks .pl-r span:nth-of-type(4) b{white-space:normal;line-height:1.25;display:block}.pl-ans select{font-size:13px;padding:0 6px}
