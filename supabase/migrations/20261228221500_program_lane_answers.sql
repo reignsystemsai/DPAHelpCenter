@@ -78,6 +78,7 @@ select b.id, b.lane, coalesce(b.blocks[1],'cherry'), b.blocks, jsonb_build_objec
  'first',b.first_name,'last',b.last_name,'phone',b.phone,'email',b.email,'city',coalesce(b.mcity,b.city),'zip',b.zip5,'score',nullif(b.cs,0),'income',b.inc,'price',b.price,'fits_price',round(b.inc*4.5,-4),
  'saved',b.saved,'need',round(b.need),'gap',case when b.top is not null then greatest(0,round(b.need-b.top)) end,'pay',b.pay,'household',b.hh,'hero_job',b.job,'work_ok',b.work_ok,'tax_ok',b.tax_ok,'bank',coalesce(b.bank,false),
  'only_open',b.fit>0 and b.only_open,'fit',b.fit,'programs',coalesce(b.progs,'[]'::jsonb),'ready',coalesce(b.current_readiness_score,0),'archived',b.archived_at is not null,'test',b.test,'came',b.created_at,'source',b.a->>'source',
+ 'approved',exists(select 1 from public.lead_operations q where q.lead_id=b.id and q.preapproval_received) or exists(select 1 from private.ml_clients q where q.lead_id=b.id and q.approved_at is not null),
  'app',(select case when bool_or(x.submitted_at is not null) then 'submitted' when count(*)>0 then 'started' end from public.prephub_applications x where x.lead_id=b.id),
  'last_call',(select max(c.occurred_at) from public.lead_communications c where c.lead_id=b.id and c.channel in ('call','voice') and c.direction='outbound'))
 from b $$;
