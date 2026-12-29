@@ -51,7 +51,7 @@ with raw as (
  select s.*, case when cs>=600 and z is not null and price between 50000 and 2000000 and inc is not null then (
    select jsonb_agg(q order by (q->>'later')::boolean, (q->>'amount')::numeric desc nulls last) from (
     select distinct on (e->>'slug') jsonb_build_object('slug',e->>'slug','name',e->>'program','agency',e->>'agency','amount',(e->>'est_max_amount')::numeric,'later',e->>'result'='NO FUNDS NOW',
-     'opens_on',g.opens_on,'funding',e->>'funding_status','no_cap',g.no_income_cap,'where',g.area_type) q
+     'opens_on',g.opens_on,'funding',e->>'funding_status','no_cap',g.no_income_cap,'bond',g.is_bond,'where',g.area_type) q
     from unnest(array['FHA','Conventional']) prod cross join lateral jsonb_array_elements(public.dpa_tool_search(s.z,coalesce(s.hh,1),s.inc,s.price,null,s.mcity,prod,true,s.cs,null,null,false,s.job)->'programs') e
     join public.dpa_tool_programs g on g.slug=e->>'slug'
     where e->>'result' in ('POSSIBLE FIT','NO FUNDS NOW') and g.rules_loaded and g.slug<>'uwm-national' order by e->>'slug', e->>'result' desc) k) end progs
@@ -74,7 +74,7 @@ with raw as (
    case when saved is null then 'ask' when top=0 or need-top>=5000 or (lane='580' and top<=5000) then 'savings' end],null) blocks
  from m
 )
-select b.id, b.lane, coalesce(b.blocks[1],'cherry'), b.blocks, jsonb_build_object('id',b.id,'lane',b.lane,'bucket',coalesce(b.blocks[1],'cherry'),'blocks',b.blocks,
+select b.id, b.lane, coalesce(b.blocks[1],'cherry'), b.blocks, jsonb_build_object('id',b.id,'lane',b.lane,'track',case when b.lane in ('area','credit') then b.lane when b.lane='580' then 'fha' when b.bank then 'bank' else coalesce((select case when x->>'where'<>'state' then 'local' when (x->>'bond')::boolean then 'florida' else 'zero' end from jsonb_array_elements(coalesce(b.progs,'[]')) x where not (x->>'later')::boolean order by (x->>'amount')::numeric desc nulls last limit 1),'zero') end,'bucket',coalesce(b.blocks[1],'cherry'),'blocks',b.blocks,
  'first',b.first_name,'last',b.last_name,'phone',b.phone,'email',b.email,'city',coalesce(b.mcity,b.city),'zip',b.zip5,'score',nullif(b.cs,0),'income',b.inc,'price',b.price,'fits_price',round(b.inc*4.5,-4),
  'saved',b.saved,'need',round(b.need),'gap',case when b.top is not null then greatest(0,round(b.need-b.top)) end,'pay',b.pay,'household',b.hh,'hero_job',b.job,'work_ok',b.work_ok,'tax_ok',b.tax_ok,'bank',coalesce(b.bank,false),
  'only_open',b.fit>0 and b.only_open,'fit',b.fit,'programs',coalesce(b.progs,'[]'::jsonb),'ready',coalesce(b.current_readiness_score,0),'archived',b.archived_at is not null,'test',b.test,'came',b.created_at,'source',b.a->>'source',
