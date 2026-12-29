@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261228-brand" defer></script><script src="/assets/home-steps.js?v=20261228-match3" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261228-credit" defer></script><script src="/assets/home-steps.js?v=20261228-match3" defer></script>
 <script src="/assets/program-match.js?v=12" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1594,8 +1594,8 @@ wrap.innerHTML=`
 <div class="dpa-premium-title">Estimate your credit score.</div>
 <div id="creditScoreDisplay" class="dpa-premium-value">${leadData.credit_score}</div>
 <div class="dpa-premium-explain">Slide this bar to your estimated credit score.</div>
-<input id="creditScoreSlider" class="dpa-range" type="range" min="580" max="800" step="1" value="${leadData.credit_score}" oninput="dpaUpdatePremiumCredit(this.value)">
-<div class="dpa-range-labels"><span>580</span><span>690</span><span>800</span></div>
+<input id="creditScoreSlider" class="dpa-range" type="range" min="400" max="800" step="1" value="${leadData.credit_score}" oninput="dpaUpdatePremiumCredit(this.value)">
+<div class="dpa-range-labels"><span>400</span><span>600</span><span>800</span></div>
 <button type="button" id="creditNextBtn" class="dpa-submit ready" onclick="dpaCreditNext()">Continue</button>
 </div>`;
 }
@@ -1807,8 +1807,10 @@ dpaGoToStep(4);
 document.getElementById("finalTitle").textContent="Saving your personal plan...";
 document.getElementById("resultsIntro").textContent="We’re saving your results. Your PREPHUB sign-in email follows shortly.";
 
-const match=window.DpaProgramMatch?await window.DpaProgramMatch.find(leadData)||null:null;
-leadData.program_match=match?{count:match.count,apply:match.apply,track:match.track||""}:undefined;
+// Under 580 nothing we have fits yet, so they go straight to credit repair.
+const repair=leadData.credit_score<580;
+const match=!repair&&window.DpaProgramMatch?await window.DpaProgramMatch.find(leadData)||null:null;
+leadData.program_match=repair?{count:0,apply:false,track:"credit"}:match?{count:match.count,apply:match.apply,track:match.track||""}:undefined;
 let intakeResult={};
 try{
 intakeResult=await sendPrepHubIntake("qualification_final");
@@ -1835,7 +1837,7 @@ return;
 }
 
 // Next step: book the call. 100% ready opens Doug's calendar, under 100% opens Bobby's (the server decides from the saved score).
-if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,gaps:buildDeficiencyList().map(i=>i.key)})){
+if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,repair,gaps:buildDeficiencyList().map(i=>i.key)})){
 document.getElementById("finalSaving").hidden=true;
 return;
 }
