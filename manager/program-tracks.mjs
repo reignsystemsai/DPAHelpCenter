@@ -10,7 +10,7 @@ const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
 export const STOPS = [['cherry', 'Ready', 'DPA ready, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
-  ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
+  ['credit', 'Credit', 'the score is only the start, the report still needs a look'], ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
 export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
 const AR = {
@@ -95,18 +95,21 @@ let fill = 0;
 const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
 const down = (x, kx, ky, m) => { const e = kx > x ? 12 : -12; return kx === x ? 'V' + ky : 'V' + (m - 12) + 'L' + (x + e) + ' ' + m + 'H' + (kx - e) + 'L' + kx + ' ' + (m + 12) + 'V' + ky; };
 function comb(nodes, wires, trails, box, cls) {
+  const tiny = cls === 'fun-p', lh = tiny ? 15 : 17; // phones: smaller chips, tighter labels
   const id = 'ptNavy' + (++fill), w = [...wires].sort((p, q) => !!p[1] - !!q[1]).map(([d, on]) => `<path class="gl" d="${d}"/><path class="w${on ? '' : ' no'}" d="${d}"/>`).join('');
   const lights = trails.map((d, i) => { const sec = 5.2, t = `dur="${sec}s" begin="-${((i * 1.3) % sec).toFixed(2)}s" repeatCount="indefinite"`, m = `<animateMotion path="${d}" ${t}/>`;
     return `<path class="tail" pathLength="100" stroke-dasharray="7 100" stroke-dashoffset="7" d="${d}"><animate attributeName="stroke-dashoffset" from="7" to="-93" ${t}/></path><circle class="halo" r="9">${m}</circle><circle class="run" r="4.5">${m}</circle>`; }).join('');
-  const chips = nodes.map(({ x, y, r, n, t, s, go, red, side, note }) => { if (note) return `<g>${note.map(([q, nx, ny, c]) => `<text class="${c}" x="${nx}" y="${ny}">${q}</text>`).join('')}</g>`; const small = r < 27, g = r + (small ? 5 : 9), k = r + (small ? 9 : 13), lines = String(t).split('|'), low = y + r + (small ? 26 : 36), wide = Math.max(...lines.map(q => q.length), (s || '').length * .85) * 8.2 + 10;
-    return `<g class="nd${n ? '' : ' z'}${red ? ' red' : ''}"${go ? ` data-go="${go}" tabindex="0" role="button" aria-label="${lines.join(' ')}, ${n}"` : ''}><polygon class="pad" points="${hex(x, y, r + (small ? 8 : 15))}"/><polygon class="edge" points="${hex(x, y, g)}"/><polygon class="core" points="${hex(x, y, r + 3)}"/><path class="brk" d="${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => `M${x + i * k} ${y + j * (k - 9)}V${y + j * k}H${x + i * (k - 9)}`).join('')}"/><text class="q" x="${x}" y="${(y + r * .28).toFixed(1)}" font-size="${(r * .82).toFixed(1)}">${n}</text>`
-      + (side ? `<text class="a"${side < 0 ? ' style="text-anchor:end"' : ''} x="${x + side * (r + 24)}" y="${y + (s ? -1 : 5)}">${lines.join(' ')}</text>${s ? `<text class="b"${side < 0 ? ' style="text-anchor:end"' : ''} x="${x + side * (r + 24)}" y="${y + 17}">${s}</text>` : ''}`
-        : `<rect class="lb" x="${x - wide / 2}" y="${low - 15}" width="${wide}" height="${lines.length * 17 + (s ? 17 : 0) + 4}" rx="8"/>${lines.map((q, i) => `<text class="a m" x="${x}" y="${low + i * 17}">${q}</text>`).join('')}${s ? `<text class="b m" x="${x}" y="${low + lines.length * 17}">${s}</text>` : ''}`) + '</g>'; }).join('');
+  const chips = nodes.map(({ x, y, r, n, t, s, go, red, side, note }) => { if (note) return `<g>${note.map(([q, nx, ny, c]) => `<text class="${c}" x="${nx}" y="${ny}">${q}</text>`).join('')}</g>`; const small = r < 27, g = r + (tiny ? 5.5 : small ? 5 : 9), k = r + (tiny ? 8 : small ? 9 : 13), b = tiny ? 6 : 9, off = r + (tiny ? 16 : 24), lines = String(t).split('|'), low = y + r + (tiny ? 22 : small ? 26 : 36), wide = Math.max(...lines.map(q => q.length), (s || '').length * .85) * (tiny ? 6.6 : 8.2) + (tiny ? 6 : 10);
+    return `<g class="nd${n ? '' : ' z'}${red ? ' red' : ''}"${go ? ` data-go="${go}" tabindex="0" role="button" aria-label="${lines.join(' ')}, ${n}"` : ''}><polygon class="pad" points="${hex(x, y, r + (tiny ? 7 : small ? 8 : 15))}"/><polygon class="edge" points="${hex(x, y, g)}"/><polygon class="core" points="${hex(x, y, r + (tiny ? 2 : 3))}"/><path class="brk" d="${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => `M${x + i * k} ${y + j * (k - b)}V${y + j * k}H${x + i * (k - b)}`).join('')}"/><text class="q" x="${x}" y="${(y + r * .28).toFixed(1)}" font-size="${(r * .82).toFixed(1)}">${n}</text>`
+      + (side ? `<text class="a"${side < 0 ? ' style="text-anchor:end"' : ''} x="${x + side * off}" y="${y + (s ? -1 : 5)}">${lines.join(' ')}</text>${s ? `<text class="b"${side < 0 ? ' style="text-anchor:end"' : ''} x="${x + side * off}" y="${y + (tiny ? 14 : 17)}">${s}</text>` : ''}`
+        : `<rect class="lb" x="${x - wide / 2}" y="${low - (tiny ? 13 : 15)}" width="${wide}" height="${(lines.length + (s ? 1 : 0)) * lh + 4}" rx="8"/>${lines.map((q, i) => `<text class="a m" x="${x}" y="${low + i * lh}">${q}</text>`).join('')}${s ? `<text class="b m" x="${x}" y="${low + lines.length * lh}">${s}</text>` : ''}`) + '</g>'; }).join('');
   return `<svg class="${cls}" viewBox="0 0 ${box.join(' ')}" style="--navy:url(#${id}) #021124" role="group" aria-label="Where did the leads go"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>${w}${lights}${chips}</svg>`;
 }
-const OTHER = [['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['info', 'Missing|info']];
+const OTHER = [['credit', 'Credit'], ['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['info', 'Missing|info']];
 // A problem fills with everyone who has it. PREPHUB itself still counts each person once.
-export const has = (x, b) => b === 'cherry' ? x.bucket === 'cherry' : (x.blocks || [x.bucket]).includes(b);
+// A score they typed in isn't a credit check. Everyone in Prep stays in Credit until their report has been reviewed.
+const file = x => (window.mbPeople?.() || []).find(p => (p.ids || [p.id]).includes(x.id)) || {};
+export const has = (x, b) => b === 'credit' ? x.bucket !== 'cherry' && !file(x).rv : b === 'cherry' ? x.bucket === 'cherry' : (x.blocks || [x.bucket]).includes(b);
 export const count = (a, b) => a.filter(x => has(x, b) || (b === 'info' && has(x, 'none'))).length;
 // The road to closing, counted the same way as the DPA Department map.
 const filled = (w, ...k) => k.some(q => w[q] && !/^(—|-|no|none|pending|not .*|needed|select.*)$/i.test(String(w[q]).trim()));
@@ -120,26 +123,29 @@ export function road(ch, people = []) {
 // Ready: DPA ready, application, lender, then the lender's side and the realtor's side meet at clear to close. Everyone else: PREPHUB and what's in the way.
 const SPOT = {
   wide: { dpa: [180, 612, 37], app: [180, 746, 28], lender: [180, 880, 37], price: [70, 1046, 28], realtor: [300, 1046, 28], under: [70, 1180, 28], title: [190, 1180, 28], home: [300, 1180, 28], look: [410, 1180, 28], clear: [240, 1352, 37], done: [240, 1486, 28], hub: [670, 612, 37], list: [752, 746, 123, 28] },
-  tall: { dpa: [122, 188, 32], app: [122, 312, 24], lender: [122, 436, 32], price: [46, 566, 24], realtor: [204, 566, 24], under: [46, 690, 24], title: [122, 690, 24], home: [204, 690, 24], look: [286, 690, 24], clear: [122, 856, 32], done: [122, 976, 24], hub: [122, 1140, 32], list: [190, 1240, 86, 24] },
+  tall: { dpa: [78, 306, 26], app: [78, 432, 18], lender: [78, 530, 22], price: [38, 652, 18], realtor: [122, 652, 18], under: [38, 46, 18], title: [122, 46, 18], home: [214, 46, 18], look: [306, 46, 18], clear: [172, 174, 24], done: [172, 246, 18], hub: [216, 306, 26], list: [250, 376, 55, 16] },
 };
 function lower(size, dy, ch, other, rows) {
-  const S = SPOT[size], N = [], W = [], T = [], phone = size === 'tall', at = k => [S[k][0], S[k][1] + dy, S[k][2]], R = road(ch, window.mbPeople?.() || []), n = { dpa: ch.length, ...R };
+  const S = SPOT[size], N = [], W = [], T = [], phone = size === 'tall', [lx, ly, gap, lr] = S.list;
+  // One line down from Prep. Only the problems somebody has, the biggest first.
+  const live = rows.map(([k, t]) => [k, t, count(other, k)]).filter(q => q[2]).sort((p, q) => q[2] - p[2]);
+  // On a phone the closing steps use the full width, so they start under whichever side runs longer.
+  const turn = phone ? Math.max(728, ly + (live.length - 1) * gap + 38) : 0, late = ['under', 'title', 'home', 'look', 'clear', 'done'], at = k => [S[k][0], S[k][1] + dy + (late.includes(k) ? turn : 0), S[k][2]], R = road(ch, window.mbPeople?.() || []), n = { dpa: ch.length, ...R };
   const chip = (k, t, s, side, extra) => { const [x, y, r] = at(k); N.push({ x, y, r, n: n[k], t, s, side, go: k === 'dpa' ? 'list:cherry' : 'nav:crm', ...extra }); };
   const wire = (a, b, m) => { const [x, y] = at(a), [kx, ky] = at(b), d = down(x, kx, ky, m ?? (y + ky) / 2 + 4); W.push([`M${x} ${y}${d}`, n[b]]); return d; };
-  const bend = at('clear')[1] - at('clear')[2] - 32, lead = [wire('dpa', 'app'), wire('app', 'lender')], legs = { price: wire('lender', 'price'), realtor: wire('lender', 'realtor') }; legs.under = wire('price', 'under'); ['title', 'home', 'look'].forEach(k => { legs[k] = wire('realtor', k); });
+  const bend = at('clear')[1] - at('clear')[2] - 32, lead = [wire('dpa', 'app'), wire('app', 'lender')], split = phone ? 612 + dy : undefined, fan = phone ? turn + dy : undefined, legs = { price: wire('lender', 'price', split), realtor: wire('lender', 'realtor', split) }; legs.under = wire('price', 'under', fan); ['title', 'home', 'look'].forEach(k => { legs[k] = wire('realtor', k, fan); });
   ['under', 'title', 'home', 'look'].forEach(k => wire(k, 'clear', bend)); wire('clear', 'done');
   const tail = R.app ? lead[0] + (R.lender ? lead[1] + (R.price ? legs.price + (R.under ? legs.under : '') : R.realtor ? legs.realtor : '') : '') : '';
-  chip('dpa', 'Ready', 'DPA ready', phone ? 1 : -1, { red: 1 }); chip('app', 'Loan application', '', 1); chip('lender', 'Lender', 'pre-approval', 1); chip('price', 'Appraisal', phone ? '' : 'lender side', !phone); chip('realtor', 'Realtor', 'after approval', 1);
+  const right = phone ? 0 : 1; chip('dpa', 'Ready', 'DPA ready', -right, { red: 1 }); chip('app', 'Loan application', '', right); chip('lender', 'Lender', 'pre-approval', right); chip('price', 'Appraisal', 'lender side', right); chip('realtor', 'Realtor', 'after approval', right);
   chip('under', phone ? 'Under-|writing' : 'Underwriting', '', 0); chip('title', 'Title|company', '', 0); chip('home', 'Home|insurance', '', 0); chip('look', 'Home|inspector', '', 0); chip('clear', 'Clear to close', 'both sides done', 1); chip('done', 'Closed', '', 1);
-  // One line down from Prep. Only the problems somebody has, the biggest first.
-  const [hx, hy, hr] = at('hub'), [lx, ly, gap, lr] = S.list, live = rows.map(([k, t]) => [k, t, count(other, k)]).filter(q => q[2]).sort((p, q) => q[2] - p[2]);
+  const [hx, hy, hr] = at('hub');
   live.forEach(([k, t, q], i) => { const y = ly + dy + i * gap, d = `M${hx} ${hy}V${y - 12}L${hx + 12} ${y}H${lx}`; W.push([d, q]); N.push({ x: lx, y, r: lr, n: q, t: t.replace('|', ' '), side: 1, go: 'list:' + k }); if (i % 2 === 0) T.push(d); });
   // The crossover: when the last problem is fixed, that person leaves Prep and becomes ready.
-  const near = other.filter(x => (x.blocks || [x.bucket]).length === 1).length, [dx, dY, dr] = at('dpa'), cross = `M${hx} ${hy}` + (phone ? `H19L7 ${hy - 12}V${dY + 12}L19 ${dY}H${dx}` : `H${dx}`), say = `${near} one step away`, sub = phone ? 'fixed = ready' : 'fix it and they cross to Ready';
+  const near = other.filter(x => (x.blocks || [x.bucket]).length === 1).length, [dx, dY, dr] = at('dpa'), cross = `M${hx} ${hy}H${dx}`, say = `${near} one step away`, sub = 'fix it and they cross to Ready', mid = (hx + dx) / 2;
   W.push([cross, near]); if (near) T.push(cross);
-  N.push({ n: near, note: phone ? [[say, 20, hy - 106, 'a'], [sub, 20, hy - 88, 'b']] : [[say, (hx + dx) / 2, hy - 14, 'a m'], [sub, (hx + dx) / 2, hy + 25, 'b m']] });
+  N.push({ n: near, note: phone ? [[near + ' one', mid, hy - 23, 'a m'], ['step away', mid, hy - 9, 'a m'], ['fixed =', mid, hy + 17, 'b m'], ['ready', mid, hy + 30, 'b m']] : [[say, mid, hy - 14, 'a m'], [sub, mid, hy + 25, 'b m']] });
   N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'Prep', s: 'PREPHUB', side: 1, go: 'nav:prephub' });
-  return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr], end: Math.max(at('done')[1], hy, live.length ? ly + dy + (live.length - 1) * gap : 0) + 62 };
+  return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr], end: Math.max(at('done')[1], hy, live.length ? ly + dy + (live.length - 1) * gap : 0) + (phone ? 40 : 62) };
 }
 // Every program drops into one shared line, and that line goes to Ready and to Prep. People not sure of their score wait in the list below.
 function overview(all) {
@@ -155,11 +161,14 @@ function overview(all) {
     });
     return comb(N, W, T, [940, end], 'fun-w');
   };
+  // Phones read the same picture in one look: five small programs across, then Ready and Prep side by side.
   const tall = () => {
-    const { N, W, T, tail, dpa, hub, end } = lower('tall', 646, ch, other, OTHER), first = 'M180 50'; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
+    const { N, W, T, tail, dpa, hub, end } = lower('tall', 0, ch, other, OTHER), first = 'M180 36', xs = [38, 109, 180, 251, 322], short = { zero: 'any income', fha: '580–599', bank: '660+' };
+    N.push({ x: 180, y: 36, r: 24, n: a.length, t: 'Leads came in', s: F.cur === 'all' ? 'all time' : SPANS.find(q => q[0] === F.cur)[1].toLowerCase(), side: 1 });
     each.forEach(({ k, t, s, n, c, o }, i) => {
-      const x = 130, y = 168 + i * 122, p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H${x}`, l = `H334L346 ${y + 12}V${dpa[1] - 82}L334 ${dpa[1] - 70}H134L122 ${dpa[1] - 58}V${dpa[1]}`, q = `H334L346 ${y + 12}V${hub[1] - 74}L334 ${hub[1] - 62}H${hub[0] + 12}L${hub[0]} ${hub[1] - 50}V${hub[1]}`;
-      W.push([first + p, n], [`M${x} ${y}${l}`, c], [`M${x} ${y}${q}`, o]); N.push({ x, y, r: 26, n, t, s, go: 'page:' + k }); if (c) T.push(first + p + l + tail); if (o) T.push(first + p + q);
+      const x = xs[i], y = 128, p = down(180, x, y, 86), edge = i === 0 ? `V210L${x + 12} 222` : i === 4 ? `V210L${x - 12} 222` : 'V222', l = `${edge}H${dpa[0]}V${dpa[1]}`, q = `${edge}H${hub[0]}V${hub[1]}`;
+      W.push([first + p, n], [`M${x} ${y}${l}`, c], [`M${x} ${y}${q}`, o]); N.push({ x, y, r: 19, n, t: t.replace(' and ', ' +|').replace(/ (programs|down|loan)$/, '|$1'), s: short[k] || s.replace(' score', ''), go: 'page:' + k });
+      if (c) T.push(first + p + l + tail); if (o) T.push(first + p + q);
     });
     return comb(N, W, T, [360, end], 'fun-p');
   };
@@ -167,9 +176,9 @@ function overview(all) {
 }
 function single(a, k) {
   const t = TRACKS.find(q => q[0] === k), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry'), rows = OTHER;
-  const make = (size, dy, x, y, r, box, cls, far) => { const { N, W, T, tail, dpa, hub, end } = lower(size, dy, ch, other, rows), l = down(x, dpa[0], dpa[1], dpa[1] - dpa[2] - 38), q = far ? far(hub) : down(x, hub[0], hub[1], hub[1] - hub[2] - 38), m = `M${x} ${y}`;
+  const make = (size, dy, x, y, r, box, cls) => { const { N, W, T, tail, dpa, hub, end } = lower(size, dy, ch, other, rows), l = down(x, dpa[0], dpa[1], dpa[1] - dpa[2] - (cls === 'fun-p' ? 28 : 38)), q = down(x, hub[0], hub[1], hub[1] - hub[2] - (cls === 'fun-p' ? 28 : 38)), m = `M${x} ${y}`;
     W.push([m + l, ch.length], [m + q, other.length]); if (ch.length) T.push(m + l + tail); if (other.length) T.push(m + q); N.push({ x, y, r, n: a.length, t: t[1], s: t[4], side: 1 }); return comb(N, W, T, [box, end], cls); };
-  return make('wide', -398, 470, 62, 42, 940, 'fun-w') + make('tall', 0, 180, 50, 34, 360, 'fun-p', h => `V102L192 114H334L346 126V${h[1] - 74}L334 ${h[1] - 62}H${h[0] + 12}L${h[0]} ${h[1] - 50}V${h[1]}`);
+  return make('wide', -398, 470, 62, 42, 940, 'fun-w') + make('tall', -152, 180, 36, 24, 360, 'fun-p');
 }
 
 // People, in the same rows as every other page.
@@ -181,7 +190,7 @@ function answers(x) {
 }
 function detail(x) {
   const fit = x.programs.filter(p => !p.later), later = x.programs.filter(p => p.later), li = (t, s, b) => H('li', '', H('span', '', t, H('small', '', s)), H('b', '', b)), day = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  return H('div', 'pt-d', H('div', '', H('h4', '', x.blocks.length ? 'In the way' : 'Nothing in the way'), x.blocks.length ? H('ul', 'pt-why', x.blocks.map(b => H('li', '', WHY[b](x)))) : H('p', '', x.open ? 'Score, income, work and taxes all check out.' : 'Score, income, work, taxes and savings all check out.'), x.open ? H('h4', '', 'Still to talk about') : null, x.open ? H('ul', 'pt-why', x.open.map(b => H('li', '', WHY[b](x)))) : null, H('h4', '', 'What they told you'), answers(x)),
+  return H('div', 'pt-d', H('div', '', H('h4', '', x.blocks.length ? 'In the way' : 'Nothing in the way'), x.blocks.length ? H('ul', 'pt-why', x.blocks.map(b => H('li', '', WHY[b](x)))) : H('p', '', x.open ? 'Score, income, work and taxes all check out.' : 'Score, income, work, taxes and savings all check out.'), x.open ? H('h4', '', 'Still to talk about') : null, x.open ? H('ul', 'pt-why', x.open.map(b => H('li', '', WHY[b](x)))) : null, has(x, 'credit') ? H('h4', '', 'Credit') : null, has(x, 'credit') ? H('p', '', file(x).rc ? 'Report is in. It still needs a review.' : 'No credit report yet. Get it, then review it.') : null, H('h4', '', 'What they told you'), answers(x)),
     H('div', '', H('h4', '', 'Programs'), x.only_open ? H('p', '', 'Their income is over the other limits. This one has no income limit.') : null, x.track === 'fha' ? H('p', '', `FHA takes 580 and up. On a ${money(x.price)} home, plan for ${money(x.need)} with the appraisal and inspection.`) : null, x.bank ? H('p', '', `Loan using 12 months of bank statements. Plan for ${money(x.need)}, plus closing costs.`) : null,
       fit.length ? H('ul', 'pt-prog', fit.map(p => li(p.name, p.agency + (p.where === 'city' ? '. The home must be inside city limits.' : ''), p.amount ? 'Up to ' + money(p.amount) : 'Ask'))) : null, later.length ? [H('h4', '', 'Out of money right now'), H('ul', 'pt-prog off', later.map(p => li(p.name, p.opens_on ? 'Expected ' + day(p.opens_on) : 'No date yet', p.amount ? money(p.amount) : '')))] : null, fit.length ? H('p', 'note', 'Confirm funds before you quote.') : null));
 }
@@ -194,7 +203,7 @@ function row(x) {
 }
 function group(b, title, sub, rows, total) {
   const id = page + b, on = opened.has(id), r = H('div', 'rg'); r.innerHTML = '<svg width="68" height="68"><circle cx="34" cy="34" r="30"/><circle class="z" cx="34" cy="34" r="30" stroke-dasharray="188.5" stroke-dashoffset="' + 188.5 * (1 - rows.length / (total || 1)) + '"' + (rows.length ? '' : ' style="stroke:transparent"') + '/></svg>'; r.append(H('b', '', rows.length));
-  const head = btn('', r, H('div', '', H('h3', '', title), H('p', '', `${rows.length} ${rows.length === 1 ? 'person' : 'people'} · ${b !== 'cherry' && rows.some(x => x.bucket !== b) ? rows.filter(x => x.bucket === b).length + ' start here · ' : ''}${sub}`)), H('div', 'r', ''), H('span', 'ch', '⌄')), g = H('div', 'card gp' + (on ? ' open' : '')); g.dataset.g = b; head.setAttribute('aria-expanded', on); head.onclick = () => { opened[on ? 'delete' : 'add'](id); draw(); };
+  const head = btn('', r, H('div', '', H('h3', '', title), H('p', '', `${rows.length} ${rows.length === 1 ? 'person' : 'people'} · ${b !== 'cherry' && b !== 'credit' && rows.some(x => x.bucket !== b) ? rows.filter(x => x.bucket === b).length + ' start here · ' : ''}${sub}`)), H('div', 'r', ''), H('span', 'ch', '⌄')), g = H('div', 'card gp' + (on ? ' open' : '')); g.dataset.g = b; head.setAttribute('aria-expanded', on); head.onclick = () => { opened[on ? 'delete' : 'add'](id); draw(); };
   g.append(head, H('div', 'bd', H('div', 'pr hd', ['Person', 'Tap to call', 'Score + income', 'Home price', 'Money open', 'Next step'].map(q => H('span', '', q))), rows.length ? rows.map(row) : H('p', 'note', 'Nobody here in this window.'))); return g;
 }
 function go(where) {
@@ -207,8 +216,8 @@ export function draw() {
   if (error || !P.length) return root.replaceChildren(H('p', 'note', error || (busy ? 'Sorting your leads…' : 'No leads yet.')));
   const t = TRACKS.find(q => q[0] === page), a = mine(base(F.loc)), n = b => a.filter(x => has(x, b)).length, one = a.filter(x => x.blocks.length === 1).length, wide = H('div', 'fun-s'); wide.innerHTML = t ? single(a, page) : overview(a);
   wide.querySelectorAll('[data-go]').forEach(g => { g.onclick = () => go(g.dataset.go); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(g.dataset.go); } }; });
-  const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved), road(a, window.mbPeople?.() || [])]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved), road(a, window.mbPeople?.() || [])]);
-  const list = STOPS.filter(([b]) => n(b) || !['none', 'info', 'score'].includes(b));
+  const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved + has(x, 'credit')), road(a, window.mbPeople?.() || [])]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved + has(x, 'credit')), road(a, window.mbPeople?.() || [])]);
+  const list = [...STOPS.slice(0, 1), ...STOPS.filter(q => q[0] === 'credit'), ...STOPS.slice(1).filter(q => q[0] !== 'credit')].filter(([b]) => n(b) || !['none', 'info', 'score'].includes(b));
   root.replaceChildren(H('div', 'card cv-hero', bar(t ? t[2] : 'PROGRAM ', t ? t[3] : 'TRACKS'), filters(P.filter(x => inL(x, F.loc) && inDays(x, F.cur) && inWho(x, F.who) && (!t || x.track === page))), H('p', 'note', `Showing ${a.length} of ${P.length} people${at ? ' · as of ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`),
     H('div', 'cv-strip', stat('Ready', n('cherry')), stat('One step away', one), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
     H('div', 'card fun', H('h3', '', 'Where did the leads go'), H('p', 'note', 'Someone with more than one problem fills each one, but they’re still one person in Prep.'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => has(x, b) || stay.get(x.id)?.includes(b)).sort((p, q) => (q.bucket === b) - (p.bucket === b)), a.length)));
@@ -245,6 +254,7 @@ export function mount() {
 if (typeof document !== 'undefined' && document.body) {
   const ready = () => document.body.classList.contains('mb-on') && document.querySelector('.content') && document.querySelector('.nav-btn[data-view="crm"]');
   if (ready()) mount(); else { const o = new MutationObserver(() => { if (ready()) { o.disconnect(); setTimeout(mount); } }); o.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  window.addEventListener('mb-people', () => { if (P.length && document.getElementById('view-program-tracks')?.classList.contains('active') && !document.activeElement?.closest?.('#programTracks select, #programTracks input')) draw(); });
   // Someone new came in or something changed: refresh, unless a person is mid-answer.
   window.addEventListener('manager-data-changed', () => { if (document.getElementById('view-program-tracks')?.classList.contains('active') && !document.activeElement?.closest?.('#programTracks select, #programTracks input')) load(); });
 }
