@@ -125,7 +125,7 @@ export const GOOD_INCOME = 70000;
 export const wanted = (c, score, rich) => { const s = c.lead.credit_score || 0; return (score === 'all' || (score === '640' ? s >= 640 : score === '580' ? s >= 580 && s < 600 : s >= 600 && s < 640)) && (!rich || (c.lead.household_income || 0) >= GOOD_INCOME); };
 export const canSend = (c, sent, now = Date.now()) => !c.missing && !c.archived && c.programs.length > 0 && !(sent[c.lead_id] && now - new Date(sent[c.lead_id]) < 7 * 864e5);
 /** 580 to 599: FHA takes 580 and up with 3.5% down. Same rule as the website: $5,000 or more saved, home price up to 4.5 times income. */
-export const SAVED = { 0: ['$0 saved', 0], '2500-5000': ['$2,500 to $5,000 saved', 2500], '5000-10000': ['$5,000 to $10,000 saved', 5000], '10000-15000': ['$10,000 to $15,000 saved', 10000], '15000-20000': ['$15,000 to $20,000 saved', 15000], '20000+': ['$20,000+ saved', 20000] };
+export const SAVED = { 0: ['$0 saved', 0], '2500-5000': ['$2,500 to $5,000 saved', 2500], '5000-10000': ['$5,000 to $10,000 saved', 5000], '10000-15000': ['$10,000 to $15,000 saved', 10000], '15000-20000': ['$15,000 to $20,000 saved', 15000], '20000+': ['$20,000+ saved', 20000], '20000-30000': ['$20,000 to $30,000 saved', 20000], '30000-50000': ['$30,000 to $50,000 saved', 30000], '50000+': ['$50,000+ saved', 50000] };
 export const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' };
 export function fhaCall(l) {
   const price = Number(l.home_price) || 0, saved = SAVED[l.assessment?.savings_range], down = Math.round(price * 0.035);

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261228-brand" defer></script><script src="/assets/home-steps.js?v=20261228-match3" defer></script>
-<script src="/assets/program-match.js?v=10" defer></script>
+<script src="/assets/program-match.js?v=11" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -620,7 +620,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-eg">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-why">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -1610,7 +1610,7 @@ wrap.innerHTML=`
 <input id="incomeSlider" class="dpa-range" type="range" min="60000" max="200000" step="1000" value="${leadData.household_income}" oninput="dpaUpdatePremiumIncome(this.value)">
 <div class="dpa-range-labels"><span>$60K</span><span>$130K</span><span>$200K</span></div>
 <div class="hh" role="group" aria-label="People who will live in the home"><span>People in the home</span><div>${[1,2,3,4,5,6].map(n=>`<button type="button" aria-pressed="${leadData.household_size===n}" onclick="dpaSelectHousehold(this,${n})">${n===6?"6+":n}</button>`).join("")}</div></div>
-<div class="hh hh-save" role="group" aria-label="Money set aside to go toward purchasing a home"><span>How much money do you have set aside to go toward purchasing a home?</span><div>${[["0","$0"],["2500-5000","$2,500 to $5,000"],["5000-10000","$5,000 to $10,000"],["10000-15000","$10,000 to $15,000"],["15000-20000","$15,000 to $20,000"],["20000+","$20,000+"]].map(([v,t])=>`<button type="button" aria-pressed="${leadData.savings_range===v}" onclick="dpaSelectSavings(this,'${v}')">${t}</button>`).join("")}</div></div>
+<div class="hh hh-save" role="group" aria-label="Money set aside to go toward purchasing a home"><span>How much money do you have set aside to go toward purchasing a home?</span><div>${[["0","$0"],["2500-5000","$2,500 to $5,000"],["5000-10000","$5,000 to $10,000"],["10000-15000","$10,000 to $15,000"],["15000-20000","$15,000 to $20,000"],["20000-30000","$20,000 to $30,000"],["30000-50000","$30,000 to $50,000"],["50000+","$50,000+"]].map(([v,t])=>`<button type="button" aria-pressed="${leadData.savings_range===v}" onclick="dpaSelectSavings(this,'${v}')">${t}</button>`).join("")}</div></div>
 <button type="button" id="incomeNextBtn" class="dpa-submit" onclick="dpaIncomeNext()" disabled>Continue</button>
 </div>`;
 }
@@ -1829,8 +1829,8 @@ if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),mat
 document.getElementById("finalSaving").hidden=true;
 const num=document.getElementById("finalScoreNum");
 document.querySelector("#screenFinal .dpa-score-label").textContent="PROGRAM MATCH";
-num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":match.apply&&match.short?"100%":String(match.count);
-document.getElementById("finalScoreStatus").textContent=match.apply&&match.short?"One thing left: savings":match.track==="fha"?"Home loan match":match.count===0?"No matches right now":!match.apply?"Within reach":match.count===1?"Program to go after":"Programs to go after";
+num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":match.track==="bank"?"1099":match.apply&&match.short?"100%":String(match.count);
+document.getElementById("finalScoreStatus").textContent=match.apply&&match.short?"One thing left: savings":match.track==="fha"||match.track==="bank"?"Home loan match":match.count===0?"No matches right now":!match.apply?"Within reach":match.count===1?"Program to go after":"Programs to go after";
 return;
 }
 
