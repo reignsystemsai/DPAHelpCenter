@@ -58,7 +58,7 @@
     const next = make('div', '', 'pm-next'), b = make('button', 'See Savings & Fees', 'dpa-final-btn'); b.type = 'button'; b.onclick = go.savings; next.append(b);
     const list = make('ul', '', 'pm-list');
     for (const p of m.programs.slice(0, 10)) { const li = make('li'); li.append(make('span', WHERE[p.where] || 'Program'), make('b', p.amount ? 'Up to ' + money(p.amount) : 'Amount varies')); list.append(li); }
-    box.replaceChildren(make('div', 'Your program match', 'dpa-question-kicker'), h, make('p', `You told us you have $0 saved. ${NEED} On a ${money(who.price)} home, plan for about ${upfront(who.price)}.`, 'sub'), next,
+    box.replaceChildren(make('div', 'Your program match', 'dpa-question-kicker'), h, make('p', `You told us you have $0 saved. ${NEED} On a ${money(who.price)} home, plan for about ${upfront(who.price)}.`, 'sub'), make('p', 'That money may be a gift. And depending on how your contract is negotiated, you could get all, some or none of it back at closing.', 'pm-save'), next,
       make('p', `You may qualify for ${m.count} program${m.count === 1 ? '' : 's'}${place ? ' in ' + place : ''}:`, 'pm-may'), list, make('p', FINE, 'pm-fine'));
     box.hidden = false; h.focus({ preventScroll: true });
     (document.getElementById('fx') || box).scrollIntoView({ behavior: 'smooth', block: 'start' });
