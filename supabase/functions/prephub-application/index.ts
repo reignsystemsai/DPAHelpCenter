@@ -119,7 +119,7 @@ async function sendApplicationLink(body: Record<string, unknown>, resume: boolea
       .not('details','is',null).gte('created_at',new Date(Date.now()-86_400_000).toISOString())
       .order('created_at',{ascending:false}).limit(1).maybeSingle();
     check(pending.error);
-    if (!existing.data && !pending.data) return;
+    if (!existing.data && !pending.data) return crypto.randomUUID(); // same answer either way
     details = pending.data?.details || null;
   }
 
@@ -127,7 +127,7 @@ async function sendApplicationLink(body: Record<string, unknown>, resume: boolea
   const recent = await db.from('prephub_application_starts').select('id').eq('email',email)
     .gte('created_at',cutoff).limit(1).maybeSingle();
   check(recent.error);
-  if (recent.data) return;
+  if (recent.data) return recent.data.id;
 
   const apiKey = Deno.env.get('RESEND_API_KEY');
   if (!apiKey) throw new RequestError('Secure email is temporarily unavailable.',503);
@@ -145,9 +145,9 @@ async function sendApplicationLink(body: Record<string, unknown>, resume: boolea
         'Idempotency-Key':'dpa-application-access/'+pending.data.id},
       body:JSON.stringify({
         from:'DPA Help Center <ready@mail.dpahelpcenter.com>',to:[email],
-        subject:'Your secure DPA Help Center application link',
-        html:renderDpaAccessEmail("application",{...publisher,accessUrl:link.href}),
-        text:'Start or resume your DPA Help Center application: '+link.href+'\n\nIf you did not request a link, you can ignore this email.'
+        subject:'Your DPA Help Center application code',
+        html:renderDpaAccessEmail("application",{...publisher,accessUrl:link.href,code:data.properties.email_otp}),
+        text:'Your code: '+data.properties.email_otp+'\n\nEnter it on the application page, or open your application here: '+link.href+'\n\nIf you did not request this, you can ignore this email.'
       })
     });
     if (!response.ok) throw Error('Could not send the application link');
@@ -155,6 +155,7 @@ async function sendApplicationLink(body: Record<string, unknown>, resume: boolea
     await db.from('prephub_application_starts').delete().eq('id',pending.data.id);
     throw new RequestError('We could not send your secure link. Please try again.',503);
   }
+  return pending.data.id;
 }
 
 function revisionAndStep(body: any) {
@@ -256,8 +257,7 @@ Deno.serve(async (req: Request) => {
     try {body = JSON.parse(raw);} catch {throw new RequestError('Invalid request.', 400);}
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new RequestError('Invalid request.',400);
     if (body.action === 'start_intake' || body.action === 'resume_link') {
-      await sendApplicationLink(body,body.action === 'resume_link');
-      return reply({ok:true});
+      return reply({ok:true,startId:await sendApplicationLink(body,body.action === 'resume_link')});
     }
     const token = req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
     if (!token) throw new RequestError('Sign in to continue.', 401);
