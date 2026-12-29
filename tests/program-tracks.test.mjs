@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { keep, move } from '../manager/program-lanes.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { keep, move } from '../manager/program-tracks.mjs';
 const x = { archived: false, lane: '640', bucket: 'cherry', programs: [{ slug: 'a' }, { slug: 'b', later: true }], saved: '10000-15000', pay: 'w2', income: 80000, gap: 0 }, f = { arch: false };
 test('filters', () => { assert(keep(x, f)); assert(keep(x, { ...f, program: 'a' })); assert(!keep(x, { ...f, program: 'b' })); assert(keep(x, { ...f, saved: '5000-10000' })); assert(!keep(x, { ...f, saved: '20000-30000' })); assert(!keep({ ...x, saved: null }, { ...f, saved: '2500-5000' })); assert(keep({ ...x, saved: null }, { ...f, saved: 'ask' })); assert(!keep(x, { ...f, pay: '1099' })); assert(!keep(x, { ...f, income: '90000' })); assert(!keep({ ...x, archived: true }, f)); });
 test('next move', () => { assert.match(move(x), /Call now/); assert.match(move({ ...x, gap: 1000 }), /\$1,000 short/); assert.match(move({ ...x, bucket: 'ask', need: 4000 }), /\$4,000/); });
