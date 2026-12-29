@@ -582,6 +582,11 @@
   });
   const startForm = el('application-start');
   const stateSelector = startForm.elements.namedItem('state');
+  // Coming straight from the match page: fill in what they already told us.
+  try {
+    const known = JSON.parse(sessionStorage.getItem('dpa-apply-prefill') || 'null');
+    if (known) for (const name of ['firstName','lastName','email','phone']) { const box = startForm.elements.namedItem(name); if (box && !box.value && typeof known[name] === 'string') box.value = known[name].slice(0, 254); }
+  } catch { /* They can type it. */ }
   const assistanceAmounts = new Map([['FL', '$35,000']]);
   function showApplicationOffer(state) {
     const amount = assistanceAmounts.get(state);

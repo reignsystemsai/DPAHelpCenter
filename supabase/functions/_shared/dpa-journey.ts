@@ -4,7 +4,8 @@ import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {bookingLink} from "./booking-link.ts";
 import {letterWords,renderDpaReadinessEmail,renderCompactDpaReadinessSms,dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {creditContent,creditEmail,creditHandoff,creditTemplate} from "./prephub-credit-delivery.mjs";
-import {prephubEntry,noSavings,savingsPage} from "./prephub-entry.ts";
+import {prephubEntry} from "./prephub-entry.ts";
+import {savingsShort,savingsPage} from "./savings-short.ts";
 
 export const stages:Record<string,string>={
  ready:"ready",workshop_watched:"watched",workshop_unwatched_24h:"unwatched",
@@ -52,10 +53,11 @@ async function compact(db:any,lead:string,links:{action:string,url:string}[]){
 }
 
 export async function makeJourneyEmail(db:any,job:any,settings:{business:string,address:string,unsubscribeUrl:string,state?:string},tracking:any){
- // $0 saved comes first, whatever else is true: savings is the one thing in their way.
+ // Short on savings comes first, whatever else is true: savings is the one thing in their way.
  if(job.step==="ready"){
    const lead=verified(await db.from("prephub_leads").select("assessment").eq("id",job.lead_id).single()) as {assessment?:unknown};
-   if(noSavings(lead.assessment)){const save=await savingsPage(db,job.lead_id);return renderDpaReadinessEmail("nosave",{...settings,firstName:job.first_name,bookUrl:await bookingLink(job.lead_id),savingsUrl:tracking?tracking.link(save):save});}
+   const short=savingsShort(lead.assessment);
+   if(short){const save=await savingsPage(db,job.lead_id);return renderDpaReadinessEmail("nosave",{...settings,short,firstName:job.first_name,bookUrl:await bookingLink(job.lead_id),savingsUrl:tracking?tracking.link(save):save});}
  }
  if(job.step==="ready"){
    const handoff=await creditHandoff(db,job.lead_id);
@@ -88,7 +90,7 @@ export async function makeJourneySms(db:any,job:any){
  if(!stage)throw Error("Unknown DPA readiness milestone");
  const lead=verified(await db.from("prephub_leads").select("assessment,zip,phone,nurture_state")
    .eq("id",job.lead_id).single()) as {assessment?:Record<string,unknown> | null,zip?:string,phone?:string,nurture_state?:string};
- if(stage==="ready"&&noSavings(lead.assessment)){
+ if(stage==="ready"&&savingsShort(lead.assessment)){
    const body=renderCompactDpaReadinessSms("nosave",{firstName:job.first_name,savingsUrl:"https://dpahelpcenter.com/prephub/?view=savings"});
    if(dpaReadinessSmsSegments(body).segments>2)throw Error("DPA journey SMS is over two segments");
    return body;

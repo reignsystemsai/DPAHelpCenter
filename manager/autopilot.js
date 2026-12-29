@@ -1,6 +1,6 @@
 import {renderDpaAccessEmail,renderDpaAuditEmail} from "./dpa-email-brand.mjs";
 import {preparationEmailHtml} from "./prephub-plan-email.mjs";
-import {renderDpaReadinessEmail,renderCompactDpaReadinessSms,DPA_READINESS_STAGES,READY_LETTERS,hasReadyText} from "./dpa-readiness-templates.mjs?v=5";
+import {renderDpaReadinessEmail,renderCompactDpaReadinessSms,DPA_READINESS_STAGES,READY_LETTERS,hasReadyText} from "./dpa-readiness-templates.mjs?v=6";
 import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs";
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
 import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=15";

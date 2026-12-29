@@ -133,14 +133,15 @@ export function fhaCall(l) {
   const enough = saved && saved[1] >= 5000;
   const fits = price > 0 && price <= (Number(l.household_income) || 0) * 4.5 && price * 0.965 <= 541287;
   const step = !price ? 'price' : !papers ? 'papers' : !fits ? 'income' : !saved ? 'ask' : enough ? 'ready' : 'boost';
-  return { step, down, papers };
+  const short = saved && price && ({ 0: 0, '2500-5000': 5000, '5000-10000': 10000, '10000-15000': 15000, '15000-20000': 20000 })[l.assessment.savings_range] < down + 1000;
+  return { step, down, papers, short: !!short };
 }
 const FHA = { ready: ['Ready for FHA', 'Go now. They have $5,000 or more saved. Send them to the application.'], ask: ['Ask savings', 'Ask how much they have saved. The rest lines up for FHA.'], boost: ['Get to 600', 'Under $5,000 saved. Getting to 600 could open down payment assistance.'], income: ['Home price too high', 'Talk about a lower home price. This one looks high for their income or for the FHA limit.'], papers: ['Work or taxes first', 'Two years of work and tax returns still need to be finished.'], price: ['Needs home price', 'Add their home price to their record.'] };
 const FHA_ORDER = Object.keys(FHA);
 const fhaRow = l => { const f = fhaCall(l), [pill, say] = FHA[f.step], a = l.assessment || {};
   return `<details class="sd-card"><summary><span class="sd-name"><b>${esc(`${l.first_name || ''} ${l.last_name || ''}`.trim() || 'No name')}</b><small>${esc([l.city, l.credit_score + ' score', l.household_income && money(l.household_income) + ' income', SAVED[a.savings_range]?.[0], PAY[a.pay_type]].filter(Boolean).join(' · '))}</small></span>
     <span class="sd-amt">${f.down ? `<small>3.5% down</small>${money(f.down)}` : ''}</span><span class="sd-pill ${f.step === 'ready' ? 'ok' : 'mid'}">${pill}</span></summary>
-    <p class="sd-open"><b>${say}</b>${l.home_price ? ` Home price ${money(l.home_price)}, so ${money(f.down)} down plus closing costs.` : ''}${l.credit_score === 580 ? ' 580 is the lowest the form allows, so confirm the score.' : ''}</p></details>`; };
+    <p class="sd-open"><b>${say}</b>${l.home_price ? ` Home price ${money(l.home_price)}, so ${money(f.down)} down plus closing costs.` : ''}${f.short ? ` They’re short. They need at least ${money(f.down + 1000)} with the appraisal and inspection. It may be a gift.` : ''}${l.credit_score === 580 ? ' 580 is the lowest the form allows, so confirm the score.' : ''}</p></details>`; };
 
 /** What a 600 to 639 client can get today against what a 640 score would add. */
 export function nowVs640(c) {
