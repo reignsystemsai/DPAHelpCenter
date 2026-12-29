@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { keep, move, inL, inDays, road, maps, TRACKS, has, count } from '../manager/program-tracks.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { keep, move, inL, inDays, road, maps, TRACKS, has, count, settle, inWho, once } from '../manager/program-tracks.mjs';
 const x = { track: 'local', city: 'Fort Lauderdale', came: '2026-12-27T15:00:00Z', bucket: 'cherry', programs: [{ slug: 'a' }, { slug: 'b', later: true }], score: 640, saved: '10000-15000', pay: 'w2', income: 80000, gap: 0 };
 test('filters', () => { assert(keep(x, {})); assert(keep(x, { program: 'a' })); assert(!keep(x, { program: 'b' })); assert(keep(x, { saved: '5000-10000' })); assert(!keep(x, { saved: '20000-30000' })); assert(keep({ ...x, saved: null }, { saved: 'ask' })); assert(!keep(x, { pay: '1099' })); assert(!keep(x, { income: '90000' })); assert(!keep(x, { score: '660' })); });
 test('city', () => { assert(inL(x, 'All Florida')); assert(inL(x, 'c:Fort Lauderdale')); assert(!inL(x, 'c:Miami')); assert(inL(x, 'Fort Lauderdale area')); });
@@ -20,3 +20,12 @@ for(const [name,set] of [['full',a],['one each',a.filter(x=>x.id%7===0)]])for(co
 assert(n > 100); assert.equal(bad, 0);
 });
 test('problems fill, people count once', () => { const a = [{ bucket: 'taxes', blocks: ['taxes', 'job'] }, { bucket: 'job', blocks: ['job'] }, { bucket: 'cherry', blocks: [] }]; assert.equal(count(a, 'job'), 2); assert.equal(count(a, 'taxes'), 1); assert(has(a[2], 'cherry')); assert(!has(a[0], 'cherry')); });
+
+test('ready is DPA ready', () => { const b = (blocks, ready, score = 650) => settle({ bucket: blocks[0], blocks, ready, score, track: 'local' });
+  assert.equal(b(['ask'], 100).bucket, 'cherry'); assert.equal(b(['price', 'ask'], 100).bucket, 'cherry'); assert.equal(b(['ask'], 75).bucket, 'cherry'); assert.equal(b(['ask'], 75, 590).bucket, 'ask'); assert.equal(b(['price', 'ask'], 75).bucket, 'price'); assert.equal(b(['savings'], 100).bucket, 'savings'); assert.equal(b(['taxes', 'ask'], 75).bucket, 'taxes');
+  assert.match(move({ ...b(['price', 'ask'], 100), need: 5000, fits_price: 300000 }), /Ask savings, needs \$5,000\. Homes around \$300,000/); });
+test('test clients stay out of the counts', () => { assert(!inWho({ test: true }, 'all')); assert(!inWho({ test: true }, 'open')); assert(inWho({ test: true }, 'test')); assert(inWho({ archived: true }, 'all')); });
+test('statewide', () => { const l = (city, zip, w) => assert(inL({ city, zip }, w), city + ' ' + w); l('Pompano', '33060', 'c:Pompano Beach'); l('Orlando Florida', '32730', 'c:Orlando'); l('West Palm Beach', '33405', 'Palm Beach area'); l('Naples', '34116', 'Southwest Florida area'); l('Melbourne', '32934', 'Space Coast area'); l('Pensacola', '32501', 'Panhandle area'); l('Ocala', '34470', 'Gainesville and Ocala area'); l('North Lauderdale', '33068', 'Fort Lauderdale area'); });
+test('one person counts once', () => { const p = (id, first, phone, came, archived) => ({ id, first, last: 'B', phone, came, archived }), ids = a => once(a).map(x => x.id);
+  assert.deepEqual(ids([p(1, 'Kay', '(305) 555-0100', '2026-12-01'), p(2, 'kay', '+13055550100', '2026-12-05'), p(3, 'Ann', '3055550100', '2026-12-05'), p(4, 'Kay', '', '2026-12-05'), p(5, 'Kay', '', '2026-12-05')]), [2, 3, 4, 5]);
+  assert.deepEqual(ids([p(1, 'Kay', '3055550100', '2026-12-01', false), p(2, 'Kay', '3055550100', '2026-12-05', true)]), [1]); });

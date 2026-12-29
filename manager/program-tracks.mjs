@@ -9,7 +9,7 @@ const money = n => n == null || n === '' ? '' : '$' + Math.round(Number(n)).toLo
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
-export const STOPS = [['cherry', 'Ready', 'everything checks out, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
+export const STOPS = [['cherry', 'Ready', 'DPA ready, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
   ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
 export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
@@ -19,14 +19,24 @@ const AR = {
   'Miami area': /miami|homestead|hialeah|doral|kendall|opa.?locka|florida city|cutler/, 'Tampa area': /tampa|riverview|lakeland|brandon|st\.? pete|clearwater|plant city|wesley chapel|largo/,
   'Orlando area': /orlando|kissimmee|altamonte|deltona|deba|sanford|apopka|ocoee|winter|clermont|lake mary/,
 };
-const ck = s => String(s || '').toLowerCase().replace(/^debart$/, 'debary').replace(/\bsaint\b/g, 'st').replace(/[^a-z]/g, '');
+// The rest of the state goes by ZIP, so a lead from any city lands in a named area.
+const ZIPS = { 'Palm Beach area': /^334/, 'Daytona Beach area': /^321/, 'Space Coast area': /^329/, 'Treasure Coast area': /^349/, 'Southwest Florida area': /^(339|341)/, 'Sarasota area': /^342/, 'Gainesville and Ocala area': /^(326|344)/, 'Panhandle area': /^32[45]/,
+  'Fort Lauderdale area': /^(333|3300[49]|33019|3302[0-9]|330[6-9])/, 'Miami area': /^33(0(1[0-8]|3|5[4-6])|1|2)/, 'Tampa area': /^(33[5-8]|346)/, 'Orlando area': /^(327|328|347)/, 'Jacksonville area': /^32[02]/, 'Tallahassee area': /^323/ };
+const AREAS = [...new Set([...Object.keys(AR), ...Object.keys(ZIPS)])];
+const ck = s => String(s || '').toLowerCase().trim().replace(/[\s,]+(florida|fl)\.?$/, '').replace(/^debart$/, 'debary').replace(/^pompano$/, 'pompano beach').replace(/\bsaint\b/g, 'st').replace(/[^a-z]/g, '');
 const F = { loc: 'All Florida', cur: 'all', who: 'all', program: '', score: '', saved: '', pay: '', income: '' };
 let P = [], page = 'programs', busy = false, error = '', at = null; const opened = new Set(), seen = new Set(), stay = new Map(), note = {};
 
-const area = x => Object.keys(AR).find(q => AR[q].test(String(x.city || '').toLowerCase())) || 'Other Florida';
+const area = x => Object.keys(AR).find(q => AR[q].test(String(x.city || '').toLowerCase())) || Object.keys(ZIPS).find(q => ZIPS[q].test(String(x.zip || ''))) || 'Other Florida';
 export const inL = (x, l) => l === 'All Florida' || (l.startsWith('c:') ? ck(x.city) === ck(l.slice(2)) : area(x) === l);
 export const inDays = (x, v, now = Date.now()) => { if (v === 'all') return true; const [a, b] = range(v, now), t = +new Date(x.came); return t >= a && t < b + (v === '1' ? 0 : 1); };
-const inWho = (x, w) => w === 'open' ? !x.archived : w === 'arch' ? x.archived : w === 'test' ? x.test : true;
+/** Test clients only ever show under Test clients. They never count with real people. */
+export const inWho = (x, w) => w === 'test' ? !!x.test : !x.test && (w === 'open' ? !x.archived : w === 'arch' ? !!x.archived : true);
+/** DPA ready the same way the rest of the Manager counts it: every mark met. Savings nobody asked about, or a home price to talk through, is the next question and not a wall. */
+export function settle(x) {
+  const b = x.blocks || [], met = x.ready >= 100 ? b.every(k => k === 'ask' || k === 'price') : (x.score || 0) >= 600 && b.every(k => k === 'ask');
+  return b.length && met && x.track !== 'unsure' ? { ...x, bucket: 'cherry', blocks: [], open: b } : x;
+}
 /** Score, program, savings, pay and income. City, days and archive are checked on their own so the city list can count without itself. */
 export function keep(x, f) {
   if (f.program && !x.programs.some(p => p.slug === f.program && !p.later)) return false;
@@ -39,10 +49,16 @@ const base = l => P.filter(x => (x.track !== 'credit' || stay.has(x.id)) && inL(
 
 const WHY = { score: () => 'They’re not sure of their score', taxes: () => 'Two years of tax returns', job: () => 'Two years of work history', income: () => 'Income under $60,000', price: x => `Home price high for their income. About ${money(x.fits_price)} fits.`, ask: () => 'Savings not asked yet',
   savings: x => `Savings. They need about ${money(x.need)}${x.gap ? ` and are around ${money(x.gap)} short` : ''}.`, none: () => 'No open program fits them today', info: x => !x.price ? 'No home price on file' : 'City or ZIP not on file' };
+/** Same name and same phone is one person, even with two emails. An open record wins over an archived one, then the newest. */
+export function once(a) {
+  const best = new Map(), key = x => { const p = String(x.phone || '').replace(/\D/g, '').slice(-10), n = `${x.first || ''} ${x.last || ''}`.toLowerCase().replace(/[^a-z]/g, ''); return p.length === 10 && n ? n + p : x.id; };
+  a.forEach(x => { const k = key(x), o = best.get(k); if (!o || (!!o.archived !== !!x.archived ? o.archived : new Date(x.came) > new Date(o.came))) best.set(k, x); });
+  const keep = new Set(best.values()); return a.filter(x => keep.has(x));
+}
 /** One plain next step per person. */
 export function move(x) {
   const b = x.bucket;
-  if (b === 'cherry') return (x.app === 'submitted' ? 'Application is in. Review it' : x.app === 'started' ? 'Get them to finish the application' : 'Call now, get the application in') + (x.gap > 0 ? `. About ${money(x.gap)} short on savings` : '');
+  if (b === 'cherry') return (x.app === 'submitted' ? 'Application is in. Review it' : x.app === 'started' ? 'Get them to finish the application' : 'Call now, get the application in') + (x.gap > 0 ? `. About ${money(x.gap)} short on savings` : '') + (x.open?.includes('ask') ? `. Ask savings, needs ${money(x.need)}` : '') + (x.open?.includes('price') ? `. Homes around ${money(x.fits_price)} fit` : '');
   if (b === 'score') return 'Ask their credit score';
   if (b === 'ask') return `Ask savings. Needs ${money(x.need)}`;
   if (b === 'price') return `Talk about homes around ${money(x.fits_price)}`;
@@ -61,7 +77,7 @@ function bar(a, b) {
   const c = l => mine(base(l)).length, with_ = FLC.map(n => [n, c('c:' + n)]).filter(q => q[1]).sort((x, y) => y[1] - x[1]), have = new Set(with_.map(q => q[0]));
   const go = (k, v) => { F[k] = v; draw(); };
   return H('div', 'bar', H('h2', 'cv-wm', a, H('span', '', b)), H('span', 'dt', new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })),
-    select('City', [['All Florida', `Florida (${c('All Florida')})`], { group: 'Cities with leads', items: with_.map(([n, q]) => ['c:' + n, `${n} (${q})`]) }, { group: 'Areas', items: [...Object.keys(AR), 'Other Florida'].map(n => [n, `${n} (${c(n)})`]) }, { group: 'All other Florida cities', items: FLC.filter(n => !have.has(n)).map(n => ['c:' + n, n]) }], F.loc, v => go('loc', v)),
+    select('City', [['All Florida', `Florida (${c('All Florida')})`], { group: 'Cities with leads', items: with_.map(([n, q]) => ['c:' + n, `${n} (${q})`]) }, { group: 'Areas', items: [...AREAS, 'Other Florida'].map(n => [n, `${n} (${c(n)})`]) }, { group: 'All other Florida cities', items: FLC.filter(n => !have.has(n)).map(n => ['c:' + n, n]) }], F.loc, v => go('loc', v)),
     select('Time', [['all', 'All time'], ...SPANS], F.cur, v => go('cur', v)));
 }
 function filters(rows) {
@@ -165,7 +181,7 @@ function answers(x) {
 }
 function detail(x) {
   const fit = x.programs.filter(p => !p.later), later = x.programs.filter(p => p.later), li = (t, s, b) => H('li', '', H('span', '', t, H('small', '', s)), H('b', '', b)), day = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  return H('div', 'pt-d', H('div', '', H('h4', '', x.blocks.length ? 'In the way' : 'Nothing in the way'), x.blocks.length ? H('ul', 'pt-why', x.blocks.map(b => H('li', '', WHY[b](x)))) : H('p', '', 'Score, income, work, taxes and savings all check out.'), H('h4', '', 'What they told you'), answers(x)),
+  return H('div', 'pt-d', H('div', '', H('h4', '', x.blocks.length ? 'In the way' : 'Nothing in the way'), x.blocks.length ? H('ul', 'pt-why', x.blocks.map(b => H('li', '', WHY[b](x)))) : H('p', '', x.open ? 'Score, income, work and taxes all check out.' : 'Score, income, work, taxes and savings all check out.'), x.open ? H('h4', '', 'Still to talk about') : null, x.open ? H('ul', 'pt-why', x.open.map(b => H('li', '', WHY[b](x)))) : null, H('h4', '', 'What they told you'), answers(x)),
     H('div', '', H('h4', '', 'Programs'), x.only_open ? H('p', '', 'Their income is over the other limits. This one has no income limit.') : null, x.track === 'fha' ? H('p', '', `FHA takes 580 and up. On a ${money(x.price)} home, plan for ${money(x.need)} with the appraisal and inspection.`) : null, x.bank ? H('p', '', `Loan using 12 months of bank statements. Plan for ${money(x.need)}, plus closing costs.`) : null,
       fit.length ? H('ul', 'pt-prog', fit.map(p => li(p.name, p.agency + (p.where === 'city' ? '. The home must be inside city limits.' : ''), p.amount ? 'Up to ' + money(p.amount) : 'Ask'))) : null, later.length ? [H('h4', '', 'Out of money right now'), H('ul', 'pt-prog off', later.map(p => li(p.name, p.opens_on ? 'Expected ' + day(p.opens_on) : 'No date yet', p.amount ? money(p.amount) : '')))] : null, fit.length ? H('p', 'note', 'Confirm funds before you quote.') : null));
 }
@@ -182,7 +198,7 @@ function group(b, title, sub, rows, total) {
   g.append(head, H('div', 'bd', H('div', 'pr hd', ['Person', 'Tap to call', 'Score + income', 'Home price', 'Money open', 'Next step'].map(q => H('span', '', q))), rows.length ? rows.map(row) : H('p', 'note', 'Nobody here in this window.'))); return g;
 }
 function go(where) {
-  const [k, v] = where.split(':'); if (k === 'nav') return document.querySelector(`.nav-btn[data-view="${v}"]`)?.click(); if (k === 'page') return show(v); opened.add(page + v); draw();
+  const [k, v] = where.split(':'); if (k === 'nav') return document.querySelector(`.nav-btn[data-view="${v}"]`)?.click(); if (k === 'page') return show(v); // The list stays closed until its own arrow is tapped.
   document.querySelector(`#programTracks [data-g="${v}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 const stat = (l, v) => H('div', '', H('b', '', v), H('small', '', l));
@@ -201,20 +217,21 @@ export function draw() {
 export const maps = (a, k) => k ? single(a, k) : overview(a);
 const NAMES = { programs: ['Program Tracks', 'Every lead, in the program they belong to.'] };
 export function show(p) {
-  page = p; opened.clear(); seen.clear(); stay.clear(); Object.keys(note).forEach(k => delete note[k]);
+  page = p; if (F.who === 'test') { F.who = 'all'; at = null; } opened.clear(); seen.clear(); stay.clear(); Object.keys(note).forEach(k => delete note[k]);
   const t = TRACKS.find(q => q[0] === p), v = document.getElementById('view-program-tracks'); document.querySelectorAll('.view.active,.nav-btn.active').forEach(e => e.classList.remove('active'));
   v?.classList.add('active'); document.querySelector(`[data-pt="${p}"]`)?.classList.add('active'); const [a, b] = t ? [t[1], 'Who fits, who’s ready, and what’s in the way.'] : NAMES.programs; const h = document.getElementById('topTitle'), s = document.getElementById('topSub'); if (h) h.textContent = a; if (s) s.textContent = b;
-  window.scrollTo(0, 0); draw(); if (!P.length || Date.now() - at > 30000) load();
+  window.scrollTo(0, 0); draw(); if (!P.length || !at || Date.now() - at > 30000) load();
 }
 async function answer(id, field, value) {
-  if (!value) return; const { data, error: bad } = await db().rpc('program_lane_answer', { p_lead: id, p_field: field, p_value: value }), i = P.findIndex(x => x.id === id);
+  if (!value) return; let { data, error: bad } = await db().rpc('program_lane_answer', { p_lead: id, p_field: field, p_value: value }); const i = P.findIndex(x => x.id === id);
+  if (data) data = settle(data);
   if (bad || !data) note[id] = 'That didn’t save. Try again.';
   else { const was = P[i], name = STOPS.find(q => q[0] === data.bucket)?.[1]; stay.set(id, stay.get(id) || (was.blocks.length ? was.blocks : ['cherry'])); P[i] = data; if (data.track === 'credit') note[id] = 'Saved. Under 580, so they leave Program Tracks.'; const gone = was.blocks.filter(b => !data.blocks.includes(b)).map(b => STOPS.find(q => q[0] === b)?.[1]); if (data.track !== 'credit') note[id] = data.track !== was.track && TRACKS.some(q => q[0] === data.track) ? `Saved. Now in ${TRACKS.find(q => q[0] === data.track)[1]}.` : data.bucket === was.bucket ? gone.length ? `Saved. ${gone.join(' and ')} cleared.` : 'Saved.' : data.bucket === 'cherry' ? 'Saved. They’re ready now.' : `Saved. Moved to ${name}.`; }
   draw();
 }
 export async function load() {
   if (!db() || busy) return; busy = true; draw(); const r = await db().rpc('program_lanes', { p_tests: F.who === 'test' }); busy = false;
-  error = r.error ? 'Your leads didn’t come through. Tap Program Tracks again.' : ''; if (!r.error) { P = (r.data || []).filter(x => !['area', 'credit'].includes(x.track)) /* Florida, 580 and up. Anyone who raises their score to 580 shows up on their own. */; at = new Date(); } draw();
+  error = r.error ? 'Your leads didn’t come through. Tap Program Tracks again.' : ''; if (!r.error) { P = once(r.data || []).filter(x => !['area', 'credit'].includes(x.track)).map(settle) /* Florida, 580 and up. Anyone who raises their score to 580 shows up on their own. */; at = new Date(); } draw();
 }
 /** Adds the page and its menu: Program Tracks, with one dashboard per program under it. */
 export function mount() {
