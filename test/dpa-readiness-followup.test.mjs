@@ -12,7 +12,7 @@ for (const [stage, letter] of Object.entries(READY_LETTERS)) test(`${stage} read
     assert.match(e.html, /Hi Maria,/); assert.match(e.html, /Your DPA Specialist/); assert.match(e.html, /\(833\) 302-8953/); assert.doesNotMatch(e.html + e.text + e.subject, /doug|thompson|689-/i); assert.match(e.html, /Equal Housing Opportunity/);
     assert.ok(e.html.includes(publisher.address) && e.html.includes(`href="${publisher.unsubscribeUrl}"`));
     assert.deepEqual(e.ctas.map(([l]) => l), letter.buttons);
-    assert.match(e.html, /Book my call/);
+    if (stage === "nosave") assert.doesNotMatch(e.html + e.text, /Book my call|\/book\//); else assert.match(e.html, /Book my call/);
     assert.doesNotMatch(e.subject + e.text, /[—⏰👀🏡]|\{|undefined|STARTED|Reel|Georgia|payment and closing/);
     if (state !== "FL") assert.doesNotMatch(e.text, /\$[1-9]|Hometown/);
   }
@@ -32,7 +32,7 @@ test("quiet hours preserve the delivery window in each Florida time zone", () =>
 });
 test("$0 saved at 100% points to Savings & Fees, never to the application", () => {
   const e = renderDpaReadinessEmail("nosave", { ...publisher, ...links });
-  assert.match(e.text, /escrow deposit, your appraisal and your inspection/); assert.doesNotMatch(e.html, /Start my application/); assert.match(e.html, /view=savings/);
+  assert.match(e.text, /escrow deposit, your appraisal and your inspection/); assert.doesNotMatch(e.html, /Start my application/); assert.match(e.html, /view=savings/); assert.equal(e.ctas.length, 1);
 });
 test("someone matched to a loan gets the numbers the website showed them", () => {
   const go = (home_price, savings_range, track) => { const loan = loanMatch({ home_price, savings_range, program_match: { track } }); return renderDpaReadinessEmail(loan.letter, { ...publisher, ...links, loan }); };
