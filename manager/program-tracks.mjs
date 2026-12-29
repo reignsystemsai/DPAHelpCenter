@@ -1,4 +1,4 @@
-// Program Tracks (2.0): every lead falls into the program with the most money open to them, then to Cherries or the other side.
+// Program Tracks (2.0): every lead falls into the program with the most money open to them, then to Ready or the other side.
 // The sorting runs in Supabase (program_lanes). Same look, city list and days as the DPA Department page. Credit, Taxes and Income stay as they are.
 import FLC from './florida-cities.mjs?v=1';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
@@ -9,7 +9,7 @@ const money = n => n == null || n === '' ? '' : '$' + Math.round(Number(n)).toLo
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
-export const STOPS = [['cherry', 'Cherries', 'everything checks out, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
+export const STOPS = [['cherry', 'Ready', 'everything checks out, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
   ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
 export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
@@ -82,7 +82,7 @@ function comb(nodes, wires, trails, box, cls) {
   const id = 'ptNavy' + (++fill), w = [...wires].sort((p, q) => !!p[1] - !!q[1]).map(([d, on]) => `<path class="gl" d="${d}"/><path class="w${on ? '' : ' no'}" d="${d}"/>`).join('');
   const lights = trails.map((d, i) => { const sec = 5.2, t = `dur="${sec}s" begin="-${((i * 1.3) % sec).toFixed(2)}s" repeatCount="indefinite"`, m = `<animateMotion path="${d}" ${t}/>`;
     return `<path class="tail" pathLength="100" stroke-dasharray="7 100" stroke-dashoffset="7" d="${d}"><animate attributeName="stroke-dashoffset" from="7" to="-93" ${t}/></path><circle class="halo" r="9">${m}</circle><circle class="run" r="4.5">${m}</circle>`; }).join('');
-  const chips = nodes.map(({ x, y, r, n, t, s, go, red, side, note, arrow }) => { if (note) return `<g><path d="M${arrow[0]} ${arrow[1]}l${arrow[2] * 9} -6v12z" style="fill:${n ? '#D22630' : '#C6CFE0'};stroke:none"/>${note.map(([q, nx, ny, c]) => `<text class="${c}" x="${nx}" y="${ny}">${q}</text>`).join('')}</g>`; const small = r < 27, g = r + (small ? 5 : 9), k = r + (small ? 9 : 13), lines = String(t).split('|'), low = y + r + (small ? 26 : 36), wide = Math.max(...lines.map(q => q.length), (s || '').length * .85) * 8.2 + 10;
+  const chips = nodes.map(({ x, y, r, n, t, s, go, red, side, note }) => { if (note) return `<g>${note.map(([q, nx, ny, c]) => `<text class="${c}" x="${nx}" y="${ny}">${q}</text>`).join('')}</g>`; const small = r < 27, g = r + (small ? 5 : 9), k = r + (small ? 9 : 13), lines = String(t).split('|'), low = y + r + (small ? 26 : 36), wide = Math.max(...lines.map(q => q.length), (s || '').length * .85) * 8.2 + 10;
     return `<g class="nd${n ? '' : ' z'}${red ? ' red' : ''}"${go ? ` data-go="${go}" tabindex="0" role="button" aria-label="${lines.join(' ')}, ${n}"` : ''}><polygon class="pad" points="${hex(x, y, r + (small ? 8 : 15))}"/><polygon class="edge" points="${hex(x, y, g)}"/><polygon class="core" points="${hex(x, y, r + 3)}"/><path class="brk" d="${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => `M${x + i * k} ${y + j * (k - 9)}V${y + j * k}H${x + i * (k - 9)}`).join('')}"/><text class="q" x="${x}" y="${(y + r * .28).toFixed(1)}" font-size="${(r * .82).toFixed(1)}">${n}</text>`
       + (side ? `<text class="a"${side < 0 ? ' style="text-anchor:end"' : ''} x="${x + side * (r + 24)}" y="${y + (s ? -1 : 5)}">${lines.join(' ')}</text>${s ? `<text class="b"${side < 0 ? ' style="text-anchor:end"' : ''} x="${x + side * (r + 24)}" y="${y + 17}">${s}</text>` : ''}`
         : `<rect class="lb" x="${x - wide / 2}" y="${low - 15}" width="${wide}" height="${lines.length * 17 + (s ? 17 : 0) + 4}" rx="8"/>${lines.map((q, i) => `<text class="a m" x="${x}" y="${low + i * 17}">${q}</text>`).join('')}${s ? `<text class="b m" x="${x}" y="${low + lines.length * 17}">${s}</text>` : ''}`) + '</g>'; }).join('');
@@ -101,7 +101,7 @@ export function road(ch, people = []) {
     return { app: !!(x.app || p.ap || p.sb || lender), lender, price: under || /^(ordered|scheduled|completed|waived)$/i.test(w.appraisalStatus || ''), under, realtor: !!p.ac || filled(w, 'realtorName', 'realtorPhone') || title || home || look, title, home, look, clear, done: /^closed date$/i.test(stg) || /^(funded|closed)$/i.test(w.fundingStatus || '') }; });
   return Object.fromEntries(['app', 'lender', 'price', 'under', 'realtor', 'title', 'home', 'look', 'clear', 'done'].map(k => [k, a.filter(q => q[k]).length]));
 }
-// Cherries: DPA ready, application, lender, then the lender's side and the realtor's side meet at clear to close. Everyone else: PREPHUB and what's in the way.
+// Ready: DPA ready, application, lender, then the lender's side and the realtor's side meet at clear to close. Everyone else: PREPHUB and what's in the way.
 const SPOT = {
   wide: { dpa: [180, 612, 37], app: [180, 746, 28], lender: [180, 880, 37], price: [70, 1046, 28], realtor: [300, 1046, 28], under: [70, 1180, 28], title: [190, 1180, 28], home: [300, 1180, 28], look: [410, 1180, 28], clear: [240, 1352, 37], done: [240, 1486, 28], hub: [670, 612, 37], list: [752, 746, 123, 28] },
   tall: { dpa: [122, 188, 32], app: [122, 312, 24], lender: [122, 436, 32], price: [46, 566, 24], realtor: [204, 566, 24], under: [46, 690, 24], title: [122, 690, 24], home: [204, 690, 24], look: [286, 690, 24], clear: [122, 856, 32], done: [122, 976, 24], hub: [122, 1140, 32], list: [190, 1240, 86, 24] },
@@ -113,19 +113,19 @@ function lower(size, dy, ch, other, rows) {
   const bend = at('clear')[1] - at('clear')[2] - 32, lead = [wire('dpa', 'app'), wire('app', 'lender')], legs = { price: wire('lender', 'price'), realtor: wire('lender', 'realtor') }; legs.under = wire('price', 'under'); ['title', 'home', 'look'].forEach(k => { legs[k] = wire('realtor', k); });
   ['under', 'title', 'home', 'look'].forEach(k => wire(k, 'clear', bend)); wire('clear', 'done');
   const tail = R.app ? lead[0] + (R.lender ? lead[1] + (R.price ? legs.price + (R.under ? legs.under : '') : R.realtor ? legs.realtor : '') : '') : '';
-  chip('dpa', 'Cherries', 'DPA ready', phone ? 1 : -1, { red: 1 }); chip('app', 'Loan application', '', 1); chip('lender', 'Lender', 'pre-approval', 1); chip('price', 'Appraisal', phone ? '' : 'lender side', !phone); chip('realtor', 'Realtor', 'after approval', 1);
+  chip('dpa', 'Ready', 'DPA ready', phone ? 1 : -1, { red: 1 }); chip('app', 'Loan application', '', 1); chip('lender', 'Lender', 'pre-approval', 1); chip('price', 'Appraisal', phone ? '' : 'lender side', !phone); chip('realtor', 'Realtor', 'after approval', 1);
   chip('under', phone ? 'Under-|writing' : 'Underwriting', '', 0); chip('title', 'Title|company', '', 0); chip('home', 'Home|insurance', '', 0); chip('look', 'Home|inspector', '', 0); chip('clear', 'Clear to close', 'both sides done', 1); chip('done', 'Closed', '', 1);
   // One line down from Prep. Only the problems somebody has, the biggest first.
   const [hx, hy, hr] = at('hub'), [lx, ly, gap, lr] = S.list, live = rows.map(([k, t]) => [k, t, count(other, k)]).filter(q => q[2]).sort((p, q) => q[2] - p[2]);
   live.forEach(([k, t, q], i) => { const y = ly + dy + i * gap, d = `M${hx} ${hy}V${y - 12}L${hx + 12} ${y}H${lx}`; W.push([d, q]); N.push({ x: lx, y, r: lr, n: q, t: t.replace('|', ' '), side: 1, go: 'list:' + k }); if (i % 2 === 0) T.push(d); });
-  // The crossover: when the last problem is fixed, that person leaves Prep and becomes a cherry.
-  const near = other.filter(x => (x.blocks || [x.bucket]).length === 1).length, [dx, dY, dr] = at('dpa'), cross = `M${hx} ${hy}` + (phone ? `H19L7 ${hy - 12}V${dY + 12}L19 ${dY}H${dx}` : `H${dx}`), say = `${near} one step away`, sub = phone ? 'fixed = cherry' : 'fix it and they cross to Cherries';
+  // The crossover: when the last problem is fixed, that person leaves Prep and becomes ready.
+  const near = other.filter(x => (x.blocks || [x.bucket]).length === 1).length, [dx, dY, dr] = at('dpa'), cross = `M${hx} ${hy}` + (phone ? `H19L7 ${hy - 12}V${dY + 12}L19 ${dY}H${dx}` : `H${dx}`), say = `${near} one step away`, sub = phone ? 'fixed = ready' : 'fix it and they cross to Ready';
   W.push([cross, near]); if (near) T.push(cross);
-  N.push({ n: near, arrow: phone ? [dx - dr - 14, dY, -1] : [dx + dr + 20, dY, 1], note: phone ? [[say, 20, hy - 106, 'a'], [sub, 20, hy - 88, 'b']] : [[say, (hx + dx) / 2, hy - 14, 'a m'], [sub, (hx + dx) / 2, hy + 25, 'b m']] });
+  N.push({ n: near, note: phone ? [[say, 20, hy - 106, 'a'], [sub, 20, hy - 88, 'b']] : [[say, (hx + dx) / 2, hy - 14, 'a m'], [sub, (hx + dx) / 2, hy + 25, 'b m']] });
   N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'Prep', s: 'PREPHUB', side: 1, go: 'nav:prephub' });
   return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr], end: Math.max(at('done')[1], hy, live.length ? ly + dy + (live.length - 1) * gap : 0) + 62 };
 }
-// Every program drops into one shared line, and that line goes to Cherries and to Prep. People not sure of their score wait in the list below.
+// Every program drops into one shared line, and that line goes to Ready and to Prep. People not sure of their score wait in the list below.
 function overview(all) {
   const a = all.filter(x => x.track !== 'unsure'), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry');
   const each = TRACKS.map(([k, t, , , s]) => { const m = a.filter(x => x.track === k), c = m.filter(x => x.bucket === 'cherry').length; return { k, t, s, n: m.length, c, o: m.length - c }; });
@@ -194,7 +194,7 @@ export function draw() {
   const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved), road(a, window.mbPeople?.() || [])]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved), road(a, window.mbPeople?.() || [])]);
   const list = STOPS.filter(([b]) => n(b) || !['none', 'info', 'score'].includes(b));
   root.replaceChildren(H('div', 'card cv-hero', bar(t ? t[2] : 'PROGRAM ', t ? t[3] : 'TRACKS'), filters(P.filter(x => inL(x, F.loc) && inDays(x, F.cur) && inWho(x, F.who) && (!t || x.track === page))), H('p', 'note', `Showing ${a.length} of ${P.length} people${at ? ' · as of ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`),
-    H('div', 'cv-strip', stat('Cherries', n('cherry')), stat('One step away', one), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
+    H('div', 'cv-strip', stat('Ready', n('cherry')), stat('One step away', one), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
     H('div', 'card fun', H('h3', '', 'Where did the leads go'), H('p', 'note', 'Someone with more than one problem fills each one, but they’re still one person in Prep.'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => has(x, b) || stay.get(x.id)?.includes(b)).sort((p, q) => (q.bucket === b) - (p.bucket === b)), a.length)));
 }
 /** The drawings on their own, so a test can follow every light along its line. */
@@ -203,13 +203,13 @@ const NAMES = { programs: ['Program Tracks', 'Every lead, in the program they be
 export function show(p) {
   page = p; opened.clear(); seen.clear(); stay.clear(); Object.keys(note).forEach(k => delete note[k]);
   const t = TRACKS.find(q => q[0] === p), v = document.getElementById('view-program-tracks'); document.querySelectorAll('.view.active,.nav-btn.active').forEach(e => e.classList.remove('active'));
-  v?.classList.add('active'); document.querySelector(`[data-pt="${p}"]`)?.classList.add('active'); const [a, b] = t ? [t[1], 'Who fits, who’s a cherry, and what’s in the way.'] : NAMES.programs; const h = document.getElementById('topTitle'), s = document.getElementById('topSub'); if (h) h.textContent = a; if (s) s.textContent = b;
+  v?.classList.add('active'); document.querySelector(`[data-pt="${p}"]`)?.classList.add('active'); const [a, b] = t ? [t[1], 'Who fits, who’s ready, and what’s in the way.'] : NAMES.programs; const h = document.getElementById('topTitle'), s = document.getElementById('topSub'); if (h) h.textContent = a; if (s) s.textContent = b;
   window.scrollTo(0, 0); draw(); if (!P.length || Date.now() - at > 30000) load();
 }
 async function answer(id, field, value) {
   if (!value) return; const { data, error: bad } = await db().rpc('program_lane_answer', { p_lead: id, p_field: field, p_value: value }), i = P.findIndex(x => x.id === id);
   if (bad || !data) note[id] = 'That didn’t save. Try again.';
-  else { const was = P[i], name = STOPS.find(q => q[0] === data.bucket)?.[1]; stay.set(id, stay.get(id) || (was.blocks.length ? was.blocks : ['cherry'])); P[i] = data; if (data.track === 'credit') note[id] = 'Saved. Under 580, so they leave Program Tracks.'; const gone = was.blocks.filter(b => !data.blocks.includes(b)).map(b => STOPS.find(q => q[0] === b)?.[1]); if (data.track !== 'credit') note[id] = data.track !== was.track && TRACKS.some(q => q[0] === data.track) ? `Saved. Now in ${TRACKS.find(q => q[0] === data.track)[1]}.` : data.bucket === was.bucket ? gone.length ? `Saved. ${gone.join(' and ')} cleared.` : 'Saved.' : data.bucket === 'cherry' ? 'Saved. They’re a cherry now.' : `Saved. Moved to ${name}.`; }
+  else { const was = P[i], name = STOPS.find(q => q[0] === data.bucket)?.[1]; stay.set(id, stay.get(id) || (was.blocks.length ? was.blocks : ['cherry'])); P[i] = data; if (data.track === 'credit') note[id] = 'Saved. Under 580, so they leave Program Tracks.'; const gone = was.blocks.filter(b => !data.blocks.includes(b)).map(b => STOPS.find(q => q[0] === b)?.[1]); if (data.track !== 'credit') note[id] = data.track !== was.track && TRACKS.some(q => q[0] === data.track) ? `Saved. Now in ${TRACKS.find(q => q[0] === data.track)[1]}.` : data.bucket === was.bucket ? gone.length ? `Saved. ${gone.join(' and ')} cleared.` : 'Saved.' : data.bucket === 'cherry' ? 'Saved. They’re ready now.' : `Saved. Moved to ${name}.`; }
   draw();
 }
 export async function load() {
