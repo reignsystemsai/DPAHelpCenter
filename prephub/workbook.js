@@ -249,6 +249,8 @@ function parsePayStub(text){
  return {fields,message:count?'Pay details found. Confirm the pay frequency, base pay, and regular weekly hours below. Blank or unclear fields need your input; overtime and net pay are excluded.':'This pay stub could not be matched confidently. Enter the details below from your document. No income estimate was inferred.'};
 }
 
+// /dti/ loads this file without preparation.js, so the number is here too. test/income-floor.test.mjs keeps them equal.
+const incomeFloor=window.PrepHubPreparation?.incomeFloor||70000;
 incomeUI=(()=>{
   const root=document.getElementById('household-workstation');if(!root)return null;
   const q=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
@@ -347,7 +349,7 @@ incomeUI=(()=>{
  const validPeople=people.length>0&&people.every(p=>p.fields.name?.trim()&&p.fields['last-name']?.trim()&&personIncome(p)>0&&numeric.every(id=>{const raw=currencyRaw(p.fields[id]);if(raw==='')return true;const n=Number(raw);return Number.isFinite(n)&&n>=0&&n<=1000000&&(id!=='hours'||n<=168);}));
  const income=people.reduce((n,p)=>n+personIncome(p),0),housing=Number(currencyRaw(field('housing').value)),debt=debtIds.reduce((n,id)=>n+value(id),0);
  const validDebts=debtIds.every(id=>debtItems[id].every(row=>{const raw=currencyRaw(row.payment),n=Number(raw);return raw!==''&&Number.isFinite(n)&&n>=0&&n<=1000000;}));
- return !!(validPeople&&validDebts&&q('#iw-debts-confirmed').checked&&Number.isFinite(housing)&&housing>0&&housing<=1000000&&debt+housing<income*57/100);
+ return !!(validPeople&&validDebts&&income*12>=incomeFloor&&q('#iw-debts-confirmed').checked&&Number.isFinite(housing)&&housing>0&&housing<=1000000&&debt+housing<income*57/100);
  }
   function update(){
     window.PrepHubPublishReadiness("income",incomeComplete(),people.some(p=>p.fields.name?.trim()||p.fields["last-name"]?.trim()||personIncome(p)>0)||currencyRaw(field("housing").value)!==""||q("#iw-debts-confirmed").checked);
@@ -370,7 +372,8 @@ incomeUI=(()=>{
     q('#iw-formula').textContent=formula;
     for(const id of ['side-income','review-income','household-total'])field(id).textContent=income?money(income):'—';
     q('#iw-side-label').textContent='Combined monthly income';
-    q('#iw-household-caption').textContent=people.length===1?'1 person in this estimate':'2 people · Both income estimates combined';
+    const yearly=income*12,floor=incomeFloor,short=income>0&&yearly<floor;
+    q('#iw-household-caption').textContent=(people.length===1?'1 person in this estimate':'2 people · Both income estimates combined')+(short?' · About '+money(yearly).replace(/\.\d+$/,'')+' a year. This step is done at $'+floor.toLocaleString('en-US')+'.'+(people.length===1?' If someone is buying with you, add their income.':' All steady income counts, including Social Security, disability and child support.'):'');
     for(const id of ['debt-result','side-debt','review-debts'])field(id).textContent=money(debt);
     q('#iw-side-housing').textContent=money(housing);q('#iw-side-total').textContent=money(debt+housing);q('#iw-side-dti').textContent=income?((debt+housing)/income*100).toFixed(1)+'%':'—';
     q('#iw-review-housing').textContent=money(housing);q('#iw-review-total').textContent=money(debt+housing);

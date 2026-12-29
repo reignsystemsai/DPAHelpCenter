@@ -10,7 +10,7 @@ const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
 export const STOPS = [['cherry', 'Ready', 'money saved and every mark met, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
-  ['credit', 'Credit', 'the score is only the start, the report still needs a look'], ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
+  ['credit', 'Credit', 'the score is only the start, the report still needs a look'], ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $70,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
 export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
 const AR = {
@@ -48,7 +48,7 @@ export function keep(x, f) {
 }
 const base = l => P.filter(x => (x.track !== 'credit' || stay.has(x.id)) && inL(x, l) && inDays(x, F.cur) && inWho(x, F.who) && keep(x, F)), mine = a => page === 'programs' ? a : a.filter(x => x.track === page);
 
-const WHY = { score: () => 'They’re not sure of their score', taxes: () => 'Two years of tax returns', job: () => 'Two years of work history', income: () => 'Income under $60,000', price: x => `Home price high for their income. About ${money(x.fits_price)} fits.`, ask: () => 'Savings not asked yet',
+const WHY = { score: () => 'They’re not sure of their score', taxes: () => 'Two years of tax returns', job: () => 'Two years of work history', income: () => 'Income under $70,000', price: x => `Home price high for their income. About ${money(x.fits_price)} fits.`, ask: () => 'Savings not asked yet',
   savings: x => `Savings. They need about ${money(x.need)}${x.gap ? ` and are around ${money(x.gap)} short` : ''}.`, none: () => 'No open program fits them today', info: x => !x.price ? 'No home price on file' : 'City or ZIP not on file' };
 /** Same name and same phone is one person, even with two emails. An open record wins over an archived one, then the newest. */
 export function once(a) {
@@ -65,7 +65,7 @@ export function move(x) {
   if (b === 'price') return `Talk about homes around ${money(x.fits_price)}`;
   if (b === 'savings') return `Needs about ${money(x.need)}. It may be a gift`;
   if (b === 'taxes') return x.score >= 660 && !x.pay && x.work_ok ? 'Ask if they’re 1099. Bank statements could work' : 'Help them file';
-  return { job: 'Build two years of work', income: 'See what else counts as income', info: 'Ask for the home price and city', none: 'Watch for new programs' }[b];
+  return { job: 'Build two years of work', income: 'PREPHUB. Reopens at $70,000 with a co-borrower or other income', info: 'Ask for the home price and city', none: 'Watch for new programs' }[b];
 }
 
 // The bar everyone knows: state, city with counts, and days.

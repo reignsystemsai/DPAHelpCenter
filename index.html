@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261229-match" defer></script><script src="/assets/home-steps.js?v=20261228-match3" defer></script>
-<script src="/assets/program-match.js?v=13" defer></script>
+<script src="/assets/program-match.js?v=14" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -1169,17 +1169,18 @@ const n=((leadData.first_name||"")+" "+(leadData.last_name||"")).trim();
 return n||leadData.email||leadData.phone||(leadData.city&&leadData.zip?"DPA Lead - "+leadData.city+" "+leadData.zip:"DPA Lead - "+leadData.lead_id);
 }
 
+const INCOME_FLOOR=70000; // the one income mark. Same number as private.income_floor() in the database; test/income-floor.test.mjs keeps them equal.
 function calculateScore(){
 let s=0;
 if(leadData.credit_answered&&leadData.credit_score>=600)s+=25; // 600 finishes credit, 640 opens more programs
-if(leadData.income_answered&&leadData.household_income>=60000)s+=25;
+if(leadData.income_answered&&leadData.household_income>=INCOME_FLOOR)s+=25;
 if(leadData.employment_answered&&leadData.job_history_2yrs===true)s+=25;
 if(leadData.taxes_answered&&leadData.tax_returns_2yrs===true)s+=25;
 
 leadData.credit_640_plus=leadData.credit_answered?leadData.credit_score>=640:null;
 leadData.credit_ready=leadData.credit_answered?leadData.credit_score>=600:null;
-leadData.income_70k_plus=leadData.income_answered?leadData.household_income>=70000:null;
-leadData.income_ready=leadData.income_answered?leadData.household_income>=60000:null;
+leadData.income_70k_plus=leadData.income_answered?leadData.household_income>=INCOME_FLOOR:null;
+leadData.income_ready=leadData.income_answered?leadData.household_income>=INCOME_FLOOR:null;
 leadData.readiness_score=s;
 return s;
 }
@@ -1670,8 +1671,8 @@ leadData.income_moved=true;
 const el=document.getElementById("incomeDisplay");
 
 el.textContent=fmt(leadData.household_income);
-el.classList.toggle("dpa-premium-good",leadData.household_income>=60000);
-el.classList.toggle("dpa-premium-warn",leadData.household_income<60000);
+el.classList.toggle("dpa-premium-good",leadData.household_income>=INCOME_FLOOR);
+el.classList.toggle("dpa-premium-warn",leadData.household_income<INCOME_FLOOR);
 
 leadData.submission_stage="Income Slider Updated";
 dpaIncomeReady();
@@ -1686,7 +1687,7 @@ dpaPremiumNext();
 
 window.dpaIncomeNext=function(){
 leadData.income_answered=true;
-leadData.income_70k_plus=leadData.household_income>=70000;
+leadData.income_70k_plus=leadData.household_income>=INCOME_FLOOR;
 dpaPremiumNext();
 };
 
@@ -1843,7 +1844,7 @@ window.DpaGoogleTracking?.event("results_view");
 await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadData.readiness_score);
 
 // Programs fit: they go straight to the application, or to PREPHUB when something is still open. No call in between.
-const gaps=buildDeficiencyList().map(i=>i.key).filter(k=>k!=="dti"&&!(k==="credit"&&leadData.credit_score>=600&&buildDeficiencyList().some(i=>i.key==="job"||i.key==="taxes")));
+const gaps=buildDeficiencyList().map(i=>i.key).filter(k=>!(k==="credit"&&leadData.credit_score>=600&&buildDeficiencyList().some(i=>i.key!=="credit")));
 if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city,saved:leadData.savings_range,price:leadData.home_price},gaps,{apply:dpaStartApplication,price:dpaUsePrice,savings:()=>{const u=new URL("/prephub/",window.location.origin);u.searchParams.set("view","savings");if(leadData.lead_id)u.searchParams.set("lead",leadData.lead_id);window.top.location.assign(u.href);},prephub:()=>window.top.location.assign(destination)})){
 document.getElementById("finalSaving").hidden=true;
 dpaMatchRing(match);
