@@ -132,13 +132,13 @@ export function fhaCall(l) {
   const papers = /^(employed|switched|recent_college|yes)/i.test(l.employment_history || '') && /2.?_?years/i.test(l.tax_return_history || '');
   const enough = saved && saved[1] >= 5000;
   const fits = price > 0 && price <= (Number(l.household_income) || 0) * 4.5 && price * 0.965 <= 541287;
-  const step = !price ? 'price' : !papers ? 'papers' : !fits ? 'income' : !saved ? 'ask' : enough ? 'ready' : 'boost';
   const top = { 0: 0, '2500-5000': 5000, '5000-10000': 10000, '10000-15000': 15000, '15000-20000': 20000 }[l.assessment?.savings_range], gap = price && top !== undefined ? down + 1000 - top : 0;
   // Same rule as the website: $5,000 or more away, savings comes first. Closer than that, a heads up and keep them moving.
-  const short = gap <= 0 ? '' : top === 0 || gap >= 5000 ? 'Savings first: they’re a long way off.' : 'Keep them moving, and give them a heads up on savings.';
+  const short = gap <= 0 ? '' : top === 0 || gap >= 5000 ? top === 0 ? 'They have $0 saved.' : 'They’re $5,000 or more short.' : 'Keep them moving, and give them a heads up on savings.';
+  const step = !price ? 'price' : !papers ? 'papers' : !fits ? 'income' : !saved ? 'ask' : !enough ? 'boost' : gap >= 5000 ? 'save' : 'ready';
   return { step, down, papers, short };
 }
-const FHA = { ready: ['Ready for FHA', 'Go now. They have $5,000 or more saved. Send them to the application.'], ask: ['Ask savings', 'Ask how much they have saved. The rest lines up for FHA.'], boost: ['Get to 600', 'Under $5,000 saved. Getting to 600 could open down payment assistance.'], income: ['Home price too high', 'Talk about a lower home price. This one looks high for their income or for the FHA limit.'], papers: ['Work or taxes first', 'Two years of work and tax returns still need to be finished.'], price: ['Needs home price', 'Add their home price to their record.'] };
+const FHA = { ready: ['Ready for FHA', 'Go now. They have $5,000 or more saved. Send them to the application.'], save: ['Savings first', 'The rest lines up for FHA. They need to build their savings before the application.'], ask: ['Ask savings', 'Ask how much they have saved. The rest lines up for FHA.'], boost: ['Get to 600', 'Under $5,000 saved. Getting to 600 could open down payment assistance.'], income: ['Home price too high', 'Talk about a lower home price. This one looks high for their income or for the FHA limit.'], papers: ['Work or taxes first', 'Two years of work and tax returns still need to be finished.'], price: ['Needs home price', 'Add their home price to their record.'] };
 const FHA_ORDER = Object.keys(FHA);
 const fhaRow = l => { const f = fhaCall(l), [pill, say] = FHA[f.step], a = l.assessment || {};
   return `<details class="sd-card"><summary><span class="sd-name"><b>${esc(`${l.first_name || ''} ${l.last_name || ''}`.trim() || 'No name')}</b><small>${esc([l.city, l.credit_score + ' score', l.household_income && money(l.household_income) + ' income', SAVED[a.savings_range]?.[0], PAY[a.pay_type]].filter(Boolean).join(' · '))}</small></span>
