@@ -1,5 +1,5 @@
 // The call journey: each track top to bottom, and the call Daisy makes wherever someone stalls.
-import { JOURNEY, RHYTHM, RULES } from './call-journey-scripts.mjs?v=4';
+import { JOURNEY, RHYTHM, RULES } from './call-journey-scripts.mjs?v=5';
 import { GOALS, SPANS, range, score, callList } from './call-journey-goals.mjs?v=3';
 const H = (tag, cls, ...kids) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...kids.filter(k => k != null)); return el; };
 const KEY = 'dpa-call-journey-draft';

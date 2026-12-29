@@ -13,8 +13,8 @@ export const READY_LETTERS = Object.freeze({
     body: "You made it to 100%. From what you told us, your credit, your income, your taxes and your work history are where they need to be. That means you’re at 100% and ready to be matched.\n\nNext come your documents and your fees. Then a lender qualifies you and matches you to a program based on everything you shared.\n\nA lot of people work for months to get where you are right now.\n\n{money}So let’s get you matched. Pick a time and we’ll go over it together on the phone. If you’d rather get a head start, you can begin your application now.\n\nHave a question first? Just reply to this email.",
     buttons: [CALL, APPLY],
     text: "Hi {first}, it's Doug with DPA Help Center. You're ready to be matched to a program. Want to go over it together? Pick a time that works for you: {book} Reply STOP to opt out." },
-  nosave: { label: "They reach 100% with $0 saved", when: "Right away, in place of the first letter", subject: "{first}, you’re ready to be matched, except for one thing",
-    body: "You made it to 100%. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing that could hold you back is your savings. You told us you have $0 set aside.\n\nEven with down payment assistance, you’ll need money for your escrow deposit, your appraisal and your inspection. Those come up before closing, so it’s good to start now.\n\nSavings & Fees in PREPHUB shows you about how much to plan for. That money may be a gift. If you’re getting one, reply and tell me before any money moves.\n\nAnd depending on how your contract is negotiated, you could get all, some or none of it back at closing.",
+  nosave: { label: "They reach 100% but are short on savings", when: "Right away, in place of the first letter", subject: "{first}, you’re ready to be matched, except for one thing",
+    body: "You made it to 100%. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing that could hold you back is your savings. You told us you have {saved} set aside.\n\nEven with down payment assistance, you’ll need money for your escrow deposit, your appraisal and your inspection. Those come up before closing, so it’s good to start now.\n\n{plan}Savings & Fees in PREPHUB breaks it down. That money may be a gift. If you’re getting one, reply and tell me before any money moves.\n\nAnd depending on how your contract is negotiated, you could get all, some or none of it back at closing.",
     buttons: [SAVE, CALL],
     text: "Hi {first}, it's Doug with DPA Help Center. You're at 100%. The one thing that could hold you back is savings. You'll need a deposit, appraisal and inspection. See how much: {save} Reply STOP to opt out." },
   unwatched: { label: "No call, no application", when: "The next day", subject: "Before you apply",
@@ -69,9 +69,19 @@ function stageOf(stage) {
   if (!Object.hasOwn(READY_LETTERS, stage)) throw new RangeError(`Unknown DPA readiness stage: ${stage}`);
   return READY_LETTERS[stage];
 }
-export function letterWords(stage, { firstName, state } = {}) {
+// What they said they have saved, and the most that answer could mean. Same rule as the website: short means even the most
+// isn't enough for a 1% deposit, a $600 appraisal and a $400 inspection on the home price they picked.
+const SAID = { 0: ["$0", 0], "2500-5000": ["$2,500 to $5,000", 5000], "5000-10000": ["$5,000 to $10,000", 10000], "10000-15000": ["$10,000 to $15,000", 15000], "15000-20000": ["$15,000 to $20,000", 20000] };
+export function savingsShort(assessment) {
+  const said = SAID[String(assessment?.savings_range ?? "")], price = Number(assessment?.home_price) || 0;
+  return said && said[1] < price * 0.01 + 1000 ? { said: said[0], price } : null;
+}
+const usd = n => "$" + Math.round(n).toLocaleString("en-US");
+export function letterWords(stage, { firstName, state, short } = {}) {
   const letter = stageOf(stage), first = cleanName(firstName), offer = dpaStateOffer(state);
   const words = {
+    saved: short?.said || "$0",
+    plan: short?.price ? `On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)}. ` : "",
     money: offer.amount ? `In Florida, you could get up to ${offer.amount} toward your down payment / closing costs through ${offer.program}. That’s for those who qualify, and program rules apply.\n\n` : "",
     runsout: offer.amount ? "The last round of Hometown Heroes money was gone in about six months. When it runs out, everybody waits for the next one.\n\n" : "Down payment help is limited. When it runs out, everybody waits for the next round.\n\n"
   };

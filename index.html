@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261228-brand" defer></script><script src="/assets/home-steps.js?v=20261228-match3" defer></script>
-<script src="/assets/program-match.js?v=7" defer></script>
+<script src="/assets/program-match.js?v=8" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -1829,8 +1829,8 @@ if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),mat
 document.getElementById("finalSaving").hidden=true;
 const num=document.getElementById("finalScoreNum");
 document.querySelector("#screenFinal .dpa-score-label").textContent="PROGRAM MATCH";
-num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":match.apply&&leadData.savings_range==="0"?"100%":String(match.count);
-document.getElementById("finalScoreStatus").textContent=match.track==="fha"?"Home loan match":match.apply&&leadData.savings_range==="0"?"One thing left: savings":match.count===0?"No matches right now":!match.apply?"Within reach":match.count===1?"Program to go after":"Programs to go after";
+num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":match.apply&&match.short?"100%":String(match.count);
+document.getElementById("finalScoreStatus").textContent=match.apply&&match.short?"One thing left: savings":match.track==="fha"?"Home loan match":match.count===0?"No matches right now":!match.apply?"Within reach":match.count===1?"Program to go after":"Programs to go after";
 return;
 }
 
@@ -1877,6 +1877,8 @@ updateHiddenPayload();
 }
 
 window.dpaStartApplication=function(){
+// What they already typed goes with them, so they don’t type it twice.
+try{sessionStorage.setItem("dpa-apply-prefill",JSON.stringify({firstName:leadData.first_name,lastName:leadData.last_name,email:leadData.email,phone:leadData.phone}));}catch{}
 const url=new URL("/application/",window.location.origin);
 if(leadData.lead_id)url.searchParams.set("lead",leadData.lead_id);
 window.top.location.href=url.href;

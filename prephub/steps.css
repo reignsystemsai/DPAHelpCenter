@@ -54,3 +54,5 @@
 .dw-twelve{display:flex;align-items:center;gap:10px;margin:0 0 20px;font-size:16px;cursor:pointer}.dw-twelve[hidden]{display:none}.dw-twelve input{width:21px;height:21px;accent-color:#021124;flex:none}
 @media(max-width:640px){.si-two{grid-template-columns:1fr}.si-months{grid-template-columns:84px 1fr 1fr;gap:6px}}
 #homebuyer-credit-staging .si .si-pick button[aria-pressed=true]{background:#021124!important;color:#fff!important}#homebuyer-credit-staging .si section{padding:24px 0}#homebuyer-credit-staging .si h3{font-size:20px;font-weight:600;margin:0 0 6px}#homebuyer-credit-staging .si p{margin:0 0 16px;line-height:1.5}#homebuyer-credit-staging .si details{border:0;margin:0;padding:0}#homebuyer-credit-staging .si .si-note{margin:10px 0}
+
+.sx-fha{margin:0 0 34px;padding-bottom:6px;border-bottom:2px solid #021124}

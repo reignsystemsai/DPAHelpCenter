@@ -2,7 +2,8 @@
 (()=>{
  const price=document.getElementById('sf-price'),cushion=document.getElementById('sf-cushion');
  const raw=v=>String(v).replace(/[$,\s]/g,''),amount=v=>{const n=Number(raw(v));return Number.isFinite(n)&&n>=0&&n<=100000000?n:null;},money=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}),inputMoney=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
- function restore(){const saved=window.PrepHubSectionSave?.readSavings();if(saved){price.value=inputMoney(saved.price);cushion.value=inputMoney(saved.cushion);}update(false);}
+ function restore(){const saved=window.PrepHubSectionSave?.readSavings();if(saved){price.value=inputMoney(saved.price);cushion.value=inputMoney(saved.cushion);}else if(window.PrepHubIntakePrice>0)price.value=inputMoney(window.PrepHubIntakePrice);update(false);window.PrepHubSteps?.draw();}
+ window.addEventListener('prephub-assessment-loaded',restore);
  window.addEventListener('prephub-credit-workbook-saved',restore);
  function update(persist=true){
   const p=amount(price.value),c=amount(cushion.value);
