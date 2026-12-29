@@ -2,7 +2,7 @@ import { renderDpaEmail, escapeDpaEmail as esc } from "../../../manager/dpa-emai
 // "Programs you may qualify for": sent from the Scenario Desk to a client at 100% ("ready") a 640+ client who is not there yet ("almost"), or a 600 to 639 client ("credit").
 const money = n => "$" + Math.round(Number(n)).toLocaleString("en-US");
 const day = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-export const DISCLAIMER = "These are possibilities, not an approval or a promise of money. Every program is subject to available funds and to you being fully qualified by a lender. Programs, amounts and rules are subject to change at any time.";
+export const DISCLAIMER = "This is not an approval. Programs are subject to availability, change, lender qualification and real estate contract negotiations.";
 
 // Clients see how many programs and how much, never the names. Their DPA specialist goes over those.
 const kind = p => /^fl-(hometown|assist|hlp|plus)$/.test(p.slug) ? "Statewide program" : /^(nhf|fhlb|uwm)-/.test(p.slug) ? "Lender program" : "Local program";
