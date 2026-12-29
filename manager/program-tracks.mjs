@@ -43,7 +43,7 @@ const WHY = { taxes: () => 'Two years of tax returns', job: () => 'Two years of 
 export function move(x) {
   const b = x.bucket;
   if (b === 'cherry') return (x.app === 'submitted' ? 'Application is in. Review it' : x.app === 'started' ? 'Get them to finish the application' : 'Call now, get the application in') + (x.gap > 0 ? `. About ${money(x.gap)} short on savings` : '');
-  if (b === 'ask') return `Ask what they have saved. Needs ${money(x.need)}`;
+  if (b === 'ask') return `Ask savings. Needs ${money(x.need)}`;
   if (b === 'price') return `Talk about homes around ${money(x.fits_price)}`;
   if (b === 'savings') return `Needs about ${money(x.need)}. It may be a gift`;
   if (b === 'taxes') return x.score >= 660 && !x.pay ? 'Ask if they’re 1099. Bank statements could work' : 'Help them file';
@@ -67,11 +67,11 @@ function bar(a, b) {
 function filters(rows) {
   const n = {}; rows.forEach(x => x.programs.forEach(p => { if (!p.later) (n[p.slug] ||= [p.name, 0])[1]++; })); const go = k => v => { F[k] = v; draw(); };
   if (F.program && !n[F.program]) n[F.program] = [P.flatMap(x => x.programs).find(p => p.slug === F.program)?.name || 'Program', 0];
-  return H('div', 'bar pt-f', select('Who', [['all', 'Everyone, archive too'], ['open', 'Open only'], ['arch', 'Archive only'], ['test', 'Test clients']], F.who, v => { const t = F.who === 'test' || v === 'test'; F.who = v; t ? load() : draw(); }),
-    select('Program', [['', 'Any program'], ...Object.entries(n).sort((p, q) => q[1][1] - p[1][1]).map(([s, [t, q]]) => [s, `${t} (${q})`])], F.program, go('program')),
-    select('Score', [['', 'Any score'], ...[580, 600, 640, 660, 700].map(q => [String(q), q + '+'])], F.score, go('score')),
-    select('Savings', [['', 'Any savings'], ['ask', 'Savings not asked'], ...SAVED.slice(1).map(([v, t]) => [v, t.replace(/ to .*/, '').replace('+', '') + '+ saved'])], F.saved, go('saved')),
-    select('Pay', [['', 'W-2 or 1099'], ['w2', 'W-2'], ['1099', '1099']], F.pay, go('pay')), select('Income', [['', 'Any income'], ...[60000, 70000, 90000, 120000].map(q => [String(q), money(q) + '+'])], F.income, go('income')));
+  return H('div', 'bar pt-f', select('Who', [['all', 'Everyone'], ['open', 'Open only'], ['arch', 'Archive only'], ['test', 'Test clients']], F.who, v => { const t = F.who === 'test' || v === 'test'; F.who = v; t ? load() : draw(); }),
+    select('Program', [['', 'Program'], ...Object.entries(n).sort((p, q) => q[1][1] - p[1][1]).map(([s, [t, q]]) => [s, `${t} (${q})`])], F.program, go('program')),
+    select('Score', [['', 'Score'], ...[580, 600, 640, 660, 700].map(q => [String(q), q + '+'])], F.score, go('score')),
+    select('Savings', [['', 'Savings'], ['ask', 'Savings not asked'], ...SAVED.slice(1).map(([v, t]) => [v, t.replace(/ to .*/, '').replace('+', '') + '+ saved'])], F.saved, go('saved')),
+    select('Pay', [['', 'Pay'], ['w2', 'W-2'], ['1099', '1099']], F.pay, go('pay')), select('Income', [['', 'Income'], ...[60000, 70000, 90000, 120000].map(q => [String(q), money(q) + '+'])], F.income, go('income')));
 }
 
 // The honeycomb: the same chips, wires and running light as Where they went.
