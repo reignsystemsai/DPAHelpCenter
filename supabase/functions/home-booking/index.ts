@@ -46,7 +46,8 @@ async function applicationLink(lead: Record<string, any>) {
   if (error) throw error;
   if (!fresh) return null;
   const email = String(lead.email).trim().toLowerCase();
-  const start = await db.from("prephub_application_starts").insert({ email, details: null }).select("id").single();
+  // Dated a minute back: this isn't an email, so it must not hold up a code they ask for right after.
+  const start = await db.from("prephub_application_starts").insert({ email, details: null, created_at: new Date(Date.now() - 61000).toISOString() }).select("id").single();
   if (start.error) throw start.error;
   const { data, error: linkError } = await db.auth.admin.generateLink({ type: "magiclink", email });
   if (linkError || !data.properties?.hashed_token) throw linkError || Error("No application link");
