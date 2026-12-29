@@ -58,6 +58,19 @@ export const READY_LETTERS = Object.freeze({
     buttons: [CALL],
     text: "Hi {first}, it's Doug. I got your application, thank you. I'll look it over and reach out about what comes next. Until then, please don't open any new credit." }
 });
+// The first email for people the website matched to a loan instead of down payment assistance. It says what they just saw.
+const EXAMPLE = "This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.", DISCLAIMER = "This is not an approval. Programs are subject to availability, change, lender qualification and real estate contract negotiations.";
+export const MATCH_LETTERS = Object.freeze({
+  fha: { label: "580 to 599, matched to FHA", when: "Right after signup", subject: "{first}, you may qualify for an FHA home loan",
+    body: "From what you told us, you may qualify for an FHA home loan now.\n\nFHA loans start at 3.5% down. On a {price} home, that’s {down}, plus about $1,000 for your appraisal and inspection. Plan for at least {need}.\n\n{near}Closing costs could be another {low} to {high}. The seller may cover them, depending on how your contract is negotiated. Your down payment may be a gift. You won’t get it back at closing, because it goes toward your home.\n\n" + EXAMPLE + "\n\nYou don’t have to wait on us. Start your application now, and a DPA specialist will be in contact with you shortly.\n\n" + DISCLAIMER,
+    buttons: [APPLY, CALL] },
+  fhasave: { label: "580 to 599, FHA, and $5,000 or more short", when: "Right after signup", subject: "{first}, you may qualify for an FHA home loan, except for one thing",
+    body: "From what you told us, you may qualify for an FHA home loan. The one thing that could hold you back is your savings.\n\nFHA loans start at 3.5% down. On a {price} home, that’s {down}, plus about $1,000 for your appraisal and inspection. Plan for at least {need}. You told us you have {said} saved.\n\nClosing costs could be another {low} to {high}. The seller may cover them, depending on how your contract is negotiated.\n\nYour down payment may be a gift. If you’re getting one, reply and tell me before any money moves. A lower home price would also bring these numbers down.\n\n" + EXAMPLE + "\n\nSavings & Fees in PREPHUB breaks it all down.\n\n" + DISCLAIMER,
+    buttons: [SAVE, CALL] },
+  bank: { label: "1099 without two filed tax returns, matched on bank statements", when: "Right after signup", subject: "{first}, you may qualify using your bank statements",
+    body: "You told us you’re 1099 and don’t have your last two tax returns filed. You may still qualify for a home loan using 12 months of bank statements to show your income.\n\nThis loan starts at 10% down. On a {price} home, that’s {down}, plus about $1,000 for your appraisal and inspection. Plan for at least {need}.\n\n{near}You’ll also need closing costs and about six months of house payments in savings. This loan is separate from down payment assistance.\n\n" + EXAMPLE + "\n\nStart pulling your last 12 months of bank statements now. Every page, even the blank ones.\n\nYou don’t have to wait on us. Start your application now, and a DPA specialist will be in contact with you shortly.\n\n" + DISCLAIMER,
+    buttons: [APPLY, CALL] }
+});
 export const DPA_READINESS_STAGES = Object.freeze(Object.fromEntries(Object.entries(READY_LETTERS).map(([k, l]) => [k, { label: l.label, preheader: l.body.split("\n\n")[0].replace(/\{\w+\}/g, "") || l.subject }])));
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -66,22 +79,32 @@ function safeUrl(value) {
   try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? url.href : ""; } catch { return ""; }
 }
 function stageOf(stage) {
+  if (Object.hasOwn(MATCH_LETTERS, stage)) return MATCH_LETTERS[stage];
   if (!Object.hasOwn(READY_LETTERS, stage)) throw new RangeError(`Unknown DPA readiness stage: ${stage}`);
   return READY_LETTERS[stage];
 }
 // What they said they have saved, and the most that answer could mean. Same rule as the website: short means even the most
 // isn't enough for a 1% deposit, a $600 appraisal and a $400 inspection on the home price they picked.
-const SAID = { 0: ["$0", 0], "2500-5000": ["$2,500 to $5,000", 5000], "5000-10000": ["$5,000 to $10,000", 10000], "10000-15000": ["$10,000 to $15,000", 15000], "15000-20000": ["$15,000 to $20,000", 20000] };
+const SAID = { 0: ["$0", 0], "2500-5000": ["$2,500 to $5,000", 5000], "5000-10000": ["$5,000 to $10,000", 10000], "10000-15000": ["$10,000 to $15,000", 15000], "15000-20000": ["$15,000 to $20,000", 20000], "20000-30000": ["$20,000 to $30,000", 30000], "30000-50000": ["$30,000 to $50,000", 50000], "50000+": ["more than $50,000", Infinity] };
 export function savingsShort(assessment) {
   const said = SAID[String(assessment?.savings_range ?? "")], price = Number(assessment?.home_price) || 0;
   const gap = said ? price * 0.01 + 1000 - said[1] : 0;
   // hold: $0, or $5,000 or more away. Savings comes first. Closer than that is a heads up in the regular letter, and they keep moving.
   return gap > 0 ? { said: said[0], price, gap, hold: said[1] === 0 || gap >= 5000 } : null;
 }
+/** The loan the website matched them to, with the numbers it showed them. Null when it was down payment assistance or nothing. */
+export function loanMatch(assessment) {
+  const track = assessment?.program_match?.track, said = SAID[String(assessment?.savings_range ?? "")], price = Number(assessment?.home_price) || 0;
+  if (!(track === "fha" || track === "bank") || !said || !price) return null;
+  const down = price * (track === "fha" ? 0.035 : 0.1), gap = Math.max(0, down + 1000 - said[1]);
+  return { letter: track === "bank" ? "bank" : gap >= 5000 ? "fhasave" : "fha", price, down, said: said[0], gap };
+}
 const usd = n => "$" + Math.round(n).toLocaleString("en-US");
-export function letterWords(stage, { firstName, state, short } = {}) {
+export function letterWords(stage, { firstName, state, short, loan } = {}) {
   const letter = stageOf(stage), first = cleanName(firstName), offer = dpaStateOffer(state);
   const words = {
+    ...(loan ? { price: usd(loan.price), down: usd(loan.down), need: usd(loan.down + 1000), low: usd(loan.price * 0.035), high: usd(loan.price * 0.04), said: loan.said,
+      near: loan.gap ? `One heads up on savings. You told us you have ${loan.said} saved, so you may need at least ${usd(loan.gap)} more.\n\n` : "" } : {}),
     saved: short?.said || "$0",
     plan: short?.price ? `On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)}. This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.\n\n` : "",
     headsup: short && !short.hold ? `One heads up on savings. You told us you have ${short.said} saved. On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)} for your escrow deposit, your appraisal and your inspection. You may need at least ${usd(short.gap)} more, and it may be a gift. This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.\n\n` : "",
@@ -110,11 +133,12 @@ export function renderDpaReadinessEmail(stage, context = {}) {
 <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
 <div style="max-width:560px;margin:0 auto;padding:28px 22px;box-sizing:border-box;${font};font-size:17px;line-height:1.6;color:#021124">
 <p style="margin:0 0 18px">${esc(greeting)}</p>
-${paragraphs.map(p => `<p style="margin:0 0 18px">${esc(p)}</p>`).join("\n")}
+${paragraphs.filter(p => p !== DISCLAIMER).map(p => `<p style="margin:0 0 18px">${esc(p)}</p>`).join("\n")}
 ${ctas.length ? `<div style="margin:26px 0 14px">${ctas.map(button).join("")}</div>` : ""}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:10px"><tr>
 <td style="padding-right:14px;vertical-align:middle"><img src="${PHOTO}" width="56" height="56" alt="Doug Thompson" style="display:block;width:56px;height:56px;border-radius:28px;object-fit:cover"></td>
 <td style="vertical-align:middle;${font};font-size:15px;line-height:1.45;color:#021124"><strong>Doug Thompson</strong><br>DPA Help Center<br>Text me: ${OFFICE}</td></tr></table>
+${paragraphs.includes(DISCLAIMER) ? `<p style="margin:28px 0 0;font-size:14px;line-height:1.5;color:#5B6A8E">${esc(DISCLAIMER)}</p>` : ""}
 <p style="margin:34px 0 0;font-size:12px;line-height:1.6;color:#5B6A8E">${esc(brand)} · NMLS #${esc(nmls)} · Equal Housing Opportunity<br>${esc(context.address)} · <a href="${esc(unsubscribe)}" style="color:#5B6A8E">Unsubscribe</a> · <a href="${site}/privacy/" style="color:#5B6A8E">Privacy</a></p>
 </div></body></html>`;
   const text = [greeting, ...paragraphs, ...ctas.map(([label, url]) => `${label}: ${url}`), `Doug Thompson\nDPA Help Center\nText me: ${OFFICE}`,

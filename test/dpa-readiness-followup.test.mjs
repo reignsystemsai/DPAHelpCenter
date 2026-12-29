@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { READY_LETTERS, renderDpaReadinessEmail, renderCompactDpaReadinessSms, dpaReadinessSmsSegments } from "../manager/dpa-readiness-templates.mjs";
+import { READY_LETTERS, loanMatch, renderDpaReadinessEmail, renderCompactDpaReadinessSms, dpaReadinessSmsSegments } from "../manager/dpa-readiness-templates.mjs";
 import { spaceText } from "../manager/text-spacing.mjs";
 import { TRACKS } from "../manager/nurture-tracks.mjs";
 import { deliveryWindow, localZone } from "../supabase/functions/prephub-sms/policy.mjs";
@@ -33,4 +33,13 @@ test("quiet hours preserve the delivery window in each Florida time zone", () =>
 test("$0 saved at 100% points to Savings & Fees, never to the application", () => {
   const e = renderDpaReadinessEmail("nosave", { ...publisher, ...links });
   assert.match(e.text, /escrow deposit, your appraisal and your inspection/); assert.doesNotMatch(e.html, /Start my application/); assert.match(e.html, /view=savings/);
+});
+test("someone matched to a loan gets the numbers the website showed them", () => {
+  const go = (home_price, savings_range, track) => { const loan = loanMatch({ home_price, savings_range, program_match: { track } }); return renderDpaReadinessEmail(loan.letter, { ...publisher, ...links, loan }); };
+  const near = go(300000, "5000-10000", "fha"), far = go(450000, "5000-10000", "fha"), bank = go(300000, "50000+", "bank");
+  assert.match(near.text, /\$11,500/); assert.match(near.text, /at least \$1,500 more/); assert.match(near.html, /Start my application/);
+  assert.match(far.text, /\$16,750/); assert.doesNotMatch(far.html, /Start my application/); assert.match(far.html, /view=savings/);
+  assert.match(bank.text, /\$31,000/); assert.doesNotMatch(bank.text, /heads up/); assert.match(bank.html, /Start my application/);
+  for (const e of [near, far, bank]) { assert.match(e.text, /bare minimum example/); assert.match(e.text, /subject to availability, change, lender qualification/); assert.doesNotMatch(e.subject + e.text, /\{|undefined|NaN|Infinity|—/); }
+  assert.equal(loanMatch({ home_price: 300000, savings_range: "0", program_match: { track: "" } }), null); assert.equal(loanMatch({}), null);
 });

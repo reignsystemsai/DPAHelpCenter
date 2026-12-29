@@ -7,7 +7,7 @@ import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=5';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
-import { READY_LETTERS, letterWords, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=8';
+import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=9';
 import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=6';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
@@ -29,8 +29,12 @@ const taxes = () => [...helped('taxes', 'taxes', 'taxes', [['copy', 'If they fil
 // Getting started: the welcome text and email shown here are the ones that really go out at signup.
 const welcomeEmail = () => renderWelcomeV2({ firstName: 'Maria', score: 75, state: 'FL', nextStep: 'credit', bookUrl: 'https://www.dpahelpcenter.com/', unsubscribeUrl: 'https://www.dpahelpcenter.com/' }).text.split('\n\n').filter(l => !/^Unsubscribe/.test(l)).map(l => l.replace(/: https:\S+$/, ' [their booking page]')).join('\n\n');
 const first = (k, when) => mail(k, when, new RegExp('autopilot_' + k + '$'), { ...(offersCreditCall(k, 'credit') ? { body: templates[k][2] + '\n\nIf credit is their next step, it also says:\n' + creditCall[0] } : {}), buttons: [...(k === 'day-5' ? [['Watch the video']] : []), startButton(k, 'credit'), ...(offersCreditCall(k, 'credit') ? [[creditCall[1]]] : [])] });
+// People the website matched to a loan get one of these in place of the general welcome email.
+const MATCHED = { fha: [300000, '5000-10000', 'fha'], fhasave: [450000, '5000-10000', 'fha'], bank: [300000, '30000-50000', 'bank'] };
+const matched = () => Object.entries(MATCH_LETTERS).map(([k, l]) => { const [home_price, savings_range, track] = MATCHED[k], w = letterWords(k, { firstName: 'Maria', loan: loanMatch({ home_price, savings_range, program_match: { track } }) });
+  return { when: 'Right after signup', ch: 'email', subject: w.subject, about: l.label + ', in place of the welcome email', body: [w.greeting, ...w.paragraphs, 'Doug Thompson\nDPA Help Center'].join('\n\n'), buttons: w.buttons.map(b => [b]) }; });
 const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text', body: firstText('Maria', 75, 'FL', '[their booking page]'), sent: /^prephub_sms_welcome$/ },
-  { when: 'Right after signup', ch: 'email', subject: 'Maria, your match plan is ready', body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [['Book your call']] },
+  { when: 'Right after signup', ch: 'email', subject: 'Maria, your match plan is ready', body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [['Book your call']] }, ...matched(),
   call('Right after signup', 'Daisy’s welcome call', 'She welcomes them, tells them about PREPHUB and offers the link.'), text('missed'), text('login_2', 'Day 2, if they haven’t logged in'), first('day-2', 'Day 2'),
   call('Day 3', 'Daisy calls', 'Second try, at a different time of day.'), text('login_4', 'Day 4, if they haven’t logged in'), first('day-5', 'Day 5'), text('login_7', 'Day 7, if they haven’t logged in'),
   call('Day 10', 'Daisy calls', 'Third try.'), first('day-14', 'Day 14'), text('login_14', 'Day 14, last login reminder'), first('day-21', 'Day 21'), first('day-30', 'Day 30'), mail('monthly', 'Every month after that', /autopilot_month-email/)];
