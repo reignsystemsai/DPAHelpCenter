@@ -9,7 +9,7 @@ const money = n => n == null || n === '' ? '' : '$' + Math.round(Number(n)).toLo
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
-export const STOPS = [['cherry', 'Cherries', 'everything checks out, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
+export const STOPS = [['cherry', 'Cherries', 'everything checks out, go now'], ['score', 'Score not sure', 'ask their score, then they drop into a program'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
   ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today']];
 export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
@@ -35,14 +35,15 @@ export function keep(x, f) {
   if (f.pay && !(x.pay === f.pay || x.pay === 'both')) return false;
   return !f.income || (x.income || 0) >= Number(f.income);
 }
-const base = l => P.filter(x => inL(x, l) && inDays(x, F.cur) && inWho(x, F.who) && keep(x, F)), mine = a => page === 'programs' ? a : a.filter(x => x.track === page);
+const base = l => P.filter(x => (x.track !== 'credit' || stay.has(x.id)) && inL(x, l) && inDays(x, F.cur) && inWho(x, F.who) && keep(x, F)), mine = a => page === 'programs' ? a : a.filter(x => x.track === page);
 
-const WHY = { taxes: () => 'Two years of tax returns', job: () => 'Two years of work history', income: () => 'Income under $60,000', price: x => `Home price high for their income. About ${money(x.fits_price)} fits.`, ask: () => 'Savings not asked yet',
+const WHY = { score: () => 'They’re not sure of their score', taxes: () => 'Two years of tax returns', job: () => 'Two years of work history', income: () => 'Income under $60,000', price: x => `Home price high for their income. About ${money(x.fits_price)} fits.`, ask: () => 'Savings not asked yet',
   savings: x => `Savings. They need about ${money(x.need)}${x.gap ? ` and are around ${money(x.gap)} short` : ''}.`, none: () => 'No open program fits them today', info: x => !x.price ? 'No home price on file' : 'City or ZIP not on file' };
 /** One plain next step per person. */
 export function move(x) {
   const b = x.bucket;
   if (b === 'cherry') return (x.app === 'submitted' ? 'Application is in. Review it' : x.app === 'started' ? 'Get them to finish the application' : 'Call now, get the application in') + (x.gap > 0 ? `. About ${money(x.gap)} short on savings` : '');
+  if (b === 'score') return 'Ask their credit score';
   if (b === 'ask') return `Ask savings. Needs ${money(x.need)}`;
   if (b === 'price') return `Talk about homes around ${money(x.fits_price)}`;
   if (b === 'savings') return `Needs about ${money(x.need)}. It may be a gift`;
@@ -87,7 +88,7 @@ function comb(nodes, wires, trails, box, cls) {
         : `<rect class="lb" x="${x - wide / 2}" y="${low - 15}" width="${wide}" height="${lines.length * 17 + (s ? 17 : 0) + 4}" rx="8"/>${lines.map((q, i) => `<text class="a m" x="${x}" y="${low + i * 17}">${q}</text>`).join('')}${s ? `<text class="b m" x="${x}" y="${low + lines.length * 17}">${s}</text>` : ''}`) + '</g>'; }).join('');
   return `<svg class="${cls}" viewBox="0 0 ${box.join(' ')}" style="--navy:url(#${id}) #021124" role="group" aria-label="Where did the leads go"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>${w}${lights}${chips}</svg>`;
 }
-const OTHER = [['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['info', 'Missing|info']];
+const OTHER = [['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['score', 'Score|not sure'], ['info', 'Missing|info']];
 // A problem fills with everyone who has it. PREPHUB itself still counts each person once.
 export const has = (x, b) => b === 'cherry' ? x.bucket === 'cherry' : (x.blocks || [x.bucket]).includes(b);
 export const count = (a, b) => a.filter(x => has(x, b) || (b === 'info' && has(x, 'none'))).length;
@@ -119,12 +120,13 @@ function lower(size, dy, ch, other, rows) {
   return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr] };
 }
 function overview(a) {
-  const ch = a.filter(x => x.bucket === 'cherry'), of = k => a.filter(x => x.track === k), other = a.filter(x => x.bucket !== 'cherry'), page_ = k => 'page:' + k;
+  const ch = a.filter(x => x.bucket === 'cherry'), of = k => a.filter(x => x.track === k), other = a.filter(x => x.bucket !== 'cherry'), page_ = k => k === 'unsure' ? 'list:score' : 'page:' + k;
   const wide = () => {
-    const { N, W, T, tail, dpa, hub } = lower('wide', 0, ch, other, OTHER), top = [470, 62], xs = [110, 290, 470, 650, 830], first = `M${top[0]} ${top[1]}`;
+    const { N, W, T, tail, dpa, hub } = lower('wide', 0, ch, other, OTHER), top = [470, 62], xs = [84, 240, 396, 552, 708, 864], first = `M${top[0]} ${top[1]}`;
     N.push({ x: top[0], y: top[1], r: 42, n: a.length, t: 'Leads came in', s: F.cur === 'all' ? 'all time' : SPANS.find(q => q[0] === F.cur)[1].toLowerCase(), side: 1 });
-    [...TRACKS.map(([k, t, , , s]) => [k, t.replace(' and ', ' +|').replace(' programs', '|programs'), s])].forEach(([k, t, s], i) => {
+    [...TRACKS.map(([k, t, , , s]) => [k, t.replace(' and ', ' +|').replace(' programs', '|programs'), s]), ['unsure', 'Not sure', 'ask their score']].forEach(([k, t, s], i) => {
       const x = xs[i], m = of(k), y = 208, p = down(top[0], x, y, 138); W.push([first + p, m.length]); N.push({ x, y, r: 31, n: m.length, t, s, go: page_(k) });
+      if (k === 'unsure') { const d = down(x, hub[0], hub[1], 530); W.push([`M${x} ${y}${d}`, m.length]); if (m.length) T.push(first + p + d); return; }
       const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, l = down(x, x - 38, 408, 344), r = down(x, x + 38, 408, 344), z = down(x - 38, dpa[0], dpa[1], 500), h = down(x + 38, hub[0], hub[1], 530);
       W.push([`M${x} ${y}${l}`, c], [`M${x} ${y}${r}`, o], [`M${x + 38} 408${h}`, o], [`M${x - 38} 408${z}`, c]); N.push({ x: x - 38, y: 408, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: x + 38, y: 408, r: 22, n: o, t: 'Prep', go: 'page:' + k });
       if (c) T.push(first + p + l + z + tail); if (o) T.push(first + p + r + h);
@@ -132,18 +134,19 @@ function overview(a) {
     return comb(N, W, T, [940, 1560], 'fun-w');
   };
   const tall = () => {
-    const { N, W, T, tail, dpa, hub } = lower('tall', 598, ch, other, OTHER), end = `V${hub[1] - 74}L334 ${hub[1] - 62}H192L180 ${hub[1] - 50}V${hub[1]}`; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
-    TRACKS.map(q => [q[0], q[1], q[4]]).forEach(([k, t, s], i) => {
+    const { N, W, T, tail, dpa, hub } = lower('tall', 714, ch, other, OTHER), end = `V${hub[1] - 74}L334 ${hub[1] - 62}H192L180 ${hub[1] - 50}V${hub[1]}`; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
+    [...TRACKS.map(q => [q[0], q[1], q[4]]), ['unsure', 'Not sure', 'ask their score']].forEach(([k, t, s], i) => {
       const y = 168 + i * 116, m = of(k), p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H70`, h = `H334L346 ${y + 12}${end}`; W.push(['M180 50' + p, m.length]); N.push({ x: 70, y, r: 25, n: m.length, t, s, go: page_(k) });
+      if (k === 'unsure') { W.push([`M70 ${y}${h}`, m.length]); if (m.length) T.push('M180 50' + p + h); return; }
       const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, over = `V${y - 42}L82 ${y - 54}H278L290 ${y - 42}V${y}`, z = `H226L238 ${y + 12}V${dpa[1] - 80}L226 ${dpa[1] - 68}H134L122 ${dpa[1] - 56}V${dpa[1]}`;
       W.push([`M70 ${y}H190`, c], [`M70 ${y}${over}`, o], [`M290 ${y}${h}`, o], [`M190 ${y}${z}`, c]); N.push({ x: 190, y, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: 290, y, r: 22, n: o, t: 'Prep', go: 'page:' + k }); if (o) T.push('M180 50' + p + over + h); if (c) T.push('M180 50' + p + 'H190' + z + tail);
     });
-    return comb(N, W, T, [360, 2106], 'fun-p');
+    return comb(N, W, T, [360, 2222], 'fun-p');
   };
   return wide() + tall();
 }
 function single(a, k) {
-  const t = TRACKS.find(q => q[0] === k), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry'), rows = OTHER;
+  const t = TRACKS.find(q => q[0] === k), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry'), rows = OTHER.filter(q => q[0] !== 'score');
   const make = (size, dy, x, y, r, box, cls, far) => { const { N, W, T, tail, dpa, hub } = lower(size, dy, ch, other, rows), l = down(x, dpa[0], dpa[1], dpa[1] - dpa[2] - 38), q = far ? far(hub) : down(x, hub[0], hub[1], hub[1] - hub[2] - 38), m = `M${x} ${y}`;
     W.push([m + l, ch.length], [m + q, other.length]); if (ch.length) T.push(m + l + tail); if (other.length) T.push(m + q); N.push({ x, y, r, n: a.length, t: t[1], s: t[4], side: 1 }); return comb(N, W, T, box, cls); };
   return make('wide', -398, 470, 62, 42, [940, 1162], 'fun-w') + make('tall', 0, 180, 50, 34, [360, 1510], 'fun-p', h => `V102L192 114H334L346 126V${h[1] - 74}L334 ${h[1] - 62}H192L180 ${h[1] - 50}V${h[1]}`);
@@ -153,7 +156,8 @@ function single(a, k) {
 const PRICES = Array.from({ length: 23 }, (_, i) => 150000 + i * 25000);
 function answers(x) {
   const pick = (k, label, now, opts) => { const s = select(label, [...(now ? [] : [['', 'Pick one']]), ...opts.map(([v, t]) => [String(v), t])], String(now || ''), v => answer(x.id, k, v)); return H('label', '', H('span', '', label), s); }, price = Number(x.price) || 0;
-  return H('div', 'pt-ans', pick('saved', 'Savings', x.saved, SAVED), pick('price', 'Home price', price, (price && !PRICES.includes(price) ? [...PRICES, price].sort((a, b) => a - b) : PRICES).map(p => [p, money(p)])), pick('pay', 'Pay', x.pay, Object.entries(PAY)), pick('household', 'Household', x.household, [1, 2, 3, 4, 5, 6, 7, 8].map(n => [n, n === 1 ? '1 person' : n + ' people'])));
+  const num = H('input'); num.type = 'number'; num.min = 300; num.max = 850; num.inputMode = 'numeric'; num.placeholder = 'Type it'; num.value = x.score || ''; num.setAttribute('aria-label', 'Credit score'); num.onchange = () => { const v = Math.round(num.value); v >= 300 && v <= 850 ? answer(x.id, 'score', String(v)) : (note[x.id] = 'Enter a score from 300 to 850.', draw()); };
+  return H('div', 'pt-ans', H('label', '', H('span', '', 'Credit score'), num), pick('saved', 'Savings', x.saved, SAVED), pick('price', 'Home price', price, (price && !PRICES.includes(price) ? [...PRICES, price].sort((a, b) => a - b) : PRICES).map(p => [p, money(p)])), pick('pay', 'Pay', x.pay, Object.entries(PAY)), pick('household', 'Household', x.household, [1, 2, 3, 4, 5, 6, 7, 8].map(n => [n, n === 1 ? '1 person' : n + ' people'])));
 }
 function detail(x) {
   const fit = x.programs.filter(p => !p.later), later = x.programs.filter(p => p.later), li = (t, s, b) => H('li', '', H('span', '', t, H('small', '', s)), H('b', '', b)), day = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -184,7 +188,7 @@ export function draw() {
   const t = TRACKS.find(q => q[0] === page), a = mine(base(F.loc)), n = b => a.filter(x => has(x, b)).length, one = a.filter(x => x.blocks.length === 1).length, wide = H('div', 'fun-s'); wide.innerHTML = t ? single(a, page) : overview(a);
   wide.querySelectorAll('[data-go]').forEach(g => { g.onclick = () => go(g.dataset.go); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(g.dataset.go); } }; });
   const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved), road(a, window.mbPeople?.() || [])]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved), road(a, window.mbPeople?.() || [])]);
-  const list = STOPS.filter(([b]) => (n(b) || !['none', 'info'].includes(b)));
+  const list = STOPS.filter(([b]) => n(b) || !['none', 'info', 'score'].includes(b));
   root.replaceChildren(H('div', 'card cv-hero', bar(t ? t[2] : 'PROGRAM ', t ? t[3] : 'TRACKS'), filters(P.filter(x => inL(x, F.loc) && inDays(x, F.cur) && inWho(x, F.who) && (!t || x.track === page))), H('p', 'note', `Showing ${a.length} of ${P.length} people${at ? ' · as of ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`),
     H('div', 'cv-strip', stat('Cherries', n('cherry')), stat('One step away', one), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
     H('div', 'card fun', H('h3', '', 'Where did the leads go'), H('p', 'note', 'Someone with more than one problem fills each one, but they’re still one person in PREPHUB.'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => has(x, b) || stay.get(x.id)?.includes(b)).sort((p, q) => (q.bucket === b) - (p.bucket === b)), a.length)));
@@ -201,7 +205,7 @@ export function show(p) {
 async function answer(id, field, value) {
   if (!value) return; const { data, error: bad } = await db().rpc('program_lane_answer', { p_lead: id, p_field: field, p_value: value }), i = P.findIndex(x => x.id === id);
   if (bad || !data) note[id] = 'That didn’t save. Try again.';
-  else { const was = P[i], name = STOPS.find(q => q[0] === data.bucket)?.[1]; stay.set(id, stay.get(id) || (was.blocks.length ? was.blocks : ['cherry'])); P[i] = data; const gone = was.blocks.filter(b => !data.blocks.includes(b)).map(b => STOPS.find(q => q[0] === b)?.[1]); note[id] = data.bucket === was.bucket ? gone.length ? `Saved. ${gone.join(' and ')} cleared.` : 'Saved.' : data.bucket === 'cherry' ? 'Saved. They’re a cherry now.' : `Saved. Moved to ${name}.`; }
+  else { const was = P[i], name = STOPS.find(q => q[0] === data.bucket)?.[1]; stay.set(id, stay.get(id) || (was.blocks.length ? was.blocks : ['cherry'])); P[i] = data; if (data.track === 'credit') note[id] = 'Saved. Under 580, so they leave Program Tracks.'; const gone = was.blocks.filter(b => !data.blocks.includes(b)).map(b => STOPS.find(q => q[0] === b)?.[1]); if (data.track !== 'credit') note[id] = data.track !== was.track && TRACKS.some(q => q[0] === data.track) ? `Saved. Now in ${TRACKS.find(q => q[0] === data.track)[1]}.` : data.bucket === was.bucket ? gone.length ? `Saved. ${gone.join(' and ')} cleared.` : 'Saved.' : data.bucket === 'cherry' ? 'Saved. They’re a cherry now.' : `Saved. Moved to ${name}.`; }
   draw();
 }
 export async function load() {
