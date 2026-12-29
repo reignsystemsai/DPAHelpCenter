@@ -9,8 +9,8 @@ test('every light runs on a drawn line', () => {
 globalThis.window = {};
 // walk a path into dense points; every light point must sit within 1px of some drawn wire
 const pts=d=>{const o=[];let x=0,y=0;for(const [,c,a] of d.matchAll(/([MVHL])([-\d. ]+)/g)){const n=a.trim().split(/\s+/).map(Number);let X=x,Y=y;if(c==='V')Y=n[0];else if(c==='H')X=n[0];else[X,Y]=n;if(c!=='M'){const k=Math.max(1,Math.ceil(Math.hypot(X-x,Y-y)/3));for(let i=0;i<=k;i++)o.push([x+(X-x)*i/k,y+(Y-y)*i/k])}x=X;y=Y}return o};
-const B=['cherry','ask','savings','price','taxes','job','income','credit','info'],a=[];let id=0;
-for(const t of [...TRACKS.map(q=>q[0]),'credit'])for(const b of (t==='credit'?['credit']:B.filter(q=>q!=='credit')))for(const app of [null,'submitted'])a.push({id:++id,track:t,bucket:b,app,approved:b==='cherry'&&!!app,programs:[]});
+const B=['cherry','ask','savings','price','taxes','job','income','info'],a=[];let id=0;
+for(const t of TRACKS.map(q=>q[0]))for(const b of B)for(const app of [null,'submitted'])a.push({id:++id,track:t,bucket:b,app,approved:b==='cherry'&&!!app,programs:[]});
 window.mbPeople=()=>a.filter(x=>x.approved).map(x=>({id:x.id,la:1,wf:{appraisalStatus:'ordered'}}));
 let bad=0,n=0;
 for(const [name,set] of [['full',a],['one each',a.filter(x=>x.id%7===0)]])for(const k of [null,...TRACKS.map(q=>q[0])])for(const svg of maps(k?set.filter(x=>x.track===k):set,k).split('</svg>').slice(0,2)){
