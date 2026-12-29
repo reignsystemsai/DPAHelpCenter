@@ -1142,6 +1142,7 @@ taxes_answered:false,
 credit_640_plus:null,
 credit_ready:null,
 income_70k_plus:null,
+income_ready:null,
 job_history_2yrs:null,
 tax_returns_2yrs:null,
 route:"",
@@ -1171,13 +1172,14 @@ return n||leadData.email||leadData.phone||(leadData.city&&leadData.zip?"DPA Lead
 function calculateScore(){
 let s=0;
 if(leadData.credit_answered&&leadData.credit_score>=600)s+=25; // 600 finishes credit, 640 opens more programs
-if(leadData.income_answered&&leadData.household_income>=70000)s+=25;
+if(leadData.income_answered&&leadData.household_income>=60000)s+=25;
 if(leadData.employment_answered&&leadData.job_history_2yrs===true)s+=25;
 if(leadData.taxes_answered&&leadData.tax_returns_2yrs===true)s+=25;
 
 leadData.credit_640_plus=leadData.credit_answered?leadData.credit_score>=640:null;
 leadData.credit_ready=leadData.credit_answered?leadData.credit_score>=600:null;
 leadData.income_70k_plus=leadData.income_answered?leadData.household_income>=70000:null;
+leadData.income_ready=leadData.income_answered?leadData.household_income>=60000:null;
 leadData.readiness_score=s;
 return s;
 }
@@ -1185,7 +1187,7 @@ return s;
 function buildDeficiencyList(){
 let a=[];
 if(leadData.credit_ready===false)a.push({key:"credit",param:"credit=1",url:CREDIT_URL});
-if(leadData.income_70k_plus===false)a.push({key:"dti",param:"dti=1",url:DTI_URL});
+if(leadData.income_ready===false)a.push({key:"dti",param:"dti=1",url:DTI_URL});
 if(leadData.job_history_2yrs===false)a.push({key:"job",param:"job=1",url:JOB_URL});
 if(leadData.tax_returns_2yrs===false)a.push({key:"taxes",param:"taxes=1",url:TAXES_URL});
 return a;
@@ -1253,6 +1255,7 @@ taxes_answered:leadData.taxes_answered?"Yes":"No",
 credit_640_plus:yn(leadData.credit_640_plus),
 credit_ready:yn(leadData.credit_ready),
 income_70k_plus:yn(leadData.income_70k_plus),
+income_ready:yn(leadData.income_ready),
 job_history_2yrs:yn(leadData.job_history_2yrs),
 tax_returns_2yrs:yn(leadData.tax_returns_2yrs),
 route:leadData.route||"",
@@ -1654,8 +1657,8 @@ leadData.credit_score=parseInt(v,10);
 const el=document.getElementById("creditScoreDisplay");
 
 el.textContent=leadData.credit_score;
-el.classList.toggle("dpa-premium-good",leadData.credit_score>=640);
-el.classList.toggle("dpa-premium-warn",leadData.credit_score<640);
+el.classList.toggle("dpa-premium-good",leadData.credit_score>=600);
+el.classList.toggle("dpa-premium-warn",leadData.credit_score<600);
 
 leadData.submission_stage="Credit Slider Updated";
 updateHiddenPayload();
@@ -1667,8 +1670,8 @@ leadData.income_moved=true;
 const el=document.getElementById("incomeDisplay");
 
 el.textContent=fmt(leadData.household_income);
-el.classList.toggle("dpa-premium-good",leadData.household_income>=70000);
-el.classList.toggle("dpa-premium-warn",leadData.household_income<70000);
+el.classList.toggle("dpa-premium-good",leadData.household_income>=60000);
+el.classList.toggle("dpa-premium-warn",leadData.household_income<60000);
 
 leadData.submission_stage="Income Slider Updated";
 dpaIncomeReady();

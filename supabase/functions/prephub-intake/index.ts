@@ -450,7 +450,7 @@ Deno.serve(async (req: Request) => {
 
     const focusAreas = [] as Array<keyof typeof taskCatalog>;
     if (bool(payload.credit_ready ?? payload.credit_640_plus) === false) focusAreas.push("credit");
-    if (bool(payload.income_70k_plus) === false) focusAreas.push("dti");
+    if (bool(payload.income_ready ?? payload.income_70k_plus) === false) focusAreas.push("dti");
     if (bool(payload.job_history_2yrs) === false) focusAreas.push("job");
     if (bool(payload.tax_returns_2yrs) === false) focusAreas.push("taxes");
 
