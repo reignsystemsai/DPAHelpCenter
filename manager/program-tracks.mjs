@@ -10,7 +10,7 @@ const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
 export const STOPS = [['cherry', 'Ready', 'DPA ready, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
-  ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
+  ['credit', 'Credit', 'the score is only the start, the report still needs a look'], ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
 export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
 const AR = {
@@ -104,9 +104,11 @@ function comb(nodes, wires, trails, box, cls) {
         : `<rect class="lb" x="${x - wide / 2}" y="${low - 15}" width="${wide}" height="${lines.length * 17 + (s ? 17 : 0) + 4}" rx="8"/>${lines.map((q, i) => `<text class="a m" x="${x}" y="${low + i * 17}">${q}</text>`).join('')}${s ? `<text class="b m" x="${x}" y="${low + lines.length * 17}">${s}</text>` : ''}`) + '</g>'; }).join('');
   return `<svg class="${cls}" viewBox="0 0 ${box.join(' ')}" style="--navy:url(#${id}) #021124" role="group" aria-label="Where did the leads go"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>${w}${lights}${chips}</svg>`;
 }
-const OTHER = [['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['info', 'Missing|info']];
+const OTHER = [['credit', 'Credit'], ['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['info', 'Missing|info']];
 // A problem fills with everyone who has it. PREPHUB itself still counts each person once.
-export const has = (x, b) => b === 'cherry' ? x.bucket === 'cherry' : (x.blocks || [x.bucket]).includes(b);
+// A score they typed in isn't a credit check. Everyone in Prep stays in Credit until their report has been reviewed.
+const file = x => (window.mbPeople?.() || []).find(p => (p.ids || [p.id]).includes(x.id)) || {};
+export const has = (x, b) => b === 'credit' ? x.bucket !== 'cherry' && !file(x).rv : b === 'cherry' ? x.bucket === 'cherry' : (x.blocks || [x.bucket]).includes(b);
 export const count = (a, b) => a.filter(x => has(x, b) || (b === 'info' && has(x, 'none'))).length;
 // The road to closing, counted the same way as the DPA Department map.
 const filled = (w, ...k) => k.some(q => w[q] && !/^(—|-|no|none|pending|not .*|needed|select.*)$/i.test(String(w[q]).trim()));
@@ -181,7 +183,7 @@ function answers(x) {
 }
 function detail(x) {
   const fit = x.programs.filter(p => !p.later), later = x.programs.filter(p => p.later), li = (t, s, b) => H('li', '', H('span', '', t, H('small', '', s)), H('b', '', b)), day = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  return H('div', 'pt-d', H('div', '', H('h4', '', x.blocks.length ? 'In the way' : 'Nothing in the way'), x.blocks.length ? H('ul', 'pt-why', x.blocks.map(b => H('li', '', WHY[b](x)))) : H('p', '', x.open ? 'Score, income, work and taxes all check out.' : 'Score, income, work, taxes and savings all check out.'), x.open ? H('h4', '', 'Still to talk about') : null, x.open ? H('ul', 'pt-why', x.open.map(b => H('li', '', WHY[b](x)))) : null, H('h4', '', 'What they told you'), answers(x)),
+  return H('div', 'pt-d', H('div', '', H('h4', '', x.blocks.length ? 'In the way' : 'Nothing in the way'), x.blocks.length ? H('ul', 'pt-why', x.blocks.map(b => H('li', '', WHY[b](x)))) : H('p', '', x.open ? 'Score, income, work and taxes all check out.' : 'Score, income, work, taxes and savings all check out.'), x.open ? H('h4', '', 'Still to talk about') : null, x.open ? H('ul', 'pt-why', x.open.map(b => H('li', '', WHY[b](x)))) : null, has(x, 'credit') ? H('h4', '', 'Credit') : null, has(x, 'credit') ? H('p', '', file(x).rc ? 'Report is in. It still needs a review.' : 'No credit report yet. Get it, then review it.') : null, H('h4', '', 'What they told you'), answers(x)),
     H('div', '', H('h4', '', 'Programs'), x.only_open ? H('p', '', 'Their income is over the other limits. This one has no income limit.') : null, x.track === 'fha' ? H('p', '', `FHA takes 580 and up. On a ${money(x.price)} home, plan for ${money(x.need)} with the appraisal and inspection.`) : null, x.bank ? H('p', '', `Loan using 12 months of bank statements. Plan for ${money(x.need)}, plus closing costs.`) : null,
       fit.length ? H('ul', 'pt-prog', fit.map(p => li(p.name, p.agency + (p.where === 'city' ? '. The home must be inside city limits.' : ''), p.amount ? 'Up to ' + money(p.amount) : 'Ask'))) : null, later.length ? [H('h4', '', 'Out of money right now'), H('ul', 'pt-prog off', later.map(p => li(p.name, p.opens_on ? 'Expected ' + day(p.opens_on) : 'No date yet', p.amount ? money(p.amount) : '')))] : null, fit.length ? H('p', 'note', 'Confirm funds before you quote.') : null));
 }
@@ -194,7 +196,7 @@ function row(x) {
 }
 function group(b, title, sub, rows, total) {
   const id = page + b, on = opened.has(id), r = H('div', 'rg'); r.innerHTML = '<svg width="68" height="68"><circle cx="34" cy="34" r="30"/><circle class="z" cx="34" cy="34" r="30" stroke-dasharray="188.5" stroke-dashoffset="' + 188.5 * (1 - rows.length / (total || 1)) + '"' + (rows.length ? '' : ' style="stroke:transparent"') + '/></svg>'; r.append(H('b', '', rows.length));
-  const head = btn('', r, H('div', '', H('h3', '', title), H('p', '', `${rows.length} ${rows.length === 1 ? 'person' : 'people'} · ${b !== 'cherry' && rows.some(x => x.bucket !== b) ? rows.filter(x => x.bucket === b).length + ' start here · ' : ''}${sub}`)), H('div', 'r', ''), H('span', 'ch', '⌄')), g = H('div', 'card gp' + (on ? ' open' : '')); g.dataset.g = b; head.setAttribute('aria-expanded', on); head.onclick = () => { opened[on ? 'delete' : 'add'](id); draw(); };
+  const head = btn('', r, H('div', '', H('h3', '', title), H('p', '', `${rows.length} ${rows.length === 1 ? 'person' : 'people'} · ${b !== 'cherry' && b !== 'credit' && rows.some(x => x.bucket !== b) ? rows.filter(x => x.bucket === b).length + ' start here · ' : ''}${sub}`)), H('div', 'r', ''), H('span', 'ch', '⌄')), g = H('div', 'card gp' + (on ? ' open' : '')); g.dataset.g = b; head.setAttribute('aria-expanded', on); head.onclick = () => { opened[on ? 'delete' : 'add'](id); draw(); };
   g.append(head, H('div', 'bd', H('div', 'pr hd', ['Person', 'Tap to call', 'Score + income', 'Home price', 'Money open', 'Next step'].map(q => H('span', '', q))), rows.length ? rows.map(row) : H('p', 'note', 'Nobody here in this window.'))); return g;
 }
 function go(where) {
@@ -207,8 +209,8 @@ export function draw() {
   if (error || !P.length) return root.replaceChildren(H('p', 'note', error || (busy ? 'Sorting your leads…' : 'No leads yet.')));
   const t = TRACKS.find(q => q[0] === page), a = mine(base(F.loc)), n = b => a.filter(x => has(x, b)).length, one = a.filter(x => x.blocks.length === 1).length, wide = H('div', 'fun-s'); wide.innerHTML = t ? single(a, page) : overview(a);
   wide.querySelectorAll('[data-go]').forEach(g => { g.onclick = () => go(g.dataset.go); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(g.dataset.go); } }; });
-  const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved), road(a, window.mbPeople?.() || [])]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved), road(a, window.mbPeople?.() || [])]);
-  const list = STOPS.filter(([b]) => n(b) || !['none', 'info', 'score'].includes(b));
+  const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved + has(x, 'credit')), road(a, window.mbPeople?.() || [])]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.blocks + x.app + x.approved + has(x, 'credit')), road(a, window.mbPeople?.() || [])]);
+  const list = [...STOPS.slice(0, 1), ...STOPS.filter(q => q[0] === 'credit'), ...STOPS.slice(1).filter(q => q[0] !== 'credit')].filter(([b]) => n(b) || !['none', 'info', 'score'].includes(b));
   root.replaceChildren(H('div', 'card cv-hero', bar(t ? t[2] : 'PROGRAM ', t ? t[3] : 'TRACKS'), filters(P.filter(x => inL(x, F.loc) && inDays(x, F.cur) && inWho(x, F.who) && (!t || x.track === page))), H('p', 'note', `Showing ${a.length} of ${P.length} people${at ? ' · as of ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`),
     H('div', 'cv-strip', stat('Ready', n('cherry')), stat('One step away', one), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
     H('div', 'card fun', H('h3', '', 'Where did the leads go'), H('p', 'note', 'Someone with more than one problem fills each one, but they’re still one person in Prep.'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => has(x, b) || stay.get(x.id)?.includes(b)).sort((p, q) => (q.bucket === b) - (p.bucket === b)), a.length)));
@@ -245,6 +247,7 @@ export function mount() {
 if (typeof document !== 'undefined' && document.body) {
   const ready = () => document.body.classList.contains('mb-on') && document.querySelector('.content') && document.querySelector('.nav-btn[data-view="crm"]');
   if (ready()) mount(); else { const o = new MutationObserver(() => { if (ready()) { o.disconnect(); setTimeout(mount); } }); o.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  window.addEventListener('mb-people', () => { if (P.length && document.getElementById('view-program-tracks')?.classList.contains('active') && !document.activeElement?.closest?.('#programTracks select, #programTracks input')) draw(); });
   // Someone new came in or something changed: refresh, unless a person is mid-answer.
   window.addEventListener('manager-data-changed', () => { if (document.getElementById('view-program-tracks')?.classList.contains('active') && !document.activeElement?.closest?.('#programTracks select, #programTracks input')) load(); });
 }

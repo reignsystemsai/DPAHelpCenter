@@ -19,7 +19,7 @@ for(const [name,set] of [['full',a],['one each',a.filter(x=>x.id%7===0)]])for(co
  for(const m of svg.matchAll(/animateMotion path="([^"]+)"/g)){n++;const off=pts(m[1]).filter(p=>!near(p));if(off.length){bad++;console.log(name,k||'overview','off line at',off[0])}}}
 assert(n > 100); assert.equal(bad, 0);
 });
-test('problems fill, people count once', () => { const a = [{ bucket: 'taxes', blocks: ['taxes', 'job'] }, { bucket: 'job', blocks: ['job'] }, { bucket: 'cherry', blocks: [] }]; assert.equal(count(a, 'job'), 2); assert.equal(count(a, 'taxes'), 1); assert(has(a[2], 'cherry')); assert(!has(a[0], 'cherry')); });
+test('problems fill, people count once', () => { globalThis.window = {}; const a = [{ bucket: 'taxes', blocks: ['taxes', 'job'] }, { bucket: 'job', blocks: ['job'] }, { bucket: 'cherry', blocks: [] }]; assert.equal(count(a, 'job'), 2); assert.equal(count(a, 'taxes'), 1); assert(has(a[2], 'cherry')); assert(!has(a[0], 'cherry')); });
 
 test('ready is DPA ready', () => { const b = (blocks, ready, score = 650) => settle({ bucket: blocks[0], blocks, ready, score, track: 'local' });
   assert.equal(b(['ask'], 100).bucket, 'cherry'); assert.equal(b(['price', 'ask'], 100).bucket, 'cherry'); assert.equal(b(['ask'], 75).bucket, 'cherry'); assert.equal(b(['ask'], 75, 590).bucket, 'ask'); assert.equal(b(['price', 'ask'], 75).bucket, 'price'); assert.equal(b(['savings'], 100).bucket, 'savings'); assert.equal(b(['taxes', 'ask'], 75).bucket, 'taxes');
@@ -29,3 +29,5 @@ test('statewide', () => { const l = (city, zip, w) => assert(inL({ city, zip }, 
 test('one person counts once', () => { const p = (id, first, phone, came, archived) => ({ id, first, last: 'B', phone, came, archived }), ids = a => once(a).map(x => x.id);
   assert.deepEqual(ids([p(1, 'Kay', '(305) 555-0100', '2026-12-01'), p(2, 'kay', '+13055550100', '2026-12-05'), p(3, 'Ann', '3055550100', '2026-12-05'), p(4, 'Kay', '', '2026-12-05'), p(5, 'Kay', '', '2026-12-05')]), [2, 3, 4, 5]);
   assert.deepEqual(ids([p(1, 'Kay', '3055550100', '2026-12-01', false), p(2, 'Kay', '3055550100', '2026-12-05', true)]), [1]); });
+test('credit stays until the report is reviewed', () => { globalThis.window = { mbPeople: () => [{ id: 1, rc: 1 }, { id: 2, rc: 1, rv: 1 }] };
+  const a = [{ id: 1, bucket: 'ask', blocks: ['ask'] }, { id: 2, bucket: 'ask', blocks: ['ask'] }, { id: 3, bucket: 'taxes', blocks: ['taxes'] }, { id: 4, bucket: 'cherry', blocks: [] }]; assert.equal(count(a, 'credit'), 2); assert(!has(a[1], 'credit')); assert(!has(a[3], 'credit')); });
