@@ -16,7 +16,7 @@ export function smsText(kind, firstName) {
     welcome: `welcome to PREPHUB. Your plan is ready here: ${HOME}/prephub/`,
     step: `your PREPHUB preparation checklist has a step waiting. Log in to continue: ${HOME}/prephub/ Reply HELP for help.`,
     live: `PREPHUB Live with Doug starts tonight at 7 PM ET. Join here: ${HOME}/webinar/prephub-live/`,
-    callback: "you asked for a callback. Doug's team will call you today from 689-268-1400. Questions? Call 1-833-302-8953.",
+    callback: "you asked for a callback. Our team will call you today from 689-268-1400. Questions? Call 1-833-302-8953.",
   };
   if (!Object.hasOwn(messages, kind)) throw Error("Unknown SMS template");
   return `DPA Help Center: Hi ${name}, ${messages[kind]} Reply STOP to opt out.`;

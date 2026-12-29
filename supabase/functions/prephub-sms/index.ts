@@ -194,7 +194,7 @@ async function send(job:any,service:string,account:string,journeyBody?:string) {
     return {sent:false,state:"canceled"};
   }
   const credit = context.credit_journey === true || context.credit_qa_text === true;
-  // Texts to 100% ready people are written as Doug and already say who he is.
+  // Texts to 100% ready people already say they're from DPA Help Center.
   let outgoing=credit||context.dpa_journey===true ? body : /^DPA Help Center:/i.test(body)?body.replace(/^DPA Help Center:/i,"DPA Help Center:"):"DPA Help Center: "+body;
   if(!credit&&job.kind!=="owner_forward"&&!job.is_test){
     for(const [path,destination] of [["prephub","prephub"],["application","application"]]){

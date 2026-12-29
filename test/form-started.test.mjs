@@ -30,7 +30,7 @@ test("the switch starts off, its Terms name Daisy, and every record uses its exa
   assert.match(html,/<h3>Calls<\/h3><p>I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided\.<\/p>/); assert.ok(sql.includes(line.replaceAll("'","''"))); assert.ok(read("sms-terms/index.html").includes(line));
   assert.ok(html.includes('form_version:"home-steps-2026-12-27"')&&sql.includes("home-steps-2026-12-27"));
 });
-test("the text",()=>{const t=text(p);assert.match(t,/^Hi Maria, it's Doug with DPA Help Center\./);assert.match(t,/Reply STOP to opt out\.$/);assert.ok(t.includes(link(p.token)));assert.ok(t.length<306);assert.match(t,/^[\x20-\x7e]+$/);});
+test("the text",()=>{const t=text(p);assert.match(t,/^Hi Maria, it's DPA Help Center\./);assert.match(t,/Reply STOP to opt out\.$/);assert.ok(t.includes(link(p.token)));assert.ok(t.length<306);assert.match(t,/^[\x20-\x7e]+$/);});
 test("emails can be unsubscribed, and only people with the switch off are offered it",()=>{
   for(const kind of ["email","email_next_day"]){const m=email({...p,kind},pub);assert.match(m.html,/Finish my results/);assert.match(m.html,/https:\/\/x\.co\/u/);assert.match(m.text,/Unsubscribe/);}
   assert.match(email({...p,kind:"email_next_day"},pub).html,/texts=1/);

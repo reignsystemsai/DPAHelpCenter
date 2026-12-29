@@ -4,7 +4,7 @@ import { dpaEmailParagraphs, renderDpaEmail } from "../../../manager/dpa-email-b
 export const SITE = "https://www.dpahelpcenter.com";
 export const first = (s) => { const n = String(s || "").trim().split(/\s+/)[0].replace(/[^\p{L}'’-]/gu, "").slice(0, 30); return !n ? "there" : n[0].toUpperCase() + (n.length > 2 && n === n.toUpperCase() ? n.slice(1).toLowerCase() : n.slice(1)); };
 export const link = (token, texts) => `${SITE}/?finish=${encodeURIComponent(token)}${texts ? "&texts=1" : ""}`;
-export const text = (p) => `Hi ${first(p.first)}, it's Doug with DPA Help Center. You're a few questions away from your home buying results. Finish here: ${link(p.token)} Reply STOP to opt out.`;
+export const text = (p) => `Hi ${first(p.first)}, it's DPA Help Center. You're a few questions away from your home buying results. Finish here: ${link(p.token)} Reply STOP to opt out.`;
 export function email(p, publisher) {
   const n = first(p.first), next = p.kind === "email_next_day", finish = { label: "Finish my results", url: link(p.token) };
   const actions = next && !p.may_contact ? [finish, { label: "Turn on calls and texts", url: link(p.token, true) }] : [finish];

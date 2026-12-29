@@ -5,11 +5,11 @@ import { firstText } from './first-text.mjs?v=2';
 import { renderWelcomeV2 } from './dpa-welcome-v2.mjs?v=3';
 import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
-import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=5';
+import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=6';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
-import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=12';
+import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=13';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
-import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=6';
+import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=7';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
 const mail = (k, when, sent, extra = {}) => { const [subject, , body] = templates[k]; return { when, ch: 'email', subject, body, sent, ...extra }; };
@@ -40,7 +40,7 @@ const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text
   call('Right after signup', 'Daisy’s welcome call', 'She welcomes them, tells them about PREPHUB and offers the link.'), text('missed'), text('login_2', 'Day 2, if they haven’t logged in'), first('day-2', 'Day 2'),
   call('Day 3', 'Daisy calls', 'Second try, at a different time of day.'), text('login_4', 'Day 4, if they haven’t logged in'), first('day-5', 'Day 5'), text('login_7', 'Day 7, if they haven’t logged in'),
   call('Day 10', 'Daisy calls', 'Third try.'), first('day-14', 'Day 14'), text('login_14', 'Day 14, last login reminder'), first('day-21', 'Day 21'), first('day-30', 'Day 30'), mail('monthly', 'Every month after that', /autopilot_month-email/)];
-// DPA ready: letters from Doug. The words are the ones that send. Two paths, by what they do with the application.
+// DPA ready: letters from the company. The words are the ones that send. Two paths, by what they do with the application.
 const JOURNEY = { ready: 'ready', nosave: 'with_no_savings', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', start4: 'application_start_4d', start10: 'application_start_10d', start21: 'application_start_21d', day2: 'application_open_2d', day5: 'application_open_5d', day10: 'application_open_10d', day21: 'application_open_21d', month: 'check_in_', submitted: 'application_submitted' };
 const pricey = () => { const l = MATCH_LETTERS.price, w = letterWords('price', { firstName: 'Maria', high: HIGH }), when = l.label + ' · ' + l.when;
   return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), buttons: w.buttons.map(b => [b]) }, { when, ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms('price', { firstName: 'Maria', high: HIGH }), one: true }]; };
@@ -57,7 +57,7 @@ export const TRACKS = [
 ];
 // Sample name, date and topic, so each message reads the way a person will see it.
 const next = Object.keys(TOPICS).filter(d => Date.parse(d + 'T23:59:00-05:00') > Date.now()).sort(), long = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : 'the last Tuesday of the month';
-const SAMPLE = { chosen_plan: 'Credit Review + Plan', check_back_date: 'January 30', readiness_score: '75', first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', tax_link: '[their tax page]', tax_help_link: '[one tap for help]', income_link: '[their calculator link]', job_link: '[their work history link]', application_link: '[their link]', score: '75', section: 'their next step', step_next: 'your credit', next_step: 'your credit', standing: 'Your readiness score is 75%.', score_line: 'your readiness score is 75%', step_link: '[their link]' };
+const SAMPLE = { chosen_plan: 'Credit Review + Plan', check_back_date: 'January 30', readiness_score: '75', first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', tax_link: '[their tax page]', tax_help_link: '[one tap for help]', income_link: '[their calculator link]', job_link: '[their work history link]', application_link: '[their link]', score: '75', section: 'their next step', step_next: 'your credit', next_step: 'your credit', standing: 'Your match score is 75%.', score_line: 'your match score is 75%', step_link: '[their link]' };
 const fill = v => String(v || '').replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => (m.startsWith('{{') && SAMPLE['step_' + k]) || (SAMPLE[k] ?? m));
 const month = Date.now() - 30 * 864e5;
 export function nurture({ people, client, redraw }) {
