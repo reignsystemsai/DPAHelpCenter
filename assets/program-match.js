@@ -4,7 +4,7 @@
   const URL_ = 'https://fklchtsxahepzfzgcqdp.supabase.co/rest/v1/rpc/dpa_match_buyer', KEY = 'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk';
   const make = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
   const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
-  const FINE = 'Possibilities only, not an approval. Programs are subject to available funds and to you being fully qualified by a lender, and are subject to change at any time.';
+  const FINE = 'This is not an approval. Programs are subject to availability, change, lender qualification and real estate contract negotiations.';
   const EXAMPLE = 'This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.';
   const WHERE = { local: 'Local program', state: 'Statewide program', national: 'Lender program' };
   const city = (c) => String(c || '').trim().toLowerCase().replace(/,?\s*(fl|florida|ga|georgia)$/, '').replace(/(^|[\s-])\S/g, (x) => x.toUpperCase());
@@ -74,7 +74,7 @@
     if (!m.short) next.append(make('p', 'A DPA specialist will be in contact with you shortly. You don’t have to wait. Finish your application now.'));
     next.append(b);
     box.replaceChildren(make('div', 'Your match', 'dpa-question-kicker'), h, sub, note, make('p', EXAMPLE, 'pm-eg'), next,
-      make('p', 'This is not an approval. You must be fully qualified by a lender, and loan terms are subject to change at any time.', 'pm-fine'));
+      make('p', FINE, 'pm-fine'));
     box.hidden = false; h.focus({ preventScroll: true });
     (document.getElementById('fx') || box).scrollIntoView({ behavior: 'smooth', block: 'start' });
     return true;
@@ -91,7 +91,7 @@
       make('p', `You’re 1099 and don’t have your last two tax returns filed. Your bank statements can show your income instead. This loan starts at 10% down. On a ${money(P)} home, that’s ${money(down)}, plus about $1,000 for your appraisal and inspection. Plan for at least ${money(down + 1000)}.${near ? ' Heads up: ' + more(who, BANK_DOWN).replace(/^You/, 'you') : ''}`, 'sub'),
       make('p', 'You’ll also need closing costs and about six months of house payments in savings. This loan is separate from down payment assistance.', 'pm-save'),
       make('p', EXAMPLE, 'pm-eg'), next,
-      make('p', 'This is not an approval. Loan programs are subject to availability and to you being fully qualified by a lender, and are subject to change at any time.', 'pm-fine'));
+      make('p', FINE, 'pm-fine'));
     box.hidden = false; h.focus({ preventScroll: true });
     (document.getElementById('fx') || box).scrollIntoView({ behavior: 'smooth', block: 'start' });
     return true;
