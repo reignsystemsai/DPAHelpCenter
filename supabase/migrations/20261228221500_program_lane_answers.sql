@@ -26,12 +26,12 @@ grant execute on function public.program_lane_answer(uuid,text,text) to authenti
 create or replace function private.program_lanes(p_lead uuid default null, p_tests boolean default false)
 returns table(id uuid, lane text, bucket text, blocks text[], row_data jsonb)
 language sql stable security definer set search_path to '' as $$
-with raw as (
+with raw as materialized (
  select l.*, o.archived_at, coalesce(l.assessment,'{}'::jsonb) a, public.ws_is_test_lead(l.lead_id,l.email,l.assessment) test,
   row_number() over (partition by lower(coalesce(nullif(l.email,''),l.id::text)) order by (o.archived_at is null) desc, l.created_at desc) rn, w.saved w_saved, w.pay w_pay, w.household w_hh, w.price w_price
  from public.prephub_leads l left join public.lead_operations o on o.lead_id=l.id left join private.program_lane_answers w on w.lead_id=l.id
  where o.deleted_at is null and o.purging_at is null and (p_lead is null or l.id=p_lead)
-), f as (
+), f as materialized (
  select r.*, z.zip z, left(r.zip,5) zip5,
   (select c from unnest(z.cities) c where lower(regexp_replace(c,'[^A-Za-z]','','g'))=lower(regexp_replace(coalesce(r.city,''),'[^A-Za-z]','','g')) limit 1) as mcity,
   greatest(coalesce(r.credit_score,0)::int, coalesce((select max(d.score) from public.ws_dpa_ready d where d.dpa_lead_ref=r.id::text and d.retracted_at is null),0)) cs,
@@ -42,12 +42,12 @@ with raw as (
   coalesce(r.current_readiness_score,0)>=100 or lower(coalesce(a->>'tax_returns_2yrs','')) in ('yes','true') or coalesce(r.tax_return_history,'') ~* '(2.?_?years|^yes)'
    or exists(select 1 from public.ft_fixes x where x.lead_id=r.id and x.kind='tax' and x.undone_at is null) tax_ok
  from raw r left join lateral (select y.* from public.dpa_tool_zips y where y.zip=left(r.zip,5) or (coalesce(r.city,'')<>'' and left(r.zip,2) in ('32','33','34') and exists(select 1 from unnest(y.cities) c where lower(regexp_replace(c,'[^A-Za-z]','','g'))=lower(regexp_replace(r.city,'[^A-Za-z]','','g')))) order by y.zip=left(r.zip,5) desc, y.zip limit 1) z on true where rn=1 and (p_tests or not test)
-), s as (
+), s as materialized (
  select f.*, case when zip5 ~ '^[0-9]{5}$' and zip5 !~ '^3[234]' then 'area' when cs>=660 then '660' when cs>=640 then '640' when cs>=600 then '600' when cs>=580 then '580' else 'credit' end lane,
   case saved when '0' then 0 when '2500-5000' then 5000 when '5000-10000' then 10000 when '10000-15000' then 15000 when '15000-20000' then 20000
    when '20000-30000' then 30000 when '30000-50000' then 50000 when '50000+' then 1e9 when '20000+' then 1e9 end::numeric top
  from f
-), p as (
+), p as materialized (
  select s.*, case when cs>=600 and z is not null and price between 50000 and 2000000 and inc is not null then (
    select jsonb_agg(q order by (q->>'later')::boolean, (q->>'amount')::numeric desc nulls last) from (
     select distinct on (e->>'slug') jsonb_build_object('slug',e->>'slug','name',e->>'program','agency',e->>'agency','amount',(e->>'est_max_amount')::numeric,'later',e->>'result'='NO FUNDS NOW',
@@ -56,13 +56,13 @@ with raw as (
     join public.dpa_tool_programs g on g.slug=e->>'slug'
     where e->>'result' in ('POSSIBLE FIT','NO FUNDS NOW') and g.rules_loaded and g.slug<>'uwm-national' order by e->>'slug', e->>'result' desc) k) end progs
  from s
-), n as (
+), n as materialized (
  select p.*, (select count(*) from jsonb_array_elements(coalesce(progs,'[]')) x where not (x->>'later')::boolean)::int fit,
   coalesce((select bool_and(coalesce((x->>'no_cap')::boolean,false)) from jsonb_array_elements(coalesce(progs,'[]')) x where not (x->>'later')::boolean),false) only_open,
   pay='1099' and work_ok and not tax_ok and cs>=660 and price*0.9>=100000 bank from p
-), m as (
+), m as materialized (
  select n.*, case when bank then 0.1 when lane='580' then 0.035 else 0.01 end*price+1000 need from n
-), b as (
+), b as materialized (
  select m.*, array_remove(array[
    case when lane='area' then 'area' end, case when cs<580 then 'credit' end,
    case when lane<>'area' and (z is null or price is null or inc is null) then 'info' end,
