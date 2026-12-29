@@ -81,7 +81,7 @@ export default function Client({ auth, back, top }: { auth: Record<string, unkno
     {Sec('homes', 'Homes', d.picks.length ? `${d.picks.length} saved` : 'Payments, compare, what they can afford', homesUi)}
     {Sec('agree', 'Buyer agreement', d.agreement ? 'Signed' : 'Not signed yet', <>{agreeUi}{report('Signed buyer agreement', 'Upload a signed agreement', () => { if (!d.agreement) run('pro_agreed'); })}</>)}
     {Sec('tours', 'Tours and smart map', 'Best driving route, times and showings', toursUi)}
-    {Sec('title', 'Title company', named('title') || 'Not added yet', <>{person('title')}{several('Title document', 'Title documents', 'What is it?', 'Title commitment', 'Upload it')}</>)}
+    {Sec('title', 'Title company', named('title') || 'Not added yet', <>{person('title')}{report('Escrow deposit receipt', 'Upload the receipt')}{report('Escrow deposit bank statement', 'Upload the bank statement')}{several('Title document', 'Title documents', 'What is it?', 'Title commitment', 'Upload it')}</>)}
     {Sec('lender', 'Lender', named('lender') || 'Not added yet', person('lender'))}
     {Sec('inspector', 'Home inspection', named('inspector') || 'Not picked yet', <>{pros('inspector')}{several('Inspection quote', 'Inspection quotes', 'Company and price', 'Truview, $425', 'Upload the quote')}{report('Home inspection report', 'Upload the inspection report')}</>)}
     {Sec('insurance', 'Home insurance', named('insurance') || 'Not picked yet', <>{pros('insurance')}{several('Insurance quote', 'Insurance quotes', 'Company and price', 'Citizens, $1,850 a year', 'Upload the quote')}</>)}
