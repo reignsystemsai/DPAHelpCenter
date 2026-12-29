@@ -91,7 +91,7 @@
       make('p', `You’re 1099 and don’t have your last two tax returns filed. Your bank statements can show your income instead. This loan starts at 10% down. On a ${money(P)} home, that’s ${money(down)}, plus about $1,000 for your appraisal and inspection. Plan for at least ${money(down + 1000)}.${near ? ' Heads up: ' + more(who, BANK_DOWN).replace(/^You/, 'you') : ''}`, 'sub'),
       make('p', 'You’ll also need closing costs and about six months of house payments in savings. This loan is separate from down payment assistance.', 'pm-save'),
       make('p', EXAMPLE, 'pm-eg'), next,
-      make('p', 'This is not an approval. You must be fully qualified by a lender, and loan terms are subject to change at any time.', 'pm-fine'));
+      make('p', 'This is not an approval. Loan programs are subject to availability and to you being fully qualified by a lender, and are subject to change at any time.', 'pm-fine'));
     box.hidden = false; h.focus({ preventScroll: true });
     (document.getElementById('fx') || box).scrollIntoView({ behavior: 'smooth', block: 'start' });
     return true;
