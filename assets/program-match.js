@@ -13,6 +13,9 @@
   const FHA_DOWN = 0.035, FHA_LIMIT = 541287, FHA_SAVED = ['5000-10000', '10000-15000', '15000-20000', '20000-30000', '30000-50000', '50000+'];
   // 1099 without two filed tax returns: 12 months of bank statements can stand in. 660 and up, 10% down, loans from $100,000.
   const BANK_DOWN = 0.1, BANK_SCORE = 660, BANK_LOAN = 100000;
+  // Homes up to 4.5 times their income, rounded down to a price on the slider. Same rule as the Manager.
+  const TIMES = 4.5, fits = (income) => Math.floor(income * TIMES / 10000) * 10000;
+  const tooHigh = (d) => Number(d.home_price) > d.household_income * TIMES;
   const papers = (d) => d.job_history_2yrs === true && d.tax_returns_2yrs === true;
   function fha(d) {
     const price = Number(d.home_price);
@@ -43,6 +46,9 @@
     if (!m) return m;
     Object.assign(m, { score: d.credit_score, price: Number(d.home_price), statements: noTaxes(d) });
     if (!m.count) m.why = await why(d);
+    m.income = d.household_income; m.high = tooHigh(d) ? fits(d.household_income) : 0;
+    // Everything else fits but the price: match again at a price that fits, and let them move to it with one tap.
+    if (m.apply && !m.track && m.high) { const at = await ask({ ...d, home_price: m.high }); if (at?.count && at.apply) Object.assign(m, { apply: false, track: 'price', at: { ...at, score: m.score, price: m.high } }); }
     return m;
   }
 
@@ -104,9 +110,10 @@
     if (gaps.includes('dti')) row('Your income is under $60,000.', 'Step 2 in PREPHUB shows what counts as income.');
     if (gaps.includes('job')) row('You’ve been in and out of work.', 'Lenders look for two years of work history. Step 3 in PREPHUB helps you build it.');
     if (gaps.includes('taxes')) row('You don’t have your last two tax returns filed.', m.statements ? `Step 4 in PREPHUB helps you file. Since you’re 1099, 12 months of bank statements could work instead. That takes a ${BANK_SCORE} credit score and at least 10% down, about ${money(m.price * BANK_DOWN)} on a ${money(m.price)} home.` : 'Lenders ask for both. Step 4 in PREPHUB helps you file.');
+    if (m.high) row(`Your home price is ${money(m.price)}.`, `That’s high for a ${money(m.income)} income. Homes up to about ${money(m.high)} are a better fit.`);
     for (const w of m.why || []) {
       if (w.k === 'credit' && !gaps.includes('credit')) row(`Your credit score is ${m.score}.`, 'The programs in your area start at 640. Step 1 in PREPHUB helps you raise it.');
-      if (w.k === 'price') row(`Your home price is ${money(m.price)}.`, `That’s over the limit for the programs we have in your area. Around ${money(w.p)} or less could open up a match.`);
+      if (w.k === 'price' && !m.high) row(`Your home price is ${money(m.price)}.`, `That’s over the limit for the programs we have in your area. Around ${money(w.p)} or less could open up a match.`);
       if (w.k === 'income') row('Your income is over the limit.', 'The programs we have in your area are for lower incomes. Programs change, and we’ll keep looking.');
     }
     if (!rows.length) row('Nothing we have right now fits your area, home price and income together.', 'Programs change, and we’ll keep looking.');
@@ -140,6 +147,19 @@
     return true;
   }
 
+  /** Everything lines up except the price. One tap moves them to a price that fits, and they keep going. */
+  function lower(box, m, who, gaps, go) {
+    const first = city(who.name), h = make('h2', `${first ? first + ', you' : 'You'}’re 100% ready to be matched. The one thing in your way is the home price.`, 'big pm-h'); h.tabIndex = -1;
+    const next = make('div', '', 'pm-next'), b = make('button', `See my match at ${money(m.high)}`, 'dpa-final-btn'); b.type = 'button';
+    b.onclick = () => { b.disabled = true; go.price(m.high, m.at); show(box, m.at, { ...who, price: m.high }, gaps, go); };
+    next.append(b);
+    box.replaceChildren(make('div', 'Your program match', 'dpa-question-kicker'), h, make('p', `You picked a ${money(m.price)} home. On a ${money(m.income)} income, homes up to about ${money(m.high)} are a better fit.`, 'sub'),
+      make('p', 'This is an estimate. Your lender sets the final number, based on your income, your debts and your interest rate.', 'pm-eg'), next);
+    box.hidden = false; h.focus({ preventScroll: true });
+    (document.getElementById('fx') || box).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
+  }
+
   /** Nothing fits right now. Say so plainly. */
   function none(box, m, gaps, go) {
     const h = make('h2', 'Based on the information you shared, there are currently no matches.', 'big pm-h'); h.tabIndex = -1;
@@ -156,6 +176,7 @@
     if (!m.count) return none(box, m, gaps, go);
     if (m.track === 'bank') return statements(box, m, who, go);
     if (m.track === 'fha') return loan(box, m, who, go);
+    if (m.track === 'price') return lower(box, m, who, gaps, go);
     m.short = isShort(who);
     const near = !m.short && gap(who) > 0;
     if (m.apply && m.short) return noSavings(box, m, who, go);

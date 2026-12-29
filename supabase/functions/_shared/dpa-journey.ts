@@ -5,7 +5,7 @@ import {bookingLink} from "./booking-link.ts";
 import {letterWords,renderDpaReadinessEmail,renderCompactDpaReadinessSms,dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {creditContent,creditEmail,creditHandoff,creditTemplate} from "./prephub-credit-delivery.mjs";
 import {prephubEntry} from "./prephub-entry.ts";
-import {savingsShort,savingsPage} from "./savings-short.ts";
+import {savingsShort,savingsPage,priceHigh} from "./savings-short.ts";
 
 export const stages:Record<string,string>={
  ready:"ready",workshop_watched:"watched",workshop_unwatched_24h:"unwatched",
@@ -80,6 +80,9 @@ export async function makeJourneyEmail(db:any,job:any,settings:{business:string,
  const app=needs(/application/)?await application(db,job.lead_id):undefined;
  if(stage==="ready" && app) {
    const lead=verified(await db.from("prephub_leads").select("assessment").eq("id",job.lead_id).single()) as {assessment?:unknown};
+   // A home price their income can't carry: say what fits, and no booking link.
+   const high=priceHigh(lead.assessment);
+   if(high)return renderDpaReadinessEmail("price",{...settings,high,firstName:job.first_name,applicationUrl:tracking?tracking.link(app):app});
    near=savingsShort(lead.assessment);
    if(instagramHandoff(lead.assessment)) return instagramEmail(job.first_name,tracking?tracking.link(app):app,settings);
  }
@@ -116,6 +119,12 @@ export async function makeJourneySms(db:any,job:any){
  if(stage==="ready"&&instagramHandoff(lead.assessment)){
    const link=await compact(db,job.lead_id,[{action:"application",url:await application(db,job.lead_id)}]);
    return approvedSmsFormat(instagramMessage(job.first_name)+" "+link);
+ }
+ const high=stage==="ready"?priceHigh(lead.assessment):null;
+ if(high){
+   const body=renderCompactDpaReadinessSms("price",{firstName:job.first_name,high});
+   if(dpaReadinessSmsSegments(body).segments>2)throw Error("DPA journey SMS is over two segments");
+   return body;
  }
  const body=renderCompactDpaReadinessSms(stage,{firstName:job.first_name,bookUrl:await shortBook(db,job.lead_id,resolveDpaOfferState(lead))});
  if(dpaReadinessSmsSegments(body).segments>2)throw Error("DPA journey SMS is over two segments");

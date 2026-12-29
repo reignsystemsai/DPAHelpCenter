@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261228-credit" defer></script><script src="/assets/home-steps.js?v=20261228-match3" defer></script>
-<script src="/assets/program-match.js?v=12" defer></script>
+<script src="/assets/program-match.js?v=13" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -1784,6 +1784,23 @@ dpaSubmitQualification();
 }
 };
 
+function dpaMatchRing(match){
+const num=document.getElementById("finalScoreNum");
+document.querySelector("#screenFinal .dpa-score-label").textContent="PROGRAM MATCH";
+num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":match.track==="bank"?"1099":match.track==="price"||match.apply&&match.short?"100%":String(match.count);
+document.getElementById("finalScoreStatus").textContent=match.track==="price"?"One thing left: home price":match.apply&&match.short?"One thing left: savings":match.track==="fha"||match.track==="bank"?"Home loan match":match.count===0?"No matches right now":!match.apply?"Within reach":match.count===1?"Program to go after":"Programs to go after";
+}
+
+// They tapped the price that fits. It's saved on their lead in the background, and their match shows right away.
+function dpaUsePrice(price,match){
+leadData.home_price=price;
+leadData.estimated_dpa=Math.round(price*.05);
+leadData.program_match={count:match.count,apply:true,track:""};
+updateHiddenPayload();
+setTimeout(()=>dpaMatchRing(match),0); // the match works out savings first
+fetch(PREPHUB_INTAKE_URL,{method:"POST",keepalive:true,headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:"fit_price",lead_id:leadData.lead_id,email:leadData.email})}).catch(()=>{});
+}
+
 window.dpaSubmitQualification=async function(){
 if(qualificationSubmitted)return;
 document.getElementById("retryResultsBtn").style.display="none";
@@ -1827,12 +1844,9 @@ await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadDat
 
 // Programs fit: they go straight to the application, or to PREPHUB when something is still open. No call in between.
 const gaps=buildDeficiencyList().map(i=>i.key).filter(k=>k!=="dti"&&!(k==="credit"&&leadData.credit_score>=600&&buildDeficiencyList().some(i=>i.key==="job"||i.key==="taxes")));
-if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city,saved:leadData.savings_range,price:leadData.home_price},gaps,{apply:dpaStartApplication,savings:()=>{const u=new URL("/prephub/",window.location.origin);u.searchParams.set("view","savings");if(leadData.lead_id)u.searchParams.set("lead",leadData.lead_id);window.top.location.assign(u.href);},prephub:()=>window.top.location.assign(destination)})){
+if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city,saved:leadData.savings_range,price:leadData.home_price},gaps,{apply:dpaStartApplication,price:dpaUsePrice,savings:()=>{const u=new URL("/prephub/",window.location.origin);u.searchParams.set("view","savings");if(leadData.lead_id)u.searchParams.set("lead",leadData.lead_id);window.top.location.assign(u.href);},prephub:()=>window.top.location.assign(destination)})){
 document.getElementById("finalSaving").hidden=true;
-const num=document.getElementById("finalScoreNum");
-document.querySelector("#screenFinal .dpa-score-label").textContent="PROGRAM MATCH";
-num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":match.track==="bank"?"1099":match.apply&&match.short?"100%":String(match.count);
-document.getElementById("finalScoreStatus").textContent=match.apply&&match.short?"One thing left: savings":match.track==="fha"||match.track==="bank"?"Home loan match":match.count===0?"No matches right now":!match.apply?"Within reach":match.count===1?"Program to go after":"Programs to go after";
+dpaMatchRing(match);
 return;
 }
 

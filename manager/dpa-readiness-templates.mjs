@@ -68,7 +68,11 @@ export const MATCH_LETTERS = Object.freeze({
     buttons: [SAVE] },
   bank: { label: "1099 without two filed tax returns, matched on bank statements", when: "Right after signup", subject: "{first}, you may qualify using your bank statements",
     body: "You told us you’re 1099 and don’t have your last two tax returns filed. You may still qualify for a home loan using 12 months of bank statements to show your income.\n\nThis loan starts at 10% down. On a {price} home, that’s {down}, plus about $1,000 for your appraisal and inspection. Plan for at least {need}.\n\n{near}You’ll also need closing costs and about six months of house payments in savings. This loan is separate from down payment assistance.\n\n" + EXAMPLE + "\n\nStart pulling your last 12 months of bank statements now. Every page, even the blank ones.\n\nYou don’t have to wait on us. Start your application now, and a DPA specialist will be in contact with you shortly.\n\n" + DISCLAIMER,
-    buttons: [APPLY, CALL] }
+    buttons: [APPLY, CALL] },
+  price: { label: "100% ready, but the home price is over 4.5 times their income", when: "In place of the ready email and text", subject: "{first}, you’re ready to be matched, except for one thing",
+    body: "You made it to 100%. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing in your way is the home price. You picked a {price} home. On a {income} income, homes up to about {fit} are a better fit.\n\nThis is an estimate. Your lender sets the final number, based on your income, your debts and your interest rate.\n\nIf homes around {fit} work for you, start your application now.\n\n" + DISCLAIMER,
+    buttons: [APPLY],
+    text: "Hi {first}, it's Doug with DPA Help Center. You're at 100%. The home price you picked is high for your income. Homes up to about {fit} are a better fit. Check your email for your next step. Reply STOP to opt out." }
 });
 export const DPA_READINESS_STAGES = Object.freeze(Object.fromEntries(Object.entries(READY_LETTERS).map(([k, l]) => [k, { label: l.label, preheader: l.body.split("\n\n")[0].replace(/\{\w+\}/g, "") || l.subject }])));
 
@@ -91,6 +95,11 @@ export function savingsShort(assessment) {
   // hold: $0, or $5,000 or more away. Savings comes first. Closer than that is a heads up in the regular letter, and they keep moving.
   return gap > 0 ? { said: said[0], price, gap, hold: said[1] === 0 || gap >= 5000 } : null;
 }
+/** The home price they picked is over 4.5 times their income: what fits instead. Same rule as the website and Program Tracks. */
+export function priceHigh(assessment) {
+  const price = Number(assessment?.home_price) || 0, income = Number(assessment?.household_income) || 0, fit = Math.floor(income * 4.5 / 10000) * 10000;
+  return fit > 0 && price > income * 4.5 ? { price, income, fit } : null;
+}
 /** The loan the website matched them to, with the numbers it showed them. Null when it was down payment assistance or nothing. */
 export function loanMatch(assessment) {
   const track = assessment?.program_match?.track, said = SAID[String(assessment?.savings_range ?? "")], price = Number(assessment?.home_price) || 0;
@@ -99,11 +108,12 @@ export function loanMatch(assessment) {
   return { letter: track === "bank" ? "bank" : gap >= 5000 ? "fhasave" : "fha", price, down, said: said[0], gap };
 }
 const usd = n => "$" + Math.round(n).toLocaleString("en-US");
-export function letterWords(stage, { firstName, state, short, loan } = {}) {
+export function letterWords(stage, { firstName, state, short, loan, high } = {}) {
   const letter = stageOf(stage), first = cleanName(firstName), offer = dpaStateOffer(state);
   const words = {
     ...(loan ? { price: usd(loan.price), down: usd(loan.down), need: usd(loan.down + 1000), low: usd(loan.price * 0.035), high: usd(loan.price * 0.04), said: loan.said,
       near: loan.gap ? `One heads up on savings. You told us you have ${loan.said} saved, so you may need at least ${usd(loan.gap)} more.\n\n` : "" } : {}),
+    ...(high ? { price: usd(high.price), income: usd(high.income), fit: usd(high.fit) } : {}),
     saved: short?.said || "$0",
     plan: short?.price ? `On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)}. This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.\n\n` : "",
     headsup: short && !short.hold ? `One heads up on savings. You told us you have ${short.said} saved. On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)} for your escrow deposit, your appraisal and your inspection. You may need at least ${usd(short.gap)} more, and it may be a gift. This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.\n\n` : "",
@@ -144,13 +154,14 @@ ${paragraphs.includes(DISCLAIMER) ? `<p style="margin:28px 0 0;font-size:14px;li
 }
 
 export const hasReadyText = stage => Boolean(stageOf(stage).text);
-export function renderCompactDpaReadinessSms(stage, { firstName, bookUrl = "", savingsUrl = "" } = {}) {
+export function renderCompactDpaReadinessSms(stage, { firstName, bookUrl = "", savingsUrl = "", high } = {}) {
   const words = stageOf(stage).text;
   if (!words) throw Error("No text goes with this DPA readiness milestone");
   if (words.includes("{book}") && !bookUrl) throw Error("DPA booking link unavailable");
   if (words.includes("{save}") && !savingsUrl) throw Error("Savings link unavailable");
+  if (words.includes("{fit}") && !high) throw Error("Home price that fits unavailable");
   const first = cleanName(firstName);
-  return words.replace("Hi {first},", first ? `Hi ${first},` : "Hi,").replace("{book}", bookUrl).replace("{save}", savingsUrl);
+  return words.replace("Hi {first},", first ? `Hi ${first},` : "Hi,").replace("{book}", bookUrl).replace("{save}", savingsUrl).replace("{fit}", high ? usd(high.fit) : "");
 }
 
 const gsmBasic = new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));

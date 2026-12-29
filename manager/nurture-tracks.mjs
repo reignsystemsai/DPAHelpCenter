@@ -7,7 +7,7 @@ import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=5';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
-import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=11';
+import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=12';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=6';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
@@ -32,7 +32,8 @@ const welcomeEmail = () => renderWelcomeV2({ firstName: 'Maria', score: 75, stat
 const first = (k, when) => mail(k, when, new RegExp('autopilot_' + k + '$'), { ...(offersCreditCall(k, 'credit') ? { body: templates[k][2] + '\n\nIf credit is their next step, it also says:\n' + creditCall[0] } : {}), buttons: [...(k === 'day-5' ? [['Watch the video']] : []), startButton(k, 'credit'), ...(offersCreditCall(k, 'credit') ? [[creditCall[1]]] : [])] });
 // People the website matched to a loan get one of these in place of the general welcome email.
 const MATCHED = { fha: [300000, '5000-10000', 'fha'], fhasave: [450000, '5000-10000', 'fha'], bank: [300000, '30000-50000', 'bank'] };
-const matched = () => Object.entries(MATCH_LETTERS).map(([k, l]) => { const [home_price, savings_range, track] = MATCHED[k], w = letterWords(k, { firstName: 'Maria', loan: loanMatch({ home_price, savings_range, program_match: { track } }) });
+const HIGH = priceHigh({ home_price: 700000, household_income: 65000 });
+const matched = () => Object.entries(MATCH_LETTERS).filter(([k]) => k !== 'price').map(([k, l]) => { const [home_price, savings_range, track] = MATCHED[k], w = letterWords(k, { firstName: 'Maria', loan: loanMatch({ home_price, savings_range, program_match: { track } }) });
   return { when: 'Right after signup', ch: 'email', subject: w.subject, about: l.label + ', in place of the welcome email', body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), buttons: w.buttons.map(b => [b]) }; });
 const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text', body: firstText('Maria', 75, 'FL', '[their booking page]'), sent: /^prephub_sms_welcome$/ },
   { when: 'Right after signup', ch: 'email', subject: 'Maria, your match plan is ready', body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [['Book your call']] }, ...matched(),
@@ -41,6 +42,8 @@ const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text
   call('Day 10', 'Daisy calls', 'Third try.'), first('day-14', 'Day 14'), text('login_14', 'Day 14, last login reminder'), first('day-21', 'Day 21'), first('day-30', 'Day 30'), mail('monthly', 'Every month after that', /autopilot_month-email/)];
 // DPA ready: letters from Doug. The words are the ones that send. Two paths, by what they do with the application.
 const JOURNEY = { ready: 'ready', nosave: 'with_no_savings', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', start4: 'application_start_4d', start10: 'application_start_10d', start21: 'application_start_21d', day2: 'application_open_2d', day5: 'application_open_5d', day10: 'application_open_10d', day21: 'application_open_21d', month: 'check_in_', submitted: 'application_submitted' };
+const pricey = () => { const l = MATCH_LETTERS.price, w = letterWords('price', { firstName: 'Maria', high: HIGH }), when = l.label + ' · ' + l.when;
+  return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), buttons: w.buttons.map(b => [b]) }, { when, ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms('price', { firstName: 'Maria', high: HIGH }), one: true }]; };
 const letters = () => Object.entries(READY_LETTERS).flatMap(([k, l]) => { const w = letterWords(k, { firstName: 'Maria', state: 'FL', short: k === 'nosave' ? { said: '$0', price: 300000, hold: true } : null }), sent = new RegExp((k === 'ready' ? 'intake_dpa_welcome$|' : '') + 'dpa_journey_' + JOURNEY[k]), when = l.label + ' · ' + l.when;
   return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), sent, one: true, buttons: w.buttons.map(b => [b]) },
     ...(l.text ? [{ when: ['ready', 'nosave', 'submitted'].includes(k) ? when : l.label + ' · a day after that email', ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms(k, { firstName: 'Maria', bookUrl: '[their booking page]', savingsUrl: '[Savings & Fees]' }), sent, one: true }] : [])]; });
@@ -49,7 +52,7 @@ export const TRACKS = [
   { id: 'credit', name: 'Credit', who: 'Logged in, and credit is what they need to work on', people: x => x.C && !x.D && x.lg, credit: true },
   { id: 'taxes', name: 'Taxes', who: 'Missing one or both tax returns', people: x => x.T && !x.D, steps: () => taxes() },
   { id: 'income', name: 'Income', who: 'Income, debts and job history', people: x => (x.I || x.J) && !x.D, steps: () => income() },
-  { id: 'ready', name: 'Ready to be matched', who: 'At 100%, until they apply', people: x => x.D, steps: () => letters() },
+  { id: 'ready', name: 'Ready to be matched', who: 'At 100%, until they apply', people: x => x.D, steps: () => { const l = letters(); return [...l.slice(0, 4), ...pricey(), ...l.slice(4)]; } },
   { id: 'event', name: 'PREPHUB Live', who: 'Everyone, every month, until they buy', people: () => true, event: true },
 ];
 // Sample name, date and topic, so each message reads the way a person will see it.
