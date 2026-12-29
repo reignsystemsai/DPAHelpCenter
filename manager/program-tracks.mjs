@@ -9,8 +9,8 @@ const money = n => n == null || n === '' ? '' : '$' + Math.round(Number(n)).toLo
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
-export const STOPS = [['cherry', 'Cherries', 'everything checks out, go now'], ['score', 'Score not sure', 'ask their score, then they drop into a program'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
-  ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today']];
+export const STOPS = [['cherry', 'Cherries', 'everything checks out, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
+  ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
 export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
 const AR = {
@@ -88,7 +88,7 @@ function comb(nodes, wires, trails, box, cls) {
         : `<rect class="lb" x="${x - wide / 2}" y="${low - 15}" width="${wide}" height="${lines.length * 17 + (s ? 17 : 0) + 4}" rx="8"/>${lines.map((q, i) => `<text class="a m" x="${x}" y="${low + i * 17}">${q}</text>`).join('')}${s ? `<text class="b m" x="${x}" y="${low + lines.length * 17}">${s}</text>` : ''}`) + '</g>'; }).join('');
   return `<svg class="${cls}" viewBox="0 0 ${box.join(' ')}" style="--navy:url(#${id}) #021124" role="group" aria-label="Where did the leads go"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>${w}${lights}${chips}</svg>`;
 }
-const OTHER = [['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['score', 'Score|not sure'], ['info', 'Missing|info']];
+const OTHER = [['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['info', 'Missing|info']];
 // A problem fills with everyone who has it. PREPHUB itself still counts each person once.
 export const has = (x, b) => b === 'cherry' ? x.bucket === 'cherry' : (x.blocks || [x.bucket]).includes(b);
 export const count = (a, b) => a.filter(x => has(x, b) || (b === 'info' && has(x, 'none'))).length;
@@ -113,40 +113,38 @@ function lower(size, dy, ch, other, rows) {
   const bend = at('clear')[1] - at('clear')[2] - 32, lead = [wire('dpa', 'app'), wire('app', 'lender')], legs = { price: wire('lender', 'price'), realtor: wire('lender', 'realtor') }; legs.under = wire('price', 'under'); ['title', 'home', 'look'].forEach(k => { legs[k] = wire('realtor', k); });
   ['under', 'title', 'home', 'look'].forEach(k => wire(k, 'clear', bend)); wire('clear', 'done');
   const tail = R.app ? lead[0] + (R.lender ? lead[1] + (R.price ? legs.price + (R.under ? legs.under : '') : R.realtor ? legs.realtor : '') : '') : '';
-  chip('dpa', 'DPA ready', phone ? '' : 'the cherries', 1, { red: 1 }); chip('app', 'Loan application', '', 1); chip('lender', 'Lender', 'pre-approval', 1); chip('price', 'Appraisal', phone ? '' : 'lender side', !phone); chip('realtor', 'Realtor', 'after approval', 1);
+  chip('dpa', 'Cherries', 'DPA ready', 1, { red: 1 }); chip('app', 'Loan application', '', 1); chip('lender', 'Lender', 'pre-approval', 1); chip('price', 'Appraisal', phone ? '' : 'lender side', !phone); chip('realtor', 'Realtor', 'after approval', 1);
   chip('under', phone ? 'Under-|writing' : 'Underwriting', '', 0); chip('title', 'Title|company', '', 0); chip('home', 'Home|insurance', '', 0); chip('look', 'Home|inspector', '', 0); chip('clear', 'Clear to close', 'both sides done', 1); chip('done', 'Closed', '', 1);
   const [hx, hy, hr] = at('hub'); rows.forEach(([k, t], i) => { const x = S.cols[i % 4], y = S.rows[i < 4 ? 0 : 1] + dy, q = count(other, k), m = y - S.r - 40, from = i < 4 ? hy : m - 14, d = down(hx, x, y, m); W.push([`M${hx} ${hy}${i < 4 ? '' : 'V' + from}${d}`, q]); N.push({ x, y, r: S.r, n: q, t: phone ? t : t.replace('|', ' '), go: 'list:' + k }); if (q && (!phone || i % 3 === 0)) T.push(`M${hx} ${hy}${i < 4 ? '' : 'V' + from}${d}`); });
-  N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'PREPHUB', s: other.length === 1 ? 'person' : 'people', side: 1, go: 'nav:prephub' });
+  N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'Prep', s: 'PREPHUB', side: 1, go: 'nav:prephub' });
   return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr] };
 }
-function overview(a) {
-  const ch = a.filter(x => x.bucket === 'cherry'), of = k => a.filter(x => x.track === k), other = a.filter(x => x.bucket !== 'cherry'), page_ = k => k === 'unsure' ? 'list:score' : 'page:' + k;
+// Every program drops into one shared line, and that line goes to Cherries and to Prep. People not sure of their score wait in the list below.
+function overview(all) {
+  const a = all.filter(x => x.track !== 'unsure'), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry');
+  const each = TRACKS.map(([k, t, , , s]) => { const m = a.filter(x => x.track === k), c = m.filter(x => x.bucket === 'cherry').length; return { k, t, s, n: m.length, c, o: m.length - c }; });
   const wide = () => {
-    const { N, W, T, tail, dpa, hub } = lower('wide', 0, ch, other, OTHER), top = [470, 62], xs = [84, 240, 396, 552, 708, 864], first = `M${top[0]} ${top[1]}`;
-    N.push({ x: top[0], y: top[1], r: 42, n: a.length, t: 'Leads came in', s: F.cur === 'all' ? 'all time' : SPANS.find(q => q[0] === F.cur)[1].toLowerCase(), side: 1 });
-    [...TRACKS.map(([k, t, , , s]) => [k, t.replace(' and ', ' +|').replace(' programs', '|programs'), s]), ['unsure', 'Not sure', 'ask their score']].forEach(([k, t, s], i) => {
-      const x = xs[i], m = of(k), y = 208, p = down(top[0], x, y, 138); W.push([first + p, m.length]); N.push({ x, y, r: 31, n: m.length, t, s, go: page_(k) });
-      if (k === 'unsure') { const d = down(x, hub[0], hub[1], 530); W.push([`M${x} ${y}${d}`, m.length]); if (m.length) T.push(first + p + d); return; }
-      const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, l = down(x, x - 38, 408, 344), r = down(x, x + 38, 408, 344), z = down(x - 38, dpa[0], dpa[1], 500), h = down(x + 38, hub[0], hub[1], 530);
-      W.push([`M${x} ${y}${l}`, c], [`M${x} ${y}${r}`, o], [`M${x + 38} 408${h}`, o], [`M${x - 38} 408${z}`, c]); N.push({ x: x - 38, y: 408, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: x + 38, y: 408, r: 22, n: o, t: 'Prep', go: 'page:' + k });
-      if (c) T.push(first + p + l + z + tail); if (o) T.push(first + p + r + h);
+    const { N, W, T, tail, dpa, hub } = lower('wide', -112, ch, other, OTHER), xs = [110, 290, 470, 650, 830], first = 'M470 62';
+    N.push({ x: 470, y: 62, r: 42, n: a.length, t: 'Leads came in', s: F.cur === 'all' ? 'all time' : SPANS.find(q => q[0] === F.cur)[1].toLowerCase(), side: 1 });
+    each.forEach(({ k, t, s, n, c, o }, i) => {
+      const x = xs[i], y = 208, p = down(470, x, y, 138), edge = i === 0 ? `V368L${x + 12} 380` : i === 4 ? `V368L${x - 12} 380` : 'V380', l = `${edge}H${dpa[0]}V${dpa[1]}`, q = `${edge}H${hub[0]}V${hub[1]}`;
+      W.push([first + p, n], [`M${x} ${y}${l}`, c], [`M${x} ${y}${q}`, o]); N.push({ x, y, r: 33, n, t: t.replace(' and ', ' +|').replace(' programs', '|programs'), s, go: 'page:' + k });
+      if (c) T.push(first + p + l + tail); if (o) T.push(first + p + q);
     });
-    return comb(N, W, T, [940, 1560], 'fun-w');
+    return comb(N, W, T, [940, 1448], 'fun-w');
   };
   const tall = () => {
-    const { N, W, T, tail, dpa, hub } = lower('tall', 714, ch, other, OTHER), end = `V${hub[1] - 74}L334 ${hub[1] - 62}H192L180 ${hub[1] - 50}V${hub[1]}`; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
-    [...TRACKS.map(q => [q[0], q[1], q[4]]), ['unsure', 'Not sure', 'ask their score']].forEach(([k, t, s], i) => {
-      const y = 168 + i * 116, m = of(k), p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H70`, h = `H334L346 ${y + 12}${end}`; W.push(['M180 50' + p, m.length]); N.push({ x: 70, y, r: 25, n: m.length, t, s, go: page_(k) });
-      if (k === 'unsure') { W.push([`M70 ${y}${h}`, m.length]); if (m.length) T.push('M180 50' + p + h); return; }
-      const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, over = `V${y - 42}L82 ${y - 54}H278L290 ${y - 42}V${y}`, z = `H226L238 ${y + 12}V${dpa[1] - 80}L226 ${dpa[1] - 68}H134L122 ${dpa[1] - 56}V${dpa[1]}`;
-      W.push([`M70 ${y}H190`, c], [`M70 ${y}${over}`, o], [`M290 ${y}${h}`, o], [`M190 ${y}${z}`, c]); N.push({ x: 190, y, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: 290, y, r: 22, n: o, t: 'Prep', go: 'page:' + k }); if (o) T.push('M180 50' + p + over + h); if (c) T.push('M180 50' + p + 'H190' + z + tail);
+    const { N, W, T, tail, dpa, hub } = lower('tall', 646, ch, other, OTHER), first = 'M180 50'; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
+    each.forEach(({ k, t, s, n, c, o }, i) => {
+      const x = 130, y = 168 + i * 122, p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H${x}`, l = `H334L346 ${y + 12}V${dpa[1] - 82}L334 ${dpa[1] - 70}H134L122 ${dpa[1] - 58}V${dpa[1]}`, q = `H334L346 ${y + 12}V${hub[1] - 74}L334 ${hub[1] - 62}H192L180 ${hub[1] - 50}V${hub[1]}`;
+      W.push([first + p, n], [`M${x} ${y}${l}`, c], [`M${x} ${y}${q}`, o]); N.push({ x, y, r: 26, n, t, s, go: 'page:' + k }); if (c) T.push(first + p + l + tail); if (o) T.push(first + p + q);
     });
-    return comb(N, W, T, [360, 2222], 'fun-p');
+    return comb(N, W, T, [360, 2154], 'fun-p');
   };
   return wide() + tall();
 }
 function single(a, k) {
-  const t = TRACKS.find(q => q[0] === k), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry'), rows = OTHER.filter(q => q[0] !== 'score');
+  const t = TRACKS.find(q => q[0] === k), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry'), rows = OTHER;
   const make = (size, dy, x, y, r, box, cls, far) => { const { N, W, T, tail, dpa, hub } = lower(size, dy, ch, other, rows), l = down(x, dpa[0], dpa[1], dpa[1] - dpa[2] - 38), q = far ? far(hub) : down(x, hub[0], hub[1], hub[1] - hub[2] - 38), m = `M${x} ${y}`;
     W.push([m + l, ch.length], [m + q, other.length]); if (ch.length) T.push(m + l + tail); if (other.length) T.push(m + q); N.push({ x, y, r, n: a.length, t: t[1], s: t[4], side: 1 }); return comb(N, W, T, box, cls); };
   return make('wide', -398, 470, 62, 42, [940, 1162], 'fun-w') + make('tall', 0, 180, 50, 34, [360, 1510], 'fun-p', h => `V102L192 114H334L346 126V${h[1] - 74}L334 ${h[1] - 62}H192L180 ${h[1] - 50}V${h[1]}`);
@@ -178,8 +176,8 @@ function group(b, title, sub, rows, total) {
   g.append(head, H('div', 'bd', H('div', 'pr hd', ['Person', 'Tap to call', 'Score + income', 'Home price', 'Money open', 'Next step'].map(q => H('span', '', q))), rows.length ? rows.map(row) : H('p', 'note', 'Nobody here in this window.'))); return g;
 }
 function go(where) {
-  const [k, v] = where.split(':'); if (k === 'nav') return document.querySelector(`.nav-btn[data-view="${v}"]`)?.click(); if (k === 'page') return show(v); if (k === 'cherry') show(v); opened.add(page + (k === 'cherry' ? 'cherry' : v)); draw();
-  document.querySelector(`#programTracks [data-g="${k === 'cherry' ? 'cherry' : v}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const [k, v] = where.split(':'); if (k === 'nav') return document.querySelector(`.nav-btn[data-view="${v}"]`)?.click(); if (k === 'page') return show(v); opened.add(page + v); draw();
+  document.querySelector(`#programTracks [data-g="${v}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 const stat = (l, v) => H('div', '', H('b', '', v), H('small', '', l));
 export function draw() {
@@ -191,7 +189,7 @@ export function draw() {
   const list = STOPS.filter(([b]) => n(b) || !['none', 'info', 'score'].includes(b));
   root.replaceChildren(H('div', 'card cv-hero', bar(t ? t[2] : 'PROGRAM ', t ? t[3] : 'TRACKS'), filters(P.filter(x => inL(x, F.loc) && inDays(x, F.cur) && inWho(x, F.who) && (!t || x.track === page))), H('p', 'note', `Showing ${a.length} of ${P.length} people${at ? ' · as of ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`),
     H('div', 'cv-strip', stat('Cherries', n('cherry')), stat('One step away', one), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
-    H('div', 'card fun', H('h3', '', 'Where did the leads go'), H('p', 'note', 'Someone with more than one problem fills each one, but they’re still one person in PREPHUB.'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => has(x, b) || stay.get(x.id)?.includes(b)).sort((p, q) => (q.bucket === b) - (p.bucket === b)), a.length)));
+    H('div', 'card fun', H('h3', '', 'Where did the leads go'), H('p', 'note', 'Someone with more than one problem fills each one, but they’re still one person in Prep.'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => has(x, b) || stay.get(x.id)?.includes(b)).sort((p, q) => (q.bucket === b) - (p.bucket === b)), a.length)));
 }
 /** The drawings on their own, so a test can follow every light along its line. */
 export const maps = (a, k) => k ? single(a, k) : overview(a);
