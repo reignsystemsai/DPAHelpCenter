@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
     const key = Deno.env.get("RESEND_API_KEY"); if (!key) return reply({ error: "Email is not set up" }, 503);
     const week = Math.floor(Date.now() / (7 * 864e5));
     const out = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `${KEY}/${id}/${week}` },
-      body: JSON.stringify({ from: '"Doug Thompson, DPA Help Center" <ready@mail.dpahelpcenter.com>', reply_to: "info@dpahelpcenter.com", to: [to], subject: mail.subject, html: mail.html, text: mail.text, headers: dpaUnsubscribeHeaders(publisher.unsubscribeUrl), tags: [{ name: "email_type", value: KEY }] }) });
+      body: JSON.stringify({ from: "DPA Help Center <ready@mail.dpahelpcenter.com>", reply_to: "info@dpahelpcenter.com", to: [to], subject: mail.subject, html: mail.html, text: mail.text, headers: dpaUnsubscribeHeaders(publisher.unsubscribeUrl), tags: [{ name: "email_type", value: KEY }] }) });
     const res = await out.json().catch(() => ({}));
     if (!out.ok) return reply({ error: String(res.message || "Email could not be sent").slice(0, 200) }, 502);
     const log = await db.from("lead_communications").insert({ id: crypto.randomUUID(), lead_id: id, channel: "email", direction: "outbound", provider: "resend", template_key: KEY, subject: mail.subject,

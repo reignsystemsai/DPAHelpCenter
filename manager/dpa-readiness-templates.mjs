@@ -1,11 +1,10 @@
-// The 100% ready track. These are Doug's best people, so every email here is a letter from Doug, not a flyer:
+// The 100% ready track. These are Doug's best people, so every email here is a letter, not a flyer, signed by their DPA specialist:
 // a plain page, one thing to do, and a question they can answer. A reply stops the track until Doug has answered it.
 import { dpaStateOffer } from "./dpa-state-offer.mjs";
+import { SPECIALIST_CARD, SPECIALIST_TEXT } from "./specialist-signature.mjs";
 
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
 const APPLY = "Start my application", FINISH = "Finish my application", CALL = "Book my call", VIDEO = "Watch the video", SAVE = "See Savings & Fees";
-const PHOTO = "https://www.dpahelpcenter.com/webinar/prephub-live/doug.jpg";
-const OFFICE = "689-268-1400";
 
 // subject, letter, buttons (first one is the main one), and the text that follows it. {money} is filled in for Florida only.
 export const READY_LETTERS = Object.freeze({
@@ -135,13 +134,11 @@ export function renderDpaReadinessEmail(stage, context = {}) {
 <p style="margin:0 0 18px">${esc(greeting)}</p>
 ${paragraphs.filter(p => p !== DISCLAIMER).map(p => `<p style="margin:0 0 18px">${esc(p)}</p>`).join("\n")}
 ${ctas.length ? `<div style="margin:26px 0 14px">${ctas.map(button).join("")}</div>` : ""}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:10px"><tr>
-<td style="padding-right:14px;vertical-align:middle"><img src="${PHOTO}" width="56" height="56" alt="Doug Thompson" style="display:block;width:56px;height:56px;border-radius:28px;object-fit:cover"></td>
-<td style="vertical-align:middle;${font};font-size:15px;line-height:1.45;color:#021124"><strong>Doug Thompson</strong><br>DPA Help Center<br>Text me: ${OFFICE}</td></tr></table>
+${SPECIALIST_CARD}
 ${paragraphs.includes(DISCLAIMER) ? `<p style="margin:28px 0 0;font-size:14px;line-height:1.5;color:#5B6A8E">${esc(DISCLAIMER)}</p>` : ""}
 <p style="margin:34px 0 0;font-size:12px;line-height:1.6;color:#5B6A8E">${esc(brand)} · NMLS #${esc(nmls)} · Equal Housing Opportunity<br>${esc(context.address)} · <a href="${esc(unsubscribe)}" style="color:#5B6A8E">Unsubscribe</a> · <a href="${site}/privacy/" style="color:#5B6A8E">Privacy</a></p>
 </div></body></html>`;
-  const text = [greeting, ...paragraphs, ...ctas.map(([label, url]) => `${label}: ${url}`), `Doug Thompson\nDPA Help Center\nText me: ${OFFICE}`,
+  const text = [greeting, ...paragraphs, ...ctas.map(([label, url]) => `${label}: ${url}`), SPECIALIST_TEXT,
     `${brand} · NMLS #${nmls} · Equal Housing Opportunity`, context.address, `Unsubscribe: ${unsubscribe}`].join("\n\n");
   return { subject, preheader, body: paragraphs.join("\n\n"), html, text, ctas };
 }

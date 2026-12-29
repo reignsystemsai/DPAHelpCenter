@@ -103,14 +103,14 @@ Deno.serve(async (request) => {
     const result = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": "client-email/" + requestId },
-      body: JSON.stringify({ from: '"Doug Thompson, DPA Help Center" <ready@mail.dpahelpcenter.com>', reply_to: "info@dpahelpcenter.com",
+      body: JSON.stringify({ from: "DPA Help Center <ready@mail.dpahelpcenter.com>", reply_to: "info@dpahelpcenter.com",
         to: [to], subject, text, html: clientEmailHtml(text), tags: [{ name: "email_type", value: "manager_client_email" }] }),
     });
     const mail = await result.json().catch(() => ({}));
     if (!result.ok) return response({ error: clean(mail.message || "Email could not be sent") }, 502);
     const logged = await supabase.from("lead_communications").upsert({
       id: requestId, lead_id: id, channel: "email", direction: "outbound", provider: "resend", template_key: "manager_client_email",
-      subject, summary: "Email from Doug sent from the Manager", status: "sent", provider_message_id: clean(mail.id, 250) || null,
+      subject, summary: "Email sent from the Manager", status: "sent", provider_message_id: clean(mail.id, 250) || null,
       metadata: { initiated_by: authData.user.id }, occurred_at: new Date().toISOString(),
     }, { onConflict: "id", ignoreDuplicates: true });
     if (logged.error) console.error("client email log", logged.error.code);

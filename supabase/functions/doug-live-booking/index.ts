@@ -83,7 +83,7 @@ async function sendNotice(notice: Notice) {
       return await email(notice,message.subject,message.text,{html:message.html,unsubscribe:publisher.unsubscribeUrl});
     }
     return await email(notice, "Congratulations on completing your application!",
-      "Congratulations on completing your application! Next step: meet with Doug.\n\nBook your live call: " + link);
+      "Congratulations on completing your application! Next step: meet with your DPA specialist.\n\nBook your live call: " + link);
   }
   const time = easternTime.format(new Date(notice.slot)) + " ET";
   const method = notice.method === "video" ? "Video call" : "Phone call";
@@ -96,12 +96,12 @@ async function sendNotice(notice: Notice) {
       `DPA Help Center: New call on your calendar.\n\n${notice.name || "Client"}\n${prettyPhone(notice.phone)}\n${time}\n${method}\n\n${website}/manager/#doug-booking`);
   }
   const leadMethod = notice.method === "video" ? "video call" : "phone call";
-  const body = `DPA Help Center: Your ${leadMethod} with Doug is confirmed for ${time}. ${link}`;
+  const body = `DPA Help Center: Your ${leadMethod} with your DPA specialist is confirmed for ${time}. ${link}`;
   if (await rpc(admin, "doug_booking_sms_allowed", { p_lead: notice.lead_id, p_phone: notice.phone })) {
     const sent = await textNotice(notice.phone, body + " Reply STOP to opt out.");
     if (sent !== "failed") return sent;
   }
-  return await email(notice, "Your call with Doug is confirmed", body);
+  return await email(notice, "Your call with your DPA specialist is confirmed", body);
 }
 
 const prettyPhone = (phone: string) => String(phone || "").replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
@@ -113,7 +113,7 @@ async function reminders() {
     const time = easternTime.format(new Date(call.slot)) + " ET", kind = call.method === "video" ? "video call" : "phone call";
     const work: Promise<unknown>[] = [];
     if (await rpc(admin, "doug_booking_sms_allowed", { p_lead: call.lead_id, p_phone: call.phone }))
-      work.push(textNotice(call.phone, `DPA Help Center: Reminder, your ${kind} with Doug starts in about 15 minutes. ${time}${call.method === "video" ? " " + bookingLink(call.token) : ""} Reply STOP to opt out.`));
+      work.push(textNotice(call.phone, `DPA Help Center: Reminder, your ${kind} with your DPA specialist starts in about 15 minutes. ${time}${call.method === "video" ? " " + bookingLink(call.token) : ""} Reply STOP to opt out.`));
     if (await rpc(admin, "prephub_audit_owner_sms_allowed"))
       work.push(textNotice(ownerPhone, `DPA Help Center: Call in 15 minutes.\n\n${call.name || "Client"}\n${prettyPhone(call.phone)}\n${time}\n${kind}`));
     for (const result of await Promise.allSettled(work)) if (result.status === "rejected") console.error("Doug call reminder failed");
@@ -138,7 +138,7 @@ async function sendInviteText(notice: InviteText) {
 
   let status="uncertain";
   try {
-    status=await textNotice(notice.phone,"DPA Help Center: Congratulations on completing your application! Next step: meet with Doug. Book your Video call or Phone call: "+bookingLink(notice.token)+" Reply STOP to opt out.");
+    status=await textNotice(notice.phone,"DPA Help Center: Congratulations on completing your application! Next step: meet with your DPA specialist. Book your Video call or Phone call: "+bookingLink(notice.token)+" Reply STOP to opt out.");
   } catch { /* A lost provider response must not send the invitation a second time. */ }
   return await finish(status);
 }

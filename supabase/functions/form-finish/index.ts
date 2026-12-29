@@ -27,7 +27,7 @@ async function sendText(p: any) {
 async function sendEmail(p: any) {
   const publisher = await dpaEmailPublisher(db, p.email), m = email(p, publisher);
   const r = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(12000), headers: { Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`, "Content-Type": "application/json", "Idempotency-Key": "form-finish-" + p.id },
-    body: JSON.stringify({ from: '"Doug Thompson, DPA Help Center" <ready@mail.dpahelpcenter.com>', reply_to: "info@dpahelpcenter.com", to: [p.email], ...m, headers: dpaUnsubscribeHeaders(publisher.unsubscribeUrl) }) });
+    body: JSON.stringify({ from: "DPA Help Center <ready@mail.dpahelpcenter.com>", reply_to: "info@dpahelpcenter.com", to: [p.email], ...m, headers: dpaUnsubscribeHeaders(publisher.unsubscribeUrl) }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.id) throw Error("Email refused " + r.status);
   return j.id as string;
 }

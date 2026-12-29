@@ -86,7 +86,7 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
                 </table>
 
                 ${reel01EmailHtml}
-                <p style="margin:18px 0 0;text-align:center;"><a href="${douglasInstagramUrl}" aria-label="Instagram" style="display:inline-block;padding:8px;">Follow Doug on Instagram</a></p>
+                <p style="margin:18px 0 0;text-align:center;"><a href="${douglasInstagramUrl}" aria-label="Instagram" style="display:inline-block;padding:8px;">Follow us on Instagram</a></p>
 
                 <p style="font-size:12px">This percentage is based on your responses and is not a loan approval. Program availability and qualification requirements vary.</p>
   `});

@@ -1,3 +1,4 @@
+import { SPECIALIST_LINES } from "./specialist-signature.mjs";
 import {dpaStateOffer,dpaOfferSummary,resolveDpaOfferState} from "./dpa-state-offer.mjs";
 import { nextWords, nextPage, scoreLine } from "./next-step.mjs";
 import { renderDpaEmail, dpaEmailButton } from "./dpa-email-brand.mjs";
@@ -51,8 +52,8 @@ const testimonials = {
 
 
 export const templates = {
-  "manychat-welcome": ["Welcome to the DPA Help Center", "Here are your next steps after our Instagram conversation.", "I’m Douglas Thompson. Thanks for connecting with me on Instagram. If you’re at 100%, use the button below to open your application. If you’re not there yet, PREPHUB prepares you to be matched to a program."],
-  welcome: ["Welcome to PREPHUB", "Watch my two-minute video and see where to start.", "I’m Douglas Thompson. PREPHUB prepares you to be matched to a program that works for you. I made a short video to show you how. Watch it, then log in and find your first step. If you’re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
+  "manychat-welcome": ["Welcome to the DPA Help Center", "Here are your next steps after our Instagram conversation.", "Thanks for connecting with me on Instagram. If you’re at 100%, use the button below to open your application. If you’re not there yet, PREPHUB prepares you to be matched to a program."],
+  welcome: ["Welcome to PREPHUB", "Watch my two-minute video and see where to start.", "PREPHUB prepares you to be matched to a program that works for you. I made a short video to show you how. Watch it, then log in and find your first step. If you’re new to down payment / closing costs assistance, my Instagram highlights are a good place to learn what to look for."],
   "day-2": ["Here’s your next step: {{next}}", "It’s waiting for you in PREPHUB.", "{{standing}} Your next step is {{next}}.\n\nPREPHUB shows you what to do first, so you’re ready to be matched to a program that works for you.\n\nTap the button and you’re in. No password needed."],
   "day-5": ["You don’t need any paperwork today", "Two minutes to see how this works.", "I made a two-minute video that shows you how PREPHUB prepares you to be matched to a program, and where to start.\n\nYou don’t need any paperwork today. Just watch it, open your plan and see what’s next.\n\nMost people are closer than they think."],
   "day-14": ["$50 million, gone in about six months", "Get matched before the next round.", "The last round of Florida Hometown Heroes had $50 million for down payment / closing costs. It was gone in about six months.\n\nThe money goes to the people who are ready to be matched. Everybody else waits for the next round.\n\nSo now is the time to get prepared. Your next step is {{next}}. Open your plan and get it moving this week."],
@@ -84,7 +85,7 @@ export const templates = {
   "webinar-live-7d": ["I’m going live next week", "Join my monthly live PREPHUB webinar.", "I’ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
   "webinar-live-1d": ["See you tomorrow in the PREPHUB live room", "Bring your questions to my live webinar.", "Our monthly live PREPHUB webinar is tomorrow, {{webinarDate}}. I’ll answer questions and help you plan your next step."],
   "webinar-live-1h": ["I’m going live in one hour", "Open the PREPHUB live room to join me.", "I go live at {{webinarDate}}. Come as you are, bring a question, and I’ll help you work through the next step."],
-  "dpa-welcome": ["Welcome to the DPA Help Center", "See what comes next with DPA and watch my video about down payment assistance.", "I’m Douglas Thompson. You’re ready to be matched to a program that works for you. Use the button below to open your application."],
+  "dpa-welcome": ["Welcome to the DPA Help Center", "See what comes next with DPA and watch my video about down payment assistance.", "You’re ready to be matched to a program that works for you. Use the button below to open your application."],
   ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you’re ready, sign in to start or resume your application. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
   application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you’re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
@@ -191,8 +192,8 @@ export function renderNurtureEmail(key, context, override = {}) {
       ? dpaEmailButton("Start or resume your application",httpsUrl(context.applicationURL)||APPLICATION_URL,{secondary:true})
       : income ? "" : dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>
     ${key==="manychat-welcome" && context.login ? `<p>${dpaEmailButton("Log in to PREPHUB",context.login,{secondary:true})}</p>` : ""}
-    <p>Douglas Thompson<br>DPA Help Center</p>
-    <p>${[action("Follow me on Instagram",INSTAGRAM),...(start ? [] : stageLinks)].filter(Boolean).join(" · ")}</p>
+    <p>${SPECIALIST_LINES}</p>
+    <p>${[action("Follow us on Instagram",INSTAGRAM),...(start ? [] : stageLinks)].filter(Boolean).join(" · ")}</p>
     `
   })};
 }

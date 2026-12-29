@@ -1,3 +1,4 @@
+import { SPECIALIST_LINES, SPECIALIST_TEXT } from "../../../manager/specialist-signature.mjs";
 import { renderDpaEmail, escapeDpaEmail as esc } from "../../../manager/dpa-email-brand.mjs";
 // "Programs you may qualify for": sent from the Scenario Desk to a client at 100% ("ready") a 640+ client who is not there yet ("almost"), or a 600 to 639 client ("credit").
 const money = n => "$" + Math.round(Number(n)).toLocaleString("en-US");
@@ -37,7 +38,7 @@ export function possibilitiesEmail({ firstName, bucket, score, city, route, prog
   const para = t => `<p style="margin:0 0 16px">${esc(t)}</p>`;
   const html = renderDpaEmail({ ...publisher, title: credit ? "Your score may already work." : ready ? "Programs you may qualify for." : "Here’s what 100% could open up.", preheader: credit ? "Some programs start at 600" : ready ? "Based on what you told us" : `You’re at ${score}%. You’re close.`, eyebrow: credit ? "PROGRAMS FROM A 600 SCORE" : ready ? "YOUR PROGRAM POSSIBILITIES" : "WHY 100% MATTERS",
     bodyHtml: intro.map(para).join("") + `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:4px 0 20px;border-bottom:1px solid #DCE5F5">${rows}</table>` + (stack ? para(stack) : "") + para(next),
-    actions, closing: "" }).replace(/(<\/div>\s*<\/div>\s*<div style="padding:20px 40px 0)/, `<p style="margin:18px 0 0;font-size:16px">Doug Thompson<br>DPA Help Center</p><p style="margin:22px 0 0;padding:14px 16px;border-radius:12px;background:#EFF5FF;font-size:13px;line-height:1.5;color:#52617C">${esc(DISCLAIMER)}</p>$1`);
-  const text = [...intro, list.map(p => `${kind(p)}${p.amount ? `, up to ${money(p.amount)}` : ""}${note(p) ? "\n" + note(p) : ""}`).join("\n\n"), stack, next, ...actions.map(a => `${a.label}: ${a.url}`), "Doug Thompson\nDPA Help Center", DISCLAIMER, `Unsubscribe: ${publisher.unsubscribeUrl}`].filter(Boolean).join("\n\n");
+    actions, closing: "" }).replace(/(<\/div>\s*<\/div>\s*<div style="padding:20px 40px 0)/, `<p style="margin:18px 0 0;font-size:16px">${SPECIALIST_LINES}</p><p style="margin:22px 0 0;padding:14px 16px;border-radius:12px;background:#EFF5FF;font-size:13px;line-height:1.5;color:#52617C">${esc(DISCLAIMER)}</p>$1`);
+  const text = [...intro, list.map(p => `${kind(p)}${p.amount ? `, up to ${money(p.amount)}` : ""}${note(p) ? "\n" + note(p) : ""}`).join("\n\n"), stack, next, ...actions.map(a => `${a.label}: ${a.url}`), SPECIALIST_TEXT, DISCLAIMER, `Unsubscribe: ${publisher.unsubscribeUrl}`].filter(Boolean).join("\n\n");
   return { subject, html, text };
 }

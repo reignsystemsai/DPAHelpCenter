@@ -1,4 +1,4 @@
-// Doug's welcome to a new business development manager. Email-safe: tables and inline styles only.
+// The welcome to a new business development manager. Email-safe: tables and inline styles only.
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const N = "#021124", R = "#D22630", S = "#52617C", F = "font-family:Inter,Arial,Helvetica,sans-serif;";
 export function welcomeEmail({ name, login, opener, url }) {
@@ -10,8 +10,8 @@ export function welcomeEmail({ name, login, opener, url }) {
 <tr><td style="padding:30px 32px 8px">${p(esc(opener))}${p("Log in and take the tour. It starts by itself and shows you around with sample leads. After that, open <b>Start here</b> to read about your role.", "margin:0")}</td></tr>
 <tr><td style="padding:12px 32px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${steps.map((t, i) => `<tr><td valign="top" width="30" style="${F}padding:6px 0;font-size:17px;line-height:1.45;font-weight:700;color:${R}">${i + 1}</td><td style="${F}padding:6px 0;font-size:17px;line-height:1.45;color:${N}">${esc(t)}</td></tr>`).join("")}</table></td></tr>
 <tr><td align="center" style="padding:20px 32px 30px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${R}" style="border-radius:99px;background:${R}"><a href="${url}" style="${F}display:inline-block;padding:16px 38px;font-size:17px;font-weight:700;color:#ffffff;text-decoration:none">Take the tour</a></td></tr></table></td></tr>
-<tr><td style="padding:22px 32px 30px;background:#F4F7FD">${p("Questions? Just reply. Glad to have you.", "margin:0 0 10px;font-size:16px")}${p(`<b>Doug Thompson</b><br><span style="color:${S}">DPA Help Center</span>`, "margin:0;font-size:16px")}</td></tr>
+<tr><td style="padding:22px 32px 30px;background:#F4F7FD">${p("Questions? Just reply. Glad to have you.", "margin:0 0 10px;font-size:16px")}${p(`<b>Down Payment Assistance Help Center</b><br><span style="color:${S}">Call (833) 302-8953</span>`, "margin:0;font-size:16px")}</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [`Welcome to the team, ${n}.\nBusiness Development Manager (BDM)`, opener, "Log in and take the tour. It starts by itself and shows you around with sample leads. After that, open Start here to read about your role.", ["Open " + url, ...steps.slice(1)].map((t, i) => `${i + 1}. ${t}`).join("\n"), "Questions? Just reply. Glad to have you.\n\nDoug Thompson\nDPA Help Center"].join("\n\n");
+  const text = [`Welcome to the team, ${n}.\nBusiness Development Manager (BDM)`, opener, "Log in and take the tour. It starts by itself and shows you around with sample leads. After that, open Start here to read about your role.", ["Open " + url, ...steps.slice(1)].map((t, i) => `${i + 1}. ${t}`).join("\n"), "Questions? Just reply. Glad to have you.\n\nDown Payment Assistance Help Center\nCall (833) 302-8953"].join("\n\n");
   return { subject: `Welcome to the team, ${n}. Take the tour.`, html, text };
 }

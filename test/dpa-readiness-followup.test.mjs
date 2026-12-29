@@ -6,10 +6,10 @@ import { TRACKS } from "../manager/nurture-tracks.mjs";
 import { deliveryWindow, localZone } from "../supabase/functions/prephub-sms/policy.mjs";
 const links = { savingsUrl: "https://www.dpahelpcenter.com/prephub/?view=savings", workshopUrl: "https://www.dpahelpcenter.com/v", applicationUrl: "https://www.dpahelpcenter.com/application/?ref=t", bookUrl: "https://www.dpahelpcenter.com/book/?t=1" };
 const publisher = { address: "Example address, Cheyenne, WY", unsubscribeUrl: "https://www.dpahelpcenter.com/unsubscribe/", firstName: "Maria" };
-for (const [stage, letter] of Object.entries(READY_LETTERS)) test(`${stage} reads like a letter from Doug`, () => {
+for (const [stage, letter] of Object.entries(READY_LETTERS)) test(`${stage} reads like a letter from their DPA specialist`, () => {
   for (const state of ["FL", null]) {
     const e = renderDpaReadinessEmail(stage, { ...publisher, ...links, state });
-    assert.match(e.html, /Hi Maria,/); assert.match(e.html, /Doug Thompson/); assert.match(e.html, /Equal Housing Opportunity/);
+    assert.match(e.html, /Hi Maria,/); assert.match(e.html, /Your DPA Specialist/); assert.match(e.html, /\(833\) 302-8953/); assert.doesNotMatch(e.html + e.text + e.subject, /doug|thompson|689-/i); assert.match(e.html, /Equal Housing Opportunity/);
     assert.ok(e.html.includes(publisher.address) && e.html.includes(`href="${publisher.unsubscribeUrl}"`));
     assert.deepEqual(e.ctas.map(([l]) => l), letter.buttons);
     assert.match(e.html, /Book my call/);

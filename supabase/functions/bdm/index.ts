@@ -213,7 +213,7 @@ async function route(req: Request, b: Record<string, any>) {
     if (!isId(b.team) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(b.to || ""))) throw new Problem(400, "Pick a team and an address.");
     const w = must(await db.from("ws_workspaces").select("owner_name").eq("id", b.team).eq("industry", "bdm").single()) as any, m = must(await db.from("ws_members").select("email").eq("workspace_id", b.team).eq("role", "owner").limit(1).single()) as any;
     const e = welcomeEmail({ name: w.owner_name, login: m.email, url: LOGIN, opener: String(b.opener || "I'm glad you're here. Your page is ready.").slice(0, 300) });
-    for (const from of ['"Doug Thompson, DPA Help Center" <info@dpahelpcenter.com>', '"Doug Thompson, DPA Help Center" <ready@mail.dpahelpcenter.com>']) if (await mail(String(b.to), e.subject, e.html, e.text, from) === "sent") return { sent: true, from };
+    for (const from of ["DPA Help Center <info@dpahelpcenter.com>", "DPA Help Center <ready@mail.dpahelpcenter.com>"]) if (await mail(String(b.to), e.subject, e.html, e.text, from) === "sent") return { sent: true, from };
     throw new Problem(502, "The email didn't go through.");
   }
   if (b.action === "link") { // public: whose link is this, so the form can say who will be kept updated
