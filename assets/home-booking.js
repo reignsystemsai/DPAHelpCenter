@@ -101,13 +101,14 @@
       busy = false; draw();
     };
     const gaps = AREAS.filter(([k]) => (who.gaps || []).includes(k)).map((a) => a[1]);
-    const h = heading(first.ready ? `You’re ${first.score}% ready.` : `You’re ${first.score}% ready, and we’re here to help you get to 100%.`), head = make('div', '', 'hd'), nav = make('div'), cal = make('div', '', 'cal');
-    nav.append(back, more); head.append(make('h3', first.ready ? 'Book your DPA ready call' : `Book your free ${first.minutes}-minute call`), nav);
+    const fix = who.repair && !first.ready, h = heading(fix ? `${who.name ? who.name + ', let’s' : 'Let’s'} work on your credit first.` : first.ready ? `You’re ${first.score}% ready.` : `You’re ${first.score}% ready, and we’re here to help you get to 100%.`), head = make('div', '', 'hd'), nav = make('div'), cal = make('div', '', 'cal');
+    nav.append(back, more); head.append(make('h3', first.ready ? 'Book your DPA ready call' : fix ? 'Book your free credit call' : `Book your free ${first.minutes}-minute call`), nav);
     if (!first.ready) h.classList.add('go');
     const fine = make('p', 'By tapping Book my call, you agree to our ', 'fine'), terms = make('a', 'Terms');
     terms.href = '/terms/'; terms.target = '_blank'; terms.rel = 'noopener'; fine.append(terms, '. Times are Eastern.');
     cal.append(head, strip, parts, times, note, go, fine);
-    box.replaceChildren(make('div', 'Your readiness', 'dpa-question-kicker'), h, make('p', first.ready ? 'You did the hard part. Pick a time for your next step toward your home.'
+    box.replaceChildren(make('div', fix ? 'Your next step' : 'Your readiness', 'dpa-question-kicker'), h, make('p', first.ready ? 'You did the hard part. Pick a time for your next step toward your home.'
+      : fix ? 'An FHA loan starts at a 580 score, and down payment assistance starts at 600. Pick a time and our credit team will go over what’s holding your score down and how to raise it.'
       : `${gaps.length ? named(gaps) + (gaps.length > 1 || gaps[0] === 'Taxes' ? ' are' : ' is') + ' all that’s left. ' : ''}Pick a time and we’ll go over it with you.`, 'sub'), cal);
     load(first.slots);
   }
@@ -116,7 +117,7 @@
     const list = document.getElementById('areas'), status = document.getElementById('finalScoreStatus');
     const num = document.getElementById('finalScoreNum');
     if (num && r.score !== undefined) num.textContent = r.score + '%';
-    if (status) status.textContent = r.ready ? 'Strong Match' : parseInt(num?.textContent, 10) >= 75 ? 'Almost Prepared' : 'Your plan is saved';
+    if (status) status.textContent = r.ready ? 'Strong Match' : who.repair ? 'Credit comes first' : parseInt(num?.textContent, 10) >= 75 ? 'Almost Prepared' : 'Your plan is saved';
     if (!list) return;
     list.replaceChildren(...AREAS.map(([k, label]) => { const gap = !r.ready && (who.gaps || []).includes(k), li = make('li', label, gap ? 'gap' : ''); li.append(make('span', gap ? 'On your call' : 'Ready')); return li; }));
     list.hidden = false;
