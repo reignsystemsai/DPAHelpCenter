@@ -179,7 +179,7 @@ export function draw() {
   const was = root.querySelector('.fun-s'), same = was && was.dataset.k === JSON.stringify([page, F, a.map(x => x.track + x.bucket + x.app)]); wide.dataset.k = JSON.stringify([page, F, a.map(x => x.track + x.bucket + x.app)]);
   const list = STOPS.filter(([b]) => (t ? !['credit', 'area'].includes(b) : true) && (n(b) || !['none', 'info', 'area'].includes(b)));
   root.replaceChildren(H('div', 'card cv-hero', bar(t ? t[2] : 'PROGRAM ', t ? t[3] : 'TRACKS'), filters(P.filter(x => inL(x, F.loc) && inDays(x, F.cur) && inWho(x, F.who) && (!t || x.track === page))), H('p', 'note', `Showing ${a.length} of ${P.length} people${at ? ' · as of ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`),
-    H('div', 'cv-strip', stat('Cherries', n('cherry')), stat('One question away', n('ask')), stat('Need the savings', n('savings')), stat('Lower the price', n('price')), stat('In the archive', a.filter(x => x.archived).length))),
+    H('div', 'cv-strip', stat('Cherries', n('cherry')), stat('Ask savings', n('ask')), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
     H('div', 'card fun', H('h3', '', 'Where did the leads go'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => (stay.get(x.id) || x.bucket) === b), a.length)));
 }
 const NAMES = { programs: ['Program Tracks', 'Every lead, in the program they belong to.'] };
@@ -203,6 +203,6 @@ export async function load() {
 export function mount() {
   if (document.getElementById('view-program-tracks')) return;
   const v = H('section', 'view mbv', H('div', 'mbx')); v.id = 'view-program-tracks'; v.firstChild.id = 'programTracks'; document.querySelector('.content').append(v);
-  const item = (p, label) => { const b = btn('nav-btn', label); b.dataset.pt = p; b.onclick = () => show(p); return b; }, subs = H('div', 'mbDrop', TRACKS.map(q => item(q[0], q[1])));
+  const item = (p, label) => { const b = btn('nav-btn', label); b.dataset.pt = p; b.onclick = () => show(p); return b; }, subs = H('div', '', TRACKS.map(q => item(q[0], q[1]))); subs.id = 'mbTracks';
   document.querySelector('.nav-btn[data-view="crm"]').after(item('programs', 'Program Tracks'), subs);
 }

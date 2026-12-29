@@ -9,3 +9,5 @@
 .pt-why li{padding:5px 0;font-weight:700}.pt-prog li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid rgba(2,17,36,.08);font-weight:600;font-size:14.5px}.pt-prog small{display:block;font-weight:500;font-size:13px;color:#5A6478}.pt-prog b{white-space:nowrap}.pt-prog.off b{color:#5A6478}
 .pt-ans{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pt-ans span{display:block;margin:0 0 4px;font-size:13px;color:#5A6478}.pt-ans select{width:100%;height:44px;border:0;border-radius:12px;padding:0 8px;background:#fff;color:#021124;font:700 13px Inter,Arial,sans-serif;box-shadow:0 5px 16px rgba(2,17,36,.07);cursor:pointer}
 @media(max-width:560px){.pt-d{grid-template-columns:1fr}#programTracks .pt-f select{flex:1 1 40%;max-width:none}}
+#mbTracks{margin:0 0 4px 14px;padding-left:8px;border-left:2px solid rgba(210,38,48,.35)!important}
+#programTracks .fun .fun-w{min-width:0}#programTracks .cv-hero .pt-f{flex-wrap:wrap}#programTracks .fun-s{overflow:hidden}
