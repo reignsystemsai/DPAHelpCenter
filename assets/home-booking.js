@@ -23,6 +23,18 @@
     finally { clearTimeout(timer); }
   }
 
+  // Straight into their application. We already have their details, so nothing is typed twice.
+  let opening = false;
+  async function apply(who) {
+    if (opening) return;
+    opening = true;
+    try { sessionStorage.setItem('dpa-apply-prefill', JSON.stringify({ firstName: who.name, lastName: who.last, email: who.email, phone: who.phone })); } catch { /* the page asks instead */ }
+    let to = '/application/?lead=' + encodeURIComponent(who.leadId || '');
+    try { to = (await call(who, 'application')).application || to; } catch { /* the application page confirms their email */ }
+    opening = false;
+    window.top.location.assign(to);
+  }
+
   const AREAS = [['credit', 'Credit'], ['dti', 'Income'], ['job', 'Work history'], ['taxes', 'Taxes']];
   const named = (list) => list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list.at(-1);
   const heading = (text) => { const h = make('h2', text, 'big'); h.tabIndex = -1; return h; };
@@ -35,7 +47,8 @@
     const h = heading(r.completed ? 'We already spoke.' : who.name ? `Talk soon, ${who.name}.` : 'Talk soon.');
     const next = make('div', '', 'nxt');
     if (r.ready) {
-      const a = make('a', 'Begin application', 'dpa-final-btn'); a.href = r.application;
+      const a = make('button', 'Begin application', 'dpa-final-btn'); a.type = 'button';
+      a.onclick = () => { a.textContent = 'Opening your application…'; apply(who); setTimeout(() => { a.textContent = 'Begin application'; }, 12000); };
       next.append(make('h3', 'Your next step is your application'), make('p', 'It takes about 5 to 10 minutes. Finish it before your call and we can move faster.'), a);
     } else {
       const a = make('a', 'Log in to PREPHUB', 'dpa-final-btn'); a.href = r.prephub || '/prephub/';
@@ -101,8 +114,8 @@
       busy = false; draw();
     };
     const gaps = AREAS.filter(([k]) => (who.gaps || []).includes(k)).map((a) => a[1]);
-    const fix = who.repair && !first.ready, h = heading(fix ? `${who.name ? who.name + ', let’s' : 'Let’s'} work on your credit first.` : first.ready ? `You’re ${first.score}% ready.` : `You’re ${first.score}% ready, and we’re here to help you get to 100%.`), head = make('div', '', 'hd'), nav = make('div'), cal = make('div', '', 'cal');
-    nav.append(back, more); head.append(make('h3', first.ready ? 'Book your DPA ready call' : fix ? 'Book your free credit call' : `Book your free ${first.minutes}-minute call`), nav);
+    const fix = who.repair && !first.ready, h = heading(fix ? `${who.name ? who.name + ', let’s' : 'Let’s'} work on your credit first.` : first.ready ? `You’re ${first.score}% ready to be matched.` : `You’re ${first.score}% ready, and we’re here to help you get to 100%.`), head = make('div', '', 'hd'), nav = make('div'), cal = make('div', '', 'cal');
+    nav.append(back, more); head.append(make('h3', first.ready ? 'Book your match call' : fix ? 'Book your free credit call' : `Book your free ${first.minutes}-minute call`), nav);
     if (!first.ready) h.classList.add('go');
     const fine = make('p', 'By tapping Book my call, you agree to our ', 'fine'), terms = make('a', 'Terms');
     terms.href = '/terms/'; terms.target = '_blank'; terms.rel = 'noopener'; fine.append(terms, '. Times are Eastern.');
@@ -116,6 +129,7 @@
   function side(who, r) {
     const list = document.getElementById('areas'), status = document.getElementById('finalScoreStatus');
     const num = document.getElementById('finalScoreNum');
+    document.querySelector('#screenFinal .four')?.classList.remove('wait');
     if (num && r.score !== undefined) num.textContent = r.score + '%';
     if (status) status.textContent = r.ready ? 'Strong Match' : who.repair ? 'Credit comes first' : parseInt(num?.textContent, 10) >= 75 ? 'Almost Prepared' : 'Your plan is saved';
     if (!list) return;
@@ -124,6 +138,7 @@
   }
 
   window.DpaHomeBooking = {
+    apply,
     // Returns false when booking can't load, so the page falls back to its original results screen.
     async open(who) {
       const box = document.getElementById('homeBooking'); if (!box) return false;

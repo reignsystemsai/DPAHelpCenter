@@ -213,3 +213,10 @@ html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
 .fx .pm-may{margin:30px 0 -10px;font-size:19px;color:var(--n)}.fx .pm-save{margin:22px 0 0;padding-left:16px;border-left:3px solid var(--r);font-size:18px;line-height:1.45;color:var(--n)}
 .fx .pm-eg{margin:12px 0 0;font-size:16px;line-height:1.5;font-weight:600;color:var(--n)}
 .fx .pm-why{list-style:none;margin:24px 0 0;padding:0}.fx .pm-why li{padding:16px 0;border-top:1px solid #CBD3E0;font-size:18px;line-height:1.45;color:var(--s)}.fx .pm-why li:last-child{border-bottom:1px solid #CBD3E0}.fx .pm-why b{display:block;margin-bottom:4px;font-size:20px;font-weight:600;color:var(--n)}.fx .pm-why span{display:block}
+
+/* Questions first: one slim line above each question */
+.fx .fx-ask{display:block}.fx .fx-q{margin:0 0 22px}.fx .fx-q p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 10px;font-size:17px;color:var(--n)}.fx .fx-q b{font-weight:600}.fx .fx-q span{color:var(--r);font-weight:600;font-size:15px}
+.fx .fx-segs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.fx .fx-segs i{height:4px;background:#CBD3E0}.fx .fx-segs .ok{background:var(--n)}.fx .fx-segs .on{background:var(--r)}
+/* The score shows once, when it is final */
+.fx .four.wait{grid-template-columns:minmax(0,1fr)}.fx .four.wait .dpa-score-top{display:none!important}
+@media(max-width:820px){.fx .four:has(#homeBooking .cal) .dpa-score-top,.fx .four:has(#homeBooking .nxt) .dpa-score-top{display:none!important}.fx:has(.fx-ask) .fx-road{margin-bottom:22px}}
