@@ -1140,6 +1140,7 @@ income_answered:false,
 employment_answered:false,
 taxes_answered:false,
 credit_640_plus:null,
+credit_ready:null,
 income_70k_plus:null,
 job_history_2yrs:null,
 tax_returns_2yrs:null,
@@ -1169,12 +1170,13 @@ return n||leadData.email||leadData.phone||(leadData.city&&leadData.zip?"DPA Lead
 
 function calculateScore(){
 let s=0;
-if(leadData.credit_answered&&leadData.credit_score>=640)s+=25;
+if(leadData.credit_answered&&leadData.credit_score>=600)s+=25; // 600 finishes credit, 640 opens more programs
 if(leadData.income_answered&&leadData.household_income>=70000)s+=25;
 if(leadData.employment_answered&&leadData.job_history_2yrs===true)s+=25;
 if(leadData.taxes_answered&&leadData.tax_returns_2yrs===true)s+=25;
 
 leadData.credit_640_plus=leadData.credit_answered?leadData.credit_score>=640:null;
+leadData.credit_ready=leadData.credit_answered?leadData.credit_score>=600:null;
 leadData.income_70k_plus=leadData.income_answered?leadData.household_income>=70000:null;
 leadData.readiness_score=s;
 return s;
@@ -1182,7 +1184,7 @@ return s;
 
 function buildDeficiencyList(){
 let a=[];
-if(leadData.credit_640_plus===false)a.push({key:"credit",param:"credit=1",url:CREDIT_URL});
+if(leadData.credit_ready===false)a.push({key:"credit",param:"credit=1",url:CREDIT_URL});
 if(leadData.income_70k_plus===false)a.push({key:"dti",param:"dti=1",url:DTI_URL});
 if(leadData.job_history_2yrs===false)a.push({key:"job",param:"job=1",url:JOB_URL});
 if(leadData.tax_returns_2yrs===false)a.push({key:"taxes",param:"taxes=1",url:TAXES_URL});
@@ -1249,6 +1251,7 @@ income_answered:leadData.income_answered?"Yes":"No",
 employment_answered:leadData.employment_answered?"Yes":"No",
 taxes_answered:leadData.taxes_answered?"Yes":"No",
 credit_640_plus:yn(leadData.credit_640_plus),
+credit_ready:yn(leadData.credit_ready),
 income_70k_plus:yn(leadData.income_70k_plus),
 job_history_2yrs:yn(leadData.job_history_2yrs),
 tax_returns_2yrs:yn(leadData.tax_returns_2yrs),

@@ -13,7 +13,7 @@ export const smsSteps = [
   ["login_7","new","Day 7 · only before first login", "Hi {first_name}, down payment money runs out, and it goes to the people who are prepared. Open your match plan today: {prephub_link}"],
   ["login_14","new","Day 14 · last login reminder", "Hi {first_name}, still want to buy a home? Your match plan is saved. Pick up here: {prephub_link}"],
   ...[7,14,30].map(day=>["step_"+day,"engaged","Day "+day+" on the same step", "Hi {first_name}, you're {score}% prepared to be matched. Next: {section}. Pick up here: {prephub_link}"]),
-  ["ready","ready","When a PREPHUB lead reaches 100%", "Hi {first_name}, you're prepared to be matched! A DPA specialist will reach out about your programs."],
+  ["ready","ready","When a PREPHUB lead reaches 100%", "Hi {first_name}, you're at 100% and ready to be matched! Next: your documents, then your fees: {prephub_link}"],
   ["dpa_start","ready","Signup at 100% or entry to the DPA track", "Hi {first_name}, you're prepared to be matched. Start your application here: {application_link}"],
   ["dpa_resume","applied","Application saved and unfinished after 3 days", "Hi {first_name}, your application is saved. Finish it here: {application_link}"],
   ["callback","callback","After a callback from the verified voice number is scheduled", "Hi {first_name}, you asked for a callback. Doug's team will call you {day_time} from 689-268-1400."],

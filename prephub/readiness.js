@@ -23,7 +23,7 @@
   confirm.checked=detected?saved.reportSignature===detected.signature:saved.selfConfirmed===true;
   document.getElementById('credit-readiness-confirm-label').textContent=detected?'I confirmed the mortgage FICO scores detected in my reports.':'I confirm this is my middle mortgage FICO.';
   document.getElementById('credit-readiness-source').textContent=detected?'Report-detected · '+detected.text+' · Confirm extracted scores; lender verification still applies.':'Self-reported · Use your mortgage FICO, not a general credit-monitoring score.';
-  const creditScore=Number(fico.value),complete=fico.value!==''&&Number.isInteger(creditScore)&&creditScore>=640&&creditScore<=850&&confirm.checked,score=complete?25:0;
+  const creditScore=Number(fico.value),complete=fico.value!==''&&Number.isInteger(creditScore)&&creditScore>=600&&creditScore<=850&&confirm.checked,score=complete?25:0;
   const signals=window.PrepHubReadinessSignals||{},assessed=window.PrepHubReadinessAssessed||{},baseline=window.PrepHubReadinessBaseline||{};const creditAssessed=detected||saved.fico!==undefined;const contribution=key=>(assessed[key]?signals[key]:baseline[key])?25:0;const scores={credit:creditAssessed?score:(baseline.credit?25:0),income:contribution('income'),employment:contribution('employment'),taxes:contribution('taxes')};scores.overview=scores.credit+scores.income+scores.employment+scores.taxes;
  window.PrepHubSectionSave?.writeReadinessSnapshot?.({sections:{credit:scores.credit,income:scores.income,employment:scores.employment,taxes:scores.taxes},total:scores.overview,assessed:{credit:!!creditAssessed,income:!!assessed.income,employment:!!assessed.employment,taxes:!!assessed.taxes},basis:'PREPHUB preparation progress; lender confirms qualification'});
  window.PrepHubReadinessScores=scores;
@@ -41,7 +41,7 @@
 
  root.querySelectorAll('[data-prep-score]').forEach(el=>{const key=el.dataset.prepScore,value=scores[key]||0;el.textContent=value+'%';el.classList.toggle('is-complete',key==='overview'?value===100:value===25);});
   const badge=document.getElementById('credit-readiness-contribution');badge.textContent=scores.credit+'% / 25%';badge.classList.toggle('is-complete',complete);
-  const status=document.getElementById('credit-readiness-status');status.textContent=!creditAssessed&&baseline.credit?'Intake-reported FICO of 640+ · 25% added. Your lender confirms the score.':complete?'Credit ready · '+(detected?'Report-detected':'Self-reported')+' · 25% added to My PREPHUB.':creditScore>=640&&creditScore<=850?'Confirm your middle mortgage FICO to earn 25%.':'A middle mortgage FICO of 640+ earns 25%.';
+  const status=document.getElementById('credit-readiness-status');status.textContent=!creditAssessed&&baseline.credit?'Your form says 600 or higher · 25% added. Your lender confirms the score.':complete?'Credit ready · '+(detected?'Report-detected':'Self-reported')+' · 25% added to My PREPHUB.'+(creditScore<640?' A 640 opens more programs.':''):creditScore>=600&&creditScore<=850?'Confirm your middle mortgage FICO to earn 25%.':'A middle mortgage FICO of 600 or higher earns 25%.';
   status.classList.toggle('is-complete',complete);
   window.dispatchEvent(new Event('prephub-scores'));
  }

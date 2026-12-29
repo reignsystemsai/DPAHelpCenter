@@ -449,7 +449,7 @@ Deno.serve(async (req: Request) => {
     payload.voice_consent = intakeConsent(payload.voice_consent, phone, new Date().toISOString());
 
     const focusAreas = [] as Array<keyof typeof taskCatalog>;
-    if (bool(payload.credit_640_plus) === false) focusAreas.push("credit");
+    if (bool(payload.credit_ready ?? payload.credit_640_plus) === false) focusAreas.push("credit");
     if (bool(payload.income_70k_plus) === false) focusAreas.push("dti");
     if (bool(payload.job_history_2yrs) === false) focusAreas.push("job");
     if (bool(payload.tax_returns_2yrs) === false) focusAreas.push("taxes");

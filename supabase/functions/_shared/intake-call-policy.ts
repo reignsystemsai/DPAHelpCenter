@@ -6,7 +6,7 @@ const supportedVoiceVersion=(value:unknown)=>value===INTAKE_VOICE_VERSION||value
 export const intakeCheck=(r:any)=>{if(r.error)throw Error(r.error.message||'Intake call storage unavailable');return r.data;};
 export const intakePhone=(phone:any)=>{let digits=String(phone||'').replace(/\D/g,'');if(digits.length===10)digits='1'+digits;if(!/^1\d{10}$/.test(digits))throw Error('A complete US phone number is required for the automatic call');return '+'+digits;};
 const answer=(x:any)=>x===true||x==='Yes'?true:x===false||x==='No'?false:null;
-export function intakeRoute(payload:any){const answers=['credit_640_plus','income_70k_plus','job_history_2yrs','tax_returns_2yrs'].map(k=>answer(payload[k]));if(payload.submit_type!=='qualification_final'||![true,'Yes'].includes(payload.final_submitted)||answers.some(a=>a===null))return null;return answers.every(a=>a===true)?{stage:'dpa',script_number:61}:{stage:'new',script_number:40};}
+export function intakeRoute(payload:any){const answers=['credit_640_plus','income_70k_plus','job_history_2yrs','tax_returns_2yrs'].map(k=>answer(k==='credit_640_plus'?payload.credit_ready??payload[k]:payload[k]));if(payload.submit_type!=='qualification_final'||![true,'Yes'].includes(payload.final_submitted)||answers.some(a=>a===null))return null;return answers.every(a=>a===true)?{stage:'dpa',script_number:61}:{stage:'new',script_number:40};}
 export function intakeConsent(input:any,phone:string,receivedAt:string){
  const version=supportedVoiceVersion(input?.disclosure_version)?input.disclosure_version:null;
  const checkbox=input?.capture_method==='optional_web_checkbox';
