@@ -9,7 +9,7 @@ const money = n => n == null || n === '' ? '' : '$' + Math.round(Number(n)).toLo
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
-export const STOPS = [['cherry', 'Ready', 'DPA ready, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
+export const STOPS = [['cherry', 'Ready', 'money saved and every mark met, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
   ['credit', 'Credit', 'the score is only the start, the report still needs a look'], ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $60,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
 export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
@@ -32,10 +32,11 @@ export const inL = (x, l) => l === 'All Florida' || (l.startsWith('c:') ? ck(x.c
 export const inDays = (x, v, now = Date.now()) => { if (v === 'all') return true; const [a, b] = range(v, now), t = +new Date(x.came); return t >= a && t < b + (v === '1' ? 0 : 1); };
 /** Test clients only ever show under Test clients. They never count with real people. */
 export const inWho = (x, w) => w === 'test' ? !!x.test : !x.test && (w === 'open' ? !x.archived : w === 'arch' ? !!x.archived : true);
-/** DPA ready the same way the rest of the Manager counts it: every mark met. Savings nobody asked about, or a home price to talk through, is the next question and not a wall. */
+/** Ready means money saved, on top of every other mark. A 100% lead nobody has asked about savings goes to the top of Ask savings. */
 export function settle(x) {
-  const b = x.blocks || [], met = x.ready >= 100 ? b.every(k => k === 'ask' || k === 'price') : (x.score || 0) >= 600 && b.every(k => k === 'ask');
-  return b.length && met && x.track !== 'unsure' ? { ...x, bucket: 'cherry', blocks: [], open: b } : x;
+  const b = x.blocks || []; if (x.track === 'unsure' || !b.length || !(x.ready >= 100)) return x;
+  if (b.every(k => k === 'price') && x.saved) return { ...x, bucket: 'cherry', blocks: [], open: b };
+  return b.every(k => k === 'ask' || k === 'price') && b.includes('ask') ? { ...x, bucket: 'ask', blocks: ['ask', ...b.filter(k => k !== 'ask')] } : x;
 }
 /** Score, program, savings, pay and income. City, days and archive are checked on their own so the city list can count without itself. */
 export function keep(x, f) {
@@ -58,7 +59,7 @@ export function once(a) {
 /** One plain next step per person. */
 export function move(x) {
   const b = x.bucket;
-  if (b === 'cherry') return (x.app === 'submitted' ? 'Application is in. Review it' : x.app === 'started' ? 'Get them to finish the application' : 'Call now, get the application in') + (x.gap > 0 ? `. About ${money(x.gap)} short on savings` : '') + (x.open?.includes('ask') ? `. Ask savings, needs ${money(x.need)}` : '') + (x.open?.includes('price') ? `. Homes around ${money(x.fits_price)} fit` : '');
+  if (b === 'cherry') return (x.app === 'submitted' ? (x.credit_ok ? 'Application is in and credit is OK’d. Pull their credit' : 'Application is in. Get credit permission in writing') : x.app === 'started' ? 'Get them to finish the application' : 'Call now, get the application in') + (x.gap > 0 ? `. About ${money(x.gap)} short on savings` : '') + (x.open?.includes('price') ? `. Homes around ${money(x.fits_price)} fit` : '');
   if (b === 'score') return 'Ask their credit score';
   if (b === 'ask') return `Ask savings. Needs ${money(x.need)}`;
   if (b === 'price') return `Talk about homes around ${money(x.fits_price)}`;
@@ -111,6 +112,8 @@ const OTHER = [['credit', 'Credit'], ['ask', 'Ask|savings'], ['savings', 'Saving
 const file = x => (window.mbPeople?.() || []).find(p => (p.ids || [p.id]).includes(x.id)) || {};
 export const has = (x, b) => b === 'credit' ? x.bucket !== 'cherry' && !file(x).rv : b === 'cherry' ? x.bucket === 'cherry' : (x.blocks || [x.bucket]).includes(b);
 export const count = (a, b) => a.filter(x => has(x, b) || (b === 'info' && has(x, 'none'))).length;
+// Someone with an application is on the road whether or not savings has been asked yet.
+const applied = x => !!(x.app || x.approved || file(x).ap || file(x).sb);
 // The road to closing, counted the same way as the DPA Department map.
 const filled = (w, ...k) => k.some(q => w[q] && !/^(—|-|no|none|pending|not .*|needed|select.*)$/i.test(String(w[q]).trim()));
 export function road(ch, people = []) {
@@ -130,13 +133,13 @@ function lower(size, dy, ch, other, rows) {
   // One line down from Prep. Only the problems somebody has, the biggest first.
   const live = rows.map(([k, t]) => [k, t, count(other, k)]).filter(q => q[2]).sort((p, q) => q[2] - p[2]);
   // On a phone the closing steps use the full width, so they start under whichever side runs longer.
-  const turn = phone ? Math.max(728, ly + (live.length - 1) * gap + 38) : 0, late = ['under', 'title', 'home', 'look', 'clear', 'done'], at = k => [S[k][0], S[k][1] + dy + (late.includes(k) ? turn : 0), S[k][2]], R = road(ch, window.mbPeople?.() || []), n = { dpa: ch.length, ...R };
+  const turn = phone ? Math.max(728, ly + (live.length - 1) * gap + 38) : 0, late = ['under', 'title', 'home', 'look', 'clear', 'done'], at = k => [S[k][0], S[k][1] + dy + (late.includes(k) ? turn : 0), S[k][2]], R = road([...ch, ...other.filter(applied)], window.mbPeople?.() || []), n = { dpa: ch.length, ...R };
   const chip = (k, t, s, side, extra) => { const [x, y, r] = at(k); N.push({ x, y, r, n: n[k], t, s, side, go: k === 'dpa' ? 'list:cherry' : 'nav:crm', ...extra }); };
   const wire = (a, b, m) => { const [x, y] = at(a), [kx, ky] = at(b), d = down(x, kx, ky, m ?? (y + ky) / 2 + 4); W.push([`M${x} ${y}${d}`, n[b]]); return d; };
   const bend = at('clear')[1] - at('clear')[2] - 32, lead = [wire('dpa', 'app'), wire('app', 'lender')], split = phone ? 612 + dy : undefined, fan = phone ? turn + dy : undefined, legs = { price: wire('lender', 'price', split), realtor: wire('lender', 'realtor', split) }; legs.under = wire('price', 'under', fan); ['title', 'home', 'look'].forEach(k => { legs[k] = wire('realtor', k, fan); });
   ['under', 'title', 'home', 'look'].forEach(k => wire(k, 'clear', bend)); wire('clear', 'done');
   const tail = R.app ? lead[0] + (R.lender ? lead[1] + (R.price ? legs.price + (R.under ? legs.under : '') : R.realtor ? legs.realtor : '') : '') : '';
-  const right = phone ? 0 : 1; chip('dpa', 'Ready', 'DPA ready', -right, { red: 1 }); chip('app', 'Loan application', '', right); chip('lender', 'Lender', 'pre-approval', right); chip('price', 'Appraisal', 'lender side', right); chip('realtor', 'Realtor', 'after approval', right);
+  const right = phone ? 0 : 1; chip('dpa', 'Ready', 'money saved', -right, { red: 1 }); chip('app', 'Loan application', '', right); chip('lender', 'Lender', 'pre-approval', right); chip('price', 'Appraisal', 'lender side', right); chip('realtor', 'Realtor', 'after approval', right);
   chip('under', phone ? 'Under-|writing' : 'Underwriting', '', 0); chip('title', 'Title|company', '', 0); chip('home', 'Home|insurance', '', 0); chip('look', 'Home|inspector', '', 0); chip('clear', 'Clear to close', 'both sides done', 1); chip('done', 'Closed', '', 1);
   const [hx, hy, hr] = at('hub');
   live.forEach(([k, t, q], i) => { const y = ly + dy + i * gap, d = `M${hx} ${hy}V${y - 12}L${hx + 12} ${y}H${lx}`; W.push([d, q]); N.push({ x: lx, y, r: lr, n: q, t: t.replace('|', ' '), side: 1, go: 'list:' + k }); if (i % 2 === 0) T.push(d); });
@@ -190,7 +193,7 @@ function answers(x) {
 }
 function detail(x) {
   const fit = x.programs.filter(p => !p.later), later = x.programs.filter(p => p.later), li = (t, s, b) => H('li', '', H('span', '', t, H('small', '', s)), H('b', '', b)), day = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  return H('div', 'pt-d', H('div', '', H('h4', '', x.blocks.length ? 'In the way' : 'Nothing in the way'), x.blocks.length ? H('ul', 'pt-why', x.blocks.map(b => H('li', '', WHY[b](x)))) : H('p', '', x.open ? 'Score, income, work and taxes all check out.' : 'Score, income, work, taxes and savings all check out.'), x.open ? H('h4', '', 'Still to talk about') : null, x.open ? H('ul', 'pt-why', x.open.map(b => H('li', '', WHY[b](x)))) : null, has(x, 'credit') ? H('h4', '', 'Credit') : null, has(x, 'credit') ? H('p', '', file(x).rc ? 'Report is in. It still needs a review.' : 'No credit report yet. Get it, then review it.') : null, H('h4', '', 'What they told you'), answers(x)),
+  return H('div', 'pt-d', H('div', '', H('h4', '', x.blocks.length ? 'In the way' : 'Nothing in the way'), x.blocks.length ? H('ul', 'pt-why', x.blocks.map(b => H('li', '', WHY[b](x)))) : H('p', '', 'Score, income, work, taxes and savings all check out.'), x.open ? H('h4', '', 'Still to talk about') : null, x.open ? H('ul', 'pt-why', x.open.map(b => H('li', '', WHY[b](x)))) : null, has(x, 'credit') ? H('h4', '', 'Credit') : null, has(x, 'credit') ? H('p', '', file(x).rc ? 'Report is in. It still needs a review.' : 'No credit report yet. Get it, then review it.') : null, x.app === 'submitted' ? H('h4', '', 'Permission to pull credit') : null, x.app === 'submitted' ? H('p', '', x.credit_ok ? 'On file. They checked the box on their application.' : 'Not on file. They applied before the box was added.') : null, H('h4', '', 'What they told you'), answers(x)),
     H('div', '', H('h4', '', 'Programs'), x.only_open ? H('p', '', 'Their income is over the other limits. This one has no income limit.') : null, x.track === 'fha' ? H('p', '', `FHA takes 580 and up. On a ${money(x.price)} home, plan for ${money(x.need)} with the appraisal and inspection.`) : null, x.bank ? H('p', '', `Loan using 12 months of bank statements. Plan for ${money(x.need)}, plus closing costs.`) : null,
       fit.length ? H('ul', 'pt-prog', fit.map(p => li(p.name, p.agency + (p.where === 'city' ? '. The home must be inside city limits.' : ''), p.amount ? 'Up to ' + money(p.amount) : 'Ask'))) : null, later.length ? [H('h4', '', 'Out of money right now'), H('ul', 'pt-prog off', later.map(p => li(p.name, p.opens_on ? 'Expected ' + day(p.opens_on) : 'No date yet', p.amount ? money(p.amount) : '')))] : null, fit.length ? H('p', 'note', 'Confirm funds before you quote.') : null));
 }
@@ -220,7 +223,7 @@ export function draw() {
   const list = [...STOPS.slice(0, 1), ...STOPS.filter(q => q[0] === 'credit'), ...STOPS.slice(1).filter(q => q[0] !== 'credit')].filter(([b]) => n(b) || !['none', 'info', 'score'].includes(b));
   root.replaceChildren(H('div', 'card cv-hero', bar(t ? t[2] : 'PROGRAM ', t ? t[3] : 'TRACKS'), filters(P.filter(x => inL(x, F.loc) && inDays(x, F.cur) && inWho(x, F.who) && (!t || x.track === page))), H('p', 'note', `Showing ${a.length} of ${P.length} people${at ? ' · as of ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`),
     H('div', 'cv-strip', stat('Ready', n('cherry')), stat('One step away', one), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
-    H('div', 'card fun', H('h3', '', 'Where did the leads go'), H('p', 'note', 'Someone with more than one problem fills each one, but they’re still one person in Prep.'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => has(x, b) || stay.get(x.id)?.includes(b)).sort((p, q) => (q.bucket === b) - (p.bucket === b)), a.length)));
+    H('div', 'card fun', H('h3', '', 'Where did the leads go'), H('p', 'note', 'Someone with more than one problem fills each one, but they’re still one person in Prep.'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => has(x, b) || stay.get(x.id)?.includes(b)).sort((p, q) => (q.bucket === b) - (p.bucket === b) || (b === 'ask' && (q.ready >= 100) - (p.ready >= 100))), a.length)));
 }
 /** The drawings on their own, so a test can follow every light along its line. */
 export const maps = (a, k) => k ? single(a, k) : overview(a);

@@ -52,12 +52,15 @@ async function compact(db:any,lead:string,links:{action:string,url:string}[]){
  return "https://dpahelpcenter.com/j/#"+token;
 }
 
+const savingsStep=(step:string)=>step==="ready"||step.startsWith("check_in_");
+
 export async function makeJourneyEmail(db:any,job:any,settings:{business:string,address:string,unsubscribeUrl:string,state?:string},tracking:any){
  // Short on savings comes first, whatever else is true: savings is the one thing in their way.
- if(job.step==="ready"){
+ // Once right away, then once a month until they have it. The planner holds every other step.
+ if(savingsStep(job.step)){
    const lead=verified(await db.from("prephub_leads").select("assessment").eq("id",job.lead_id).single()) as {assessment?:unknown};
    const short=savingsShort(lead.assessment);
-   if(short?.hold){const save=await savingsPage(db,job.lead_id);return renderDpaReadinessEmail("nosave",{...settings,short,firstName:job.first_name,bookUrl:await bookingLink(job.lead_id),savingsUrl:tracking?tracking.link(save):save});}
+   if(short?.hold){const save=await savingsPage(db,job.lead_id);return renderDpaReadinessEmail("nosave",{...settings,short,firstName:job.first_name,savingsUrl:tracking?tracking.link(save):save});}
  }
  if(job.step==="ready"){
    const handoff=await creditHandoff(db,job.lead_id);
@@ -92,7 +95,7 @@ export async function makeJourneySms(db:any,job:any){
  if(!stage)throw Error("Unknown DPA readiness milestone");
  const lead=verified(await db.from("prephub_leads").select("assessment,zip,phone,nurture_state")
    .eq("id",job.lead_id).single()) as {assessment?:Record<string,unknown> | null,zip?:string,phone?:string,nurture_state?:string};
- if(stage==="ready"&&savingsShort(lead.assessment)?.hold){
+ if(savingsStep(job.step)&&savingsShort(lead.assessment)?.hold){
    const body=renderCompactDpaReadinessSms("nosave",{firstName:job.first_name,savingsUrl:"https://dpahelpcenter.com/prephub/?view=savings"});
    if(dpaReadinessSmsSegments(body).segments>2)throw Error("DPA journey SMS is over two segments");
    return body;

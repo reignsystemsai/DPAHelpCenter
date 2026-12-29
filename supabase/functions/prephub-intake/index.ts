@@ -206,7 +206,7 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
   const short=savingsShort(lead.assessment);
   if(short?.hold){
     const save=await savingsPage(db,lead.id).catch(()=>"https://www.dpahelpcenter.com/prephub/?view=savings");
-    const note=renderDpaReadinessEmail("nosave",{...publisher,short,firstName:clean(lead.first_name,60)||"",bookUrl:await bookingLink(lead.id),savingsUrl:tracking?tracking.link(save):save});
+    const note=renderDpaReadinessEmail("nosave",{...publisher,short,firstName:clean(lead.first_name,60)||"",savingsUrl:tracking?tracking.link(save):save});
     return {subject:note.subject,html:note.html,text:note.text,secureEntry:save.includes("open.html")};
   }
   const url=await application(db,lead.id).catch(()=>"");
