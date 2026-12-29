@@ -5,6 +5,7 @@
   const make = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
   const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
   const FINE = 'Possibilities only, not an approval. Programs are subject to available funds and to you being fully qualified by a lender, and are subject to change at any time.';
+  const EXAMPLE = 'This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.';
   const WHERE = { local: 'Local program', state: 'Statewide program', national: 'Lender program' };
   const GAPS = { credit: 'your credit score', dti: 'your income', job: 'your work history', taxes: 'your tax returns' };
   const named = (l) => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
@@ -45,7 +46,7 @@
     const next = make('div', '', 'pm-next'), b = make('button', m.short ? 'See Savings & Fees' : 'Finish my application', 'dpa-final-btn'); b.type = 'button'; b.onclick = m.short ? go.savings : go.apply;
     if (!m.short) next.append(make('p', 'A DPA specialist will be in contact with you shortly. You don’t have to wait. Finish your application now.'));
     next.append(b);
-    box.replaceChildren(make('div', 'Your match', 'dpa-question-kicker'), h, sub, note, next,
+    box.replaceChildren(make('div', 'Your match', 'dpa-question-kicker'), h, sub, note, make('p', EXAMPLE, 'pm-eg'), next,
       make('p', 'This is not an approval. You must be fully qualified by a lender, and loan terms are subject to change at any time.', 'pm-fine'));
     box.hidden = false; h.focus({ preventScroll: true });
     (document.getElementById('fx') || box).scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -67,7 +68,7 @@
     const next = make('div', '', 'pm-next'), b = make('button', 'See Savings & Fees', 'dpa-final-btn'); b.type = 'button'; b.onclick = go.savings; next.append(b);
     const list = make('ul', '', 'pm-list');
     for (const p of m.programs.slice(0, 10)) { const li = make('li'); li.append(make('span', WHERE[p.where] || 'Program'), make('b', p.amount ? 'Up to ' + money(p.amount) : 'Amount varies')); list.append(li); }
-    box.replaceChildren(make('div', 'Your program match', 'dpa-question-kicker'), h, make('p', `You told us you have ${told(who)} saved. ${NEED} On a ${money(who.price)} home, plan for about ${upfront(who.price)}.`, 'sub'), make('p', 'That money may be a gift. And depending on how your contract is negotiated, you could get all, some or none of it back at closing.', 'pm-save'), next,
+    box.replaceChildren(make('div', 'Your program match', 'dpa-question-kicker'), h, make('p', `You told us you have ${told(who)} saved. ${NEED} On a ${money(who.price)} home, plan for about ${upfront(who.price)}.`, 'sub'), make('p', EXAMPLE, 'pm-eg'), make('p', 'That money may be a gift. And depending on how your contract is negotiated, you could get all, some or none of it back at closing.', 'pm-save'), next,
       make('p', `You may qualify for ${m.count} program${m.count === 1 ? '' : 's'}${place ? ' in ' + place : ''}:`, 'pm-may'), list, make('p', FINE, 'pm-fine'));
     box.hidden = false; h.focus({ preventScroll: true });
     (document.getElementById('fx') || box).scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -102,7 +103,7 @@
     const sub = make('p', m.apply ? 'Based on what you told us, here’s how much each one may offer toward your down payment / closing costs.' : close ? `At a 600 credit score, you may qualify for ${n}${place ? ' in ' + place : ''}. Here’s how much each one may offer.` : `Here’s how much each one may offer. What’s left to work on: ${left || 'a few details'}.`, 'sub');
     const next = make('div', '', 'pm-next'), b = make('button', m.apply ? 'Finish my application' : 'Finish PREPHUB', 'dpa-final-btn'); b.type = 'button'; b.onclick = m.apply ? go.apply : go.prephub;
     next.append(make('p', m.apply ? 'A DPA specialist will be in contact with you shortly. You don’t have to wait. Finish your application now.' : 'Finish your steps in PREPHUB, and a DPA specialist will help you get to the application.'), b);
-    box.replaceChildren(make('div', m.apply ? 'Your program match' : 'What you’re working toward', 'dpa-question-kicker'), h, sub, list, ...(m.short ? [make('p', `You also told us you have ${told(who)} saved. ${NEED} On a ${money(who.price)} home, plan for about ${upfront(who.price)}. Step 6 in PREPHUB shows you more.`, 'pm-save')] : []), next, make('p', FINE, 'pm-fine'));
+    box.replaceChildren(make('div', m.apply ? 'Your program match' : 'What you’re working toward', 'dpa-question-kicker'), h, sub, list, ...(m.short ? [make('p', `You also told us you have ${told(who)} saved. ${NEED} On a ${money(who.price)} home, plan for about ${upfront(who.price)}. Step 6 in PREPHUB shows you more.`, 'pm-save'), make('p', EXAMPLE, 'pm-eg')] : []), next, make('p', FINE, 'pm-fine'));
     box.hidden = false; h.focus({ preventScroll: true });
     (document.getElementById('fx') || box).scrollIntoView({ behavior: 'smooth', block: 'start' });
     return true;

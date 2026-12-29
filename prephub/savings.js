@@ -12,7 +12,7 @@
   document.getElementById('sf-deposit').textContent=money(low)+'–'+money(high);
   document.getElementById('sf-cushion-total').textContent=money(c);
   document.getElementById('sf-total').textContent=money(low+600+400+c)+'–'+money(high+600+400+c);
-  document.getElementById('sf-breakdown').textContent='Based on a '+money(p)+' purchase, 1–2% deposit, appraisal, inspection, and your extra cushion.';
+  document.getElementById('sf-breakdown').textContent='Based on a '+money(p)+' purchase, 1–2% deposit, appraisal, inspection, and your extra cushion. This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.';
   if(persist)window.PrepHubSectionSave?.writeSavings({price:p,cushion:c});
  }
  for(const el of [price,cushion]){el.addEventListener('focus',()=>el.select());el.addEventListener('input',update);el.addEventListener('blur',()=>{const n=amount(el.value);if(n!==null)el.value=inputMoney(n);});}

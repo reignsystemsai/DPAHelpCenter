@@ -81,7 +81,7 @@ export function letterWords(stage, { firstName, state, short } = {}) {
   const letter = stageOf(stage), first = cleanName(firstName), offer = dpaStateOffer(state);
   const words = {
     saved: short?.said || "$0",
-    plan: short?.price ? `On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)}. ` : "",
+    plan: short?.price ? `On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)}. This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.\n\n` : "",
     money: offer.amount ? `In Florida, you could get up to ${offer.amount} toward your down payment / closing costs through ${offer.program}. That’s for those who qualify, and program rules apply.\n\n` : "",
     runsout: offer.amount ? "The last round of Hometown Heroes money was gone in about six months. When it runs out, everybody waits for the next one.\n\n" : "Down payment help is limited. When it runs out, everybody waits for the next round.\n\n"
   };
