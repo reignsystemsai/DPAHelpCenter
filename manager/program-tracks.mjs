@@ -78,7 +78,7 @@ let fill = 0;
 const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
 const down = (x, kx, ky, m) => { const e = kx > x ? 12 : -12; return kx === x ? 'V' + ky : 'V' + (m - 12) + 'L' + (x + e) + ' ' + m + 'H' + (kx - e) + 'L' + kx + ' ' + (m + 12) + 'V' + ky; };
 function comb(nodes, wires, trails, box, cls) {
-  const id = 'ptNavy' + (++fill), w = wires.map(([d, on]) => `<path class="gl" d="${d}"/><path class="w${on ? '' : ' no'}" d="${d}"/>`).join('');
+  const id = 'ptNavy' + (++fill), w = [...wires].sort((p, q) => !!p[1] - !!q[1]).map(([d, on]) => `<path class="gl" d="${d}"/><path class="w${on ? '' : ' no'}" d="${d}"/>`).join('');
   const lights = trails.map((d, i) => { const sec = 5.2, t = `dur="${sec}s" begin="-${((i * 1.3) % sec).toFixed(2)}s" repeatCount="indefinite"`, m = `<animateMotion path="${d}" ${t}/>`;
     return `<path class="tail" pathLength="100" stroke-dasharray="7 100" stroke-dashoffset="7" d="${d}"><animate attributeName="stroke-dashoffset" from="7" to="-93" ${t}/></path><circle class="halo" r="9">${m}</circle><circle class="run" r="4.5">${m}</circle>`; }).join('');
   const chips = nodes.map(({ x, y, r, n, t, s, go, red, side }) => { const small = r < 27, g = r + (small ? 5 : 9), k = r + (small ? 9 : 13), lines = String(t).split('|'), low = y + r + (small ? 26 : 36), wide = Math.max(...lines.map(q => q.length), (s || '').length * .85) * 8.2 + 10;
@@ -100,8 +100,8 @@ export function road(ch, people = []) {
 }
 // Cherries: DPA ready, application, lender, then the lender's side and the realtor's side meet at clear to close. Everyone else: PREPHUB and what's in the way.
 const SPOT = {
-  wide: { dpa: [180, 612, 37], app: [180, 746, 28], lender: [180, 880, 37], price: [70, 1046, 28], realtor: [300, 1046, 28], under: [70, 1180, 28], title: [190, 1180, 28], home: [300, 1180, 28], look: [410, 1180, 28], clear: [240, 1352, 37], done: [240, 1486, 28], hub: [710, 612, 37], cols: [548, 656, 764, 872], r: 28, rows: [752, 888] },
-  tall: { dpa: [122, 188, 32], app: [122, 312, 24], lender: [122, 436, 32], price: [46, 566, 24], realtor: [204, 566, 24], under: [46, 690, 24], title: [122, 690, 24], home: [204, 690, 24], look: [286, 690, 24], clear: [122, 856, 32], done: [122, 976, 24], hub: [180, 1140, 32], cols: [48, 136, 224, 312], r: 24, rows: [1268, 1392] },
+  wide: { dpa: [180, 612, 37], app: [180, 746, 28], lender: [180, 880, 37], price: [70, 1046, 28], realtor: [300, 1046, 28], under: [70, 1180, 28], title: [190, 1180, 28], home: [300, 1180, 28], look: [410, 1180, 28], clear: [240, 1352, 37], done: [240, 1486, 28], hub: [710, 612, 37], cols: [548, 656, 764, 872], r: 28, rows: [752, 910] },
+  tall: { dpa: [122, 188, 32], app: [122, 312, 24], lender: [122, 436, 32], price: [46, 566, 24], realtor: [204, 566, 24], under: [46, 690, 24], title: [122, 690, 24], home: [204, 690, 24], look: [286, 690, 24], clear: [122, 856, 32], done: [122, 976, 24], hub: [180, 1140, 32], cols: [48, 136, 224, 312], r: 24, rows: [1268, 1422] },
 };
 function lower(size, dy, ch, other, rows) {
   const S = SPOT[size], N = [], W = [], T = [], phone = size === 'tall', at = k => [S[k][0], S[k][1] + dy, S[k][2]], R = road(ch, window.mbPeople?.() || []), n = { dpa: ch.length, ...R };
@@ -112,7 +112,7 @@ function lower(size, dy, ch, other, rows) {
   const tail = R.app ? lead[0] + (R.lender ? lead[1] + (R.price ? legs.price + (R.under ? legs.under : '') : R.realtor ? legs.realtor : '') : '') : '';
   chip('dpa', 'DPA ready', phone ? '' : 'the cherries', 1, { red: 1 }); chip('app', 'Loan application', '', 1); chip('lender', 'Lender', 'pre-approval', 1); chip('price', 'Appraisal', phone ? '' : 'lender side', !phone); chip('realtor', 'Realtor', 'after approval', 1);
   chip('under', phone ? 'Under-|writing' : 'Underwriting', '', 0); chip('title', 'Title|company', '', 0); chip('home', 'Home|insurance', '', 0); chip('look', 'Home|inspector', '', 0); chip('clear', 'Clear to close', 'both sides done', 1); chip('done', 'Closed', '', 1);
-  const [hx, hy, hr] = at('hub'); rows.forEach(([k, t], i) => { const x = S.cols[i % 4], y = S.rows[i < 4 ? 0 : 1] + dy, q = count(other, k), from = i < 4 ? hy : y - S.r - 54, d = down(hx, x, y, y - S.r - 42); W.push([`M${hx} ${from}${d}`, q]); N.push({ x, y, r: S.r, n: q, t: phone ? t : t.replace('|', ' '), go: 'list:' + k }); if (q && (!phone || i % 3 === 0)) T.push(`M${hx} ${hy}V${from}${d}`); });
+  const [hx, hy, hr] = at('hub'); rows.forEach(([k, t], i) => { const x = S.cols[i % 4], y = S.rows[i < 4 ? 0 : 1] + dy, q = count(other, k), m = y - S.r - 40, from = i < 4 ? hy : m - 14, d = down(hx, x, y, m); W.push([`M${hx} ${hy}${i < 4 ? '' : 'V' + from}${d}`, q]); N.push({ x, y, r: S.r, n: q, t: phone ? t : t.replace('|', ' '), go: 'list:' + k }); if (q && (!phone || i % 3 === 0)) T.push(`M${hx} ${hy}${i < 4 ? '' : 'V' + from}${d}`); });
   N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'PREPHUB', s: 'getting them ready', side: 1, go: 'nav:prephub' });
   return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr] };
 }
@@ -139,7 +139,7 @@ function overview(a) {
       const c = m.filter(q => q.bucket === 'cherry').length, o = m.length - c, over = `V${y - 42}L82 ${y - 54}H278L290 ${y - 42}V${y}`, z = `H226L238 ${y + 12}V${dpa[1] - 80}L226 ${dpa[1] - 68}H134L122 ${dpa[1] - 56}V${dpa[1]}`;
       W.push([`M70 ${y}H190`, c], [`M70 ${y}${over}`, o], [`M290 ${y}${h}`, o], [`M190 ${y}${z}`, c]); N.push({ x: 190, y, r: 22, n: c, t: 'Cherry', red: 1, go: 'cherry:' + k }, { x: 290, y, r: 22, n: o, t: 'Not ready', go: 'page:' + k }); if (o) T.push('M180 50' + p + over + h); if (c) T.push('M180 50' + p + 'H190' + z + tail);
     });
-    return comb(N, W, T, [360, 2200], 'fun-p');
+    return comb(N, W, T, [360, 2222], 'fun-p');
   };
   return wide() + tall();
 }
@@ -147,7 +147,7 @@ function single(a, k) {
   const t = TRACKS.find(q => q[0] === k), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry'), rows = OTHER.filter(q => q[0] !== 'credit');
   const make = (size, dy, x, y, r, box, cls, far) => { const { N, W, T, tail, dpa, hub } = lower(size, dy, ch, other, rows), l = down(x, dpa[0], dpa[1], dpa[1] - dpa[2] - 38), q = far ? far(hub) : down(x, hub[0], hub[1], hub[1] - hub[2] - 38), m = `M${x} ${y}`;
     W.push([m + l, ch.length], [m + q, other.length]); if (ch.length) T.push(m + l + tail); if (other.length) T.push(m + q); N.push({ x, y, r, n: a.length, t: t[1], s: t[4], side: 1 }); return comb(N, W, T, box, cls); };
-  return make('wide', -398, 470, 62, 42, [940, 1162], 'fun-w') + make('tall', 0, 180, 50, 34, [360, 1486], 'fun-p', h => `V102L192 114H334L346 126V${h[1] - 74}L334 ${h[1] - 62}H192L180 ${h[1] - 50}V${h[1]}`);
+  return make('wide', -398, 470, 62, 42, [940, 1162], 'fun-w') + make('tall', 0, 180, 50, 34, [360, 1510], 'fun-p', h => `V102L192 114H334L346 126V${h[1] - 74}L334 ${h[1] - 62}H192L180 ${h[1] - 50}V${h[1]}`);
 }
 
 // People, in the same rows as every other page.
@@ -190,6 +190,8 @@ export function draw() {
     H('div', 'cv-strip', stat('Cherries', n('cherry')), stat('Ask savings', n('ask')), stat('Need money', n('savings')), stat('Lower price', n('price')), stat('Archived', a.filter(x => x.archived).length))),
     H('div', 'card fun', H('h3', '', 'Where did the leads go'), same ? was : wide), ...list.map(([b, title, sub]) => group(b, title, sub, a.filter(x => (stay.get(x.id) || x.bucket) === b), a.length)));
 }
+/** The drawings on their own, so a test can follow every light along its line. */
+export const maps = (a, k) => k ? single(a, k) : overview(a);
 const NAMES = { programs: ['Program Tracks', 'Every lead, in the program they belong to.'] };
 export function show(p) {
   page = p; opened.clear(); seen.clear(); stay.clear(); Object.keys(note).forEach(k => delete note[k]);

@@ -1,7 +1,20 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { keep, move, inL, inDays, road } from '../manager/program-tracks.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { keep, move, inL, inDays, road, maps, TRACKS } from '../manager/program-tracks.mjs';
 const x = { track: 'local', city: 'Fort Lauderdale', came: '2026-12-27T15:00:00Z', bucket: 'cherry', programs: [{ slug: 'a' }, { slug: 'b', later: true }], score: 640, saved: '10000-15000', pay: 'w2', income: 80000, gap: 0 };
 test('filters', () => { assert(keep(x, {})); assert(keep(x, { program: 'a' })); assert(!keep(x, { program: 'b' })); assert(keep(x, { saved: '5000-10000' })); assert(!keep(x, { saved: '20000-30000' })); assert(keep({ ...x, saved: null }, { saved: 'ask' })); assert(!keep(x, { pay: '1099' })); assert(!keep(x, { income: '90000' })); assert(!keep(x, { score: '660' })); });
 test('city', () => { assert(inL(x, 'All Florida')); assert(inL(x, 'c:Fort Lauderdale')); assert(!inL(x, 'c:Miami')); assert(inL(x, 'Fort Lauderdale area')); });
 test('days', () => { const now = +new Date('2026-12-28T20:00:00'); const d = s => ({ came: new Date(s) }); assert(inDays(d('2026-12-28T09:00:00'), '0', now)); assert(!inDays(d('2026-12-27T09:00:00'), '0', now)); assert(inDays(d('2026-12-27T09:00:00'), '1', now)); assert(!inDays(d('2026-12-28T09:00:00'), '1', now)); assert(inDays(d('2026-09-22T09:00:00'), 'all', now)); assert(!inDays(d('2026-09-22T09:00:00'), '29', now)); });
 test('next step', () => { assert.match(move(x), /Call now/); assert.match(move({ ...x, gap: 1000 }), /\$1,000 short/); });
 test('road to closing', () => { const c = i => ({ id: i }), r = road([c(1), c(2), c(3), { id: 4, app: 'started' }], [{ ids: [1, 9], la: true, wf: { titlePhone: '305', loanStatus: 'Underwriting' }, stg: '' }, { ids: [2], wf: { titlePhone: 'Pending' } }, { ids: [3], stg: 'Closed Date', la: true, wf: { fundingStatus: 'Funded' } }]); assert.deepEqual(r, { app: 3, lender: 2, price: 2, under: 2, realtor: 1, title: 1, home: 0, look: 0, clear: 1, done: 1 }); });
+test('every light runs on a drawn line', () => {
+globalThis.window = {};
+// walk a path into dense points; every light point must sit within 1px of some drawn wire
+const pts=d=>{const o=[];let x=0,y=0;for(const [,c,a] of d.matchAll(/([MVHL])([-\d. ]+)/g)){const n=a.trim().split(/\s+/).map(Number);let X=x,Y=y;if(c==='V')Y=n[0];else if(c==='H')X=n[0];else[X,Y]=n;if(c!=='M'){const k=Math.max(1,Math.ceil(Math.hypot(X-x,Y-y)/3));for(let i=0;i<=k;i++)o.push([x+(X-x)*i/k,y+(Y-y)*i/k])}x=X;y=Y}return o};
+const B=['cherry','ask','savings','price','taxes','job','income','credit','info'],a=[];let id=0;
+for(const t of [...TRACKS.map(q=>q[0]),'credit'])for(const b of (t==='credit'?['credit']:B.filter(q=>q!=='credit')))for(const app of [null,'submitted'])a.push({id:++id,track:t,bucket:b,app,approved:b==='cherry'&&!!app,programs:[]});
+window.mbPeople=()=>a.filter(x=>x.approved).map(x=>({id:x.id,la:1,wf:{appraisalStatus:'ordered'}}));
+let bad=0,n=0;
+for(const [name,set] of [['full',a],['one each',a.filter(x=>x.id%7===0)]])for(const k of [null,...TRACKS.map(q=>q[0])])for(const svg of maps(k?set.filter(x=>x.track===k):set,k).split('</svg>').slice(0,2)){
+ const w=[...svg.matchAll(/class="w[^"]*" d="([^"]+)"/g)].flatMap(m=>pts(m[1])),key=new Set(w.map(p=>Math.round(p[0]/4)+','+Math.round(p[1]/4))),near=p=>{const X=Math.round(p[0]/4),Y=Math.round(p[1]/4);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)if(key.has((X+i)+','+(Y+j)))return 1;return 0};
+ for(const m of svg.matchAll(/animateMotion path="([^"]+)"/g)){n++;const off=pts(m[1]).filter(p=>!near(p));if(off.length){bad++;console.log(name,k||'overview','off line at',off[0])}}}
+assert(n > 100); assert.equal(bad, 0);
+});
