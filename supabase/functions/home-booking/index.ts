@@ -33,7 +33,24 @@ async function visitor(body: Record<string, unknown>) {
   const saved = lead ? Math.max(Date.parse(lead.created_at) || 0, Date.parse(lead.updated_at) || 0) : 0;
   if (!lead || String(lead.email || "").trim().toLowerCase() !== email || Date.now() - saved > 3600000)
     throw new Problem(403, "We couldn't find your details. Use the booking link in your email.");
+  // Someone with a login keeps their saved plan, but this visit goes by the answers they just gave.
+  const now = lead.assessment?.latest_booking, given = Date.parse(now?.final_submitted_at);
+  if (Date.now() - given < 3600000 && Number.isFinite(Number(now.readiness_score))) lead.current_readiness_score = Math.min(Number(lead.current_readiness_score) || 0, Number(now.readiness_score));
   return lead;
+}
+
+// A brand new lead goes straight into their application. An email that's been used before gets a code first,
+// because typing an email doesn't prove it's theirs and the file can hold a Social Security number.
+async function applicationLink(lead: Record<string, any>) {
+  const { data: fresh, error } = await db.rpc("home_new_lead", { p_lead: lead.id });
+  if (error) throw error;
+  if (!fresh) return null;
+  const email = String(lead.email).trim().toLowerCase();
+  const start = await db.from("prephub_application_starts").insert({ email, details: null }).select("id").single();
+  if (start.error) throw start.error;
+  const { data, error: linkError } = await db.auth.admin.generateLink({ type: "magiclink", email });
+  if (linkError || !data.properties?.hashed_token) throw linkError || Error("No application link");
+  return `${site}/application/#${new URLSearchParams({ application_token: data.properties.hashed_token, request: start.data.id })}`;
 }
 
 Deno.serve(async (request) => {
@@ -56,8 +73,9 @@ Deno.serve(async (request) => {
       return reply({ url: `${site}/booking/#${(await doug(id, "list")).token}` });
     }
 
-    if (!["slots", "book"].includes(body.action)) throw new Problem(400, "Unknown action.");
+    if (!["slots", "book", "application"].includes(body.action)) throw new Problem(400, "Unknown action.");
     const lead = await visitor(body), score = Number(lead.current_readiness_score) || 0, ready = score >= 100;
+    if (body.action === "application") return reply({ application: await applicationLink(lead) });
     const slot = Number.isFinite(Date.parse(body.slot)) ? new Date(body.slot).toISOString() : null;
     if (body.action === "book" && !slot) throw new Problem(400, "Pick a time.");
 

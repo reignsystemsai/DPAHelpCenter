@@ -60,8 +60,8 @@ export function renderDpaAccessEmail(kind, context) {
       actions: [{label:"Log in to my homebuyer PREPHUB",url:context.accessUrl}]
     },
     application: {
-      title: "Your secure DPA Help Center application link",
-      bodyHtml: "<p>Use this one-time link to start or resume your DPA Help Center application.</p><p>If you did not request a link, you can ignore this email.</p>",
+      title: "Your DPA Help Center application code",
+      bodyHtml: (context.code ? "<p>Enter this one-time code on the application page.</p>" + codeHtml + "<p>Or tap the button to open your application.</p>" : "<p>Use this one-time link to start or resume your DPA Help Center application.</p>") + "<p>If you did not request this, you can ignore this email.</p>",
       actions: [{label:"Continue my application",url:context.accessUrl}]
     },
     "application-code": {
