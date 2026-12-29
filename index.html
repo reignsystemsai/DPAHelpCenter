@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261229-match" defer></script><script src="/assets/home-steps.js?v=20261228-match3" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261229-onetap" defer></script><script src="/assets/home-steps.js?v=20261229-onetap" defer></script>
 <script src="/assets/program-match.js?v=14" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -620,7 +620,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-why">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261229-onetap">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -825,14 +825,8 @@ app.innerHTML=`
 </div>
 
 <div id="screenThree" class="dpa-step-screen">
-<div class="fx-three">
-<div class="dpa-score-top">
-<div class="dpa-question up">Get up to $35,000</div>
-<div class="dpa-score-label">MATCH PROGRESS</div>
-<div class="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="t" cx="110" cy="110" r="98"/><circle class="v" cx="110" cy="110" r="98" stroke-dasharray="615.8" stroke-dashoffset="615.8"/><g><circle cx="110" cy="12" r="11"/></g></svg><div id="readinessScore" class="dpa-score-num">0%</div></div>
-<div id="readinessStatus" class="dpa-score-status">4 questions to go</div>
-<div class="dpa-score-bar"><div id="readinessFill" class="dpa-score-fill"></div></div>
-</div>
+<div class="fx-ask">
+<div class="fx-q"><p><b>Get up to $35,000</b><span>No credit check</span></p><div id="fxSegs" class="fx-segs" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
 <div id="premiumQuestionWrap"></div>
 </div>
 </div>
@@ -1587,6 +1581,7 @@ updateHiddenPayload();
 function dpaRenderQuestion(){
 const q=questions[qIndex];
 const wrap=document.getElementById("premiumQuestionWrap");
+[...document.getElementById("fxSegs").children].forEach((s,i)=>s.className=i<qIndex?"ok":i===qIndex?"on":"");
 
 if(q.type==="credit"){
 wrap.innerHTML=`
@@ -1786,6 +1781,7 @@ dpaSubmitQualification();
 };
 
 function dpaMatchRing(match){
+document.querySelector("#screenFinal .four").classList.remove("wait");
 const num=document.getElementById("finalScoreNum");
 document.querySelector("#screenFinal .dpa-score-label").textContent="PROGRAM MATCH";
 num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":match.track==="bank"?"1099":match.track==="price"||match.apply&&match.short?"100%":String(match.count);
@@ -1802,6 +1798,7 @@ setTimeout(()=>dpaMatchRing(match),0); // the match works out savings first
 fetch(PREPHUB_INTAKE_URL,{method:"POST",keepalive:true,headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:"fit_price",lead_id:leadData.lead_id,email:leadData.email})}).catch(()=>{});
 }
 
+let savedLeadId=""; // the lead their answers were saved on
 window.dpaSubmitQualification=async function(){
 if(qualificationSubmitted)return;
 document.getElementById("retryResultsBtn").style.display="none";
@@ -1815,9 +1812,9 @@ leadData.final_submitted=true;
 leadData.final_submitted_at=new Date().toISOString();
 leadData.submission_stage=leadData.readiness_score===100?"Submit Final - Qualification Qualified":"Submit Final - Redirected To Results Page";
 
-document.getElementById("finalScoreNum").textContent=leadData.readiness_score+"%";
-document.getElementById("finalScoreFill").style.width=leadData.readiness_score+"%";
-document.getElementById("finalScoreStatus").textContent=leadData.readiness_score===100?"Strong Match":leadData.readiness_score===75?"Almost Prepared":"Saving your plan";
+// One score, shown once: nothing in the circle until the result is final.
+const four=document.querySelector("#screenFinal .four");
+four.classList.add("wait");
 
 updateHiddenPayload();
 
@@ -1840,6 +1837,7 @@ document.getElementById("retryResultsBtn").style.display="block";
 return;
 }
 
+savedLeadId=intakeResult.lead_id||"";
 window.DpaGoogleTracking?.event("results_view");
 await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadData.readiness_score);
 
@@ -1852,11 +1850,14 @@ return;
 }
 
 // Next step: book the call. 100% ready opens Doug's calendar, under 100% opens Bobby's (the server decides from the saved score).
-if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,repair,gaps:buildDeficiencyList().map(i=>i.key)})){
+if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,last:leadData.last_name,repair,gaps:buildDeficiencyList().map(i=>i.key)})){
 document.getElementById("finalSaving").hidden=true;
 return;
 }
 
+four.classList.remove("wait");
+document.getElementById("finalScoreNum").textContent=leadData.readiness_score+"%";
+document.getElementById("finalScoreStatus").textContent=leadData.readiness_score===100?"Strong Match":leadData.readiness_score===75?"Almost Prepared":"Your plan is saved";
 if(leadData.readiness_score===100){
 document.getElementById("finalTitle").textContent="Your preparation plan is saved.";
 document.getElementById("resultsIntro").textContent="Your DPA welcome email includes the workshop and your personal application link.";
@@ -1883,22 +1884,12 @@ document.getElementById("resultsIntro").textContent="Check your inbox for your p
 
 function dpaUpdateScore(){
 calculateScore();
-// The circle counts questions answered. The readiness score itself is still worked out and saved with the lead.
-const done=[leadData.credit_answered,leadData.income_answered,leadData.employment_answered,leadData.taxes_answered].filter(Boolean).length,left=4-done;
-
-document.getElementById("readinessScore").textContent=done*25+"%";
-document.getElementById("readinessFill").style.width=done*25+"%";
-document.getElementById("readinessStatus").textContent=left?left+(left===1?" question":" questions")+" to go":"Ready for your match";
 
 updateHiddenPayload();
 }
 
 window.dpaStartApplication=function(){
-// What they already typed goes with them, so they don’t type it twice.
-try{sessionStorage.setItem("dpa-apply-prefill",JSON.stringify({firstName:leadData.first_name,lastName:leadData.last_name,email:leadData.email,phone:leadData.phone}));}catch{}
-const url=new URL("/application/",window.location.origin);
-if(leadData.lead_id)url.searchParams.set("lead",leadData.lead_id);
-window.top.location.href=url.href;
+window.DpaHomeBooking.apply({leadId:savedLeadId||leadData.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,last:leadData.last_name});
 };
 
 document.getElementById("homePriceDisplay").textContent=fmt(leadData.home_price);

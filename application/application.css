@@ -82,3 +82,5 @@ html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
 @media(min-width:620px){.actions{flex-direction:row;justify-content:flex-start}.actions .primary{order:-1}}
 @media(min-width:900px){.brand .logo{height:83px}.wrap{width:min(1270px,calc(100% - 96px))}}
 #fields>a{display:inline-block;margin:0 0 22px}
+
+#application-code{display:grid;gap:14px;max-width:420px;margin:22px 0}#application-code input{height:58px;font-size:28px;letter-spacing:.18em}#application-code .primary{min-height:56px;font-size:17px}

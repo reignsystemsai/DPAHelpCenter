@@ -583,8 +583,9 @@
   const startForm = el('application-start');
   const stateSelector = startForm.elements.namedItem('state');
   // Coming straight from the match page: fill in what they already told us.
+  let known = null;
   try {
-    const known = JSON.parse(sessionStorage.getItem('dpa-apply-prefill') || 'null');
+    known = JSON.parse(sessionStorage.getItem('dpa-apply-prefill') || 'null');
     if (known) for (const name of ['firstName','lastName','email','phone']) { const box = startForm.elements.namedItem(name); if (box && !box.value && typeof known[name] === 'string') box.value = known[name].slice(0, 254); }
   } catch { /* They can type it. */ }
   const assistanceAmounts = new Map([['FL', '$35,000']]);
@@ -598,17 +599,47 @@
   const resume = el('application-resume');
   const loginStatus = el('application-login-status');
   const ref = params.get('lead') || '';
+  // Someone we've seen before types a short code here, on this page. Their file can hold a Social Security number.
+  async function sendCode(action, person) {
+    const {startId} = await request(action,person);
+    const email = String(person.email).trim().toLowerCase();
+    startForm.hidden = true; resume.hidden = true;
+    el('opening').textContent = 'Welcome back. Enter the code we sent to '+email.replace(/^(.)[^@]*/,'$1•••')+'.';
+    const form = document.createElement('form'), input = document.createElement('input');
+    form.id = 'application-code';
+    input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 10; input.required = true;
+    const label = node('label','Your code','field'); label.append(input);
+    const open = node('button','Open my application','primary'); open.type = 'submit';
+    const again = node('button','Send a new code'); again.type = 'button';
+    form.append(label,open,again);
+    el('application-code')?.remove();
+    startForm.before(form);
+    input.focus();
+    form.addEventListener('submit',async event=>{
+      event.preventDefault(); open.disabled = true; loginStatus.textContent = 'Opening your application…';
+      try {
+        const checked = await client.auth.verifyOtp({email,token:input.value.replace(/\D/g,''),type:'email'});
+        if (checked.error || !checked.data.session) throw Error('That code didn’t work. Check it, or send a new one.');
+        token = checked.data.session.access_token;
+        const {leadId:mine} = await request('redeem_start',{startId});
+        form.remove();
+        await openApplication(checked.data.session,mine);
+      } catch (error) {loginStatus.textContent = error.message; open.disabled = false;}
+    });
+    again.addEventListener('click',async()=>{
+      again.disabled = true; loginStatus.textContent = '';
+      try {await sendCode(action,person); loginStatus.textContent = 'If it’s been a minute since your last code, a new one is on the way.';}
+      catch (error) {loginStatus.textContent = error.message; again.disabled = false;}
+    });
+  }
   async function emailApplicationLink(event, action) {
     event.preventDefault();
     const submit = event.submitter;
     submit.disabled = true;
-    loginStatus.textContent = 'Requesting your secure link…';
+    loginStatus.textContent = 'Sending your code…';
     try {
-      const fields = Object.fromEntries(new FormData(event.currentTarget));
-      await request(action,fields);
-      loginStatus.textContent = action === 'start_intake'
-        ? 'Check your email for a secure link to continue your application. You can use this page to request a new link anytime.'
-        : 'If there is an application for this email, check your inbox for a secure resume link.';
+      await sendCode(action,Object.fromEntries(new FormData(event.currentTarget)));
+      loginStatus.textContent = '';
     } catch (error) {loginStatus.textContent=error.message;}
     finally {submit.disabled=false;}
   }
@@ -662,6 +693,8 @@
     } else {
       const {data} = await client.auth.getSession();
       session=data.session;
+      // Signed in as someone else on this phone: never open their file.
+      if (session && known?.email && session.user?.email?.toLowerCase() !== String(known.email).trim().toLowerCase()) session=null;
     }
     if (!session) {
       if (coBorrowerOnly) {
@@ -686,8 +719,22 @@
           } catch {note.textContent='Could not send a sign-in link. Try again.';} finally {submit.disabled=false;}
         });
       }
+      else if (known?.firstName && known.lastName && known.email && known.phone) {
+        // They just gave us all of this, so the form never shows again.
+        startForm.hidden = true; resume.hidden = true;
+        el('opening').textContent = 'Opening your application…';
+        await sendCode('start_intake',{...known,state:'FL'});
+      }
       return;
     }
+    await openApplication(session,selectedLead,leadReference);
+  })().catch(error=>{
+    el('opening').textContent=error.message==='No application is linked to this account yet.'&&!coBorrowerOnly
+      ? 'Start your DPA Help Center application below.' : error.message;
+    if(!coBorrowerOnly){startForm.hidden=false;resume.hidden=false;}
+  });
+
+  async function openApplication(session,selectedLead,leadReference='') {
     token=session.access_token;
     const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
     qa=result.qa===true;
@@ -708,11 +755,7 @@
     el('workspace').hidden=false;
     document.body?.classList.add('working');
     render();
-  })().catch(error=>{
-    el('opening').textContent=error.message==='No application is linked to this account yet.'&&!coBorrowerOnly
-      ? 'Start your DPA Help Center application below.' : error.message;
-    if(!coBorrowerOnly){startForm.hidden=false;resume.hidden=false;}
-  });
+  }
 })();
 
 

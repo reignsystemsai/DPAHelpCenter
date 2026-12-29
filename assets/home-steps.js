@@ -3,8 +3,7 @@
   const $ = (id) => document.getElementById(id), fx = $('fx');
   if (!fx) return;
   const LINES = ['How close are you to owning a home? Find out in about 2 minutes.',
-    'You’re one step away from your match. Funds are first come, first served.',
-    'Every answer gets you closer to your match. Your best guess is fine.'];
+    'You’re one step away from your match. Funds are first come, first served.'];
   let ready = false;
   const show = () => ready && setTimeout(() => fx.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   window.DpaSteps = {
@@ -16,12 +15,12 @@
         li.className = i + 1 < step ? 'ok' : i + 1 === step ? 'on' : '';
         if (i + 1 === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
       });
-      $('hook').hidden = step > 3;
+      $('hook').hidden = step > 2; // the questions show right away
       $('hookText').textContent = step === 2 && repeat ? 'Tell us how to reach you.' : LINES[step - 1] || '';
       if (step > 1) show();
     },
   };
-  for (const id of ['readinessScore', 'finalScoreNum']) {
+  for (const id of ['finalScoreNum']) {
     const num = $(id), ring = num.parentElement;
     const draw = () => {
       const v = Number(num.dataset.ring) || parseInt(num.textContent, 10) || 0;
