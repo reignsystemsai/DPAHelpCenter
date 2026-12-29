@@ -103,8 +103,8 @@ export function road(ch, people = []) {
 }
 // Cherries: DPA ready, application, lender, then the lender's side and the realtor's side meet at clear to close. Everyone else: PREPHUB and what's in the way.
 const SPOT = {
-  wide: { dpa: [180, 612, 37], app: [180, 746, 28], lender: [180, 880, 37], price: [70, 1046, 28], realtor: [300, 1046, 28], under: [70, 1180, 28], title: [190, 1180, 28], home: [300, 1180, 28], look: [410, 1180, 28], clear: [240, 1352, 37], done: [240, 1486, 28], hub: [710, 612, 37], cols: [548, 656, 764, 872], r: 28, rows: [752, 910] },
-  tall: { dpa: [122, 188, 32], app: [122, 312, 24], lender: [122, 436, 32], price: [46, 566, 24], realtor: [204, 566, 24], under: [46, 690, 24], title: [122, 690, 24], home: [204, 690, 24], look: [286, 690, 24], clear: [122, 856, 32], done: [122, 976, 24], hub: [180, 1140, 32], cols: [48, 136, 224, 312], r: 24, rows: [1268, 1422] },
+  wide: { dpa: [180, 612, 37], app: [180, 746, 28], lender: [180, 880, 37], price: [70, 1046, 28], realtor: [300, 1046, 28], under: [70, 1180, 28], title: [190, 1180, 28], home: [300, 1180, 28], look: [410, 1180, 28], clear: [240, 1352, 37], done: [240, 1486, 28], hub: [670, 612, 37], list: [752, 746, 123, 28] },
+  tall: { dpa: [122, 188, 32], app: [122, 312, 24], lender: [122, 436, 32], price: [46, 566, 24], realtor: [204, 566, 24], under: [46, 690, 24], title: [122, 690, 24], home: [204, 690, 24], look: [286, 690, 24], clear: [122, 856, 32], done: [122, 976, 24], hub: [122, 1140, 32], list: [190, 1240, 86, 24] },
 };
 function lower(size, dy, ch, other, rows) {
   const S = SPOT[size], N = [], W = [], T = [], phone = size === 'tall', at = k => [S[k][0], S[k][1] + dy, S[k][2]], R = road(ch, window.mbPeople?.() || []), n = { dpa: ch.length, ...R };
@@ -115,39 +115,41 @@ function lower(size, dy, ch, other, rows) {
   const tail = R.app ? lead[0] + (R.lender ? lead[1] + (R.price ? legs.price + (R.under ? legs.under : '') : R.realtor ? legs.realtor : '') : '') : '';
   chip('dpa', 'Cherries', 'DPA ready', 1, { red: 1 }); chip('app', 'Loan application', '', 1); chip('lender', 'Lender', 'pre-approval', 1); chip('price', 'Appraisal', phone ? '' : 'lender side', !phone); chip('realtor', 'Realtor', 'after approval', 1);
   chip('under', phone ? 'Under-|writing' : 'Underwriting', '', 0); chip('title', 'Title|company', '', 0); chip('home', 'Home|insurance', '', 0); chip('look', 'Home|inspector', '', 0); chip('clear', 'Clear to close', 'both sides done', 1); chip('done', 'Closed', '', 1);
-  const [hx, hy, hr] = at('hub'); rows.forEach(([k, t], i) => { const x = S.cols[i % 4], y = S.rows[i < 4 ? 0 : 1] + dy, q = count(other, k), m = y - S.r - 40, from = i < 4 ? hy : m - 14, d = down(hx, x, y, m); W.push([`M${hx} ${hy}${i < 4 ? '' : 'V' + from}${d}`, q]); N.push({ x, y, r: S.r, n: q, t: phone ? t : t.replace('|', ' '), go: 'list:' + k }); if (q && (!phone || i % 3 === 0)) T.push(`M${hx} ${hy}${i < 4 ? '' : 'V' + from}${d}`); });
+  // One line down from Prep. Only the problems somebody has, the biggest first.
+  const [hx, hy, hr] = at('hub'), [lx, ly, gap, lr] = S.list, live = rows.map(([k, t]) => [k, t, count(other, k)]).filter(q => q[2]).sort((p, q) => q[2] - p[2]);
+  live.forEach(([k, t, q], i) => { const y = ly + dy + i * gap, d = `M${hx} ${hy}V${y - 12}L${hx + 12} ${y}H${lx}`; W.push([d, q]); N.push({ x: lx, y, r: lr, n: q, t: t.replace('|', ' '), side: 1, go: 'list:' + k }); if (i % 2 === 0) T.push(d); });
   N.push({ x: hx, y: hy, r: hr, n: other.length, t: 'Prep', s: 'PREPHUB', side: 1, go: 'nav:prephub' });
-  return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr] };
+  return { N, W, T, tail, dpa: at('dpa'), hub: [hx, hy, hr], end: Math.max(at('done')[1], hy, live.length ? ly + dy + (live.length - 1) * gap : 0) + 62 };
 }
 // Every program drops into one shared line, and that line goes to Cherries and to Prep. People not sure of their score wait in the list below.
 function overview(all) {
   const a = all.filter(x => x.track !== 'unsure'), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry');
   const each = TRACKS.map(([k, t, , , s]) => { const m = a.filter(x => x.track === k), c = m.filter(x => x.bucket === 'cherry').length; return { k, t, s, n: m.length, c, o: m.length - c }; });
   const wide = () => {
-    const { N, W, T, tail, dpa, hub } = lower('wide', -112, ch, other, OTHER), xs = [110, 290, 470, 650, 830], first = 'M470 62';
+    const { N, W, T, tail, dpa, hub, end } = lower('wide', -112, ch, other, OTHER), xs = [110, 290, 470, 650, 830], first = 'M470 62';
     N.push({ x: 470, y: 62, r: 42, n: a.length, t: 'Leads came in', s: F.cur === 'all' ? 'all time' : SPANS.find(q => q[0] === F.cur)[1].toLowerCase(), side: 1 });
     each.forEach(({ k, t, s, n, c, o }, i) => {
       const x = xs[i], y = 208, p = down(470, x, y, 138), edge = i === 0 ? `V368L${x + 12} 380` : i === 4 ? `V368L${x - 12} 380` : 'V380', l = `${edge}H${dpa[0]}V${dpa[1]}`, q = `${edge}H${hub[0]}V${hub[1]}`;
       W.push([first + p, n], [`M${x} ${y}${l}`, c], [`M${x} ${y}${q}`, o]); N.push({ x, y, r: 33, n, t: t.replace(' and ', ' +|').replace(' programs', '|programs'), s, go: 'page:' + k });
       if (c) T.push(first + p + l + tail); if (o) T.push(first + p + q);
     });
-    return comb(N, W, T, [940, 1448], 'fun-w');
+    return comb(N, W, T, [940, end], 'fun-w');
   };
   const tall = () => {
-    const { N, W, T, tail, dpa, hub } = lower('tall', 646, ch, other, OTHER), first = 'M180 50'; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
+    const { N, W, T, tail, dpa, hub, end } = lower('tall', 646, ch, other, OTHER), first = 'M180 50'; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
     each.forEach(({ k, t, s, n, c, o }, i) => {
-      const x = 130, y = 168 + i * 122, p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H${x}`, l = `H334L346 ${y + 12}V${dpa[1] - 82}L334 ${dpa[1] - 70}H134L122 ${dpa[1] - 58}V${dpa[1]}`, q = `H334L346 ${y + 12}V${hub[1] - 74}L334 ${hub[1] - 62}H192L180 ${hub[1] - 50}V${hub[1]}`;
+      const x = 130, y = 168 + i * 122, p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H${x}`, l = `H334L346 ${y + 12}V${dpa[1] - 82}L334 ${dpa[1] - 70}H134L122 ${dpa[1] - 58}V${dpa[1]}`, q = `H334L346 ${y + 12}V${hub[1] - 74}L334 ${hub[1] - 62}H${hub[0] + 12}L${hub[0]} ${hub[1] - 50}V${hub[1]}`;
       W.push([first + p, n], [`M${x} ${y}${l}`, c], [`M${x} ${y}${q}`, o]); N.push({ x, y, r: 26, n, t, s, go: 'page:' + k }); if (c) T.push(first + p + l + tail); if (o) T.push(first + p + q);
     });
-    return comb(N, W, T, [360, 2154], 'fun-p');
+    return comb(N, W, T, [360, end], 'fun-p');
   };
   return wide() + tall();
 }
 function single(a, k) {
   const t = TRACKS.find(q => q[0] === k), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry'), rows = OTHER;
-  const make = (size, dy, x, y, r, box, cls, far) => { const { N, W, T, tail, dpa, hub } = lower(size, dy, ch, other, rows), l = down(x, dpa[0], dpa[1], dpa[1] - dpa[2] - 38), q = far ? far(hub) : down(x, hub[0], hub[1], hub[1] - hub[2] - 38), m = `M${x} ${y}`;
-    W.push([m + l, ch.length], [m + q, other.length]); if (ch.length) T.push(m + l + tail); if (other.length) T.push(m + q); N.push({ x, y, r, n: a.length, t: t[1], s: t[4], side: 1 }); return comb(N, W, T, box, cls); };
-  return make('wide', -398, 470, 62, 42, [940, 1162], 'fun-w') + make('tall', 0, 180, 50, 34, [360, 1510], 'fun-p', h => `V102L192 114H334L346 126V${h[1] - 74}L334 ${h[1] - 62}H192L180 ${h[1] - 50}V${h[1]}`);
+  const make = (size, dy, x, y, r, box, cls, far) => { const { N, W, T, tail, dpa, hub, end } = lower(size, dy, ch, other, rows), l = down(x, dpa[0], dpa[1], dpa[1] - dpa[2] - 38), q = far ? far(hub) : down(x, hub[0], hub[1], hub[1] - hub[2] - 38), m = `M${x} ${y}`;
+    W.push([m + l, ch.length], [m + q, other.length]); if (ch.length) T.push(m + l + tail); if (other.length) T.push(m + q); N.push({ x, y, r, n: a.length, t: t[1], s: t[4], side: 1 }); return comb(N, W, T, [box, end], cls); };
+  return make('wide', -398, 470, 62, 42, 940, 'fun-w') + make('tall', 0, 180, 50, 34, 360, 'fun-p', h => `V102L192 114H334L346 126V${h[1] - 74}L334 ${h[1] - 62}H${h[0] + 12}L${h[0]} ${h[1] - 50}V${h[1]}`);
 }
 
 // People, in the same rows as every other page.
