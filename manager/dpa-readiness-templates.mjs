@@ -10,10 +10,10 @@ const OFFICE = "689-268-1400";
 // subject, letter, buttons (first one is the main one), and the text that follows it. {money} is filled in for Florida only.
 export const READY_LETTERS = Object.freeze({
   ready: { label: "They reach 100%", when: "Right away", subject: "{first}, you’re ready to be matched",
-    body: "You made it to 100%. From what you told us, your credit, your income, your taxes and your work history are where they need to be. That means you’re at 100% and ready to be matched.\n\nNext come your documents and your fees. Then a lender qualifies you and matches you to a program based on everything you shared.\n\nA lot of people work for months to get where you are right now.\n\n{money}So let’s get you matched. Pick a time and we’ll go over it together on the phone. If you’d rather get a head start, you can begin your application now.\n\nHave a question first? Just reply to this email.",
+    body: "You made it to 100%. From what you told us, your credit, your income, your taxes and your work history are where they need to be. That means you’re at 100% and ready to be matched.\n\nNext come your documents and your fees. Then a lender qualifies you and matches you to a program based on everything you shared.\n\nA lot of people work for months to get where you are right now.\n\n{money}{headsup}So let’s get you matched. Pick a time and we’ll go over it together on the phone. If you’d rather get a head start, you can begin your application now.\n\nHave a question first? Just reply to this email.",
     buttons: [CALL, APPLY],
     text: "Hi {first}, it's Doug with DPA Help Center. You're ready to be matched to a program. Want to go over it together? Pick a time that works for you: {book} Reply STOP to opt out." },
-  nosave: { label: "They reach 100% but are short on savings", when: "Right away, in place of the first letter", subject: "{first}, you’re ready to be matched, except for one thing",
+  nosave: { label: "They reach 100% but have $0 saved, or are $5,000 or more short", when: "Right away, in place of the first letter", subject: "{first}, you’re ready to be matched, except for one thing",
     body: "You made it to 100%. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing that could hold you back is your savings. You told us you have {saved} set aside.\n\nEven with down payment assistance, you’ll need money for your escrow deposit, your appraisal and your inspection. Those come up before closing, so it’s good to start now.\n\n{plan}Savings & Fees in PREPHUB breaks it down. That money may be a gift. If you’re getting one, reply and tell me before any money moves.\n\nAnd depending on how your contract is negotiated, you could get all, some or none of it back at closing.",
     buttons: [SAVE, CALL],
     text: "Hi {first}, it's Doug with DPA Help Center. You're at 100%. The one thing that could hold you back is savings. You'll need a deposit, appraisal and inspection. See how much: {save} Reply STOP to opt out." },
@@ -74,7 +74,9 @@ function stageOf(stage) {
 const SAID = { 0: ["$0", 0], "2500-5000": ["$2,500 to $5,000", 5000], "5000-10000": ["$5,000 to $10,000", 10000], "10000-15000": ["$10,000 to $15,000", 15000], "15000-20000": ["$15,000 to $20,000", 20000] };
 export function savingsShort(assessment) {
   const said = SAID[String(assessment?.savings_range ?? "")], price = Number(assessment?.home_price) || 0;
-  return said && said[1] < price * 0.01 + 1000 ? { said: said[0], price } : null;
+  const gap = said ? price * 0.01 + 1000 - said[1] : 0;
+  // hold: $0, or $5,000 or more away. Savings comes first. Closer than that is a heads up in the regular letter, and they keep moving.
+  return gap > 0 ? { said: said[0], price, gap, hold: said[1] === 0 || gap >= 5000 } : null;
 }
 const usd = n => "$" + Math.round(n).toLocaleString("en-US");
 export function letterWords(stage, { firstName, state, short } = {}) {
@@ -82,6 +84,7 @@ export function letterWords(stage, { firstName, state, short } = {}) {
   const words = {
     saved: short?.said || "$0",
     plan: short?.price ? `On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)}. This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.\n\n` : "",
+    headsup: short && !short.hold ? `One heads up on savings. You told us you have ${short.said} saved. On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)} for your escrow deposit, your appraisal and your inspection. You may need at least ${usd(short.gap)} more, and it may be a gift. This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.\n\n` : "",
     money: offer.amount ? `In Florida, you could get up to ${offer.amount} toward your down payment / closing costs through ${offer.program}. That’s for those who qualify, and program rules apply.\n\n` : "",
     runsout: offer.amount ? "The last round of Hometown Heroes money was gone in about six months. When it runs out, everybody waits for the next one.\n\n" : "Down payment help is limited. When it runs out, everybody waits for the next round.\n\n"
   };

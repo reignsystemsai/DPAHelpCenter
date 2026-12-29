@@ -39,9 +39,10 @@
   /** 580 to 599 with $5,000 or more saved. FHA: 3.5% down, appraisal and inspection are theirs to bring. Closing costs of 3.5% to 4% may be covered by the seller. */
   function loan(box, m, who, go) {
     m.short = isShort(who, true);
+    const near = !m.short && gap(who, true) > 0;
     const first = city(who.name), P = Number(m.price), down = P * FHA_DOWN;
     const h = make('h2', m.short ? `${first ? first + ', you' : 'You'} may qualify for an FHA home loan. The one thing that could hold you back is your savings.` : `${first ? first + ', you' : 'You'} may qualify for an FHA home loan now.`, 'big pm-h'); h.tabIndex = -1;
-    const sub = make('p', `${m.short ? `You told us you have ${told(who)} saved. ` : ''}FHA loans start at 3.5% down. On a ${money(P)} home, that’s ${money(down)}, plus about $1,000 for your appraisal and inspection. Plan for at least ${money(down + 1000)}.`, 'sub');
+    const sub = make('p', `${m.short ? `You told us you have ${told(who)} saved. ` : ''}FHA loans start at 3.5% down. On a ${money(P)} home, that’s ${money(down)}, plus about $1,000 for your appraisal and inspection. Plan for at least ${money(down + 1000)}.${near ? ' Heads up: ' + more(who, true).replace(/^You/, 'you') : ''}`, 'sub');
     const note = make('p', `Closing costs could be another ${money(P * 0.035)} to ${money(P * 0.04)}. The seller may cover them, depending on how your contract is negotiated. Your down payment may be a gift. You won’t get it back at closing, because it goes toward your home.`, 'pm-save');
     const next = make('div', '', 'pm-next'), b = make('button', m.short ? 'See Savings & Fees' : 'Finish my application', 'dpa-final-btn'); b.type = 'button'; b.onclick = m.short ? go.savings : go.apply;
     if (!m.short) next.append(make('p', 'A DPA specialist will be in contact with you shortly. You don’t have to wait. Finish your application now.'));
@@ -59,7 +60,10 @@
 
   // What they told us, and the most that answer could mean. Short means even the most isn't enough for the least they'd need.
   const SAID = { 0: ['$0', 0], '2500-5000': ['$2,500 to $5,000', 5000], '5000-10000': ['$5,000 to $10,000', 10000], '10000-15000': ['$10,000 to $15,000', 15000], '15000-20000': ['$15,000 to $20,000', 20000] };
-  const isShort = (who, fha) => { const s = SAID[who.saved]; return !!s && s[1] < Number(who.price) * (fha ? FHA_DOWN : 0.01) + 1000; };
+  const gap = (who, fha) => { const s = SAID[who.saved]; return s ? Math.max(0, Number(who.price) * (fha ? FHA_DOWN : 0.01) + 1000 - s[1]) : 0; };
+  // $0, or $5,000 or more away: savings comes first. Closer than that: a heads up, and they keep moving.
+  const isShort = (who, fha) => gap(who, fha) > 0 && (who.saved === '0' || who.saved === 0 || gap(who, fha) >= 5000);
+  const more = (who, fha) => `You told us you have ${told(who)} saved, so you may need at least ${money(gap(who, fha))} more.`;
   const told = (who) => SAID[who.saved][0];
 
   /** Everything else lines up, but what they have saved won't cover the upfront costs on the home price they picked. */
@@ -91,6 +95,7 @@
     if (!m.count) return none(box, go);
     if (m.track === 'fha') return loan(box, m, who, go);
     m.short = isShort(who);
+    const near = !m.short && gap(who) > 0;
     if (m.apply && m.short) return noSavings(box, m, who, go);
     const close = m.track === 'close', place = city(who.city), n = m.count + (m.count === 1 ? ' program' : ' programs'), first = city(who.name);
     const h = make('h2', m.apply ? `${first ? first + ', you' : 'You'} may qualify for ${n}${place ? ' in ' + place : ''}.` : close ? 'You’re close. Getting to 600 could open up down payment assistance.' : `Getting ready could open up ${n}${place ? ' in ' + place : ''}.`, 'big pm-h');
@@ -103,7 +108,7 @@
     const sub = make('p', m.apply ? 'Based on what you told us, here’s how much each one may offer toward your down payment / closing costs.' : close ? `At a 600 credit score, you may qualify for ${n}${place ? ' in ' + place : ''}. Here’s how much each one may offer.` : `Here’s how much each one may offer. What’s left to work on: ${left || 'a few details'}.`, 'sub');
     const next = make('div', '', 'pm-next'), b = make('button', m.apply ? 'Finish my application' : 'Finish PREPHUB', 'dpa-final-btn'); b.type = 'button'; b.onclick = m.apply ? go.apply : go.prephub;
     next.append(make('p', m.apply ? 'A DPA specialist will be in contact with you shortly. You don’t have to wait. Finish your application now.' : 'Finish your steps in PREPHUB, and a DPA specialist will help you get to the application.'), b);
-    box.replaceChildren(make('div', m.apply ? 'Your program match' : 'What you’re working toward', 'dpa-question-kicker'), h, sub, list, ...(m.short ? [make('p', `You also told us you have ${told(who)} saved. ${NEED} On a ${money(who.price)} home, plan for about ${upfront(who.price)}. Step 6 in PREPHUB shows you more.`, 'pm-save'), make('p', EXAMPLE, 'pm-eg')] : []), next, make('p', FINE, 'pm-fine'));
+    box.replaceChildren(make('div', m.apply ? 'Your program match' : 'What you’re working toward', 'dpa-question-kicker'), h, sub, list, ...(m.short || near ? [make('p', `${near ? 'Heads up on savings. ' + more(who) : `You also told us you have ${told(who)} saved.`} ${NEED} On a ${money(who.price)} home, plan for about ${upfront(who.price)}. It may be a gift.`, 'pm-save'), make('p', EXAMPLE, 'pm-eg')] : []), next, make('p', FINE, 'pm-fine'));
     box.hidden = false; h.focus({ preventScroll: true });
     (document.getElementById('fx') || box).scrollIntoView({ behavior: 'smooth', block: 'start' });
     return true;
