@@ -53,7 +53,7 @@ export function preparationEmailHtml(firstName,score,focusAreas,loginUrl,publish
                     <td style="padding:18px 20px;">
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                         <tr>
-                          <td style="font-size:16px;line-height:1.35;font-weight:900;color:#021124;">How prepared you are to be matched to a program</td>
+                          <td style="font-size:16px;line-height:1.35;font-weight:900;color:#021124;">How ready you are to be matched to a program</td>
                           <td align="right" style="font-size:24px;font-weight:900;color:#d22630;">${score}%</td>
                         </tr>
                       </table>
@@ -108,7 +108,7 @@ export function preparationEmailText(firstName,score,focusAreas,loginUrl,state) 
 
 ${firstName}, you're not denied. You're just a little unprepared.
 
-You’re ${score}% prepared to be matched to a program.
+You’re ${score}% ready to be matched to a program.
 
 You’re closer than you think.
 ${prepHubIntroduction}

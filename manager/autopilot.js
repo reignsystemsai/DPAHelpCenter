@@ -1,6 +1,6 @@
 import {renderDpaAccessEmail,renderDpaAuditEmail} from "./dpa-email-brand.mjs";
 import {preparationEmailHtml} from "./prephub-plan-email.mjs";
-import {renderDpaReadinessEmail,renderCompactDpaReadinessSms,DPA_READINESS_STAGES,READY_LETTERS,hasReadyText} from "./dpa-readiness-templates.mjs?v=3";
+import {renderDpaReadinessEmail,renderCompactDpaReadinessSms,DPA_READINESS_STAGES,READY_LETTERS,hasReadyText} from "./dpa-readiness-templates.mjs?v=4";
 import {renderSmsStep,smsSteps,smsLinks} from "./prephub-sms-plan.mjs";
 import { nextPrepHubWebinar, webinarLabel, webinarReminders, webinarCallNote } from "./prephub-webinar-schedule.mjs?v=2";
 import { templates, templateKey, nurtureLeadContext, REEL_01_LABEL, REEL_01_URL, renderNurtureEmail } from "./nurture-templates.mjs?v=15";
@@ -205,7 +205,7 @@ async function refresh() {
           return String(step||"").replace(/^check_in_.*/,"check_in")===readinessStepKeys[readinessKey]&&e.channel===(channel==="Text"?"sms":"email");
         }):[];
         const smsPreview=key.startsWith("journey-sms:")?
-          renderCompactDpaReadinessSms(readinessKey,{firstName:profile.first_name,bookUrl:"[your booking page]"}):
+          renderCompactDpaReadinessSms(readinessKey,{firstName:profile.first_name,bookUrl:"[your booking page]",savingsUrl:"[Savings & Fees]"}):
           channel==="Text"?renderSmsStep(textKey,{
           first_name:profile.first_name,score:profile.current_readiness_score,section:profile.next_section,
           day_time:"tomorrow at 2 p.m. ET",date:new Date(nextWebinar).toLocaleDateString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric"}),

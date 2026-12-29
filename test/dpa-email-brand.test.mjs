@@ -77,7 +77,7 @@ test('intake plan and welcome retain the deployed offer and qualification by sta
       assert.ok(html.includes(headline),headline);
     }
     // The 100% welcome is a letter from Doug now. The offer still shows in Florida only.
-    assert.equal(welcome.subject,"Alex, you’re prepared to be matched");
+    assert.equal(welcome.subject,"Alex, you’re ready to be matched");
     assert.equal(/\$35,000[^<]*Florida Hometown Heroes[^<]*program rules apply/.test(welcome.html),state==="FL");
     assert.match(welcome.html,/Equal Housing Opportunity/);
     const text = prephubPlanSms({firstName:"Alex",score:75,section:"taxes",state,url:accessUrl});

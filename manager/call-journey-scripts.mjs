@@ -50,7 +50,7 @@ export const JOURNEY = [
       vm: VM('You asked us to check in about now. Is your credit ready?') },
     { id: 'C7', g: 6, stop: 'Credit done, next step not started', when: 'Same day credit is done', pace: 'stall', goal: 'Start the next section', next: 'Next track or DPA Ready',
       say: HI + 'Congratulations, your credit section is complete. You have one more area to finish, {next_section}. Do you have two minutes to start it?',
-      hear: [['Yes', 'Great. Open PREPHUB and tap {next_section}.'], ['Later', 'What day works? I’ll text you a reminder.'], ['Nothing left to do', 'Then you’re prepared to be matched. I’ll text you the link to your next step.']],
+      hear: [['Yes', 'Great. Open PREPHUB and tap {next_section}.'], ['Later', 'What day works? I’ll text you a reminder.'], ['Nothing left to do', 'Then you’re ready to be matched. I’ll text you the link to your next step.']],
       vm: VM('Congratulations on finishing your credit section. Your next step is waiting in PREPHUB.') } ] },
   { id: 'tax', name: 'Tax track', note: 'Came in to taxes done', calls: [
     { id: 'T1', g: 1, stop: 'Never logged in', when: 'Next day', pace: 'stall', goal: 'Log in to PREPHUB', next: 'Logged in',
@@ -75,7 +75,7 @@ export const JOURNEY = [
       vm: VM('You’re close to finishing your plan, and I’d like to help with the last step.') },
     { id: 'T6', g: 4, stop: 'Taxes done, next step not started', when: 'Same day taxes are done', pace: 'stall', goal: 'Start the next section', next: 'Next track or DPA Ready',
       say: HI + 'Great news, your tax section is complete. You have one more area to finish, {next_section}. Do you have two minutes to start it?',
-      hear: [['Yes', 'Great. Open PREPHUB and tap {next_section}.'], ['Later', 'What day works? I’ll text you a reminder.'], ['Nothing left to do', 'Then you’re prepared to be matched. I’ll text you the link to your next step.']],
+      hear: [['Yes', 'Great. Open PREPHUB and tap {next_section}.'], ['Later', 'What day works? I’ll text you a reminder.'], ['Nothing left to do', 'Then you’re ready to be matched. I’ll text you the link to your next step.']],
       vm: VM('Your tax section is complete. Your next step is waiting in PREPHUB.') } ] },
   { id: 'income', name: 'Income track', note: 'Income, debts and job history', calls: [
     { id: 'I1', g: 1, stop: 'Never logged in', when: 'Next day', pace: 'stall', goal: 'Log in to PREPHUB', next: 'Logged in',
@@ -96,13 +96,13 @@ export const JOURNEY = [
       vm: VM('You’re close to finishing your plan, and I’d like to help with the last step.') },
     { id: 'I5', g: 4, stop: 'Income done, next step not started', when: 'Same day income is done', pace: 'stall', goal: 'Start the next section', next: 'Next track or DPA Ready',
       say: HI + 'Great news, your income section is complete. You have one more area to finish, {next_section}. Do you have two minutes to start it?',
-      hear: [['Yes', 'Great. Open PREPHUB and tap {next_section}.'], ['Later', 'What day works? I’ll text you a reminder.'], ['Nothing left to do', 'Then you’re prepared to be matched. I’ll text you the link to your next step.']],
+      hear: [['Yes', 'Great. Open PREPHUB and tap {next_section}.'], ['Later', 'What day works? I’ll text you a reminder.'], ['Nothing left to do', 'Then you’re ready to be matched. I’ll text you the link to your next step.']],
       vm: VM('Your income section is complete. Your next step is waiting in PREPHUB.') } ] },
-  { id: 'dpa', name: 'Prepared to be matched', note: '100% to realtor', calls: [
+  { id: 'dpa', name: 'Ready to be matched', note: '100% to realtor', calls: [
     { id: 'D1', g: 2, stop: 'DPA Ready, application not started', when: 'Within 5 minutes of reaching 100%', pace: 'new', goal: 'Start the application', next: 'App started',
-      say: HI + 'Congratulations, you’re prepared to be matched to a down payment program. Your next step is the application. Want me to text you the link so you can start it now?',
-      hear: [['Yes', 'It’s on the way. You can stop and come back to it anytime.'], ['“How much can I get?”', 'For those who qualify, programs in Florida go up to $35,000. Your application tells us what fits you.'], ['“How long is it?”', 'Most of it is information you already have. You can save it and finish later.'], ['Later', 'What day works? I’ll check back then.']],
-      vm: VM('Congratulations, you’re prepared to be matched. I’m texting you the link to start your application.', '') },
+      say: HI + 'Congratulations, you’re ready to be matched to a down payment program. Your next step is the application. Want me to text you the link so you can start it now?',
+      hear: [['Yes', 'It’s on the way. You can stop and come back to it anytime.'], ['“How much can I get?”', 'For those who qualify, programs in Florida go up to $35,000. Your application tells us what fits you.'], ['“How long is it?”', 'Most of it is information you already have. You can save it and finish later.'], ['Has $0 saved', 'Good to know now. Even with assistance, you’ll need money for your escrow deposit, your appraisal and your inspection. I’ll text you the Savings and Fees page so you can see how much.'], ['Later', 'What day works? I’ll check back then.']],
+      vm: VM('Congratulations, you’re ready to be matched. I’m texting you the link to start your application.', '') },
     { id: 'D2', g: 2, stop: 'Asked for the application link, never opened it', when: 'Same day they ask', pace: 'hot', goal: 'Open the application', next: 'App started',
       say: HI + 'You asked for your application link, and I want to make sure it reached you. Did you see the email from us?',
       hear: [['Didn’t get it', 'I’m sorry about that. Please check your spam folder. I’ll text you the link too.'], ['Got it, not opened', 'Great. Open it from that email and you can start right away.'], ['Has a question', 'Happy to help. What would you like to know?']],

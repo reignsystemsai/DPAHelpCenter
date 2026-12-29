@@ -6,7 +6,7 @@ import {preparationEmailHtml,preparationEmailText} from "../../../manager/prephu
 import {renderDpaAccessEmail,renderDpaEmail,escapeDpaEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
 import {renderDpaReadinessEmail} from "../../../manager/dpa-readiness-templates.mjs";
-import {prephubEntry} from "../_shared/prephub-entry.ts";
+import {prephubEntry,noSavings,savingsPage} from "../_shared/prephub-entry.ts";
 import {application} from "../_shared/dpa-journey.ts";
 import {emailActivity} from "../_shared/prephub-email-activity.ts";
 import {enqueueIntakeCall,runIntakeCalls} from '../_shared/automatic-intake-calls.ts';
@@ -202,6 +202,11 @@ async function dpaWelcomeWebinar(db:any, leadId:string) {
 async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:Awaited<ReturnType<typeof emailActivity>>) {
   // 100% ready: a letter from Doug. The same words as the "ready" step in the DPA ready track.
   const publisher=await dpaEmailPublisher(db,email);
+  if(noSavings(lead.assessment)){
+    const save=await savingsPage(db,lead.id).catch(()=>"https://www.dpahelpcenter.com/prephub/?view=savings");
+    const note=renderDpaReadinessEmail("nosave",{...publisher,firstName:clean(lead.first_name,60)||"",bookUrl:await bookingLink(lead.id),savingsUrl:tracking?tracking.link(save):save});
+    return {subject:note.subject,html:note.html,text:note.text,secureEntry:save.includes("open.html")};
+  }
   const url=await application(db,lead.id).catch(()=>"");
   const letter=renderDpaReadinessEmail("ready",{...publisher,firstName:clean(lead.first_name,60)||"",state:resolveDpaOfferState(lead),
     bookUrl:await bookingLink(lead.id),applicationUrl:url&&tracking?tracking.link(url):url});

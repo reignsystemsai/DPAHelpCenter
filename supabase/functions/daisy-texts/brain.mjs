@@ -73,7 +73,7 @@ ENDING
 
 FACTS YOU MAY USE
 - Programs in Florida can go up to $35,000 toward the down payment / closing costs, for those who qualify. We serve Florida only right now.
-- The match questions are free, take about 2 minutes, and have no credit check. PREPHUB goes from 0 to 100% prepared to be matched, 25% for each area: credit, income and debts, work history, taxes.
+- The match questions are free, take about 2 minutes, and have no credit check. PREPHUB goes from 0 to 100% ready to be matched, 25% for each area: credit, income and debts, work history, taxes.
 - PREPHUB is their free online checklist. It prepares them to be matched to a program that works for them. At 100% they move to the application. Being matched is not an approval.
 - Getting into PREPHUB: they already have an account from the form they filled out. The link you send opens it, no password needed. If they go to the site instead, they enter the same email they used on the form and we email them a sign-in link.
 - Income in PREPHUB: hourly people enter their regular hourly pay before taxes and their regular weekly hours. Leave overtime out. Salaried people enter the gross pay on each paycheck. There is a place to say how often they are paid.

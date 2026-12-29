@@ -38,9 +38,9 @@ test("75% and lower readiness use the lead's next section and a one-tap link", a
   const url = await prephubEntry(db,"fixture");
   assert.equal(url,"https://www.dpahelpcenter.com/prephub/open.html#fixture-entry-token");
   for (const [score, section, assessment, expected] of [
-    [75,"taxes",{state:"FL",zip:"32801"},"75% prepared to be matched. Next: Taxes. Get up to $35,000. For those who qualify, program rules apply."],
-    [50,"job",{state:"GA",zip:"30303"},"50% prepared to be matched. Next: Employment. Down payment assistance starts here."],
-    [0,"credit",{zip:"10001"},"0% prepared to be matched. Next: Credit. Down payment assistance starts here."],
+    [75,"taxes",{state:"FL",zip:"32801"},"75% ready to be matched. Next: Taxes. Get up to $35,000. For those who qualify, program rules apply."],
+    [50,"job",{state:"GA",zip:"30303"},"50% ready to be matched. Next: Employment. Down payment assistance starts here."],
+    [0,"credit",{zip:"10001"},"0% ready to be matched. Next: Credit. Down payment assistance starts here."],
   ]) {
     const body = prephubPlanSms({firstName:"Alex",score,section,state:resolveDpaOfferState({assessment}),url});
     assert.equal(body,"DPA Help Center: Welcome to PREPHUB, Alex. "+expected+" "+url+" Reply STOP to opt out.");

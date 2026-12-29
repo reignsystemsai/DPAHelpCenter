@@ -7,7 +7,7 @@ import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=5';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
-import { READY_LETTERS, letterWords, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=3';
+import { READY_LETTERS, letterWords, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=4';
 import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=6';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
@@ -35,16 +35,16 @@ const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text
   call('Day 3', 'Daisy calls', 'Second try, at a different time of day.'), text('login_4', 'Day 4, if they haven’t logged in'), first('day-5', 'Day 5'), text('login_7', 'Day 7, if they haven’t logged in'),
   call('Day 10', 'Daisy calls', 'Third try.'), first('day-14', 'Day 14'), text('login_14', 'Day 14, last login reminder'), first('day-21', 'Day 21'), first('day-30', 'Day 30'), mail('monthly', 'Every month after that', /autopilot_month-email/)];
 // DPA ready: letters from Doug. The words are the ones that send. Two paths, by what they do with the application.
-const JOURNEY = { ready: 'ready', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', start4: 'application_start_4d', start10: 'application_start_10d', start21: 'application_start_21d', day2: 'application_open_2d', day5: 'application_open_5d', day10: 'application_open_10d', day21: 'application_open_21d', month: 'check_in_', submitted: 'application_submitted' };
+const JOURNEY = { ready: 'ready', nosave: 'with_no_savings', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', start4: 'application_start_4d', start10: 'application_start_10d', start21: 'application_start_21d', day2: 'application_open_2d', day5: 'application_open_5d', day10: 'application_open_10d', day21: 'application_open_21d', month: 'check_in_', submitted: 'application_submitted' };
 const letters = () => Object.entries(READY_LETTERS).flatMap(([k, l]) => { const w = letterWords(k, { firstName: 'Maria', state: 'FL' }), sent = new RegExp((k === 'ready' ? 'intake_dpa_welcome$|' : '') + 'dpa_journey_' + JOURNEY[k]), when = l.label + ' · ' + l.when;
   return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, 'Doug Thompson\nDPA Help Center'].join('\n\n'), sent, one: true, buttons: w.buttons.map(b => [b]) },
-    ...(l.text ? [{ when: ['ready', 'submitted'].includes(k) ? when : l.label + ' · a day after that email', ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms(k, { firstName: 'Maria', bookUrl: '[their booking page]' }), sent, one: true }] : [])]; });
+    ...(l.text ? [{ when: ['ready', 'nosave', 'submitted'].includes(k) ? when : l.label + ' · a day after that email', ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms(k, { firstName: 'Maria', bookUrl: '[their booking page]', savingsUrl: '[Savings & Fees]' }), sent, one: true }] : [])]; });
 export const TRACKS = [
   { id: 'start', name: 'Getting started', who: 'New people, until they log in', people: x => !x.D && !x.lg, steps: () => starting() },
   { id: 'credit', name: 'Credit', who: 'Logged in, and credit is what they need to work on', people: x => x.C && !x.D && x.lg, credit: true },
   { id: 'taxes', name: 'Taxes', who: 'Missing one or both tax returns', people: x => x.T && !x.D, steps: () => taxes() },
   { id: 'income', name: 'Income', who: 'Income, debts and job history', people: x => (x.I || x.J) && !x.D, steps: () => income() },
-  { id: 'ready', name: 'Prepared to be matched', who: 'At 100%, until they apply', people: x => x.D, steps: () => letters() },
+  { id: 'ready', name: 'Ready to be matched', who: 'At 100%, until they apply', people: x => x.D, steps: () => letters() },
   { id: 'event', name: 'PREPHUB Live', who: 'Everyone, every month, until they buy', people: () => true, event: true },
 ];
 // Sample name, date and topic, so each message reads the way a person will see it.

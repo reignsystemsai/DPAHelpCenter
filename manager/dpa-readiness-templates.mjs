@@ -3,16 +3,20 @@
 import { dpaStateOffer } from "./dpa-state-offer.mjs";
 
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
-const APPLY = "Start my application", FINISH = "Finish my application", CALL = "Book my call", VIDEO = "Watch the video";
+const APPLY = "Start my application", FINISH = "Finish my application", CALL = "Book my call", VIDEO = "Watch the video", SAVE = "See Savings & Fees";
 const PHOTO = "https://www.dpahelpcenter.com/webinar/prephub-live/doug.jpg";
 const OFFICE = "689-268-1400";
 
 // subject, letter, buttons (first one is the main one), and the text that follows it. {money} is filled in for Florida only.
 export const READY_LETTERS = Object.freeze({
-  ready: { label: "They reach 100%", when: "Right away", subject: "{first}, you’re prepared to be matched",
-    body: "You made it to 100%. From what you told us, your credit, your income, your taxes and your work history are where they need to be. That means you’re prepared to be matched to a program that works for you.\n\nA lot of people work for months to get where you are right now.\n\n{money}So let’s get you matched. Pick a time and we’ll go over it together on the phone. If you’d rather get a head start, you can begin your application now.\n\nHave a question first? Just reply to this email.",
+  ready: { label: "They reach 100%", when: "Right away", subject: "{first}, you’re ready to be matched",
+    body: "You made it to 100%. From what you told us, your credit, your income, your taxes and your work history are where they need to be. That means you’re at 100% and ready to be matched.\n\nNext come your documents and your fees. Then a lender qualifies you and matches you to a program based on everything you shared.\n\nA lot of people work for months to get where you are right now.\n\n{money}So let’s get you matched. Pick a time and we’ll go over it together on the phone. If you’d rather get a head start, you can begin your application now.\n\nHave a question first? Just reply to this email.",
     buttons: [CALL, APPLY],
-    text: "Hi {first}, it's Doug with DPA Help Center. You're prepared to be matched to a program. Want to go over it together? Pick a time that works for you: {book} Reply STOP to opt out." },
+    text: "Hi {first}, it's Doug with DPA Help Center. You're ready to be matched to a program. Want to go over it together? Pick a time that works for you: {book} Reply STOP to opt out." },
+  nosave: { label: "They reach 100% with $0 saved", when: "Right away, in place of the first letter", subject: "{first}, you’re ready to be matched, except for one thing",
+    body: "You made it to 100%. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing that could hold you back is your savings. You told us you have $0 set aside.\n\nEven with down payment assistance, you’ll need money for your escrow deposit, your appraisal and your inspection. Those come up before closing, so it’s good to start now.\n\nSavings & Fees in PREPHUB shows you about how much to plan for. A gift from family can count toward your deposit. If you’re getting a gift, reply and tell me before any money moves.",
+    buttons: [SAVE, CALL],
+    text: "Hi {first}, it's Doug with DPA Help Center. You're at 100%. The one thing that could hold you back is savings. You'll need a deposit, appraisal and inspection. See how much: {save} Reply STOP to opt out." },
   unwatched: { label: "No call, no application", when: "The next day", subject: "Before you apply",
     body: "I have a short video for people who are right where you are, ready to buy and wondering what comes next. Give it a couple of minutes before you apply.\n\nThen, if you’d rather talk it through, pick a time and ask me anything. That’s what the call is for.",
     buttons: [VIDEO, CALL] },
@@ -20,7 +24,7 @@ export const READY_LETTERS = Object.freeze({
     body: "Thanks for watching the video.\n\nWhat questions did it bring up for you? Reply and tell me, or pick a time and we’ll talk it through.\n\nIf you’re good to go, start your application. It helps to have your last two tax returns, your recent pay stubs and your bank statements close by.",
     buttons: [APPLY, CALL] },
   start4: { label: "Still no application", when: "Day 4", subject: "What’s holding you up?",
-    body: "You’re prepared to be matched, but I haven’t seen an application from you yet. What’s holding you up?\n\nIf it’s because you haven’t found a house, that’s okay. You don’t need one picked out to apply. Applying first shows you what you can afford, so you know where to look.\n\nIf it’s something else, reply and tell me. There’s usually a way to work through it.",
+    body: "You’re ready to be matched, but I haven’t seen an application from you yet. What’s holding you up?\n\nIf it’s because you haven’t found a house, that’s okay. You don’t need one picked out to apply. Applying first shows you what you can afford, so you know where to look.\n\nIf it’s something else, reply and tell me. There’s usually a way to work through it.",
     buttons: [APPLY, CALL],
     text: "Hi {first}, Doug here. I haven't seen your application yet. Is something holding you up? Text me back and let me know." },
   start10: { label: "Still no application", when: "Day 10", subject: "Let’s do it together",
@@ -80,7 +84,7 @@ export function renderDpaReadinessEmail(stage, context = {}) {
   const { subject, greeting, paragraphs, buttons } = letterWords(stage, context);
   const unsubscribe = safeUrl(context.unsubscribeUrl);
   if (!context.address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
-  const links = { [APPLY]: safeUrl(context.applicationUrl), [FINISH]: safeUrl(context.applicationUrl), [CALL]: safeUrl(context.bookUrl), [VIDEO]: safeUrl(context.workshopUrl) };
+  const links = { [APPLY]: safeUrl(context.applicationUrl), [FINISH]: safeUrl(context.applicationUrl), [CALL]: safeUrl(context.bookUrl), [VIDEO]: safeUrl(context.workshopUrl), [SAVE]: safeUrl(context.savingsUrl) };
   const ctas = buttons.map(label => [label, links[label]]).filter(([, url]) => url);
   const brand = context.business || "DPA Help Center", nmls = context.nmls || "1577487";
   const preheader = paragraphs[0];
@@ -106,12 +110,13 @@ ${ctas.length ? `<div style="margin:26px 0 14px">${ctas.map(button).join("")}</d
 }
 
 export const hasReadyText = stage => Boolean(stageOf(stage).text);
-export function renderCompactDpaReadinessSms(stage, { firstName, bookUrl = "" } = {}) {
+export function renderCompactDpaReadinessSms(stage, { firstName, bookUrl = "", savingsUrl = "" } = {}) {
   const words = stageOf(stage).text;
   if (!words) throw Error("No text goes with this DPA readiness milestone");
   if (words.includes("{book}") && !bookUrl) throw Error("DPA booking link unavailable");
+  if (words.includes("{save}") && !savingsUrl) throw Error("Savings link unavailable");
   const first = cleanName(firstName);
-  return words.replace("Hi {first},", first ? `Hi ${first},` : "Hi,").replace("{book}", bookUrl);
+  return words.replace("Hi {first},", first ? `Hi ${first},` : "Hi,").replace("{book}", bookUrl).replace("{save}", savingsUrl);
 }
 
 const gsmBasic = new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));

@@ -75,7 +75,7 @@ export function renderCreditJourneyEmail(copy,publisher) {
   if(welcome(id)){
     const offers={FL:['$35,000','Florida Hometown Heroes']};
     const offer=offers[copy.state];
-    content=score(copy.readiness,'Prepared to be matched to a program.')+
+    content=score(copy.readiness,'Ready to be matched to a program.')+
       `<p style="text-align:center;margin:0 0 6px;"><strong>You’re closer than you think.</strong></p>
       ${start?`<p style="text-align:center;margin:0 0 19px;"><a href="${esc(start.url)}" style="font-weight:700;color:${red};">Open your plan →</a></p>`:''}
       <div style="text-align:center;padding:17px 0;border-top:1px solid ${line};border-bottom:1px solid ${line};">

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><script src="/assets/lead-attribution.js?v=20261214-identity"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261228-brand" defer></script><script src="/assets/home-steps.js?v=20261228-match3" defer></script>
-<script src="/assets/program-match.js?v=5" defer></script>
+<script src="/assets/program-match.js?v=6" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title>
@@ -620,7 +620,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-pay">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261228-save">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -1825,12 +1825,12 @@ await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadDat
 
 // Programs fit: they go straight to the application, or to PREPHUB when something is still open. No call in between.
 const gaps=buildDeficiencyList().map(i=>i.key).filter(k=>k!=="dti"&&!(k==="credit"&&leadData.credit_score>=600&&buildDeficiencyList().some(i=>i.key==="job"||i.key==="taxes")));
-if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city},gaps,{apply:dpaStartApplication,prephub:()=>window.top.location.assign(destination)})){
+if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city,saved:leadData.savings_range,price:leadData.home_price},gaps,{apply:dpaStartApplication,savings:()=>{const u=new URL("/prephub/",window.location.origin);u.searchParams.set("view","savings");if(leadData.lead_id)u.searchParams.set("lead",leadData.lead_id);window.top.location.assign(u.href);},prephub:()=>window.top.location.assign(destination)})){
 document.getElementById("finalSaving").hidden=true;
 const num=document.getElementById("finalScoreNum");
 document.querySelector("#screenFinal .dpa-score-label").textContent="PROGRAM MATCH";
-num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":String(match.count);
-document.getElementById("finalScoreStatus").textContent=match.track==="fha"?"Home loan match":match.count===0?"No matches right now":!match.apply?"Within reach":match.count===1?"Program to go after":"Programs to go after";
+num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":match.apply&&leadData.savings_range==="0"?"100%":String(match.count);
+document.getElementById("finalScoreStatus").textContent=match.track==="fha"?"Home loan match":match.apply&&leadData.savings_range==="0"?"One thing left: savings":match.count===0?"No matches right now":!match.apply?"Within reach":match.count===1?"Program to go after":"Programs to go after";
 return;
 }
 

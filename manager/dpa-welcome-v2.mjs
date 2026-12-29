@@ -18,7 +18,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
   const name = /^[\p{L}\p{M}’' -]{1,40}$/u.test(firstName || "") ? String(firstName).trim() : "";
   const offer = dpaStateOffer(state);
   const where = STATES[String(state || "").toUpperCase()] || "";
-  const sub = ready ? "You&rsquo;re prepared to be matched to a program." : "On taking your first step toward homeownership.";
+  const sub = ready ? "You&rsquo;re ready to be matched to a program." : "On taking your first step toward homeownership.";
   const next = ready ? "See your next step &rarr;" : "See what&rsquo;s left to get matched &rarr;";
   const bullets = ready
     ? ["The programs you may qualify for", "How much you could get", "Starting your application together"]
@@ -63,7 +63,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
  <table role="presentation" cellpadding="0" cellspacing="0" class="stack"><tr>
   <td valign="middle" style="padding-right:18px"><div class="pct" style="font:900 72px/1 ${SANS};letter-spacing:-.04em;color:${N}">${pct}%</div></td>
   <td valign="middle" class="pct-label">
-   <div style="font:700 17px/1.3 ${SANS};color:${N}">Prepared to be matched</div>
+   <div style="font:700 17px/1.3 ${SANS};color:${N}">Ready to be matched</div>
    ${!ready && nextStep ? `<div style="font:400 15px/1.4 ${SANS};color:${M};margin:3px 0 4px">Your next step: ${esc(nextWords(nextStep))}</div>` : ""}
    ${a(next, "font-size:14px")}
   </td></tr></table>
@@ -96,7 +96,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
 
   const text = [
     `Congratulations${name ? ", " + name : ""}!`, sub.replace(/&rsquo;/g, "’"),
-    `You’re ${pct}% prepared to be matched to a program.`,
+    `You’re ${pct}% ready to be matched to a program.`,
     !ready && nextStep ? "Your next step: " + nextWords(nextStep) : "",
     "You’re closer to homeownership than you think. And we want to tell you why.",
     "Book your call: " + book,

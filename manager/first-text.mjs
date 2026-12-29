@@ -6,5 +6,5 @@ export function firstText(firstName, score, state, link) {
   const middle = pct >= 100
     ? (amount ? "You could get up to " + amount + " toward your down payment / closing costs." : "You could get help toward your down payment / closing costs.")
     : "You're closer to homeownership than you think, and we want to tell you why.";
-  return "DPA Help Center: Congrats" + (name ? ", " + name : "") + "!\n\nYou're " + pct + "% prepared to be matched to a program.\n\n" + middle + "\n\nBook your call:\n" + link + "\n\nReply STOP to opt out.";
+  return "DPA Help Center: Congrats" + (name ? ", " + name : "") + "!\n\nYou're " + pct + "% ready to be matched to a program.\n\n" + middle + "\n\nBook your call:\n" + link + "\n\nReply STOP to opt out.";
 }
