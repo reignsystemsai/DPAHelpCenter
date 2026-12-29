@@ -14,18 +14,20 @@
   // 1099 without two filed tax returns: 12 months of bank statements can stand in. 660 and up, 10% down, loans from $100,000.
   const BANK_DOWN = 0.1, BANK_SCORE = 660, BANK_LOAN = 100000;
   // Homes up to 4.5 times their income, rounded down to a price on the slider. Same rule as the Manager.
+  // Under this household income, PREPHUB comes before an application. Same number as private.income_floor() in the database.
+  const INCOME_FLOOR = 70000, earns = (d) => Number(d.household_income) >= INCOME_FLOOR;
   const TIMES = 4.5, fits = (income) => Math.floor(income * TIMES / 10000) * 10000;
   const tooHigh = (d) => Number(d.home_price) > d.household_income * TIMES;
   const papers = (d) => d.job_history_2yrs === true && d.tax_returns_2yrs === true;
   function fha(d) {
     const price = Number(d.home_price);
-    return papers(d) && FHA_SAVED.includes(d.savings_range) && price * (1 - FHA_DOWN) <= FHA_LIMIT && price <= d.household_income * 4.5;
+    return earns(d) && papers(d) && FHA_SAVED.includes(d.savings_range) && price * (1 - FHA_DOWN) <= FHA_LIMIT && price <= d.household_income * 4.5;
   }
 
   const noTaxes = (d) => d.pay_type === '1099' && d.job_history_2yrs === true && d.tax_returns_2yrs !== true;
   function bank(d) {
     const price = Number(d.home_price), who = { saved: d.savings_range, price };
-    return noTaxes(d) && d.credit_score >= BANK_SCORE && price * (1 - BANK_DOWN) >= BANK_LOAN && price <= d.household_income * 4.5 && !!SAID[who.saved] && !isShort(who, BANK_DOWN);
+    return earns(d) && noTaxes(d) && d.credit_score >= BANK_SCORE && price * (1 - BANK_DOWN) >= BANK_LOAN && price <= d.household_income * 4.5 && !!SAID[who.saved] && !isShort(who, BANK_DOWN);
   }
 
   /** No matches: change one answer at a time and see which one was in the way. */
@@ -44,6 +46,7 @@
     if (bank(d)) return { count: 1, programs: [], apply: true, track: 'bank', price: Number(d.home_price) };
     const m = await match(d);
     if (!m) return m;
+    if (!earns(d)) m.apply = false;
     Object.assign(m, { score: d.credit_score, price: Number(d.home_price), statements: noTaxes(d) });
     if (!m.count) m.why = await why(d);
     m.income = d.household_income; m.high = tooHigh(d) ? fits(d.household_income) : 0;
@@ -107,7 +110,7 @@
   function reasons(m, gaps) {
     const rows = [], row = (t, s) => rows.push([t, s]);
     if (gaps.includes('credit')) row(`Your credit score is ${m.score}.`, 'Down payment assistance starts at 600. Step 1 in PREPHUB helps you raise it.');
-    if (gaps.includes('dti')) row('Your income is under $60,000.', 'Step 2 in PREPHUB shows what counts as income.');
+    if (gaps.includes('dti')) row('Your household income is under $70,000.', 'If someone is buying with you, add their income in Step 2 of PREPHUB. All steady income counts, including Social Security, disability and child support.');
     if (gaps.includes('job')) row('You’ve been in and out of work.', 'Lenders look for two years of work history. Step 3 in PREPHUB helps you build it.');
     if (gaps.includes('taxes')) row('You don’t have your last two tax returns filed.', m.statements ? `Step 4 in PREPHUB helps you file. Since you’re 1099, 12 months of bank statements could work instead. That takes a ${BANK_SCORE} credit score and at least 10% down, about ${money(m.price * BANK_DOWN)} on a ${money(m.price)} home.` : 'Lenders ask for both. Step 4 in PREPHUB helps you file.');
     if (m.high) row(`Your home price is ${money(m.price)}.`, `That’s high for a ${money(m.income)} income. Homes up to about ${money(m.high)} are a better fit.`);
