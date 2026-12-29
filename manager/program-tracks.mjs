@@ -124,20 +124,20 @@ function overview(all) {
   const a = all.filter(x => x.track !== 'unsure'), ch = a.filter(x => x.bucket === 'cherry'), other = a.filter(x => x.bucket !== 'cherry');
   const each = TRACKS.map(([k, t, , , s]) => { const m = a.filter(x => x.track === k), c = m.filter(x => x.bucket === 'cherry').length; return { k, t, s, n: m.length, c, o: m.length - c }; });
   const wide = () => {
-    const { N, W, T, tail, dpa, hub } = lower('wide', -132, ch, other, OTHER), xs = [110, 290, 470, 650, 830], first = 'M470 62';
+    const { N, W, T, tail, dpa, hub } = lower('wide', -88, ch, other, OTHER), xs = [110, 290, 470, 650, 830], first = 'M470 62';
     N.push({ x: 470, y: 62, r: 42, n: a.length, t: 'Leads came in', s: F.cur === 'all' ? 'all time' : SPANS.find(q => q[0] === F.cur)[1].toLowerCase(), side: 1 });
     each.forEach(({ k, t, s, n, c, o }, i) => {
-      const x = xs[i], y = 208, p = down(470, x, y, 138), l = `V302L${x - 14} 316` + down(x - 14, dpa[0], dpa[1], 358), q = `V302L${x + 14} 316` + down(x + 14, hub[0], hub[1], 388);
+      const x = xs[i], y = 208, p = down(470, x, y, 138), l = `V342L${x - 14} 356` + down(x - 14, dpa[0], dpa[1], 398), q = `V342L${x + 14} 356` + down(x + 14, hub[0], hub[1], 428);
       W.push([first + p, n], [`M${x} ${y}${l}`, c], [`M${x} ${y}${q}`, o]); N.push({ x, y, r: 33, n, t: t.replace(' and ', ' +|').replace(' programs', '|programs'), s, go: 'page:' + k });
       if (c) T.push(first + p + l + tail); if (o) T.push(first + p + q);
     });
-    return comb(N, W, T, [940, 1428], 'fun-w');
+    return comb(N, W, T, [940, 1472], 'fun-w');
   };
   const tall = () => {
     const { N, W, T, tail, dpa, hub } = lower('tall', 646, ch, other, OTHER), first = 'M180 50'; N.push({ x: 180, y: 50, r: 34, n: a.length, t: 'Leads came in', side: 1 });
     each.forEach(({ k, t, s, n, c, o }, i) => {
-      const x = 130, y = 168 + i * 116, p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H${x}`, l = `H278L290 ${y + 12}V${dpa[1] - 82}L278 ${dpa[1] - 70}H134L122 ${dpa[1] - 58}V${dpa[1]}`, q = `H334L346 ${y + 12}V${hub[1] - 74}L334 ${hub[1] - 62}H192L180 ${hub[1] - 50}V${hub[1]}`;
-      W.push([first + p, n], [`M${x} ${y}${l}`, c], [`M${x} ${y}${q}`, o]); N.push({ x, y, r: 27, n, t, s, go: 'page:' + k }); if (c) T.push(first + p + l + tail); if (o) T.push(first + p + q);
+      const x = 130, y = 168 + i * 122, p = `V100L168 112H26L14 124V${y - 12}L26 ${y}H${x}`, l = `H278L290 ${y + 12}V${dpa[1] - 82}L278 ${dpa[1] - 70}H134L122 ${dpa[1] - 58}V${dpa[1]}`, q = `H334L346 ${y + 12}V${hub[1] - 74}L334 ${hub[1] - 62}H192L180 ${hub[1] - 50}V${hub[1]}`;
+      W.push([first + p, n], [`M${x} ${y}${l}`, c], [`M${x} ${y}${q}`, o]); N.push({ x, y, r: 26, n, t, s, go: 'page:' + k }); if (c) T.push(first + p + l + tail); if (o) T.push(first + p + q);
     });
     return comb(N, W, T, [360, 2154], 'fun-p');
   };
