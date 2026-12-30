@@ -1,4 +1,4 @@
-// Sends the owner's own emails from info@dpahelpcenter.com and keeps them in the Manager's DPA Help Center inbox.
+// Sends the owner's own emails from info@dpahelpcenter.com and keeps them in the Manager's DPA Help Center inbox. Needs migration 20261230345517.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { FROM, isEmail, letterHtml, letterText, replyTo, threadId } from "./letter.mjs";
