@@ -32,3 +32,11 @@ test("the welcome text carries a short application link and no calendar", async 
   const t = await makeJourneySms(db({ state: "FL" }), { step: "ready", lead_id: lead, first_name: "Maria" });
   assert.match(t, /welcome to DPA Help Center!/); assert.ok(t.includes("https://dpahelpcenter.com/j/#abcdefghijklmnopqrstuv")); assert.doesNotMatch(t, /35k|\/call\?/);
 });
+
+test("someone who finished credit gets the emoji text with their application link, and STOP once", async () => {
+  const base = db({ state: "FL" }), body = "{{first_name}}, you did it 🎉 You're ready to be matched to a program. Next step: start your application 👇\nQuestions? Just reply. We answer fast. Reply STOP to opt out.";
+  const credit = { rpc: async (n, a) => n === "prephub_credit_handoff" ? { data: { pending: true, first_name: "Nury", readiness_score: 100, ready_email: "handoff-100-email" } } : base.rpc(n, a),
+    from: t => t === "prephub_credit_journey_templates" ? { select() { return this; }, eq() { return this; }, single: async () => ({ data: { id: "handoff-100-text", channel: "text", subject: "", preview: "", body, buttons: [{ label: "Start my application", url: "{{application_url}}" }] } }) } : base.from(t) };
+  const t = await makeJourneySms(credit, { step: "ready", lead_id: lead, first_name: "Nury" });
+  assert.match(t, /Nury, you did it 🎉/); assert.match(t, /👇/); assert.ok(t.includes("https://dpahelpcenter.com/j/#abcdefghijklmnopqrstuv")); assert.equal(t.match(/Reply STOP/g).length, 1);
+});
