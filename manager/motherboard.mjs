@@ -68,7 +68,7 @@ const oneClient = a => samePerson(a).map(g => {
 
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC, FD, HT] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC, FD, HT, PC] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,current_readiness_score,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -87,8 +87,9 @@ async function load() {
     rpc('manager_daisy_calendar').catch(e => { console.warn('Daisy’s calendar unavailable:', e.message); return null; }),
     rpc('manager_first_days').catch(e => { console.warn('First days unavailable:', e.message); return null; }),
     rpc('manager_home_track').catch(e => { console.warn('Lead to closing unavailable:', e.message); return null; }),
+    rpc('manager_prep_calls').catch(e => { console.warn('Daisy’s PREPHUB calls unavailable:', e.message); return null; }),
   ]);
-  UNDONE = FS; REFS = TH; DCAL = DC; YOURS = Array.isArray(FD) ? FD : []; RD.set(HT);
+  UNDONE = FS; REFS = TH; DCAL = DC; YOURS = Array.isArray(FD) ? FD : []; RD.set(HT); PREP = PC;
   BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
@@ -401,9 +402,9 @@ const split = () => {
 };
 
 // Daisy's calendar: every call she has set, what kind it is, and how each one went.
-let DCAL = null, YOURS = []; // YOURS: three days, no answer. A person calls these.
+let DCAL = null, PREP = null, YOURS = []; // YOURS: three days, no answer. A person calls these.
 const yoursToCall = () => YOURS.map(q => ({ ...q, x: P.find(z => z.id === q.id || z.ids?.includes(q.id)) })).filter(q => q.x && inL(q.x));
-const CALLS = { first: 'Welcome calls', retry: 'Second tries', callback: 'Call backs' }, CALLS1 = { first: 'Welcome call', retry: 'Second try', callback: 'Call back', track: 'Next step call' };
+const CALLS = { first: 'Welcome calls', retry: 'Second tries', callback: 'Call backs', prep: 'PREPHUB calls' }, CALLS1 = { first: 'Welcome call', retry: 'Second try', callback: 'Call back', track: 'Next step call', prep: 'PREPHUB call' };
 const HOW = { started: 'Opened the application', callback: 'Picked a call back time', finished: 'Finished the application', talked: 'Talked', transferred: 'Connected to a person', not_interested: 'Not interested', stopped: 'Asked us to stop', wrong_person: 'Wrong person', voicemail: 'Left a voicemail' };
 const daisyCalendar = () => {
   const box = H('div', 'card rf dc', H('h3', '', 'Daisy’s calendar')); if (!DCAL) { box.append(H('p', 'note', 'Daisy’s calendar is not connecting right now.')); return box; }
@@ -413,6 +414,17 @@ const daisyCalendar = () => {
   box.append(sum, H('div', 'rf-l', ...next.map(q => line(q, q.text === 'sent' ? 'Confirmed by text' : q.text === 'failed' ? 'Text didn’t go' : 'Coming up')), ...done.slice(0, 40).map(q => line(q, HOW[q.how] || cap(q.how)))));
   const mine = yoursToCall(); if (mine.length) box.append(H('div', 'rf-l', ...mine.map(q => { const a = H('a', '', 'Call'); if (q.x.ph) a.href = 'tel:+1' + q.x.ph; return H('div', '', H('strong', '', q.x.n), H('span', '', q.why), H('em', '', 'Your call'), H('time', '', q.x.ph ? a : 'No phone')); })));
   if (!next.length && !done.length && !mine.length) box.append(H('p', 'note', 'Every call Daisy sets or makes shows here.')); if (DCAL.on === false) box.append(H('p', 'note', 'Daisy’s calls are off.')); return box;
+};
+// Who Daisy moved to DPA ready, and who is waiting for a credit repair partner.
+const prepLists = () => {
+  if (!PREP) return null; const box = H('div', 'card rf', H('h3', '', 'From Daisy’s calls')), when = d => new Date(d).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }), num = p => String(p || '').replace(/\D/g, '').slice(-10), dial = p => { const a = H('a', '', tel(num(p))); a.href = 'tel:+1' + num(p); return a; };
+  const issue = { balances: 'high card balances', negatives: 'collections or negatives', both: 'balances and negatives', unsure: 'still finding out' };
+  box.append(H('div', 'rf-s', H('div', '', H('b', '', PREP.ready.length), H('strong', '', 'DPA ready'), H('small', '', 'yours to call')), H('div', '', H('b', '', PREP.tank.length), H('strong', '', 'Credit referral tank'), H('small', '', 'waiting for a partner'))));
+  const ready = PREP.ready.map(q => { const b = btn('', 'Called'); b.onclick = async () => { b.disabled = true; try { await rpc('manager_prep_called', { p_lead: q.id }); PREP.ready = PREP.ready.filter(z => z !== q); box.replaceWith(prepLists()); } catch (e) { console.warn(e.message); b.disabled = false; } };
+    return H('div', '', H('strong', '', q.name), H('span', '', cap(q.why)), H('em', '', q.slot ? when(q.slot) + ', ' + tm(new Date(q.slot)) : 'No time set'), H('time', '', dial(q.phone), ' ', b)); });
+  const tank = PREP.tank.map(q => H('div', '', H('strong', '', q.name), H('span', '', ['Credit ' + (q.score || 'not on file'), issue[q.issue]].filter(Boolean).join(', ')), H('em', '', 'Said yes ' + when(q.at)), H('time', '', dial(q.phone))));
+  if (ready.length) box.append(H('p', 'note', 'DPA ready'), H('div', 'rf-l', ...ready)); if (tank.length) box.append(H('p', 'note', 'Credit referral tank'), H('div', 'rf-l', ...tank));
+  if (!ready.length && !tank.length) box.append(H('p', 'note', 'People show here as soon as Daisy’s calls find them.')); if (!PREP.on) box.append(H('p', 'note', 'Daisy’s PREPHUB calls are off until you approve them.')); return box;
 };
 const WIN = () => PAST().toLowerCase();
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -658,7 +670,7 @@ const phoneHome = () => {
   };
   Object.entries(N).forEach(([k, [n]]) => { const b = btn('', H('i', n ? '' : 'z', n), H('em', '', k)); b.dataset.k = k; b.onclick = () => { if (k !== 'Follow-ups') { TAB.now = k; paint(); } (k === 'Follow-ups' ? cal : list).scrollIntoView({ behavior: 'smooth', block: 'start' }); }; strip.append(b); });
   strip.addEventListener('scroll', () => { TAB.left = strip.scrollLeft; }, { passive: true }); requestAnimationFrame(() => { strip.scrollLeft = TAB.left; }); paint();
-  return [phoneBar(), strip, activeRow(), split(), RD.card(), list, cal, ...page.homeRest()];
+  return [phoneBar(), strip, activeRow(), split(), RD.card(), list, cal, ...[prepLists()].filter(Boolean), ...page.homeRest()];
 };
 // Referrals on a phone: one line that opens to who each kind of client goes to.
 let refOpen = false;
@@ -717,7 +729,7 @@ const page = {
     const g = (t, nt, f, k, s) => group('h' + t, t, nt, act.filter(f), k, st(act.filter(f)), s);
     return [pulse(), bar(PAST(), () => 1, x => inT(x.t)), note(() => 1),
       tiles([['New clients', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
-      split(), daisyCalendar(), referrals(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
+      split(), daisyCalendar(), ...[prepLists()].filter(Boolean), referrals(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
       g('Income', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
   },
   prephub() {

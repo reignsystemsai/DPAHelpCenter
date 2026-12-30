@@ -11,5 +11,5 @@ export const callbackText = ({ name, at, now }) => `DPA Help Center: Hi ${first(
 export function callFile(at) {
   const z = (d) => new Date(d).toISOString().replace(/[-:]|\.\d{3}/g, "");
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//DPA Help Center//Call//EN", "METHOD:PUBLISH", "BEGIN:VEVENT", "UID:call-" + callCode(at) + "@dpahelpcenter.com", "DTSTAMP:" + z(Date.now()), "DTSTART:" + z(at), "DTEND:" + z(+new Date(at) + 9e5),
-    "SUMMARY:Call with DPA Help Center", "DESCRIPTION:We'll call you about your application. Questions? (833) 302-8953", "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Call with DPA Help Center", "TRIGGER:-PT10M", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+    "SUMMARY:Call with DPA Help Center", "DESCRIPTION:We'll call you at this time. Questions? (833) 302-8953", "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Call with DPA Help Center", "TRIGGER:-PT10M", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 }

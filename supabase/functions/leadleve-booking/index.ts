@@ -243,6 +243,12 @@ async function commandCenter() {
     .eq("industry", "credit repair").in("billing_status", ["trialing", "active"]).order("created_at").limit(1).maybeSingle();
   return data;
 }
+// Dec 30 2026: everyone under 100% gets their credit, income or tax call from Daisy. Her calendar is its own workspace.
+const DAISY = "da15ca11-0000-4000-8000-000000000001";
+async function daisyDesk() {
+  const { data } = await db.from("ws_workspaces").select("id,company,owner_name,name").eq("id", DAISY).eq("status", "active").maybeSingle();
+  return data;
+}
 async function takenTimes(wsId: string, from: Date, to: Date) {
   const { data, error } = await db.from("ws_bookings").select("starts_at,ends_at").eq("workspace_id", wsId).neq("status", "canceled")
     .lt("starts_at", to.toISOString()).gt("ends_at", from.toISOString());
@@ -250,7 +256,9 @@ async function takenTimes(wsId: string, from: Date, to: Date) {
   return (data ?? []).map((x) => [Date.parse(x.starts_at), Date.parse(x.ends_at)]);
 }
 // Hidden only while the command center is the only one taking calls. With paying members, someone else may be free then.
-async function hideTaken(list: string[]) {
+async function hideTaken(list: string[], ready = false) {
+  const daisy = ready ? null : await daisyDesk();
+  if (daisy) return openTimes(list, await takenTimes(daisy.id, new Date(), new Date(Date.now() + (DAYS_AHEAD + 1) * 864e5)), SLOT);
   const { count } = await db.from("ws_workspaces").select("id", { count: "exact", head: true }).eq("book_enabled", true)
     .in("billing_status", ["trialing", "active"]).not("stripe_customer_id", "is", null);
   const cc = count ? null : await commandCenter();
@@ -271,7 +279,7 @@ async function slots(b: Record<string, any>) {
     let t = etToUtc(ymd, OPEN_START).getTime(); const end = etToUtc(ymd, OPEN_END).getTime();
     for (; t + SLOT * 60000 <= end; t += SLOT * 60000) if (t >= earliest) list.push(new Date(t).toISOString());
   }
-  return { city: city.city, state: city.state, hub: HUB[industry], slots: await hideTaken(list) };
+  return { city: city.city, state: city.state, hub: HUB[industry], slots: await hideTaken(list, g.track === "homebuyer") };
 }
 
 
@@ -301,7 +309,8 @@ async function book(b: Record<string, any>) {
   const kept = blockingBooking(dup ?? [], Date.now());
   if (kept) return { ok: true, already: true, starts_at: kept.starts_at };
   const city = await resolveCity(b.zip, b.city);
-  const members = (await eligible(city.id, industry)).sort((x, y) => (x.last_booked_at ? Date.parse(x.last_booked_at) : 0) - (y.last_booked_at ? Date.parse(y.last_booked_at) : 0));
+  const daisy = g.track === "homebuyer" ? null : await daisyDesk(); // under 100%: straight to Daisy, no rotation
+  const members = daisy ? [] : (await eligible(city.id, industry)).sort((x, y) => (x.last_booked_at ? Date.parse(x.last_booked_at) : 0) - (y.last_booked_at ? Date.parse(y.last_booked_at) : 0));
   for (const m of members) {
     const bl = await busy(m.id, start, end);
     if (!memberSlots(m, bl, new Date(start.getTime() - 864e5), 2).has(start.getTime())) continue;
@@ -352,10 +361,10 @@ async function book(b: Record<string, any>) {
   }
   // Dec 19 2026: every lead gets a call with Bobby. When no paying member takes the booking, it goes to the
   // command center (the "All cities" Credit Leve pilot workspace) at no charge, straight into its CRM and calendar.
-  const cc = await commandCenter();
-  if (cc) {
-    if ((await dayRules(cc.id)).blocked.includes(etYmd(start))) throw new HttpError(409, "We're closed that day. Please pick another.");
-    if (!openTimes([start.toISOString()], await takenTimes(cc.id, start, end), SLOT).length) throw new HttpError(409, "That time was just taken. Please pick another.");
+  const cc = await commandCenter(), desk = daisy || cc; // the client's card stays in the CRM; the call goes on the desk's calendar
+  if (cc && desk) {
+    if ((await dayRules(desk.id)).blocked.includes(etYmd(start))) throw new HttpError(409, "We're closed that day. Please pick another.");
+    if (!openTimes([start.toISOString()], await takenTimes(desk.id, start, end), SLOT).length) throw new HttpError(409, "That time was just taken. Please pick another.");
     // Reuse the client's card if they're already in the CRM (no duplicates).
     const ten = phone.replace(/\D/g, "").slice(-10);
     const { data: had } = await db.from("ws_leads").select("id").eq("workspace_id", cc.id).or(`email.ilike.${email},phone.ilike.%${ten}`).limit(1);
@@ -364,15 +373,15 @@ async function book(b: Record<string, any>) {
     if (lead) {
       if (b.source_ref) await db.from("ws_hub_pool").insert({ industry, first_name: first, last_name: last || null, phone, email, state: city.state, city: city.city,
         sms_consent: b.sms === true, call_consent: true, source_ref: String(b.source_ref).slice(0, 80), assigned_workspace: cc.id, assigned_lead: lead.id, assigned_at: new Date().toISOString() });
-      const { data: bk } = await db.from("ws_bookings").insert({ workspace_id: cc.id, lead_id: lead.id, starts_at: start.toISOString(), ends_at: end.toISOString(),
+      const { data: bk } = await db.from("ws_bookings").insert({ workspace_id: desk.id, lead_id: lead.id, starts_at: start.toISOString(), ends_at: end.toISOString(),
         meeting_type: "phone", status: "booked", industry, charged_cents: 0, payment_intent: null, client_email: email, client_phone: phone,
         source_ref: b.source_ref ? String(b.source_ref).slice(0, 80) : null }).select("id").single();
       if (bk) {
-        const { data: st } = await db.from("ws_booking_settings").select("notify_email").eq("workspace_id", cc.id).maybeSingle();
+        const { data: st } = await db.from("ws_booking_settings").select("notify_email").eq("workspace_id", desk.id).maybeSingle();
         await mail([st?.notify_email], `New ${kind.toLowerCase()}: ${first} ${last}, ${fmtEt(start)}`,
           `<p style="font-size:18px;font-weight:800">You have a new ${kind.toLowerCase()}</p><p><b>${first} ${last}</b><br>${phone}<br>${email}</p>${info ? `<p>${info}</p>` : ""}<p>${HUB[industry] || industry} · ${city.city}, ${city.state}</p><p><b>${fmtEt(start)}</b> · 15 minutes · phone call</p><p>No charge. The client is in your LeadLeve CRM.</p>`).catch(() => {});
         await sendConfirmation({ email, first, phone, leadId: L.id, uid: bk.id, start, end });
-        return { ok: true, booking_id: bk.id, starts_at: start.toISOString(), with: cc.company || cc.owner_name || cc.name, city: city.city };
+        return { ok: true, booking_id: bk.id, starts_at: start.toISOString(), with: desk.company || desk.owner_name || desk.name, city: city.city };
       }
     }
   }

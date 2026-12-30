@@ -1,5 +1,5 @@
 // Homepage booking: the step right after the homepage questions.
-// 100% ready goes to Doug's calendar. Under 100% goes to Bobby's, through the live leadleve-booking function (unchanged).
+// 100% ready goes to Doug's calendar. Under 100% goes to Daisy's, through the live leadleve-booking function.
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { bookingLink } from "../_shared/booking-link.ts";
 

@@ -2,6 +2,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { nextStep, RESEND, TRANSFER, welcomeBrief, welcomeClosings, welcomeOpening, welcomeTools } from "./daisy.mjs";
 import { trackBrief, trackOpening, trackTools, trackVoicemail } from "../home-track/calls.mjs";
+import * as prep from "../prep-call/script.mjs";
+import { prepTools } from "../prep-call/tools.ts";
 import { heardTime } from "./heard-time.mjs";
 import { callFile, callTime, callbackText } from "./callback-text.mjs";
 import { spaceText } from "../../../manager/text-spacing.mjs";
@@ -41,6 +43,8 @@ async function sendLink(id: string) {
 // Where their application is this minute. The page is only its name.
 const where = async (id: string) => (await rpc("welcome_call_status", { p_id: id }).catch((e) => { console.error("welcome-call status", (e as Error).message); return null; })) || { state: "new" };
 const track = async (id: string) => await rpc("home_call", { p_id: id }).catch((e) => { console.error("welcome-call track", (e as Error).message); return null; });
+// Credit, income and tax calls to people under 100% have their own script, tools and rules (supabase/functions/prep-call).
+const prepFile = async (id: string) => await rpc("prep_call", { p_id: id });
 async function sendText(phone: string, words: string) {
   const body = spaceText(words);
   try {
@@ -73,16 +77,20 @@ async function ownerWelcome() {
     body: JSON.stringify({ from: "DPA Help Center <ready@mail.dpahelpcenter.com>", to: [email], reply_to: "info@dpahelpcenter.com", subject: m.subject + " (test " + new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + ")", html: m.html, text: m.text, headers: dpaUnsubscribeHeaders(publisher.unsubscribeUrl) }) });
   return { sent: r.ok };
 }
+const prepNames = new Set(["save_answers", "send_page_link", "credit_referral", "tax_help", "move_to_dpa_ready", "book_specialist", "save_follow_up"]);
 async function voice(b: any) {
   const id = String(b.call_id || ""); if (!uuid(id)) throw new Problem(400, "No call.");
   if (b.action === "voice_context") {
     const c = await act(id, "context"); if (!c?.ok) throw new Problem(403, "locked");
+    const plan = await prepFile(id);
+    if (plan) return { phone: "+1" + c.phone, name: String(c.first).trim().split(/\s+/)[0], kind: "welcome", opening: prep.opening(plan), mode: c.loop ? "loop" : "phone", instructions: prep.brief(plan, c.now), tools: prep.tools(plan), closings: prep.closings(plan), patient: 1, ...(c.transfer_to ? { transfer: { to: c.transfer_to, ...TRANSFER } } : {}), buyer: c.scene || "" };
     const file = await track(id); // after the application is in, she has her own script for each step
     if (file) return { phone: "+1" + c.phone, name: String(c.first).trim().split(/\s+/)[0], kind: "welcome", opening: trackOpening(file), mode: c.loop ? "loop" : "phone", instructions: trackBrief(file, c.now), tools: trackTools(file), closings: { ...welcomeClosings({ name: c.first, kind: c.kind }), voicemail: trackVoicemail(file) }, patient: 1, ...(c.transfer_to ? { transfer: { to: c.transfer_to, ...TRANSFER } } : {}), buyer: c.scene || "" };
     const p = { name: c.first, kind: c.kind, now: c.now, status: await where(id) };
     return { phone: "+1" + c.phone, name: String(c.first).trim().split(/\s+/)[0], kind: "welcome", opening: welcomeOpening(p), mode: c.loop ? "loop" : "phone", instructions: welcomeBrief(p), tools: welcomeTools(), closings: welcomeClosings(p), patient: 1, ...(c.transfer_to ? { transfer: { to: c.transfer_to, ...TRANSFER } } : {}), buyer: c.scene || "" };
   }
   if (b.action === "voice_tool") {
+    if (prepNames.has(String(b.name))) return await prepTools({ db, rpc, act, sendText }, id, String(b.name), b.args);
     if (b.name === "starting_now") { await act(id, "save", { said_yes: true }); return { ok: true, wait: true, next: "Out loud now: tell them to open the email and tap Start my application, and that you'll wait." }; }
     if (b.name === "send_link_email") { const r = await sendLink(id).catch((e) => { console.error("welcome-call email", (e as Error).message); return { sent: false, reason: "The email did not go through." }; }); if (!r.sent) await act(id, "note", { note: "The application link could not be emailed during the call. Please send it." }).catch(() => {}); return { ...r, wait: r.sent, ...(r.sent ? { next: `Out loud now: "${RESEND}"` } : {}) }; }
     if (b.name === "save_callback") { const r = await act(id, "callback", { when: heardTime(b.args?.when, b.args?.said) }); return r?.saved ? { ...r, text_confirmation: Boolean((await rpc("welcome_callback_text", { p_id: id, p_claim: false }).catch(() => null))?.phone) } : r; }
@@ -98,7 +106,7 @@ async function voice(b: any) {
     if (b.name === "end_call") { await act(id, "save", { outcome: b.args?.outcome }); return { ended: true }; }
     return { error: "Unknown tool" };
   }
-  if (b.action === "voice_end") { const r = await act(id, "end", { no_answer: b.no_answer === true, status: b.status, sid: b.sid, transcript: b.transcript || [] }); await confirmCallback(id).catch((e) => console.error("welcome-call text", (e as Error).message)); return r; }
+  if (b.action === "voice_end") { const r = await act(id, "end", { no_answer: b.no_answer === true, status: b.status, sid: b.sid, transcript: b.transcript || [] }); if (await prepFile(id).catch(() => null)) { await prepTools({ db, rpc, act, sendText }, id, "end", {}).catch((e) => console.error("prep-call end", (e as Error).message)); return r; } await confirmCallback(id).catch((e) => console.error("welcome-call text", (e as Error).message)); return r; }
   throw new Problem(400, "Unknown action.");
 }
 Deno.serve(async (req) => {
