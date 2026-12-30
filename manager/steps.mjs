@@ -1,6 +1,7 @@
 // Lead to closing, step by step. Each step shows what goes out when they are engaged, when they are not, and when they are on hold.
 // The words come from the same file that sends them, with a sample client filled in. The timing matches home_ladder() in the database.
 import { CALLS, HOLDS, ROAD, STAFF, trackLetter, trackText } from './home-track.mjs?v=2';
+import { shownNo } from './road.mjs?v=3';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && x !== '' && e.append(x)); return e; };
 const X = { first: 'Maria', last: 'Lopez', phone: '3055550100', city: 'Miami', price: 400000, realtor: 'Ana Diaz', in_house: false, papers: [['Photo ID', 1], ['Pay stubs', 0], ['W-2s', 0], ['Bank statements', 0]].map(([label, done]) => ({ label, done: !!done })), book: '[their booking page]', docs: '[their documents]', meet: '[pick a time with the realtor]', home: '[their home purchase page]', app: '[their application]', called: '[tap when called]' };
@@ -49,8 +50,8 @@ export const RULE = () => H('div', 'sp-r', ...[['They land on a step', 'Any move
 // The whole road, closed. Opening one step closes the last.
 export function stepsCard(ready, { people = () => [], ...opts } = {}) {
   const box = H('div', 'card sp', H('h3', '', 'Lead to closing'), RULE()), at = people();
-  ROAD.forEach((r, n) => { if (!r) return; const c = countOf(planOf(n, ready)), here = at.filter(q => q.step === n), b = H('button', 'sp-row'), body = H('div'), wrap = H('div', 'sp-step', b, body); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
-    b.append(H('span', 'sp-n', String(n)), H('span', 'sp-nm', H('strong', '', r[0]), H('span', '', 'On ' + (r[1] === 'you' ? 'you' : r[1] === 'title' ? 'title' : 'the ' + r[1]) + (here.length ? ' · ' + here.length + ' here now' : ''))), H('span', 'sp-c', ['call', 'text', 'email'].map((t, i) => H('span', c[i] ? '' : 'z', H('b', '', String(c[i])), ' ' + t + (c[i] === 1 ? '' : 's')))), H('span', 'sp-v', '⌄'));
+  ROAD.map((r, n) => [r, n]).filter(q => q[0]).sort((a, b) => shownNo(a[1]) - shownNo(b[1])).forEach(([r, n]) => { const c = countOf(planOf(n, ready)), here = at.filter(q => q.step === n), b = H('button', 'sp-row'), body = H('div'), wrap = H('div', 'sp-step', b, body); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+    b.append(H('span', 'sp-n', String(shownNo(n))), H('span', 'sp-nm', H('strong', '', r[0]), H('span', '', 'On ' + (r[1] === 'you' ? 'you' : r[1] === 'title' ? 'title' : 'the ' + r[1]) + (here.length ? ' · ' + here.length + ' here now' : ''))), H('span', 'sp-c', ['call', 'text', 'email'].map((t, i) => H('span', c[i] ? '' : 'z', H('b', '', String(c[i])), ' ' + t + (c[i] === 1 ? '' : 's')))), H('span', 'sp-v', '⌄'));
     b.onclick = () => { const on = !wrap.classList.contains('open'); box.querySelectorAll('.sp-step.open').forEach(z => { z.classList.remove('open'); z.lastChild.replaceChildren(); z.firstChild.setAttribute('aria-expanded', 'false'); }); if (on) { wrap.classList.add('open'); b.setAttribute('aria-expanded', 'true'); body.append(stepBody(n, ready, opts)); wrap.scrollIntoView({ block: 'nearest' }); } }; box.append(wrap); });
   return box;
 }
