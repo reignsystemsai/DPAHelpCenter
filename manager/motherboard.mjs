@@ -3,7 +3,7 @@
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
-import { nurture } from './nurture-tracks.mjs?v=23';
+import { nurture } from './nurture-tracks.mjs?v=24';
 import { inboxes } from './inboxes.mjs?v=3';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
@@ -67,7 +67,7 @@ const oneClient = a => samePerson(a).map(g => {
 
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC, FD] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,current_readiness_score,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -84,8 +84,9 @@ async function load() {
     rpc('manager_tax_help').catch(e => { console.warn('Tax help requests unavailable:', e.message); return null; }),
     rpc('manager_prephub_files').catch(e => { console.warn('Client files unavailable:', e.message); return null; }),
     rpc('manager_daisy_calendar').catch(e => { console.warn('Daisy’s calendar unavailable:', e.message); return null; }),
+    rpc('manager_first_days').catch(e => { console.warn('First days unavailable:', e.message); return null; }),
   ]);
-  UNDONE = FS; REFS = TH; DCAL = DC;
+  UNDONE = FS; REFS = TH; DCAL = DC; YOURS = Array.isArray(FD) ? FD : [];
   BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
@@ -344,7 +345,7 @@ const circuit = (tree, phone, eng = {}) => {
 const WELCOME = [['call', 'calls'], ['sms', 'texts'], ['email', 'emails']]; let dpaNow = [], prepNow = [];
 const reached = (x, ch) => x.m.filter(q => q.ch === ch && q.out && !/fail|cancel|undeliver|bounce/i.test(q.st || ''));
 // The words behind a line: the message as it reads today for this person.
-let WORDS = null; const words = async () => WORDS ||= Promise.all([import('./dpa-readiness-templates.mjs?v=16'), import('./text-spacing.mjs'), import('./dpa-welcome-v2.mjs'), import('./first-text.mjs')]);
+let WORDS = null; const words = async () => WORDS ||= Promise.all([import('./dpa-readiness-templates.mjs?v=17'), import('./text-spacing.mjs'), import('./dpa-welcome-v2.mjs'), import('./first-text.mjs')]);
 const message = async (x, ch) => {
   const [T, S, W, F1] = await words(), a = x.as || {}, u = 'https://www.dpahelpcenter.com/', f = x.n.split(' ')[0], short = T.savingsShort(a), high = T.priceHigh(a), k = short?.hold ? 'nosave' : high ? 'price' : 'ready';
   const c = { firstName: f, state: 'FL', address: '30 N Gould St, Ste R, Sheridan, WY 82801', unsubscribeUrl: u, applicationUrl: u, savingsUrl: u, bookUrl: u, short, high };
@@ -395,7 +396,8 @@ const split = () => {
 };
 
 // Daisy's calendar: every call she has set, what kind it is, and how each one went.
-let DCAL = null;
+let DCAL = null, YOURS = []; // YOURS: three days, no answer. A person calls these.
+const yoursToCall = () => YOURS.map(q => ({ ...q, x: P.find(z => z.id === q.id || z.ids?.includes(q.id)) })).filter(q => q.x && inL(q.x));
 const CALLS = { first: 'Welcome calls', retry: 'Second tries', callback: 'Call backs' }, CALLS1 = { first: 'Welcome call', retry: 'Second try', callback: 'Call back' };
 const HOW = { started: 'Opened the application', callback: 'Picked a call back time', finished: 'Finished the application', talked: 'Talked', transferred: 'Connected to a person', not_interested: 'Not interested', stopped: 'Asked us to stop', wrong_person: 'Wrong person', voicemail: 'Left a voicemail' };
 const daisyCalendar = () => {
@@ -404,7 +406,8 @@ const daisyCalendar = () => {
   const real = done.filter(q => !q.test); sum.append(H('div', '', H('b', '', next.length), H('strong', '', 'Coming up'), H('small', '', next.length ? 'next: ' + when(next[0].at) : 'nothing set yet')), ...Object.entries(CALLS).map(([k, t]) => H('div', '', H('b', '', real.filter(q => q.kind === k).length), H('strong', '', t), H('small', '', 'made ' + WIN()))));
   const line = (q, how) => { const x = P.find(z => z.id === q.id || z.ids?.includes(q.id)), n = H('strong', '', (x?.n || q.name) + (q.test ? ' (test)' : '')); return H('div', '', n, H('span', '', (CALLS1[q.kind] || 'Call') + (q.why ? ': ' + q.why : '') + (q.note ? '. ' + q.note : '')), H('em', /^(no answer|didn)/.test(how) ? 'no' : '', how), H('time', '', when(q.at))); };
   box.append(sum, H('div', 'rf-l', ...next.map(q => line(q, q.text === 'sent' ? 'Confirmed by text' : q.text === 'failed' ? 'Text didn’t go' : 'Coming up')), ...done.slice(0, 40).map(q => line(q, HOW[q.how] || cap(q.how)))));
-  if (!next.length && !done.length) box.append(H('p', 'note', 'Every call Daisy sets or makes shows here.')); if (DCAL.on === false) box.append(H('p', 'note', 'Daisy’s calls are off.')); return box;
+  const mine = yoursToCall(); if (mine.length) box.append(H('div', 'rf-l', ...mine.map(q => { const a = H('a', '', 'Call'); if (q.x.ph) a.href = 'tel:+1' + q.x.ph; return H('div', '', H('strong', '', q.x.n), H('span', '', q.why), H('em', '', 'Your call'), H('time', '', q.x.ph ? a : 'No phone')); })));
+  if (!next.length && !done.length && !mine.length) box.append(H('p', 'note', 'Every call Daisy sets or makes shows here.')); if (DCAL.on === false) box.append(H('p', 'note', 'Daisy’s calls are off.')); return box;
 };
 const WIN = () => PAST().toLowerCase();
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -636,7 +639,7 @@ const phoneHome = () => {
   const seen = new Set(), up = L.filter(x => x.nx > new Date()).filter(x => { const k = x.em || x.id; return !seen.has(k) && seen.add(k); }).sort((a, b) => a.nx - b.nx), fu = (DCAL?.next || []).filter(q => !q.test || F.loc === 'All Florida');
   const flat = a => a.flatMap(([x, m]) => m.map(q => [x, q])).sort((a, b) => b[1].t - a[1].t), [C, S, E] = ['call', 'sms', 'email'].map(auto);
   const N = { Clients: [born_.length, 'Clients', born_.map(x => [x])], 'G-Camp': [0, 'From Google', born_.filter(x => x.src === 'G').map(x => [x])], 'I-Camp': [0, 'From Instagram', born_.filter(x => x.src === 'IG').map(x => [x])], Calls: [many(C), 'Automated calls', flat(C)], Texts: [many(S), 'Automated texts', flat(S)], Emails: [many(E), 'Automated emails', flat(E)],
-    'Follow-ups': [fu.length, 'Follow-up calls'], Booked: [0, 'Calls booked', L.filter(x => has(x, 'bk')).map(x => [x])], Upcoming: [up.length, 'Upcoming calls', up.map(x => [x, { t: x.nx, next: 1 }])] };
+    'Follow-ups': [fu.length + yoursToCall().length, 'Follow-up calls'], Booked: [0, 'Calls booked', L.filter(x => has(x, 'bk')).map(x => [x])], Upcoming: [up.length, 'Upcoming calls', up.map(x => [x, { t: x.nx, next: 1 }])] };
   ['G-Camp', 'I-Camp', 'Booked'].forEach(k => { N[k][0] = N[k][2].length; });
   const strip = H('div', 'strip'), list = H('div', 'card cust'), cal = daisyCalendar(), done = (x, ch) => reached(x, ch)[0];
   const paint = () => {

@@ -46,7 +46,7 @@ export async function shortBook(db:any,lead:string,state:string|null){
  return "dpahelpcenter.com/"+(state==="FL"?"35k":"call")+"?"+code;
 }
 
-async function compact(db:any,lead:string,links:{action:string,url:string}[]){
+export async function compact(db:any,lead:string,links:{action:string,url:string}[]){
  const token=verified(await db.rpc("prephub_mint_journey_link",{p_lead:lead,p_actions:links}));
  if(typeof token!=="string"||!/^[A-Za-z0-9_-]{22}$/.test(token))throw Error("DPA journey link unavailable");
  return "https://dpahelpcenter.com/j/#"+token;

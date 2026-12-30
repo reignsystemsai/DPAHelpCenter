@@ -23,7 +23,7 @@ for (const [stage, letter] of Object.entries(READY_LETTERS).filter(([k]) => k !=
   assert.match(sms, /^Hi Christopher,\n\n/); assert.match(sms, /It's DPA Help Center\./); assert.doesNotMatch(sms, /Doug/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 2, sms); assert.equal(dpaReadinessSmsSegments(sms).encoding, "GSM-7");
 });
 test("an email never goes out without an address and a way to unsubscribe", () => { assert.throws(() => renderDpaReadinessEmail("ready", { ...links, address: "", unsubscribeUrl: publisher.unsubscribeUrl })); });
-test("the Manager shows every letter and text word for word", () => { const s = TRACKS.find(t => t.id === "ready").steps(); assert.equal(s.filter(q => q.ch === "email").length, 14); assert.equal(s.filter(q => q.ch === "text").length, 10); });
+test("the Manager shows every letter and text word for word", () => { const s = TRACKS.find(t => t.id === "ready").steps(); assert.equal(s.filter(q => q.ch === "email").length, 15); assert.equal(s.filter(q => q.ch === "text").length, 15); });
 test("quiet hours preserve the delivery window in each Florida time zone", () => {
   const openingEastern = Date.parse("2026-12-07T14:00:00Z"), openingCentral = Date.parse("2026-12-07T15:00:00Z");
   assert.equal(deliveryWindow(openingEastern, localZone({ state: "GA" })), openingEastern);

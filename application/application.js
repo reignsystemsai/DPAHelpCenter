@@ -21,26 +21,26 @@
   const occupancy = [['PrimaryResidence','Primary residence'],['SecondHome','Second home'],['Investment','Investment property']];
   const address = [['street','Street address'],['unit','Unit'],['city','City'],['state','State',states],['postal','ZIP code']];
   const hasPartner = person => person.maritalStatus==='Unmarried' && person.domesticRelationship==='Yes';
-  const contact = [['firstName','Legal first name'],['middleName','Middle name'],['lastName','Legal last name'],['suffix','Suffix'],['email','Email','email'],['phone','Phone','tel'],['birthDate','Date of birth','date'],['maritalStatus','Marital status',['Married','Separated','Unmarried']],['dependents','Number of dependents','integer'],
+  const contact = [['firstName','Legal first name'],['middleName','Middle name'],['lastName','Legal last name'],['suffix','Suffix'],['email','Email','email'],['phone','Phone','tel'],['birthDate','Date of birth','date'],['citizenship','Citizenship or residency',[['USCitizen','U.S. citizen'],['PermanentResidentAlien','Permanent resident'],['NonPermanentResidentAlien','Non-permanent resident']]],['maritalStatus','Marital status',['Married','Separated','Unmarried']],['dependents','Number of dependents','integer'],
     ['dependentAges','Ages of dependents, like 4, 9, 12','text',person=>Number(person.dependents)>0],
     ['domesticRelationship','Does someone who isn’t your legal spouse have property rights like a spouse would?',yesNo,person=>person.maritalStatus==='Unmarried'],
     ['domesticType','Type of relationship',[['CivilUnion','Civil union'],['DomesticPartnership','Domestic partnership'],['RegisteredReciprocalBeneficiaryRelationship','Registered reciprocal beneficiary'],['Other','Other']],hasPartner],
     ['domesticState','State where it was formed',states,hasPartner]];
   const questions = [
-    ['occupy','Will you occupy the property as your primary residence?'],['priorOwnership','Have you owned a property in the past three years?'],
-    ['sellerRelationship','Do you have a family or business relationship with the seller?'],['borrowedFunds','Are you borrowing any funds for this transaction that you have not disclosed?'],
-    ['otherMortgage','Are you applying for another mortgage before closing?'],['otherCredit','Are you applying for other credit before closing?'],
-    ['cleanEnergyLien','Will the property be subject to a priority clean-energy lien?'],['cosigned','Are you a co-signer or guarantor on debt not disclosed here?'],
+    ['occupy','Will you occupy the property as your primary residence?'],['priorOwnership','Have you owned any part of another property in the past three years?',says=>says.occupy==='Yes'],
+    ['sellerRelationship','Do you have a family or business relationship with the seller?'],['borrowedFunds','Are you borrowing money for this home, or getting money from someone like the seller or a realtor, that isn’t on this application?'],
+    ['otherMortgage','Have you applied, or will you apply before closing, for a mortgage on another property that isn’t on this application?'],['otherCredit','Have you applied, or will you apply before closing, for any new credit, like a loan or credit card, that isn’t on this application?'],
+    ['cleanEnergyLien','Will the property have a lien that gets paid before the mortgage, like a clean-energy lien paid through property taxes?'],['cosigned','Are you a co-signer or guarantor on debt not disclosed here?'],
     ['judgments','Are there outstanding judgments against you?'],['delinquency','Are you delinquent or in default on a federal debt?'],
     ['lawsuit','Are you in a lawsuit where you may have personal financial liability?'],['deedInLieu','Have you transferred title in lieu of foreclosure in the past seven years?'],
-    ['shortSale','Have you completed a short sale in the past seven years?'],['foreclosure','Has a property been foreclosed on in the past seven years?'],
+    ['shortSale','In the past seven years, did you sell a home in a short sale or before foreclosure, where the lender took less than you owed?'],['foreclosure','Has a property been foreclosed on in the past seven years?'],
     ['bankruptcy','Have you declared bankruptcy in the past seven years?'],
     ['counseling','Have you completed a HUD-approved homebuyer class or counseling?'],
   ];
   const followUps = {
-    priorOwnership:[['priorUse','What type of property was it?',[['PrimaryResidence','Primary residence'],['FHASecondaryResidence','FHA secondary residence'],['SecondHome','Second home'],['Investment','Investment property']],says=>says.priorOwnership==='Yes'],
-      ['priorTitle','How did you hold title?',[['Sole','By yourself'],['JointWithSpouse','With your spouse'],['JointWithOtherThanSpouse','With someone else']],says=>says.priorOwnership==='Yes']],
-    borrowedFunds:[['borrowedAmount','How much are you borrowing?','money',says=>says.borrowedFunds==='Yes']],
+    priorOwnership:[['priorUse','What type of property was it?',[['PrimaryResidence','Primary residence'],['FHASecondaryResidence','FHA secondary residence'],['SecondHome','Second home'],['Investment','Investment property']],says=>says.occupy==='Yes' && says.priorOwnership==='Yes'],
+      ['priorTitle','How did you hold title?',[['Sole','By yourself'],['JointWithSpouse','With your spouse'],['JointWithOtherThanSpouse','With someone else']],says=>says.occupy==='Yes' && says.priorOwnership==='Yes']],
+    borrowedFunds:[['borrowedAmount','How much is it?','money',says=>says.borrowedFunds==='Yes']],
   };
   let rules, token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, agreed = false, attested = false, coAttested = false, busy = false;
   const ready = () => attested && (!together() || coAttested);
@@ -79,6 +79,8 @@
     wrapper.append(input);
     return wrapper;
   }
+  // Shown with their personal details like the 1003, saved with the declarations where the export reads it.
+  const said = person => { person.declarations ||= {}; return new Proxy(person,{get:(target,key)=>key==='citizenship'?target.declarations.citizenship:target[key],set:(target,key,value)=>{if(key==='citizenship')target.declarations.citizenship=value;else target[key]=value;return true;}}); };
   function row(record,options) {
     const container = node('div',null,'row');
     // The fourth part of an option says when it applies. It shows and hides as people answer.
@@ -280,7 +282,7 @@
     },
     () => {
       const person=draft.borrowers[0];
-      fields.append(row(person,contact),ssnField(person));
+      fields.append(row(said(person),contact),ssnField(person));
       // Homepage leads agreed when they gave their name. Only someone who never saw that form gets this one line, with nothing to check.
       if (!lender && !agreed) {
         const line = node('p','By continuing, you agree to our ','fine');
@@ -319,7 +321,7 @@
       const holder = draft.borrowers[1];
       if (choice === 'together') {
         const box = group('Co-borrower');
-        box.append(row(holder,contact),ssnField(holder));
+        box.append(row(said(holder),contact),ssnField(holder));
         fields.append(box);
         return;
       }
@@ -346,7 +348,7 @@
     () => fields.append(node('p','Buying a single-family home'),row(draft.loan,[['value','Home price','money'],['amount','Loan amount you want','money'],['occupancy','Intended occupancy',occupancy],...address])),
     () => applyForEach((box,p)=>{
       p.declarations ||= {};
-      box.append(row(p.declarations,[['citizenship','Citizenship or residency',[['USCitizen','U.S. citizen'],['PermanentResidentAlien','Permanent resident'],['NonPermanentResidentAlien','Non-permanent resident']]],...questions.flatMap(([key,label])=>[[key,label,yesNo],...(followUps[key]||[])])]));
+      box.append(row(p.declarations,questions.flatMap(([key,label,when])=>[[key,label,yesNo,when],...(followUps[key]||[])])));
       // Bankruptcy can be more than one chapter, so these are checkboxes.
       const chapters = node('div'), says = p.declarations;
       chapters.append(node('p','Which bankruptcy chapter? Check all that apply.'),...['7','11','12','13'].map(chapter=>checkbox('Chapter '+chapter,!!says.chapters?.includes(chapter),checked=>{
@@ -763,7 +765,7 @@
     const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
     qa=result.qa===true;
     // The same list the server checks (supabase/functions/prephub-application/complete.mjs).
-    rules=await import('/supabase/functions/prephub-application/complete.mjs?v=3');
+    rules=await import('/supabase/functions/prephub-application/complete.mjs?v=4');
     const typed = draft?.borrowers[0], focused = document.activeElement?.dataset?.key;
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
     if (lender) skippedSteps.delete(0); else skippedSteps.add(0); // privacy is on the homepage form
@@ -775,13 +777,15 @@
     if (result.submittedAt) {receipt(result.call);return;}
     // Anything they typed while it was opening is kept, and they stay in the box they were in.
     const kept = !qa && typed ? Object.entries(typed).filter(([,value])=>typeof value==='string' && value.trim()) : [];
+    const early = typed?.declarations?.citizenship;
+    if (early && !qa && !coBorrowerOnly) (draft.borrowers[0].declarations ||= {}).citizenship = early;
     if (kept.length && !coBorrowerOnly) {Object.assign(draft.borrowers[0],Object.fromEntries(kept));if (!skippedSteps.has(1) && !lender) step=1;}
     showEditor();
     if (step===1 && focused && !qa) {
       // Fill in place, so the keyboard stays open.
       const person = draft.borrowers[0];
       draft.borrowers[0] = Object.assign(typed,person);
-      fields.querySelectorAll('[data-key]').forEach(input=>{if (input!==document.activeElement && !input.value && person[input.dataset.key]!=null) {input.value=person[input.dataset.key];input.dispatchEvent(new Event('input',{bubbles:true}));}});
+      fields.querySelectorAll('[data-key]').forEach(input=>{if (input!==document.activeElement && !input.value && said(person)[input.dataset.key]!=null) {input.value=said(person)[input.dataset.key];input.dispatchEvent(new Event('input',{bubbles:true}));}});
       if (document.activeElement?.dataset?.key && !document.activeElement.value && person[document.activeElement.dataset.key]) {document.activeElement.value=person[document.activeElement.dataset.key];document.activeElement.select?.();}
     } else render();
     if (sendWhenOpen) {sendWhenOpen=false;editor.requestSubmit();}

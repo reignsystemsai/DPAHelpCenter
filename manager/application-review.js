@@ -137,7 +137,7 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
     const noPermission = names(person=>!person.creditPermission);
     const answers = people.map(person=>{
       const says = person.declarations || {};
-      return (people.length>1 ? (person.firstName || 'Borrower')+': ' : '')+'owned a home in the last 3 years: '+(says.priorOwnership || 'ask them')+', HUD class: '+(says.counseling || 'ask them');
+      return (people.length>1 ? (person.firstName || 'Borrower')+': ' : '')+'owned a home in the last 3 years: '+(says.occupy === 'No' ? 'not asked, they won’t live there' : says.priorOwnership || 'ask them')+', HUD class: '+(says.counseling || 'ask them');
     }).join('. ');
     return [
       ['permission','Have credit permission before pulling credit',noPermission ? 'Not on file for '+noPermission+'. Get it in writing.' : 'On file.'],

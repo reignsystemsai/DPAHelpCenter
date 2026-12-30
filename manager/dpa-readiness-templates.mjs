@@ -22,10 +22,10 @@ export const READY_LETTERS = Object.freeze({
   watched: { label: "They watched the video", when: "After they watch it", subject: "What questions do you have?",
     body: "Thanks for watching the video.\n\nWhat questions did it bring up for you? Reply and tell me, or pick a time and we’ll talk it through.\n\nIf you’re good to go, start your application. It helps to have your last two tax returns, your recent pay stubs and your bank statements close by.",
     buttons: [APPLY, CALL] },
-  start4: { label: "Still no application", when: "Day 4", subject: "What’s holding you up?",
-    body: "You’re ready to be matched, but I haven’t seen an application from you yet. What’s holding you up?\n\nIf it’s because you haven’t found a house, that’s okay. You don’t need one picked out to apply. Applying first shows you what you can afford, so you know where to look.\n\nIf it’s something else, reply and tell me. There’s usually a way to work through it.",
+  start4: { label: "Still no application", when: "Day 4", subject: "Is there anything holding you back?",
+    body: "Is there anything that’s holding you back?\n\nIf you haven’t found a house yet, that’s okay. You don’t need one picked out to apply. Applying first shows you what you can afford, so you know where to look.\n\nIf it’s something else, just reply and let me know. We’re here to help.",
     buttons: [APPLY, CALL],
-    text: "Hi {first}, it's DPA Help Center. We haven't seen your application yet. Is something holding you up? Text us back and let us know." },
+    text: "Hi {first}, it's DPA Help Center. We haven't seen your application yet. Is there anything holding you back? Text us back and let us know." },
   start10: { label: "Still no application", when: "Day 10", subject: "Let’s do it together",
     body: "If the application feels like a lot, let’s do it together.\n\nPick a time and have your pay stubs and tax returns close by. We’ll go through it on the phone, one question at a time.",
     buttons: [CALL, APPLY],
@@ -54,9 +54,30 @@ export const READY_LETTERS = Object.freeze({
     text: "Hi {first}, it's DPA Help Center. Are you still looking to buy a home? If your timing changed, just text us back and let us know. Reply STOP to opt out." },
   submitted: { label: "They apply", when: "Right away", subject: "I got your application",
     body: "Your application came through. Thank you.\n\nI’ll look it over and reach out to you about what comes next.\n\nUntil we talk, please don’t open new credit, finance a car or change jobs. Any of those can change your numbers. If one of them is about to happen, tell me first.",
-    buttons: [CALL],
-    text: "Hi {first}, it's DPA Help Center. We got your application, thank you. We'll look it over and reach out about what comes next. Until then, please don't open any new credit." }
+    buttons: [CALL] }
 });
+// The first 3 days after someone reaches 100%, by where their application is. {stop} and {tip} are the page they stopped on and the help for it.
+export const FIRST_DAYS = Object.freeze({
+  d2new: { subject: "{first}, your application is ready when you are", body: "Your application is ready when you are. It takes about 5 to 10 minutes, and it saves as you go.\n\nStuck on something? Reply and tell me.", buttons: [APPLY],
+    text: "Hi {first}, your application is ready when you are. It takes about 5 to 10 minutes, and it saves as you go:\n{apply}\n\nStuck on something? Text me back." },
+  d2open: { subject: "{first}, pick up where you left off", body: "{cheer} {stop}{tip}\n\nPick up right where you left off.\n\nNeed help? Reply and tell me.", buttons: [FINISH],
+    text: "Hi {first}, {cheer} {stop}{tip}\n\nPick up right where you left off:\n{apply}\n\nNeed help? Text me back." },
+  d3new: { subject: "Is there anything holding you back?", body: "Is there anything that’s holding you back?\n\nIf you haven’t found a house yet, that’s okay. You don’t need one picked out to apply.\n\nIf it’s something else, just reply and let me know. We’re here to help.", buttons: [APPLY] },
+  d3open: { subject: "Did you get stuck on something?", body: "Did you get stuck on something?\n\n{stop}{tip}\n\nIf a question stopped you, reply and tell me which one. I’ll help you with it.", buttons: [FINISH] },
+  missed: { text: "Hi {first}, it's Daisy with DPA Help Center. I just tried to call you about your application.\n\nIt takes about 5 to 10 minutes. Start here:\n{apply}\n\nIs there a better time to call? Text me a day and time." },
+  missedopen: { text: "Hi {first}, it's Daisy with DPA Help Center. I just tried to call you about your application. {stop}\n\nPick up right where you left off:\n{apply}\n\nIs there a better time to call? Text me a day and time." },
+  back: { text: "Hi {first}, it's Daisy with DPA Help Center. I called like we said, but I missed you.\n\nYour application is right here:\n{apply}\n\nWhat's a better time? Text me back." },
+  done: { text: "Hi {first}, we got your application. Congratulations! 🎉\n\nYour next step is a call with a DPA specialist to go over your numbers. Pick your time:\n{book}" },
+  donebooked: { text: "Hi {first}, we got your application. Congratulations! 🎉\n\nYour next step is your call with a DPA specialist, {booked}." }
+});
+const tidy = t => t.replace(/ +\n/g, "\n").replace(/ {2,}/g, " ").trim();
+const placed = (t, { stop, booked = "" }) => tidy(t.replace("{cheer}", stop && stop.n >= 8 ? "you're almost there!" : "you're off to a great start!").replace("{stop}", stop ? "You stopped at " + stop.page + ". " : "").replace("{tip}", stop ? stop.tip : "").replace("{booked}", booked));
+export function firstDaysText(key, { firstName, applicationUrl = "", bookUrl = "", stop = null, booked = "" } = {}) {
+  const words = FIRST_DAYS[key]?.text; if (!words) throw new RangeError("Unknown first days text: " + key);
+  if (words.includes("{apply}") && !applicationUrl || words.includes("{book}") && !bookUrl || words.includes("{booked}") && !booked) throw Error("The text is missing its link");
+  const first = cleanName(firstName);
+  return placed(words, { stop, booked }).replace(/ \{first\}/g, first ? " " + first : "").replace("{apply}", applicationUrl).replace("{book}", bookUrl);
+}
 // The first email for people the website matched to a loan instead of down payment assistance. It says what they just saw.
 const EXAMPLE = "This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.", DISCLAIMER = "This is not an approval. Programs are subject to availability, change, lender qualification and real estate contract negotiations.";
 export const MATCH_LETTERS = Object.freeze({
@@ -82,6 +103,7 @@ function safeUrl(value) {
   try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? url.href : ""; } catch { return ""; }
 }
 function stageOf(stage) {
+  if (Object.hasOwn(FIRST_DAYS, stage) && FIRST_DAYS[stage].body) return FIRST_DAYS[stage];
   if (Object.hasOwn(MATCH_LETTERS, stage)) return MATCH_LETTERS[stage];
   if (!Object.hasOwn(READY_LETTERS, stage)) throw new RangeError(`Unknown DPA readiness stage: ${stage}`);
   return READY_LETTERS[stage];
@@ -108,7 +130,7 @@ export function loanMatch(assessment) {
   return { letter: track === "bank" ? "bank" : gap >= 5000 ? "fhasave" : "fha", price, down, said: said[0], gap };
 }
 const usd = n => "$" + Math.round(n).toLocaleString("en-US");
-export function letterWords(stage, { firstName, state, short, loan, high } = {}) {
+export function letterWords(stage, { firstName, state, short, loan, high, stop = null } = {}) {
   const letter = stageOf(stage), first = cleanName(firstName), offer = dpaStateOffer(state);
   const words = {
     ...(loan ? { price: usd(loan.price), down: usd(loan.down), need: usd(loan.down + 1000), low: usd(loan.price * 0.035), high: usd(loan.price * 0.04), said: loan.said,
@@ -120,6 +142,7 @@ export function letterWords(stage, { firstName, state, short, loan, high } = {})
     money: offer.amount ? `In Florida, you could get up to ${offer.amount} toward your down payment / closing costs through ${offer.program}. That’s for those who qualify, and program rules apply.\n\n` : "",
     runsout: offer.amount ? "The last round of Hometown Heroes money was gone in about six months. When it runs out, everybody waits for the next one.\n\n" : "Down payment help is limited. When it runs out, everybody waits for the next round.\n\n"
   };
+  if (Object.hasOwn(FIRST_DAYS, stage)) { const curly = t => t.replace(/'/g, "’"), body = placed(letter.body, { stop }); return { subject: first ? letter.subject.replace("{first}", first) : letter.subject.replace(/^\{first\}, (.)/, (_, c) => c.toUpperCase()), greeting: first ? `Hey ${first},` : "Hey there,", paragraphs: curly(body).split("\n\n").filter(Boolean).map(t => t[0].toUpperCase() + t.slice(1)), buttons: letter.buttons }; }
   const fill = t => t.replace(/\{(\w+)\}/g, (_, k) => words[k] ?? "");
   const subject = first ? letter.subject.replace("{first}", first) : letter.subject.replace("{first}, y", "Y").replace(", {first}!", "!");
   return { subject, greeting: first ? `Hi ${first},` : "Hi,", paragraphs: fill(letter.body).split("\n\n").filter(Boolean), buttons: letter.buttons };
