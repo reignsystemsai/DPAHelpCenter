@@ -52,7 +52,7 @@ async function sendText(phone: string, words: string) {
 }
 async function textBooking(id: string) {
   const c = await rpc("welcome_text_to", { p_id: id }); if (!c?.phone || !c.lead) return { sent: false };
-  const o = await sendText(c.phone, `DPA Help Center: Hi ${String(c.first || "there").trim().split(/\s+/)[0]}, congratulations on finishing your application! Pick a time to go over your numbers with a DPA specialist: https://${await shortBook(db, c.lead, "FL")} Reply STOP to opt out.`);
+  const o = await sendText(c.phone, `DPA Help Center: Hi ${String(c.first || "there").trim().split(/\s+/)[0]}, congratulations on finishing your application! Pick a time to go over your numbers with a DPA specialist: ${await shortBook(db, c.lead, "FL")} Reply STOP to opt out.`);
   await db.from("lead_communications").insert({ lead_id: c.lead, channel: "sms", direction: "outbound", provider: "twilio", template_key: "daisy_booking_link", subject: "Link to pick a call time", summary: o.body.slice(0, 500), status: o.status, provider_message_id: o.sid, metadata: {}, occurred_at: new Date().toISOString() });
   return { sent: o.status === "sent" };
 }
