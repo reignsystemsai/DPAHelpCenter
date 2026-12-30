@@ -126,7 +126,10 @@ export async function makeJourneySms(db:any,job:any){
    if(dpaReadinessSmsSegments(body).segments>2)throw Error("DPA journey SMS is over two segments");
    return body;
  }
- const body=renderCompactDpaReadinessSms(stage,{firstName:job.first_name,bookUrl:await shortBook(db,job.lead_id,resolveDpaOfferState(lead))});
+ // The welcome text goes straight to the application, on a short personal link. No calendar.
+ const body=renderCompactDpaReadinessSms(stage,stage==="ready"
+  ?{firstName:job.first_name,applicationUrl:await compact(db,job.lead_id,[{action:"application",url:await application(db,job.lead_id)}])}
+  :{firstName:job.first_name,bookUrl:await shortBook(db,job.lead_id,resolveDpaOfferState(lead))});
  if(dpaReadinessSmsSegments(body).segments>2)throw Error("DPA journey SMS is over two segments");
  return body;
 }

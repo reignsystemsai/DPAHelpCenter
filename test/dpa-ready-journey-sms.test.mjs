@@ -6,7 +6,7 @@ const { makeJourneySms, makeJourneyEmail, stages, stageFor } = await import("../
 const { READY_LETTERS } = await import("../manager/dpa-readiness-templates.mjs");
 const lead = "11111111-2222-3333-4444-555555555555";
 const db = assessment => ({
-  async rpc(name) { return { data: { dpa_book_short_issue: "ABC234", prephub_autopilot_webinar_link: "room", prephub_issue_entry_link: "entry", prephub_issue_application_ref: "ref" }[name] ?? null }; },
+  async rpc(name) { return { data: { dpa_book_short_issue: "ABC234", prephub_autopilot_webinar_link: "room", prephub_issue_entry_link: "entry", prephub_issue_application_ref: "ref", prephub_mint_journey_link: "abcdefghijklmnopqrstuv" }[name] ?? null }; },
   from(table) { const c = { upsert: () => c, select: () => c, eq: () => c, maybeSingle: async () => ({ data: null }), single: async () => ({ data: table === "prephub_leads" ? { assessment } : { id: "video" } }) }; return c; },
 });
 const steps = [...Object.keys(stages).filter(s => s !== "ready"), "check_in_2027_01"];
@@ -26,4 +26,9 @@ test("texts come from the company, with the calendar when they need it", async (
 test("the database and the words agree on every step and every text", () => {
   const sql = readFileSync(new URL("../supabase/migrations/20261227060000_ready_letters.sql", import.meta.url), "utf8"), texts = /select p_step in \(([^)]+)\)/.exec(sql)[1];
   for (const [step, stage] of Object.entries(stages)) { assert.ok(sql.includes(`'${step}'`), step); assert.equal(texts.includes(`'${step}'`), Boolean(READY_LETTERS[stage].text), step); }
+});
+
+test("the welcome text carries a short application link and no calendar", async () => {
+  const t = await makeJourneySms(db({ state: "FL" }), { step: "ready", lead_id: lead, first_name: "Maria" });
+  assert.match(t, /welcome to DPA Help Center!/); assert.ok(t.includes("https://dpahelpcenter.com/j/#abcdefghijklmnopqrstuv")); assert.doesNotMatch(t, /35k|\/call\?/);
 });

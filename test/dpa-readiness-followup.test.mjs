@@ -6,7 +6,7 @@ import { TRACKS } from "../manager/nurture-tracks.mjs";
 import { deliveryWindow, localZone } from "../supabase/functions/prephub-sms/policy.mjs";
 const links = { savingsUrl: "https://www.dpahelpcenter.com/prephub/?view=savings", workshopUrl: "https://www.dpahelpcenter.com/v", applicationUrl: "https://www.dpahelpcenter.com/application/?ref=t", bookUrl: "https://www.dpahelpcenter.com/book/?t=1" };
 const publisher = { address: "Example address, Cheyenne, WY", unsubscribeUrl: "https://www.dpahelpcenter.com/unsubscribe/", firstName: "Maria" };
-for (const [stage, letter] of Object.entries(READY_LETTERS)) test(`${stage} reads like a letter from their DPA specialist`, () => {
+for (const [stage, letter] of Object.entries(READY_LETTERS).filter(([k]) => k !== "ready")) test(`${stage} reads like a letter from their DPA specialist`, () => {
   for (const state of ["FL", null]) {
     const e = renderDpaReadinessEmail(stage, { ...publisher, ...links, state });
     assert.match(e.html, /Hi Maria,/); assert.match(e.html, /Your DPA Specialist/); assert.match(e.html, /\(833\) 302-8953/); assert.doesNotMatch(e.html + e.text + e.subject, /doug|thompson|689-/i); assert.match(e.html, /Equal Housing Opportunity/);
@@ -53,4 +53,21 @@ test("a home price over 4.5 times their income gets what fits, and no booking li
   assert.equal(priceHigh({ home_price: 292500, household_income: 65000 }), null); assert.equal(priceHigh({ home_price: 290000, household_income: 65000 }), null);
   assert.equal(priceHigh({ home_price: 700000 }), null); assert.equal(priceHigh(null), null);
   assert.throws(() => renderCompactDpaReadinessSms("price", { firstName: "Maria" }));
+});
+
+test("the 100% ready welcome has one goal: start the application", () => {
+  for (const state of ["FL", null]) {
+    const e = renderDpaReadinessEmail("ready", { ...publisher, ...links, state });
+    assert.equal(e.subject, "Welcome, Maria! You’re 100% ready 🎉"); assert.match(e.html, /Welcome to DPA Help Center, Maria 🎉/);
+    assert.deepEqual(e.ctas, [["Start my application", links.applicationUrl]]); assert.doesNotMatch(e.html + e.text, /Book my call|\/book\/|\{|undefined|—|payment and closing/);
+    assert.match(e.html, /Your DPA Specialist/); assert.match(e.html, /\(833\) 302-8953/); assert.doesNotMatch(e.html + e.text, /doug|thompson|689-/i);
+    for (const t of [e.html, e.text]) { assert.match(t, /not an approval/); assert.match(t, /NMLS #1577487/); assert.match(t, /Equal Housing Opportunity/); assert.ok(t.includes(publisher.address) && t.includes(publisher.unsubscribeUrl)); }
+    if (state !== "FL") assert.doesNotMatch(e.html + e.text, /\$[1-9]|Hometown|In Florida/); else assert.match(e.html, /\$35,000/);
+  }
+  assert.equal(renderDpaReadinessEmail("ready", { ...publisher, ...links, firstName: "" }).subject, "Welcome! You’re 100% ready 🎉");
+  assert.match(renderDpaReadinessEmail("ready", { ...publisher, ...links, short: { said: "$2,500 to $5,000", price: 450000, gap: 500, hold: false } }).html, /One heads up on savings/);
+  assert.throws(() => renderDpaReadinessEmail("ready", { ...publisher, applicationUrl: "" })); assert.throws(() => renderDpaReadinessEmail("ready", { ...links, address: "", unsubscribeUrl: publisher.unsubscribeUrl }));
+  const sms = spaceText(renderCompactDpaReadinessSms("ready", { firstName: "Christopher", applicationUrl: "https://dpahelpcenter.com/j/#abcdefghijklmnopqrstuv" }));
+  assert.match(sms, /Start here:\nhttps:\/\/dpahelpcenter\.com\/j\/#abcdefghijklmnopqrstuv\n/); assert.match(sms, /Reply STOP to opt out\.$/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 2); assert.equal(dpaReadinessSmsSegments(sms).encoding, "GSM-7");
+  assert.throws(() => renderCompactDpaReadinessSms("ready", { firstName: "Maria", bookUrl: "x" }));
 });
