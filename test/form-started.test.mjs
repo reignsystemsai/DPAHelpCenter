@@ -24,10 +24,10 @@ import {text,email,link,first} from "../supabase/functions/form-finish/words.mjs
 import {finishBrief,finishClosings,finishTools} from "../supabase/functions/form-finish/daisy.mjs";
 import {followUp} from "../manager/form-started.mjs";
 const p={first:"MARIA lopez",token:"abcdefgh_-123456",may_contact:false},pub={business:"DPA Help Center",address:"30 N Gould St",nmls:"1",unsubscribeUrl:"https://x.co/u"};
-const line=/id="smsDisclosure"[^>]*>([^<]+)</.exec(html)[1];
-test("the switch starts off, its Terms name Daisy, and every record uses its exact words",()=>{
-  assert.doesNotMatch(/<input id="smsOptIn"[^>]*>/.exec(html)[0],/checked/);
-  assert.match(html,/<h3>Calls<\/h3><p>I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided\.<\/p>/); assert.ok(sql.includes(line.replaceAll("'","''"))); assert.ok(read("sms-terms/index.html").includes(line));
+test("the Terms name Daisy, and an older form keeps the answer given on it",()=>{
+  assert.match(html,/<h3>Calls<\/h3><p>[^<]*its AI assistant Daisy/);
+  assert.match(html,/dpaSaveLeadAndContinue\(f\.may_contact!==true\?false:/);
+  assert.ok(html.includes("Yes, I want calls and texts to help me get access to down payment assistance")&&sql.includes("Yes, I want calls and texts to help me get access to down payment assistance"));
   assert.ok(html.includes('form_version:"home-steps-2026-12-27"')&&sql.includes("home-steps-2026-12-27"));
 });
 test("the text",()=>{const t=text(p);assert.match(t,/^Hi Maria, it's DPA Help Center\./);assert.match(t,/Reply STOP to opt out\.$/);assert.ok(t.includes(link(p.token)));assert.ok(t.length<306);assert.match(t,/^[\x20-\x7e]+$/);});

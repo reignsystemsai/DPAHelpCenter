@@ -71,7 +71,7 @@ function voiceConsent(lead: any) {
 }
 function smsConsent(lead: any) {
   const c=lead.assessment?.sms_consent;
-  return c?.opted_in===true && c.disclosure_version==="2026-12-01" && c.capture_method==="optional_web_checkbox"
+  return c?.opted_in===true && ["2026-12-01 optional_web_checkbox","2026-12-30 contact_button"].includes(`${c.disclosure_version} ${c.capture_method}`)
     && Boolean(phoneNumber(lead.phone)) && phoneNumber(lead.phone)===phoneNumber(c.phone) && Number.isFinite(Date.parse(c.received_at));
 }
 function describe(row: any, state: any, tasks: any[]) {
