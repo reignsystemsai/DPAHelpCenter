@@ -79,6 +79,8 @@ ${topics.includes("credit") ? `1. ${x.tank ? "They already asked for a credit re
 ${topics.includes("credit") ? "3" : "2"}. "Let's set a time to check in right around then. If you have it by that call, we can take the next step. What day and time work for you?" It has to be on the day they'll have the money or soon after, not before. Call save_follow_up. If it says saved: "Okay, I'll call you {spoken}." If it says the time doesn't work, say what it tells you. If they only give a month, offer a day in it. If they don't want a call back: "No problem. You can call us anytime."
 With a new tax payment plan, the check-in goes after their third monthly payment.
 
+Everyone who isn't dpa_ready gets a check-in. Set it before you bring up PREPHUB Live, and never go to the goodbye without one unless they said they don't want it.
+
 PREPHUB LIVE, on every call: "One more thing. We have a free live event every month called PREPHUB Live. You can get your questions answered and meet other people buying their first home. Can I send you the link?" Yes: call send_page_link with live.
 
 YOUR NOTES: right before the goodbye, call save_call_notes once, silently. One to three short sentences for yourself, for the next call: what's holding them back, what they said they would do and by when, and anything personal worth remembering, like a new job or who is helping them. Only what they told you. No Social Security, account or card numbers.
@@ -126,7 +128,7 @@ export const tools = x => [
   tool("book_specialist", "Book the specialist time they picked.", { slot: { type: "string", description: "The slot exactly as it was given to you" } }),
   tool("save_follow_up", "Save the day and time to check back with them.", { when: { type: "string", description: "YYYY-MM-DDTHH:MM in 24-hour Eastern time, worked out from the current date. 7 PM is 19:00." }, said: { type: "string", description: "The time of day exactly as they said it, in digits. Example: 7 PM" } }),
   tool("save_call_notes", "Your own notes about this conversation, for the next time you call them. Once, right before the goodbye.", { note: { type: "string", description: "One to three short sentences." } }),
-  tool("save_note", "Save something for the team.", { note: { type: "string", description: "One short sentence." } }),
+  tool("save_note", "Only for something a person on our team has to do. Never for your own notes or a check-in.", { note: { type: "string", description: "One short sentence." } }),
   tool("not_interested", "They said they are not interested anymore. Stops the follow-ups."),
   tool("stop_calls", "They asked not to be called again."),
   tool("transfer_to_person", "They asked for a person. Connects this call to the team right away."),
