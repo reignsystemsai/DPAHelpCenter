@@ -620,7 +620,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261229-onetap">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20261230-oneline">
 <div id="dpaApp"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
@@ -809,10 +809,9 @@ app.innerHTML=`
 <input id="email" class="dpa-field" type="email" placeholder="Email Address" oninput="dpaValidateLead()">
 <div class="fx-ph"><span aria-hidden="true">+1</span><input id="phone" class="dpa-field" type="tel" inputmode="tel" placeholder="305-555-0123" aria-label="Phone Number, United States" autocomplete="tel" oninput="dpaFormatPhone(this);dpaValidateLead()"></div>
 </div>
-<div class="fx-ok"><label for="smsOptIn"><input id="smsOptIn" type="checkbox" onchange="dpaValidateLead()"><span><span id="smsDisclosure" data-version="2026-12-01">Yes, I want calls and texts to help me get access to down payment assistance</span> <button type="button" class="fx-tl" data-sheet>Terms</button></span></label></div>
 <p class="fx-partner" id="partnerNotice" hidden></p>
+<p class="fx-terms"><span id="contactLine" data-version="2026-12-30">By clicking <b>“Yes, I want help,”</b> you agree to be contacted by DPA Help Center by call, text and email about buying a home, including automated calls and texts and our virtual assistant, even if your number is on a do-not-call list. Reply STOP to end texts. Your consent is not required to buy.</span> <button type="button" data-sheet>Terms and Privacy Policy</button>.</p>
 <button type="button" id="leadNextBtn" class="dpa-submit" onclick="dpaSaveLeadAndContinue()" disabled>Yes, I want help</button>
-<p class="fx-terms">By tapping Yes, I want help, you agree to our <button type="button" data-sheet>Terms and Privacy Policy</button>.</p>
 </div>
 </div>
 <p id="repeatBuyerError" role="alert" hidden></p>
@@ -1229,8 +1228,9 @@ email:leadData.email||"",
 phone:(leadData.phone||"").replace(/\D/g,""),
 voice_consent:{requested:document.getElementById("voiceOptIn")?.checked===true,disclosure_version:"2026-12-01",capture_method:"optional_web_checkbox"},
 // The button they tap covers emails too, so there is no separate box to miss. It counts only for the wording that says so.
-marketing_email_consent:{opted_in:leadData.application_terms?.version==="2026-12-26",version:"2026-12-02",capture_method:"home_button"},
-sms_consent:{opted_in:document.getElementById("smsOptIn")?.checked===true,disclosure_version:document.getElementById("smsDisclosure").dataset.version,disclosure_text:document.getElementById("smsDisclosure")?.textContent||"",source_url:window.location.origin+window.location.pathname,client_submitted_at:new Date().toISOString()},
+marketing_email_consent:{opted_in:["2026-12-26","2026-12-30"].includes(leadData.application_terms?.version),version:"2026-12-02",capture_method:leadData.application_terms?.version==="2026-12-30"?"contact_button":"home_button"},
+// Their tap on the button is the yes to calls and texts. Someone who began on the older form keeps the answer they gave there.
+sms_consent:{opted_in:!!leadData.contact_ok,disclosure_version:leadData.contact_ok==="button"?DPA_CONTACT.version:"2026-12-01",disclosure_text:dpaContactWords(),source_url:window.location.origin+window.location.pathname,client_submitted_at:new Date().toISOString()},
 readiness_score:Number(leadData.readiness_score)||0,
 credit_score:Number(leadData.credit_score)||0,
 household_income:Number(leadData.household_income)||0,
@@ -1272,7 +1272,7 @@ function dpaSaveStart(step){
 try{localStorage.setItem("dpa_form_key",leadData.lead_id)}catch{/* only used to show who is here */}
 try{
 fetch(SUPABASE_URL+"/rest/v1/rpc/form_start",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY},
-body:JSON.stringify({p:{lead_id:leadData.lead_id,first_name:leadData.first_name,last_name:leadData.last_name,email:leadData.email,phone:leadData.phone,city:leadData.city,zip:leadData.zip,home_price:Number(leadData.home_price)||0,may_contact:document.getElementById("smsOptIn")?.checked===true,contact_wording:document.getElementById("smsDisclosure")?.textContent||"",state:leadData.state,step:step==="employment"?"job":step,agreed_text:leadData.application_terms?.text||"",agreed_version:leadData.application_terms?.version||"",source:new URLSearchParams(location.search).get("utm_source")||""}})}).catch(()=>{});
+body:JSON.stringify({p:{lead_id:leadData.lead_id,first_name:leadData.first_name,last_name:leadData.last_name,email:leadData.email,phone:leadData.phone,city:leadData.city,zip:leadData.zip,home_price:Number(leadData.home_price)||0,may_contact:!!leadData.contact_ok,contact_wording:dpaContactWords(),state:leadData.state,step:step==="employment"?"job":step,agreed_text:leadData.application_terms?.text||"",agreed_version:leadData.application_terms?.version||"",source:new URLSearchParams(location.search).get("utm_source")||""}})}).catch(()=>{});
 }catch{/* the form carries on */}
 }
 
@@ -1530,9 +1530,12 @@ try{
 }
 }
 
-window.dpaSaveLeadAndContinue=function(){
+const DPA_CONTACT={version:document.getElementById("contactLine").dataset.version,text:document.getElementById("contactLine").textContent};
+function dpaContactWords(){return leadData.contact_ok==="button"?DPA_CONTACT.text:leadData.contact_ok==="box"?"Yes, I want calls and texts to help me get access to down payment assistance":"";}
+window.dpaSaveLeadAndContinue=function(earlier){
 dpaValidateLead();
 if(document.getElementById("leadNextBtn").disabled)return;
+leadData.contact_ok=earlier===undefined?"button":earlier;
 if(leadData.first_home==="no")return dpaSubmitRepeatBuyer();
 if(leadSubmitted){
 dpaGoToStep(3);
@@ -1542,19 +1545,19 @@ return;
 leadData.submission_stage="Lead Info Captured - Not Submitted Yet";
 leadSubmitted=true;
 // One agreement for everything, including the application. The words they saw are saved with the lead.
-leadData.application_terms={version:"2026-12-26",accepted_at:new Date().toISOString(),text:"By tapping Yes, I want help, you agree to our Terms and Privacy Policy."};
+leadData.application_terms={version:DPA_CONTACT.version,accepted_at:new Date().toISOString(),text:DPA_CONTACT.text+" Terms and Privacy Policy."};
 
 document.getElementById("leadNextBtn").disabled=true;
 document.getElementById("leadNextBtn").textContent="Saved";
 
 updateHiddenPayload();
 dpaSaveStart("credit");
-window.DpaPartner?.started?.({name:`${leadData.first_name} ${leadData.last_name}`,email:leadData.email,phone:leadData.phone,may_contact:document.getElementById("smsOptIn")?.checked===true});
+window.DpaPartner?.started?.({name:`${leadData.first_name} ${leadData.last_name}`,email:leadData.email,phone:leadData.phone,may_contact:!!leadData.contact_ok});
 
 setTimeout(()=>dpaGoToStep(3),300);
 };
 
-// A reminder's button brings them back to their own form. Finish my results opens the questions; Turn on calls and texts opens the switch.
+// A reminder's button brings them back to their own form. Finish my results opens the questions; Turn on calls and texts opens the button that says yes to both.
 (async()=>{
 const q=new URLSearchParams(location.search),token=q.get("finish"),texts=q.get("texts")==="1";
 if(!token)return;
@@ -1568,11 +1571,10 @@ Object.assign(leadData,{lead_id:f.lead_id,first_home:"yes",city:f.city||"",state
 document.getElementById("leadIdField").value=f.lead_id;
 for(const [id,v] of [["firstName",f.first_name],["lastName",f.last_name],["email",f.email],["phone",f.phone]])document.getElementById(id).value=v||"";
 dpaFormatPhone(document.getElementById("phone"));
-document.getElementById("smsOptIn").checked=f.may_contact===true;
 if(f.home_price){document.getElementById("homePriceSlider").value=f.home_price;dpaUpdateEstimate(f.home_price);}
 dpaGoToStep(2);
-if(texts||!f.agreed_text)return document.querySelector(".fx-ok").scrollIntoView({block:"center"});
-dpaSaveLeadAndContinue();
+if(texts||!f.agreed_text)return document.querySelector(".fx-terms").scrollIntoView({block:"center"});
+dpaSaveLeadAndContinue(f.may_contact!==true?false:f.agreed_version===DPA_CONTACT.version?"button":"box");
 // They agreed when they first tapped the button, so that time and those words are what we keep.
 leadData.application_terms={version:f.agreed_version,accepted_at:f.agreed_at,text:f.agreed_text};
 updateHiddenPayload();
@@ -1900,6 +1902,6 @@ updateHiddenPayload();
 })();
 </script>
 </div>
-<dialog id="sheet" aria-labelledby="sheetTitle"><h2 id="sheetTitle">Terms and privacy</h2><h3>Your application</h3><p>If I start an application, I’ve read the Privacy Policy and agree to save and submit my application electronically to DPA Help Center.</p><p>Calls and texts below apply only if I turn on the switch.</p><h3>Emails</h3><p>DPA Help Center may email me about my homebuying request, my PREPHUB plan, homebuyer tips, live events and reminders. I can unsubscribe at any time.</p><h3>Calls</h3><p>I agree to be called by DPA Help Center, including by its AI assistant Daisy, at the number provided.</p><h3>Texts</h3><p>I agree to receive recurring automated text messages from DPA Help Center about my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of purchase or receiving services.</p><h3>Full policies</h3><p><a href="/terms/" target="_blank" rel="noopener">Terms</a> · <a href="/sms-terms/" target="_blank" rel="noopener">SMS Terms</a> · <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a></p><button type="button" data-close>Close</button></dialog>
+<dialog id="sheet" aria-labelledby="sheetTitle"><h2 id="sheetTitle">Terms and privacy</h2><h3>Your application</h3><p>If I start an application, I’ve read the Privacy Policy and agree to save and submit my application electronically to DPA Help Center.</p><p>Tapping Yes, I want help is my yes to the emails, calls and texts below.</p><h3>Emails</h3><p>DPA Help Center may email me about my homebuying request, my PREPHUB plan, homebuyer tips, live events and reminders. I can unsubscribe at any time.</p><h3>Calls</h3><p>I agree to be called by DPA Help Center, including automated calls and calls from its AI assistant Daisy, at the number provided, even if it is on a do-not-call list. I can ask to stop at any time.</p><h3>Texts</h3><p>I agree to receive recurring automated text messages from DPA Help Center about buying a home, my PrepHub preparation, account access, appointments, and requested callbacks at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of purchase. To get help without texts, call 1-833-302-8953 or email info@dpahelpcenter.com.</p><h3>Full policies</h3><p><a href="/terms/" target="_blank" rel="noopener">Terms</a> · <a href="/sms-terms/" target="_blank" rel="noopener">SMS Terms</a> · <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a></p><button type="button" data-close>Close</button></dialog>
 </body>
 </html>

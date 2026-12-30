@@ -17,8 +17,7 @@ export const phoneNumber = (value: unknown) => {
 };
 function hasSeparateSmsConsent(lead: any) {
   const consent = lead.assessment?.sms_consent;
-  return consent?.opted_in === true && consent.disclosure_version === "2026-12-01" &&
-    consent.capture_method === "optional_web_checkbox" && Number.isFinite(Date.parse(consent.received_at)) &&
+  return consent?.opted_in === true && ["2026-12-01 optional_web_checkbox", "2026-12-30 contact_button"].includes(`${consent.disclosure_version} ${consent.capture_method}`) && Number.isFinite(Date.parse(consent.received_at)) &&
     Boolean(phoneNumber(lead.phone)) && phoneNumber(consent.phone) === phoneNumber(lead.phone);
 }
 function validUrl(link: unknown) {
