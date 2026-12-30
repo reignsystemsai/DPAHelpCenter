@@ -6,7 +6,7 @@ const read = f => readFileSync(new URL('../'+f, import.meta.url), 'utf8');
 
 function page({session=null, known=null, codeOk=true}={}) {
   const calls=[], nodes=new Map();
-  const make=id=>({id,hidden:false,textContent:'',value:'',children:[],on:{},style:{},classList:{add(){},remove(){},toggle(){}},
+  const make=id=>({id,hidden:false,textContent:'',value:'',children:[],on:{},style:{},classList:{add(){},remove(){},toggle(){}},dataset:{},add(){},querySelectorAll:()=>[],
     elements:{namedItem:()=>make('f')},addEventListener(t,f){this.on[t]=f;},append(...c){this.children.push(...c);},before(n){nodes.set(n.id,n);},
     replaceChildren(){},setAttribute(){},remove(){nodes.delete(this.id);},focus(){},querySelector:()=>make('q'),scrollIntoView(){}});
   const el=id=>{if(id==='application-code')return nodes.get(id)||null;if(!nodes.has(id))nodes.set(id,make(id));return nodes.get(id);};
@@ -15,7 +15,7 @@ function page({session=null, known=null, codeOk=true}={}) {
   const url=new URL('https://www.dpahelpcenter.com/application/?lead=DPA-1');
   const ctx={URL,URLSearchParams,FormData:class{},Option:class{},setTimeout,console,crypto:globalThis.crypto,location:url,history:{replaceState(){}},
     window:{supabase:{createClient:()=>client},addEventListener(){}},
-    document:{getElementById:el,querySelector:el,createElement:t=>make(t),visibilityState:'visible',addEventListener(){}},
+    document:{getElementById:el,querySelector:el,createElement:t=>make(t),createTextNode:t=>make(t),visibilityState:'visible',addEventListener(){}},
     localStorage:{getItem(){},setItem(){}},sessionStorage:{getItem:()=>known&&JSON.stringify(known)},
     fetch:async(u,o)=>{const b=JSON.parse(o.body);calls.push([b.action,b]);
       if(b.action==='start_intake')return{ok:true,json:async()=>({ok:true,startId:'s1'})};

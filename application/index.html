@@ -7,21 +7,20 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://fklchtsxahepzfzgcqdp.supabase.co; style-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Application | DPA Help Center</title>
-<link rel="stylesheet" href="/application/application.css?v=20261229-code">
+<link rel="preconnect" href="https://fklchtsxahepzfzgcqdp.supabase.co" crossorigin>
+<link rel="modulepreload" href="/supabase/functions/prephub-application/complete.mjs?v=3">
+<link rel="stylesheet" href="/application/application.css?v=20261230-instant">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js" integrity="sha384-qafw21c/iciq0VXsi9FzkfoQv5I/V0iqE4lSNcKXPnW9/UTJLnv5CcN4FHxVLnKg" crossorigin="anonymous"></script>
-<script defer src="/prephub/entry-auth.js?v=3"></script>
-<script defer src="/application/application.js?v=27-no-form"></script>
+<script defer src="/prephub/entry-auth.js?v=4"></script>
+<script defer src="/application/application.js?v=28-instant"></script>
 <script defer src="/book/go.js"></script>
 </head>
 <body>
 <header><div class="wrap"><a class="brand" href="/" aria-label="DPA Help Center home"><span><img src="/assets/logo/dpa-help-center.svg" alt="DPA Help Center" width="114" height="64" class="logo"></span><i></i></a></div></header>
 <main class="wrap">
-  <section id="intro">
-    <div id="application-offer" aria-live="polite">
-      <h1 id="application-offer-title">Assistance Starts Here</h1>
-      <p id="application-offer-qualification" class="qualification" hidden>For those who qualify. Program rules apply.</p>
-    </div>
-    <p id="opening">Opening your application…</p>
+  <section id="intro" hidden>
+    <h1>Open your application</h1>
+    <p id="opening"></p>
     <form id="application-start" method="post" hidden>
       <div class="row">
         <label class="field">First name <input name="firstName" autocomplete="given-name" maxlength="100" required></label>

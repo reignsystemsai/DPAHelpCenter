@@ -55,13 +55,15 @@ function browser(url, destination = 'application', applicationResult) {
   const listeners = new Map();
   const state = {value:'',addEventListener(type,listener){listeners.set(type,listener);}};
   const element = id => {
-    if(!nodes.has(id)) nodes.set(id,{hidden:false,textContent:'',elements:{namedItem:()=>state},addEventListener(){},querySelector:()=>element('child')});
+    if(!nodes.has(id)) nodes.set(id,make());
     return nodes.get(id);
   };
+  const make = () => ({hidden:false,textContent:'',dataset:{},elements:{namedItem:()=>state},addEventListener(){},append(){},add(){},replaceChildren(){},setAttribute(){},focus(){},
+    querySelector:()=>make(),querySelectorAll:()=>[]});
   const context = {
-    URL, URLSearchParams, encodeURIComponent,
+    URL, URLSearchParams, encodeURIComponent, Option:class{},
     window:{supabase:{createClient:()=>client},addEventListener(){}},
-    document:{getElementById:element,querySelector:element,visibilityState:'visible'},
+    document:{getElementById:element,querySelector:element,visibilityState:'visible',createElement:make,createTextNode:make,addEventListener(){}},
     location:{
       get hash(){return current.hash;},
       get search(){return current.search;},
@@ -94,7 +96,7 @@ test('fresh application tab signs in and requests the specific verified lead wit
   vm.runInNewContext(read('application/application.js'), f.context);
   await new Promise(setImmediate);
   assert.deepEqual(f.calls.filter(([kind])=>kind !== 'tracking'), [
-    ['exchange',entryToken], ['verify','verified-otp','email'], ['claim_prephub_lead',lead],
+    ['exchange',entryToken], ['verify','verified-otp','email'],
     ['load','Bearer verified-session',{action:'load',leadReference:lead}],
   ]);
   assert(f.calls.some(([,url,body])=>String(url).endsWith('action=application-visit') && JSON.parse(body).ref === referral));
@@ -128,27 +130,10 @@ test('the 75% email link verifies a signup token and reaches its intended prepar
 });
 
 
-test('public application offer follows the selected state and hides amount and qualification for unknown', () => {
-  const f = browser(site + '/application/');
+test('the borrower page is on screen before any details arrive', async () => {
+  const f = browser(site + '/application/#entry=' + entryToken, 'application', {leadState:'FL', step:0});
   vm.runInNewContext(read('application/application.js'), f.context);
-  for (const [state, title, qualified] of [
-    ['', 'Assistance Starts Here', false],
-    ['FL', 'Get up to $35,000', true],
-    ['GA', 'Get up to $12,500', true],
-    ['', 'Assistance Starts Here', false],
-  ]) {
-    f.selectState(state);
-    assert.equal(f.element('application-offer-title').textContent, title);
-    assert.equal(f.element('application-offer-qualification').hidden, !qualified);
-  }
-});
-
-test('one-tap Georgia lead sees the saved-state amount in the authenticated workspace', async () => {
-  const f = browser(site + '/application/#entry=' + entryToken, 'application', {leadState:'GA', step:0});
-  vm.runInNewContext(read('application/application.js'), f.context);
-  await new Promise(setImmediate);
-  assert.equal(f.element('application-offer-title').textContent, 'Get up to $12,500');
-  assert.equal(f.element('application-offer-qualification').hidden, false);
-  assert.equal(f.element('intro').hidden, false);
   assert.equal(f.element('workspace').hidden, false);
+  assert.equal(f.element('intro').hidden, true);
+  assert.equal(f.element('step-title').textContent, 'Borrower');
 });

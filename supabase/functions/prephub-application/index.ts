@@ -261,7 +261,10 @@ Deno.serve(async (req: Request) => {
     }
     const token = req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
     if (!token) throw new RequestError('Sign in to continue.', 401);
-    const {data: auth, error: authError} = await db.auth.getUser(token);
+    // Everything that can be looked up at the same time is, so the page fills in quickly.
+    const configuredKey = Deno.env.get('PREPHUB_APPLICATION_ENCRYPTION_KEY');
+    const [{data: auth, error: authError}, storedKey] = await Promise.all([db.auth.getUser(token),
+      configuredKey ? null : db.rpc('prephub_application_encryption_key')]);
     if (authError || !auth.user) throw new RequestError('Sign in again to continue.', 401);
     const uid = auth.user.id;
     if (body.action === 'redeem_start') {
@@ -281,8 +284,6 @@ Deno.serve(async (req: Request) => {
       return reply({qa:true,draft,revision:0,step:1,consented:true,
         noticeVersion,lender:'',disclosuresUrl:disclosuresUrl.href});
     }
-    const configuredKey = Deno.env.get('PREPHUB_APPLICATION_ENCRYPTION_KEY');
-    const storedKey = configuredKey ? null : await db.rpc('prephub_application_encryption_key');
     check(storedKey?.error);
     const rawKey = configuredKey || storedKey?.data;
     if (!rawKey) throw new RequestError('Secure storage is temporarily unavailable.',503);
@@ -398,7 +399,11 @@ Deno.serve(async (req: Request) => {
     check(lead.error);
     if (!lead.data) throw new RequestError('No application is linked to this account yet.', 404);
     const record = lead.data;
-    const operation = await db.from('lead_operations').select('archived_at,deleted_at').eq('lead_id',record.id).maybeSingle();
+    const [operation, row, prepared] = await Promise.all([
+      db.from('lead_operations').select('archived_at,deleted_at').eq('lead_id',record.id).maybeSingle(),
+      db.from('prephub_applications').select(metadata+',encrypted_payload').eq('lead_id', record.id).eq('user_id', uid).maybeSingle(),
+      body.action === 'load' ? db.from('prephub_credit_workbooks').select('content').eq('lead_id',record.id).eq('user_id',uid).maybeSingle() : null,
+    ]);
     check(operation.error);
     if (operation.data?.deleted_at || operation.data?.archived_at) {
       throw new RequestError('This application record is unavailable.',404);
@@ -409,8 +414,6 @@ Deno.serve(async (req: Request) => {
       });
       check((await borrower.rpc('claim_prephub_lead',{p_lead_id:record.lead_id})).error);
     }
-    const row = await db.from('prephub_applications').select(metadata+',encrypted_payload')
-      .eq('lead_id', record.id).eq('user_id', uid).maybeSingle();
     check(row.error);
     const scope = record.id + ':' + uid;
     const previous = row.data ? await decryptApplication(key, scope, row.data.encrypted_payload) : null;
@@ -452,7 +455,7 @@ Deno.serve(async (req: Request) => {
         if (draft.borrowers.length > 1 && draft.coBorrower !== 'together') draft.borrowers[1] = {email:draft.borrowers[1].email};
       }
       else {
-        const workbook = await db.from('prephub_credit_workbooks').select('content').eq('lead_id',record.id).eq('user_id',uid).maybeSingle();
+        const workbook = prepared!;
         check(workbook.error);
         const household = workbook.data?.content?.household_income;
         const samePerson = (first: unknown, last: unknown) =>

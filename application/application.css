@@ -43,7 +43,6 @@ button:disabled{opacity:.45;cursor:default}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:26px}.actions .primary{grid-column:1/-1;grid-row:1;min-height:56px;font-size:17px}
 :is(button,a,summary,.check input):focus-visible{outline:2px solid var(--navy);outline-offset:3px}
 /* the steps: one line that slides sideways on phones */
-.working #application-offer h1{margin:20px 0 0;font-size:22px;letter-spacing:-.02em;line-height:1.25}.working .qualification{font-size:14px}
 #steps{display:flex;gap:24px;overflow-x:auto;margin:16px 0 0;border-bottom:1px solid var(--line);scrollbar-width:none}#steps::-webkit-scrollbar{display:none}
 #steps button{flex:none;min-height:46px;padding:0;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted);font-size:15px;opacity:1}#steps button:disabled{color:#8A93A8}
 #steps button[aria-current=step]{border-bottom-color:var(--red);color:var(--navy);font-weight:600}
