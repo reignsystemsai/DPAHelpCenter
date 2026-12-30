@@ -24,7 +24,8 @@ START: your first line has already been said: "${trackOpening(x)}" Don't say it 
 
 OPENING: "Hi ${n}, this is Daisy, the virtual assistant with DPA Help Center${x.back ? ", calling back like we said" : ""}. ${c.say}" Then stop and listen.
 Help them do the one thing this call is for. If now isn't a good time, ask: "What's a good day and time to call you back?" Save it with save_callback, using the exact time they said. If it says saved: "Okay, I'll call you {spoken from the result}." If it says the time doesn't work, say what it tells you and ask for another time. A weekday with no date means the next one coming up.
-${["approvedcall", "meet3"].includes(x.touch) ? `THEY GIVE A DAY AND TIME FOR THE REALTOR: call save_realtor_time with the full date. If it says sent: "Perfect. I'll let your realtor know, and they'll confirm it with you." If not: save the day and time with save_note and say the same thing. Only a day or only a time: ask for the missing part.\n` : ""}If something is wrong, listen, save it with save_note, and offer: "I can connect you with someone right now. Would you like that?" Yes: call transfer_to_person.
+${["approvedcall", "meet3"].includes(x.touch) ? `THEY GIVE A DAY AND TIME FOR THE REALTOR: call save_realtor_time with the full date. If it says sent: "Perfect. I'll let your realtor know, and they'll confirm it with you." If not: save the day and time with save_note and say the same thing. Only a day or only a time: ask for the missing part.\n` : ""}THEY ARE WAITING ON SOMETHING, or ask you to check back another week: ask "When should I check back?" Then call save_hold with the reason and the date. If it says saved: "Okay, I'll check back {spoken from the result}." No date yet: ask for their best guess. A call back later today or tomorrow is save_callback, not save_hold.
+If something is wrong, listen, save it with save_note, and offer: "I can connect you with someone right now. Would you like that?" Yes: call transfer_to_person.
 
 GOODBYE, on every call:
 1. Say this whole question once: "${SIGNATURE}" Then stop and wait for their answer.
@@ -58,6 +59,6 @@ RULES
 Never use preambles. Use tools silently, with nothing said before or about them.`;
 }
 export function trackTools(x) {
-  const keep = ["save_callback", "save_note", "stop_calls", "transfer_to_person", "end_call", ...(x.touch === "book3" ? ["text_booking_link"] : [])];
+  const keep = ["save_callback", "save_hold", "save_note", "stop_calls", "transfer_to_person", "end_call", ...(x.touch === "book3" ? ["text_booking_link"] : [])];
   return [...welcomeTools().filter(t => keep.includes(t.name)), ...(["approvedcall", "meet3"].includes(x.touch) ? [{ type: "function", name: "save_realtor_time", description: "Send their realtor the day and time that work for the client.", parameters: { type: "object", properties: { when: { type: "string", description: "The day and time in plain words, with the date. Example: Friday, January 8 at 2 PM" } }, required: ["when"], additionalProperties: false } }] : [])];
 }

@@ -1,10 +1,11 @@
 // Motherboard: Today, Texts, Emails, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
-import { road } from './road.mjs?v=1';
+import { road } from './road.mjs?v=2';
+import { stepBody } from './steps.mjs?v=1';
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
-import { nurture } from './nurture-tracks.mjs?v=25';
+import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=26';
 import { inboxes } from './inboxes.mjs?v=3';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
@@ -373,6 +374,9 @@ const showWelcome = id => {
   const said = x => ch === 'email' ? 'No email yet' : !x.txt ? 'Hasn’t agreed to calls and texts' : ch === 'call' && x.as?.savings_range === '0' ? 'No call: $0 saved' : ch === 'call' ? 'Not called yet' : 'No text yet';
   glass(n + ' of ' + people.length + ' ' + word, ...(people.length ? people.map(x => { const q = reached(x, ch)[0]; return personCard(x, q ? cap(q.st || 'sent') + ' · ' + arrived(q.t) : said(x), !q, ch === 'call' ? null : ch); }) : [H('p', 'note', 'Nobody here in this window.')]));
 };
+// Tap a step on the map: who is there now, then everything that goes out at that step.
+const STEP_NO = { 'Loan application': 2, Lender: 5, Realtor: 6, Showings: 7, Contract: 8, 'Escrow deposit': 9, 'Home inspector': 10, 'Title company': 11, 'Home insurance': 12, Appraisal: 13, Underwriting: 14, 'Clear to close': 15, Closed: 16 };
+const showStep = n => glass('Step ' + n + ': ' + Object.keys(STEP_NO).find(k => STEP_NO[k] === n), RD.row(n), stepBody(n, readySteps(), { clean: cleanWords }));
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
   const lender = x => x.la, realtor = x => x.ac || filled(x, 'realtorName', 'realtorPhone') || shown(x), loan = x => x.ap || x.sb || x.la;
@@ -384,7 +388,7 @@ const split = () => {
   // The person each referral goes to sits right under the section it came from.
   const got = k => x => x.ref.some(q => q.kind === k && q.status === 'sent'), lost = k => n(p, x => x.ref.some(q => q.kind === k && ['failed', 'uncertain'].includes(q.status))), who = k => lost(k) ? lost(k) + ' didn’t go' : REFS?.partners?.[k] || 'open spot';
   // [name, second line, people, page, children]
-  const step = (name, sub, f, ...kids) => [name, sub, n(d, f), 'crm', kids];
+  const step = (name, sub, f, ...kids) => [name, sub, n(d, f), 'step:' + STEP_NO[name], kids];
   const tree = ['Clients came in', WIN(), A.length, '', [
     ['DPA Department', '100% ready', d.length, 'crm', [step('Loan application', '', loan, step('Lender', 'pre-approval', lender, step('Realtor', wait ? wait + ' waiting' : 'after approval', realtor, step('Showings', 'homes toured', shown, step('Contract', 'offer accepted', deal, step('Escrow deposit', 'usually due in 3 days', escrow,
       step('Home inspector', '', look, step('Appraisal', '', price, step('Underwriting', '', under, step('Clear to close', 'everything is in', clear, step('Closed', 'keys in hand', done))))), step('Title company', '', w('title')), step('Home insurance', '', w('home'))))))))]],
@@ -397,7 +401,7 @@ const split = () => {
   if (key === mapKey && mapCard?.closest('.view.active')) return mapCard;
   mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree, false, eng) + circuit(tree, true, eng);
   box.querySelectorAll('[data-eng]').forEach(g => { const go = () => showWelcome(g.dataset.eng); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
-  box.querySelectorAll('[data-go]').forEach(g => { const go = () => nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+  box.querySelectorAll('[data-go]').forEach(g => { const go = () => g.dataset.go.startsWith('step:') ? showStep(+g.dataset.go.slice(5)) : nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   return mapCard = H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
 };
 
@@ -627,7 +631,7 @@ const HOME = {
 const RD = road({ rpc, client: supabaseClient, glass, shut: () => GLASS.close(), people: () => P, reload: () => load().then(() => all()).catch(e => console.warn('Refresh failed:', e.message)), toast: t => typeof showToast === 'function' && showToast(t) });
 const BT = bdmTeams({ client: supabaseClient, inTime: inT, redraw: () => all(), top: () => { const t = bar('', () => 0); [...t.querySelectorAll('select')].slice(0, -1).forEach(q => q.remove()); t.prepend(H('h2', 'cv-wm', 'DOUG’S ', H('span', '', 'TEAM'))); return t; } });
 
-const NT = nurture({ people: () => P, client: supabaseClient, redraw: () => all() });
+const NT = nurture({ road: () => RD.at(), people: () => P, client: supabaseClient, redraw: () => all() });
 
 // The phone's own Today: the numbers first, then where everyone went. Tap any number to see the people behind it.
 const PHONE = matchMedia('(max-width:760px)'), TAB = { now: 'Clients', left: 0 };

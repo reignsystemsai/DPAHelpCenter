@@ -8,7 +8,7 @@ import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=6';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
 import { stopAt } from './application-stops.mjs';
-import { CALLS, trackLetter, trackText } from './home-track.mjs?v=1';
+import { stepsCard } from './steps.mjs?v=1';
 import { READY_LETTERS, FIRST_DAYS, firstDaysText, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=17';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=7';
@@ -59,23 +59,12 @@ const OLD = ['unwatched', 'watched', 'start4']; // replaced by the first 3 days
 const letters = () => Object.entries(READY_LETTERS).filter(([k]) => !OLD.includes(k)).flatMap(([k, l]) => { const w = letterWords(k, { firstName: 'Maria', state: 'FL', short: k === 'nosave' ? { said: '$0', price: 300000, hold: true } : null }), sent = new RegExp((k === 'ready' ? 'intake_dpa_welcome$|' : '') + 'dpa_journey_' + JOURNEY[k]), when = l.label + ' · ' + l.when;
   return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), sent, one: true, buttons: w.buttons.map(b => [b]) },
     ...(l.text ? [{ when: ['ready', 'nosave', 'submitted'].includes(k) ? when : l.label + ' · a day after that email', ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms(k, { firstName: 'Maria', bookUrl: '[their booking page]', savingsUrl: '[Savings & Fees]', applicationUrl: '[their application link]' }), sent, one: true }] : [])]; });
-// From a finished application to the keys. A sample file fills in the names and dates.
-const HOMEFILE = { first: 'Maria', last: 'Lopez', phone: '3055550100', realtor: 'Ana Diaz', in_house: false, papers: [['Photo ID', 1], ['Pay stubs', 0], ['W-2s', 0], ['Bank statements', 0]].map(([label, done]) => ({ label, done: !!done })), book: '[their booking page]', docs: '[their documents]', meet: '[pick a time with the realtor]', home: '[their home purchase page]' };
-const HOMEDATA = { due: '2027-01-12', at: '2027-01-28T15:00:00Z', day: '2027-01-28', needs: 'your newest bank statement' };
-const homeRoad = () => [['book2', 'text', 'Day 2 after they apply · 11 AM', 'No call booked'], ['book3', 'call', 'Day 3 · 6 PM', 'No call booked'], ['book5', 'email', 'Day 5 · 10 AM', 'No call booked'], ['papers1', 'text', 'Right after your call', 'Papers missing'], ['papers2', 'text', 'Day 2 · 11 AM', 'Papers still missing'], ['papers4', 'call', 'Day 4 · 6 PM', 'Papers still missing'], ['papersin', 'text', 'When every paper is in'],
-  ['approved', 'email', 'You push Send congratulations', 'The letter is attached'], ['approved', 'text', 'You push Send congratulations'], ['approvedcall', 'call', '10 minutes later'], ['meet2', 'text', 'Day 2 · 11 AM', 'Hasn’t talked with the realtor'], ['meet3', 'call', 'Day 3 · 6 PM', 'Hasn’t talked with the realtor'], ['meetday', 'text', 'The morning they meet'], ['homes', 'text', 'The evening after showings'], ['quiet', 'text', '7 days with no showing'],
-  ['contract', 'text', 'Offer accepted'], ['deposit', 'text', '30 minutes later'], ['contractcall', 'call', 'Same day'], ['depositcall', 'call', 'The day before it’s due', 'No deposit yet'], ['depositin', 'text', 'The deposit is in'], ['inspect', 'text', 'The day after the offer'], ['inspectcall', 'call', 'Day 3 · 6 PM', 'No inspector yet'], ['report', 'text', 'The report is in'], ['ordered', 'text', 'Appraisal ordered'], ['good', 'text', 'Appraisal came in good'], ['need', 'text', 'The lender needs something'], ['needcall', 'call', 'The next day · 6 PM', 'Still missing'], ['review', 'text', 'Every 5 quiet days in final review'],
-  ['clear', 'text', 'Clear to close'], ['disclosure', 'email', 'Closing Disclosure is ready'], ['wire', 'text', '2 days before closing · 11 AM'], ['lastcall', 'call', 'The day before · 6 PM'], ['closed', 'text', 'The day they close'], ['week1', 'email', 'Day 7'], ['month1', 'text', 'Day 30'], ['homestead', 'email', 'The January after they close']].map(([k, ch, when, about]) => {
-  const sent = new RegExp('^home_' + k + '$'); if (ch === 'call') return { ...call(when, 'Daisy calls', '“' + CALLS[k](HOMEFILE, HOMEDATA).say + '”'), about };
-  if (ch === 'text') return { when, ch, about, subject: 'Text', body: trackText(k, HOMEFILE, HOMEDATA).body, sent, one: true };
-  const w = trackLetter(k, HOMEFILE, HOMEDATA); return { when, ch, about, subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), sent, one: true, buttons: w.buttons.map(([l]) => [l]) }; });
 export const TRACKS = [
   { id: 'start', name: 'Getting started', who: 'New people, until they log in', people: x => !x.D && !x.lg, steps: () => starting() },
   { id: 'credit', name: 'Credit', who: 'Logged in, and credit is what they need to work on', people: x => x.C && !x.D && x.lg, credit: true },
   { id: 'taxes', name: 'Taxes', who: 'Missing one or both tax returns', people: x => x.T && !x.D, steps: () => taxes() },
   { id: 'income', name: 'Income', who: 'Income, debts and job history', people: x => (x.I || x.J) && !x.D, steps: () => income() },
   { id: 'ready', name: 'Ready to be matched', who: 'At 100%, until they apply', people: x => x.D, steps: () => { const l = letters(); return [...l.slice(0, 4), ...pricey(), ...firstDays(), ...l.slice(4)]; } },
-  { id: 'home', name: 'Application to closing', who: 'From a finished application to the keys', people: x => !!x.sb, steps: () => homeRoad() },
   { id: 'event', name: 'PREPHUB Live', who: 'Everyone, every month, until they buy', people: () => true, event: true },
 ];
 // Sample name, date and topic, so each message reads the way a person will see it.
@@ -83,7 +72,9 @@ const next = Object.keys(TOPICS).filter(d => Date.parse(d + 'T23:59:00-05:00') >
 const SAMPLE = { chosen_plan: 'Credit Review + Plan', check_back_date: 'January 30', readiness_score: '75', first: 'Maria', first_name: 'Maria', date: long(next[0]), next: long(next[1]), topic: TOPICS[next[0]] || 'this month’s topic', join: '[their link]', programs: PROGRAMS.FL, prephub_link: '[their link]', tax_link: '[their tax page]', tax_help_link: '[one tap for help]', income_link: '[their calculator link]', job_link: '[their work history link]', application_link: '[their link]', score: '75', section: 'their next step', step_next: 'your credit', next_step: 'your credit', standing: 'Your match score is 75%.', score_line: 'your match score is 75%', step_link: '[their link]' };
 const fill = v => String(v || '').replace(/\{\{?([a-z_]+)\}?\}/g, (m, k) => (m.startsWith('{{') && SAMPLE['step_' + k]) || (SAMPLE[k] ?? m));
 const month = Date.now() - 30 * 864e5;
-export function nurture({ people, client, redraw }) {
+export const readySteps = () => TRACKS.find(t => t.id === 'ready').steps();
+export const cleanWords = v => spaceText(fill(v));
+export function nurture({ people, client, redraw, road = () => [] }) {
   const openTracks = new Set(); let lane = 'out', credit = null, asked = false, ev = null, evAt = 0;
   const L = () => people().filter(x => !x.arc), sent = s => s.sent ? L().concat(people().filter(x => x.arc)).reduce((n, x) => n + x.m.filter(q => q.out && +q.t > month && s.sent.test(q.key) && (!s.one || (q.ch === 'email') === (s.ch === 'email'))).length, 0) : null;
   const load = async () => { asked = true; const { data, error } = await client.from('prephub_credit_journey_templates').select('*').order('position'); credit = error ? [] : data; redraw(); };
@@ -159,6 +150,6 @@ export function nurture({ people, client, redraw }) {
   return { close: () => openTracks.clear(), page() {
     if (!asked) void load();
     if (Date.now() - evAt > 60000) void loadEvent();
-    return [H('div', 'card nt-top', H('h2', 'cv-wm', 'NURTURE ', H('span', '', 'TRACKS')), H('p', 'nt-s', 'Tap a track to open it. Tap a step to read the words.')), ...TRACKS.map(row)];
+    return [H('div', 'card nt-top', H('h2', 'cv-wm', 'NURTURE ', H('span', '', 'TRACKS')), H('p', 'nt-s', 'Tap a track to open it. Tap a step to read the words.')), stepsCard(readySteps(), { people: road, sent: q => sent({ ...q, one: true }), clean: fill }), ...TRACKS.filter(t => t.id !== 'ready').map(row)];
   } };
 }
