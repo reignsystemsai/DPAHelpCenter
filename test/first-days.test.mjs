@@ -9,7 +9,7 @@ const apply = "https://dpahelpcenter.com/j/#abcdefghijklmnopqrstuv", at = n => (
 test("every moment has words for every page, with nothing left blank", () => {
   assert.equal(STOPS.length, 13);
   for (const stop of pages) for (const [k, w] of Object.entries(FIRST_DAYS)) for (const firstName of ["Evan", ""]) {
-    if (w.text) { const t = spaceText(firstDaysText(k, { firstName, stop, applicationUrl: apply, bookUrl: "https://dpahelpcenter.com/35k?ABC234", booked: "Friday, January 2 at 3:00 PM Eastern" })); assert.doesNotMatch(t, /[{}]|undefined|null| ,|\n\n\n/, t); assert.ok(dpaReadinessSmsSegments(t).segments <= 3, k + t); }
+    if (w.text) { const t = spaceText(firstDaysText(k, { firstName, stop, applicationUrl: apply, bookUrl: "dpahelpcenter.com/book?ABC234", booked: "Friday, January 2 at 3:00 PM Eastern" })); assert.doesNotMatch(t, /[{}]|undefined|null| ,|\n\n\n/, t); assert.ok(dpaReadinessSmsSegments(t).segments <= 3, k + t); }
     if (w.body) { const e = renderDpaReadinessEmail(k, { firstName, state: "FL", stop, applicationUrl: "https://www.dpahelpcenter.com/application/?ref=t", address: "x", unsubscribeUrl: "https://www.dpahelpcenter.com/unsubscribe/" }); assert.doesNotMatch(e.html + e.text + e.subject, /\{|undefined|holding you up/); assert.deepEqual(e.ctas.map(([l]) => l), w.buttons); if (stop && /\{stop\}/.test(w.body)) assert.ok(e.text.includes(stop.page)); }
   }
 });

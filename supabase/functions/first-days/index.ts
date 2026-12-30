@@ -13,7 +13,7 @@ const rpc = async (name: string, args: Record<string, unknown> = {}) => { const 
 const same = (a: string, b: string) => { if (!a || !b) return false; let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; };
 
 async function text(j: any, key: string, stop: any) {
-  const words = FIRST_DAYS[key].text, applicationUrl = words.includes("{apply}") ? await compact(db, j.lead, [{ action: "application", url: await application(db, j.lead) }]) : "", bookUrl = words.includes("{book}") ? "https://" + await shortBook(db, j.lead, "FL") : "";
+  const words = FIRST_DAYS[key].text, applicationUrl = words.includes("{apply}") ? await compact(db, j.lead, [{ action: "application", url: await application(db, j.lead) }]) : "", bookUrl = words.includes("{book}") ? await shortBook(db, j.lead, "FL") : "";
   const body = spaceText(firstDaysText(key, { firstName: j.first, applicationUrl, bookUrl, stop, booked: j.status?.booked }));
   const cfg = await rpc("prephub_sms_config"), sid = String(cfg?.account || Deno.env.get("TWILIO_ACCOUNT_SID") || "").trim(), token = (Deno.env.get("TWILIO_AUTH_TOKEN") || "").trim(), svc = String(Deno.env.get("TWILIO_MESSAGING_SERVICE_SID") || cfg?.service || "").trim();
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, { method: "POST", signal: AbortSignal.timeout(12000), headers: { Authorization: "Basic " + btoa(`${sid}:${token}`), "Content-Type": "application/x-www-form-urlencoded" },

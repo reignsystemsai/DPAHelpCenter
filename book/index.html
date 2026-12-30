@@ -76,6 +76,15 @@ summary{min-height:44px;display:flex;align-items:center;justify-content:space-be
 (() => {
   const API = 'https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/leadleve-booking';
   const q = new URLSearchParams(location.search);
+  // dpahelpcenter.com/book?CODE from a text: their own calendar, already filled in.
+  const code = /^\?([A-HJ-NP-Z2-9]{6})(?:&|$)/i.exec(location.search)?.[1];
+  if (code) {
+    const say = document.getElementById('app'), stop = () => { say.innerHTML = '<h2>We couldn’t open your calendar</h2><p class="muted">Try the link again in a moment, or call us at <a href="tel:+18333028953">(833) 302-8953</a>.</p>'; };
+    say.innerHTML = '<h2 role="status">Opening your calendar…</h2>';
+    fetch('https://fklchtsxahepzfzgcqdp.supabase.co/rest/v1/rpc/dpa_book_short_open', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk' }, body: JSON.stringify({ p_code: code.toUpperCase() }) })
+      .then((r) => r.ok ? r.json() : Promise.reject()).then((path) => typeof path === 'string' && path.startsWith('/book/?t=') ? location.replace(path) : stop()).catch(stop);
+    return;
+  }
   // Bare /book (Instagram bio link, no personal code): show the bio booking flow (Florida -> book), keeping /book in the address bar.
   if (!q.get('t') && !q.get('track') && !q.get('ref') && !q.get('manage')) { location.replace('/info/' + location.search + '#book'); return; }
   const app = document.getElementById('app');

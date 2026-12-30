@@ -150,13 +150,13 @@ async function dispatchOwnerReminder(service:string,account:string,key?:string) 
   return true;
 }
 
-// Short personal booking link for texts: dpahelpcenter.com/35k?CODE (Florida), /call?CODE otherwise.
+// Short personal booking link for texts: dpahelpcenter.com/book?CODE.
 async function shortBookLink(leadId:string,state:string|null){
   const full=await bookingLink(leadId);
   const token=new URL(full).searchParams.get("t")||"";
   const code=await rpc("dpa_book_short_issue",{p_lead:leadId,p_token:token}).catch(()=>null);
   if(typeof code!=="string"||!/^[A-HJ-NP-Z2-9]{6}$/.test(code))return full;
-  return "dpahelpcenter.com/"+(state==="FL"?"35k":"call")+"?"+code;
+  return "dpahelpcenter.com/book?"+code;
 }
 async function planIntakeBody(details:any){
   const url=await prephubEntry(db,details.lead_id);
