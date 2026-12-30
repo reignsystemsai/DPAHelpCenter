@@ -63,10 +63,11 @@ function start(which){
 const watched=()=>window.PrepHubSectionSave?.readTours?.()||{};
 function seen(k){const w=watched();if(!w[k])window.PrepHubSectionSave?.writeTours?.({...w,[k]:new Date().toISOString()});}
 // First visit to a page: play its tour, once the account is open and nothing else is in the way.
+// Step 5 only plays when tapped: its sample "documents are in" looked real and stopped clients from uploading.
 let checking;
 function first(){clearTimeout(checking);checking=setTimeout(()=>{
  if(wrap||!window.PrepHubWorkbookLoaded)return;if(document.body.classList.contains('prep-locked')){first();return;}if(document.querySelector('dialog[open]'))return;
- const view=panel()?.dataset.panel,k=view==='overview'?'home':String(X.VIEWS.indexOf(view));if(TOURS[k]&&!watched()[k])start(k);},500);}
+ const view=panel()?.dataset.panel,k=view==='overview'?'home':String(X.VIEWS.indexOf(view));if(k!=='4'&&TOURS[k]&&!watched()[k])start(k);},500);}
 addEventListener('prephub-workbook-loaded',first);first();
 const open=window.PrepHubView.show;window.PrepHubView.show=view=>{open(view);if(!wrap)first();};
 window.PrepHubTour={start,end:()=>end(),TOURS,go:n=>{i=n;stopped=true;show();}};
