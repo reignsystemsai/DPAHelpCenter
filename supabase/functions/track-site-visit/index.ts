@@ -15,6 +15,8 @@ Deno.serve(async(req:Request)=>{
     const date=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     const {error}=await db.from("site_daily_visitors").upsert({scope,visitor_id:visitorId,visit_date:date,last_seen_at:new Date().toISOString(),path},{onConflict:"scope,visitor_id,visit_date"});
     if(error)throw error;
+    // The form or link this browser used last, so the Manager can show who it is. The visit still counts if this fails.
+    const form=String(body.form||"");if(/^DPA-[A-Za-z0-9-]{5,70}$/.test(form)){const {error:e}=await db.rpc("site_visitor_person",{p_visitor:visitorId,p_form:form});if(e)console.error(e.message)}
     return new Response(JSON.stringify({ok:true}),{headers:{...cors(origin),"Content-Type":"application/json"}});
   }catch(error){console.error(error);return new Response(JSON.stringify({error:"Visit could not be recorded"}),{status:500,headers:{...cors(origin),"Content-Type":"application/json"}})}
 });
