@@ -62,7 +62,7 @@ async function voice(b: any) {
   const id = String(b.call_id || ""); if (!uuid(id)) throw new Problem(400, "No call.");
   if (b.action === "voice_context") {
     const c = await act(id, "context"); if (!c?.ok) throw new Problem(403, "locked");
-    const p = { name: c.first, kind: c.kind, now: c.now };
+    const p = { name: c.first, kind: c.kind, now: c.now, opened: await rpc("welcome_call_opened", { p_id: id }).catch(() => false) === true };
     return { phone: "+1" + c.phone, name: String(c.first).trim().split(/\s+/)[0], kind: "welcome", opening: welcomeOpening(p), mode: c.loop ? "loop" : "phone", instructions: welcomeBrief(p), tools: welcomeTools(), closings: welcomeClosings(p), patient: 1, ...(c.transfer_to ? { transfer: { to: c.transfer_to, ...TRANSFER } } : {}), buyer: c.scene || "" };
   }
   if (b.action === "voice_tool") {

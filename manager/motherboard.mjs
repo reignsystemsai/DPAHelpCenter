@@ -344,7 +344,7 @@ const circuit = (tree, phone, eng = {}) => {
 const WELCOME = [['call', 'calls'], ['sms', 'texts'], ['email', 'emails']]; let dpaNow = [], prepNow = [];
 const reached = (x, ch) => x.m.filter(q => q.ch === ch && q.out && !/fail|cancel|undeliver|bounce/i.test(q.st || ''));
 // The words behind a line: the message as it reads today for this person.
-let WORDS = null; const words = async () => WORDS ||= Promise.all([import('./dpa-readiness-templates.mjs?v=15'), import('./text-spacing.mjs'), import('./dpa-welcome-v2.mjs'), import('./first-text.mjs')]);
+let WORDS = null; const words = async () => WORDS ||= Promise.all([import('./dpa-readiness-templates.mjs?v=16'), import('./text-spacing.mjs'), import('./dpa-welcome-v2.mjs'), import('./first-text.mjs')]);
 const message = async (x, ch) => {
   const [T, S, W, F1] = await words(), a = x.as || {}, u = 'https://www.dpahelpcenter.com/', f = x.n.split(' ')[0], short = T.savingsShort(a), high = T.priceHigh(a), k = short?.hold ? 'nosave' : high ? 'price' : 'ready';
   const c = { firstName: f, state: 'FL', address: '30 N Gould St, Ste R, Sheridan, WY 82801', unsubscribeUrl: u, applicationUrl: u, savingsUrl: u, bookUrl: u, short, high };

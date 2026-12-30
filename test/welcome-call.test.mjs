@@ -15,3 +15,4 @@ test("the call back text says the right time and its link opens that time", () =
   assert.match(t, /Hi Ann, your call is set for today, Wednesday, December 30 at 7 PM Eastern\./); assert.ok(t.includes("/callback/?t=" + callCode(at))); assert.equal(callTime(callCode(at)).toISOString(), at);
   assert.match(callFile(at), /DTSTART:20261231T000000Z\r\nDTEND:20261231T001500Z/); assert.equal(callTime("zz"), null);
 });
+test("someone already in the application is asked if they finished it", () => { const b = welcomeBrief({ name: "Ann", kind: "first", now: "today", opened: true }); assert.match(b, /I see you opened your application\. Did you get it finished\?/); assert.match(b, /NOT YET:/); assert.doesNotMatch(welcomeBrief({ name: "Ann", kind: "first", now: "today" }), /NOT YET:/); });
