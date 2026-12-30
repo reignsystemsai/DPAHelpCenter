@@ -65,6 +65,18 @@ async function load() {
     });
     container.append(button);
   }
+  // One place to go, and it's the application: open it without another tap.
+  if (ordered.length === 1 && ordered[0] === "application") {
+    status.textContent = "Opening your application…";
+    if (document.visibilityState !== "visible") await new Promise(done => document.addEventListener("visibilitychange", function seen() {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", seen); done();
+    }));
+    const {url} = await request({operation:"click", action:"application", challenge:resolved.challenge});
+    const destination = new URL(url);
+    if (destination.origin !== "https://www.dpahelpcenter.com") throw Error("This action is unavailable.");
+    location.replace(destination.href);
+  }
 }
 
 load().catch(error => { status.textContent = error.message || "This link is unavailable."; });

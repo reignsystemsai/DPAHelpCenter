@@ -646,6 +646,7 @@
   startForm.addEventListener('submit',event=>emailApplicationLink(event,'start_intake'));
   resume.querySelector('form').addEventListener('submit',event=>emailApplicationLink(event,'resume_link'));
 
+  const personalLink = new URLSearchParams(location.hash.slice(1)).get('entry'); // we already have their information
   (async()=>{
     const link = new URLSearchParams(location.hash.slice(1));
     const entryToken = link.get('entry');
@@ -672,7 +673,15 @@
           document.addEventListener('visibilitychange', onVisible);
         });
       }
-      const entry = await window.dpaPersonalEntry.redeem(client, entryToken, 'application');
+      let entry;
+      try {entry = await window.dpaPersonalEntry.redeem(client, entryToken, 'application');}
+      catch (error) {
+        // They have saved work and tapped the link again. Still signed in: open it. If not, their code is on the way. Never the form.
+        if (!error.resume?.email) throw error;
+        const here = (await client.auth.getSession()).data.session;
+        if (here?.user?.email?.toLowerCase() !== error.resume.email) {await sendCode('resume_link',{email:error.resume.email}); return;}
+        entry = {session:here,leadId:error.resume.lead_id};
+      }
       session = entry.session;
       leadReference = entry.leadId;
       const verifiedUrl = new URL(location.href);
@@ -731,7 +740,7 @@
   })().catch(error=>{
     el('opening').textContent=error.message==='No application is linked to this account yet.'&&!coBorrowerOnly
       ? 'Start your DPA Help Center application below.' : error.message;
-    if(!coBorrowerOnly){startForm.hidden=false;resume.hidden=false;}
+    if(!coBorrowerOnly){startForm.hidden=Boolean(personalLink);resume.hidden=false;}
   });
 
   async function openApplication(session,selectedLead,leadReference='') {

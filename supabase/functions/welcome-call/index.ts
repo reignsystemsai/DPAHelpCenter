@@ -26,7 +26,7 @@ async function sendLink(id: string) {
   const c = await act(id, "email"); // null when there is no address, or they turned emails off
   if (!c?.email) return { sent: false, reason: "No email on file, or emails are turned off." };
   if (c.practice) return { sent: true };
-  const url = c.lead_id ? await application(db, c.lead_id) : "https://www.dpahelpcenter.com/application/", publisher = await dpaEmailPublisher(db, c.email), m = linkEmail({ ...publisher, firstName: c.first, url });
+  const lead = c.lead_id || await rpc("welcome_call_test_lead", { p_email: c.email }), url = lead ? await application(db, lead) : "https://www.dpahelpcenter.com/application/", publisher = await dpaEmailPublisher(db, c.email), m = linkEmail({ ...publisher, firstName: c.first, url });
   const r = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(9000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + Deno.env.get("RESEND_API_KEY"), "Idempotency-Key": `welcome-call-${id}-${c.n}` },
     body: JSON.stringify({ from: "DPA Help Center <ready@mail.dpahelpcenter.com>", to: [c.email], reply_to: "info@dpahelpcenter.com", subject: m.subject, html: m.html, text: m.text, headers: dpaUnsubscribeHeaders(publisher.unsubscribeUrl), tags: [{ name: "email_type", value: "dpa_welcome_call_link" }] }) });
   const j = await r.json().catch(() => ({})), sent = r.ok && !!j.id;

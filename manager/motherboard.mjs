@@ -63,7 +63,7 @@ const oneClient = a => samePerson(a).map(g => {
 
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -79,8 +79,9 @@ async function load() {
     rpc('manager_form_started').catch(e => { console.warn('Unfinished forms unavailable:', e.message); return null; }),
     rpc('manager_tax_help').catch(e => { console.warn('Tax help requests unavailable:', e.message); return null; }),
     rpc('manager_prephub_files').catch(e => { console.warn('Client files unavailable:', e.message); return null; }),
+    rpc('manager_daisy_calendar').catch(e => { console.warn('Daisy’s calendar unavailable:', e.message); return null; }),
   ]);
-  UNDONE = FS; REFS = TH;
+  UNDONE = FS; REFS = TH; DCAL = DC;
   BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
@@ -372,6 +373,18 @@ const split = () => {
   return mapCard = H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
 };
 
+// Daisy's calendar: every call she has set, what kind it is, and how each one went.
+let DCAL = null;
+const CALLS = { first: 'Welcome calls', retry: 'Second tries', callback: 'Call backs' }, CALL1 = { first: 'Welcome call', retry: 'Second try, no answer the first time', callback: 'Call back, at the time they chose' };
+const HOW = { started: 'Opened the application', callback: 'Picked a call back time', finished: 'Finished the application', talked: 'Talked', transferred: 'Connected to a person', not_interested: 'Not interested', stopped: 'Asked us to stop', wrong_person: 'Wrong person', voicemail: 'Left a voicemail' };
+const daisyCalendar = () => {
+  const box = H('div', 'card rf dc', H('h3', '', 'Daisy’s calendar')); if (!DCAL) { box.append(H('p', 'note', 'Daisy’s calendar is not connecting right now.')); return box; }
+  const next = DCAL.next.map(q => ({ ...q, at: new Date(q.at) })), done = DCAL.done.map(q => ({ ...q, at: new Date(q.at) })).filter(q => inT(q.at)), sum = H('div', 'rf-s'), when = d => d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + tm(d);
+  const real = done.filter(q => !q.test); sum.append(H('div', '', H('b', '', next.length), H('strong', '', 'Coming up'), H('small', '', next.length ? 'next: ' + when(next[0].at) : 'nothing set yet')), ...Object.entries(CALLS).map(([k, t]) => H('div', '', H('b', '', real.filter(q => q.kind === k).length), H('strong', '', t), H('small', '', 'made ' + WIN()))));
+  const line = (q, how) => { const x = P.find(z => z.id === q.id || z.ids?.includes(q.id)), n = H('strong', '', q.name + (q.test ? ' (test)' : '')); return H('div', '', n, H('span', '', CALL1[q.kind] || 'Call'), H('em', /^(no answer|didn)/.test(how) ? 'no' : '', how), H('time', '', when(q.at))); };
+  box.append(sum, H('div', 'rf-l', ...next.map(q => line(q, 'Coming up')), ...done.slice(0, 40).map(q => line(q, HOW[q.how] || cap(q.how)))));
+  if (!next.length && !done.length) box.append(H('p', 'note', 'Every call Daisy sets or makes shows here.')); if (DCAL.on === false) box.append(H('p', 'note', 'Daisy’s calls are off.')); return box;
+};
 const WIN = () => PAST().toLowerCase();
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // Who was sent to which partner, and whether it got there.
@@ -617,7 +630,7 @@ const page = {
     const g = (t, nt, f, k, s) => group('h' + t, t, nt, act.filter(f), k, st(act.filter(f)), s);
     return [pulse(), bar(PAST(), () => 1, x => inT(x.t)), note(() => 1),
       tiles([['New leads', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
-      split(), referrals(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
+      split(), daisyCalendar(), referrals(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
       g('Income', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
   },
   prephub() {
