@@ -36,6 +36,7 @@ export async function prepTools({ db, rpc, act, sendText }: Kit, id: string, nam
   if (name === "move_to_dpa_ready") return await go("ready");
   if (name === "book_specialist") return await go("book", { slot: args?.slot });
   if (name === "save_follow_up") return await go("follow", { when: heardTime(args?.when, args?.said) });
+  if (name === "save_call_notes") return await go("note", { note: args?.note });
   if (name === "end") { // after the call: close the booking, and confirm the check-in by text
     const r = await go("end"); if (!r?.follow_at || r.practice) return;
     const to = await rpc("prep_reach", { p_id: id }); if (!to?.phone) return;
