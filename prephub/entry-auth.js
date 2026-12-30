@@ -12,7 +12,7 @@ window.dpaPersonalEntry = (() => {
       body: JSON.stringify({token}),
     });
     const entry = await response.json();
-    if (!response.ok) throw Error(entry.error || "Could not open your account.");
+    if (!response.ok) throw Object.assign(Error(entry.error || "Could not open your account."), {resume: entry.resume || null});
     if (!entry.lead_id || !["prephub", "application"].includes(entry.destination) ||
         (destination && entry.destination !== destination)) {
       throw Error("This sign-in link does not open this page. Use the link from your message.");

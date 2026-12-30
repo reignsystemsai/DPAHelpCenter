@@ -80,6 +80,8 @@ Deno.serve(async request=>{
   if(typeof token!=="string"||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(token))
    return reply({error:"This sign-in link is invalid."},400);
   const exchanged=await exchange(token);
+  // Already opened, and there is saved work behind it: they get a code at their own email instead of a form to fill out.
+  if(!exchanged){const {data:owner}=await db.rpc("prephub_entry_link_owner",{p_token:token});if(owner?.email)return reply({error:"This sign-in link was already used.",resume:owner},409);}
   return exchanged?reply(exchanged):reply({error:"This sign-in link expired or was already used."},404);
  }catch{return reply({error:"Could not open your account."},503);}
 });
