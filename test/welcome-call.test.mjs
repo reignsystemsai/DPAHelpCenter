@@ -15,4 +15,10 @@ test("the call back text says the right time and its link opens that time", () =
   assert.match(t, /Hi Ann, your call is set for today, Wednesday, December 30 at 7 PM Eastern\./); assert.ok(t.includes("/callback/?t=" + callCode(at))); assert.equal(callTime(callCode(at)).toISOString(), at);
   assert.match(callFile(at), /DTSTART:20261231T000000Z\r\nDTEND:20261231T001500Z/); assert.equal(callTime("zz"), null);
 });
-test("someone already in the application is asked if they finished it", () => { const b = welcomeBrief({ name: "Ann", kind: "first", now: "today", opened: true }); assert.match(b, /I see you opened your application\. Did you get it finished\?/); assert.match(b, /NOT YET:/); assert.doesNotMatch(welcomeBrief({ name: "Ann", kind: "first", now: "today" }), /NOT YET:/); });
+test("Daisy tells them where they are and what comes next, and never asks", () => {
+  const b = (status, kind = "first") => welcomeBrief({ name: "Ann Lee", kind, now: "today", status });
+  assert.match(b({ state: "opened", page: "job and income" }), /I see you started your application and got to the job and income part\. Great start!/); assert.match(b({ state: "opened" }), /When can you sit down for 10 minutes and finish it\?/);
+  assert.match(b({ state: "submitted" }, "callback"), /calling back like we said\. I see you completed your application\. Congratulations!/); assert.match(b({ state: "submitted", booked: "Friday, January 2 at 3:00 PM Eastern" }), /DPA specialist, Friday, January 2/);
+  assert.match(b({ state: "new" }, "callback"), /I see your application isn't started yet/); assert.match(b({}), /We just emailed you the link/);
+  for (const s of [{}, { state: "opened" }, { state: "submitted" }]) assert.doesNotMatch(b(s), /undefined|Did you get|Where did you stop/);
+});
