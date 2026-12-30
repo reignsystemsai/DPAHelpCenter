@@ -2,6 +2,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { RESEND, TRANSFER, welcomeBrief, welcomeClosings, welcomeOpening, welcomeTools } from "./daisy.mjs";
 import { heardTime } from "./heard-time.mjs";
+import { callFile, callTime, callbackText } from "./callback-text.mjs";
+import { spaceText } from "../../../manager/text-spacing.mjs";
 import { linkEmail } from "./link-email.mjs";
 import { renderDpaReadinessEmail } from "../../../manager/dpa-readiness-templates.mjs";
 import { application } from "../_shared/dpa-journey.ts";
@@ -35,6 +37,18 @@ async function sendLink(id: string) {
   await act(id, "emailed", { sent, provider: j.id || null, subject: m.subject }).catch((e) => console.error("welcome-call log", e.message));
   return sent ? { sent: true } : { sent: false, reason: "The email did not go through." };
 }
+// One text per call back time, sent when the call ends, so a time they changed on the call only goes out once and right.
+async function confirmCallback(id: string) {
+  const j = await rpc("welcome_callback_text", { p_id: id, p_claim: true }); if (!j?.phone) return;
+  const cfg = await rpc("prephub_sms_config"), sid = String(cfg?.account || Deno.env.get("TWILIO_ACCOUNT_SID") || "").trim(), key = (Deno.env.get("TWILIO_AUTH_TOKEN") || "").trim(), svc = String(Deno.env.get("TWILIO_MESSAGING_SERVICE_SID") || cfg?.service || "").trim();
+  const body = spaceText(callbackText({ name: j.first, at: j.at })); let status = "failed", message: string | null = null;
+  try {
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, { method: "POST", signal: AbortSignal.timeout(12000), headers: { Authorization: "Basic " + btoa(`${sid}:${key}`), "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ To: "+1" + j.phone, From: "+16892681400", ...(svc ? { MessagingServiceSid: svc } : {}), Body: body }) });
+    const o = await r.json().catch(() => ({})); if (r.ok && o.sid) { status = "sent"; message = o.sid; } else console.error("welcome-call text", o.code || r.status);
+  } catch (e) { console.error("welcome-call text", (e as Error).message); }
+  await rpc("welcome_callback_texted", { p_id: id, p_status: status, p_sid: message, p_body: body });
+}
 // The real welcome email, sent only to the owner from his own 100% ready test record, so every button can be tried.
 async function ownerWelcome() {
   const email = "drtglobal@gmail.com", lead = await rpc("welcome_call_test_lead", { p_email: email }); if (!lead) throw new Problem(404, "No test record.");
@@ -54,7 +68,7 @@ async function voice(b: any) {
   if (b.action === "voice_tool") {
     if (b.name === "starting_now") { await act(id, "save", { said_yes: true }); return { ok: true, wait: true, next: "Out loud now: tell them to open the email and tap Start my application, and that you'll wait." }; }
     if (b.name === "send_link_email") { const r = await sendLink(id).catch((e) => { console.error("welcome-call email", (e as Error).message); return { sent: false, reason: "The email did not go through." }; }); if (!r.sent) await act(id, "note", { note: "The application link could not be emailed during the call. Please send it." }).catch(() => {}); return { ...r, wait: r.sent, ...(r.sent ? { next: `Out loud now: "${RESEND}"` } : {}) }; }
-    if (b.name === "save_callback") return await act(id, "callback", { when: heardTime(b.args?.when, b.args?.said) });
+    if (b.name === "save_callback") { const r = await act(id, "callback", { when: heardTime(b.args?.when, b.args?.said) }); return r?.saved ? { ...r, text_confirmation: Boolean((await rpc("welcome_callback_text", { p_id: id, p_claim: false }).catch(() => null))?.phone) } : r; }
     if (b.name === "save_note") { await act(id, "note", { note: b.args?.note }); return { saved: true }; }
     // Reached only when there is no number to connect them to, like a test call to that same phone.
     if (b.name === "transfer_to_person") { await act(id, "note", { note: "They asked to speak with a person." }); return { connected: false, next: "Say: \"I'll have someone from our team call you.\" Then go to the goodbye." }; }
@@ -64,12 +78,16 @@ async function voice(b: any) {
     if (b.name === "end_call") { await act(id, "save", { outcome: b.args?.outcome }); return { ended: true }; }
     return { error: "Unknown tool" };
   }
-  if (b.action === "voice_end") return await act(id, "end", { no_answer: b.no_answer === true, status: b.status, sid: b.sid, transcript: b.transcript || [] });
+  if (b.action === "voice_end") { const r = await act(id, "end", { no_answer: b.no_answer === true, status: b.status, sid: b.sid, transcript: b.transcript || [] }); await confirmCallback(id).catch((e) => console.error("welcome-call text", (e as Error).message)); return r; }
   throw new Problem(400, "Unknown action.");
 }
 Deno.serve(async (req) => {
   const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
   try {
+    if (req.method === "GET") { // the calendar file behind the text's link
+      const at = callTime(new URL(req.url).searchParams.get("t")); if (!at) throw new Problem(404, "This link is not complete.");
+      return new Response(callFile(at), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'inline; filename="dpa-help-center-call.ics"', "Cache-Control": "no-store" } });
+    }
     if (req.method !== "POST") throw new Problem(405, "POST only.");
     const b = await req.json().catch(() => ({})); let out: unknown;
     if (String(b.action).startsWith("voice_")) { if (!same(req.headers.get("x-helux-key") || "", Deno.env.get("HELUX_API_KEY") || "")) throw new Problem(401, "No."); out = await voice(b); }
