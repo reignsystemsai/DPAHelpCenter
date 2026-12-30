@@ -39,7 +39,7 @@ export async function application(db:any,lead:string){
 }
 
 // Short booking link for texts. A 100% ready person always lands on Doug's own calendar.
-async function shortBook(db:any,lead:string,state:string|null){
+export async function shortBook(db:any,lead:string,state:string|null){
  const full=await bookingLink(lead),token=new URL(full).searchParams.get("t")||"";
  const code=verified(await db.rpc("dpa_book_short_issue",{p_lead:lead,p_token:token}));
  if(typeof code!=="string"||!/^[A-HJ-NP-Z2-9]{6}$/.test(code))throw Error("DPA booking link unavailable");

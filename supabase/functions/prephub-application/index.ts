@@ -546,6 +546,8 @@ Deno.serve(async (req: Request) => {
     if (saved.error?.code === '40001') throw new RequestError('This application changed in another window. Reload before saving.',409);
     check(saved.error);
     const status = saved.data as {revision:number; submitted_at:string|null; notification_sent_at:string|null};
+    // Only the page number, never an answer. It lets the team and Daisy see where someone stopped.
+    if (!submit) { const { error } = await db.from('prephub_applications').update({current_step:body.step}).eq('lead_id',record.id); if (error) console.error('application page',error.code); }
     const notified = status.submitted_at
       ? !!status.notification_sent_at || await notifyOwner(record.id,status.submitted_at)
       : false;
