@@ -210,7 +210,7 @@ export function renderCompactDpaReadinessSms(stage, { firstName, bookUrl = "", s
   if (words.includes("{apply}") && !applicationUrl) throw Error("Application link unavailable");
   if (words.includes("{fit}") && !high) throw Error("Home price that fits unavailable");
   const first = cleanName(firstName);
-  return words.replace("Hi {first},", first ? `Hi ${first},` : "Hi,").replace("{apply}", applicationUrl).replace("{book}", bookUrl).replace("{save}", savingsUrl).replace("{fit}", high ? usd(high.fit) : "");
+  return words.replace(/ \{first\}/g, first ? " " + first : "").replace("{apply}", applicationUrl).replace("{book}", bookUrl).replace("{save}", savingsUrl).replace("{fit}", high ? usd(high.fit) : "");
 }
 
 const gsmBasic = new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));

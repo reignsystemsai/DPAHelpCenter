@@ -68,6 +68,12 @@ test("the 100% ready welcome has one goal: start the application", () => {
   assert.match(renderDpaReadinessEmail("ready", { ...publisher, ...links, short: { said: "$2,500 to $5,000", price: 450000, gap: 500, hold: false } }).html, /One heads up on savings/);
   assert.throws(() => renderDpaReadinessEmail("ready", { ...publisher, applicationUrl: "" })); assert.throws(() => renderDpaReadinessEmail("ready", { ...links, address: "", unsubscribeUrl: publisher.unsubscribeUrl }));
   const sms = spaceText(renderCompactDpaReadinessSms("ready", { firstName: "Christopher", applicationUrl: "https://dpahelpcenter.com/j/#abcdefghijklmnopqrstuv" }));
-  assert.match(sms, /Start here:\nhttps:\/\/dpahelpcenter\.com\/j\/#abcdefghijklmnopqrstuv\n/); assert.match(sms, /Reply STOP to opt out\.$/); assert.match(sms, /^Hi .+ 👋,/); assert.match(sms, /matched 🎉/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 5); 
+  assert.match(sms, /Start here:\nhttps:\/\/dpahelpcenter\.com\/j\/#abcdefghijklmnopqrstuv\n/); assert.match(sms, /Reply STOP to opt out\.$/); assert.match(sms, /^Hi [A-Za-z]+ 👋,/); assert.doesNotMatch(sms, /[{}]/); assert.match(sms, /matched 🎉/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 5); 
   assert.throws(() => renderCompactDpaReadinessSms("ready", { firstName: "Maria", bookUrl: "x" }));
+});
+
+test("every readiness text fills in the name, and reads right without one", () => {
+  const extra = { bookUrl: "https://a.co/b", savingsUrl: "https://a.co/s", applicationUrl: "https://a.co/a", high: { fit: 290000 } };
+  let seen = 0; for (const [k, v] of Object.entries(READY_LETTERS)) if (v.text) { seen++; const t = renderCompactDpaReadinessSms(k, { firstName: "Ann", ...extra }), none = renderCompactDpaReadinessSms(k, extra); assert.match(t, /\bAnn\b/, k); assert.doesNotMatch(t + none, /[{}]|undefined/, k); assert.doesNotMatch(none, / ,/, k); }
+  assert.ok(seen > 3);
 });
