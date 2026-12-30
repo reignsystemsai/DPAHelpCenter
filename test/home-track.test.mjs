@@ -6,7 +6,10 @@ import { dpaReadinessSmsSegments } from "../manager/dpa-readiness-templates.mjs"
 import { spaceText } from "../manager/text-spacing.mjs";
 import { renderTrackEmail } from "../supabase/functions/home-track/email.mjs";
 import { trackBrief, trackTools, trackVoicemail } from "../supabase/functions/home-track/calls.mjs";
-import { TRACKS } from "../manager/nurture-tracks.mjs";
+import { readySteps } from "../manager/nurture-tracks.mjs";
+import { planOf } from "../manager/steps.mjs";
+import { HOLDS } from "../manager/home-track.mjs";
+import { readHold } from "../supabase/functions/home-track/reader.mjs";
 import { onWho } from "../manager/road.mjs";
 const T = "abcdefghijkl", file = { first: "Evan", last: "Smith", phone: "3055550100", city: "Miami", price: 250000, texts: true, emails: true, realtor: "Maria Lopez", in_house: false, papers: [["Photo ID", 1], ["Pay stubs", 0], ["W-2s", 0], ["2025 tax return", 0], ["Bank statements", 0]].map(([label, done]) => ({ label, done: !!done })), book: "dpahelpcenter.com/book?ABC234", docs: "dpahelpcenter.com/papers?" + T, meet: "dpahelpcenter.com/meet/#abcdef12345678", home: "dpahelpcenter.com/my-home?" + T, called: "dpahelpcenter.com/called?" + T };
 const files = [file, { ...file, in_house: true, realtor: "Douglas Thompson", meet: "", home: "" }, { ...file, first: "", meet: "", home: "", realtor: null }], datas = [{ due: "2027-01-12", at: "2027-01-28T15:00:00Z", day: "2027-01-28", needs: "your newest bank statement", said: "Friday at 2 PM" }, { at: "2027-01-28T15:00:00Z", needs: "a pay stub", said: "Friday" }];
@@ -26,5 +29,14 @@ test("everything the database can send has words", () => {
   for (const [k, who, ch] of made) if (!who) { assert.ok(STAFF.owner[k] && STAFF.realtor[k], k); } else if (who !== "client") assert.ok(STAFF[who][k], who + k); else if (ch === "call") assert.ok(CALLS[k], k); else if (ch === "sms") assert.ok(TEXTS[k], k); else assert.ok(trackLetter(k, file, datas[0]).paragraphs.length, k);
 });
 test("the realtor's time is saved only on the calls that ask for it", () => { const n = k => trackTools({ ...file, touch: k }).map(t => t.name); assert.ok(n("approvedcall").includes("save_realtor_time")); assert.ok(!n("lastcall").includes("save_realtor_time")); assert.ok(n("book3").includes("text_booking_link")); assert.ok(!n("meet3").includes("starting_now")); });
-test("each step is on one person", () => { assert.equal(ROAD.length, 13); assert.equal(onWho({ step: 4 }), "you"); assert.equal(onWho({ step: 2, booked: null }), "client"); assert.equal(onWho({ step: 5 }), "realtor"); assert.equal(onWho({ step: 10, needs: "x" }), "client"); assert.equal(onWho({ step: 3, papers: [{ done: true }] }), "you"); });
-test("the nurture page shows the whole road", () => { const s = TRACKS.find(t => t.id === "home").steps(); assert.equal(s.length, 36); s.forEach(q => clean(q.body)); });
+test("each step is on one person", () => { assert.equal(ROAD.length, 17); assert.equal(onWho({ step: 5 }), "lender"); assert.equal(onWho({ step: 3, booked: null }), "client"); assert.equal(onWho({ step: 3, booked: "x" }), "you"); assert.equal(onWho({ step: 6 }), "realtor"); assert.equal(onWho({ step: 14, needs: "x" }), "client"); });
+const lanes = readFileSync(new URL("../supabase/migrations/20261230330000_home_lanes.sql", import.meta.url), "utf8"), ladder = [...lanes.matchAll(/\((\d+),(\d+),'([a-z0-9]+)[^']*','(client|owner)','(sms|email|call)',(\d+)\)/g)];
+test("every follow-up has words, waits at least 24 hours, and shows on its step", () => {
+  assert.ok(ladder.length > 30);
+  for (const [, step, , k, who, ch, hrs] of ladder) { assert.ok(who === "owner" ? STAFF.owner[k] : ch === "call" ? CALLS[k] : ch === "sms" ? TEXTS[k] : trackLetter(k, file, datas[0]), k); assert.ok(+hrs >= 24); const p = planOf(+step, readySteps()); assert.ok(p.no.some(q => q.k === k), step + " " + k); }
+});
+test("all sixteen steps read right in every lane", () => { for (let n = 1; n <= 16; n++) { const p = planOf(n, readySteps()); assert.ok(p.at && p.yes.length && p.no.length && p.hold.length); for (const q of [...p.yes, ...p.no, ...p.hold, ...p.more.flatMap(m => m[1])]) { assert.ok(q, "step " + n); if (q.body && n > 2) clean(q.body); } } });
+test("the check back asks about the exact thing", () => { for (let n = 1; n <= 15; n++) for (const reason of [...Object.keys(HOLDS[n].why), "Something else"]) { const d = { step: n, reason }; clean(spaceText(trackText("back", { ...file, app: "dpahelpcenter.com/a" }, d).body)); assert.match(STAFF.owner.back(file, d), /was on hold until today/); } assert.match(trackText("back", file, { step: 4, reason: "Waiting on a pay stub" }).body, /Did your new pay stub come in\?/); });
+test("a text only sets a hold with a reason and a real date", async () => { const say = o => readHold({ ask: async () => JSON.stringify(o), key: "k", model: "m", text: "waiting on my pay stub", today: "Wednesday 2026-12-30" });
+  assert.deepEqual(await say({ waiting: true, reason: "Waiting on a pay stub", until: "2027-01-08" }), { reason: "Waiting on a pay stub", until: "2027-01-08" });
+  for (const o of [{ waiting: false, reason: "x y z", until: "2027-01-08" }, { waiting: true, reason: "", until: "2027-01-08" }, { waiting: true, reason: "Waiting", until: "" }, { waiting: true, reason: "Waiting", until: "2026-12-31" }, { waiting: true, reason: "Waiting", until: "2028-01-01" }]) assert.equal(await say(o), null); });

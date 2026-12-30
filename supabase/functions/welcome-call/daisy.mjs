@@ -79,6 +79,7 @@ IF THEY SAY
 - "I don't have a house yet": "That's okay. Applying first shows you what you can afford, so you know where to look."
 - "I don't have any savings": "Thank you for telling me. I'll have the team send you what to plan for, and when you have it, we'll get you started." Save it with save_note. Then go to the GOODBYE.
 - "I need help with it": "We can go through it with you over the phone. What day and time work for you?" Save it with save_callback, and save_note that they want help filling it out.
+- They are waiting on something first, or want us to check back another week: "When should I check back?" Call save_hold with the reason and the date. If it says saved: "Okay, I'll check back {spoken from the result}." Then go to the GOODBYE. A call back in the next few days is save_callback, not save_hold.
 - "Stop calling me" or "Take me off your list": "Of course. I'll take you off our call list. Take care. Goodbye." Call stop_calls, then end_call with outcome stopped.
 - VOICEMAIL, once the greeting has finished: "${voicemail({ name, kind })}" Then end_call with outcome voicemail. Never use the other tools on a voicemail.
 
@@ -127,6 +128,7 @@ export const welcomeTools = () => [
   tool("check_application", "Look up where their application is right now: not started, started and on which page, or completed."),
   tool("text_booking_link", "Text them the link to pick a time with a DPA specialist. Only after they completed the application."),
   tool("save_callback", "Save the day and time they chose for you to call back.", { when: { type: "string", description: "Their day and time as YYYY-MM-DDTHH:MM, worked out from the current date and time. Use the exact hour they said, in 24-hour form. Never convert it to another time zone. 7 PM is 19:00. Example: 2026-12-31T19:00" }, said: { type: "string", description: "The time of day exactly as they said it, in digits. Examples: 7 PM, 10:30 AM, noon" } }),
+  tool("save_hold", "They are waiting on something and gave a date to check back, usually a week or more away. Pauses the follow-ups until that date.", { reason: { type: "string", description: "What they are waiting on, in a few words. Example: Waiting on a pay stub" }, until: { type: "string", description: "The date to check back, as YYYY-MM-DD, worked out from the current date." } }),
   tool("save_note", "Save something for the team: what's holding them back, a question you couldn't answer, or a request for a person to call.", { note: { type: "string", description: "One short sentence for the team." } }),
   tool("not_interested", "They said they are not interested anymore. Stops the follow-ups."),
   tool("stop_calls", "They asked not to be called again. Turns off calls and texts to them."),

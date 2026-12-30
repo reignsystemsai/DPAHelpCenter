@@ -4,7 +4,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { STAFF, trackLetter, trackText } from "../../../manager/home-track.mjs";
 import { spaceText } from "../../../manager/text-spacing.mjs";
 import { renderTrackEmail } from "./email.mjs";
-import { shortBook } from "../_shared/dpa-journey.ts";
+import { application, shortBook } from "../_shared/dpa-journey.ts";
+import { ask } from "../daisy-texts/brain.mjs";
+import { readHold } from "./reader.mjs";
 import { prephubEntry } from "../_shared/prephub-entry.ts";
 import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../_shared/dpa-email-publisher.ts";
 
@@ -27,6 +29,7 @@ async function meet(x: any) {
   } catch (e) { console.error("home-track meet", (e as Error).message); return ""; }
 }
 async function links(x: any) {
+  if (x.early) return { ...x, app: await application(db, x.lead) }; // the application is not in yet
   const has = (await db.from("ft_clients").select("id").eq("lead_id", x.lead).eq("sample", false).limit(1)).data?.length;
   return { ...x, book: await shortBook(db, x.lead, "FL"), docs: "dpahelpcenter.com/papers?" + x.client_token, home: has ? "dpahelpcenter.com/my-home?" + x.client_token : "", called: "dpahelpcenter.com/called?" + x.realtor_token, meet: ["approved", "meet2"].includes(x.touch) ? await meet(x) : "" };
 }
@@ -51,6 +54,15 @@ async function send(ids: unknown[]) {
   }
   return out;
 }
+// A client who texts what they are waiting on and when to check back goes on hold until then.
+async function read(ids: unknown[]) {
+  const key = env("OPENAI_API_KEY"), model = env("DAISY_TEXT_MODEL") || env("DAISY_AGENT_MODEL") || "gpt-6.1-sol", out: Record<string, number> = { read: 0, held: 0 }; if (!key) return out;
+  for (const id of ids.filter(uuid).slice(0, 4)) {
+    try { const m = await rpc("home_read", { p_id: id }); if (!m?.text) continue; out.read++; const h = await readHold({ ask, key, model, text: m.text, asked: m.asked, today: m.today }); if (!h) continue;
+      const o = await rpc("home_read_hold", { p_id: id, p_reason: h.reason, p_until: h.until }); if (o?.ids) { out.held++; await send(o.ids); } } catch (e) { console.error("home-track read", (e as Error).message); }
+  }
+  return out;
+}
 // ---- The Manager's side. Only someone signed in to the Manager gets here, and only the owner can send a pre-approval.
 async function manager(req: Request) {
   const { data } = await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")); if (!data?.user) return null;
@@ -71,6 +83,7 @@ Deno.serve(async (req) => {
     const q = new URL(req.url).searchParams;
     if (q.get("action") === "letter") { if ((await manager(req))?.role !== "owner") return reply({ error: "Only the owner can add a pre-approval." }, 403); const o = await letter(req, q) as any; return reply(o, o.error ? 400 : 200); }
     const b = await req.json().catch(() => ({}));
+    if (b.action === "read") return same(req.headers.get("x-worker-secret") || "", String(await rpc("prephub_autopilot_secret") || "")) ? reply(await read(Array.isArray(b.ids) ? b.ids : [])) : reply({ error: "locked" }, 401);
     if (b.action === "send") return same(req.headers.get("x-worker-secret") || "", String(await rpc("prephub_autopilot_secret") || "")) ? reply(await send(Array.isArray(b.ids) ? b.ids : [])) : reply({ error: "locked" }, 401);
     if (b.action === "approve" || b.action === "not_yet" || b.action === "see_letter") {
       if ((await manager(req))?.role !== "owner") return reply({ error: "Only the owner can do this." }, 403); if (!uuid(b.lead)) return reply({ error: "Pick a client first." }, 400);

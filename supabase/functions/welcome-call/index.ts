@@ -96,6 +96,7 @@ async function voice(b: any) {
     if (b.name === "save_callback") { const r = await act(id, "callback", { when: heardTime(b.args?.when, b.args?.said) }); return r?.saved ? { ...r, text_confirmation: Boolean((await rpc("welcome_callback_text", { p_id: id, p_claim: false }).catch(() => null))?.phone) } : r; }
     if (b.name === "check_application") { const s = await where(id); return { ...s, next: s.state === "submitted" ? "Say you see it came through, then: " + nextStep(s) : "Tell them what you see, then the next thing to do." }; }
     if (b.name === "text_booking_link") return await textBooking(id).catch((e) => { console.error("welcome-call booking text", (e as Error).message); return { sent: false }; });
+    if (b.name === "save_hold") return await rpc("home_hold_call", { p_id: id, p_reason: String(b.args?.reason || ""), p_until: String(b.args?.until || "") });
     if (b.name === "save_realtor_time") return { sent: await rpc("home_realtor_time", { p_id: id, p_words: b.args?.when }) === true };
     if (b.name === "save_note") { await act(id, "note", { note: b.args?.note }); return { saved: true }; }
     // Reached only when there is no number to connect them to, like a test call to that same phone.
