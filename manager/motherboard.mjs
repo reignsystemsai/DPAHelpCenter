@@ -309,10 +309,10 @@ let mapKey = '', mapCard = null;
 // The lender's pre-approval is the handoff: the realtor is assigned there while the lender keeps working, and both sides meet again at clear to close.
 // Where each chip sits, [x, y, size], on a computer and on a phone. On a phone PREPHUB comes last, reached by a wire down the side.
 const SPOTS = {
-  wide: { 'Clients came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 474, 26], 'Tax pro': [748, 474, 26], Lender: [250, 484, 39], Appraisal: [180, 708, 33], Realtor: [620, 708, 33], Underwriting: [180, 838, 33], 'Title company': [470, 838, 33], 'Home insurance': [620, 838, 33], 'Home inspector': [770, 838, 33], 'Clear to close': [470, 1010, 39], Closed: [470, 1142, 33], box: [940, 1210] },
-  tall: { 'Clients came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Appraisal: [46, 566, 24], Realtor: [204, 566, 24], Underwriting: [46, 690, 24], 'Title company': [122, 690, 24], 'Home insurance': [204, 690, 24], 'Home inspector': [286, 690, 24], 'Clear to close': [122, 852, 32], Closed: [122, 972, 24], PREPHUB: [180, 1140, 32], Credit: [70, 1268, 24], Taxes: [180, 1268, 24], Income: [290, 1268, 24], 'Credit repair': [70, 1392, 22], 'Tax pro': [180, 1392, 22], box: [360, 1484] },
+  wide: { 'Clients came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 474, 26], 'Tax pro': [748, 474, 26], 'DTI Pro': [868, 474, 26], Lender: [250, 484, 39], Appraisal: [180, 708, 33], Realtor: [620, 708, 33], Underwriting: [180, 838, 33], 'Title company': [470, 838, 33], 'Home insurance': [620, 838, 33], 'Home inspector': [770, 838, 33], 'Clear to close': [470, 1010, 39], Closed: [470, 1142, 33], box: [940, 1210] },
+  tall: { 'Clients came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Appraisal: [46, 566, 24], Realtor: [204, 566, 24], Underwriting: [46, 690, 24], 'Title company': [122, 690, 24], 'Home insurance': [204, 690, 24], 'Home inspector': [286, 690, 24], 'Clear to close': [122, 852, 32], Closed: [122, 972, 24], PREPHUB: [180, 1140, 32], Credit: [70, 1268, 24], Taxes: [180, 1268, 24], Income: [290, 1268, 24], 'Credit repair': [70, 1392, 22], 'Tax pro': [180, 1392, 22], 'DTI Pro': [290, 1392, 22], box: [360, 1484] },
 };
-const UNDER = ['Credit repair', 'Tax pro', 'Credit', 'Taxes', 'Income', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
+const UNDER = ['Credit repair', 'Tax pro', 'DTI Pro', 'Credit', 'Taxes', 'Income', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
 const JOIN = ['Title company', 'Home insurance', 'Home inspector']; // these also lead to clear to close
 let navyN = 0; // each page keeps its own map, so each map needs its own fill id
 // Small live lines under a chip: [heading, [[id, people reached, people there, word]...]]. Red until everyone has been reached.
@@ -381,7 +381,7 @@ const split = () => {
     ['DPA Department', '100% ready', d.length, 'crm', [['Loan application', '', n(d, loan), 'crm', [['Lender', 'pre-approval', n(d, lender), 'crm', [
       ['Appraisal', 'lender side', n(d, price), 'crm', [['Underwriting', '', n(d, under), 'crm', [['Clear to close', 'both sides done', n(d, clear), 'crm', [['Closed', '', n(d, done), 'crm', []]]]]]]],
       ['Realtor', wait ? wait + ' waiting' : 'after approval', n(d, realtor), 'crm', [['Title company', '', n(d, w('title')), 'crm', []], ['Home insurance', '', n(d, w('home')), 'crm', []], ['Home inspector', '', n(d, w('look')), 'crm', []]]]]]]]]],
-    ['PREPHUB', 'under 100%', p.length, 'prephub', [['Credit', '', n(p, x => x.C), 'credit', [['Credit repair', who('credit'), n(p, got('credit')), 'credit', []]]], ['Taxes', '', n(p, x => x.T), 'tax', [['Tax pro', who('tax'), n(p, got('tax')), 'tax', []]]], ['Income', '', n(p, x => x.R), 'review', []]]]]];
+    ['PREPHUB', 'under 100%', p.length, 'prephub', [['Credit', '', n(p, x => x.C), 'credit', [['Credit repair', who('credit'), n(p, got('credit')), 'credit', []]]], ['Taxes', '', n(p, x => x.T), 'tax', [['Tax pro', who('tax'), n(p, got('tax')), 'tax', []]]], ['Income', '', n(p, x => x.R), 'review', [['DTI Pro', 'income partner', n(p, got('income')), 'review', []]]]]]]];
   const eng = { 'DPA Department': ['Welcome engagement', WELCOME.map(([ch, word]) => [ch, n(d, x => reached(x, ch).length), d.length, word])],
     PREPHUB: ['', [['P:sms', n(p, x => reached(x, 'sms').length), p.length, 'welcome texts'], ['P:email', n(p, x => reached(x, 'email').length), p.length, 'welcome emails']]],
     'Loan application': ['', [['started', n(d, loan), d.length, 'started']]] };
@@ -396,14 +396,14 @@ const split = () => {
 
 // Daisy's calendar: every call she has set, what kind it is, and how each one went.
 let DCAL = null;
-const CALLS = { first: 'Welcome calls', retry: 'Second tries', callback: 'Call backs' }, CALL1 = { first: 'Welcome call', retry: 'Second try, no answer the first time', callback: 'Call back, at the time they chose' };
+const CALLS = { first: 'Welcome calls', retry: 'Second tries', callback: 'Call backs' }, CALLS1 = { first: 'Welcome call', retry: 'Second try', callback: 'Call back' };
 const HOW = { started: 'Opened the application', callback: 'Picked a call back time', finished: 'Finished the application', talked: 'Talked', transferred: 'Connected to a person', not_interested: 'Not interested', stopped: 'Asked us to stop', wrong_person: 'Wrong person', voicemail: 'Left a voicemail' };
 const daisyCalendar = () => {
   const box = H('div', 'card rf dc', H('h3', '', 'Daisy’s calendar')); if (!DCAL) { box.append(H('p', 'note', 'Daisy’s calendar is not connecting right now.')); return box; }
   const next = DCAL.next.map(q => ({ ...q, at: new Date(q.at) })), done = DCAL.done.map(q => ({ ...q, at: new Date(q.at) })).filter(q => inT(q.at)), sum = H('div', 'rf-s'), when = d => d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + tm(d);
   const real = done.filter(q => !q.test); sum.append(H('div', '', H('b', '', next.length), H('strong', '', 'Coming up'), H('small', '', next.length ? 'next: ' + when(next[0].at) : 'nothing set yet')), ...Object.entries(CALLS).map(([k, t]) => H('div', '', H('b', '', real.filter(q => q.kind === k).length), H('strong', '', t), H('small', '', 'made ' + WIN()))));
-  const line = (q, how) => { const x = P.find(z => z.id === q.id || z.ids?.includes(q.id)), n = H('strong', '', q.name + (q.test ? ' (test)' : '')); return H('div', '', n, H('span', '', CALL1[q.kind] || 'Call'), H('em', /^(no answer|didn)/.test(how) ? 'no' : '', how), H('time', '', when(q.at))); };
-  box.append(sum, H('div', 'rf-l', ...next.map(q => line(q, 'Coming up')), ...done.slice(0, 40).map(q => line(q, HOW[q.how] || cap(q.how)))));
+  const line = (q, how) => { const x = P.find(z => z.id === q.id || z.ids?.includes(q.id)), n = H('strong', '', (x?.n || q.name) + (q.test ? ' (test)' : '')); return H('div', '', n, H('span', '', (CALLS1[q.kind] || 'Call') + (q.why ? ': ' + q.why : '') + (q.note ? '. ' + q.note : '')), H('em', /^(no answer|didn)/.test(how) ? 'no' : '', how), H('time', '', when(q.at))); };
+  box.append(sum, H('div', 'rf-l', ...next.map(q => line(q, q.text === 'sent' ? 'Confirmed by text' : q.text === 'failed' ? 'Text didn’t go' : 'Coming up')), ...done.slice(0, 40).map(q => line(q, HOW[q.how] || cap(q.how)))));
   if (!next.length && !done.length) box.append(H('p', 'note', 'Every call Daisy sets or makes shows here.')); if (DCAL.on === false) box.append(H('p', 'note', 'Daisy’s calls are off.')); return box;
 };
 const WIN = () => PAST().toLowerCase();
@@ -411,10 +411,10 @@ const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 // Who was sent to which partner, and whether it got there.
 const referrals = only => {
   const all = (REFS?.sent || []).filter(q => !only || q.kind === only).map(q => ({ ...q, x: P.find(x => x.id === q.id), at: new Date(q.at) })).filter(q => q.x), box = H('div', 'card rf', H('h3', '', 'Referrals')), sum = H('div', 'rf-s');
-  [['tax', 'Tax clients'], ['credit', 'Credit repair clients']].filter(([k]) => !only || k === only).forEach(([k, t]) => { const g = all.filter(q => q.kind === k && q.status === 'sent'), nw = g.filter(q => inT(q.at)).length, name = REFS?.partners?.[k];
+  [['tax', 'Tax clients'], ['credit', 'Credit repair clients'], ['income', 'Income clients']].filter(([k]) => !only || k === only).forEach(([k, t]) => { const g = all.filter(q => q.kind === k && q.status === 'sent'), nw = g.filter(q => inT(q.at)).length, name = REFS?.partners?.[k];
     sum.append(H('div', '', H('b', '', g.length), H('strong', '', t + ' sent'), H('span', '', name ? 'to ' + name : 'Nobody has this spot yet'), H('small', '', nw + ' ' + WIN()))); });
   const word = q => q.status === 'sent' ? 'Sent' : ['failed', 'uncertain'].includes(q.status) ? 'Didn’t go' : 'Going out';
-  box.append(sum, all.length ? H('div', 'rf-l', ...all.slice(0, 25).map(q => { const w = H('em', q.status === 'sent' ? '' : 'no', word(q)); return H('div', '', H('strong', '', q.x.n), H('span', '', (q.kind === 'tax' ? 'Taxes' : 'Credit repair') + ' → ' + (q.partner || 'partner')), w, H('time', '', q.at.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + tm(q.at))); })) : H('p', 'note', 'Nobody has been sent yet. The first one shows here the moment it goes out.'));
+  box.append(sum, all.length ? H('div', 'rf-l', ...all.slice(0, 25).map(q => { const w = H('em', q.status === 'sent' ? '' : 'no', word(q)); return H('div', '', H('strong', '', q.x.n), H('span', '', ({ tax: 'Taxes', credit: 'Credit repair', income: 'Income' }[q.kind]) + ' → ' + (q.partner || 'partner')), w, H('time', '', q.at.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + tm(q.at))); })) : H('p', 'note', 'Nobody has been sent yet. The first one shows here the moment it goes out.'));
   return box;
 };
 
@@ -656,7 +656,7 @@ let refOpen = false;
 const phoneReferrals = () => {
   const sent = REFS?.sent || [], box = H('div', 'card rfx' + (refOpen ? ' open' : '')), n = sent.filter(q => q.status === 'sent').length, b = btn('', H('b', '', 'Referrals'), H('span', '', n ? n + ' sent' : 'None sent yet'), H('u', 'plus'));
   b.setAttribute('aria-expanded', refOpen); b.onclick = () => { refOpen = box.classList.toggle('open'); b.setAttribute('aria-expanded', refOpen); };
-  box.append(b, H('div', 'in', ...[['tax', 'Taxes'], ['credit', 'Credit repair']].map(([k, t]) => { const who = REFS?.partners?.[k], c = sent.filter(q => q.kind === k && q.status === 'sent').length; return H('div', 'rw', H('i', c ? '' : 'z', c), H('div', '', H('strong', '', t), H('em', who ? '' : 'op', who || 'Open spot')), H('small', '', c === 1 ? 'client' : 'clients')); }))); return box;
+  box.append(b, H('div', 'in', ...[['tax', 'Taxes'], ['credit', 'Credit repair'], ['income', 'Income']].map(([k, t]) => { const who = REFS?.partners?.[k], c = sent.filter(q => q.kind === k && q.status === 'sent').length; return H('div', 'rw', H('i', c ? '' : 'z', c), H('div', '', H('strong', '', t), H('em', who ? '' : 'op', who || 'Open spot')), H('small', '', c === 1 ? 'client' : 'clients')); }))); return box;
 };
 const page = {
   homeRest() {
