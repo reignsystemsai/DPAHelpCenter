@@ -1,7 +1,7 @@
 // The 100% ready track. These are the best people, so every email here is a letter, not a flyer, signed by their DPA specialist:
 // a plain page, one thing to do, and a question they can answer. A reply stops the track until someone has answered it.
 import { dpaStateOffer } from "./dpa-state-offer.mjs";
-import { SPECIALIST_CARD, SPECIALIST_TEXT } from "./specialist-signature.mjs";
+import { COMPANY_LEGAL, COMPANY_LICENSE, SPECIALIST_CARD, SPECIALIST_TEXT } from "./specialist-signature.mjs";
 
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
 const APPLY = "Start my application", FINISH = "Finish my application", CALL = "Book my call", VIDEO = "Watch the video", SAVE = "See Savings & Fees";
@@ -132,7 +132,7 @@ function renderReadyWelcome(context) {
   if (!context.address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
   if (!url) throw new Error("The welcome email needs an application link");
   const first = cleanName(context.firstName), offer = dpaStateOffer(context.state), preheader = READY_LETTERS.ready.preheader;
-  const brand = context.business || "DPA Help Center", nmls = context.nmls || "1577487", site = "https://www.dpahelpcenter.com";
+  const site = "https://www.dpahelpcenter.com";
   const F = "font-family:Inter,Arial,sans-serif", N = "#021124", R = "#D22630", M = "#52617C";
   const p = (t, more = "") => `<p style="margin:0 0 18px;${F};font-size:17px;line-height:1.55;color:${N};${more}">${t}</p>`;
   const h2 = t => `<h2 style="margin:0 0 12px;${F};font-size:21px;line-height:1.3;font-weight:800;color:${N}">${t}</h2>`;
@@ -164,12 +164,12 @@ ${line}
 ${h2("Why start today?")}
 ${p(offer.amount ? "The last round of Hometown Heroes money was gone in about six months. When it runs out, everybody waits for the next one." : "Down payment help is limited. When it runs out, everybody waits for the next round.")}
 <div style="margin:6px 0 24px">${button}</div>
-${p(`Questions? Reply to this email or call <a href="tel:+18333028953" style="color:${N};font-weight:700;text-decoration:none">(833) 302-8953</a>.`)}
+${p(`<strong>Questions?</strong><br>Reply to this email or call <a href="tel:+18333028953" style="color:${N};font-weight:700;text-decoration:none;white-space:nowrap">(833)&nbsp;302-8953</a>.`)}
 <p style="margin:0;${F};font-size:16px;line-height:1.5;color:${N}"><strong>Your DPA Specialist</strong><br>Down Payment Assistance Help Center</p>
-<p style="margin:30px 0 0;${F};font-size:12px;line-height:1.6;color:#5B6A8E">This is not an approval. Programs are subject to availability, change and lender qualification.<br>${esc(brand)} · NMLS #${esc(nmls)} · Equal Housing Opportunity<br>${esc(context.address)} · <a href="${esc(unsubscribe)}" style="color:#5B6A8E">Unsubscribe</a> · <a href="${site}/privacy/" style="color:#5B6A8E">Privacy</a></p>
+<p style="margin:30px 0 0;${F};font-size:12px;line-height:1.6;color:#5B6A8E">This is not an approval. Programs are subject to availability, change and lender qualification.<br>${COMPANY_LEGAL}<br>${COMPANY_LICENSE}<br>${esc(context.address)} · <a href="${esc(unsubscribe)}" style="color:#5B6A8E">Unsubscribe</a> · <a href="${site}/privacy/" style="color:#5B6A8E">Privacy</a></p>
 </div></body></html>`;
   const ctas = [[buttons[0], url]];
-  const text = [greeting, ...paragraphs, `${buttons[0]}: ${url}`, SPECIALIST_TEXT, `${brand} · NMLS #${nmls} · Equal Housing Opportunity`, context.address, `Unsubscribe: ${unsubscribe}`].join("\n\n");
+  const text = [greeting, ...paragraphs, `${buttons[0]}: ${url}`, SPECIALIST_TEXT, COMPANY_LEGAL + "\n" + COMPANY_LICENSE, context.address, `Unsubscribe: ${unsubscribe}`].join("\n\n");
   return { subject, preheader, body: paragraphs.join("\n\n"), html, text, ctas };
 }
 
@@ -180,7 +180,6 @@ export function renderDpaReadinessEmail(stage, context = {}) {
   if (!context.address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
   const links = { [APPLY]: safeUrl(context.applicationUrl), [FINISH]: safeUrl(context.applicationUrl), [CALL]: safeUrl(context.bookUrl), [VIDEO]: safeUrl(context.workshopUrl), [SAVE]: safeUrl(context.savingsUrl) };
   const ctas = buttons.map(label => [label, links[label]]).filter(([, url]) => url);
-  const brand = context.business || "DPA Help Center", nmls = context.nmls || "1577487";
   const preheader = paragraphs[0];
   const site = "https://www.dpahelpcenter.com", font = "font-family:Inter,Arial,sans-serif";
   const button = ([label, url], i) => i === 0
@@ -195,10 +194,10 @@ ${paragraphs.filter(p => p !== DISCLAIMER).map(p => `<p style="margin:0 0 18px">
 ${ctas.length ? `<div style="margin:26px 0 14px">${ctas.map(button).join("")}</div>` : ""}
 ${SPECIALIST_CARD}
 ${paragraphs.includes(DISCLAIMER) ? `<p style="margin:28px 0 0;font-size:14px;line-height:1.5;color:#5B6A8E">${esc(DISCLAIMER)}</p>` : ""}
-<p style="margin:34px 0 0;font-size:12px;line-height:1.6;color:#5B6A8E">${esc(brand)} · NMLS #${esc(nmls)} · Equal Housing Opportunity<br>${esc(context.address)} · <a href="${esc(unsubscribe)}" style="color:#5B6A8E">Unsubscribe</a> · <a href="${site}/privacy/" style="color:#5B6A8E">Privacy</a></p>
+<p style="margin:34px 0 0;font-size:12px;line-height:1.6;color:#5B6A8E">${COMPANY_LEGAL}<br>${COMPANY_LICENSE}<br>${esc(context.address)} · <a href="${esc(unsubscribe)}" style="color:#5B6A8E">Unsubscribe</a> · <a href="${site}/privacy/" style="color:#5B6A8E">Privacy</a></p>
 </div></body></html>`;
   const text = [greeting, ...paragraphs, ...ctas.map(([label, url]) => `${label}: ${url}`), SPECIALIST_TEXT,
-    `${brand} · NMLS #${nmls} · Equal Housing Opportunity`, context.address, `Unsubscribe: ${unsubscribe}`].join("\n\n");
+    COMPANY_LEGAL + "\n" + COMPANY_LICENSE, context.address, `Unsubscribe: ${unsubscribe}`].join("\n\n");
   return { subject, preheader, body: paragraphs.join("\n\n"), html, text, ctas };
 }
 

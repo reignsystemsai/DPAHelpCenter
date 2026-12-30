@@ -1,4 +1,5 @@
 import { escapeDpaEmail as esc } from './dpa-email-brand.mjs';
+import { COMPANY_LEGAL, COMPANY_LICENSE } from './specialist-signature.mjs';
 import { isLiveCreditButton } from './credit-journey-links.mjs';
 
 const navy='#07122B', red='#D22630', ink='#1D2640', muted='#4A5573', line='#E3E9F4', paper='#F4F7FC';
@@ -120,7 +121,7 @@ export function renderCreditJourneyEmail(copy,publisher) {
       <td style="padding-top:12px;"><strong style="color:${navy};">${esc(business)}</strong><br><span style="font-size:12px;color:${muted};">PREPHUB · first-time homebuyer preparation</span></td></tr></table>
   </td></tr></table>
   <div style="max-width:600px;padding:12px 2px;color:${muted};font:10px/1.5 ${sans};text-align:center;">
-    ${esc(business)} · NMLS #${esc(publisher.nmls||'1577487')} · Equal Housing Opportunity<br>${esc(publisher.address)}
+    ${COMPANY_LEGAL}<br>${COMPANY_LICENSE}<br>${esc(publisher.address)}
     <br><a style="color:${muted};" href="${esc(safe(publisher.unsubscribeUrl))}">Unsubscribe</a> ·
     <a style="color:${muted};" href="https://www.dpahelpcenter.com/privacy/">Privacy</a> ·
     <a style="color:${muted};" href="https://www.dpahelpcenter.com/sms-terms/">SMS terms</a>

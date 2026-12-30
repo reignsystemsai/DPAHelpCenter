@@ -59,7 +59,7 @@ test("reads actual campaign templates, substitutes safe values, and renders the 
     assert.ok(result.subject && result.preheader && result.body);
     assert.doesNotMatch(result.body,/{{/);
     assert.match(result.html,/&lt;Doug&gt;/);
-    assert.match(result.html,/NMLS #1577487.*Equal Housing Opportunity/);
+    assert.match(result.html,/Company NMLS #2927423 · Florida Mortgage Broker License MBR8865 · Equal Housing Opportunity/);
     assert.match(result.html,/Unsubscribe/);
     if(key==="application")assert.match(result.html,/Comment STARTED on this video/);
   }
