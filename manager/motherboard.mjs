@@ -624,6 +624,7 @@ const phoneBar = () => {
   return H('div', 'bar pbar', H('label', '', s1), H('label', '', s2, H('span', 'dt', one ? d(FROM(), 1) : PER[F.cur] > 95 ? '' : d(FROM()) + ' – ' + d(mid))));
 };
 const phoneHome = () => {
+  if (!F.loc.startsWith('c:')) F.loc = 'All Florida'; // Florida only, before anything is counted
   recent();
   const L = P.filter(x => inL(x)), born_ = L.filter(born), auto = ch => L.map(x => [x, x.m.filter(q => q.ch === ch && q.out && q.auto && inT(q.t))]).filter(q => q[1].length), many = a => a.reduce((n, q) => n + q[1].length, 0);
   const seen = new Set(), up = L.filter(x => x.nx > new Date()).filter(x => { const k = x.em || x.id; return !seen.has(k) && seen.add(k); }).sort((a, b) => a.nx - b.nx), fu = (DCAL?.next || []).filter(q => !q.test || F.loc === 'All Florida');
