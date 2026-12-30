@@ -7,7 +7,7 @@ import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=6';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
-import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=14';
+import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=15';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=7';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };

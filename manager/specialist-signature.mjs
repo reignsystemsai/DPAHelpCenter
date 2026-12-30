@@ -1,6 +1,9 @@
 // How every email is signed: the company, never one person. One place, so every email matches.
 const PHONE = "(833) 302-8953", N = "#021124", F = "font-family:Inter,Arial,sans-serif";
 const TITLE = "Your DPA Specialist", COMPANY = "Down Payment Assistance Help Center";
+// The company behind every email, at the bottom: the brokerage and its licenses, never one person's number.
+export const COMPANY_LEGAL = "The Down Payment Assistance Help Center LLC";
+export const COMPANY_LICENSE = "Company NMLS #2927423 · Florida Mortgage Broker License MBR8865 · Equal Housing Opportunity";
 export const SPECIALIST_FROM = "DPA Help Center <ready@mail.dpahelpcenter.com>";
 export const SPECIALIST_TEXT = `${TITLE}\n${COMPANY}\nCall ${PHONE}`;
 export const SPECIALIST_LINES = `<strong>${TITLE}</strong><br>${COMPANY}<br>Call <a href="tel:+18333028953" style="color:${N};text-decoration:none">${PHONE}</a>`;

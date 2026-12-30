@@ -60,8 +60,8 @@ test("the 100% ready welcome has one goal: start the application", () => {
     const e = renderDpaReadinessEmail("ready", { ...publisher, ...links, state });
     assert.equal(e.subject, "Welcome, Maria! You’re 100% ready 🎉"); assert.match(e.html, /Welcome to DPA Help Center, Maria 🎉/);
     assert.deepEqual(e.ctas, [["Start my application", links.applicationUrl]]); assert.doesNotMatch(e.html + e.text, /Book my call|\/book\/|\{|undefined|—|payment and closing/);
-    assert.match(e.html, /Your DPA Specialist/); assert.match(e.html, /\(833\) 302-8953/); assert.doesNotMatch(e.html + e.text, /doug|thompson|689-/i);
-    for (const t of [e.html, e.text]) { assert.match(t, /not an approval/); assert.match(t, /NMLS #1577487/); assert.match(t, /Equal Housing Opportunity/); assert.ok(t.includes(publisher.address) && t.includes(publisher.unsubscribeUrl)); }
+    assert.match(e.html, /Your DPA Specialist/); assert.match(e.html, /white-space:nowrap">\(833\)&nbsp;302-8953/); assert.doesNotMatch(e.html + e.text, /doug|thompson|689-/i);
+    for (const t of [e.html, e.text]) { assert.match(t, /not an approval/); assert.match(t, /The Down Payment Assistance Help Center LLC/); assert.match(t, /Company NMLS #2927423 · Florida Mortgage Broker License MBR8865/); assert.doesNotMatch(t, /1577487/); assert.match(t, /Equal Housing Opportunity/); assert.ok(t.includes(publisher.address) && t.includes(publisher.unsubscribeUrl)); }
     if (state !== "FL") assert.doesNotMatch(e.html + e.text, /\$[1-9]|Hometown|In Florida/); else assert.match(e.html, /\$35,000/);
   }
   assert.equal(renderDpaReadinessEmail("ready", { ...publisher, ...links, firstName: "" }).subject, "Welcome! You’re 100% ready 🎉");

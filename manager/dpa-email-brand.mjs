@@ -1,4 +1,4 @@
-import { SPECIALIST_LINES } from "./specialist-signature.mjs";
+import { COMPANY_LEGAL, COMPANY_LICENSE, SPECIALIST_LINES } from "./specialist-signature.mjs";
 const site = "https://www.dpahelpcenter.com";
 export const escapeDpaEmail = value => String(value ?? "").replace(/[&<>"']/g, character =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
@@ -20,7 +20,7 @@ export function dpaEmailButton(label, destination, { secondary = false } = {}) {
 }
 
 export function renderDpaEmail({ title, preheader = "", eyebrow = "PREPHUB", bodyHtml = "",
-  actions = [], closing = false, business = "DPA Help Center", address, nmls = "1577487", unsubscribeUrl } = {}) {
+  actions = [], closing = false, address, unsubscribeUrl } = {}) {
   const unsubscribe = safeLink(unsubscribeUrl);
   if (!address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
   const buttons = actions.map(({ label, url }, i) => dpaEmailButton(label, url, { secondary: i > 0 })).join("");
@@ -41,7 +41,7 @@ export function renderDpaEmail({ title, preheader = "", eyebrow = "PREPHUB", bod
         </div>
       </div>
       <div style="padding:20px 40px 0;font-size:11px;line-height:1.6;color:#5B6A8E;text-align:center">
-        ${escapeDpaEmail(business)} · NMLS #${escapeDpaEmail(nmls)} · Equal Housing Opportunity<br>
+        ${COMPANY_LEGAL}<br>${COMPANY_LICENSE}<br>
         ${escapeDpaEmail(address)} · <a href="${escapeDpaEmail(unsubscribe)}">Unsubscribe</a> · <a href="${site}/privacy/">Privacy</a> · <a href="${site}/sms-terms/">SMS terms</a>
       </div>
     </div>`;

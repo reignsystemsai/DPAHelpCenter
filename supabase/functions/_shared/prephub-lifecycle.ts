@@ -1,3 +1,4 @@
+import { COMPANY_LEGAL, COMPANY_LICENSE } from "../../../manager/specialist-signature.mjs";
 import { spaceText } from "../../../manager/text-spacing.mjs";
 import { resendWebhookSecret, signedOptOut } from "./webinar-email.ts";
 
@@ -36,7 +37,7 @@ export async function marketingDetails(db: any,email: string,key: string) {
   const unsubscribe = new URL("/functions/v1/webinar-public",Deno.env.get("SUPABASE_URL"));
   unsubscribe.search = new URLSearchParams({action:"unsubscribe",email:normalEmail(email),sig:await signedOptOut(normalEmail(email),key)}).toString();
   const links = (publisher.social_links || []).map((link: any) => ({label:String(link.label || ""),url:validUrl(link.url)})).filter((link: any) => link.label && link.url);
-  const footer = `<hr><p>${links.map((link: any) => `<a href="${escape(link.url)}">${escape(link.label)}</a>`).join(" · ")}</p><p>${escape(publisher.business_name)} · NMLS #${escape(publisher.nmls)} · Equal Housing Opportunity<br>${escape(publisher.mailing_address)}</p><p><a href="${escape(unsubscribe.href)}">Unsubscribe</a> · <a href="${site}/privacy/">Privacy</a> · <a href="${site}/sms-terms/">SMS terms</a></p>`;
+  const footer = `<hr><p>${links.map((link: any) => `<a href="${escape(link.url)}">${escape(link.label)}</a>`).join(" · ")}</p><p>${COMPANY_LEGAL} · ${COMPANY_LICENSE}<br>${escape(publisher.mailing_address)}</p><p><a href="${escape(unsubscribe.href)}">Unsubscribe</a> · <a href="${site}/privacy/">Privacy</a> · <a href="${site}/sms-terms/">SMS terms</a></p>`;
   return {footer,unsubscribe:unsubscribe.href,from:Deno.env.get("RESEND_FROM_EMAIL") || "DPA Help Center PrepHub <ready@mail.dpahelpcenter.com>"};
 }
 const copy: Record<string,[string,string]> = {
