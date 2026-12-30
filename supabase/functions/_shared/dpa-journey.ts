@@ -111,8 +111,9 @@ export async function makeJourneySms(db:any,job:any){
      const link=await compact(db,job.lead_id,[{action:"application",url:await application(db,job.lead_id)}]);
      const copy=creditContent(template,{...handoff,application_url:link});
      if(!copy.actions.some(action=>action.url===link))throw Error("Credit application text is missing its secure link");
-     const body=approvedSmsFormat(copy.body+" "+link);
-     if(dpaReadinessSmsSegments(body).segments>2)throw Error("Credit application SMS is over two segments");
+     // The emojis make it longer, and it is one of the few they get. STOP is said once, at the end.
+     const body=approvedSmsFormat(copy.body.replace(/\s*Reply STOP to opt out\.?\s*$/i,"")+" "+link);
+     if(dpaReadinessSmsSegments(body).segments>5)throw Error("Credit application SMS is too long");
      return body;
    }
  }
