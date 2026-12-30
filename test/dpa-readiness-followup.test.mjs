@@ -68,6 +68,6 @@ test("the 100% ready welcome has one goal: start the application", () => {
   assert.match(renderDpaReadinessEmail("ready", { ...publisher, ...links, short: { said: "$2,500 to $5,000", price: 450000, gap: 500, hold: false } }).html, /One heads up on savings/);
   assert.throws(() => renderDpaReadinessEmail("ready", { ...publisher, applicationUrl: "" })); assert.throws(() => renderDpaReadinessEmail("ready", { ...links, address: "", unsubscribeUrl: publisher.unsubscribeUrl }));
   const sms = spaceText(renderCompactDpaReadinessSms("ready", { firstName: "Christopher", applicationUrl: "https://dpahelpcenter.com/j/#abcdefghijklmnopqrstuv" }));
-  assert.match(sms, /Start here:\nhttps:\/\/dpahelpcenter\.com\/j\/#abcdefghijklmnopqrstuv\n/); assert.match(sms, /Reply STOP to opt out\.$/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 2); assert.equal(dpaReadinessSmsSegments(sms).encoding, "GSM-7");
+  assert.match(sms, /Start here:\nhttps:\/\/dpahelpcenter\.com\/j\/#abcdefghijklmnopqrstuv\n/); assert.match(sms, /Reply STOP to opt out\.$/); assert.match(sms, /^Hi .+ 👋,/); assert.match(sms, /matched 🎉/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 5); 
   assert.throws(() => renderCompactDpaReadinessSms("ready", { firstName: "Maria", bookUrl: "x" }));
 });

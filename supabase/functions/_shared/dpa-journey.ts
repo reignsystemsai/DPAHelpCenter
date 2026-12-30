@@ -130,6 +130,7 @@ export async function makeJourneySms(db:any,job:any){
  const body=renderCompactDpaReadinessSms(stage,stage==="ready"
   ?{firstName:job.first_name,applicationUrl:await compact(db,job.lead_id,[{action:"application",url:await application(db,job.lead_id)}])}
   :{firstName:job.first_name,bookUrl:await shortBook(db,job.lead_id,resolveDpaOfferState(lead))});
- if(dpaReadinessSmsSegments(body).segments>2)throw Error("DPA journey SMS is over two segments");
+ // The wave and the celebration make the phone company count the welcome text in shorter parts, so it alone may be longer.
+ if(dpaReadinessSmsSegments(body).segments>(stage==="ready"?5:2))throw Error("DPA journey SMS is over two segments");
  return body;
 }
