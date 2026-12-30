@@ -53,6 +53,8 @@ const onePerson = a => samePerson(a).map(g => {
   g.sort((x, y) => x.arc - y.arc || y.t - x.t); const x = g[0]; x.ids = g.map(q => q.id); if (g.length === 1) return x;
   Object.keys(x.e).forEach(k => { x.e[k] = g.flatMap(q => q.e[k]); x[k] = x.e[k].length > 0; }); x.ok = x.ct;
   g.slice(1).forEach(q => ['st', 'area', 'city', 'ph', 'hp', 'd', 'cr', 'inc', 'nx', 'stop', 'ask'].forEach(k => { x[k] ||= q[k]; }));
+  // The campaign that first brought them in keeps the credit, even if they fill in another form later.
+  x.src = [...g].sort((p, q) => p.t - q.t).map(q => q.src).find(Boolean) || '';
   x.m = byTime(g.flatMap(q => q.m)); x.tx = g.flatMap(q => q.tx); x.t = new Date(Math.min(...g.map(q => q.t))); if (!x.D) x.in = x.t; x.last = new Date(Math.max(...g.map(q => q.last)));
   if (x.arc) x.arcAt = new Date(Math.max(...g.map(q => q.arcAt)));
   return x;
