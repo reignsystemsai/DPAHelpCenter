@@ -28,8 +28,9 @@ const cap = s => String(s || '').trim().replace(/\S+/g, w => w === w.toLowerCase
 let BK = null, P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
 // Who is on right now: signed in to PREPHUB with the page showing, or a known person on the website, seen in the last 45 seconds.
 let LIVE = new Map(), HERE = [], RECENT = [], UNNAMED = 0, GUESTS = 0, liveOk = false;
+const real = q => !/^test\b/i.test(q.name || ''); // our own test accounts are never shown
 async function loadLive() {
-  try { const r = await rpc('manager_live_people'); HERE = (r?.people || []).map(q => ({ ...q, at: q.path ? 'On ' + PLACE(q.path) : q.at })); LIVE = new Map(HERE.filter(q => q.id).map(q => [q.id, q.at])); RECENT = r?.recent || []; UNNAMED = r?.unnamed || 0; GUESTS = r?.guests || 0; liveOk = !!r; }
+  try { const r = await rpc('manager_live_people'); HERE = (r?.people || []).filter(real).map(q => ({ ...q, at: q.path ? 'On ' + PLACE(q.path) : q.at })); LIVE = new Map(HERE.filter(q => q.id).map(q => [q.id, q.at])); RECENT = (r?.recent || []).filter(real); UNNAMED = r?.unnamed || 0; GUESTS = r?.guests || 0; liveOk = !!r; }
   catch (e) { LIVE = new Map(); HERE = []; RECENT = []; UNNAMED = GUESTS = 0; liveOk = false; console.warn('Live people unavailable:', e.message); }
 }
 const spot = x => (x.ids || [x.id]).map(i => LIVE.get(i)).find(Boolean), on = x => !!spot(x), onNow = a => a.filter(on).length;
