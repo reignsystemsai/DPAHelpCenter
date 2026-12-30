@@ -153,7 +153,7 @@ async function clientMail(call: Watched, message: { subject: string; text: strin
 }
 async function shortBook(lead: string) {
   const full = await personalLink(lead), code = await rpc(admin, "dpa_book_short_issue", { p_lead: lead, p_token: new URL(full).searchParams.get("t") }).catch(() => null);
-  return typeof code === "string" && /^[A-HJ-NP-Z2-9]{6}$/.test(code) ? "dpahelpcenter.com/call?" + code : full;
+  return typeof code === "string" && /^[A-HJ-NP-Z2-9]{6}$/.test(code) ? "dpahelpcenter.com/book?" + code : full;
 }
 async function watchCalls() {
   const due = await rpc(admin, "call_watch_claim") as Watched[];

@@ -140,7 +140,7 @@ export async function creditTextCopy(db:any, job:any, suppliedLink?: string) {
   let data=suppliedLink||action.url;
   if (!suppliedLink && action.kind==="call") {
     const issued=await db.rpc("dpa_book_short_issue",{p_lead:job.lead_id,p_token:new URL(action.url).searchParams.get("t")||""});
-    if (!issued.error && /^[A-HJ-NP-Z2-9]{6}$/.test(String(issued.data))) data="dpahelpcenter.com/call?"+issued.data;
+    if (!issued.error && /^[A-HJ-NP-Z2-9]{6}$/.test(String(issued.data))) data="dpahelpcenter.com/book?"+issued.data;
   }
   const footer="Questions? Just reply. We answer fast. Reply STOP to opt out.";
   const hasFooter=body.endsWith(footer);
