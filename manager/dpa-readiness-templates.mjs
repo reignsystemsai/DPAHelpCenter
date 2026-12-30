@@ -8,10 +8,10 @@ const APPLY = "Start my application", FINISH = "Finish my application", CALL = "
 
 // subject, letter, buttons (first one is the main one), and the text that follows it. {money} is filled in for Florida only.
 export const READY_LETTERS = Object.freeze({
-  ready: { label: "They reach 100%", when: "Right away", subject: "{first}, you’re ready to be matched",
-    body: "You made it to 100%. From what you told us, your credit, your income, your taxes and your work history are where they need to be. That means you’re at 100% and ready to be matched.\n\nNext come your documents and your fees. Then a lender qualifies you and matches you to a program based on everything you shared.\n\nA lot of people work for months to get where you are right now.\n\n{money}{headsup}So let’s get you matched. Pick a time and we’ll go over it together on the phone. If you’d rather get a head start, you can begin your application now.\n\nHave a question first? Just reply to this email.",
-    buttons: [CALL, APPLY],
-    text: "Hi {first}, it's DPA Help Center. You're ready to be matched to a program. Want to go over it together? Pick a time that works for you: {book} Reply STOP to opt out." },
+  ready: { label: "They reach 100%", when: "Right away", subject: "Welcome, {first}! You’re 100% ready 🎉", preheader: "Your next step takes about 5 to 10 minutes.",
+    body: "Welcome to DPA Help Center!\n\nCongratulations! You’re 100% ready to be matched to a down payment assistance program. A lot of people work for months to get where you are right now.\n\nYour next step is your application. It takes about 5 to 10 minutes. You don’t need a house picked out.\n\n{money}{headsup}You won’t do this alone. You apply, and we’re a phone call away if you get stuck. We review it with you: a DPA specialist goes over your numbers and what comes next. Then a lender matches you, and you start looking at homes.\n\nWhy start today? {runsout}Questions? Reply to this email or call (833) 302-8953.\n\nThis is not an approval. Programs are subject to availability, change and lender qualification.",
+    buttons: [APPLY],
+    text: "Hi {first}, welcome to DPA Help Center!\n\nCongratulations, you're 100% ready to be matched.\n\nYour next step is your application. It takes about 5 to 10 minutes. Start here:\n{apply}\n\nCheck your email for more details.\n\nReply STOP to opt out." },
   nosave: { label: "They reach 100% but have $0 saved, or are $5,000 or more short", when: "Right away, then once a month until they have it", subject: "{first}, you’re ready to be matched, except for one thing",
     body: "You made it to 100%. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing that could hold you back is your savings. You told us you have {saved} set aside.\n\nEven with down payment assistance, you’ll need money for your escrow deposit, your appraisal and your inspection. Those come up before closing, so it’s good to start now.\n\n{plan}Savings & Fees in PREPHUB breaks it down. That money may be a gift. If you’re getting one, reply and tell me before any money moves.\n\nAnd depending on how your contract is negotiated, you could get all, some or none of it back at closing.",
     buttons: [SAVE],
@@ -74,7 +74,7 @@ export const MATCH_LETTERS = Object.freeze({
     buttons: [APPLY],
     text: "Hi {first}, it's DPA Help Center. You're at 100%. The home price you picked is high for your income. Homes up to about {fit} are a better fit. Check your email for your next step. Reply STOP to opt out." }
 });
-export const DPA_READINESS_STAGES = Object.freeze(Object.fromEntries(Object.entries(READY_LETTERS).map(([k, l]) => [k, { label: l.label, preheader: l.body.split("\n\n")[0].replace(/\{\w+\}/g, "") || l.subject }])));
+export const DPA_READINESS_STAGES = Object.freeze(Object.fromEntries(Object.entries(READY_LETTERS).map(([k, l]) => [k, { label: l.label, preheader: l.preheader || l.body.split("\n\n")[0].replace(/\{\w+\}/g, "") || l.subject }])));
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const cleanName = value => { const n = String(value || "").replace(/\s+/g, " ").trim(); return /^[\p{L}\p{M}’' -]{1,40}$/u.test(n) ? n : ""; };
@@ -121,11 +121,60 @@ export function letterWords(stage, { firstName, state, short, loan, high } = {})
     runsout: offer.amount ? "The last round of Hometown Heroes money was gone in about six months. When it runs out, everybody waits for the next one.\n\n" : "Down payment help is limited. When it runs out, everybody waits for the next round.\n\n"
   };
   const fill = t => t.replace(/\{(\w+)\}/g, (_, k) => words[k] ?? "");
-  const subject = first ? letter.subject.replace("{first}", first) : letter.subject.replace("{first}, y", "Y");
+  const subject = first ? letter.subject.replace("{first}", first) : letter.subject.replace("{first}, y", "Y").replace(", {first}!", "!");
   return { subject, greeting: first ? `Hi ${first},` : "Hi,", paragraphs: fill(letter.body).split("\n\n").filter(Boolean), buttons: letter.buttons };
 }
 
+// The welcome for someone who is 100% ready: one goal, start the application. Goes out with the welcome text.
+function renderReadyWelcome(context) {
+  const { subject, greeting, paragraphs, buttons } = letterWords("ready", context);
+  const unsubscribe = safeUrl(context.unsubscribeUrl), url = safeUrl(context.applicationUrl);
+  if (!context.address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
+  if (!url) throw new Error("The welcome email needs an application link");
+  const first = cleanName(context.firstName), offer = dpaStateOffer(context.state), preheader = READY_LETTERS.ready.preheader;
+  const brand = context.business || "DPA Help Center", nmls = context.nmls || "1577487", site = "https://www.dpahelpcenter.com";
+  const F = "font-family:Inter,Arial,sans-serif", N = "#021124", R = "#D22630", M = "#52617C";
+  const p = (t, more = "") => `<p style="margin:0 0 18px;${F};font-size:17px;line-height:1.55;color:${N};${more}">${t}</p>`;
+  const h2 = t => `<h2 style="margin:0 0 12px;${F};font-size:21px;line-height:1.3;font-weight:800;color:${N}">${t}</h2>`;
+  const line = `<div style="height:1px;background:#E1E7F2;margin:26px 0;font-size:0;line-height:0">&nbsp;</div>`;
+  const button = `<a href="${esc(url)}" style="display:inline-block;background:${R};color:#FFFFFF;text-decoration:none;${F};font-weight:700;font-size:17px;line-height:1.2;padding:16px 24px;border-radius:8px">${esc(buttons[0])}</a>`;
+  const headsup = paragraphs.find(t => t.startsWith("One heads up on savings."));
+  const step = (n, title, words) => `<tr><td style="vertical-align:top;padding:0 14px 16px 0"><div style="width:30px;height:30px;border-radius:15px;background:${N};color:#FFFFFF;text-align:center;${F};font-size:15px;font-weight:800;line-height:30px">${n}</div></td><td style="vertical-align:top;padding:2px 0 16px;${F};font-size:17px;line-height:1.5;color:${N}"><strong>${title}</strong> ${words}</td></tr>`;
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:#FFFFFF">
+<div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
+<div style="max-width:560px;margin:0 auto;padding:28px 22px;box-sizing:border-box;${F};color:${N}">
+<img src="${site}/assets/logo/dpa-help-center.png" width="128" height="72" alt="DPA Help Center" style="display:block;width:128px;height:72px;border:0">
+<div style="height:3px;width:56px;background:${R};margin:14px 0 26px;font-size:0;line-height:0">&nbsp;</div>
+<h1 style="margin:0 0 14px;${F};font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:${N}">Welcome to DPA Help Center${first ? ", " + esc(first) : ""} 🎉</h1>
+${p("Congratulations! You’re <strong>100% ready</strong> to be matched to a down payment assistance program. A lot of people work for months to get where you are right now.")}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${N}" style="background:${N};border-radius:14px;padding:24px 22px">
+<div style="${F};font-size:21px;line-height:1.3;font-weight:800;color:#FFFFFF;margin:0 0 6px">Your next step: your application</div>
+<div style="${F};font-size:16px;line-height:1.5;color:#D5DEEE;margin:0 0 18px">It takes about 5 to 10 minutes. You don’t need a house picked out.</div>
+${button}</td></tr></table>
+${headsup ? `<div style="height:22px;font-size:0;line-height:0">&nbsp;</div>${p(esc(headsup), "margin-bottom:0")}` : ""}
+${line}
+${offer.amount ? `<div style="${F};font-size:16px;line-height:1.5;color:${M}">In Florida, you could get up to</div>
+<div style="${F};font-size:46px;line-height:1.15;font-weight:800;letter-spacing:-.03em;color:${N}">${esc(offer.amount)}</div>
+<div style="${F};font-size:16px;line-height:1.5;color:${M}">toward your down payment / closing costs. For those who qualify.</div>
+${line}` : ""}
+${h2("You won’t do this alone")}
+<table role="presentation" cellpadding="0" cellspacing="0">${step(1, "You apply.", "We’re a phone call away if you get stuck.")}${step(2, "We review it with you.", "A DPA specialist goes over your numbers and what comes next.")}${step(3, "A lender matches you.", "Then you start looking at homes.")}</table>
+${line}
+${h2("Why start today?")}
+${p(offer.amount ? "The last round of Hometown Heroes money was gone in about six months. When it runs out, everybody waits for the next one." : "Down payment help is limited. When it runs out, everybody waits for the next round.")}
+<div style="margin:6px 0 24px">${button}</div>
+${p(`Questions? Reply to this email or call <a href="tel:+18333028953" style="color:${N};font-weight:700;text-decoration:none">(833) 302-8953</a>.`)}
+<p style="margin:0;${F};font-size:16px;line-height:1.5;color:${N}"><strong>Your DPA Specialist</strong><br>Down Payment Assistance Help Center</p>
+<p style="margin:30px 0 0;${F};font-size:12px;line-height:1.6;color:#5B6A8E">This is not an approval. Programs are subject to availability, change and lender qualification.<br>${esc(brand)} · NMLS #${esc(nmls)} · Equal Housing Opportunity<br>${esc(context.address)} · <a href="${esc(unsubscribe)}" style="color:#5B6A8E">Unsubscribe</a> · <a href="${site}/privacy/" style="color:#5B6A8E">Privacy</a></p>
+</div></body></html>`;
+  const ctas = [[buttons[0], url]];
+  const text = [greeting, ...paragraphs, `${buttons[0]}: ${url}`, SPECIALIST_TEXT, `${brand} · NMLS #${nmls} · Equal Housing Opportunity`, context.address, `Unsubscribe: ${unsubscribe}`].join("\n\n");
+  return { subject, preheader, body: paragraphs.join("\n\n"), html, text, ctas };
+}
+
 export function renderDpaReadinessEmail(stage, context = {}) {
+  if (stage === "ready") return renderReadyWelcome(context);
   const { subject, greeting, paragraphs, buttons } = letterWords(stage, context);
   const unsubscribe = safeUrl(context.unsubscribeUrl);
   if (!context.address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
@@ -154,14 +203,15 @@ ${paragraphs.includes(DISCLAIMER) ? `<p style="margin:28px 0 0;font-size:14px;li
 }
 
 export const hasReadyText = stage => Boolean(stageOf(stage).text);
-export function renderCompactDpaReadinessSms(stage, { firstName, bookUrl = "", savingsUrl = "", high } = {}) {
+export function renderCompactDpaReadinessSms(stage, { firstName, bookUrl = "", savingsUrl = "", applicationUrl = "", high } = {}) {
   const words = stageOf(stage).text;
   if (!words) throw Error("No text goes with this DPA readiness milestone");
   if (words.includes("{book}") && !bookUrl) throw Error("DPA booking link unavailable");
   if (words.includes("{save}") && !savingsUrl) throw Error("Savings link unavailable");
+  if (words.includes("{apply}") && !applicationUrl) throw Error("Application link unavailable");
   if (words.includes("{fit}") && !high) throw Error("Home price that fits unavailable");
   const first = cleanName(firstName);
-  return words.replace("Hi {first},", first ? `Hi ${first},` : "Hi,").replace("{book}", bookUrl).replace("{save}", savingsUrl).replace("{fit}", high ? usd(high.fit) : "");
+  return words.replace("Hi {first},", first ? `Hi ${first},` : "Hi,").replace("{apply}", applicationUrl).replace("{book}", bookUrl).replace("{save}", savingsUrl).replace("{fit}", high ? usd(high.fit) : "");
 }
 
 const gsmBasic = new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));

@@ -7,7 +7,7 @@ import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=6';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
-import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=13';
+import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=14';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=7';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
@@ -46,7 +46,7 @@ const pricey = () => { const l = MATCH_LETTERS.price, w = letterWords('price', {
   return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), buttons: w.buttons.map(b => [b]) }, { when, ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms('price', { firstName: 'Maria', high: HIGH }), one: true }]; };
 const letters = () => Object.entries(READY_LETTERS).flatMap(([k, l]) => { const w = letterWords(k, { firstName: 'Maria', state: 'FL', short: k === 'nosave' ? { said: '$0', price: 300000, hold: true } : null }), sent = new RegExp((k === 'ready' ? 'intake_dpa_welcome$|' : '') + 'dpa_journey_' + JOURNEY[k]), when = l.label + ' · ' + l.when;
   return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), sent, one: true, buttons: w.buttons.map(b => [b]) },
-    ...(l.text ? [{ when: ['ready', 'nosave', 'submitted'].includes(k) ? when : l.label + ' · a day after that email', ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms(k, { firstName: 'Maria', bookUrl: '[their booking page]', savingsUrl: '[Savings & Fees]' }), sent, one: true }] : [])]; });
+    ...(l.text ? [{ when: ['ready', 'nosave', 'submitted'].includes(k) ? when : l.label + ' · a day after that email', ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms(k, { firstName: 'Maria', bookUrl: '[their booking page]', savingsUrl: '[Savings & Fees]', applicationUrl: '[their application link]' }), sent, one: true }] : [])]; });
 export const TRACKS = [
   { id: 'start', name: 'Getting started', who: 'New people, until they log in', people: x => !x.D && !x.lg, steps: () => starting() },
   { id: 'credit', name: 'Credit', who: 'Logged in, and credit is what they need to work on', people: x => x.C && !x.D && x.lg, credit: true },

@@ -3,7 +3,7 @@
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
-import { nurture } from './nurture-tracks.mjs?v=21';
+import { nurture } from './nurture-tracks.mjs?v=22';
 import { inboxes } from './inboxes.mjs?v=3';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
@@ -310,7 +310,10 @@ const SPOTS = {
 const UNDER = ['Credit repair', 'Tax pro', 'Credit', 'Taxes', 'Income', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
 const JOIN = ['Title company', 'Home insurance', 'Home inspector']; // these also lead to clear to close
 let navyN = 0; // each page keeps its own map, so each map needs its own fill id
-const circuit = (tree, phone) => {
+// Small live lines under a chip: [heading, [[id, people reached, people there, word]...]]. Red until everyone has been reached.
+const engLines = (x, y, [head, rows], phone) => { const gap = phone ? 16 : 18; return '<text class="eh" x="' + x + '" y="' + y + '">' + head + '</text>' + rows.map(([id, n, all, word], i) => { const ly = y + gap * (i + 1), no = n < all ? ' no' : '';
+  return '<g class="ew' + no + '" data-eng="' + id + '" tabindex="0" role="button" aria-label="' + head + ', ' + n + ' of ' + all + ' ' + word + '"><rect x="' + x + '" y="' + (ly - gap + 4) + '" width="' + (phone ? 130 : 150) + '" height="' + gap + '"/><circle cx="' + (x + 13) + '" cy="' + (ly - 4) + '" r="2.6"/><text x="' + (x + 21) + '" y="' + ly + '"><tspan>' + n + '/' + all + '</tspan> ' + word + '</text></g>'; }).join(''); };
+const circuit = (tree, phone, eng = {}) => {
   const spot = SPOTS[phone ? 'tall' : 'wide'], navyId = 'chipNavy' + (++navyN), num = {}; let wires = '', lights = '', chips = '', turn = 0;
   const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
   const wire = (d, on) => { wires += '<path class="gl" d="' + d + '"/><path class="w' + (on ? '' : ' no') + '" d="' + d + '"/>'; };
@@ -326,11 +329,25 @@ const circuit = (tree, phone) => {
     const side = x + rad + (phone ? 18 : 24), low = y + rad + (phone ? 27 : 38);
     chips += '<g class="nd' + (q ? '' : ' z') + '"' + (go ? ' data-go="' + go + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><polygon class="pad" points="' + hex(x, y, rad + 15) + '"/><polygon class="edge" points="' + hex(x, y, rad + 9) + '"/><polygon class="core" points="' + hex(x, y, rad + 3) + '"/><path class="brk" d="' + [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => 'M' + (x + i * t) + ' ' + (y + j * (t - 11)) + 'V' + (y + j * t) + 'H' + (x + i * (t - 11))).join('') + '"/><text class="q" x="' + x + '" y="' + (y + rad * .28).toFixed(1) + '" font-size="' + (rad * .8).toFixed(1) + '">' + q + '</text>'
       + (under ? (!JOIN.includes(a) && !kids.length ? '' : '<rect class="lb" x="' + (x - (phone ? 31 : 62)) + '" y="' + (low - 15) + '" width="' + (phone ? 62 : 124) + '" height="' + (phone && two.length > 1 ? 36 : 21) + '" rx="8"/>') + two.map((w, i) => '<text class="a m" x="' + x + '" y="' + (low + i * 15) + '">' + w + '</text>').join('') + (b ? '<text class="b m' + (/didn/.test(b) ? ' hot' : '') + '" x="' + x + '" y="' + (low + two.length * 15 + 1) + '">' + esc(b) + '</text>' : '')
-        : '<text class="a" x="' + side + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b' + (/waiting/.test(b) ? ' hot' : '') + '" x="' + side + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>';
+        : '<text class="a" x="' + side + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b' + (/waiting/.test(b) ? ' hot' : '') + '" x="' + side + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>' + (eng[a] ? engLines(side, y + 37, eng[a], phone) : '');
   };
   walk(tree, '', 0);
   JOIN.forEach(a => { const [x, y] = spot[a]; wire('M' + x + ' ' + y + leg(x, y, meet[0], meet[1], bend), num[a] && num['Clear to close']); });
   return '<svg class="' + (phone ? 'fun-p' : 'fun-w') + '" viewBox="0 0 ' + spot.box.join(' ') + '" style="--navy:url(#' + navyId + ') #021124" role="group" aria-label="Where they went"><defs><linearGradient id="' + navyId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
+};
+// Welcome engagement: who at 100% has been called, texted and emailed. Tap a line to see each person.
+const WELCOME = [['call', 'calls'], ['sms', 'texts'], ['email', 'emails']]; let dpaNow = [];
+const reached = (x, ch) => x.m.filter(q => q.ch === ch && q.out && !/fail|cancel|undeliver|bounce/i.test(q.st || ''));
+const showWelcome = ch => {
+  liveList = null; const word = WELCOME.find(q => q[0] === ch)[1], n = dpaNow.filter(x => reached(x, ch).length).length, shut = btn('lx', '✕'); shut.setAttribute('aria-label', 'Close'); shut.onclick = () => GLASS.close();
+  const said = { call: 'Not called yet', sms: 'No text yet', email: 'No email yet' }[ch];
+  GLASS.replaceChildren(H('div', 'mbx', H('header', '', H('h3', '', n + ' of ' + dpaNow.length + ' ' + word), shut), ...(dpaNow.length ? dpaNow.map(x => {
+    const q = reached(x, ch)[0], st = q ? cap(q.st || 'sent') + ' · ' + arrived(q.t) : said, at = H('em', 'at', st); if (!q) at.style.color = '#D22630';
+    const who = btn('lw', H('strong', '', x.n), at, H('em', '', (x.city || 'No city') + ' · came in ' + arrived(x.t))); who.onclick = () => jump(x);
+    const call = H('a', 'lc', x.ph ? 'Call ' + tel(x.ph) : 'No phone'); if (x.ph) call.href = 'tel:+1' + x.ph;
+    return H('div', 'lp', who, call);
+  }) : [H('p', 'note', 'Nobody at 100% in this window.')])));
+  if (!GLASS.isConnected) document.body.append(GLASS); if (!GLASS.open) GLASS.showModal();
 };
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
@@ -345,10 +362,12 @@ const split = () => {
       ['Appraisal', 'lender side', n(d, price), 'crm', [['Underwriting', '', n(d, under), 'crm', [['Clear to close', 'both sides done', n(d, clear), 'crm', [['Closed', '', n(d, done), 'crm', []]]]]]]],
       ['Realtor', wait ? wait + ' waiting' : 'after approval', n(d, realtor), 'crm', [['Title company', '', n(d, w('title')), 'crm', []], ['Home insurance', '', n(d, w('home')), 'crm', []], ['Home inspector', '', n(d, w('look')), 'crm', []]]]]]]]]],
     ['PREPHUB', 'under 100%', p.length, 'prephub', [['Credit', '', n(p, x => x.C), 'credit', [['Credit repair', who('credit'), n(p, got('credit')), 'credit', []]]], ['Taxes', '', n(p, x => x.T), 'tax', [['Tax pro', who('tax'), n(p, got('tax')), 'tax', []]]], ['Income', '', n(p, x => x.R), 'review', []]]]]];
-  const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu]);
+  const eng = { 'DPA Department': ['Welcome engagement', WELCOME.map(([ch, word]) => [ch, n(d, x => reached(x, ch).length), d.length, word])] };
+  const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu, eng]); dpaNow = d;
   // Nothing moved: keep the same drawing so the lights run on without a jump.
   if (key === mapKey && mapCard?.closest('.view.active')) return mapCard;
-  mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree) + circuit(tree, true);
+  mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree, false, eng) + circuit(tree, true, eng);
+  box.querySelectorAll('[data-eng]').forEach(g => { const go = () => showWelcome(g.dataset.eng); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   box.querySelectorAll('[data-go]').forEach(g => { const go = () => nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   return mapCard = H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
 };
@@ -678,7 +697,7 @@ const all = () => {
     R[v].replaceChildren(...page[v]());
     setTimeout(() => { R[v].querySelectorAll('.rg').forEach(r => r.querySelector('.z').style.strokeDashoffset = r.dataset.o); R[v].querySelectorAll('u[data-w]').forEach(u => u.style.width = u.dataset.w + '%'); }, 60);
   });
-  if (GLASS.open) paintLive();
+  if (GLASS.open && liveList) paintLive();
   archivePage(); boards(); badges(); linkDays();
   if (shownLoc !== F.loc) { shownLoc = F.loc; window.dispatchEvent(new Event('mb-location')); }
 };

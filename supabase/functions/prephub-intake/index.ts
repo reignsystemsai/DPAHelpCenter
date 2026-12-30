@@ -201,7 +201,7 @@ async function dpaWelcomeWebinar(db:any, leadId:string) {
 }
 
 async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:Awaited<ReturnType<typeof emailActivity>>) {
-  // 100% ready: a letter from Doug. The same words as the "ready" step in the DPA ready track.
+  // 100% ready: the welcome email. The same words as the "ready" step in the DPA ready track.
   const publisher=await dpaEmailPublisher(db,email);
   const short=savingsShort(lead.assessment);
   if(short?.hold){
@@ -216,7 +216,7 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
     return {subject:note.subject,html:note.html,text:note.text,secureEntry:true};
   }
   const letter=renderDpaReadinessEmail("ready",{...publisher,short,firstName:clean(lead.first_name,60)||"",state:resolveDpaOfferState(lead),
-    bookUrl:await bookingLink(lead.id),applicationUrl:url&&tracking?tracking.link(url):url});
+    applicationUrl:url?(tracking?tracking.link(url):url):"https://www.dpahelpcenter.com/application/"});
   return {subject:letter.subject,html:letter.html,text:letter.text,secureEntry:Boolean(url)};
 }
 
@@ -639,7 +639,11 @@ Deno.serve(async (req: Request) => {
       error_message: emailSent ? "" : emailStatus,
       attempted_at: new Date().toISOString(),
     });
-
+    // The welcome text goes right behind the welcome email, not on the next half hour. Texting permission and quiet hours still decide.
+    if(dpa&&emailSent&&!cohort&&!ownerTest){
+      const {error}=await supabase.rpc("dpa_welcome_text_now",{p_lead:lead.id});
+      if(error)console.error("Welcome text waits for the regular run",error.code);
+    }
     };
     // Lead + call request are durable already. External systems must not keep
     // a buyer on the saving screen or delay the independent call worker.
