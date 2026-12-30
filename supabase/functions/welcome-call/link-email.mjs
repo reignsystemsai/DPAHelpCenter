@@ -2,10 +2,11 @@
 import { COMPANY_LEGAL, COMPANY_LICENSE, SPECIALIST_CARD, SPECIALIST_TEXT } from "../../../manager/specialist-signature.mjs";
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const safe = v => { try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password ? u.href : ""; } catch { return ""; } };
-export function linkEmail({ firstName, url, address, unsubscribeUrl }) {
+export function linkEmail({ firstName, url, address, unsubscribeUrl, now = new Date() }) {
   const link = safe(url), off = safe(unsubscribeUrl), name = /^[\p{L}\p{M}’' -]{1,40}$/u.test(firstName || "") ? String(firstName).trim() : "";
   if (!link || !off || !address?.trim()) throw new Error("The application link email needs a link, an address and an unsubscribe link");
-  const subject = name ? `${name}, here’s your application link` : "Here’s your application link", foot = COMPANY_LEGAL + "\n" + COMPANY_LICENSE, F = "font-family:Inter,Arial,sans-serif";
+  // The time keeps each one its own email, on top, instead of stacked under an older link.
+  const at = now.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).replace(/\s/g, " "), subject = (name ? `${name}, here’s your application link` : "Here’s your application link") + ` (${at})`, foot = COMPANY_LEGAL + "\n" + COMPANY_LICENSE, F = "font-family:Inter,Arial,sans-serif";
   const words = ["Here’s the link we talked about. Your application takes about 5 to 10 minutes, and you don’t need a house picked out.", "If you get stuck, reply to this email or call (833)\u00a0302-8953."], note = "This is not an approval. Programs are subject to availability, change and lender qualification.";
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:#FFFFFF"><div style="display:none;max-height:0;overflow:hidden">It takes about 5 to 10 minutes.</div>

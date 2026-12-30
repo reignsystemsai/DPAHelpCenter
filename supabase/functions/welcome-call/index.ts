@@ -1,7 +1,9 @@
 // Daisy's Day 1 call to 100% ready leads. Who she may call, and when, is decided in the database (20261230140000_welcome_call.sql).
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { RESEND, TRANSFER, welcomeBrief, welcomeClosings, welcomeOpening, welcomeTools } from "./daisy.mjs";
+import { heardTime } from "./heard-time.mjs";
 import { linkEmail } from "./link-email.mjs";
+import { renderDpaReadinessEmail } from "../../../manager/dpa-readiness-templates.mjs";
 import { application } from "../_shared/dpa-journey.ts";
 import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../_shared/dpa-email-publisher.ts";
 
@@ -33,6 +35,15 @@ async function sendLink(id: string) {
   await act(id, "emailed", { sent, provider: j.id || null, subject: m.subject }).catch((e) => console.error("welcome-call log", e.message));
   return sent ? { sent: true } : { sent: false, reason: "The email did not go through." };
 }
+// The real welcome email, sent only to the owner from his own 100% ready test record, so every button can be tried.
+async function ownerWelcome() {
+  const email = "drtglobal@gmail.com", lead = await rpc("welcome_call_test_lead", { p_email: email }); if (!lead) throw new Problem(404, "No test record.");
+  const { data: person, error } = await db.from("prephub_leads").select("first_name").eq("id", lead).single(); if (error) throw error;
+  const publisher = await dpaEmailPublisher(db, email), m = renderDpaReadinessEmail("ready", { ...publisher, firstName: person.first_name, state: "FL", applicationUrl: await application(db, lead) });
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(9000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + Deno.env.get("RESEND_API_KEY") },
+    body: JSON.stringify({ from: "DPA Help Center <ready@mail.dpahelpcenter.com>", to: [email], reply_to: "info@dpahelpcenter.com", subject: m.subject + " (test " + new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + ")", html: m.html, text: m.text, headers: dpaUnsubscribeHeaders(publisher.unsubscribeUrl) }) });
+  return { sent: r.ok };
+}
 async function voice(b: any) {
   const id = String(b.call_id || ""); if (!uuid(id)) throw new Problem(400, "No call.");
   if (b.action === "voice_context") {
@@ -43,7 +54,7 @@ async function voice(b: any) {
   if (b.action === "voice_tool") {
     if (b.name === "starting_now") { await act(id, "save", { said_yes: true }); return { ok: true, wait: true, next: "Out loud now: tell them to open the email and tap Start my application, and that you'll wait." }; }
     if (b.name === "send_link_email") { const r = await sendLink(id).catch((e) => { console.error("welcome-call email", (e as Error).message); return { sent: false, reason: "The email did not go through." }; }); if (!r.sent) await act(id, "note", { note: "The application link could not be emailed during the call. Please send it." }).catch(() => {}); return { ...r, wait: r.sent, ...(r.sent ? { next: `Out loud now: "${RESEND}"` } : {}) }; }
-    if (b.name === "save_callback") return await act(id, "callback", { when: String(b.args?.when || "") });
+    if (b.name === "save_callback") return await act(id, "callback", { when: heardTime(b.args?.when, b.args?.said) });
     if (b.name === "save_note") { await act(id, "note", { note: b.args?.note }); return { saved: true }; }
     // Reached only when there is no number to connect them to, like a test call to that same phone.
     if (b.name === "transfer_to_person") { await act(id, "note", { note: "They asked to speak with a person." }); return { connected: false, next: "Say: \"I'll have someone from our team call you.\" Then go to the goodbye." }; }
@@ -65,6 +76,7 @@ Deno.serve(async (req) => {
     else {
       if (!same(req.headers.get("x-worker-secret") || "", String(await rpc("prephub_autopilot_secret") || ""))) throw new Problem(401, "No.");
       if (b.action === "dial") { let n = 0; for (const id of (Array.isArray(b.ids) ? b.ids : []).filter(uuid).slice(0, 5)) if (await dial(id)) n++; out = { dialed: n }; }
+      else if (b.action === "owner_welcome") out = await ownerWelcome();
       else throw new Problem(400, "Unknown action.");
     }
     return new Response(JSON.stringify(out), { headers });

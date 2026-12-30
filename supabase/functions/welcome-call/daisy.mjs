@@ -47,7 +47,7 @@ NO, THEY CAN'T RIGHT NOW: "No problem. Is it just not a good time, or is somethi
 
 SET THE FOLLOW-UP, once: "I'd like to check back and make sure you got it finished. What's a good day and time to call you?"
 - They give a day but no time, or a time but no day: ask for the missing part.
-- You have both: call save_callback. If it says saved: "Okay, I'll call you {spoken from the result}." If it says the time doesn't work: say what it tells you and ask for another time.
+- You have both: call save_callback with the exact time they said. If it says saved: "Okay, I'll call you {spoken from the result}." If they correct the time, save it again. If it says the time doesn't work: say what it tells you and ask for another time.
 - They already gave a day and time earlier in the call: don't ask again. Save it and say it back.
 - They don't want a call back: "No problem. You can call us anytime." Go on.
 
@@ -104,7 +104,7 @@ const tool = (name, description, properties = {}) => ({ type: "function", name, 
 export const welcomeTools = () => [
   tool("starting_now", "They said yes, they can start or finish the application now. Gives them quiet time to open it."),
   tool("send_link_email", "Email them the application link right now, while you are on the phone. Only when they don't see the first email."),
-  tool("save_callback", "Save the day and time they chose for you to call back.", { when: { type: "string", description: "Their day and time in Eastern time, as YYYY-MM-DDTHH:MM, worked out from the current date and time. Example: 2026-12-31T18:00" } }),
+  tool("save_callback", "Save the day and time they chose for you to call back.", { when: { type: "string", description: "Their day and time as YYYY-MM-DDTHH:MM, worked out from the current date and time. Use the exact hour they said, in 24-hour form. Never convert it to another time zone. 7 PM is 19:00. Example: 2026-12-31T19:00" }, said: { type: "string", description: "The time of day exactly as they said it, in digits. Examples: 7 PM, 10:30 AM, noon" } }),
   tool("save_note", "Save something for the team: what's holding them up, a question you couldn't answer, or a request for a person to call.", { note: { type: "string", description: "One short sentence for the team." } }),
   tool("not_interested", "They said they are not interested anymore. Stops the follow-ups."),
   tool("stop_calls", "They asked not to be called again. Turns off calls and texts to them."),

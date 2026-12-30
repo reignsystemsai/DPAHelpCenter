@@ -56,3 +56,11 @@ test('both ways off the results page use the same one-tap start, and the score u
   assert.match(read('supabase/functions/home-booking/index.ts'),/Math\.min\(Number\(lead\.current_readiness_score\)/);
   assert.doesNotMatch(read('index.html'),/questions to go|MATCH PROGRESS/);
 });
+test('a visitor we cannot place is asked for an email, never for a lead form',async()=>{
+  for(const session of [null,{access_token:'x',user:{email:'other@example.com'}}]){
+    const p=page({session}); await tick();
+    assert.equal(p.el('application-start').hidden,true); assert.equal(p.el('application-resume').hidden,false);
+    assert.match(p.el('opening').textContent,/Enter the email you gave us/);
+  }
+  assert.match(read('application/index.html'),/id="application-start" method="post" hidden/);
+});
