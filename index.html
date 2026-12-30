@@ -1852,7 +1852,7 @@ dpaMatchRing(match);
 return;
 }
 
-// Next step: book the call. 100% ready opens Doug's calendar, under 100% opens Bobby's (the server decides from the saved score).
+// Next step: book the call. 100% ready opens Doug's calendar, under 100% opens Daisy's (the server decides from the saved score).
 if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,last:leadData.last_name,repair,gaps:buildDeficiencyList().map(i=>i.key)})){
 document.getElementById("finalSaving").hidden=true;
 return;
