@@ -54,6 +54,11 @@
     localStorage.setItem(visitorKey, visitorId);
   } catch { /* Use a tab-local identifier when browser storage is unavailable. */ }
 
+  // Their own form or link, once they have used one. It lets the Manager show who is here.
+  function form() {
+    try { return localStorage.getItem("dpa_prephub_lead_id") || localStorage.getItem("dpa_form_key") || undefined; } catch { return undefined; }
+  }
+
   let sending = false;
   async function heartbeat() {
     if (sending) return;
@@ -62,7 +67,7 @@
       await fetch("https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/track-site-visit", {
         method: "POST",
         headers: {"Content-Type": "application/json", apikey: "sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk"},
-        body: JSON.stringify({scope: "website", visitor_id: visitorId, path: location.pathname}),
+        body: JSON.stringify({scope: "website", visitor_id: visitorId, path: location.pathname, form: form()}),
         signal: AbortSignal.timeout(8000),
         keepalive: true
       });

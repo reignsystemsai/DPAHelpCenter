@@ -27,10 +27,10 @@ const AR = {
 const cap = s => String(s || '').trim().replace(/\S+/g, w => w === w.toLowerCase() || w === w.toUpperCase() && w.length > 2 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
 let BK = null, P = [], CV = null, PULSE = {}, mid, PER, asOf, linked = false;
 // Who is on right now: signed in to PREPHUB with the page showing, or a known person on the website, seen in the last 45 seconds.
-let LIVE = new Map(), GUESTS = 0, liveOk = false;
+let LIVE = new Map(), HERE = [], RECENT = [], UNNAMED = 0, GUESTS = 0, liveOk = false;
 async function loadLive() {
-  try { const r = await rpc('manager_live_people'); LIVE = new Map((r?.people || []).map(q => [q.id, q.at])); GUESTS = r?.guests || 0; liveOk = !!r; }
-  catch (e) { LIVE = new Map(); GUESTS = 0; liveOk = false; console.warn('Live people unavailable:', e.message); }
+  try { const r = await rpc('manager_live_people'); HERE = (r?.people || []).map(q => ({ ...q, at: q.path ? 'On ' + PLACE(q.path) : q.at })); LIVE = new Map(HERE.filter(q => q.id).map(q => [q.id, q.at])); RECENT = r?.recent || []; UNNAMED = r?.unnamed || 0; GUESTS = r?.guests || 0; liveOk = !!r; }
+  catch (e) { LIVE = new Map(); HERE = []; RECENT = []; UNNAMED = GUESTS = 0; liveOk = false; console.warn('Live people unavailable:', e.message); }
 }
 const spot = x => (x.ids || [x.id]).map(i => LIVE.get(i)).find(Boolean), on = x => !!spot(x), onNow = a => a.filter(on).length;
 const lamp = n => H('i', 'lamp' + (n ? ' lit' : ''));
@@ -606,12 +606,16 @@ const BT = bdmTeams({ client: supabaseClient, inTime: inT, redraw: () => all(), 
 const NT = nurture({ people: () => P, client: supabaseClient, redraw: () => all() });
 
 // The phone's own Today: the numbers first, then where everyone went. Tap any number to see the people behind it.
-const PHONE = matchMedia('(max-width:760px)'), TAB = { now: 'Clients', left: 0 }; let RECENT = [], recentAt = 0;
-const recent = async () => { if (Date.now() - recentAt < 14000) return; recentAt = Date.now(); try { RECENT = await get('site_daily_visitors', 'visitor_id,last_seen_at,path', q => q.eq('scope', 'website').gte('last_seen_at', new Date(Date.now() - 36e5).toISOString()).order('last_seen_at', { ascending: false })); if (R.home && PHONE.matches) { const b = R.home.querySelector('.actBtn'); if (b) b.replaceWith(activeRow()); } } catch (e) { console.warn('Visitors unavailable:', e.message); } };
+const PHONE = matchMedia('(max-width:760px)'), TAB = { now: 'Clients', left: 0 };
 const PLACE = p => ({ '/': 'Home page', '/application/': 'Application', '/book/': 'Booking page', '/info/': 'Booking page', '/prephub/': 'PREPHUB', '/privacy/': 'Privacy', '/terms/': 'Terms' })[String(p || '/').replace(/index\.html$/, '')] || String(p || '/').replace(/\//g, ' ').trim() || 'Home page';
+// Real people only. Someone who hasn't given a name yet is counted in one line, never shown as a person.
+const who = q => P.find(x => (x.ids || [x.id]).includes(q.id));
+const seenCard = (q, line, red) => { const x = q.id && who(q); if (x) return personCard(x, line, red); const at = H('em', 'at', line); if (!red) at.style.color = '#021124'; return H('div', 'lp', H('div', 'lw', H('strong', '', cap(q.name || 'Client')), at)); };
+const unnamed = n => H('p', 'note', n + (n === 1 ? ' visitor hasn’t' : ' visitors haven’t') + ' given a name yet.');
 const activeRow = () => {
-  const here = P.filter(x => on(x)), n = here.length + GUESTS, b = btn('actBtn' + (n ? ' on' : ''), H('i'), n + ' active now', H('span', '', '· ' + RECENT.length + ' in the last hour'), H('u', 'plus'));
-  b.onclick = () => glass(n + ' active now', ...here.map(x => personCard(x, spot(x), 1)), ...(GUESTS ? [H('p', 'note', GUESTS + (GUESTS === 1 ? ' visitor' : ' visitors') + ' we can’t name yet')] : []), H('h4', '', 'In the last hour'), ...(RECENT.length ? RECENT.slice(0, 40).map(v => H('div', 'lp', H('div', 'lw', H('strong', '', PLACE(v.path)), H('em', '', 'last seen ' + tm(new Date(v.last_seen_at)))))) : [H('p', 'note', 'Nobody in the last hour.')]));
+  const n = HERE.length + GUESTS, now = new Set(HERE.map(q => q.id || q.name)), left = RECENT.filter(q => !now.has(q.id || q.name)), b = btn('actBtn' + (n ? ' on' : ''), H('i'), n + ' active now', H('span', '', '· ' + (RECENT.length + UNNAMED) + ' in the last hour'), H('u', 'plus'));
+  b.onclick = () => glass(n + ' active now', ...HERE.map(q => seenCard(q, q.at, 1)), ...(GUESTS ? [unnamed(GUESTS)] : []), ...(n ? [] : [H('p', 'note', liveOk ? 'Nobody is on right now.' : 'Live status is not connecting right now.')]),
+    H('h4', '', 'In the last hour'), ...left.map(q => seenCard(q, PLACE(q.path) + ' · ' + tm(new Date(q.seen)))), ...(UNNAMED - GUESTS > 0 ? [unnamed(UNNAMED - GUESTS)] : []), ...(left.length || UNNAMED - GUESTS > 0 ? [] : [H('p', 'note', 'Nobody else in the last hour.')]));
   return b;
 };
 const phoneBar = () => {
@@ -625,7 +629,6 @@ const phoneBar = () => {
 };
 const phoneHome = () => {
   if (!F.loc.startsWith('c:')) F.loc = 'All Florida'; // Florida only, before anything is counted
-  recent();
   const L = P.filter(x => inL(x)), born_ = L.filter(born), auto = ch => L.map(x => [x, x.m.filter(q => q.ch === ch && q.out && q.auto && inT(q.t))]).filter(q => q[1].length), many = a => a.reduce((n, q) => n + q[1].length, 0);
   const seen = new Set(), up = L.filter(x => x.nx > new Date()).filter(x => { const k = x.em || x.id; return !seen.has(k) && seen.add(k); }).sort((a, b) => a.nx - b.nx), fu = (DCAL?.next || []).filter(q => !q.test || F.loc === 'All Florida');
   const flat = a => a.flatMap(([x, m]) => m.map(q => [x, q])).sort((a, b) => b[1].t - a[1].t), [C, S, E] = ['call', 'sms', 'email'].map(auto);
@@ -872,7 +875,7 @@ const refresh = async () => {
 };
 // Lights follow people within 15 seconds; the page only redraws when someone comes or goes.
 const watch = async () => {
-  if (busy || document.hidden) return; const was = JSON.stringify([liveOk, GUESTS, ...LIVE]); await loadLive();
+  if (busy || document.hidden) return; const was = JSON.stringify([liveOk, GUESTS, ...LIVE]); await loadLive(); if (R.home && PHONE.matches) R.home.querySelector('.actBtn')?.replaceWith(activeRow());
   if (was !== JSON.stringify([liveOk, GUESTS, ...LIVE]) && !document.activeElement?.closest?.('.mbx .bar')) all();
 };
 // Every 5 seconds: has anything about any lead changed? If so, reload the numbers right away.
