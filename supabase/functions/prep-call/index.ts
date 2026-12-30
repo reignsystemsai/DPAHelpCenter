@@ -1,4 +1,4 @@
-// "Yes, Daisy can call me": the page behind the permission email, and the email itself. Who gets one is decided in the database.
+// "Yes, Daisy can call me": the page behind the permission email, and the email itself. Who gets one is decided in the database. Her call script lives in welcome-call/prep, beside the line that runs it.
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { askEmail } from "./words.mjs";
 import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../_shared/dpa-email-publisher.ts";

@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
-import { brief, closings, need, opening, tools, voicemail, GOODBYE } from "../supabase/functions/prep-call/script.mjs";
+import { brief, closings, need, opening, tools, voicemail, GOODBYE } from "../supabase/functions/welcome-call/prep/script.mjs";
 import { askEmail, linkText, pageEmail, PAGES } from "../supabase/functions/prep-call/words.mjs";
 const now = "Wednesday, December 30, 2026, 5:00 PM", x = (topics, o = {}) => ({ first: "Ann Lee", topics, score: 560, price: 400000, ...o });
 const sql = readFileSync(new URL("../supabase/migrations/20261230290000_prep_calls.sql", import.meta.url), "utf8");
