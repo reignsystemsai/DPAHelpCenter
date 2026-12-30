@@ -4,6 +4,7 @@
   const publishableKey = 'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk';
   const el = id => document.getElementById(id);
   if (!window.supabase) {
+    el('intro').hidden = false;
     el('opening').textContent = 'The secure session could not load. Refresh to try again.';
     return;
   }
@@ -43,7 +44,7 @@
   };
   let rules, token, leadId, draft, step = 0, revision = 0, noticeVersion, lender, disclosuresUrl, consent = false, agreed = false, attested = false, coAttested = false, busy = false;
   const ready = () => attested && (!together() || coAttested);
-  let qa = false;
+  let qa = false, opened = false, sendWhenOpen = false;
   const fields = el('fields');
   const editor = el('editor');
   const status = el('status');
@@ -73,6 +74,7 @@
       if (type === 'password') input.inputMode = 'numeric';
     }
     input.value = record[key] ?? '';
+    input.dataset.key = key;
     input.addEventListener('input',()=>{record[key]=input.value;});
     wrapper.append(input);
     return wrapper;
@@ -519,7 +521,7 @@
   }
   async function persist(target, exit = false, submit = false, redraw = true) {
     if (qa) { if(!exit&&!submit){step=target;render();} return; }
-    if (busy || !consent) return;
+    if (busy || !consent || !opened) return;
     busy = true;
     status.textContent = 'Saving…';
     const previousFocus = document.activeElement;
@@ -548,6 +550,8 @@
   }
   editor.addEventListener('submit',evt=>{
     evt.preventDefault();
+    // Faster than their saved details: it goes through the moment those arrive.
+    if (!opened) {sendWhenOpen = true;status.textContent = 'Saving…';return;}
     const last = step===steps.length-1;
     const noSsn = qa || !last ? -1 : people().findIndex(missingSsn);
     if (noSsn >= 0) {
@@ -581,21 +585,12 @@
     if(event==='SIGNED_OUT') location.reload();
   });
   const startForm = el('application-start');
-  const stateSelector = startForm.elements.namedItem('state');
   // Coming straight from the match page: fill in what they already told us.
   let known = null;
   try {
     known = JSON.parse(sessionStorage.getItem('dpa-apply-prefill') || 'null');
     if (known) for (const name of ['firstName','lastName','email','phone']) { const box = startForm.elements.namedItem(name); if (box && !box.value && typeof known[name] === 'string') box.value = known[name].slice(0, 254); }
   } catch { /* They can type it. */ }
-  const assistanceAmounts = new Map([['FL', '$35,000']]);
-  function showApplicationOffer(state) {
-    const amount = assistanceAmounts.get(state);
-    el('application-offer-title').textContent = amount ? 'Get up to '+amount : 'Assistance Starts Here';
-    el('application-offer-qualification').hidden = !amount;
-  }
-  stateSelector.addEventListener('change', () => showApplicationOffer(stateSelector.value));
-  showApplicationOffer(stateSelector.value);
   const resume = el('application-resume');
   const loginStatus = el('application-login-status');
   const ref = params.get('lead') || '';
@@ -603,6 +598,7 @@
   async function sendCode(action, person) {
     const {startId} = await request(action,person);
     const email = String(person.email).trim().toLowerCase();
+    showIntro();
     startForm.hidden = true; resume.hidden = true;
     el('opening').textContent = 'Welcome back. Enter the code we sent to '+email.replace(/^(.)[^@]*/,'$1•••')+'.';
     const form = document.createElement('form'), input = document.createElement('input');
@@ -646,8 +642,26 @@
   startForm.addEventListener('submit',event=>emailApplicationLink(event,'start_intake'));
   resume.querySelector('form').addEventListener('submit',event=>emailApplicationLink(event,'resume_link'));
 
+  function showIntro() {
+    if (!opened) {draft = null;fields.replaceChildren();}
+    el('workspace').hidden = true;el('intro').hidden = false;
+    document.body?.classList.remove('working');
+  }
+  // The borrower page is on screen right away. They can type while their saved details come in behind it.
+  function openBorrowerPage() {
+    if (coBorrowerOnly) return;
+    draft = {borrowers:[{}],loan:{}};skippedSteps.add(0);agreed = consent = true;step = 1;
+    el('steps').inert = true;
+    showEditor();render();
+  }
+  function showEditor() {
+    el('intro').hidden = true;el('workspace').hidden = false;
+    document.body?.classList.add('working');
+  }
+
   // We already have their name and number, so the most this page ever asks for is their email.
   function askEmail(problem = '') {
+    showIntro();
     startForm.hidden = true; resume.hidden = false; resume.open = true;
     el('opening').textContent = (problem ? problem + ' ' : '') + 'Enter the email you gave us. We’ll send you a code and open your application.';
   }
@@ -664,9 +678,7 @@
       cleanUrl.hash = '';
       cleanUrl.searchParams.delete('touch');
       history.replaceState(history.state, '', cleanUrl);
-      el('opening').textContent = 'Opening your secure application…';
-      startForm.hidden = true;
-      resume.hidden = true;
+      openBorrowerPage();
       if (document.visibilityState !== 'visible') {
         await new Promise(resolve => {
           function onVisible() {
@@ -694,9 +706,7 @@
       window.dpaPersonalEntry.trackEmailTouch(emailTouch);
     } else if (emailToken && !coBorrowerOnly) {
       history.replaceState(null,'',location.pathname+location.search);
-      el('opening').textContent = 'Opening your secure application…';
-      startForm.hidden = true;
-      resume.hidden = true;
+      openBorrowerPage();
       const verified = await client.auth.verifyOtp({token_hash:emailToken,type:'email'});
       if (verified.error || !verified.data.session) throw Error('This link could not be opened. Request a new secure link below.');
       session=verified.data.session;
@@ -712,9 +722,9 @@
     if (!session) {
       if (!coBorrowerOnly && !known?.firstName) askEmail();
       if (coBorrowerOnly) {
+        showIntro();
         startForm.hidden=true;
         resume.hidden=true;
-        el('application-offer').hidden=true;
         el('opening').textContent = 'Enter the email address your co-borrower used to invite you.';
         const form=document.createElement('form');
         const input=document.createElement('input');
@@ -735,15 +745,16 @@
       }
       else if (known?.firstName && known.lastName && known.email && known.phone) {
         // They just gave us all of this, so the form never shows again.
-        startForm.hidden = true; resume.hidden = true;
+        showIntro(); startForm.hidden = true; resume.hidden = true;
         el('opening').textContent = 'Opening your application…';
         await sendCode('start_intake',{...known,state:'FL'});
       }
       return;
     }
+    if (!draft) openBorrowerPage();
     await openApplication(session,selectedLead,leadReference);
   })().catch(error=>{
-    if(coBorrowerOnly)el('opening').textContent=error.message;
+    if(coBorrowerOnly){showIntro();startForm.hidden=resume.hidden=true;el('opening').textContent=error.message;}
     else askEmail(error.message==='No application is linked to this account yet.'?'':error.message);
   });
 
@@ -753,21 +764,27 @@
     qa=result.qa===true;
     // The same list the server checks (supabase/functions/prephub-application/complete.mjs).
     rules=await import('/supabase/functions/prephub-application/complete.mjs?v=3');
+    const typed = draft?.borrowers[0], focused = document.activeElement?.dataset?.key;
     ({draft,leadId,revision,noticeVersion,lender,disclosuresUrl} = result);
-    if (!lender) skippedSteps.add(0); // privacy is on the homepage form
+    if (lender) skippedSteps.delete(0); else skippedSteps.add(0); // privacy is on the homepage form
+    opened=true;el('steps').inert=false;
     agreed=result.consented;consent=agreed||!lender;
     jointInvitation=result.coBorrowerToken;jointSubmitted=result.coBorrowerSubmitted;
     if (!coBorrowerOnly && !result.submittedAt) {draft.loan.occupancy ||= 'PrimaryResidence';draft.loan.state ||= result.leadState || '';}
     step=agreed && !skippedSteps.has(result.step)?result.step:firstStep();
     if (result.submittedAt) {receipt(result.call);return;}
-    if(qa)el('application-offer').hidden=true;
-    else showApplicationOffer(result.leadState);
-    startForm.hidden=true;resume.hidden=true;
-    el('opening').hidden=true;loginStatus.hidden=true;
-    el('intro').hidden=coBorrowerOnly;
-    el('workspace').hidden=false;
-    document.body?.classList.add('working');
-    render();
+    // Anything they typed while it was opening is kept, and they stay in the box they were in.
+    const kept = !qa && typed ? Object.entries(typed).filter(([,value])=>typeof value==='string' && value.trim()) : [];
+    if (kept.length && !coBorrowerOnly) {Object.assign(draft.borrowers[0],Object.fromEntries(kept));if (!skippedSteps.has(1) && !lender) step=1;}
+    showEditor();
+    if (step===1 && focused && !qa) {
+      // Fill in place, so the keyboard stays open.
+      const person = draft.borrowers[0];
+      draft.borrowers[0] = Object.assign(typed,person);
+      fields.querySelectorAll('[data-key]').forEach(input=>{if (input!==document.activeElement && !input.value && person[input.dataset.key]!=null) {input.value=person[input.dataset.key];input.dispatchEvent(new Event('input',{bubbles:true}));}});
+      if (document.activeElement?.dataset?.key && !document.activeElement.value && person[document.activeElement.dataset.key]) {document.activeElement.value=person[document.activeElement.dataset.key];document.activeElement.select?.();}
+    } else render();
+    if (sendWhenOpen) {sendWhenOpen=false;editor.requestSubmit();}
   }
 })();
 
