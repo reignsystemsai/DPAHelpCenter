@@ -1,9 +1,10 @@
 // Motherboard: Today, Texts, Emails, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
+import { road } from './road.mjs?v=1';
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
-import { nurture } from './nurture-tracks.mjs?v=24';
+import { nurture } from './nurture-tracks.mjs?v=25';
 import { inboxes } from './inboxes.mjs?v=3';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
@@ -67,7 +68,7 @@ const oneClient = a => samePerson(a).map(g => {
 
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC, FD] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC, FD, HT] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,current_readiness_score,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -85,8 +86,9 @@ async function load() {
     rpc('manager_prephub_files').catch(e => { console.warn('Client files unavailable:', e.message); return null; }),
     rpc('manager_daisy_calendar').catch(e => { console.warn('Daisy’s calendar unavailable:', e.message); return null; }),
     rpc('manager_first_days').catch(e => { console.warn('First days unavailable:', e.message); return null; }),
+    rpc('manager_home_track').catch(e => { console.warn('Lead to closing unavailable:', e.message); return null; }),
   ]);
-  UNDONE = FS; REFS = TH; DCAL = DC; YOURS = Array.isArray(FD) ? FD : [];
+  UNDONE = FS; REFS = TH; DCAL = DC; YOURS = Array.isArray(FD) ? FD : []; RD.set(HT);
   BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
@@ -302,19 +304,19 @@ const note = f => {
   return n;
 };
 const tiles = a => { const t = H('div', 'tiles'); a.forEach(([l, v]) => t.append(H('div', '', H('b', '', v), H('small', '', l)))); return t; };
-// Where they went, as a tree. After the lender's pre-approval DPA splits in two: the lender's own work on the left, the realtor on the right with the three people a contract needs. PREPHUB opens into its departments.
+// Where they went, as a tree. After the pre-approval it runs in order: realtor, showings, contract, escrow deposit, then the inspection, title and insurance together. The appraisal follows the inspection, and everything meets at clear to close. PREPHUB opens into its departments.
 const filled = (x, ...k) => k.some(q => x.wf[q] && !/^(—|-|no|none|pending|not .*|needed|select.*)$/i.test(String(x.wf[q]).trim()));
 const CLOSE = { title: ['titlePhone', 'coordinateTitle', 'titleCommitmentReceived'], home: ['insurancePhone', 'callInsurance', 'insuranceAmount', 'insuranceBinderReceived'], look: ['inspectorPhone', 'callInspector', 'inspectionDate', 'inspectionResults'] };
 let mapKey = '', mapCard = null;
 // The drawing: hexagon chips on straight wires. A red dot with a tail of light runs from the top to the last place people have reached.
-// The lender's pre-approval is the handoff: the realtor is assigned there while the lender keeps working, and both sides meet again at clear to close.
+// The lender's pre-approval is the handoff to the realtor.
 // Where each chip sits, [x, y, size], on a computer and on a phone. On a phone PREPHUB comes last, reached by a wire down the side.
 const SPOTS = {
-  wide: { 'Clients came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 474, 26], 'Tax pro': [748, 474, 26], MortgageLeve: [868, 474, 26], Lender: [250, 484, 39], Appraisal: [180, 708, 33], Realtor: [620, 708, 33], Underwriting: [180, 838, 33], 'Title company': [470, 838, 33], 'Home insurance': [620, 838, 33], 'Home inspector': [770, 838, 33], 'Clear to close': [470, 1010, 39], Closed: [470, 1142, 33], box: [940, 1210] },
-  tall: { 'Clients came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Appraisal: [46, 566, 24], Realtor: [204, 566, 24], Underwriting: [46, 690, 24], 'Title company': [122, 690, 24], 'Home insurance': [204, 690, 24], 'Home inspector': [286, 690, 24], 'Clear to close': [122, 852, 32], Closed: [122, 972, 24], PREPHUB: [180, 1140, 32], Credit: [70, 1268, 24], Taxes: [180, 1268, 24], Income: [290, 1268, 24], 'Credit repair': [70, 1392, 22], 'Tax pro': [180, 1392, 22], MortgageLeve: [290, 1392, 22], box: [360, 1484] },
+  wide: { 'Clients came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 474, 26], 'Tax pro': [748, 474, 26], MortgageLeve: [868, 474, 26], Lender: [250, 484, 39], Realtor: [470, 650, 39], Showings: [470, 780, 33], Contract: [470, 904, 33], 'Escrow deposit': [470, 1028, 33], 'Home inspector': [290, 1164, 33], 'Title company': [470, 1164, 33], 'Home insurance': [650, 1164, 33], Appraisal: [290, 1294, 33], Underwriting: [290, 1424, 33], 'Clear to close': [470, 1596, 39], Closed: [470, 1728, 33], box: [940, 1796] },
+  tall: { 'Clients came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Realtor: [122, 560, 32], Showings: [122, 680, 24], Contract: [122, 792, 24], 'Escrow deposit': [122, 904, 24], 'Home inspector': [46, 1028, 24], 'Title company': [122, 1028, 24], 'Home insurance': [204, 1028, 24], Appraisal: [46, 1152, 24], Underwriting: [46, 1270, 24], 'Clear to close': [122, 1432, 32], Closed: [122, 1552, 24], PREPHUB: [180, 1720, 32], Credit: [70, 1848, 24], Taxes: [180, 1848, 24], Income: [290, 1848, 24], 'Credit repair': [70, 1972, 22], 'Tax pro': [180, 1972, 22], MortgageLeve: [290, 1972, 22], box: [360, 2064] },
 };
-const UNDER = ['Credit repair', 'Tax pro', 'MortgageLeve', 'Credit', 'Taxes', 'Income', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
-const JOIN = ['Title company', 'Home insurance', 'Home inspector']; // these also lead to clear to close
+const UNDER = ['Credit repair', 'Tax pro', 'MortgageLeve', 'Credit', 'Taxes', 'Income', 'Appraisal', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
+const JOIN = ['Title company', 'Home insurance']; // these also lead to clear to close
 let navyN = 0; // each page keeps its own map, so each map needs its own fill id
 // Small live lines under a chip: [heading, [[id, people reached, people there, word]...]]. Red until everyone has been reached.
 const engLines = (x, y, [head, rows], phone) => { const gap = phone ? 16 : 18; return (head ? '<text class="eh" x="' + x + '" y="' + y + '">' + head + '</text>' : '') + rows.map(([id, n, all, word], i) => { const ly = y + gap * (i + 1), no = all === null ? n ? ' no' : '' : n < all ? ' no' : '';
@@ -372,16 +374,19 @@ const showWelcome = id => {
 };
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
-  const lender = x => x.la, realtor = x => x.ac || filled(x, 'realtorName', 'realtorPhone') || w('title')(x) || w('home')(x) || w('look')(x), loan = x => x.ap || x.sb || x.la;
+  const lender = x => x.la, realtor = x => x.ac || filled(x, 'realtorName', 'realtorPhone') || shown(x), loan = x => x.ap || x.sb || x.la;
   const wait = n(d, x => lender(x) && !realtor(x)), clear = x => /^(clear to close|closed date)$/i.test(x.stg || '') || /^yes$/i.test(x.wf.clearToClose || ''), done = x => /^closed date$/i.test(x.stg || '') || /^(funded|closed)$/i.test(x.wf.fundingStatus || '');
   const under = x => /^(underwriting|conditional approval|approved)$/i.test(x.wf.loanStatus || '') || clear(x), price = x => /^(ordered|scheduled|completed|waived)$/i.test(x.wf.appraisalStatus || '') || under(x);
+  // Someone further along has been through every step before it.
+  const look = x => w('look')(x) || price(x), escrow = x => filled(x, 'earnestMoney') && !/^(not confirmed|instructions sent)$/i.test(x.wf.earnestMoney) || look(x) || w('title')(x) || w('home')(x);
+  const deal = x => /^(under contract|clear to close|closed date)$/i.test(x.stg || '') || /^yes$/i.test(x.wf.executedContractReceived || '') || escrow(x), shown = x => /^(scheduled|complete)$/i.test(x.wf.showingStatus || '') || deal(x);
   // The person each referral goes to sits right under the section it came from.
   const got = k => x => x.ref.some(q => q.kind === k && q.status === 'sent'), lost = k => n(p, x => x.ref.some(q => q.kind === k && ['failed', 'uncertain'].includes(q.status))), who = k => lost(k) ? lost(k) + ' didn’t go' : REFS?.partners?.[k] || 'open spot';
   // [name, second line, people, page, children]
+  const step = (name, sub, f, ...kids) => [name, sub, n(d, f), 'crm', kids];
   const tree = ['Clients came in', WIN(), A.length, '', [
-    ['DPA Department', '100% ready', d.length, 'crm', [['Loan application', '', n(d, loan), 'crm', [['Lender', 'pre-approval', n(d, lender), 'crm', [
-      ['Appraisal', 'lender side', n(d, price), 'crm', [['Underwriting', '', n(d, under), 'crm', [['Clear to close', 'both sides done', n(d, clear), 'crm', [['Closed', '', n(d, done), 'crm', []]]]]]]],
-      ['Realtor', wait ? wait + ' waiting' : 'after approval', n(d, realtor), 'crm', [['Title company', '', n(d, w('title')), 'crm', []], ['Home insurance', '', n(d, w('home')), 'crm', []], ['Home inspector', '', n(d, w('look')), 'crm', []]]]]]]]]],
+    ['DPA Department', '100% ready', d.length, 'crm', [step('Loan application', '', loan, step('Lender', 'pre-approval', lender, step('Realtor', wait ? wait + ' waiting' : 'after approval', realtor, step('Showings', 'homes toured', shown, step('Contract', 'offer accepted', deal, step('Escrow deposit', 'usually due in 3 days', escrow,
+      step('Home inspector', '', look, step('Appraisal', '', price, step('Underwriting', '', under, step('Clear to close', 'everything is in', clear, step('Closed', 'keys in hand', done))))), step('Title company', '', w('title')), step('Home insurance', '', w('home'))))))))]],
     ['PREPHUB', 'under 100%', p.length, 'prephub', [['Credit', '', n(p, x => x.C), 'credit', [['Credit repair', who('credit'), n(p, got('credit')), 'credit', []]]], ['Taxes', '', n(p, x => x.T), 'tax', [['Tax pro', who('tax'), n(p, got('tax')), 'tax', []]]], ['Income', '', n(p, x => x.R), 'review', [['MortgageLeve', 'Doug calls', n(p, x => x.R), 'mortgageleve', []]]]]]]];
   const eng = { 'DPA Department': ['Welcome engagement', WELCOME.map(([ch, word]) => [ch, n(d, x => reached(x, ch).length), d.length, word])],
     PREPHUB: ['', [['P:sms', n(p, x => reached(x, 'sms').length), p.length, 'welcome texts'], ['P:email', n(p, x => reached(x, 'email').length), p.length, 'welcome emails']]],
@@ -398,7 +403,7 @@ const split = () => {
 // Daisy's calendar: every call she has set, what kind it is, and how each one went.
 let DCAL = null, YOURS = []; // YOURS: three days, no answer. A person calls these.
 const yoursToCall = () => YOURS.map(q => ({ ...q, x: P.find(z => z.id === q.id || z.ids?.includes(q.id)) })).filter(q => q.x && inL(q.x));
-const CALLS = { first: 'Welcome calls', retry: 'Second tries', callback: 'Call backs' }, CALLS1 = { first: 'Welcome call', retry: 'Second try', callback: 'Call back' };
+const CALLS = { first: 'Welcome calls', retry: 'Second tries', callback: 'Call backs' }, CALLS1 = { first: 'Welcome call', retry: 'Second try', callback: 'Call back', track: 'Next step call' };
 const HOW = { started: 'Opened the application', callback: 'Picked a call back time', finished: 'Finished the application', talked: 'Talked', transferred: 'Connected to a person', not_interested: 'Not interested', stopped: 'Asked us to stop', wrong_person: 'Wrong person', voicemail: 'Left a voicemail' };
 const daisyCalendar = () => {
   const box = H('div', 'card rf dc', H('h3', '', 'Daisy’s calendar')); if (!DCAL) { box.append(H('p', 'note', 'Daisy’s calendar is not connecting right now.')); return box; }
@@ -607,6 +612,7 @@ const HOME = {
   REALTOR: [['100% ready', x => x.in], ['App submitted', any('sb', 'la', 'ac')], ['Lender approved', any('la', 'ac')], ['With a realtor', first('ac')]],
 };
 
+const RD = road({ rpc, client: supabaseClient, glass, shut: () => GLASS.close(), people: () => P, reload: () => load().then(() => all()).catch(e => console.warn('Refresh failed:', e.message)), toast: t => typeof showToast === 'function' && showToast(t) });
 const BT = bdmTeams({ client: supabaseClient, inTime: inT, redraw: () => all(), top: () => { const t = bar('', () => 0); [...t.querySelectorAll('select')].slice(0, -1).forEach(q => q.remove()); t.prepend(H('h2', 'cv-wm', 'DOUG’S ', H('span', '', 'TEAM'))); return t; } });
 
 const NT = nurture({ people: () => P, client: supabaseClient, redraw: () => all() });
@@ -652,7 +658,7 @@ const phoneHome = () => {
   };
   Object.entries(N).forEach(([k, [n]]) => { const b = btn('', H('i', n ? '' : 'z', n), H('em', '', k)); b.dataset.k = k; b.onclick = () => { if (k !== 'Follow-ups') { TAB.now = k; paint(); } (k === 'Follow-ups' ? cal : list).scrollIntoView({ behavior: 'smooth', block: 'start' }); }; strip.append(b); });
   strip.addEventListener('scroll', () => { TAB.left = strip.scrollLeft; }, { passive: true }); requestAnimationFrame(() => { strip.scrollLeft = TAB.left; }); paint();
-  return [phoneBar(), strip, activeRow(), split(), list, cal, ...page.homeRest()];
+  return [phoneBar(), strip, activeRow(), split(), RD.card(), list, cal, ...page.homeRest()];
 };
 // Referrals on a phone: one line that opens to who each kind of client goes to.
 let refOpen = false;
@@ -741,7 +747,7 @@ const page = {
   crm() {
     const a = sel().filter(x => x.D && !isArc(x)), nw = a.filter(born), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(nw, 'hp'), cl = sum(nw.filter(x => /closed/i.test(x.stg || '')), 'hp');
     return [track(...ROADS.D.slice(0, 2), pool(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),
-      tiles([['Active Buyers', nw.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(nw, 'd'))]]), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), FILES(P.filter(x => inL(x) && x.D && !isArc(x))), messages('D', sel().filter(x => x.D))];
+      tiles([['Active Buyers', nw.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(nw, 'd'))]]), RD.card(), group('d', 'Who to call next', 'every buyer with their number and next step', a, 'D', ''), FILES(P.filter(x => inL(x) && x.D && !isArc(x))), messages('D', sel().filter(x => x.D))];
   },
 };
 

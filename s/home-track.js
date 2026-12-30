@@ -1,0 +1,8 @@
+// The links in our texts: /papers, /my-home and, for the realtor, /called.
+const page = location.pathname.split("/")[1], token = (location.search.match(/^\?([A-Za-z0-9]{12})(?:&|$)/) || [])[1] || "", $ = id => document.getElementById(id);
+history.replaceState(null, "", location.pathname);
+const ask = async more => { const r = await fetch("https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/home-track", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: page, token, ...more }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw Error(j.error || "Something went wrong. Try the link again."); return j; };
+const tel = p => p.replace(/^(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
+const show = d => { $("k").textContent = d.done ? "Thank you" : "Pre-approved and waiting"; $("say").textContent = d.done ? `You’re all set with ${d.first}` : `Did you talk with ${d.first} ${d.last}.?`; $("go").hidden = d.done; $("go").textContent = "Yes, we talked"; $("go").href = "#yes"; $("alt").hidden = false; $("alt").textContent = "Call " + d.first + ", " + tel(d.phone); $("alt").href = "tel:+1" + d.phone; };
+const start = async () => { try { if (!token) throw Error("Open the link from your text."); const d = await ask(); if (page === "called") { show(d); $("go").onclick = async e => { e.preventDefault(); $("go").textContent = "Saving…"; try { show(await ask({ yes: true })); } catch (x) { $("say").textContent = x.message; } }; } else { const u = new URL(d.url); if (u.origin !== "https://www.dpahelpcenter.com") throw Error("This link isn’t working."); location.replace(u.href); } } catch (e) { $("say").textContent = e.message; } };
+start();
