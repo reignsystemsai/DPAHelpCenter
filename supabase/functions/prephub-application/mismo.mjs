@@ -134,9 +134,9 @@ export function exportMismo(draft, createdAt) {
     const detail = [
       element('BankruptcyIndicator',bool(d.bankruptcy)),
       element('CitizenshipResidencyType',d.citizenship),
-      element('HomeownerPastThreeYearsType',['Yes','No'].includes(d.priorOwnership) ? d.priorOwnership : undefined),
+      element('HomeownerPastThreeYearsType',d.occupy !== 'No' && ['Yes','No'].includes(d.priorOwnership) ? d.priorOwnership : undefined),
       element('IntentToOccupyType',d.occupy === 'Yes' ? 'Yes' : d.occupy === 'No' ? 'No' : undefined),
-      ...declarations.slice(1).map(([key,name])=>(name==='PropertyProposedCleanEnergyLienIndicator' && d.priorOwnership==='Yes'
+      ...declarations.slice(1).map(([key,name])=>(name==='PropertyProposedCleanEnergyLienIndicator' && d.occupy!=='No' && d.priorOwnership==='Yes'
           ? element('PriorPropertyTitleType',d.priorTitle)+element('PriorPropertyUsageType',d.priorUse) : '')
         + (name==='UndisclosedBorrowedFundsIndicator' && d.borrowedFunds==='Yes' ? element('UndisclosedBorrowedFundsAmount',d.borrowedAmount) : '')
         + element(name,bool(d[key]))),

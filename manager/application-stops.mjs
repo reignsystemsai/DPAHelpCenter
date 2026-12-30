@@ -1,0 +1,22 @@
+// Where someone can stop in the application, in page order: the page's own name, how Daisy says it, and the help for it.
+// Her calls, the texts and the emails all read from here, so they always give the same tip.
+export const STOPS = [null,
+  { page: "Borrower", at: "the first page", say: "It's your date of birth, citizenship, marital status, how many people depend on you, and your Social Security number. Type that in the application only. Don't tell it to me.", tip: "It takes a couple of minutes: your date of birth, marital status and a few basics." },
+  { page: "Co-borrower", at: "the co-borrower page", say: "If it's just you, tap Just me. If someone's applying with you, you can send them their own link.", tip: "If it's just you, tap Just me and keep going." },
+  { page: "Address history", at: "address history", say: "It needs your last 2 years, how long you were at each place, and your rent. If you moved, tap Add previous address.", tip: "It needs where you lived for the last 2 years and your rent." },
+  { page: "Employment and income", at: "employment and income", say: "Have a pay stub in front of you. It asks for your employer's address and phone, your start date, and your monthly income before taxes, for the last 2 years.", tip: "Have a pay stub handy, plus your employer's address and phone." },
+  { page: "Assets and liabilities", at: "assets and liabilities", say: "That's just your accounts and your debts. Open your bank app for your balances. For each debt, it's who you pay, what you owe and the monthly payment.", tip: "That's your bank balances and your monthly debts. Your bank app has most of it." },
+  { page: "Real estate owned", at: "real estate owned", say: "If you don't own any, check I don't own any real estate and keep going.", tip: "If you don't own any, check that box and keep going." },
+  { page: "Loan and property", at: "loan and property", say: "You don't need a house picked out. Put your best estimate for the price and loan amount, and the city and ZIP where you want to buy.", tip: "You don't need a house picked out. Your best estimate is fine." },
+  { page: "Declarations", at: "declarations", say: "It's 16 quick questions, all yes or no. Every one needs an answer before you can submit. Which one stopped you?", tip: "It's 16 quick yes or no questions." },
+  { page: "Military service", at: "military service", say: "It's one tap, yes or no, and you're on to the next page.", tip: "It's one tap, yes or no." },
+  { page: "Demographic information", at: "demographic information", say: "It's your choice. For each one, you can check I do not wish to provide this information.", tip: "You can choose not to answer those and keep going." },
+  { page: "Credit permission", at: "credit permission", say: "It's one box that gives your OK to pull your credit, so we can see what programs you qualify for. After this, there's one page left.", tip: "It's one box, and then one page left." },
+  { page: "Review and submit", at: "the very last page", say: "Look it over, check the box and tap Submit application.", tip: "Look it over, check the box and tap Submit application." },
+];
+export const stopAt = step => STOPS[Number(step)] || null;
+// Plain words for the Declarations questions people get stuck on. What the question means, never what to answer.
+export const MEANS = [["occupy as your primary residence", "Will you live in it yourself?"], ["family or business relationship with the seller", "Are you related to the seller, or do you do business with them?"],
+  ["borrowing money or getting money from someone", "Is anyone lending or giving you money for this home, like the seller or a realtor, that isn't on your application yet?"], ["lien that gets paid before the mortgage", "Is there a loan on the home that gets paid before the mortgage, like solar panels paid through the property taxes?"],
+  ["co-signer or guarantor", "Did you sign for someone else's loan that isn't on your application?"], ["outstanding judgments", "Has a court said you owe money that isn't paid yet?"], ["delinquent or in default on a federal debt", "Are you behind on a debt to the government, like a federal student loan or taxes?"],
+  ["title in lieu of foreclosure", "Did you give a home back to the lender instead of going through foreclosure?"], ["short sale", "In the last 7 years, did you sell a home for less than you owed, and the lender took it?"]];

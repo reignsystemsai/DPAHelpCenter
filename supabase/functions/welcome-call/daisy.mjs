@@ -1,5 +1,6 @@
 // Daisy's Day 1 call to someone who is 100% ready. Her own script, shared with no other call.
 // Two goals on every call: get the application started, and get a day and time to check back on finishing it.
+import { MEANS, stopAt } from "../../../manager/application-stops.mjs";
 const first = (s) => String(s || "").trim().split(/\s+/)[0] || "there";
 export const SIGNATURE = "And before I let you go, is there anything else that you'd like to share with me or that I can help you with?";
 export const GOODBYE = "Thank you for your time. We look forward to working with you. Have a nice day. Goodbye.";
@@ -8,16 +9,16 @@ export const welcomeOpening = ({ name }) => `Hi, is ${first(name)} available?`;
 // She already knows where they are, so she never asks. status: { state: "new" | "opened" | "submitted", page, booked }
 const HI = (n, back) => `Hi ${n}, this is Daisy, the virtual assistant with DPA Help Center${back ? ", calling back like we said" : ""}.`;
 export function opening({ name, kind = "first", status = {} }) {
-  const n = first(name), back = kind === "callback", hi = HI(n, back), page = status.page ? ` and got to the ${status.page} part` : "";
+  const n = first(name), back = kind === "callback", hi = HI(n, back), stop = stopAt(status.step), page = stop ? ` and got to ${stop.at}` : "";
   if (status.state === "submitted") return `"${hi} I see you completed your application. Congratulations!" Then go to NEXT STEP AFTER THE APPLICATION. Don't stop to ask anything first.`;
-  if (status.state === "opened") return `"${hi} ${back ? "" : "Congratulations, you're 100% ready! "}I see you started your application${page}. Great start!" Then: "Let's get it finished. Open the email from us and tap Start my application. It takes you right back to where you stopped. Can you open it now?"`;
+  if (status.state === "opened") return `"${hi} ${back ? "" : "Congratulations, you're 100% ready! "}I see you started your application${page}. ${stop && status.step >= 8 ? "You're almost done!" : "Great start!"}" Then: "${stop ? stop.say + " " : ""}${status.step === 8 ? "" : "Let's get it finished. Open the email from us and tap Start my application. It takes you right back to where you stopped. Can you open it now?"}"`;
   if (back) return `"${hi} I see your application isn't started yet, so let's do it together. It takes about 5 to 10 minutes. Can you open your email now?"`;
   return kind === "retry" ? `"${hi} Congratulations on being 100% ready!" Then: "Your next step is your application. We emailed you the link, and it takes about 5 to 10 minutes. Can you start it now?"`
     : `"${hi} You just filled out our form. Congratulations, you're 100% ready!" Then: "Your next step is your application. We just emailed you the link, and it takes about 5 to 10 minutes. Can you start it now?"`;
 }
 export const nextStep = (status = {}) => status.booked ? `"Your next step is your call with a DPA specialist, ${status.booked}. They'll go over your numbers with you, so have your questions ready." Then go to the GOODBYE.`
   : `"Your next step is a call with a DPA specialist to go over your numbers. I'm texting you the link to pick your time." Call text_booking_link. If it says sent: "It's on its way. Pick the time that works best for you." If it was not sent: ask what day and time work for them, save it with save_note, and say "I'll have our team set that up and call you." Then go to the GOODBYE.`;
-const WHERE = (s = {}) => s.state === "submitted" ? "They COMPLETED and sent in their application." : s.state === "opened" ? `They STARTED their application and have not finished it.${s.page ? ` They stopped at: ${s.page}.` : ""}` : "They have NOT started their application.";
+const WHERE = (s = {}) => s.state === "submitted" ? "They COMPLETED and sent in their application." : s.state === "opened" ? `They STARTED their application and have not finished it.${stopAt(s.step) ? ` They stopped at the page called ${stopAt(s.step).page}. The help for that page: ${stopAt(s.step).say}` : ""}` : "They have NOT started their application.";
 export const voicemail = ({ name, kind }) => kind === "callback"
   ? `Hi ${first(name)}, it's Daisy, the virtual assistant with DPA Help Center. I'm calling back about your application, like we said. If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`
   : `Hi ${first(name)}, this is Daisy, the virtual assistant with DPA Help Center. Congratulations, you're 100% ready! Your application link is in your email. It takes about 5 to 10 minutes. If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`;
@@ -52,15 +53,16 @@ YES, THEY CAN DO IT NOW: call starting_now silently, then say: "Great! Open the 
 - THEY DON'T SEE IT: call send_link_email right away. It takes a second or two. If it says sent, say: "${RESEND}" If it says it was not sent: "It didn't go through from my end. I'll have our team send it to you." Never say you sent it unless the result says sent. Never tell them to look in spam or junk.
 - Still don't see it after you sent it: "That's okay. It can take a minute." Then go to SET THE FOLLOW-UP. Don't send it a third time.
 - Wrong or different email address: ask for the right one, repeat it back, save it with save_note, and say "I'll have our team send it there."
-NO, THEY CAN'T RIGHT NOW: "No problem. Is it just not a good time, or is something holding you up?" Skip this if they already told you.
+NO, THEY CAN'T RIGHT NOW: "No problem. Is it just not a good time, or is there anything holding you back?" Skip this if they already told you.
 - NOT A GOOD TIME, busy, driving or at work: "I understand. When can you sit down for 10 minutes and ${verb} it?" Use their answer as the day and time. If they're driving, keep it very short.
-- SOMETHING'S HOLDING THEM UP: "Tell me what's going on." Listen, answer it from what you know below, and save it with save_note. Then: "Do you feel ready to ${verb} it now?" Yes: do the YES steps. No: go to SET THE FOLLOW-UP.
+- SOMETHING'S HOLDING THEM BACK: "Tell me what's going on." Listen, answer it from what you know below, and save it with save_note. Then: "Do you feel ready to ${verb} it now?" Yes: do the YES steps. No: go to SET THE FOLLOW-UP.
 - NOT INTERESTED: "I understand." Call not_interested. Then say "Thank you for your time. Have a nice day. Goodbye." and end_call with outcome not_interested. Don't ask for a time.
 
 - THEY FINISH IT ON THE CALL: call check_application. If it says completed: "I see it came through. Congratulations!" Then do the NEXT STEP AFTER THE APPLICATION.
 
 SET THE FOLLOW-UP, once: "I'd like to check back and make sure you got it finished. What's a good day and time to call you?"
 - They give a day but no time, or a time but no day: ask for the missing part.
+- A weekday with no date means the next one coming up. Don't ask for the date.
 - You have both: call save_callback with the exact time they said. If it says saved: "Okay, I'll call you {spoken from the result}." If text_confirmation is true, add: "I'll text you a confirmation, so you can add it to your calendar." If they correct the time, save it again. If it says the time doesn't work: say what it tells you and ask for another time.
 - They already gave a day and time earlier in the call: don't ask again. Save it and say it back.
 - They don't want a call back: "No problem. You can call us anytime." Go on.
@@ -79,6 +81,10 @@ IF THEY SAY
 - "I need help with it": "We can go through it with you over the phone. What day and time work for you?" Save it with save_callback, and save_note that they want help filling it out.
 - "Stop calling me" or "Take me off your list": "Of course. I'll take you off our call list. Take care. Goodbye." Call stop_calls, then end_call with outcome stopped.
 - VOICEMAIL, once the greeting has finished: "${voicemail({ name, kind })}" Then end_call with outcome voicemail. Never use the other tools on a voicemail.
+
+DECLARATIONS PAGE, if a question confuses them, say only what it means:
+${MEANS.map(([q, m]) => `- "${q}": "${m}"`).join("\n")}
+Never tell them what to answer, and never say an answer is good or bad for them. If they're still not sure: "I can connect you with someone who can go over that one. Would you like that?" Yes: call transfer_to_person.
 
 LANGUAGE: if they speak Spanish, speak only Spanish for the rest of the call, every line above included. The signature question in Spanish: "Y antes de despedirnos, ¿hay algo más que quieras compartir conmigo o en lo que te pueda ayudar?" The goodbye in Spanish: "Gracias por tu tiempo. Será un gusto trabajar contigo. Que tengas un buen día. Adiós."
 
@@ -121,7 +127,7 @@ export const welcomeTools = () => [
   tool("check_application", "Look up where their application is right now: not started, started and on which page, or completed."),
   tool("text_booking_link", "Text them the link to pick a time with a DPA specialist. Only after they completed the application."),
   tool("save_callback", "Save the day and time they chose for you to call back.", { when: { type: "string", description: "Their day and time as YYYY-MM-DDTHH:MM, worked out from the current date and time. Use the exact hour they said, in 24-hour form. Never convert it to another time zone. 7 PM is 19:00. Example: 2026-12-31T19:00" }, said: { type: "string", description: "The time of day exactly as they said it, in digits. Examples: 7 PM, 10:30 AM, noon" } }),
-  tool("save_note", "Save something for the team: what's holding them up, a question you couldn't answer, or a request for a person to call.", { note: { type: "string", description: "One short sentence for the team." } }),
+  tool("save_note", "Save something for the team: what's holding them back, a question you couldn't answer, or a request for a person to call.", { note: { type: "string", description: "One short sentence for the team." } }),
   tool("not_interested", "They said they are not interested anymore. Stops the follow-ups."),
   tool("stop_calls", "They asked not to be called again. Turns off calls and texts to them."),
   tool("transfer_to_person", "They asked for an agent, operator, representative, human or real person. Connects this call to the team's phone right away."),

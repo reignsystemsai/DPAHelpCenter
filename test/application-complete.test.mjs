@@ -11,7 +11,7 @@ const full = () => ({ firstName:'Ada', lastName:'Test', email:'a@example.invalid
   employment:[{...home,kind:'Job',status:'Current',name:'Acme',position:'Clerk',phone:'3055550101',start:'2020-01-01',monthly:'4000',overtime:'200',related:'No'},
     {...home,kind:'Job',status:'Previous',name:'Old Co',position:'Clerk',phone:'3055550102',start:'2018-01-01',end:'2019-12-01'}],
   noAssets:true, noLiabilities:true, noProperties:true, creditPermission:true,
-  declarations:Object.fromEntries(declarationKeys.map(key => [key, key === 'citizenship' ? 'USCitizen' : 'No'])),
+  declarations:Object.fromEntries(declarationKeys.map(key => [key, key === 'citizenship' ? 'USCitizen' : key === 'occupy' ? 'Yes' : 'No'])),
   demographics:{ ethnicityDeclined:true, raceDeclined:true, sex:['Female'] } });
 const loan = () => ({value:'300000',amount:'290000',occupancy:'PrimaryResidence',city:'Miami',state:'FL',postal:'33101',purpose:'Purchase',units:'1'});
 
@@ -21,13 +21,16 @@ test('a finished person passes and each gap is named', () => {
   const says = extra => ({declarations:{...full().declarations,...extra}});
   for (const [change, words] of [[{phone:''},/phone/],[{dependentAges:'4'},/2 ages/],[{domesticRelationship:''},/property rights/],[{domesticRelationship:'Yes'},/type of relationship/],
     [{addresses:[{...home,type:'Current',basis:'Rent'}]},/rent/],[{mailingSame:''},/mailing/],[{mailingSame:'No'},/mailing street/],[job({street:''}),/employer street/],[job({related:''}),/who you work for/],
-    [{noAssets:false},/accounts/],[{noLiabilities:false},/debts/],[{noProperties:false},/real estate/],[{declarations:{}},/Declarations/],[says({priorOwnership:'Yes'}),/property you owned/],[says({borrowedFunds:'Yes'}),/borrowing/],
+    [{noAssets:false},/accounts/],[{noLiabilities:false},/debts/],[{noProperties:false},/real estate/],[{declarations:{}},/citizenship/],[{declarations:{citizenship:'USCitizen'}},/Declarations/],[says({priorOwnership:''}),/Declarations/],[says({priorOwnership:'Yes'}),/property you owned/],[says({borrowedFunds:'Yes'}),/borrowing/],
     [says({bankruptcy:'Yes'}),/chapter/],[{demographics:{}},/demographic/],[{creditPermission:false},/credit permission/],
     [{assets:[{type:'GiftOfCash',institution:'Mom',value:'5'}]},/giving the gift/],[{liabilities:[{type:'Revolving',creditor:'Bank',payment:'5'}]},/balance/]])
     assert.match(missingFromPerson({...full(), ...change}), words);
   assert.equal(missingFromPerson({...full(), liabilities:[{type:'ChildSupport',creditor:'State',payment:'100',months:'60'}]}), '');
   assert.match(missingFromPerson({...full(), liabilities:[{type:'Alimony',creditor:'X',payment:'100'}]}), /months are left/);
   assert.equal(missingFromPerson({...full(), dependents:'0', dependentAges:'', maritalStatus:'Married', domesticRelationship:''}), '');
+  // UWM only asks about other property when they will live in the home.
+  assert.equal(missingFromPerson({...full(), declarations:{...full().declarations,occupy:'No',priorOwnership:''}}), '');
+  assert.doesNotMatch(exportMismo({borrowers:[{...full(),declarations:{...full().declarations,occupy:'No',priorOwnership:'Yes',priorUse:'Investment'}}],loan:loan()}, 'T'), /HomeownerPastThreeYears|PriorPropertyUsage/);
   assert.equal(missingFromLoan(loan()), '');
   assert.match(missingFromLoan({...loan(),value:''}), /home price/);
   assert.match(missingFromLoan({...loan(),amount:'400000'}), /more than/);

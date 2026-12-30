@@ -7,7 +7,8 @@ import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=6';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
-import { READY_LETTERS, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=16';
+import { stopAt } from './application-stops.mjs';
+import { READY_LETTERS, FIRST_DAYS, firstDaysText, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=17';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=7';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
@@ -17,7 +18,7 @@ const text = (k, when) => { const s = [...smsSteps, ...taxSmsSteps, ...incomeSms
 const call = (when, subject, body) => ({ when, ch: 'call', subject, body });
 const section = (area, tool, tx = tool === 'taxes' ? 'tax_' : '') => [
   mail('engaged', 'When this is their next step', new RegExp('engaged-start-' + tool)), text(tx + 'step_7', '7 quiet days'),
-  call('7 quiet days', 'Daisy checks in', 'She asks what’s holding them up on ' + area + ' and helps them take the next step.'), text(tx + 'step_14', '14 quiet days'),
+  call('7 quiet days', 'Daisy checks in', 'She asks what’s holding them back on ' + area + ' and helps them take the next step.'), text(tx + 'step_14', '14 quiet days'),
   call('14 quiet days', 'Daisy checks in again', 'A second try if they still haven’t moved on ' + area + '.'), text(tx + 'step_30', '30 quiet days'), mail('completed', 'When they finish it', /autopilot_completed/)];
 // Income and Taxes run two versions of days 3, 10 and 21. Each person gets the one that fits them.
 const buttons = (key, main) => [[main], ...(taxHelpButton(key) ? [[taxHelpButton(key)]] : [])];
@@ -44,7 +45,17 @@ const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text
 const JOURNEY = { ready: 'ready', nosave: 'with_no_savings', unwatched: 'workshop_unwatched_24h', watched: 'workshop_watched', start4: 'application_start_4d', start10: 'application_start_10d', start21: 'application_start_21d', day2: 'application_open_2d', day5: 'application_open_5d', day10: 'application_open_10d', day21: 'application_open_21d', month: 'check_in_', submitted: 'application_submitted' };
 const pricey = () => { const l = MATCH_LETTERS.price, w = letterWords('price', { firstName: 'Maria', high: HIGH }), when = l.label + ' · ' + l.when;
   return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), buttons: w.buttons.map(b => [b]) }, { when, ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms('price', { firstName: 'Maria', high: HIGH }), one: true }]; };
-const letters = () => Object.entries(READY_LETTERS).flatMap(([k, l]) => { const w = letterWords(k, { firstName: 'Maria', state: 'FL', short: k === 'nosave' ? { said: '$0', price: 300000, hold: true } : null }), sent = new RegExp((k === 'ready' ? 'intake_dpa_welcome$|' : '') + 'dpa_journey_' + JOURNEY[k]), when = l.label + ' · ' + l.when;
+// The first 3 days, in order, as if they stopped at Employment and income. The tip changes with the page they stopped on.
+const NEW = 'Not started', OPEN = 'Started, not finished', STOP = { ...stopAt(4), n: 4 };
+const day = (k, when, about, ch, key) => { if (ch === 'text') return { when, ch, about, subject: 'Text', body: firstDaysText(k, { firstName: 'Maria', stop: STOP, applicationUrl: '[their application link]', bookUrl: '[their booking page]', booked: 'Friday, January 8 at 3:00 PM Eastern' }), sent: new RegExp('^first_days_' + key + '$'), one: true };
+  const w = letterWords(k, { firstName: 'Maria', stop: STOP }); return { when, ch, about, subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), sent: new RegExp('^first_days_' + key + '$'), one: true, buttons: w.buttons.map(b => [b]) }; };
+const firstDays = () => [call('Day 1 · about 2 minutes after signup', 'Daisy’s welcome call', 'She says where their application is and what comes next. If they are already in it, she gives them 10 quiet minutes first.'),
+  day('missed', 'Day 1 · right after a missed call', NEW, 'text', 'missed'), day('missedopen', 'Day 1 · right after a missed call', OPEN, 'text', 'missed'),
+  day('d2new', 'Day 2 · 11 AM', NEW, 'text', 'day2'), day('d2open', 'Day 2 · 11 AM', OPEN, 'text', 'day2'), day('d2new', 'Day 2 · 11 AM', NEW + ', didn’t agree to texts', 'email', 'day2'), day('d2open', 'Day 2 · 11 AM', OPEN + ', didn’t agree to texts', 'email', 'day2'),
+  call('Day 2 · 6 PM', 'Daisy’s second try', 'Only if they never picked up and never wrote back.'), day('d3new', 'Day 3 · 10 AM', NEW, 'email', 'day3'), day('d3open', 'Day 3 · 10 AM', OPEN, 'email', 'day3'),
+  day('back', 'Any day · they miss the call back they picked', null, 'text', 'back'), day('done', 'Any day · right after they finish', 'Everything else stops', 'text', 'done'), day('donebooked', 'Any day · right after they finish', 'Already have a call booked', 'text', 'done')];
+const OLD = ['unwatched', 'watched', 'start4']; // replaced by the first 3 days
+const letters = () => Object.entries(READY_LETTERS).filter(([k]) => !OLD.includes(k)).flatMap(([k, l]) => { const w = letterWords(k, { firstName: 'Maria', state: 'FL', short: k === 'nosave' ? { said: '$0', price: 300000, hold: true } : null }), sent = new RegExp((k === 'ready' ? 'intake_dpa_welcome$|' : '') + 'dpa_journey_' + JOURNEY[k]), when = l.label + ' · ' + l.when;
   return [{ when, ch: 'email', subject: w.subject, body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), sent, one: true, buttons: w.buttons.map(b => [b]) },
     ...(l.text ? [{ when: ['ready', 'nosave', 'submitted'].includes(k) ? when : l.label + ' · a day after that email', ch: 'text', subject: 'Text', body: renderCompactDpaReadinessSms(k, { firstName: 'Maria', bookUrl: '[their booking page]', savingsUrl: '[Savings & Fees]', applicationUrl: '[their application link]' }), sent, one: true }] : [])]; });
 export const TRACKS = [
@@ -52,7 +63,7 @@ export const TRACKS = [
   { id: 'credit', name: 'Credit', who: 'Logged in, and credit is what they need to work on', people: x => x.C && !x.D && x.lg, credit: true },
   { id: 'taxes', name: 'Taxes', who: 'Missing one or both tax returns', people: x => x.T && !x.D, steps: () => taxes() },
   { id: 'income', name: 'Income', who: 'Income, debts and job history', people: x => (x.I || x.J) && !x.D, steps: () => income() },
-  { id: 'ready', name: 'Ready to be matched', who: 'At 100%, until they apply', people: x => x.D, steps: () => { const l = letters(); return [...l.slice(0, 4), ...pricey(), ...l.slice(4)]; } },
+  { id: 'ready', name: 'Ready to be matched', who: 'At 100%, until they apply', people: x => x.D, steps: () => { const l = letters(); return [...l.slice(0, 4), ...pricey(), ...firstDays(), ...l.slice(4)]; } },
   { id: 'event', name: 'PREPHUB Live', who: 'Everyone, every month, until they buy', people: () => true, event: true },
 ];
 // Sample name, date and topic, so each message reads the way a person will see it.

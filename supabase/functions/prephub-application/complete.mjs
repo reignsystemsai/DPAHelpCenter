@@ -25,6 +25,7 @@ export const isGift = entry => entry.type === 'GiftOfCash';
 export function personGaps(person, contactStep = 1) {
   const gaps = [], add = (step, say) => { if (say) gaps.push([step, say]); }, need = (step, what) => { if (what) add(step, 'Add ' + what + '.'); };
   need(contactStep, lacks(person, [['firstName','the legal first name'],['lastName','the legal last name'],['email','the email'],['phone','the phone number'],['birthDate','the date of birth'],['maritalStatus','the marital status'],['dependents','the number of dependents, or 0']]));
+  if (!has(person.declarations?.citizenship)) add(contactStep, 'Add your citizenship or residency.');
   const count = Number(person.dependents) || 0;
   if (count > 0 && ages(person.dependentAges).length !== count) add(contactStep, count === 1 ? 'Add the age of your dependent.' : 'Add all ' + count + ' ages, with a comma between them.');
   if (person.maritalStatus === 'Unmarried') {
@@ -55,8 +56,10 @@ export function personGaps(person, contactStep = 1) {
   if (!rows(person.properties).length) { if (!person.noProperties) add(6, 'Add the real estate you own, or check that you have none.'); }
   else for (const entry of person.properties) need(6, lacks(entry, [...place('the property'),['value','the property value'],['occupancy','the property use'],['disposition','the plan for the property']]));
   const says = person.declarations || {};
-  if (!declarationKeys.every(key => has(says[key]))) add(8, 'Answer every question under Declarations.');
-  if (says.priorOwnership === 'Yes') need(8, lacks(says, [['priorUse','the type of property you owned'],['priorTitle','how you held title']]));
+  // UWM asks about other property only when they will live in the home. Citizenship is with their personal details.
+  const lives = says.occupy !== 'No';
+  if (!declarationKeys.every(key => key === 'citizenship' || (key === 'priorOwnership' && !lives) || has(says[key]))) add(8, 'Answer every question under Declarations.');
+  if (lives && says.priorOwnership === 'Yes') need(8, lacks(says, [['priorUse','the type of property you owned'],['priorTitle','how you held title']]));
   if (says.borrowedFunds === 'Yes') need(8, lacks(says, [['borrowedAmount','the amount you are borrowing']]));
   if (says.bankruptcy === 'Yes' && !rows(says.chapters).length) add(8, 'Check the bankruptcy chapter.');
   if (!['ethnicity','race','sex'].every(key => answered(person.demographics, key))) add(10, 'Answer the demographic questions, or choose not to provide them.');
