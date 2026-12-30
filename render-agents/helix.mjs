@@ -60,8 +60,9 @@ const render = credentials[0] ? new Render() : null;
 const recentlyStarted = new Map();
 const stop = new AbortController();
 const pollInterval = 5000;
-// Each queue check is a billed Supabase function call. 15 seconds keeps Helix under the monthly plan limit.
-const queueInterval = 15_000;
+// Each queue check is a billed Supabase function call. 30 seconds keeps Helix under the monthly plan limit.
+// Keep this well below 90 seconds: the database treats a longer gap in dispatch checks as a Helix outage.
+const queueInterval = 30_000;
 const redispatchDelay = 180_000;
 
 process.on("SIGTERM", () => stop.abort());
@@ -194,12 +195,11 @@ async function routeWithOpenAI(key, instructions, input, schema) {
 }
 
 // Helix's brain: read each request addressed to Helix and hand it to the best expert by skill sheet.
-const routeInterval = 15000;
 let lastRoute = 0;
 async function routePending() {
   const claudeKey = process.env.ANTHROPIC_API_KEY?.trim();
   const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if ((!claudeKey && !apiKey) || Date.now() - lastRoute < routeInterval) return;
+  if ((!claudeKey && !apiKey) || Date.now() - lastRoute < queueInterval) return;
   lastRoute = Date.now();
   const { tickets, agents: roster } = await queue({ action: "route_pending" });
   const agents = roster?.map(agent => ({ ...agent, agent_id: visibleAgent(agent.agent_id) }));
