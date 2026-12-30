@@ -70,7 +70,7 @@ const oneClient = a => samePerson(a).map(g => {
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
   const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC, FD, HT, PC] = await Promise.all([
-    get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,current_readiness_score,created_at,claimed_at,dpa_entered_at,household_income'),
+    get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,initial_readiness_score,current_readiness_score,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
     get('preparation_tasks', 'lead_id,task_key,completed,completed_at'),
@@ -140,7 +140,7 @@ async function load() {
       id: l.id, n: cap(l.first_name) + ' ' + cap(l.last_name), em: (l.email || '').toLowerCase(), ph: String(l.phone || '').replace(/\D/g, '').slice(-10), st, city,
       area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '',
       t: new Date(l.created_at), arc: !!o.archived_at, arcAt: L(o.archived_at, o.archived_at && crmArc[l.id]).sort((q, w) => q - w)[0] || null, C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
-      src: sourceOf(l.assessment), as: l.assessment, sc: l.current_readiness_score, txt: l.assessment?.sms_consent?.opted_in === true, hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), stop: j.stop === 'STOP' ? D(j.stop_at) : null, ask: D(j.asked), th: D(TH?.asked?.[l.id]), ref: (TH?.sent || []).filter(q => q.id === l.id), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
+      src: sourceOf(l.assessment), as: l.assessment, sc: l.current_readiness_score, s0: l.initial_readiness_score ?? 100, txt: l.assessment?.sms_consent?.opted_in === true, hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), stop: j.stop === 'STOP' ? D(j.stop_at) : null, ask: D(j.asked), th: D(TH?.asked?.[l.id]), ref: (TH?.sent || []).filter(q => q.id === l.id), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
     };
     Object.keys(e).forEach(q => x[q] = e[q].length > 0);
     x.R = x.I || x.J; x.D = l.nurture_track === 'dpa' || (x.ap && !(x.C || x.R || x.T)); x.ok = x.ct;
@@ -314,26 +314,26 @@ let mapKey = '', mapCard = null;
 // The lender's pre-approval is the handoff to the realtor.
 // Where each chip sits, [x, y, size], on a computer and on a phone. On a phone PREPHUB comes last, reached by a wire down the side.
 const SPOTS = {
-  wide: { 'Clients came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 474, 26], 'Tax pro': [748, 474, 26], MortgageLeve: [868, 474, 26], Lender: [250, 484, 39], Realtor: [470, 650, 39], Showings: [470, 780, 33], Contract: [470, 904, 33], 'Escrow deposit': [470, 1028, 33], 'Home inspector': [290, 1164, 33], 'Title company': [470, 1164, 33], 'Home insurance': [650, 1164, 33], Appraisal: [290, 1294, 33], Underwriting: [290, 1424, 33], 'Clear to close': [470, 1596, 39], Closed: [470, 1728, 33], box: [940, 1796] },
-  tall: { 'Clients came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Realtor: [122, 560, 32], Showings: [122, 680, 24], Contract: [122, 792, 24], 'Escrow deposit': [122, 904, 24], 'Home inspector': [46, 1028, 24], 'Title company': [122, 1028, 24], 'Home insurance': [204, 1028, 24], Appraisal: [46, 1152, 24], Underwriting: [46, 1270, 24], 'Clear to close': [122, 1432, 32], Closed: [122, 1552, 24], PREPHUB: [180, 1720, 32], Credit: [70, 1848, 24], Taxes: [180, 1848, 24], Income: [290, 1848, 24], 'Credit repair': [70, 1972, 22], 'Tax pro': [180, 1972, 22], MortgageLeve: [290, 1972, 22], box: [360, 2064] },
+  wide: { 'Clients came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 474, 26], 'Tax pro': [748, 474, 26], MortgageLeve: [868, 474, 26], Lender: [250, 484, 39], Realtor: [470, 650, 39], Showings: [470, 780, 33], Contract: [470, 904, 33], 'Escrow deposit': [470, 1028, 33], 'Home inspector': [290, 1164, 33], 'Title company': [470, 1164, 33], 'Home insurance': [650, 1164, 33], Underwriting: [470, 1342, 33], Appraisal: [470, 1466, 33], 'More underwriting': [470, 1590, 33], 'Clear to close': [470, 1726, 39], Closed: [470, 1858, 33], box: [966, 1926] },
+  tall: { 'Clients came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Realtor: [122, 560, 32], Showings: [122, 680, 24], Contract: [122, 792, 24], 'Escrow deposit': [122, 904, 24], 'Home inspector': [46, 1028, 24], 'Title company': [122, 1028, 24], 'Home insurance': [204, 1028, 24], Underwriting: [122, 1176, 24], Appraisal: [122, 1288, 24], 'More underwriting': [122, 1400, 24], 'Clear to close': [122, 1524, 32], Closed: [122, 1644, 24], PREPHUB: [180, 1812, 32], Credit: [70, 1940, 24], Taxes: [180, 1940, 24], Income: [290, 1940, 24], 'Credit repair': [70, 2064, 22], 'Tax pro': [180, 2064, 22], MortgageLeve: [290, 2064, 22], box: [360, 2156] },
 };
-const UNDER = ['Credit repair', 'Tax pro', 'MortgageLeve', 'Credit', 'Taxes', 'Income', 'Appraisal', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
-const JOIN = ['Title company', 'Home insurance']; // these also lead to clear to close
+const UNDER = ['Credit repair', 'Tax pro', 'MortgageLeve', 'Credit', 'Taxes', 'Income', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
+const JOIN = ['Title company', 'Home insurance']; // these happen alongside the home inspector, and all three lead to underwriting
 let navyN = 0; // each page keeps its own map, so each map needs its own fill id
 // Small live lines under a chip: [heading, [[id, people reached, people there, word]...]]. Red until everyone has been reached.
 const engLines = (x, y, [head, rows], phone) => { const gap = phone ? 16 : 18; return (head ? '<text class="eh" x="' + x + '" y="' + y + '">' + head + '</text>' : '') + rows.map(([id, n, all, word], i) => { const ly = y + gap * (i + 1), no = all === null ? n ? ' no' : '' : n < all ? ' no' : '';
   return '<g class="ew' + no + '" data-eng="' + id + '" tabindex="0" role="button" aria-label="' + (head ? head + ', ' : '') + n + (all === null ? '' : ' of ' + all) + ' ' + word + '"><rect x="' + x + '" y="' + (ly - gap + 4) + '" width="' + (phone ? 130 : 150) + '" height="' + gap + '"/><circle cx="' + (x + (head ? 13 : 3)) + '" cy="' + (ly - 4) + '" r="2.6"/><text x="' + (x + (head ? 21 : 10)) + '" y="' + ly + '"><tspan>' + n + (all === null ? '' : '/' + all) + '</tspan> ' + word + '</text></g>'; }).join(''); };
-const circuit = (tree, phone, eng = {}) => {
+const circuit = (tree, phone, eng = {}, crossed = 0) => {
   const spot = SPOTS[phone ? 'tall' : 'wide'], navyId = 'chipNavy' + (++navyN), num = {}; let wires = '', lights = '', chips = '', turn = 0;
   const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
   const wire = (d, on) => { wires += '<path class="gl" d="' + d + '"/><path class="w' + (on ? '' : ' no') + '" d="' + d + '"/>'; };
   const leg = (x, y, kx, ky, m) => { const e = kx > x ? 12 : -12; return kx === x ? 'V' + ky : 'V' + (m - 12) + 'L' + (x + e) + ' ' + m + 'H' + (kx - e) + 'L' + kx + ' ' + (m + 12) + 'V' + ky; };
-  const meet = spot['Clear to close'], bend = meet[1] - meet[2] - 32;
+  const meet = spot.Underwriting, bend = meet[1] - meet[2] - 32;
   const walk = ([a, b, q, go, kids], trail, deep) => {
     const [x, y, rad] = spot[a], under = UNDER.includes(a), t = rad + (phone ? 11 : 13), two = phone && under ? a.split(' ') : [a]; num[a] = q;
     if (deep && q && !kids.some(k => k[2])) { const sec = 2.4 * deep + 1.2; for (let i = 0; i < 2; i++) { const d = 'dur="' + sec.toFixed(1) + 's" begin="-' + ((turn * 1.1 + i * sec / 2) % sec).toFixed(2) + 's" repeatCount="indefinite"', m = '<animateMotion path="' + trail + '" ' + d + '/>';
       lights += '<path class="tail" pathLength="100" stroke-dasharray="9 100" stroke-dashoffset="9" d="' + trail + '"><animate attributeName="stroke-dashoffset" from="9" to="-91" ' + d + '/></path><circle class="halo" r="9">' + m + '</circle><circle class="run" r="4.5">' + m + '</circle>'; } turn++; }
-    kids.forEach(k => { const [kx, ky] = spot[k[0]], m = k[0] === 'Clear to close' ? bend : (y + ky) / 2 + 4;
+    kids.forEach(k => { const [kx, ky] = spot[k[0]], m = k[0] === 'Underwriting' ? bend : (y + ky) / 2 + 4;
       const path = phone && k[0] === 'PREPHUB' ? 'V115L192 127H334L346 139V' + (ky - 82) + 'L334 ' + (ky - 70) + 'H192L180 ' + (ky - 58) + 'V' + ky : leg(x, y, kx, ky, m);
       wire('M' + x + ' ' + y + path, k[2]); walk(k, (trail || 'M' + x + ' ' + y) + path, deep + 1); });
     const side = x + rad + (phone ? 18 : 24), low = y + rad + (phone ? 27 : 38);
@@ -342,7 +342,11 @@ const circuit = (tree, phone, eng = {}) => {
         : '<text class="a" x="' + side + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b' + (/waiting/.test(b) ? ' hot' : '') + '" x="' + side + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>' + (eng[a] ? engLines(side, y + (b ? eng[a][0] ? 37 : 21 : 5), eng[a], phone) : '');
   };
   walk(tree, '', 0);
-  JOIN.forEach(a => { const [x, y] = spot[a]; wire('M' + x + ' ' + y + leg(x, y, meet[0], meet[1], bend), num[a] && num['Clear to close']); });
+  JOIN.forEach(a => { const [x, y] = spot[a]; wire('M' + x + ' ' + y + leg(x, y, meet[0], meet[1], bend), num[a] && num.Underwriting); });
+  // Someone in PREPHUB can reach 100% and cross over to DPA Ready.
+  const cross = phone ? 'M134 1812H17L5 1800V200L17 188H72' : 'M690 212H452', [tx, ty, by] = phone ? [68, 1800, 1830] : [572, 200, 231];
+  wire(cross, crossed); if (crossed) lights += [9, 4.5].map(q => '<circle class="' + (q > 5 ? 'halo' : 'run') + '" r="' + q + '"><animateMotion path="' + cross + '" dur="' + (phone ? 9 : 3.2) + 's" repeatCount="indefinite"/></circle>').join('');
+  chips += '<path class="brk" d="' + (phone ? 'M66 181L73 188L66 195' : 'M460 204L451 212L460 220') + '"/><text class="a m" x="' + tx + '" y="' + ty + '">Reaches 100%</text><text class="b m" x="' + tx + '" y="' + by + '">' + crossed + (phone ? ' moved up' : ' moved to DPA Ready') + '</text>';
   return '<svg class="' + (phone ? 'fun-p' : 'fun-w') + '" viewBox="0 0 ' + spot.box.join(' ') + '" style="--navy:url(#' + navyId + ') #021124" role="group" aria-label="Where they went"><defs><linearGradient id="' + navyId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
 };
 // Welcome engagement: who at 100% has been called, texted and emailed. Tap a line to see each person.
@@ -375,15 +379,17 @@ const showWelcome = id => {
   glass(n + ' of ' + people.length + ' ' + word, ...(people.length ? people.map(x => { const q = reached(x, ch)[0]; return personCard(x, q ? cap(q.st || 'sent') + ' · ' + arrived(q.t) : said(x), !q, ch === 'call' ? null : ch); }) : [H('p', 'note', 'Nobody here in this window.')]));
 };
 // Tap a step on the map: who is there now, then everything that goes out at that step.
-const STEP_NO = { 'Loan application': 2, Lender: 5, Realtor: 6, Showings: 7, Contract: 8, 'Escrow deposit': 9, 'Home inspector': 10, 'Title company': 11, 'Home insurance': 12, Appraisal: 13, Underwriting: 14, 'Clear to close': 15, Closed: 16 };
+const STEP_NO = { 'Loan application': 2, Lender: 5, Realtor: 6, Showings: 7, Contract: 8, 'Escrow deposit': 9, 'Home inspector': 10, 'Title company': 11, 'Home insurance': 12, Appraisal: 13, Underwriting: 14, 'More underwriting': 14, 'Clear to close': 15, Closed: 16 };
 const showStep = n => glass('Step ' + n + ': ' + Object.keys(STEP_NO).find(k => STEP_NO[k] === n), RD.row(n), stepBody(n, readySteps(), { clean: cleanWords }));
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
   const lender = x => x.la, realtor = x => x.ac || filled(x, 'realtorName', 'realtorPhone') || shown(x), loan = x => x.ap || x.sb || x.la;
   const wait = n(d, x => lender(x) && !realtor(x)), clear = x => /^(clear to close|closed date)$/i.test(x.stg || '') || /^yes$/i.test(x.wf.clearToClose || ''), done = x => /^closed date$/i.test(x.stg || '') || /^(funded|closed)$/i.test(x.wf.fundingStatus || '');
-  const under = x => /^(underwriting|conditional approval|approved)$/i.test(x.wf.loanStatus || '') || clear(x), price = x => /^(ordered|scheduled|completed|waived)$/i.test(x.wf.appraisalStatus || '') || under(x);
+  // Underwriting starts, the appraisal comes in, then the file goes back to underwriting before clear to close.
+  const loanAt = (x, q) => q.test(x.wf.loanStatus || ''), more = x => loanAt(x, /^approved$/i) || (loanAt(x, /^(underwriting|conditional approval)$/i) && /^(completed|waived)$/i.test(x.wf.appraisalStatus || '')) || clear(x);
+  const price = x => /^(ordered|scheduled|completed|waived)$/i.test(x.wf.appraisalStatus || '') || more(x), under = x => loanAt(x, /^(underwriting|conditional approval)$/i) || price(x);
   // Someone further along has been through every step before it.
-  const look = x => w('look')(x) || price(x), escrow = x => filled(x, 'earnestMoney') && !/^(not confirmed|instructions sent)$/i.test(x.wf.earnestMoney) || look(x) || w('title')(x) || w('home')(x);
+  const look = x => w('look')(x) || under(x), escrow = x => filled(x, 'earnestMoney') && !/^(not confirmed|instructions sent)$/i.test(x.wf.earnestMoney) || look(x) || w('title')(x) || w('home')(x);
   const deal = x => /^(under contract|clear to close|closed date)$/i.test(x.stg || '') || /^yes$/i.test(x.wf.executedContractReceived || '') || escrow(x), shown = x => /^(scheduled|complete)$/i.test(x.wf.showingStatus || '') || deal(x);
   // The person each referral goes to sits right under the section it came from.
   const got = k => x => x.ref.some(q => q.kind === k && q.status === 'sent'), lost = k => n(p, x => x.ref.some(q => q.kind === k && ['failed', 'uncertain'].includes(q.status))), who = k => lost(k) ? lost(k) + ' didn’t go' : REFS?.partners?.[k] || 'open spot';
@@ -391,15 +397,15 @@ const split = () => {
   const step = (name, sub, f, ...kids) => [name, sub, n(d, f), 'step:' + STEP_NO[name], kids];
   const tree = ['Clients came in', WIN(), A.length, '', [
     ['DPA Department', '100% ready', d.length, 'crm', [step('Loan application', '', loan, step('Lender', 'pre-approval', lender, step('Realtor', wait ? wait + ' waiting' : 'after approval', realtor, step('Showings', 'homes toured', shown, step('Contract', 'offer accepted', deal, step('Escrow deposit', 'usually due in 3 days', escrow,
-      step('Home inspector', '', look, step('Appraisal', '', price, step('Underwriting', '', under, step('Clear to close', 'everything is in', clear, step('Closed', 'keys in hand', done))))), step('Title company', '', w('title')), step('Home insurance', '', w('home'))))))))]],
+      step('Home inspector', '', look, step('Underwriting', '', under, step('Appraisal', '', price, step('More underwriting', '', more, step('Clear to close', 'everything is in', clear, step('Closed', 'keys in hand', done)))))), step('Title company', '', w('title')), step('Home insurance', '', w('home'))))))))]],
     ['PREPHUB', 'under 100%', p.length, 'prephub', [['Credit', '', n(p, x => x.C), 'credit', [['Credit repair', who('credit'), n(p, got('credit')), 'credit', []]]], ['Taxes', '', n(p, x => x.T), 'tax', [['Tax pro', who('tax'), n(p, got('tax')), 'tax', []]]], ['Income', '', n(p, x => x.R), 'review', [['MortgageLeve', 'Doug calls', n(p, x => x.R), 'mortgageleve', []]]]]]]];
   const eng = { 'DPA Department': ['Welcome engagement', WELCOME.map(([ch, word]) => [ch, n(d, x => reached(x, ch).length), d.length, word])],
     PREPHUB: ['', [['P:sms', n(p, x => reached(x, 'sms').length), p.length, 'welcome texts'], ['P:email', n(p, x => reached(x, 'email').length), p.length, 'welcome emails']]],
     'Loan application': ['', [['started', n(d, loan), d.length, 'started']]] };
-  const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu, eng]); dpaNow = d; prepNow = p;
+  const mu = p.filter(x => x.C + x.T + x.R > 1).length, crossed = n(d, x => x.s0 < 100 && x.sc >= 100), key = JSON.stringify([tree, mu, eng, crossed]); dpaNow = d; prepNow = p;
   // Nothing moved: keep the same drawing so the lights run on without a jump.
   if (key === mapKey && mapCard?.closest('.view.active')) return mapCard;
-  mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree, false, eng) + circuit(tree, true, eng);
+  mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree, false, eng, crossed) + circuit(tree, true, eng, crossed);
   box.querySelectorAll('[data-eng]').forEach(g => { const go = () => showWelcome(g.dataset.eng); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   box.querySelectorAll('[data-go]').forEach(g => { const go = () => g.dataset.go.startsWith('step:') ? showStep(+g.dataset.go.slice(5)) : nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   return mapCard = H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
