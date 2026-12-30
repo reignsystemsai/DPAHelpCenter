@@ -7,6 +7,7 @@ import { nurture } from './nurture-tracks.mjs?v=23';
 import { inboxes } from './inboxes.mjs?v=3';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=3';
+import { sourceOf } from './lead-source.mjs?v=1';
 import { clientFiles } from './client-files.mjs?v=5';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
@@ -64,7 +65,7 @@ const oneClient = a => samePerson(a).map(g => {
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
   const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC] = await Promise.all([
-    get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,created_at,claimed_at,dpa_entered_at,household_income'),
+    get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,current_readiness_score,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
     get('preparation_tasks', 'lead_id,task_key,completed,completed_at'),
@@ -131,7 +132,7 @@ async function load() {
       id: l.id, n: cap(l.first_name) + ' ' + cap(l.last_name), em: (l.email || '').toLowerCase(), ph: String(l.phone || '').replace(/\D/g, '').slice(-10), st, city,
       area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '',
       t: new Date(l.created_at), arc: !!o.archived_at, arcAt: L(o.archived_at, o.archived_at && crmArc[l.id]).sort((q, w) => q - w)[0] || null, C: f.includes('credit'), I: f.includes('dti'), J: f.some(q => /^(job|employment)/.test(q)), T: f.some(q => /^tax/.test(q)),
-      hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), stop: j.stop === 'STOP' ? D(j.stop_at) : null, ask: D(j.asked), th: D(TH?.asked?.[l.id]), ref: (TH?.sent || []).filter(q => q.id === l.id), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
+      src: sourceOf(l.assessment), as: l.assessment, sc: l.current_readiness_score, txt: l.assessment?.sms_consent?.opted_in === true, hp: l.home_price || 0, d: l.estimated_dpa || 0, cr: l.credit_score || 0, inc: l.household_income || 0, stg: o.pipeline_stage, wf: o.transaction_workflow || {}, nx: D(c.nx), stop: j.stop === 'STOP' ? D(j.stop_at) : null, ask: D(j.asked), th: D(TH?.asked?.[l.id]), ref: (TH?.sent || []).filter(q => q.id === l.id), e, m: cm[l.id] || [], tx: [...L(c.txs), ...(sm[l.id] || [])],
     };
     Object.keys(e).forEach(q => x[q] = e[q].length > 0);
     x.R = x.I || x.J; x.D = l.nurture_track === 'dpa' || (x.ap && !(x.C || x.R || x.T)); x.ok = x.ct;
@@ -280,7 +281,7 @@ const bar = (t, f = () => 1, inWin = born, src = P) => {
   if (state === 'All Florida') {
   ad(s1, 'All Florida', 'All cities');
   const has = FLC.map(n => [n, count('c:' + n)]).filter(q => q[1]).sort((a, b) => b[1] - a[1]), hs = new Set(has.map(q => q[0]));
-  const g1 = og('Cities with leads'); has.forEach(q => ad(g1, 'c:' + q[0], q[0], q[1]));
+  const g1 = og('Cities with clients'); has.forEach(q => ad(g1, 'c:' + q[0], q[0], q[1]));
   const g2 = og('Areas'); [...Object.keys(AR), 'Other Florida'].forEach(n => ad(g2, n, n));
   const g3 = og('All other Florida cities'); FLC.forEach(n => { if (!hs.has(n)) ad(g3, 'c:' + n, n, null); });
   }
@@ -305,15 +306,15 @@ let mapKey = '', mapCard = null;
 // The lender's pre-approval is the handoff: the realtor is assigned there while the lender keeps working, and both sides meet again at clear to close.
 // Where each chip sits, [x, y, size], on a computer and on a phone. On a phone PREPHUB comes last, reached by a wire down the side.
 const SPOTS = {
-  wide: { 'Leads came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 474, 26], 'Tax pro': [748, 474, 26], Lender: [250, 484, 39], Appraisal: [180, 708, 33], Realtor: [620, 708, 33], Underwriting: [180, 838, 33], 'Title company': [470, 838, 33], 'Home insurance': [620, 838, 33], 'Home inspector': [770, 838, 33], 'Clear to close': [470, 1010, 39], Closed: [470, 1142, 33], box: [940, 1210] },
-  tall: { 'Leads came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Appraisal: [46, 566, 24], Realtor: [204, 566, 24], Underwriting: [46, 690, 24], 'Title company': [122, 690, 24], 'Home insurance': [204, 690, 24], 'Home inspector': [286, 690, 24], 'Clear to close': [122, 852, 32], Closed: [122, 972, 24], PREPHUB: [180, 1140, 32], Credit: [70, 1268, 24], Taxes: [180, 1268, 24], Income: [290, 1268, 24], 'Credit repair': [70, 1392, 22], 'Tax pro': [180, 1392, 22], box: [360, 1484] },
+  wide: { 'Clients came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 474, 26], 'Tax pro': [748, 474, 26], Lender: [250, 484, 39], Appraisal: [180, 708, 33], Realtor: [620, 708, 33], Underwriting: [180, 838, 33], 'Title company': [470, 838, 33], 'Home insurance': [620, 838, 33], 'Home inspector': [770, 838, 33], 'Clear to close': [470, 1010, 39], Closed: [470, 1142, 33], box: [940, 1210] },
+  tall: { 'Clients came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Appraisal: [46, 566, 24], Realtor: [204, 566, 24], Underwriting: [46, 690, 24], 'Title company': [122, 690, 24], 'Home insurance': [204, 690, 24], 'Home inspector': [286, 690, 24], 'Clear to close': [122, 852, 32], Closed: [122, 972, 24], PREPHUB: [180, 1140, 32], Credit: [70, 1268, 24], Taxes: [180, 1268, 24], Income: [290, 1268, 24], 'Credit repair': [70, 1392, 22], 'Tax pro': [180, 1392, 22], box: [360, 1484] },
 };
 const UNDER = ['Credit repair', 'Tax pro', 'Credit', 'Taxes', 'Income', 'Underwriting', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
 const JOIN = ['Title company', 'Home insurance', 'Home inspector']; // these also lead to clear to close
 let navyN = 0; // each page keeps its own map, so each map needs its own fill id
 // Small live lines under a chip: [heading, [[id, people reached, people there, word]...]]. Red until everyone has been reached.
-const engLines = (x, y, [head, rows], phone) => { const gap = phone ? 16 : 18; return '<text class="eh" x="' + x + '" y="' + y + '">' + head + '</text>' + rows.map(([id, n, all, word], i) => { const ly = y + gap * (i + 1), no = n < all ? ' no' : '';
-  return '<g class="ew' + no + '" data-eng="' + id + '" tabindex="0" role="button" aria-label="' + head + ', ' + n + ' of ' + all + ' ' + word + '"><rect x="' + x + '" y="' + (ly - gap + 4) + '" width="' + (phone ? 130 : 150) + '" height="' + gap + '"/><circle cx="' + (x + 13) + '" cy="' + (ly - 4) + '" r="2.6"/><text x="' + (x + 21) + '" y="' + ly + '"><tspan>' + n + '/' + all + '</tspan> ' + word + '</text></g>'; }).join(''); };
+const engLines = (x, y, [head, rows], phone) => { const gap = phone ? 16 : 18; return (head ? '<text class="eh" x="' + x + '" y="' + y + '">' + head + '</text>' : '') + rows.map(([id, n, all, word], i) => { const ly = y + gap * (i + 1), no = all === null ? n ? ' no' : '' : n < all ? ' no' : '';
+  return '<g class="ew' + no + '" data-eng="' + id + '" tabindex="0" role="button" aria-label="' + (head ? head + ', ' : '') + n + (all === null ? '' : ' of ' + all) + ' ' + word + '"><rect x="' + x + '" y="' + (ly - gap + 4) + '" width="' + (phone ? 130 : 150) + '" height="' + gap + '"/><circle cx="' + (x + (head ? 13 : 3)) + '" cy="' + (ly - 4) + '" r="2.6"/><text x="' + (x + (head ? 21 : 10)) + '" y="' + ly + '"><tspan>' + n + (all === null ? '' : '/' + all) + '</tspan> ' + word + '</text></g>'; }).join(''); };
 const circuit = (tree, phone, eng = {}) => {
   const spot = SPOTS[phone ? 'tall' : 'wide'], navyId = 'chipNavy' + (++navyN), num = {}; let wires = '', lights = '', chips = '', turn = 0;
   const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
@@ -330,25 +331,40 @@ const circuit = (tree, phone, eng = {}) => {
     const side = x + rad + (phone ? 18 : 24), low = y + rad + (phone ? 27 : 38);
     chips += '<g class="nd' + (q ? '' : ' z') + '"' + (go ? ' data-go="' + go + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><polygon class="pad" points="' + hex(x, y, rad + 15) + '"/><polygon class="edge" points="' + hex(x, y, rad + 9) + '"/><polygon class="core" points="' + hex(x, y, rad + 3) + '"/><path class="brk" d="' + [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => 'M' + (x + i * t) + ' ' + (y + j * (t - 11)) + 'V' + (y + j * t) + 'H' + (x + i * (t - 11))).join('') + '"/><text class="q" x="' + x + '" y="' + (y + rad * .28).toFixed(1) + '" font-size="' + (rad * .8).toFixed(1) + '">' + q + '</text>'
       + (under ? (!JOIN.includes(a) && !kids.length ? '' : '<rect class="lb" x="' + (x - (phone ? 31 : 62)) + '" y="' + (low - 15) + '" width="' + (phone ? 62 : 124) + '" height="' + (phone && two.length > 1 ? 36 : 21) + '" rx="8"/>') + two.map((w, i) => '<text class="a m" x="' + x + '" y="' + (low + i * 15) + '">' + w + '</text>').join('') + (b ? '<text class="b m' + (/didn/.test(b) ? ' hot' : '') + '" x="' + x + '" y="' + (low + two.length * 15 + 1) + '">' + esc(b) + '</text>' : '')
-        : '<text class="a" x="' + side + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b' + (/waiting/.test(b) ? ' hot' : '') + '" x="' + side + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>' + (eng[a] ? engLines(side, y + 37, eng[a], phone) : '');
+        : '<text class="a" x="' + side + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b' + (/waiting/.test(b) ? ' hot' : '') + '" x="' + side + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>' + (eng[a] ? engLines(side, y + (b ? eng[a][0] ? 37 : 21 : 5), eng[a], phone) : '');
   };
   walk(tree, '', 0);
   JOIN.forEach(a => { const [x, y] = spot[a]; wire('M' + x + ' ' + y + leg(x, y, meet[0], meet[1], bend), num[a] && num['Clear to close']); });
   return '<svg class="' + (phone ? 'fun-p' : 'fun-w') + '" viewBox="0 0 ' + spot.box.join(' ') + '" style="--navy:url(#' + navyId + ') #021124" role="group" aria-label="Where they went"><defs><linearGradient id="' + navyId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>' + wires + lights + chips + '</svg>';
 };
 // Welcome engagement: who at 100% has been called, texted and emailed. Tap a line to see each person.
-const WELCOME = [['call', 'calls'], ['sms', 'texts'], ['email', 'emails']]; let dpaNow = [];
+const WELCOME = [['call', 'calls'], ['sms', 'texts'], ['email', 'emails']]; let dpaNow = [], prepNow = [];
 const reached = (x, ch) => x.m.filter(q => q.ch === ch && q.out && !/fail|cancel|undeliver|bounce/i.test(q.st || ''));
-const showWelcome = ch => {
-  liveList = null; const word = WELCOME.find(q => q[0] === ch)[1], n = dpaNow.filter(x => reached(x, ch).length).length, shut = btn('lx', '✕'); shut.setAttribute('aria-label', 'Close'); shut.onclick = () => GLASS.close();
-  const said = { call: 'Not called yet', sms: 'No text yet', email: 'No email yet' }[ch];
-  GLASS.replaceChildren(H('div', 'mbx', H('header', '', H('h3', '', n + ' of ' + dpaNow.length + ' ' + word), shut), ...(dpaNow.length ? dpaNow.map(x => {
-    const q = reached(x, ch)[0], st = q ? cap(q.st || 'sent') + ' · ' + arrived(q.t) : said, at = H('em', 'at', st); if (!q) at.style.color = '#D22630';
-    const who = btn('lw', H('strong', '', x.n), at, H('em', '', (x.city || 'No city') + ' · came in ' + arrived(x.t))); who.onclick = () => jump(x);
-    const call = H('a', 'lc', x.ph ? 'Call ' + tel(x.ph) : 'No phone'); if (x.ph) call.href = 'tel:+1' + x.ph;
-    return H('div', 'lp', who, call);
-  }) : [H('p', 'note', 'Nobody at 100% in this window.')])));
-  if (!GLASS.isConnected) document.body.append(GLASS); if (!GLASS.open) GLASS.showModal();
+// The words behind a line: the message as it reads today for this person.
+let WORDS = null; const words = async () => WORDS ||= Promise.all([import('./dpa-readiness-templates.mjs?v=15'), import('./text-spacing.mjs'), import('./dpa-welcome-v2.mjs'), import('./first-text.mjs')]);
+const message = async (x, ch) => {
+  const [T, S, W, F1] = await words(), a = x.as || {}, u = 'https://www.dpahelpcenter.com/', f = x.n.split(' ')[0], short = T.savingsShort(a), high = T.priceHigh(a), k = short?.hold ? 'nosave' : high ? 'price' : 'ready';
+  const c = { firstName: f, state: 'FL', address: '30 N Gould St, Ste R, Sheridan, WY 82801', unsubscribeUrl: u, applicationUrl: u, savingsUrl: u, bookUrl: u, short, high };
+  if (ch === 'sms') return { text: S.spaceText(x.sc >= 100 ? T.renderCompactDpaReadinessSms(k, { firstName: f, applicationUrl: '[application link]', savingsUrl: '[savings link]', bookUrl: '[booking link]', high }) : F1.firstText(f, x.sc, 'FL', '[booking link]')) };
+  if (x.sc >= 100) return T.renderDpaReadinessEmail(k, c);
+  const loan = T.loanMatch(a); if (loan) return T.renderDpaReadinessEmail(loan.letter, { ...c, loan });
+  const subject = f + ', your match plan is ready'; return { subject, ...W.renderWelcomeV2({ firstName: f, score: x.sc, state: 'FL', bookUrl: u, unsubscribeUrl: u, subject, nextStep: x.C ? 'credit' : x.I ? 'dti' : x.J ? 'job' : 'taxes' }) };
+};
+const glass = (title, ...rows) => { liveList = null; const shut = btn('lx', '✕'); shut.setAttribute('aria-label', 'Close'); shut.onclick = () => GLASS.close(); GLASS.replaceChildren(H('div', 'mbx', H('header', '', H('h3', '', title), shut), ...rows)); if (!GLASS.isConnected) document.body.append(GLASS); if (!GLASS.open) GLASS.showModal(); };
+const personCard = (x, line, red, see) => {
+  const at = H('em', 'at', line); if (!red) at.style.color = '#021124';
+  const who = btn('lw', H('strong', '', x.n), at, H('em', '', (x.city || 'No city') + ' · came in ' + arrived(x.t))), box = H('div', 'lp'); who.onclick = () => jump(x);
+  const call = H('a', 'lc', x.ph ? 'Call ' + tel(x.ph) : 'No phone'); if (x.ph) call.href = 'tel:+1' + x.ph; box.append(who, call);
+  if (see) { const b = btn('ls', 'See the message'), slot = H('div', 'lm'); slot.hidden = true; b.onclick = async () => {
+    if (!slot.hidden) { slot.hidden = true; b.textContent = 'See the message'; return; } slot.hidden = false; b.textContent = 'Hide the message';
+    try { const m = await message(x, see); if (m.text && see === 'sms') slot.replaceChildren(H('div', 'sb', m.text)); else { const f = H('iframe'); f.setAttribute('sandbox', ''); f.title = m.subject; f.srcdoc = m.html; slot.replaceChildren(H('strong', '', m.subject), f); } } catch (e) { slot.replaceChildren(H('p', 'note', 'The message could not be shown.')); console.warn(e.message); } }; box.append(b, slot); }
+  return box;
+};
+const showWelcome = id => {
+  if (id === 'started') { const go = x => x.ap || x.sb || x.la; return glass(dpaNow.filter(go).length + ' of ' + dpaNow.length + ' started', ...(dpaNow.length ? dpaNow.map(x => personCard(x, x.sb ? 'Application submitted' : go(x) ? 'Application started' : 'Not started yet', !go(x))) : [H('p', 'note', 'Nobody at 100% in this window.')])); }
+  const prep = id.startsWith('P:'), ch = prep ? id.slice(2) : id, people = prep ? prepNow : dpaNow, word = WELCOME.find(q => q[0] === ch)[1], n = people.filter(x => reached(x, ch).length).length;
+  const said = x => ch === 'email' ? 'No email yet' : !x.txt ? 'Hasn’t agreed to calls and texts' : ch === 'call' && x.as?.savings_range === '0' ? 'No call: $0 saved' : ch === 'call' ? 'Not called yet' : 'No text yet';
+  glass(n + ' of ' + people.length + ' ' + word, ...(people.length ? people.map(x => { const q = reached(x, ch)[0]; return personCard(x, q ? cap(q.st || 'sent') + ' · ' + arrived(q.t) : said(x), !q, ch === 'call' ? null : ch); }) : [H('p', 'note', 'Nobody here in this window.')]));
 };
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
@@ -358,13 +374,15 @@ const split = () => {
   // The person each referral goes to sits right under the section it came from.
   const got = k => x => x.ref.some(q => q.kind === k && q.status === 'sent'), lost = k => n(p, x => x.ref.some(q => q.kind === k && ['failed', 'uncertain'].includes(q.status))), who = k => lost(k) ? lost(k) + ' didn’t go' : REFS?.partners?.[k] || 'open spot';
   // [name, second line, people, page, children]
-  const tree = ['Leads came in', WIN(), A.length, '', [
+  const tree = ['Clients came in', WIN(), A.length, '', [
     ['DPA Department', '100% ready', d.length, 'crm', [['Loan application', '', n(d, loan), 'crm', [['Lender', 'pre-approval', n(d, lender), 'crm', [
       ['Appraisal', 'lender side', n(d, price), 'crm', [['Underwriting', '', n(d, under), 'crm', [['Clear to close', 'both sides done', n(d, clear), 'crm', [['Closed', '', n(d, done), 'crm', []]]]]]]],
       ['Realtor', wait ? wait + ' waiting' : 'after approval', n(d, realtor), 'crm', [['Title company', '', n(d, w('title')), 'crm', []], ['Home insurance', '', n(d, w('home')), 'crm', []], ['Home inspector', '', n(d, w('look')), 'crm', []]]]]]]]]],
     ['PREPHUB', 'under 100%', p.length, 'prephub', [['Credit', '', n(p, x => x.C), 'credit', [['Credit repair', who('credit'), n(p, got('credit')), 'credit', []]]], ['Taxes', '', n(p, x => x.T), 'tax', [['Tax pro', who('tax'), n(p, got('tax')), 'tax', []]]], ['Income', '', n(p, x => x.R), 'review', []]]]]];
-  const eng = { 'DPA Department': ['Welcome engagement', WELCOME.map(([ch, word]) => [ch, n(d, x => reached(x, ch).length), d.length, word])] };
-  const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu, eng]); dpaNow = d;
+  const eng = { 'DPA Department': ['Welcome engagement', WELCOME.map(([ch, word]) => [ch, n(d, x => reached(x, ch).length), d.length, word])],
+    PREPHUB: ['', [['P:sms', n(p, x => reached(x, 'sms').length), p.length, 'welcome texts'], ['P:email', n(p, x => reached(x, 'email').length), p.length, 'welcome emails']]],
+    'Loan application': ['', [['started', n(d, loan), d.length, 'started']]] };
+  const mu = p.filter(x => x.C + x.T + x.R > 1).length, key = JSON.stringify([tree, mu, eng]); dpaNow = d; prepNow = p;
   // Nothing moved: keep the same drawing so the lights run on without a jump.
   if (key === mapKey && mapCard?.closest('.view.active')) return mapCard;
   mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree, false, eng) + circuit(tree, true, eng);
@@ -464,7 +482,7 @@ const ROADS = {
   D: ['DPA', 'TRACK', [['Ready', x => x.in], ['App started', first('ap')], ['App submitted', first('sb')], ['Live call', first('lc')], ['Lender approval', first('la')], ['Agent Connect', first('ac')]]],
 };
 // When did each part of the machine last work? Red means nothing in over a day.
-const pulse = () => H('div', 'card cv-pulse', H('h3', '', 'System check'), H('div', '', ...[['New leads', 'leads'], ['Automatic texts', 'sms'], ['Automatic emails', 'email'], ['Daisy calls', 'daisy'], ['Your team', 'hand']].map(([l, k]) => {
+const pulse = () => H('div', 'card cv-pulse', H('h3', '', 'System check'), H('div', '', ...[['New clients', 'leads'], ['Automatic texts', 'sms'], ['Automatic emails', 'email'], ['Daisy calls', 'daisy'], ['Your team', 'hand']].map(([l, k]) => {
   const t = PULSE[k], ok = t && Date.now() - t < 864e5; return H('div', ok ? '' : 'no', H('i'), H('strong', '', l), H('em', '', t ? 'last ' + (days(t) <= 0 ? tm(t) : t.toLocaleDateString([], { month: 'short', day: 'numeric' })) : 'never'));
 })));
 
@@ -587,7 +605,59 @@ const BT = bdmTeams({ client: supabaseClient, inTime: inT, redraw: () => all(), 
 
 const NT = nurture({ people: () => P, client: supabaseClient, redraw: () => all() });
 
+// The phone's own Today: the numbers first, then where everyone went. Tap any number to see the people behind it.
+const PHONE = matchMedia('(max-width:760px)'), TAB = { now: 'Clients', left: 0 }; let RECENT = [], recentAt = 0;
+const recent = async () => { if (Date.now() - recentAt < 14000) return; recentAt = Date.now(); try { RECENT = await get('site_daily_visitors', 'visitor_id,last_seen_at,path', q => q.eq('scope', 'website').gte('last_seen_at', new Date(Date.now() - 36e5).toISOString()).order('last_seen_at', { ascending: false })); if (R.home && PHONE.matches) { const b = R.home.querySelector('.actBtn'); if (b) b.replaceWith(activeRow()); } } catch (e) { console.warn('Visitors unavailable:', e.message); } };
+const PLACE = p => ({ '/': 'Home page', '/application/': 'Application', '/book/': 'Booking page', '/info/': 'Booking page', '/prephub/': 'PREPHUB', '/privacy/': 'Privacy', '/terms/': 'Terms' })[String(p || '/').replace(/index\.html$/, '')] || String(p || '/').replace(/\//g, ' ').trim() || 'Home page';
+const activeRow = () => {
+  const here = P.filter(x => on(x)), n = here.length + GUESTS, b = btn('actBtn' + (n ? ' on' : ''), H('i'), n + ' active now', H('span', '', '· ' + RECENT.length + ' in the last hour'), H('u', 'plus'));
+  b.onclick = () => glass(n + ' active now', ...here.map(x => personCard(x, spot(x), 1)), ...(GUESTS ? [H('p', 'note', GUESTS + (GUESTS === 1 ? ' visitor' : ' visitors') + ' we can’t name yet')] : []), H('h4', '', 'In the last hour'), ...(RECENT.length ? RECENT.slice(0, 40).map(v => H('div', 'lp', H('div', 'lw', H('strong', '', PLACE(v.path)), H('em', '', 'last seen ' + tm(new Date(v.last_seen_at)))))) : [H('p', 'note', 'Nobody in the last hour.')]));
+  return b;
+};
+const phoneBar = () => {
+  const s1 = H('select'), s2 = H('select'), ad = (e, v, t, on) => { const o = H('option', '', t); o.value = v; o.selected = on; e.append(o); }; if (!F.loc.startsWith('c:')) F.loc = 'All Florida';
+  const fl = P.filter(x => x.st === 'FL' && born(x)), by = {}; fl.forEach(x => { const k = ck(x.city); (by[k] ||= [x.city, 0])[1]++; }); s1.setAttribute('aria-label', 'City'); s2.setAttribute('aria-label', 'Time');
+  ad(s1, 'All Florida', 'Florida (' + fl.length + ')', F.loc === 'All Florida'); Object.values(by).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).forEach(([c, n]) => ad(s1, c ? 'c:' + c : 'c:', (c || 'No city yet') + ' (' + n + ')', F.loc === 'c:' + c));
+  if (F.loc.startsWith('c:') && !by[ck(F.loc.slice(2))]) ad(s1, F.loc, F.loc.slice(2) + ' (0)', true);
+  Object.keys(PER).forEach(o => ad(s2, o, o, o === F.cur)); s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); window.dispatchEvent(new Event('mb-people')); };
+  const d = (v, y) => v.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', ...(y ? { year: 'numeric' } : {}) }), one = F.cur === 'Today' || F.cur === 'Yesterday';
+  return H('div', 'bar pbar', H('label', '', s1), H('label', '', s2, H('span', 'dt', one ? d(FROM(), 1) : PER[F.cur] > 95 ? '' : d(FROM()) + ' – ' + d(mid))));
+};
+const phoneHome = () => {
+  recent();
+  const L = P.filter(x => inL(x)), born_ = L.filter(born), auto = ch => L.map(x => [x, x.m.filter(q => q.ch === ch && q.out && q.auto && inT(q.t))]).filter(q => q[1].length), many = a => a.reduce((n, q) => n + q[1].length, 0);
+  const seen = new Set(), up = L.filter(x => x.nx > new Date()).filter(x => { const k = x.em || x.id; return !seen.has(k) && seen.add(k); }).sort((a, b) => a.nx - b.nx), fu = (DCAL?.next || []).filter(q => !q.test || F.loc === 'All Florida');
+  const flat = a => a.flatMap(([x, m]) => m.map(q => [x, q])).sort((a, b) => b[1].t - a[1].t), [C, S, E] = ['call', 'sms', 'email'].map(auto);
+  const N = { Clients: [born_.length, 'Clients', born_.map(x => [x])], 'G-Camp': [0, 'From Google', born_.filter(x => x.src === 'G').map(x => [x])], 'I-Camp': [0, 'From Instagram', born_.filter(x => x.src === 'IG').map(x => [x])], Calls: [many(C), 'Automated calls', flat(C)], Texts: [many(S), 'Automated texts', flat(S)], Emails: [many(E), 'Automated emails', flat(E)],
+    'Follow-ups': [fu.length, 'Follow-up calls'], Booked: [0, 'Calls booked', L.filter(x => has(x, 'bk')).map(x => [x])], Upcoming: [up.length, 'Upcoming calls', up.map(x => [x, { t: x.nx, next: 1 }])] };
+  ['G-Camp', 'I-Camp', 'Booked'].forEach(k => { N[k][0] = N[k][2].length; });
+  const strip = H('div', 'strip'), list = H('div', 'card cust'), cal = daisyCalendar(), done = (x, ch) => reached(x, ch)[0];
+  const paint = () => {
+    const [n, title, rows] = N[TAB.now]; [...strip.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === TAB.now));
+    list.replaceChildren(H('h3', '', title + ' · ' + WIN()), H('p', 'lv', n + ' total · updated ' + tm(asOf)), ...(rows.length ? rows.slice(0, 60).map(([x, q]) => {
+      const box = (t, v, c) => H('div', c, H('strong', '', v), t), st = (ch, ok) => { const m = done(x, ch); return box({ email: 'Email', sms: 'Text', call: 'Call' }[ch], m ? { opened: 'Opened', clicked: 'Clicked', delivered: 'Delivered', answered: 'Talked' }[m.st] || 'Sent' : ok ? 'Not yet' : 'No OK', m ? '' : ok ? 'no' : 'na'); };
+      const nm = btn('cn', x.n); nm.onclick = () => jump(x); const row = H('div', 'p', H('div', 'p1', nm, H('u', '', q ? (q.next ? when(q.t) : tm(q.t) + (q.st ? ' · ' + cap(q.st) : '')) : F.cur === 'Today' ? tm(x.t) : arrived(x.t))), H('div', 'p2', [x.city || 'No city', x.D ? '100% ready' : (x.sc ?? 0) + '% ready', { G: 'Google', IG: 'Instagram' }[x.src]].filter(Boolean).join(' · ')), H('div', 'k', st('email', 1), st('sms', x.txt), done(x, 'call') || x.D && x.as?.savings_range !== '0' ? st('call', x.txt) : box('Call', x.D ? '$0 saved' : 'None set', 'na'), box('Nurture', x.stop ? 'Stopped' : 'On track', x.stop ? 'na' : '')));
+      if (x.ph) { const a = H('a', '', 'Call'), t = H('a', 'alt', x.txt ? 'Text' : 'No OK to text'); a.href = 'tel:+1' + x.ph; if (x.txt) t.href = 'sms:+1' + x.ph; row.append(H('div', 'go', a, t)); } return row;
+    }) : [H('p', 'note', 'Nobody here in this window.')]));
+  };
+  Object.entries(N).forEach(([k, [n]]) => { const b = btn('', H('i', n ? '' : 'z', n), H('em', '', k)); b.dataset.k = k; b.onclick = () => { if (k !== 'Follow-ups') { TAB.now = k; paint(); } (k === 'Follow-ups' ? cal : list).scrollIntoView({ behavior: 'smooth', block: 'start' }); }; strip.append(b); });
+  strip.addEventListener('scroll', () => { TAB.left = strip.scrollLeft; }, { passive: true }); requestAnimationFrame(() => { strip.scrollLeft = TAB.left; }); paint();
+  return [phoneBar(), strip, activeRow(), split(), list, cal, ...page.homeRest()];
+};
+// Referrals on a phone: one line that opens to who each kind of client goes to.
+let refOpen = false;
+const phoneReferrals = () => {
+  const sent = REFS?.sent || [], box = H('div', 'card rfx' + (refOpen ? ' open' : '')), n = sent.filter(q => q.status === 'sent').length, b = btn('', H('b', '', 'Referrals'), H('span', '', n ? n + ' sent' : 'None sent yet'), H('u', 'plus'));
+  b.setAttribute('aria-expanded', refOpen); b.onclick = () => { refOpen = box.classList.toggle('open'); b.setAttribute('aria-expanded', refOpen); };
+  box.append(b, H('div', 'in', ...[['tax', 'Taxes'], ['credit', 'Credit repair']].map(([k, t]) => { const who = REFS?.partners?.[k], c = sent.filter(q => q.kind === k && q.status === 'sent').length; return H('div', 'rw', H('i', c ? '' : 'z', c), H('div', '', H('strong', '', t), H('em', who ? '' : 'op', who || 'Open spot')), H('small', '', c === 1 ? 'client' : 'clients')); }))); return box;
+};
 const page = {
+  homeRest() {
+    const A = sel().filter(x => !isArc(x)), L = P.filter(x => inL(x)), ev = [], g = (t, nt, f, k, s) => group('h' + t, t, nt, A.filter(f), k, st(A.filter(f)), s), m = H('div', 'card mv', H('h3', '', 'What moved'));
+    L.forEach(x => [['bk', 'booked a call'], ['pu', 'picked up'], ['rc', '· report collected'], ['rv', '· report reviewed'], ['pd', 'paid'], ['sb', 'submitted an application'], ['la', 'got lender approval'], ['ac', 'connected with an agent']].forEach(([k, t]) => { const d = x.e[k].filter(inT).sort((a, b) => b - a)[0]; if (d) ev.push([d, x.n + ' ' + t]); }));
+    ev.sort((a, b) => b[0] - a[0]).slice(0, 12).forEach(e => m.append(H('div', '', H('time', '', ago(e[0]) === 'Today' ? tm(e[0]) : e[0].toLocaleDateString([], { month: 'short', day: 'numeric' })), H('span', '', e[1])))); if (!ev.length) m.append(H('p', 'note', 'Nothing moved in this window.'));
+    return [phoneReferrals(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'reports and score', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1), g('Income', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
+  },
   nurture: () => NT.page(),
   bdm: () => BT.isOpen() ? [] : BT.page(),
   leadleve() {
@@ -621,6 +691,7 @@ const page = {
       g(3, 'Finish the taxes', 'returns are in', x => !x.th && x.up && !x.dT), g(4, 'Taxes done', 'finished', x => x.dT), group('tg5', 'Archived', 'quiet, kept for later', A.filter(isArc), 'T'), messages('T', A)];
   },
   home() {
+    if (PHONE.matches) return phoneHome();
     const A = sel(), L = P.filter(x => inL(x)), n = k => L.filter(x => has(x, k)).length, act = A.filter(x => !isArc(x)), ev = [];
     L.forEach(x => [['bk', 'booked a call'], ['pu', 'picked up'], ['rc', '· report collected'], ['rv', '· report reviewed'], ['pd', 'paid'], ['sb', 'submitted an application'], ['la', 'got lender approval'], ['ac', 'connected with an agent']].forEach(([k, t]) => { const d = x.e[k].filter(inT).sort((a, b) => b - a)[0]; if (d) ev.push([d, x.n + ' ' + t]); }));
     ev.sort((a, b) => b[0] - a[0]);
@@ -629,7 +700,7 @@ const page = {
     if (!ev.length) m.append(H('p', 'note', 'Nothing moved in this window.'));
     const g = (t, nt, f, k, s) => group('h' + t, t, nt, act.filter(f), k, st(act.filter(f)), s);
     return [pulse(), bar(PAST(), () => 1, x => inT(x.t)), note(() => 1),
-      tiles([['New leads', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
+      tiles([['New clients', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
       split(), daisyCalendar(), referrals(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
       g('Income', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
   },
@@ -711,7 +782,7 @@ const all = () => {
     setTimeout(() => { R[v].querySelectorAll('.rg').forEach(r => r.querySelector('.z').style.strokeDashoffset = r.dataset.o); R[v].querySelectorAll('u[data-w]').forEach(u => u.style.width = u.dataset.w + '%'); }, 60);
   });
   if (GLASS.open && liveList) paintLive();
-  archivePage(); boards(); badges(); linkDays();
+  document.body.classList.toggle('m-home', document.getElementById('view-home').classList.contains('active')); archivePage(); boards(); badges(); linkDays();
   if (shownLoc !== F.loc) { shownLoc = F.loc; window.dispatchEvent(new Event('mb-location')); }
 };
 
@@ -786,6 +857,10 @@ function build() {
   $('#view-inbox').append(H('div', 'mbx', H('div', 'ix', IN.list, IN.pane)));
   let bt; new MutationObserver(() => { clearTimeout(bt); bt = setTimeout(() => { boards(); badges(); }, 150); }).observe($('.content'), { childList: true, subtree: true });
   ['prephub', 'crm'].forEach(v => new MutationObserver(badges).observe(nav(v), { childList: true, subtree: true, characterData: true }));
+  PHONE.addEventListener('change', all);
+  // On a phone Daisy lives at the bottom of the screen, one tap away on every page.
+  const mic = btn('', H('i'), 'Daisy'); mic.setAttribute('aria-label', 'Talk to Daisy'); mic.querySelector('i').innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  mic.onclick = () => document.getElementById('askDaisy')?.click(); document.body.append(H('div', 'dzFoot', mic));
   if ($('#view-crm').classList.contains('active')) home.click(); else all();
 }
 
