@@ -13,8 +13,16 @@ export const GOALS = {
 const DAY = 864e5;
 // The choices in the menu, in days back from today. Months are real calendar months.
 export const SPANS = [['0', 'Today'], ['1', 'Yesterday'], ['6', '7 days'], ['13', '14 days'], ['29', '30 days'], ['89', '90 days'], ['6m', '6 months'], ['12m', '12 months']];
+// A day starts at midnight where Doug is, on every device, so his phone and his computer always show the same clients.
+// He is in São Paulo until January 10, 2027. After that, each device's own clock is used.
+const AWAY = { zone: 'America/Sao_Paulo', until: Date.parse('2027-01-10T05:00:00Z') };
+export function dayStart(now = Date.now()) {
+  const d = new Date(now); if (+d >= AWAY.until) { d.setHours(0, 0, 0, 0); return d; }
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: AWAY.zone, hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' }).formatToParts(d).map(q => [q.type, +q.value]));
+  return new Date(Math.floor(+d / 1000) * 1000 - (p.hour * 3600 + p.minute * 60 + p.second) * 1000);
+}
 export function range(v, now = Date.now()) {
-  const from = new Date(now); from.setHours(0, 0, 0, 0); const today = +from;
+  const from = dayStart(now), today = +from;
   if (v.endsWith('m')) from.setMonth(from.getMonth() - parseInt(v)); else from.setDate(from.getDate() - v);
   return [+from, v === '1' ? today : now];
 }

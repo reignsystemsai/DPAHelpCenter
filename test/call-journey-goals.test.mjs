@@ -76,3 +76,10 @@ test('a finished PREPHUB section completes its task, and only when the client di
   const q = readFileSync('supabase/migrations/20261224100000_prephub_sections_count.sql', 'utf8');
   assert.match(q, /'sections', k\.section\] = '25'/); assert.match(q, /'assessed', k\.section\] = 'true'/); assert.match(q, /after insert or update of content on public\.prephub_credit_workbooks/);
 });
+
+test('a day starts at midnight where Doug is, on any device', async () => {
+  const { dayStart } = await import('../manager/call-journey-goals.mjs');
+  assert.equal(dayStart(Date.parse('2026-12-30T14:02:00Z')).toISOString(), '2026-12-30T03:00:00.000Z');
+  assert.equal(dayStart(Date.parse('2026-12-30T02:59:00Z')).toISOString(), '2026-12-29T03:00:00.000Z');
+  assert.equal(range('0', Date.parse('2026-12-30T14:02:00Z'))[0], Date.parse('2026-12-30T03:00:00Z'));
+});
