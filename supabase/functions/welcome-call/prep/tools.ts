@@ -1,9 +1,9 @@
 // What Daisy can do during a credit, income or tax call. Runs inside the welcome-call function, which owns her phone line.
-import { heardTime } from "../welcome-call/heard-time.mjs";
-import { callbackText } from "../welcome-call/callback-text.mjs";
-import { prephubEntry } from "../_shared/prephub-entry.ts";
-import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../_shared/dpa-email-publisher.ts";
-import { linkText, pageEmail, PAGES } from "./words.mjs";
+import { heardTime } from "../heard-time.mjs";
+import { callbackText } from "../callback-text.mjs";
+import { prephubEntry } from "../../_shared/prephub-entry.ts";
+import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../../_shared/dpa-email-publisher.ts";
+import { linkText, pageEmail, PAGES } from "../../prep-call/words.mjs";
 
 type Kit = { db: any; rpc: (name: string, args?: Record<string, unknown>) => Promise<any>; act: (id: string, action: string, p?: unknown) => Promise<any>; sendText: (phone: string, words: string) => Promise<{ status: string; sid: string | null; body: string }> };
 export async function prepTools({ db, rpc, act, sendText }: Kit, id: string, name: string, args: any) {

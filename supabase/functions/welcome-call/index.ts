@@ -2,8 +2,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { nextStep, RESEND, TRANSFER, welcomeBrief, welcomeClosings, welcomeOpening, welcomeTools } from "./daisy.mjs";
 import { trackBrief, trackOpening, trackTools, trackVoicemail } from "../home-track/calls.mjs";
-import * as prep from "../prep-call/script.mjs";
-import { prepTools } from "../prep-call/tools.ts";
+import * as prep from "./prep/script.mjs";
+import { prepTools } from "./prep/tools.ts";
 import { heardTime } from "./heard-time.mjs";
 import { callFile, callTime, callbackText } from "./callback-text.mjs";
 import { spaceText } from "../../../manager/text-spacing.mjs";
