@@ -646,7 +646,11 @@
   startForm.addEventListener('submit',event=>emailApplicationLink(event,'start_intake'));
   resume.querySelector('form').addEventListener('submit',event=>emailApplicationLink(event,'resume_link'));
 
-  const personalLink = new URLSearchParams(location.hash.slice(1)).get('entry'); // we already have their information
+  // We already have their name and number, so the most this page ever asks for is their email.
+  function askEmail(problem = '') {
+    startForm.hidden = true; resume.hidden = false; resume.open = true;
+    el('opening').textContent = (problem ? problem + ' ' : '') + 'Enter the email you gave us. We’ll send you a code and open your application.';
+  }
   (async()=>{
     const link = new URLSearchParams(location.hash.slice(1));
     const entryToken = link.get('entry');
@@ -706,6 +710,7 @@
       if (session && known?.email && session.user?.email?.toLowerCase() !== String(known.email).trim().toLowerCase()) session=null;
     }
     if (!session) {
+      if (!coBorrowerOnly && !known?.firstName) askEmail();
       if (coBorrowerOnly) {
         startForm.hidden=true;
         resume.hidden=true;
@@ -738,9 +743,8 @@
     }
     await openApplication(session,selectedLead,leadReference);
   })().catch(error=>{
-    el('opening').textContent=error.message==='No application is linked to this account yet.'&&!coBorrowerOnly
-      ? 'Start your DPA Help Center application below.' : error.message;
-    if(!coBorrowerOnly){startForm.hidden=Boolean(personalLink);resume.hidden=false;}
+    if(coBorrowerOnly)el('opening').textContent=error.message;
+    else askEmail(error.message==='No application is linked to this account yet.'?'':error.message);
   });
 
   async function openApplication(session,selectedLead,leadReference='') {
