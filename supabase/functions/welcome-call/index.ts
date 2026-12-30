@@ -1,6 +1,6 @@
 // Daisy's Day 1 call to 100% ready leads. Who she may call, and when, is decided in the database (20261230140000_welcome_call.sql).
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { TRANSFER, welcomeBrief, welcomeClosings, welcomeOpening, welcomeTools } from "./daisy.mjs";
+import { RESEND, TRANSFER, welcomeBrief, welcomeClosings, welcomeOpening, welcomeTools } from "./daisy.mjs";
 import { linkEmail } from "./link-email.mjs";
 import { application } from "../_shared/dpa-journey.ts";
 import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../_shared/dpa-email-publisher.ts";
@@ -42,7 +42,7 @@ async function voice(b: any) {
   }
   if (b.action === "voice_tool") {
     if (b.name === "starting_now") { await act(id, "save", { said_yes: true }); return { ok: true, wait: true, next: "Out loud now: tell them to open the email and tap Start my application, and that you'll wait." }; }
-    if (b.name === "send_link_email") { const r = await sendLink(id).catch((e) => { console.error("welcome-call email", (e as Error).message); return { sent: false, reason: "The email did not go through." }; }); if (!r.sent) await act(id, "note", { note: "The application link could not be emailed during the call. Please send it." }).catch(() => {}); return { ...r, wait: r.sent }; }
+    if (b.name === "send_link_email") { const r = await sendLink(id).catch((e) => { console.error("welcome-call email", (e as Error).message); return { sent: false, reason: "The email did not go through." }; }); if (!r.sent) await act(id, "note", { note: "The application link could not be emailed during the call. Please send it." }).catch(() => {}); return { ...r, wait: r.sent, ...(r.sent ? { next: `Out loud now: "${RESEND}"` } : {}) }; }
     if (b.name === "save_callback") return await act(id, "callback", { when: String(b.args?.when || "") });
     if (b.name === "save_note") { await act(id, "note", { note: b.args?.note }); return { saved: true }; }
     // Reached only when there is no number to connect them to, like a test call to that same phone.
