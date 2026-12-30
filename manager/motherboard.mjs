@@ -6,7 +6,7 @@ import { formStarted } from './form-started.mjs?v=2';
 import { nurture } from './nurture-tracks.mjs?v=23';
 import { inboxes } from './inboxes.mjs?v=3';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
-import { SPANS, range } from './call-journey-goals.mjs?v=3';
+import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
 import { sourceOf } from './lead-source.mjs?v=1';
 import { clientFiles } from './client-files.mjs?v=5';
 
@@ -107,7 +107,7 @@ async function load() {
   const D = v => v ? new Date(v) : null;
   (AC || []).forEach(a => CL[a.id] = { ...a, bks: a.bks || (a.bk ? [a.bk] : []), txs: a.txs || (a.tx ? Array(a.tn || 1).fill(a.tx) : []) });
   const L = (...v) => v.flat().filter(Boolean).map(q => q instanceof Date ? q : new Date(/^\d{4}-\d\d-\d\d$/.test(q) ? q + 'T12:00:00' : q));
-  asOf = new Date(); mid = new Date(); mid.setHours(0, 0, 0, 0);
+  asOf = new Date(); mid = dayStart(asOf);
   // How many days back each choice starts. Months are real calendar months.
   // The Call journey uses the same list, so every page means the same days.
   PER = Object.fromEntries(SPANS.map(([v, t]) => [t, Math.round((mid - range(v, +asOf)[0]) / 864e5)]));
@@ -190,7 +190,7 @@ const came = x => inT(x.D ? x.in : x.t), has = (x, k) => x.e[k].some(inT);
 const isArc = x => x.arc && x.arcAt < STOP(), shelved = x => x.arc && inT(x.arcAt), live = x => !isArc(x) && inW(x), counted = x => live(x) || shelved(x) || on(x);
 const pool = f => P.filter(x => inL(x) && f(x) && counted(x));
 const sel = () => P.filter(x => inL(x) && (came(x) || Object.keys(x.e).some(k => has(x, k))));
-const days = d => { const e = new Date(d); e.setHours(0, 0, 0, 0); return Math.round((mid - e) / 864e5); };
+const days = d => Math.ceil((mid - d) / 864e5), noon = d => new Date(+d + 432e5); // noon has the same date in either time zone
 const ago = d => { const n = days(d); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n + ' days ago'; };
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const M = n => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n ? '$' + Math.round(n / 1e3) + 'K' : '$0';
@@ -291,7 +291,7 @@ const bar = (t, f = () => 1, inWin = born, src = P) => {
   Object.keys(PER).forEach(o => { const e = H('option', '', o); e.value = o; e.selected = o === F.cur; s2.append(e); });
   s0.onchange = () => { F.loc = s0.value; all(); };
   s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); window.dispatchEvent(new Event('mb-people')); };
-  return H('div', 'bar', t ? H('h2', '', t) : null, H('span', 'dt', mid.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), s0, state === 'All states' ? null : s1, s2);
+  return H('div', 'bar', t ? H('h2', '', t) : null, H('span', 'dt', noon(mid).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), s0, state === 'All states' ? null : s1, s2);
 };
 const note = f => {
   const tot = P.filter(x => !x.arc && f(x)).length, sh = sel().filter(x => !x.arc && f(x)).length;
@@ -627,7 +627,7 @@ const phoneBar = () => {
   ad(s1, 'All Florida', 'Florida (' + fl.length + ')', F.loc === 'All Florida'); Object.values(by).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).forEach(([c, n]) => ad(s1, c ? 'c:' + c : 'c:', (c || 'No city yet') + ' (' + n + ')', F.loc === 'c:' + c));
   if (F.loc.startsWith('c:') && !by[ck(F.loc.slice(2))]) ad(s1, F.loc, F.loc.slice(2) + ' (0)', true);
   Object.keys(PER).forEach(o => ad(s2, o, o, o === F.cur)); s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); window.dispatchEvent(new Event('mb-people')); };
-  const d = (v, y) => v.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', ...(y ? { year: 'numeric' } : {}) }), one = F.cur === 'Today' || F.cur === 'Yesterday';
+  const d = (v, y) => noon(v).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', ...(y ? { year: 'numeric' } : {}) }), one = F.cur === 'Today' || F.cur === 'Yesterday';
   return H('div', 'bar pbar', H('label', '', s1), H('label', '', s2, H('span', 'dt', one ? d(FROM(), 1) : PER[F.cur] > 95 ? '' : d(FROM()) + ' – ' + d(mid))));
 };
 const phoneHome = () => {
@@ -760,9 +760,9 @@ let linkedDays = '';
 const linkDays = () => {
   const root = $('#prepCrmBoard'), key = F.cur + +mid; if (linkedDays === key || !root?.querySelector('[data-period]')) return;
   linkedDays = key;
-  const y = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const y = v => { const d = noon(v); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const preset = { 'Today': 'today' }[F.cur] || 'custom';
-  root.querySelector('[data-from]').value = y(FROM()); root.querySelector('[data-through]').value = y(F.cur === 'Yesterday' ? FROM() : new Date());
+  root.querySelector('[data-from]').value = y(FROM()); root.querySelector('[data-through]').value = y(F.cur === 'Yesterday' ? FROM() : mid);
   root.querySelector('[data-period="' + preset + '"]').click();
 };
 window.mbInLocation = id => { const x = P.find(q => q.ids.includes(id)); return x ? inL(x) : F.loc === 'All states'; };
