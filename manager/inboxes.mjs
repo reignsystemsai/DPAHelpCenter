@@ -1,5 +1,6 @@
 // Emails: one inbox per business address, and "All emails" for everything.
-// Mail arrives straight from the mail host (mail-ingest). Replies are written in Gmail, which still gets its own copy.
+// Mail arrives straight from the mail host (mail-ingest). DPA Help Center emails are written and answered right here, from info@dpahelpcenter.com (manager-mail).
+// The other inboxes are still answered in Gmail.
 export const BOX = {
   dpa: ['DPA Help Center', 'info@ and douglas@dpahelpcenter.com'],
   ft: ['FT Homebuyers', 'info@fthomebuyers.com'],
@@ -7,7 +8,7 @@ export const BOX = {
 };
 export const split = (mail, box) => { const l = mail.filter(m => box === 'all' || m.box === box); return [l.filter(m => m.needs), l.filter(m => !m.needs)]; };
 
-export function inboxes({ H, btn, rpc, ago, tm, mask }) {
+export function inboxes({ H, btn, rpc, ago, tm, mask, post }) {
   const $ = s => document.querySelector(s), badge = H('span', 'nav-count'), pane = H('div', 'card'), page = H('div', 'mbx'), side = {};
   let mail = [], cur = 'all', open = null, said = 'Loading emails…', drawn = '';
   badge.hidden = true;
@@ -15,6 +16,7 @@ export function inboxes({ H, btn, rpc, ago, tm, mask }) {
   const idle = () => pane.replaceChildren(H('h3', '', 'Pick an email'), H('p', 'note', 'New emails show up here as they arrive. Automatic password and code emails stay in Gmail.'));
 
   function draw() {
+    const at = pane.contains(document.activeElement) ? document.activeElement : null; // keep typing through a refresh
     const tabs = H('div', 'em-tabs'), list = H('div', 'ixl');
     [['all', 'All emails'], ...Object.entries(BOX).map(([k, v]) => [k, v[0]])].forEach(([k, l]) => {
       const n = split(mail, k)[0].length, b = btn(k === cur ? 'on' : '', l, n ? H('b', '', n) : null); b.onclick = () => side[k].click(); tabs.append(b);
@@ -27,7 +29,33 @@ export function inboxes({ H, btn, rpc, ago, tm, mask }) {
     if (need.length) list.append(H('div', 'em-h', 'Needs reply'), ...need.map(row));
     if (rest.length) list.append(H('div', 'em-h', 'Everything else'), ...rest.map(row));
     if (!need.length && !rest.length) list.append(H('p', 'note', said || 'No emails yet.'));
-    page.replaceChildren(H('div', 'bar', H('h2', '', cur === 'all' ? 'All emails' : BOX[cur][0])), H('p', 'note', cur === 'all' ? 'Every business inbox together.' : BOX[cur][1]), tabs, H('div', 'ix', list, pane));
+    const fresh = btn('em-new', 'New email'); fresh.onclick = compose;
+    page.replaceChildren(H('div', 'bar', H('h2', '', cur === 'all' ? 'All emails' : BOX[cur][0]), fresh), H('p', 'note', cur === 'all' ? 'Every business inbox together.' : BOX[cur][1]), tabs, H('div', 'ix', list, pane));
+    at?.focus({ preventScroll: true });
+  }
+
+  // One writing box for replies and new emails. It stays filled in until the email has really gone out.
+  function writer(label, extra, ready) {
+    const box = H('textarea'), go = btn('em-send', 'Send'), note = H('p', 'note'), id = crypto.randomUUID();
+    box.rows = 8; box.placeholder = 'Write your message'; box.setAttribute('aria-label', 'Message'); note.setAttribute('role', 'status');
+    go.onclick = async () => {
+      const body = ready(); if (!body) { note.className = 'note bad'; note.textContent = 'Add an email address and a subject.'; return; }
+      if (!box.value.trim()) { note.className = 'note bad'; note.textContent = 'Write a message first.'; box.focus(); return; }
+      go.disabled = true; go.textContent = 'Sending…'; note.className = 'note'; note.textContent = '';
+      try {
+        const sent = await post({ ...body, request_id: id, text: box.value });
+        await refresh(); const m = mail.find(x => x.id === sent.thread);
+        if (m) await read(m); else pane.replaceChildren(H('h3', '', 'Sent'), H('p', 'note', 'Sent to ' + sent.to + ' from info@dpahelpcenter.com.'));
+      } catch (e) { go.disabled = false; go.textContent = 'Send'; note.className = 'note bad'; note.textContent = e.message; }
+    };
+    return H('div', 'em-w', H('p', 'em-from', label), ...extra, box, H('div', 'em-do', go), note, H('p', 'note', 'Your company signature is added automatically.'));
+  }
+  const field = (name, type) => { const i = H('input'); i.type = type; i.placeholder = name; i.setAttribute('aria-label', name); i.autocomplete = 'off'; return i; };
+  function compose() {
+    open = null; draw(); const to = field('To', 'email'), subject = field('Subject', 'text');
+    pane.replaceChildren(H('h3', '', 'New email'), writer('From info@dpahelpcenter.com', [to, subject], () => to.value.trim() && to.checkValidity() && subject.value.trim() ? { to: to.value.trim(), subject: subject.value.trim() } : null));
+    if (matchMedia('(max-width:760px)').matches) pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    to.focus({ preventScroll: true });
   }
 
   async function read(m) {
@@ -35,12 +63,15 @@ export function inboxes({ H, btn, rpc, ago, tm, mask }) {
     if (matchMedia('(max-width:760px)').matches) pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
       const all = await rpc('manager_mail_thread', { p_id: m.id }); if (open !== m.id) return;
-      const go = H('a', '', 'Reply in Gmail'); go.href = 'https://mail.google.com/mail/u/0/#search/' + encodeURIComponent('rfc822msgid:' + String((all || []).at(-1)?.mid || '').replace(/[<>]/g, '')); go.target = '_blank'; go.rel = 'noopener';
+      const here = m.box === 'dpa', last = (all || []).filter(q => !q.mine).at(-1);
+      let go;
+      if (here) { go = btn('', 'Reply'); go.onclick = () => { go.hidden = true; const w = writer('From info@dpahelpcenter.com to ' + (last?.email || m.from), [], () => ({ thread: m.id })); bar.after(w); w.querySelector('textarea').focus(); }; go.className = 'em-send'; go.hidden = !last?.email; }
+      else { go = H('a', '', 'Reply in Gmail'); go.href = 'https://mail.google.com/mail/u/0/#search/' + encodeURIComponent('rfc822msgid:' + String((all || []).at(-1)?.mid || '').replace(/[<>]/g, '')); go.target = '_blank'; go.rel = 'noopener'; }
       const bar = H('div', 'em-do', go);
       if (m.needs) { const done = btn('', 'Mark handled'); done.onclick = async () => { done.disabled = true; try { await rpc('manager_mail_handled', { p_id: m.id }); done.remove(); await refresh(); } catch { done.disabled = false; done.textContent = 'Try again'; } }; bar.append(done); }
       pane.replaceChildren(H('h3', '', m.subject), bar, ...(all || []).slice().reverse().map(q => {
         const body = H('div'); mask(q.body).forEach((l, i) => { if (i) body.append('\n'); body.append(l === null ? H('b', '', '•••• hidden') : l); });
-        return H('div', 'em-m', H('strong', '', q.mine ? 'You' : q.name || q.email), H('p', '', (q.mine ? '' : q.email + ' · ') + new Date(q.at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + (q.files?.length ? ' · Attached: ' + q.files.join(', ') : '')), body);
+        return H('div', 'em-m', H('strong', '', q.mine ? 'DPA Help Center' : q.name || q.email), H('p', '', (q.mine ? '' : q.email + ' · ') + new Date(q.at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + (q.files?.length ? ' · Attached: ' + q.files.join(', ') : '')), body);
       }));
     } catch (e) { if (open === m.id) pane.replaceChildren(H('h3', '', m.subject), H('p', 'note bad', e.message)); }
   }

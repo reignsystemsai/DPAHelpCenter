@@ -192,6 +192,9 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 .mbx .ixl .em-r em{color:#5A6478}.mbx .ixl .em-r.need em{color:#D22630}
 .mbx .em-m{padding:16px 0;border-top:1px solid rgba(2,17,36,.08)}.mbx .em-m p{margin:4px 0 12px;font-size:13px;color:#5A6478}.mbx .em-m div{font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.mbx .em-m div b{color:#D22630}
 .mbx .em-do{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px}.mbx .em-do>*{border:0;border-radius:14px;padding:12px 18px;min-height:44px;background:#021124;color:#fff;font:700 14px Inter,Arial,sans-serif;text-decoration:none;cursor:pointer}.mbx .em-do button{background:#fff;color:#021124;box-shadow:0 8px 22px rgba(2,17,36,.08)}
+.mbx .em-do .em-send,.mbx .em-new{background:#021124;color:#fff}.mbx .em-new{border:0;border-radius:14px;padding:12px 18px;min-height:44px;margin-left:auto;font:700 14px Inter,Arial,sans-serif;cursor:pointer}.mbx .em-do [disabled]{opacity:.6;cursor:default}.mbx .em-do [hidden]{display:none}
+.mbx .em-w{display:grid;gap:12px;margin:14px 0 22px}.mbx .em-w p{margin:0}.mbx .em-w .em-do{margin:0}.mbx .em-from{font:600 14px Inter,Arial,sans-serif;color:#021124}
+.mbx .em-w input,.mbx .em-w textarea{width:100%;box-sizing:border-box;border:0;border-radius:14px;padding:14px 16px;background:#F3F7FF;color:#021124;font:500 16px/1.6 Inter,Arial,sans-serif}.mbx .em-w textarea{min-height:200px;resize:vertical}.mbx .em-w input:focus,.mbx .em-w textarea:focus{outline:2px solid #021124}
 .mbx .ix>*{min-width:0}
 
 /* Referrals: who went to which partner */

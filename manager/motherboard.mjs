@@ -6,7 +6,7 @@ import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
 import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=26';
-import { inboxes } from './inboxes.mjs?v=3';
+import { inboxes } from './inboxes.mjs?v=4';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
 import { sourceOf } from './lead-source.mjs?v=1';
@@ -824,7 +824,12 @@ const mask = v => String(v || '').split('\n').map(l => {
   return /^\d{4}$/.test(t) || /^\d{3}-?\d{2}-?\d{4}$/.test(t) || /^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(t) || (!/[\s@]/.test(t) && t.length > 5 && /[a-z]/i.test(t) && /\d/.test(t) && !/\.\w{2,}/.test(t)) ? null : l;
 });
 const IN = { list: H('div', 'ixl'), pane: H('div', 'card'), badge: H('span', 'nav-count'), open: null };
-const MAIL = inboxes({ H, btn, rpc, ago, tm, mask });
+const sendMail = async body => {
+  const { data, error } = await supabaseClient.functions.invoke('manager-mail', { body });
+  if (error || !data?.ok) { const said = await error?.context?.json?.().catch(() => null); throw Error(data?.error || said?.error || 'The email could not be sent. Try again.'); }
+  return data;
+};
+const MAIL = inboxes({ H, btn, rpc, ago, tm, mask, post: sendMail });
 async function inboxList() {
   const q = await rpc('prephub_sms_manager_inbox', { p_lead: null }), th = q?.threads || [], un = th.filter(t => t.unread).length;
   IN.badge.textContent = un; IN.badge.hidden = !un;
