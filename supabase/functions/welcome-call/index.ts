@@ -77,7 +77,7 @@ async function ownerWelcome() {
     body: JSON.stringify({ from: "DPA Help Center <ready@mail.dpahelpcenter.com>", to: [email], reply_to: "info@dpahelpcenter.com", subject: m.subject + " (test " + new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + ")", html: m.html, text: m.text, headers: dpaUnsubscribeHeaders(publisher.unsubscribeUrl) }) });
   return { sent: r.ok };
 }
-const prepNames = new Set(["save_answers", "send_page_link", "credit_referral", "tax_help", "move_to_dpa_ready", "book_specialist", "save_follow_up"]);
+const prepNames = new Set(["save_answers", "send_page_link", "credit_referral", "tax_help", "move_to_dpa_ready", "book_specialist", "save_follow_up", "save_call_notes"]);
 async function voice(b: any) {
   const id = String(b.call_id || ""); if (!uuid(id)) throw new Problem(400, "No call.");
   if (b.action === "voice_context") {
