@@ -43,7 +43,7 @@ export async function shortBook(db:any,lead:string,state:string|null){
  const full=await bookingLink(lead),token=new URL(full).searchParams.get("t")||"";
  const code=verified(await db.rpc("dpa_book_short_issue",{p_lead:lead,p_token:token}));
  if(typeof code!=="string"||!/^[A-HJ-NP-Z2-9]{6}$/.test(code))throw Error("DPA booking link unavailable");
- return "dpahelpcenter.com/"+(state==="FL"?"35k":"call")+"?"+code;
+ return "dpahelpcenter.com/book?"+code;
 }
 
 export async function compact(db:any,lead:string,links:{action:string,url:string}[]){
