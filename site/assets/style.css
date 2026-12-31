@@ -91,3 +91,4 @@ body{overflow-x:clip}.top{position:relative;z-index:2}.hero{position:relative}.h
 @media(max-width:859px){.hero{gap:0;padding-bottom:28px}.pic{margin:-6px -24px 0}.pic img{aspect-ratio:1/.92;object-position:78% 100%;-webkit-mask:linear-gradient(180deg,transparent,#000 26%,#000 72%,transparent);mask:linear-gradient(180deg,transparent,#000 26%,#000 72%,transparent)}.gl{left:24px;right:24px;bottom:6px}}
 .gl{background:rgba(255,255,255,.8);box-shadow:0 14px 40px rgba(2,17,36,.16)}
 .reach b{overflow-wrap:anywhere}@media(max-width:480px){dialog.contact{padding:30px 22px 24px}.reach{padding:14px;gap:12px}.reach b{font-size:16.5px}}
+@media(max-width:859px){.pic img{aspect-ratio:1/.78;-webkit-mask:linear-gradient(180deg,transparent,#000 24%,#000 84%,transparent);mask:linear-gradient(180deg,transparent,#000 24%,#000 84%,transparent)}.pic .gl{position:relative;left:auto;right:auto;bottom:auto;margin:-14px 24px 0}}
