@@ -157,7 +157,7 @@ Deno.serve(async (request) => {
     if (crash) shouldText = true;
     // A client Daisy can't call, one who is DPA ready and picked no time, or one who asked for a person and nobody picked up: Doug makes that call, so he is texted.
     if (!contactsKey && kind === "hot_lead" && source === "Daisy" && input.urgency === "critical" &&
-        /^(?:prep-person:[0-9a-f-]{36}:[0-9]{10}|(?:prep-ready|welcome-call-missed-transfer):[0-9a-f-]{36})$/.test(event_key)) shouldText = true;
+        /^(?:prep-person:[0-9a-f-]{36}:[0-9]{10}|(?:prep-ready|welcome-call-missed-transfer|inbound-missed-transfer|inbound-message):[0-9a-f-]{36})$/.test(event_key)) shouldText = true;
     const dotAlarm = /^dot-qc-alarm:[0-9]{1,16}$/.test(event_key);
     if (dotAlarm) {
       if (contactsKey || kind !== "failed" || source !== "Dot QC Watch") return reply({ error: "invalid_event" }, 400);
