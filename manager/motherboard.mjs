@@ -1,11 +1,11 @@
 // Motherboard: Today, Texts, Emails, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
-import { road, shownNo } from './road.mjs?v=5';
-import { stepBody } from './steps.mjs?v=4';
+import { road, shownNo, NAMES as SENT_AS } from './road.mjs?v=6';
+import { stepBody, trackPlan } from './steps.mjs?v=5';
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
-import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=29';
+import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=30';
 import { inboxes } from './inboxes.mjs?v=4';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
@@ -69,7 +69,7 @@ const oneClient = a => samePerson(a).map(g => {
 
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
-  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC, FD, HT, PC] = await Promise.all([
+  const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC, FD, HT, ST, PC] = await Promise.all([
     get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,assessment,initial_readiness_score,current_readiness_score,created_at,claimed_at,dpa_entered_at,household_income'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
@@ -88,9 +88,10 @@ async function load() {
     rpc('manager_daisy_calendar').catch(e => { console.warn('Daisy’s calendar unavailable:', e.message); return null; }),
     rpc('manager_first_days').catch(e => { console.warn('First days unavailable:', e.message); return null; }),
     rpc('manager_home_track').catch(e => { console.warn('Lead to closing unavailable:', e.message); return null; }),
+    rpc('manager_step_tracking').catch(e => { console.warn('Step tracking unavailable:', e.message); return null; }),
     rpc('manager_prep_calls').catch(e => { console.warn('Daisy’s PREPHUB calls unavailable:', e.message); return null; }),
   ]);
-  UNDONE = FS; REFS = TH; DCAL = DC; YOURS = Array.isArray(FD) ? FD : []; RD.set(HT); PREP = PC;
+  UNDONE = FS; REFS = TH; DCAL = DC; YOURS = Array.isArray(FD) ? FD : []; RD.set(HT); TRACK = Array.isArray(ST) ? ST : null; PREP = PC;
   BK = BC && { realtors: BC.realtors || [], calls: (BC.calls || []).map(c => { const city = cap(c.city).replace(/ (Florida|Georgia|Ga|Fl)$/i, ''), st = c.st || ''; return { ...c, name: cap(c.name), city, st, area: st === 'GA' ? 'Georgia' : st === 'FL' ? (Object.keys(AR).find(q => AR[q].test(city.toLowerCase())) || 'Other Florida') : '' }; }) };
   const op = {}, au = {}, ts = {}, CL = {}, nu = {}, sm = {}; linked = !!AC;
   OP.forEach(x => op[x.lead_id] = x); AU.forEach(x => au[x.lead_id] = x.activity || {});
@@ -318,7 +319,7 @@ let mapKey = '', mapCard = null;
 // The lender's pre-approval is the handoff to the realtor.
 // Where each chip sits, [x, y, size], on a computer and on a phone. On a phone PREPHUB comes last, reached by a wire down the side.
 const SPOTS = {
-  wide: { 'Clients came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 474, 26], 'Tax pro': [748, 474, 26], MortgageLeve: [868, 474, 26], Lender: [250, 484, 39], Realtor: [470, 650, 39], Showings: [470, 780, 33], Contract: [470, 904, 33], 'Escrow deposit': [470, 1028, 33], 'Home inspector': [290, 1164, 33], 'Title company': [470, 1164, 33], 'Home insurance': [650, 1164, 33], Underwriting: [470, 1342, 33], Appraisal: [470, 1466, 33], 'More underwriting': [470, 1590, 33], 'Clear to close': [470, 1726, 39], Closed: [470, 1858, 33], box: [966, 1926] },
+  wide: { 'Clients came in': [470, 70, 44], 'DPA Department': [250, 212, 39], PREPHUB: [748, 212, 39], 'Loan application': [250, 346, 33], Credit: [628, 346, 33], Taxes: [748, 346, 33], Income: [868, 346, 33], 'Credit repair': [628, 474, 26], 'Tax pro': [748, 474, 26], MortgageLeve: [868, 474, 26], Lender: [250, 510, 39], Realtor: [470, 748, 39], Showings: [470, 878, 33], Contract: [470, 1002, 33], 'Escrow deposit': [470, 1126, 33], 'Home inspector': [290, 1262, 33], 'Title company': [470, 1262, 33], 'Home insurance': [650, 1262, 33], Underwriting: [470, 1440, 33], Appraisal: [470, 1564, 33], 'More underwriting': [470, 1688, 33], 'Clear to close': [470, 1824, 39], Closed: [470, 1956, 33], box: [966, 2024] },
   tall: { 'Clients came in': [180, 56, 36], 'DPA Department': [122, 188, 32], 'Loan application': [122, 312, 24], Lender: [122, 436, 32], Realtor: [122, 560, 32], Showings: [122, 680, 24], Contract: [122, 792, 24], 'Escrow deposit': [122, 904, 24], 'Home inspector': [46, 1028, 24], 'Title company': [122, 1028, 24], 'Home insurance': [204, 1028, 24], Underwriting: [122, 1176, 24], Appraisal: [122, 1288, 24], 'More underwriting': [122, 1400, 24], 'Clear to close': [122, 1524, 32], Closed: [122, 1644, 24], PREPHUB: [180, 1812, 32], Credit: [70, 1940, 24], Taxes: [180, 1940, 24], Income: [290, 1940, 24], 'Credit repair': [70, 2064, 22], 'Tax pro': [180, 2064, 22], MortgageLeve: [290, 2064, 22], box: [360, 2156] },
 };
 const UNDER = ['Credit repair', 'Tax pro', 'MortgageLeve', 'Credit', 'Taxes', 'Income', 'Title company', 'Home insurance', 'Home inspector']; // name goes under the chip
@@ -327,7 +328,10 @@ let navyN = 0; // each page keeps its own map, so each map needs its own fill id
 // Small live lines under a chip: [heading, [[id, people reached, people there, word]...]]. Red until everyone has been reached.
 const engLines = (x, y, [head, rows], phone) => { const gap = phone ? 16 : 18; return (head ? '<text class="eh" x="' + x + '" y="' + y + '">' + head + '</text>' : '') + rows.map(([id, n, all, word], i) => { const ly = y + gap * (i + 1), no = all === null ? n ? ' no' : '' : n < all ? ' no' : '';
   return '<g class="ew' + no + '" data-eng="' + id + '" tabindex="0" role="button" aria-label="' + (head ? head + ', ' : '') + n + (all === null ? '' : ' of ' + all) + ' ' + word + '"><rect x="' + x + '" y="' + (ly - gap + 4) + '" width="' + (phone ? 130 : 150) + '" height="' + gap + '"/><circle cx="' + (x + (head ? 13 : 3)) + '" cy="' + (ly - 4) + '" r="2.6"/><text x="' + (x + (head ? 21 : 10)) + '" y="' + ly + '"><tspan>' + n + (all === null ? '' : '/' + all) + '</tspan> ' + word + '</text></g>'; }).join(''); };
-const circuit = (tree, phone, eng = {}, crossed = 0) => {
+// Two tracks beside a step: engaged and not engaged. Each line is people it went to, out of people it should have gone to by now.
+const trackLines = (x, y, lanes, phone) => { const gap = phone ? 15 : 18, wide = phone ? 86 : 150; return lanes.map((l, c) => { const lx = x + c * wide; return '<text class="eh" x="' + lx + '" y="' + y + '">' + l.name + ' ' + l.n + '</text>' + l.rows.map(([id, ok, all, word], i) => { const ly = y + gap * (i + 1);
+  return '<g class="ew' + (!all ? ' off' : ok < all ? ' no' : '') + '" data-eng="' + id + '" tabindex="0" role="button" aria-label="' + l.name + ', ' + (all ? ok + ' of ' + all : 'no') + ' ' + word + '"><rect x="' + lx + '" y="' + (ly - gap + 4) + '" width="' + (wide - 6) + '" height="' + gap + '"/><circle cx="' + (lx + 3) + '" cy="' + (ly - 4) + '" r="2.6"/><text x="' + (lx + 10) + '" y="' + ly + '"><tspan>' + (all ? ok + '/' + all : 0) + '</tspan> ' + word + '</text></g>'; }).join('') + '<text class="es' + (l.bad ? ' no' : l.ok ? '' : ' off') + '" x="' + lx + '" y="' + (y + gap * 4) + '">' + l.say + '</text>'; }).join(''); };
+const circuit = (tree, phone, eng = {}, crossed = 0, tracks = {}) => {
   const spot = SPOTS[phone ? 'tall' : 'wide'], navyId = 'chipNavy' + (++navyN), num = {}; let wires = '', lights = '', chips = '', turn = 0;
   const hex = (x, y, q) => Array.from({ length: 6 }, (_, i) => (x + q * Math.sin(i * Math.PI / 3)).toFixed(1) + ',' + (y - q * Math.cos(i * Math.PI / 3)).toFixed(1)).join(' ');
   const wire = (d, on) => { wires += '<path class="gl" d="' + d + '"/><path class="w' + (on ? '' : ' no') + '" d="' + d + '"/>'; };
@@ -343,7 +347,7 @@ const circuit = (tree, phone, eng = {}, crossed = 0) => {
     const side = x + rad + (phone ? 18 : 24), low = y + rad + (phone ? 27 : 38);
     chips += '<g class="nd' + (q ? '' : ' z') + '"' + (go ? ' data-go="' + go + '" tabindex="0" role="button" aria-label="' + a + ', ' + q + '"' : '') + '><polygon class="pad" points="' + hex(x, y, rad + 15) + '"/><polygon class="edge" points="' + hex(x, y, rad + 9) + '"/><polygon class="core" points="' + hex(x, y, rad + 3) + '"/><path class="brk" d="' + [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => 'M' + (x + i * t) + ' ' + (y + j * (t - 11)) + 'V' + (y + j * t) + 'H' + (x + i * (t - 11))).join('') + '"/><text class="q" x="' + x + '" y="' + (y + rad * .28).toFixed(1) + '" font-size="' + (rad * .8).toFixed(1) + '">' + q + '</text>'
       + (under ? (!JOIN.includes(a) && !kids.length ? '' : '<rect class="lb" x="' + (x - (phone ? 31 : 62)) + '" y="' + (low - 15) + '" width="' + (phone ? 62 : 124) + '" height="' + (phone && two.length > 1 ? 36 : 21) + '" rx="8"/>') + two.map((w, i) => '<text class="a m" x="' + x + '" y="' + (low + i * 15) + '">' + w + '</text>').join('') + (b ? '<text class="b m' + (/didn/.test(b) ? ' hot' : '') + '" x="' + x + '" y="' + (low + two.length * 15 + 1) + '">' + esc(b) + '</text>' : '')
-        : '<text class="a" x="' + side + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b' + (/waiting/.test(b) ? ' hot' : '') + '" x="' + side + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>' + (eng[a] ? engLines(side, y + (b ? eng[a][0] ? 37 : 21 : 5), eng[a], phone) : '');
+        : '<text class="a" x="' + side + '" y="' + (y + (b ? -1 : 5)) + '">' + a + '</text>' + (b ? '<text class="b' + (/waiting/.test(b) ? ' hot' : '') + '" x="' + side + '" y="' + (y + 17) + '">' + b + '</text>' : '')) + '</g>' + (eng[a] ? engLines(side, y + (b ? eng[a][0] ? 37 : 21 : 5), eng[a], phone) : '') + (tracks[a] ? trackLines(side, y + (b ? phone ? 37 : 39 : 5) + (eng[a] ? (phone ? 16 : 18) * eng[a][1].length + (phone ? 18 : 22) : 0), tracks[a], phone) : '');
   };
   walk(tree, '', 0);
   JOIN.forEach(a => { const [x, y] = spot[a]; wire('M' + x + ' ' + y + leg(x, y, meet[0], meet[1], bend), num[a] && num.Underwriting); });
@@ -382,6 +386,20 @@ const showWelcome = id => {
   const said = x => ch === 'email' ? 'No email yet' : !x.txt ? 'Hasn’t agreed to calls and texts' : ch === 'call' && x.as?.savings_range === '0' ? 'No call: $0 saved' : ch === 'call' ? 'Not called yet' : 'No text yet';
   glass(n + ' of ' + people.length + ' ' + word, ...(people.length ? people.map(x => { const q = reached(x, ch)[0]; return personCard(x, q ? cap(q.st || 'sent') + ' · ' + arrived(q.t) : said(x), !q, ch === 'call' ? null : ch); }) : [H('p', 'note', 'Nobody here in this window.')]));
 };
+// The two tracks on Loan application and Lender: who is on each one now, and whether their calls, texts and emails really went out.
+let TRACK = null; const AT = { 'Loan application': [1, 2, 3, 4], Lender: [5] }, BAD = /fail|undeliver|bounce/i, CH = { call: 'call', sms: 'text', email: 'email' };
+const sayKey = k => { const q = k.replace(/^(home_|first_days_|prephub_dpa_journey_)/, '').split(':')[0], d = q.match(/^application_(start|open)_(\d+)d$/); return d ? 'Day ' + d[2] + (d[1] === 'open' ? ', not finished' : ', not started')
+  : /^check_in/.test(q) ? 'Monthly check in' : { ready: '100% ready', missed: 'Missed call', day2: 'Day 2', day3: 'Day 3', back: 'Missed call back', done: 'Application finished', donebooked: 'Application finished', application_submitted: 'We got your application', workshop_watched: 'Watched the workshop', workshop_unwatched_24h: 'Watch the workshop', first: 'Welcome call', booked: 'booked with a specialist', dpa_welcome_call: 'Daisy’s call', dpa_welcome_call_link: 'Application link', daisy_booking_link: 'Booking link', daisy_callback_confirmation: 'Call back time' }[q] || SENT_AS[q] || 'Follow-up'; };
+const onTrack = (a, lane) => { const by = Object.fromEntries((TRACK || []).map(t => [t.id, t])); return RD.at().filter(q => by[q.id] && !by[q.id].stop && (a === 'Lender' ? q.pushed && Date.now() - new Date(q.pushed) < 2592e6 || q.step === 5 : AT[a].includes(q.step))).filter(q => (a === 'Lender' && q.pushed ? 'yes' : { engaged: 'yes', quiet: 'no' }[q.lane] || 'hold') === lane)
+  .map(q => ({ q, t: by[q.id], x: P.find(x => x.id === q.id || x.ids?.includes(q.id)) })).filter(r => r.x && inL(r.x)); };
+// late: it should be out and it isn't, or the last one failed.
+const wentOut = (t, ch) => { const sent = t.sent.filter(q => q.ch === ch), late = t.late.find(q => q.ch === ch), bad = !!late || !!sent[0] && BAD.test(sent[0].st || ''); return { sent, late, bad, ok: !bad && sent.length > 0 }; };
+const tracksOf = a => { const held = onTrack(a, 'hold').length; return [['yes', 'Engaged'], ['no', a === 'Lender' ? 'Not moving' : 'Not engaged']].map(([lane, name]) => { const at = onTrack(a, lane), rows = WELCOME.map(([ch, word]) => { const w = at.map(r => wentOut(r.t, ch)), ok = w.filter(q => q.ok).length; return ['T:' + a + ':' + lane + ':' + ch, ok, ok + w.filter(q => q.bad).length, word]; });
+  const ok = rows.reduce((n, r) => n + r[1], 0), bad = rows.reduce((n, r) => n + r[2] - r[1], 0); return { name, n: at.length, rows, ok, bad, say: (bad ? bad + ' didn’t go' : ok ? '✓ All went out' : at.length ? 'Nothing due yet' : 'Nobody here') + (lane === 'no' && held ? ' · ' + held + ' on hold' : '') }; }); };
+const showTrack = id => { const [, a, lane, ch] = id.split(':'), at = onTrack(a, lane), word = CH[ch], name = lane === 'yes' ? 'Engaged' : a === 'Lender' ? 'Not moving' : 'Not engaged', when = v => new Date(v).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const line = ({ t }) => { const w = wentOut(t, ch), l = w.sent[0]; return w.late ? 'Should have gone out: ' + sayKey(w.late.k) : l ? sayKey(l.k) + ' · ' + (w.bad ? 'Didn’t go' : cap(l.st || 'sent')) + ' ' + when(l.at) + (w.sent.length > 1 ? ' · ' + w.sent.length + ' ' + word + 's so far' : '') : ch !== 'email' && !t.can[ch] ? 'Hasn’t agreed to ' + word + 's' : ch === 'email' && !t.can.email ? 'Emails are off for them' : 'No ' + word + ' due yet'; };
+  const next = ({ t }) => t.next ? 'Next: ' + CH[t.next.ch] + ', ' + sayKey(t.next.k) + ' · ' + new Date(t.next.at).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' }) : 'Nothing scheduled';
+  glass(a + ': ' + name + ', ' + word + 's', ...(at.length ? at.map(r => { const box = personCard(r.x, line(r), wentOut(r.t, ch).bad); box.querySelector('.lw').append(H('em', '', next(r))); return box; }) : [H('p', 'note', 'Nobody here right now.')]), trackPlan(AT[a], readySteps(), lane, word, { clean: cleanWords })); };
 // Tap a step on the map: who is there now, then everything that goes out at that step.
 const STEP_NO = { 'Loan application': 2, Lender: 5, Realtor: 6, Showings: 7, Contract: 8, 'Escrow deposit': 9, 'Home inspector': 10, 'Title company': 11, 'Home insurance': 12, Appraisal: 13, Underwriting: 14, 'More underwriting': 14, 'Clear to close': 15, Closed: 16 };
 const showStep = n => glass('Step ' + shownNo(n) + ': ' + Object.keys(STEP_NO).find(k => STEP_NO[k] === n), RD.row(n), stepBody(n, readySteps(), { clean: cleanWords }));
@@ -406,11 +424,11 @@ const split = () => {
   const eng = { 'DPA Department': ['Welcome engagement', WELCOME.map(([ch, word]) => [ch, n(d, x => reached(x, ch).length), d.length, word])],
     PREPHUB: ['', [['P:sms', n(p, x => reached(x, 'sms').length), p.length, 'welcome texts'], ['P:email', n(p, x => reached(x, 'email').length), p.length, 'welcome emails']]],
     'Loan application': ['', [['started', n(d, loan), d.length, 'started']]] };
-  const mu = p.filter(x => x.C + x.T + x.R > 1).length, crossed = n(d, x => x.s0 < 100 && x.sc >= 100), key = JSON.stringify([tree, mu, eng, crossed]); dpaNow = d; prepNow = p;
+  const mu = p.filter(x => x.C + x.T + x.R > 1).length, crossed = n(d, x => x.s0 < 100 && x.sc >= 100), tracks = TRACK ? Object.fromEntries(Object.keys(AT).map(a => [a, tracksOf(a)])) : {}, key = JSON.stringify([tree, mu, eng, crossed, tracks]); dpaNow = d; prepNow = p;
   // Nothing moved: keep the same drawing so the lights run on without a jump.
   if (key === mapKey && mapCard?.closest('.view.active')) return mapCard;
-  mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree, false, eng, crossed) + circuit(tree, true, eng, crossed);
-  box.querySelectorAll('[data-eng]').forEach(g => { const go = () => showWelcome(g.dataset.eng); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+  mapKey = key; const box = H('div', 'fun-s'); box.innerHTML = circuit(tree, false, eng, crossed, tracks) + circuit(tree, true, eng, crossed, tracks);
+  box.querySelectorAll('[data-eng]').forEach(g => { const go = () => g.dataset.eng.startsWith('T:') ? showTrack(g.dataset.eng) : showWelcome(g.dataset.eng); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   box.querySelectorAll('[data-go]').forEach(g => { const go = () => g.dataset.go.startsWith('step:') ? showStep(+g.dataset.go.slice(5)) : nav(g.dataset.go).click(); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   return mapCard = H('div', 'card fun', H('h3', '', 'Where they went'), mu ? H('p', 'note', mu + ' need more than one department, so they count in each.') : null, box);
 };
@@ -418,7 +436,7 @@ const split = () => {
 // Daisy's calendar: every call she has set, what kind it is, and how each one went.
 let DCAL = null, PREP = null, YOURS = []; // YOURS: three days, no answer. A person calls these.
 const yoursToCall = () => YOURS.map(q => ({ ...q, x: P.find(z => z.id === q.id || z.ids?.includes(q.id)) })).filter(q => q.x && inL(q.x));
-const CALLS = { first: 'Welcome calls', retry: 'Second tries', callback: 'Call backs', prep: 'PREPHUB calls' }, CALLS1 = { first: 'Welcome call', retry: 'Second try', callback: 'Call back', track: 'Next step call', prep: 'PREPHUB call' };
+const CALLS = { first: 'Welcome calls', retry: 'Second tries', callback: 'Call backs', prep: 'PREPHUB calls' }, CALLS1 = { first: 'Welcome call', booked: 'booked with a specialist', retry: 'Second try', callback: 'Call back', track: 'Next step call', prep: 'PREPHUB call' };
 const HOW = { started: 'Opened the application', callback: 'Picked a call back time', finished: 'Finished the application', talked: 'Talked', transferred: 'Connected to a person', not_interested: 'Not interested', stopped: 'Asked us to stop', wrong_person: 'Wrong person', voicemail: 'Left a voicemail' };
 const daisyCalendar = () => {
   const box = H('div', 'card rf dc', H('h3', '', 'Daisy’s calendar')); if (!DCAL) { box.append(H('p', 'note', 'Daisy’s calendar is not connecting right now.')); return box; }

@@ -1,7 +1,7 @@
 // Lead to closing, step by step. Each step shows what goes out when they are engaged, when they are not, and when they are on hold.
 // The words come from the same file that sends them, with a sample client filled in. The timing matches home_ladder() in the database.
 import { CALLS, HOLDS, ROAD, STAFF, trackLetter, trackText } from './home-track.mjs?v=4';
-import { shownNo } from './road.mjs?v=5';
+import { shownNo } from './road.mjs?v=6';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && x !== '' && e.append(x)); return e; };
 const X = { first: 'Maria', last: 'Lopez', phone: '3055550100', city: 'Miami', price: 400000, realtor: 'Ana Diaz', in_house: false, papers: [['Photo ID', 1], ['Pay stubs', 0], ['W-2s', 0], ['Bank statements', 0]].map(([label, done]) => ({ label, done: !!done })), book: '[their booking page]', docs: '[their documents]', meet: '[pick a time with the realtor]', home: '[their home purchase page]', app: '[their application]', called: '[tap when called]' };
@@ -37,11 +37,17 @@ const held = n => { const h = HOLDS[n]; if (!h) return [note('Nothing to hold.')
 export const planOf = (n, ready) => { const [at, yes, no, more = []] = PLAN(n, ready); return { at, yes, no, more, hold: held(n) }; };
 export const countOf = p => { const all = [...p.yes, ...p.no, ...p.hold, ...p.more.flatMap(m => m[1])]; return ['call', 'text', 'email'].map(ch => all.filter(q => q.ch === ch).length); };
 
-export function stepBody(n, ready, { sent = () => null, clean = t => t } = {}) {
-  const p = planOf(n, ready), box = H('div', 'sp-b'), late = ME.includes(n) && ![11, 15].includes(n) ? 'Not moving' : 'Not engaged';
-  const msg = q => { if (q.say) return H('p', 'sp-s', q.say); if (q.chips) return H('div', 'sp-w', q.chips.map(t => H('span', '', t)));
+const card = ({ sent = () => null, clean = t => t } = {}) => q => { if (q.say) return H('p', 'sp-s', q.say); if (q.chips) return H('div', 'sp-w', q.chips.map(t => H('span', '', t)));
     const b = H('button', 'sp-m'), c = q.sent ? sent(q) : null, words = H('div', 'sp-t', (q.ch === 'email' ? clean(q.subject) + '\n\n' : '') + clean(q.body) + (q.buttons?.length ? '\n\nButton: ' + q.buttons.flat().join(', ') : '')); b.type = 'button'; words.hidden = true; b.setAttribute('aria-expanded', 'false');
     b.append(...[H('em', '', NAME[q.ch]), H('small', '', [q.about, q.when].filter(Boolean).join(' · ')), c ? H('small', '', c + ' sent in the last 30 days') : null, words].filter(Boolean)); b.onclick = () => { words.hidden = !words.hidden; b.setAttribute('aria-expanded', !words.hidden); }; return b; };
+// Everything that goes out on one track, by call, text or email. Used under the map.
+export const trackPlan = (steps, ready, lane, ch, opts = {}) => { const msg = card(opts), seen = new Set(), say = { call: 'calls', text: 'texts', email: 'emails' }[ch];
+  const list = steps.flatMap(n => planOf(n, ready)[lane].filter(q => q.ch === ch && !seen.has(q.when + q.body) && seen.add(q.when + q.body)));
+  return H('div', 'sp-b', H('h5', '', 'What goes out: ' + say), ...(list.length ? list.map(msg) : [H('p', 'sp-s', 'No ' + say + ' on this track.')])); };
+
+export function stepBody(n, ready, { sent = () => null, clean = t => t } = {}) {
+  const p = planOf(n, ready), box = H('div', 'sp-b'), late = ME.includes(n) && ![11, 15].includes(n) ? 'Not moving' : 'Not engaged';
+  const msg = card({ sent, clean });
   const lanes = [['yes', 'Engaged', p.yes], ['no', late, p.no], ['hold', 'On hold', p.hold]], tabs = H('div', 'sp-tabs'), grid = H('div', 'sp-g'); box.dataset.lane = 'yes';
   lanes.forEach(([k, t, list]) => { const b = H('button', 'sp-h ' + k, t); b.type = 'button'; b.setAttribute('aria-pressed', k === 'yes'); b.onclick = () => { box.dataset.lane = k; [...tabs.children].forEach(z => z.setAttribute('aria-pressed', z === b)); }; tabs.append(b); grid.append(H('div', 'sp-l ' + k, H('div', 'sp-h ' + k, t), list.map(msg))); });
   box.append(H('p', 'sp-a', H('b', '', 'Picks up at: '), p.at), tabs, grid, ...p.more.flatMap(([t, l]) => [H('h5', '', t), H('div', 'sp-x', l.map(msg))])); return box;
