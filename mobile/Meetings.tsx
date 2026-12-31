@@ -1,10 +1,10 @@
-// Starbucks meetings: answer YES or NO here, the same as the link in the text.
+// Cafe meetings: answer YES or NO here, the same as the link in the text.
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as loc from './location';
 import { ask, C, SITE } from './shared';
 
-type Meeting = { id: string; client: string; status: string; when: string; store: { name: string; address: string }; alert: boolean };
+type Meeting = { id: string; client: string; status: string; when: string; store: { brand?: string; name: string; address: string }; alert: boolean };
 const MADE_UP: Meeting[] = [
   { id: '1', client: 'Maya', status: 'pending', when: 'Saturday, Jan 16 at 2:00 PM ET', store: { name: 'Starbucks', address: '1701 SW 8th St, Miami' }, alert: false },
   { id: '2', client: 'Andre', status: 'confirmed', when: 'Sunday, Jan 17 at 11:00 AM ET', store: { name: 'Starbucks', address: '100 Chopin Plaza, Miami' }, alert: false },
@@ -43,11 +43,11 @@ export default function Meetings({ sample, onLocation, onSignOut }: { sample: bo
           <Text style={s.state}>{m.alert ? 'You need to reschedule' : m.status === 'pending' ? 'Waiting for your answer' : 'Confirmed'}</Text>
           <Text style={s.name}>{m.client}</Text>
           <Text style={s.text}>{m.when}</Text>
-          <Text style={s.text}>Starbucks, {m.store.address || m.store.name}</Text>
+          <Text style={s.text}>{m.store.brand || 'Starbucks'}, {m.store.address || m.store.name}</Text>
           <View style={s.btns}>{m.status === 'pending' ? <>{button(m, 'YES', () => answer(m, 'yes'), true)}{button(m, 'NO', () => answer(m, 'no'))}</> : button(m, 'Reschedule', () => sure(m), m.alert)}</View>
         </View>
       ))}
-      {list && !list.length && <Text style={[s.text, s.row]}>No meetings yet. When a client picks a Starbucks and a time, it shows here.</Text>}
+      {list && !list.length && <Text style={[s.text, s.row]}>No meetings yet. When a client picks a cafe and a time, it shows here.</Text>}
       <View style={s.row}>
         <Text style={s.head}>Location is {on === null ? '…' : on ? 'on' : 'off'}</Text>
         <Text style={s.text}>{on ? 'Clients only see times you can get to.' : 'Clients see no times until this is set to Always.'}</Text>
