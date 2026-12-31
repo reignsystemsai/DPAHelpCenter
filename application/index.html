@@ -7,16 +7,17 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://fklchtsxahepzfzgcqdp.supabase.co; style-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Application | DPA Help Center</title>
+<script src="/application/brand.js?v=1"></script>
 <link rel="preconnect" href="https://fklchtsxahepzfzgcqdp.supabase.co" crossorigin>
 <link rel="modulepreload" href="/supabase/functions/prephub-application/complete.mjs?v=4">
-<link rel="stylesheet" href="/application/application.css?v=20261230-instant">
+<link rel="stylesheet" href="/application/application.css?v=20261230-ft">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js" integrity="sha384-qafw21c/iciq0VXsi9FzkfoQv5I/V0iqE4lSNcKXPnW9/UTJLnv5CcN4FHxVLnKg" crossorigin="anonymous"></script>
 <script defer src="/prephub/entry-auth.js?v=4"></script>
-<script defer src="/application/application.js?v=29-uwm"></script>
+<script defer src="/application/application.js?v=30-ft"></script>
 <script defer src="/book/go.js"></script>
 </head>
 <body>
-<header><div class="wrap"><a class="brand" href="/" aria-label="DPA Help Center home"><span><img src="/assets/logo/dpa-help-center.svg" alt="DPA Help Center" width="114" height="64" class="logo"></span><i></i></a></div></header>
+<header><div class="wrap"><a class="brand ft-only" href="https://fthomebuyers.com/" aria-label="First-Time Homebuyers home"><span><img src="/assets/logo/ft-homebuyers.svg" alt="First-Time Homebuyers" width="244" height="45" class="logo"></span><i></i></a><a class="brand dpa-only" href="/" aria-label="DPA Help Center home"><span><img src="/assets/logo/dpa-help-center.svg" alt="DPA Help Center" width="114" height="64" class="logo"></span><i></i></a></div></header>
 <main class="wrap">
   <section id="intro" hidden>
     <h1>Open your application</h1>
@@ -58,13 +59,20 @@
     </form>
   </div>
   <section class="done" id="done" tabindex="-1" hidden></section>
-  <aside class="contact" aria-label="Your DPA Help Center contact">
+  <aside class="contact ft-only" aria-label="Your FT Homebuyers contact">
+  <strong>FT Homebuyers</strong>
+  <span>Questions about your application? We’re here to help.</span>
+  <a href="tel:+18333028953">(833) 302-8953</a>
+  <a class="contact-us" href="mailto:info@fthomebuyers.com">Contact us</a>
+  </aside>
+  <aside class="contact dpa-only" aria-label="Your DPA Help Center contact">
   <strong>The Down Payment Assistance Help Center LLC</strong>
   <span>Florida Mortgage Broker License MBR8865</span>
   <a href="tel:+18333028953">(833) 302-8953</a>
   <a class="contact-us" href="mailto:info@dpahelpcenter.com">Contact us</a>
   </aside>
 </main>
-<p class="license">Company NMLS #2927423 · Equal Housing Opportunity<br><a href="mailto:info@dpahelpcenter.com">info@dpahelpcenter.com</a></p>
+<footer class="powered ft-only"><p>Powered by <b>The Down Payment Assistance Help Center</b></p><p>The Down Payment Assistance Help Center LLC · Company NMLS #2927423 · Florida Mortgage Broker License MBR8865 · Equal Housing Opportunity</p></footer>
+<p class="license dpa-only">Company NMLS #2927423 · Equal Housing Opportunity<br><a href="mailto:info@dpahelpcenter.com">info@dpahelpcenter.com</a></p>
 </body>
 </html>

@@ -50,11 +50,19 @@ async function audit(leadId: string, uid: string, event: string) {
   check(error);
 }
 
+// Which site sent them. The latest visit counts, so a buyer who came back through fthomebuyers.com is credited there.
+const fromFt = (site: unknown) => /^(fthomebuyers\.com|FT Homebuyers iPhone app)$/.test(String(site || ''));
+async function cameFrom(leadId: string) {
+  const { data } = await db.from('prephub_leads').select('site:assessment->>site,latest:assessment->latest_booking->>site').eq('id', leadId).maybeSingle();
+  return fromFt((data as any)?.latest || (data as any)?.site) ? 'FT Homebuyers' : 'DPA Help Center';
+}
+
 async function notifyOwner(leadId: string, submittedAt: string, coBorrower = false) {
   const key = Deno.env.get('RESEND_API_KEY');
   const owner = Deno.env.get('PREPHUB_APPLICATION_NOTICE_EMAIL') || 'info@dpahelpcenter.com';
   if (!key || !owner || Date.now() - Date.parse(submittedAt) >= 23 * 3600000) return false;
   try {
+    const site = await cameFrom(leadId);
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       signal: AbortSignal.timeout(4500),
@@ -64,8 +72,8 @@ async function notifyOwner(leadId: string, submittedAt: string, coBorrower = fal
       },
       body: JSON.stringify({
         from: 'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>', to: [owner],
-        subject: coBorrower ? 'Co-borrower finished their part' : 'PREPHUB application received',
-        text: coBorrower ? 'A co-borrower added their part to a submitted application. Sign in to the DPA Help Center Manager to review it.' : 'A new application is ready for authorized review. Sign in to the DPA Help Center Manager to review it.',
+        subject: (coBorrower ? 'Co-borrower finished their part' : 'PREPHUB application received') + (site === 'FT Homebuyers' ? ' from FT Homebuyers' : ''),
+        text: 'Came from: ' + site + '\n\n' + (coBorrower ? 'A co-borrower added their part to a submitted application. Sign in to the DPA Help Center Manager to review it.' : 'A new application is ready for authorized review. Sign in to the DPA Help Center Manager to review it.'),
       }),
     });
     if (!response.ok) return false;
@@ -362,7 +370,7 @@ Deno.serve(async (req: Request) => {
         await audit(row.lead_id, uid, 'reviewed');
         const preview = maskedCopy(await withCoBorrower(application.draft, row.lead_id, key));
         preview.borrowers = preview.borrowers.map(({ demographics, ...person }: any) => person);
-        return reply({draft:preview, submittedAt:row.submitted_at, notified:!!row.notification_sent_at, checks:row.uwm_checks || {},
+        return reply({draft:preview, cameFrom:await cameFrom(row.lead_id), submittedAt:row.submitted_at, notified:!!row.notification_sent_at, checks:row.uwm_checks || {},
           canExport:Deno.env.get('PREPHUB_MISMO_EXPORT_ENABLED') !== 'false'});
       }
       if (body.action === 'adminShowSsn') {
@@ -382,7 +390,7 @@ Deno.serve(async (req: Request) => {
     const access = await db.from('prephub_application_access').select('lead_id').eq('user_id',uid).order('started_at',{ascending:false});
     check(access.error);
     const granted = access.data?.map(row=>row.lead_id).filter(uuid) || [];
-    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price,intake_state:assessment->>state,terms:assessment->application_terms,returning_terms:assessment->latest_booking->application_terms');
+    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price,intake_state:assessment->>state,site:assessment->>site,latest_site:assessment->latest_booking->>site,terms:assessment->application_terms,returning_terms:assessment->latest_booking->application_terms');
     leadQuery = granted.length
       ? leadQuery.or('nurture_track.eq.dpa,id.in.('+granted.join(',')+')')
       : leadQuery.eq('nurture_track','dpa');
@@ -486,7 +494,7 @@ Deno.serve(async (req: Request) => {
       const leadState = ['FL','FLORIDA'].includes(savedState) ? 'FL'
         : ['GA','GEORGIA'].includes(savedState) ? 'GA' : null;
       return reply({
-        leadId:record.id, leadState, draft, revision:row.data?.revision || 0, submittedAt:row.data?.submitted_at || null,
+        leadId:record.id, brand:fromFt(record.latest_site || record.site) ? 'ft' : 'dpa', leadState, draft, revision:row.data?.revision || 0, submittedAt:row.data?.submitted_at || null,
         step:previous?.step || 0, noticeVersion, coBorrowerToken:invitation?.token, coBorrowerSubmitted:!!invitation?.submitted_at,
         consented:previous?.consent?.version === noticeVersion || (!lender && !!homepageTerms(record)), lender, disclosuresUrl:disclosuresUrl.href,
         ...(row.data?.submitted_at ? {call:await dougCall(record.id)} : {}),
