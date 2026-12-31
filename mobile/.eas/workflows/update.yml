@@ -1,0 +1,15 @@
+# Small screen changes, sent over the air. No app build. Runs only when the app/update branch is pushed.
+name: DPA Help Center update
+
+on:
+  push:
+    branches: ['app/update']
+
+jobs:
+  update_ios:
+    name: Send update to iPhone
+    type: update
+    params:
+      platform: ios
+      channel: production
+      message: Meetings show the cafe's name
