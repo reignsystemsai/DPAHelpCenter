@@ -55,13 +55,13 @@ async function voice(b: any) {
   if (b.action === "voice_context") {
     const id = uuid(b.call_id) ? b.call_id : await rpc("inbound_open", { p_from: String(b.from || ""), p_sid: String(b.sid || "") || null });
     const x = await rpc("inbound_context", { p_id: id }); if (!x?.open) throw new Problem(403, "locked");
-    return { call_id: id, phone: "+1" + x.phone, name: String(x.first || "there").trim().split(/\s+/)[0], kind: "inbound", opening: script.opening(x), mode: x.scene ? "loop" : "phone", instructions: script.brief(x), tools: script.tools(x), closings: script.closings(), minutes: 15, ...(x.transfer_to ? { transfer: { to: x.transfer_to, ...script.TRANSFER } } : {}), buyer: x.scene || "" };
+    return { call_id: id, phone: "+1" + x.phone, name: String(x.first || "there").trim().split(/\s+/)[0], kind: "inbound", opening: script.opening(x), mode: x.scene ? "loop" : "phone", instructions: script.brief(x), tools: script.tools(x), closings: script.closings(), minutes: 15, pause: 800, ...(x.transfer_to ? { transfer: { to: x.transfer_to, ...script.TRANSFER } } : {}), buyer: x.scene || "" };
   }
   const id = String(b.call_id || ""); if (!uuid(id)) throw new Problem(400, "No call.");
   if (b.action === "voice_tool") {
     const a = b.args || {};
     if (prepNames.has(String(b.name))) return await prepTools(kit as any, id, String(b.name), a);
-    if (b.name === "look_up_programs") return await rpc("inbound_programs", { p_place: String(a.place || ""), p_words: String(a.name || "") });
+    if (b.name === "look_up_programs") { const r = await rpc("inbound_programs", { p_place: String(a.place || ""), p_words: String(a.name || "") }); return { ...r, next: "Tell them about two at most, one short sentence each, then ask if they want to hear about another." }; }
     if (b.name === "send_sign_in_link") return await tried(send(id, "signin"));
     if (b.name === "send_start_link") return await tried(send(id, "start"));
     if (b.name === "send_application_link") return await tried(send(id, "apply"));
