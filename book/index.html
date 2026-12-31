@@ -116,11 +116,7 @@ summary{min-height:44px;display:flex;align-items:center;justify-content:space-be
     try {
       const L = await call({ action: 'lead', t: S.t });
       S.track = L.track; S.st = L.state || S.st;
-      // 100% ready books Doug's calendar. Calls already booked here can still be changed from their manage link.
-      if (S.track === 'homebuyer' && !S.manage) {
-        const r = await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/home-booking', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'doug_link', t: S.t }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-        if (r && r.url) return location.replace(r.url);
-      }
+      if (S.track === 'homebuyer' && !S.manage) return readyCalendar();
       S.who = { ...S.who, first: L.first_name || '', phone: L.phone || '', email: L.email || '' };
     } catch (e) { return gate(e.message); }
     return S.manage ? manage() : intro();
@@ -136,25 +132,27 @@ summary{min-height:44px;display:flex;align-items:center;justify-content:space-be
       try { await call({ action: 'send_link', email: g.email.value.trim() }); document.getElementById('gm').innerHTML = "If that email has a match score, your personal link is on its way. Check your inbox."; }
       catch (err) { document.getElementById('gm').innerHTML = `<span class="err">${esc(err.message)}</span>`; b.disabled = false; } };
   }
-  function startQuestion() {
-    if (S.track) return intro();
-    app.innerHTML = `<h1>Book your free call and get the details.</h1>${offer()}<p class="muted" style="margin-top:16px">One quick question so we match you with the right specialist.</p>
-      <div class="card"><h2>What is your credit score?</h2><p class="muted" style="margin:0">Your best estimate is fine.</p>
-      <div class="choice"><button class="btn" data-t="homebuyer">640 or higher<small>Talk with a real estate agent and a loan officer</small></button>
-      <button class="btn" data-t="credit">Under 640, or not sure<small>Learn how down payment assistance can help you get there</small></button></div></div>`;
-    app.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { S.track = b.dataset.t; intro(); }));
+  // 100% ready: one call, on the DPA specialist's calendar. Nothing else ever shows here, even when that calendar can't open.
+  async function readyCalendar() {
+    app.innerHTML = '<h2 role="status" style="margin-top:30px">Opening your calendar…</h2>';
+    let url = '', why = '';
+    try {
+      const r = await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/home-booking', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'doug_link', t: S.t }) });
+      const j = await r.json().catch(() => ({})); url = (r.ok && j.url) || ''; why = j.error || '';
+    } catch (e) { /* the message below covers it */ }
+    if (url) return location.replace(url);
+    app.innerHTML = why.startsWith('Your next step is PREPHUB')
+      ? `<h1>Your next step is PREPHUB.</h1><p class="muted">Add your full household income in Step 2 to open this calendar.</p><a class="btn" href="/prephub/" style="margin-top:18px;text-decoration:none">Open my PREPHUB</a>`
+      : `<h1>We couldn’t open your calendar.</h1><p class="muted">Try again in a moment, or call <a href="tel:+18333028953">(833) 302-8953</a>.</p><button class="btn" id="again" style="margin-top:18px">Try again</button>`;
+    const again = document.getElementById('again'); if (again) again.onclick = readyCalendar;
   }
   function intro() {
-    S.queue = S.track === 'credit' ? ['credit repair'] : S.track === 'prep' ? ['mortgage'] : ['real estate', 'mortgage'];
-    const credit = S.track === 'credit' || S.track === 'prep';
-    app.innerHTML = credit
-      ? `<h1>${(S.who?.first || '').trim() ? esc((S.who.first.trim()[0].toUpperCase() + S.who.first.trim().slice(1)).split(' ')[0]) + ', l' : 'L'}et's talk. You're closer than you think</h1><p class="sub">${S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>${offer()}
+    if (S.track === 'homebuyer') return readyCalendar();
+    S.queue = [S.track === 'prep' ? 'mortgage' : 'credit repair'];
+    app.innerHTML = `<h1>${(S.who?.first || '').trim() ? esc((S.who.first.trim()[0].toUpperCase() + S.who.first.trim().slice(1)).split(' ')[0]) + ', l' : 'L'}et's talk. You're closer than you think</h1><p class="sub">${S.st === 'FL' ? 'Florida homebuyers' : 'Homebuyers'} are getting help with their down payment / closing costs, and you could be too.</p>${offer()}
         <div class="card" id="bookcard" style="scroll-margin-top:16px"><h2>Book your free call now</h2><p class="muted" style="margin:0">15 minutes by phone. Pick any time from 9 AM to 7 PM.</p><p class="muted" style="margin:6px 0 0;font-weight:600;color:var(--navy)">A DPA Help Center specialist will call you. No cost, no obligation.</p><div id="pk"></div></div>
         <div class="card urgent"><b>This <span style="color:var(--red)">15-minute call</span> could be the difference between renting another year and owning your first home.</b>
-        <ul class="ticks"><li>Learn about down payment assistance programs</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul><a href="#bookcard" class="btn pill" style="text-decoration:none">Pick my time ↑</a></div>`
-      : `<h1>You're ready for the next step.</h1>${offer()}<p class="muted" style="margin-top:16px">Book two short calls to get the details: one with a real estate agent and one with a loan officer.</p>
-        <div class="card"><ul class="ticks" style="margin:0"><li><b>Call 1:</b>&nbsp;Real estate agent · 15 minutes</li><li><b>Call 2:</b>&nbsp;Loan officer · 15 minutes</li></ul></div>
-        <div class="card"><h2>Book your free calls now</h2><p class="muted" style="margin:0">15 minutes each by phone. Pick any time from 9 AM to 7 PM.</p><div id="pk"></div></div>`;
+        <ul class="ticks"><li>Learn about down payment assistance programs</li><li>Get your exact next steps, made for your situation</li><li>Free, 15 minutes, by phone, at a time you pick</li></ul><a href="#bookcard" class="btn pill" style="text-decoration:none">Pick my time ↑</a></div>`;
     pick();
   }
   function fmtPhone(v) {
@@ -165,16 +163,13 @@ summary{min-height:44px;display:flex;align-items:center;justify-content:space-be
   const etHour = (d) => Number(d.toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false })) % 24;
   async function pick(note = '') {
     const ind = S.resched ? S.resched.industry : S.queue[0]; if (!ind) return finish();
-    const n = S.booked.length + 1, total = S.booked.length + S.queue.length;
     const pk = document.getElementById('pk');
     pk.innerHTML = `<p class="muted" style="margin-top:16px">Finding open times…</p>`;
     let r; try { r = S.resched ? await call({ action: 'reslots', id: S.resched.id, t: S.t }) : await call({ action: 'slots', industry: ind, t: S.t }); } catch (e) { pk.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     const taken = S.booked.map((b) => Date.parse(b.starts_at));
     const slots = r.slots.map((x) => new Date(x)).filter((d) => taken.every((t) => Math.abs(d - t) >= 60 * 60000));
     if (!slots.length) {
-      pk.innerHTML = `<p class="muted" style="margin-top:16px">No open times right now. Please check back soon.</p>
-        ${S.queue.length > 1 ? `<button class="btn ghost" id="skip" style="margin-top:12px">Skip to the next call</button>` : ''}`;
-      const sk = document.getElementById('skip'); if (sk) sk.onclick = () => { S.queue.shift(); pick(); };
+      pk.innerHTML = `<p class="muted" style="margin-top:16px">No open times right now. Please check back soon.</p>`;
       if (S.resched) pk.innerHTML += `<button class="btn ghost" id="back" style="margin-top:12px">Keep my current time</button>`, document.getElementById('back').onclick = manage;
       return;
     }
@@ -202,7 +197,7 @@ summary{min-height:44px;display:flex;align-items:center;justify-content:space-be
       if (!open.some((p) => p[0] === S.part)) S.part = open[0][0];
       const part = PARTS.find((p) => p[0] === S.part);
       const done = S.booked.map((b) => `<div class="done"><i>✓</i><div><b>${esc(NAMES[b.ind])}</b><div class="muted" style="font-size:14px">${fmtDay(new Date(b.starts_at))} at ${fmtTime(new Date(b.starts_at))}</div></div></div>`).join('');
-      pk.innerHTML = `${done}${total > 1 ? `<div class="eyebrow" style="margin-top:18px">Call ${n} of ${total}: your ${esc(NAMES[ind])}</div>` : ''}
+      pk.innerHTML = `${done}
         <div class="wk-h"><b>${MO[kd(cal[S.win]).getUTCMonth()]} ${kd(cal[S.win]).getUTCDate()} – ${MO[kd(cal[S.win + 6]).getUTCMonth()]} ${kd(cal[S.win + 6]).getUTCDate()}</b><button class="more" id="more">More dates <span>›</span></button></div>
         <div class="week">${cal.slice(S.win, S.win + 7).map((k) => dayBtn(k, 'wd')).join('')}</div>
         <div class="parts">${PARTS.map((p) => `<button class="part${p[0] === S.part ? ' on' : ''}" data-p="${p[0]}" ${open.includes(p) ? '' : 'disabled'}>${p[0]}</button>`).join('')}</div>
