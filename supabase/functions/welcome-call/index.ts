@@ -83,7 +83,7 @@ async function voice(b: any) {
   if (b.action === "voice_context") {
     const c = await act(id, "context"); if (!c?.ok) throw new Problem(403, "locked");
     const plan = await prepFile(id);
-    if (plan) return { phone: "+1" + c.phone, name: String(c.first).trim().split(/\s+/)[0], kind: "welcome", opening: prep.opening(plan), mode: c.loop ? "loop" : "phone", instructions: prep.brief(plan, c.now), tools: prep.tools(plan), closings: prep.closings(plan), patient: 1, wait_for_beep: 1, ...(c.transfer_to ? { transfer: { to: c.transfer_to, ...TRANSFER } } : {}), buyer: c.scene || "" };
+    if (plan) return { phone: "+1" + c.phone, name: String(c.first).trim().split(/\s+/)[0], kind: "welcome", opening: prep.opening(plan), mode: c.loop ? "loop" : "phone", instructions: prep.brief(plan, c.now), tools: prep.tools(plan), closings: prep.closings(plan), patient: 1, wait_for_beep: 1, ring: 50, ...(c.transfer_to ? { transfer: { to: c.transfer_to, ...TRANSFER } } : {}), buyer: c.scene || "" };
     const file = await track(id); // after the application is in, she has her own script for each step
     if (file) return { phone: "+1" + c.phone, name: String(c.first).trim().split(/\s+/)[0], kind: "welcome", opening: trackOpening(file), mode: c.loop ? "loop" : "phone", instructions: trackBrief(file, c.now), tools: trackTools(file), closings: { ...welcomeClosings({ name: c.first, kind: c.kind }), voicemail: trackVoicemail(file) }, patient: 1, ...(c.transfer_to ? { transfer: { to: c.transfer_to, ...TRANSFER } } : {}), buyer: c.scene || "" };
     const p = { name: c.first, kind: c.kind, now: c.now, status: await where(id) };
