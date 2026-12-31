@@ -223,8 +223,10 @@ const ring = p => {
 };
 // Credit and Income work the strongest files first: highest household income at the top.
 const HIGH = 70000, byIncome = k => k === 'C' || k === 'R';
+const opens = (el, x) => { el.classList.add('who'); el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Open ' + x.n + '’s file'); el.onclick = () => jump(x); el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jump(x); } }; };
 const row = (x, k) => {
   const nm = H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', spot(x)) : null, H('em', '', (x.city || 'No city') + ' · came in ' + arrived(x.t)));
+  opens(nm, x);
   const a = H('a', '', x.ph ? '(' + x.ph.slice(0, 3) + ') ' + x.ph.slice(3, 6) + '-' + x.ph.slice(6) : 'No phone'); if (x.ph) a.href = 'tel:+1' + x.ph;
   let need;
   if (k === 'D') need = H('div', '', x.hp ? M(x.hp) : 'No price', H('br'), H('em', '', x.cr ? 'Credit ' + x.cr : ''));
@@ -241,8 +243,10 @@ const FILES = clientFiles({ H, btn, ring, opened, pull: async (lead, on) => ({ .
 // Tap any "active now": a glass screen with the people who are on, a call button each, and a jump to their row.
 const GLASS = H('dialog', 'liveBox'); let liveList = null;
 const tel = v => '(' + v.slice(0, 3) + ') ' + v.slice(3, 6) + '-' + v.slice(6);
-const jump = x => {
+// A name opens that person's full file. If the file can't open, go to their row.
+const jump = async x => {
   GLASS.close();
+  try { if (await window.openClientFile?.(x.id)) return; } catch (e) { console.warn('File unavailable:', e.message); }
   const find = () => document.querySelector('.view.active .mbx [data-person="' + x.id + '"]'), go = () => {
     const r = find(); if (!r) return; const g = r.closest('.gp'); if (g && !g.classList.contains('open')) g.querySelector('button').click();
     r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('found'); setTimeout(() => r.classList.remove('found'), 2600);
@@ -605,7 +609,7 @@ const mirror = () => {
       const pt = H('div', 'cv-p', ...POINTS.map(([q, t]) => { const u = H('u', x.s[t] ? 'on' : '', q); u.title = t + (x.s[t] ? ' · done' : ' · not yet'); return u; }));
       const lh = x.m.filter(q => q.hit).pop(), lo = x.m.filter(q => q.out).pop();
       const ct = H('div', 'cv-k', H('div', '', ...[['call', 'Call'], ['sms', 'Text'], ['email', 'Email']].map(([ch, t]) => { const n = x.m.filter(q => q.ch === ch && q.out).length, h = x.m.some(q => q.ch === ch && q.hit), u = H('u', h ? 'hit' : n ? 'on' : '', t); u.title = t + ': ' + n + ' sent' + (h ? ' · they responded' : ''); return u; })), H('em', lh ? '' : 'red', lh ? 'Responded ' + ago(lh.t).toLowerCase() : lo ? 'No response yet' : 'Never contacted'));
-      const line = H('div', 'cvr' + (on(x) ? ' lit' : ''), H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', spot(x)) : null, x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, ct, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')); line.dataset.person = x.id; bd.append(line);
+      const line = H('div', 'cvr' + (on(x) ? ' lit' : ''), H('div', '', H('strong', '', on(x) ? lamp(1) : null, x.n), on(x) ? H('em', 'red', spot(x)) : null, x.nx ? H('em', '', 'Call ' + when(x.nx)) : null), H('div', '', a), H('div', '', x.city || '—'), H('div', '', x.cr || '—'), H('div', '', H('strong', '', x.inc ? M(x.inc) : '—'), x.inc >= HIGH ? H('em', 'red', 'High income') : null), pt, ct, H('div', '', 'Day ' + (days(x.t) + 1)), H('div', '', x.notes || '—')); line.dataset.person = x.id; opens(line.firstChild, x); bd.append(line);
     });
     if (!rows.length) bd.append(H('p', 'note', 'Nobody here in this window.'));
     g.append(b, bd); return g;
