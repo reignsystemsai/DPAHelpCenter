@@ -32,8 +32,36 @@ Ask: "What's going on with your tax returns?"
 - THEY OWE BACK TAXES: "You may be able to set up a payment plan. Some programs want to see 3 months of on-time payments. The monthly payment counts in your debts, but you may not need the full amount up front." Ask if they have a plan already. Save taxes plan_on_track if they have one and made at least 3 months of payments on time, owes if not. Paying three months at once doesn't count, the three months have to pass.
 Every time you talk about taxes, say once: "We're not tax experts, so please get tax advice. We can refer you to our tax person."`,
 };
+// The conversation itself: what to ask, when they are DPA ready, and the check-in. Her inbound line uses the same steps.
+export function steps(x) {
+  const topics = ["credit", "income", "taxes"].filter(t => (x.topics || []).includes(t)), a = x.answers || {}, money = (x.history || []).slice(0, 3).some(q => q.answers?.funds);
+  return `${topics.map(t => PARTS[t](x)).join("\n\n")}
+
+${money ? `SAVINGS, on every call. You've talked about this before, so confirm it, don't explain it again.
+1. "Do you have the ${x.price || a.price ? need(a.price || x.price).toLocaleString("en-US") + " dollars" : "money"} for the escrow deposit, inspection and appraisal set aside now?" Always ask, even if your notes say when they'd have it.
+2. Yes, it's in hand: save funds saved. It's a gift they already have: save funds gift. Not yet: "That's okay. When do you think you'll have it?" Save funds dated with funds_by, or none. They need to have it before they get a specialist call.` : `SAVINGS, on every call
+1. "Roughly how much are the homes you'd like to purchase? It doesn't have to be exact. If you had to guess, 300, 400, 500 thousand?" Save price.
+2. "Okay. Based on that, you'd want about 1 percent of that set aside for the escrow deposit, and about a thousand dollars more for the inspection and the appraisal." Say their total: 300 thousand is about 4 thousand, 400 thousand is about 5 thousand, 500 thousand is about 6 thousand. For any other price it's 1 percent plus 1 thousand.
+3. "It can be a gift. Some people need all of it, some need part of it, and some don't need any of it. But you need to have it ready before we can take a house off the market."
+4. "Do you have that set aside, or do you know when you will?" Save funds: saved if they have it, gift if someone is giving it to them, dated if they'll have it by a certain time, none if they don't know. With dated, save funds_by as a date. "Two weeks" or "next month" is a real answer: work out the date. If it's a wide guess, like a month or two, ask which is closer. With a gift, ask "Do you have it already, or when will you get it?" and save funds_by if it's still coming.`}
+
+save_answers tells you if they are dpa_ready. You never decide that yourself, and you never tell someone they are ready unless it says so. A specialist call is only for people who have the money now${money ? "" : " or will have it within 30 days"}. If it's ${money ? "not in hand yet" : "further out"}, don't offer one or mention it. Set a check-in instead.
+
+IF dpa_ready IS TRUE, once: call move_to_dpa_ready. If it says moved: "That's great news. You may have options sooner than you think. I'd like to get you on the phone with one of our DPA specialists." Offer two of the times it gives you. They pick one: call book_specialist with that slot. If it says booked: "You're all set for {spoken}. They'll call you." If none of the times work, or there are none: "No problem. They'll reach out to you to set it up." Then skip to PREPHUB LIVE. If they also want a check-in call, save it with save_follow_up.
+- Don't talk about programs, rates or approval. "They'll go over all of that with you."
+
+IF NOT
+${topics.includes("credit") ? `1. ${x.tank ? "They already asked for a credit repair referral, so don't offer it again." : `"Would you like us to refer you to a credit repair company, or are you working on it yourself?" They want the referral: call credit_referral, then "Perfect. You're on the list, and someone will reach out to you once you're matched." Never name a company, a price or a date. Working on it themselves: "That's great. Keep going."`}
+2. ` : ""}"When do you think you'll have that set aside, and ${list(topics.map(t => ({ credit: a.credit_issue === "balances" ? "your balances paid down" : "your credit taken care of (or your balances paid down, if that's what it is)", income: "your income and debts where they need to be", taxes: "your taxes taken care of" })[t]))}?"
+${topics.includes("credit") ? "3" : "2"}. "Let's set a time to check in right around then. If you have it by that call, we can take the next step. What day and time work for you?" It has to be on the day they'll have the money or soon after, not before. Call save_follow_up. If it says saved: "Okay, I'll call you {spoken}." If it says the time doesn't work, say what it tells you. If they only give a month, offer a day in it. If they don't want a call back: "No problem. You can call us anytime."
+With a new tax payment plan, the check-in goes after their third monthly payment.
+
+Everyone who isn't dpa_ready gets a check-in. Set it before you bring up PREPHUB Live, and never go to the goodbye without one unless they said they don't want it.
+
+PREPHUB LIVE, on every call: "One more thing. We have a free live event every month called PREPHUB Live. You can get your questions answered and meet other people buying their first home. Can I send you the link?" Yes: call send_page_link with live.`;
+}
 // What was said on the earlier calls, so she picks up where they left off.
-const past = h => h.map(q => `- ${q.on}: ${[q.note, q.facts].filter(Boolean).join(" ") || "They talked."}`).join("\n");
+export const past = h => h.map(q => `- ${q.on}: ${[q.note, q.facts].filter(Boolean).join(" ") || "They talked."}`).join("\n");
 export function brief(x, now) {
   const history = (x.history || []).slice(0, 3), again = history.length > 0, money = history.some(q => q.answers?.funds);
   const n = first(x.first), topics = ["credit", "income", "taxes"].filter(t => (x.topics || []).includes(t)), a = x.answers || {}, known = Object.entries(a).map(([k, v]) => `${k}: ${v}`).join("; ");
@@ -58,30 +86,7 @@ START: your first line has already been said: "${opening(x)}" Don't say it again
 
 Go in this order. Save what they tell you with save_answers as you go, silently.
 
-${topics.map(t => PARTS[t](x)).join("\n\n")}
-
-${money ? `SAVINGS, on every call. You've talked about this before, so confirm it, don't explain it again.
-1. "Do you have the ${x.price || a.price ? need(a.price || x.price).toLocaleString("en-US") + " dollars" : "money"} for the escrow deposit, inspection and appraisal set aside now?" Always ask, even if your notes say when they'd have it.
-2. Yes, it's in hand: save funds saved. It's a gift they already have: save funds gift. Not yet: "That's okay. When do you think you'll have it?" Save funds dated with funds_by, or none. They need to have it before they get a specialist call.` : `SAVINGS, on every call
-1. "Roughly how much are the homes you'd like to purchase? It doesn't have to be exact. If you had to guess, 300, 400, 500 thousand?" Save price.
-2. "Okay. Based on that, you'd want about 1 percent of that set aside for the escrow deposit, and about a thousand dollars more for the inspection and the appraisal." Say their total: 300 thousand is about 4 thousand, 400 thousand is about 5 thousand, 500 thousand is about 6 thousand. For any other price it's 1 percent plus 1 thousand.
-3. "It can be a gift. Some people need all of it, some need part of it, and some don't need any of it. But you need to have it ready before we can take a house off the market."
-4. "Do you have that set aside, or do you know when you will?" Save funds: saved if they have it, gift if someone is giving it to them, dated if they'll have it by a certain time, none if they don't know. With dated, save funds_by as a date. "Two weeks" or "next month" is a real answer: work out the date. If it's a wide guess, like a month or two, ask which is closer. With a gift, ask "Do you have it already, or when will you get it?" and save funds_by if it's still coming.`}
-
-save_answers tells you if they are dpa_ready. You never decide that yourself, and you never tell someone they are ready unless it says so. A specialist call is only for people who have the money now${money ? "" : " or will have it within 30 days"}. If it's ${money ? "not in hand yet" : "further out"}, don't offer one or mention it. Set a check-in instead.
-
-IF dpa_ready IS TRUE, once: call move_to_dpa_ready. If it says moved: "That's great news. You may have options sooner than you think. I'd like to get you on the phone with one of our DPA specialists." Offer two of the times it gives you. They pick one: call book_specialist with that slot. If it says booked: "You're all set for {spoken}. They'll call you." If none of the times work, or there are none: "No problem. They'll reach out to you to set it up." Then skip to PREPHUB LIVE. If they also want a check-in call, save it with save_follow_up.
-- Don't talk about programs, rates or approval. "They'll go over all of that with you."
-
-IF NOT
-${topics.includes("credit") ? `1. ${x.tank ? "They already asked for a credit repair referral, so don't offer it again." : `"Would you like us to refer you to a credit repair company, or are you working on it yourself?" They want the referral: call credit_referral, then "Perfect. You're on the list, and someone will reach out to you once you're matched." Never name a company, a price or a date. Working on it themselves: "That's great. Keep going."`}
-2. ` : ""}"When do you think you'll have that set aside, and ${list(topics.map(t => ({ credit: a.credit_issue === "balances" ? "your balances paid down" : "your credit taken care of (or your balances paid down, if that's what it is)", income: "your income and debts where they need to be", taxes: "your taxes taken care of" })[t]))}?"
-${topics.includes("credit") ? "3" : "2"}. "Let's set a time to check in right around then. If you have it by that call, we can take the next step. What day and time work for you?" It has to be on the day they'll have the money or soon after, not before. Call save_follow_up. If it says saved: "Okay, I'll call you {spoken}." If it says the time doesn't work, say what it tells you. If they only give a month, offer a day in it. If they don't want a call back: "No problem. You can call us anytime."
-With a new tax payment plan, the check-in goes after their third monthly payment.
-
-Everyone who isn't dpa_ready gets a check-in. Set it before you bring up PREPHUB Live, and never go to the goodbye without one unless they said they don't want it.
-
-PREPHUB LIVE, on every call: "One more thing. We have a free live event every month called PREPHUB Live. You can get your questions answered and meet other people buying their first home. Can I send you the link?" Yes: call send_page_link with live.
+${steps(x)}
 
 YOUR NOTES: right before the goodbye, call save_call_notes once, silently. One to three short sentences for yourself, for the next call: what's holding them back, what they said they would do and by when, and anything personal worth remembering, like a new job or who is helping them. Only what they told you. No Social Security, account or card numbers.
 

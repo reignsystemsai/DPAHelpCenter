@@ -8,6 +8,8 @@ export const PAGES = {
   income: { view: "income", text: "here's the DTI calculator we talked about", button: "Open the DTI calculator", say: "Here’s the DTI calculator we talked about. Add your income and your monthly payments, and it shows you where you stand." },
   taxes: { view: "taxes", text: "here's where to upload your tax returns", button: "Open my taxes", say: "Here’s where to upload your tax returns once they’re filed." },
   savings: { view: "savings", text: "here's what to set aside before we take a house off the market", button: "Open Savings & Fees", say: "Here’s what to set aside for your escrow deposit, inspection and appraisal." },
+  signin: { view: "", text: "here's PREPHUB", button: "Open PREPHUB", say: "Here’s your own link to PREPHUB. It signs you in, so there’s no password to type." },
+  start: { url: "https://www.dpahelpcenter.com/", text: "here's where to start. It takes about 2 minutes", button: "Get started", say: "Here’s where to start. It takes about 2 minutes and shows you where you stand." },
   live: { url: "https://www.dpahelpcenter.com/prephub-live/", text: "here's your link to PREPHUB Live, our free monthly event", button: "Save my seat", say: "Here’s your link to PREPHUB Live, our free monthly event. Bring your questions." },
 };
 export const linkText = ({ name, page, url }) => `DPA Help Center: Hi ${clean(name) || "there"}, ${PAGES[page].text}: ${url} Reply STOP to opt out.`;
