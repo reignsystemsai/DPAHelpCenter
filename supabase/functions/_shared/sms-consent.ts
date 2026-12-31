@@ -12,7 +12,8 @@ export function normalizeSmsConsent(input: any, phone: string, receivedAt = new 
     phone,
     disclosure_version: button ? SMS_BUTTON_VERSION : current ? SMS_DISCLOSURE_VERSION : null,
     disclosure_text: button ? SMS_BUTTON_TEXT : current ? SMS_DISCLOSURE_TEXT : null,
-    source_url: current ? "https://www.dpahelpcenter.com/" : null,
+    // Where they said yes. fthomebuyers.com shows the same line and button.
+    source_url: !current ? null : button && /^https:\/\/(www\.)?fthomebuyers\.com\//.test(String(input.source_url || "")) ? "https://fthomebuyers.com/" : "https://www.dpahelpcenter.com/",
     privacy_url: "https://www.dpahelpcenter.com/privacy/",
     terms_url: "https://www.dpahelpcenter.com/sms-terms/",
     received_at: receivedAt,

@@ -57,7 +57,7 @@ async function applicationLink(lead: Record<string, any>) {
 Deno.serve(async (request) => {
   const origin = request.headers.get("origin") || "";
   const headers: Record<string, string> = { "Content-Type": "application/json", "Cache-Control": "no-store", Vary: "Origin",
-    "Access-Control-Allow-Origin": [site, "https://dpahelpcenter.com", "https://dpahelpcenter.onrender.com"].includes(origin) ? origin : site,
+    "Access-Control-Allow-Origin": [site, "https://dpahelpcenter.com", "https://dpahelpcenter.onrender.com", "https://fthomebuyers.com", "https://www.fthomebuyers.com"].includes(origin) ? origin : site,
     "Access-Control-Allow-Headers": "content-type,apikey,authorization", "Access-Control-Allow-Methods": "POST,OPTIONS" };
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
