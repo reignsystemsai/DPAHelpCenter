@@ -61,6 +61,7 @@
       application_terms: { version: '2026-12-23', accepted_at: now, text: 'By tapping Get my score, you agree to our Terms and Privacy Policy.' }, form_version: 'ft-homebuyers-2026-12-26' };
     const r = await fetch(DB + 'prephub-intake', { method: repeat ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY }, body: JSON.stringify(body), signal: AbortSignal.timeout(25000) });
     const j = await r.json().catch(() => ({})); if (!r.ok || j.ok !== true) throw Error(j.error || "We couldn't save that. Your answers are still here, so please try again.");
+    if (!repeat) window.FtGoogleLead?.(j.lead_id || lid);
     return { score: s, repeat };
   }
 
