@@ -1,7 +1,7 @@
 // Lead to closing, step by step. Each step shows what goes out when they are engaged, when they are not, and when they are on hold.
 // The words come from the same file that sends them, with a sample client filled in. The timing matches home_ladder() in the database.
-import { CALLS, HOLDS, ROAD, STAFF, trackLetter, trackText } from './home-track.mjs?v=3';
-import { shownNo } from './road.mjs?v=4';
+import { CALLS, HOLDS, ROAD, STAFF, trackLetter, trackText } from './home-track.mjs?v=4';
+import { shownNo } from './road.mjs?v=5';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && x !== '' && e.append(x)); return e; };
 const X = { first: 'Maria', last: 'Lopez', phone: '3055550100', city: 'Miami', price: 400000, realtor: 'Ana Diaz', in_house: false, papers: [['Photo ID', 1], ['Pay stubs', 0], ['W-2s', 0], ['Bank statements', 0]].map(([label, done]) => ({ label, done: !!done })), book: '[their booking page]', docs: '[their documents]', meet: '[pick a time with the realtor]', home: '[their home purchase page]', app: '[their application]', called: '[tap when called]' };

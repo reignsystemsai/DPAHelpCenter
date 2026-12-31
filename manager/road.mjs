@@ -1,5 +1,5 @@
 // Lead to closing: every client from a finished application to the keys. Who the step is on, and for how many days.
-import { HOLDS, ROAD } from './home-track.mjs?v=3';
+import { HOLDS, ROAD } from './home-track.mjs?v=4';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && x !== '' && e.append(x)); return e; };
 const day = v => v ? new Date(v.length === 10 ? v + 'T12:00:00' : v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
 const stamp = v => new Date(v).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });

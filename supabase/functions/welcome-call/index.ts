@@ -1,6 +1,6 @@
 // Daisy's Day 1 call to 100% ready leads. Who she may call, and when, is decided in the database (20261230140000_welcome_call.sql).
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { nextStep, RESEND, TRANSFER, welcomeBrief, welcomeClosings, welcomeOpening, welcomeTools } from "./daisy.mjs";
+import { nextStep, RESEND, SPECIALIST_TIME, TRANSFER, welcomeBrief, welcomeClosings, welcomeOpening, welcomeTools } from "./daisy.mjs";
 import { trackBrief, trackOpening, trackTools, trackVoicemail } from "../home-track/calls.mjs";
 import * as prep from "./prep/script.mjs";
 import { prepTools } from "./prep/tools.ts";
@@ -95,7 +95,7 @@ async function voice(b: any) {
     if (b.name === "send_link_email") { const r = await sendLink(id).catch((e) => { console.error("welcome-call email", (e as Error).message); return { sent: false, reason: "The email did not go through." }; }); if (!r.sent) await act(id, "note", { note: "The application link could not be emailed during the call. Please send it." }).catch(() => {}); return { ...r, wait: r.sent, ...(r.sent ? { next: `Out loud now: "${RESEND}"` } : {}) }; }
     if (b.name === "save_callback") { const r = await act(id, "callback", { when: heardTime(b.args?.when, b.args?.said) }); return r?.saved ? { ...r, text_confirmation: Boolean((await rpc("welcome_callback_text", { p_id: id, p_claim: false }).catch(() => null))?.phone) } : r; }
     if (b.name === "check_application") { const s = await where(id); return { ...s, next: s.state === "submitted" ? "Say you see it came through, then: " + nextStep(s) : "Tell them what you see, then the next thing to do." }; }
-    if (b.name === "text_booking_link") return await textBooking(id).catch((e) => { console.error("welcome-call booking text", (e as Error).message); return { sent: false }; });
+    if (b.name === "text_booking_link") { const r = await textBooking(id).catch((e) => { console.error("welcome-call booking text", (e as Error).message); return { sent: false }; }); return r.sent ? r : { ...r, next: "Out loud now: " + SPECIALIST_TIME }; }
     if (b.name === "save_hold") return await rpc("home_hold_call", { p_id: id, p_reason: String(b.args?.reason || ""), p_until: String(b.args?.until || "") });
     if (b.name === "save_realtor_time") return { sent: await rpc("home_realtor_time", { p_id: id, p_words: b.args?.when }) === true };
     if (b.name === "save_note") { await act(id, "note", { note: b.args?.note }); return { saved: true }; }

@@ -40,3 +40,8 @@ test("the check back asks about the exact thing", () => { for (let n = 1; n <= 1
 test("a text only sets a hold with a reason and a real date", async () => { const say = o => readHold({ ask: async () => JSON.stringify(o), key: "k", model: "m", text: "waiting on my pay stub", today: "Wednesday 2026-12-30" });
   assert.deepEqual(await say({ waiting: true, reason: "Waiting on a pay stub", until: "2027-01-08" }), { reason: "Waiting on a pay stub", until: "2027-01-08" });
   for (const o of [{ waiting: false, reason: "x y z", until: "2027-01-08" }, { waiting: true, reason: "", until: "2027-01-08" }, { waiting: true, reason: "Waiting", until: "" }, { waiting: true, reason: "Waiting", until: "2026-12-31" }, { waiting: true, reason: "Waiting", until: "2028-01-01" }]) assert.equal(await say(o), null); });
+test("Daisy says who she is first, and a specialist's time goes to the team", () => {
+  const b = trackBrief({ ...file, touch: "book3", data: {} }, "today"), other = trackBrief({ ...file, touch: "meet3", data: {} }, "today");
+  for (const w of [b, other]) assert.match(w, /your first words are still "Hi Evan, this is Daisy, the virtual assistant with DPA Help Center\."/);
+  assert.match(b, /THE LINK CAN'T BE SENT: ask .*save_note, never save_callback, then say: "I'll have our team set that up and call you\."/); assert.doesNotMatch(other, /THE LINK CAN'T BE SENT/);
+});
