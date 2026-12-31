@@ -1,11 +1,11 @@
 // Motherboard: Today, Texts, Emails, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
-import { road } from './road.mjs?v=2';
-import { stepBody } from './steps.mjs?v=1';
+import { road, shownNo } from './road.mjs?v=3';
+import { stepBody } from './steps.mjs?v=2';
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
-import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=26';
+import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=27';
 import { inboxes } from './inboxes.mjs?v=4';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
@@ -380,7 +380,7 @@ const showWelcome = id => {
 };
 // Tap a step on the map: who is there now, then everything that goes out at that step.
 const STEP_NO = { 'Loan application': 2, Lender: 5, Realtor: 6, Showings: 7, Contract: 8, 'Escrow deposit': 9, 'Home inspector': 10, 'Title company': 11, 'Home insurance': 12, Appraisal: 13, Underwriting: 14, 'More underwriting': 14, 'Clear to close': 15, Closed: 16 };
-const showStep = n => glass('Step ' + n + ': ' + Object.keys(STEP_NO).find(k => STEP_NO[k] === n), RD.row(n), stepBody(n, readySteps(), { clean: cleanWords }));
+const showStep = n => glass('Step ' + shownNo(n) + ': ' + Object.keys(STEP_NO).find(k => STEP_NO[k] === n), RD.row(n), stepBody(n, readySteps(), { clean: cleanWords }));
 const split = () => {
   const A = P.filter(x => inL(x) && inT(x.t)), d = A.filter(x => x.D), p = A.filter(x => !x.D), n = (a, f) => a.filter(f).length, w = k => x => filled(x, ...CLOSE[k]);
   const lender = x => x.la, realtor = x => x.ac || filled(x, 'realtorName', 'realtorPhone') || shown(x), loan = x => x.ap || x.sb || x.la;
