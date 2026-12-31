@@ -1,0 +1,50 @@
+/* First screen for people who click a Google ad. Every rule needs .from-google, so nobody else sees it. */
+.from-google #dpa-desktop-funnel #gaPage :is(.ga-primary,.ga-glass-offer,.ga-glass-action){display:none}
+.from-google .gl-eye{margin:0 0 10px;font-size:14px;line-height:1.3;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dpa-red)}
+.from-google #dpa-desktop-funnel #gaPage .ga-hero-copy{padding:20px 0}
+.from-google #dpa-desktop-funnel #gaPage .ga-title{font-size:clamp(40px,3.6vw,52px);margin:0}
+.from-google .gl-amount{display:flex;align-items:baseline;gap:.25em;margin:8px 0;font-size:clamp(50px,4.4vw,64px);line-height:1;font-weight:800;letter-spacing:-.04em;white-space:nowrap;color:var(--dpa-navy)}
+.from-google .gl-amount i{font-style:normal;color:var(--dpa-red)}
+.from-google #dpa-desktop-funnel #gaPage .ga-hero-line{margin:0;max-width:430px;font-size:18px;line-height:1.4;font-weight:400;color:#5a6472}
+.from-google .gl-points{list-style:none;display:grid;gap:3px;margin:12px 0 0;padding:0 0 0 18px;font-size:16px;line-height:1.3;font-weight:500;color:var(--dpa-navy)}
+.from-google .gl-points li{display:flex;align-items:center;gap:12px}
+.from-google .gl-points li::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--dpa-red)}
+.from-google #dpa-desktop-funnel #gaPage .ga-glass{display:block;width:380px;padding:26px 28px;background:rgba(255,255,255,.9);color:var(--dpa-navy)}
+.from-google .gl-ask{margin:0 0 6px;font-size:25px;line-height:1.2;font-weight:600}
+.from-google .ga-glass p{margin:0 0 18px;font-size:15px;line-height:1.4;color:#3d4a5c}
+.from-google .gl-answers{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.from-google .gl-answers button{height:56px;border:0;border-radius:4px;background:var(--dpa-red);color:#fff;font:inherit;font-size:18px;font-weight:600;cursor:pointer}
+.from-google .gl-answers button+button{background:var(--dpa-navy)}
+.from-google .gl-answers button:focus-visible{outline:2px solid var(--dpa-navy);outline-offset:3px}
+.from-google .gl-private{margin:10px 48px 0;font-size:13px;line-height:1.4;text-align:right;color:#5a6472}
+.from-google .ga-page.in-form .gl-private{display:none}
+/* Steps */
+.from-google .gl-no-credit{display:block;margin:0 0 20px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:.01em;text-transform:uppercase;color:var(--dpa-red)}
+.from-google .fx:has(.hook[hidden]) .gl-no-credit,.from-google .fx .hook strong,.from-google .ga-page:not(.in-form) .hook,.from-google .fx-road b{display:none}
+.from-google .ga-page:not(.in-form) .fx-road{margin-bottom:8px}
+.from-google .fx #screenOne:has(#firstHomeNote:not([hidden])) .dpa-question-kicker{display:none}
+.from-google .fx #screenOne:has(#firstHomeNote:not([hidden])) .dpa-question{margin-bottom:12px!important}
+.from-google .fx .first-note{margin:0 0 20px 2px;max-width:420px;font-size:16px;line-height:1.4}
+.from-google .fx #firstHomeBtns{border-top:0}
+@media(max-width:1100px) and (min-width:900px){
+.from-google .gl-private{margin-right:32px}
+.from-google #dpa-desktop-funnel #gaPage .ga-glass{width:330px;padding:22px}
+.from-google .gl-ask{font-size:22px}
+}
+@media(max-width:899px){
+.from-google .gl-eye{font-size:13px}
+.from-google #dpa-desktop-funnel #gaPage .ga-hero-copy{padding:14px 24px 0}
+.from-google #dpa-desktop-funnel #gaPage .ga-title{font-size:clamp(28px,8.7vw,48px)}
+.from-google .gl-amount{margin:12px 0 7px;font-size:clamp(38px,11.8vw,60px)}
+.from-google #dpa-desktop-funnel #gaPage .ga-hero-line{font-size:15px}
+.from-google .gl-points{gap:2px;margin-top:10px;padding-left:14px;font-size:14px}
+.from-google .gl-points li{gap:10px}
+.from-google #dpa-desktop-funnel #gaPage .ga-photo{height:255px}
+.from-google #dpa-desktop-funnel #gaPage .ga-glass{width:auto;max-width:520px;margin:0 auto;bottom:14px;padding:18px 20px}
+.from-google .gl-ask{font-size:clamp(17px,5.1vw,22px);letter-spacing:-.02em;white-space:nowrap}
+.from-google .ga-glass p{margin-bottom:14px}
+.from-google .gl-private{margin:8px 24px 0;font-size:12px;text-align:center}
+.from-google .gl-no-credit{margin:0 0 16px;font-size:20px}
+.from-google #dpa-desktop-funnel .fx{padding-top:22px}
+.from-google .fx .first-note{margin:0 0 10px 1px;max-width:none;font-size:13px}
+}
