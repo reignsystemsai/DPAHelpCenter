@@ -52,8 +52,9 @@ export const READY_LETTERS = Object.freeze({
     body: "I’m checking in to see where things stand. Are you still looking to buy a home?\n\nIf something changed, like your job, your income or your timing, reply and tell me. We’ll update your plan around it.\n\nIf now isn’t the time, tell me when I should check back. And if you’re ready, pick a time and let’s talk.",
     buttons: [CALL, APPLY],
     text: "Hi {first}, it's DPA Help Center. Are you still looking to buy a home? If your timing changed, just text us back and let us know. Reply STOP to opt out." },
-  submitted: { label: "They apply", when: "Right away", subject: "I got your application",
-    body: "Your application came through. Thank you.\n\nI’ll look it over and reach out to you about what comes next.\n\nUntil we talk, please don’t open new credit, finance a car or change jobs. Any of those can change your numbers. If one of them is about to happen, tell me first.",
+  submitted: { label: "They apply", when: "Right away", subject: "{first}, we got your application! 🎉",
+    // The last paragraph goes under the button. {next} is the call they booked, or the ask to book one.
+    body: "Congratulations! Your application is in.\n\n{next}\n\nUntil you close, please don’t open new credit, finance a car or change jobs. Any of those can change your numbers. If one is about to happen, reply and tell us first.", under: 1,
     buttons: [CALL] }
 });
 // The first 3 days after someone reaches 100%, by where their application is. {stop} and {tip} are the page they stopped on and the help for it.
@@ -63,7 +64,7 @@ export const FIRST_DAYS = Object.freeze({
   d2open: { subject: "{first}, pick up where you left off", body: "{cheer} {stop}{tip}\n\nPick up right where you left off.\n\nNeed help? Reply and tell me.", buttons: [FINISH],
     text: "Hi {first}, {cheer} {stop}{tip}\n\nPick up right where you left off:\n{apply}\n\nNeed help? Text me back." },
   d3new: { subject: "Is there anything holding you back?", body: "Is there anything that’s holding you back?\n\nIf you haven’t found a house yet, that’s okay. You don’t need one picked out to apply.\n\nIf it’s something else, just reply and let me know. We’re here to help.", buttons: [APPLY] },
-  d3open: { subject: "Did you get stuck on something?", body: "Did you get stuck on something?\n\n{stop}{tip}\n\nIf a question stopped you, reply and tell me which one. I’ll help you with it.", buttons: [FINISH] },
+  d3open: { subject: "Did you get stuck on something?", body: "Did you get stuck on something?\n\n{stop}{tip}\n\nIf a question stopped you, reply and tell us which one. We’ll help you with it.", buttons: [FINISH] },
   missed: { text: "Hi {first}, it's Daisy with DPA Help Center. I just tried to call you about your application.\n\nIt takes about 5 to 10 minutes. Start here:\n{apply}\n\nIs there a better time to call? Text me a day and time." },
   missedopen: { text: "Hi {first}, it's Daisy with DPA Help Center. I just tried to call you about your application. {stop}\n\nPick up right where you left off:\n{apply}\n\nIs there a better time to call? Text me a day and time." },
   back: { text: "Hi {first}, it's Daisy with DPA Help Center. I called like we said, but I missed you.\n\nYour application is right here:\n{apply}\n\nWhat's a better time? Text me back." },
@@ -130,12 +131,13 @@ export function loanMatch(assessment) {
   return { letter: track === "bank" ? "bank" : gap >= 5000 ? "fhasave" : "fha", price, down, said: said[0], gap };
 }
 const usd = n => "$" + Math.round(n).toLocaleString("en-US");
-export function letterWords(stage, { firstName, state, short, loan, high, stop = null } = {}) {
+export function letterWords(stage, { firstName, state, short, loan, high, booked = "", stop = null } = {}) {
   const letter = stageOf(stage), first = cleanName(firstName), offer = dpaStateOffer(state);
   const words = {
     ...(loan ? { price: usd(loan.price), down: usd(loan.down), need: usd(loan.down + 1000), low: usd(loan.price * 0.035), high: usd(loan.price * 0.04), said: loan.said,
       near: loan.gap ? `One heads up on savings. You told us you have ${loan.said} saved, so you may need at least ${usd(loan.gap)} more.\n\n` : "" } : {}),
     ...(high ? { price: usd(high.price), income: usd(high.income), fit: usd(high.fit) } : {}),
+    next: booked ? `Your next step is your call with a DPA specialist, ${booked}. Have your questions ready.` : "Your next step is a call with a DPA specialist. We’ll go over your numbers and the papers your lender will need.\n\nPick the time that works best for you.",
     saved: short?.said || "$0",
     plan: short?.price ? `On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)}. This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.\n\n` : "",
     headsup: short && !short.hold ? `One heads up on savings. You told us you have ${short.said} saved. On a ${usd(short.price)} home, plan for about ${usd(short.price * 0.01 + 1000)} to ${usd(short.price * 0.02 + 1000)} for your escrow deposit, your appraisal and your inspection. You may need at least ${usd(short.gap)} more, and it may be a gift. This is a bare minimum example. Your numbers will vary based on your lender’s approval and your real estate contract negotiations.\n\n` : "",
@@ -144,8 +146,8 @@ export function letterWords(stage, { firstName, state, short, loan, high, stop =
   };
   if (Object.hasOwn(FIRST_DAYS, stage)) { const curly = t => t.replace(/'/g, "’"), body = placed(letter.body, { stop }); return { subject: first ? letter.subject.replace("{first}", first) : letter.subject.replace(/^\{first\}, (.)/, (_, c) => c.toUpperCase()), greeting: first ? `Hey ${first},` : "Hey there,", paragraphs: curly(body).split("\n\n").filter(Boolean).map(t => t[0].toUpperCase() + t.slice(1)), buttons: letter.buttons }; }
   const fill = t => t.replace(/\{(\w+)\}/g, (_, k) => words[k] ?? "");
-  const subject = first ? letter.subject.replace("{first}", first) : letter.subject.replace("{first}, y", "Y").replace(", {first}!", "!");
-  return { subject, greeting: first ? `Hi ${first},` : "Hi,", paragraphs: fill(letter.body).split("\n\n").filter(Boolean), buttons: letter.buttons };
+  const subject = first ? letter.subject.replace("{first}", first) : letter.subject.replace(/^\{first\}, (.)/, (_, c) => c.toUpperCase()).replace(", {first}!", "!");
+  return { subject, greeting: first ? `Hi ${first},` : "Hi,", paragraphs: fill(letter.body).split("\n\n").filter(Boolean), buttons: booked ? letter.buttons.filter(b => b !== CALL) : letter.buttons, under: letter.under || 0 };
 }
 
 // The welcome for someone who is 100% ready: one goal, start the application. Goes out with the welcome text.
@@ -198,7 +200,7 @@ ${p(`<strong>Questions?</strong><br>Reply to this email or call <a href="tel:+18
 
 export function renderDpaReadinessEmail(stage, context = {}) {
   if (stage === "ready") return renderReadyWelcome(context);
-  const { subject, greeting, paragraphs, buttons } = letterWords(stage, context);
+  const { subject, greeting, paragraphs, buttons, under = 0 } = letterWords(stage, context), above = paragraphs.length - under;
   const unsubscribe = safeUrl(context.unsubscribeUrl);
   if (!context.address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
   const links = { [APPLY]: safeUrl(context.applicationUrl), [FINISH]: safeUrl(context.applicationUrl), [CALL]: safeUrl(context.bookUrl), [VIDEO]: safeUrl(context.workshopUrl), [SAVE]: safeUrl(context.savingsUrl) };
@@ -213,13 +215,14 @@ export function renderDpaReadinessEmail(stage, context = {}) {
 <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
 <div style="max-width:560px;margin:0 auto;padding:28px 22px;box-sizing:border-box;${font};font-size:17px;line-height:1.6;color:#021124">
 <p style="margin:0 0 18px">${esc(greeting)}</p>
-${paragraphs.filter(p => p !== DISCLAIMER).map(p => `<p style="margin:0 0 18px">${esc(p)}</p>`).join("\n")}
+${paragraphs.slice(0, above).filter(p => p !== DISCLAIMER).map(p => `<p style="margin:0 0 18px">${esc(p)}</p>`).join("\n")}
 ${ctas.length ? `<div style="margin:26px 0 14px">${ctas.map(button).join("")}</div>` : ""}
+${paragraphs.slice(above).map(p => `<p style="margin:0 0 18px">${esc(p)}</p>`).join("\n")}
 ${SPECIALIST_CARD}
 ${paragraphs.includes(DISCLAIMER) ? `<p style="margin:28px 0 0;font-size:14px;line-height:1.5;color:#5B6A8E">${esc(DISCLAIMER)}</p>` : ""}
 <p style="margin:34px 0 0;font-size:12px;line-height:1.6;color:#5B6A8E">${COMPANY_LEGAL}<br>${COMPANY_LICENSE}<br>${esc(context.address)} · <a href="${esc(unsubscribe)}" style="color:#5B6A8E">Unsubscribe</a> · <a href="${site}/privacy/" style="color:#5B6A8E">Privacy</a></p>
 </div></body></html>`;
-  const text = [greeting, ...paragraphs, ...ctas.map(([label, url]) => `${label}: ${url}`), SPECIALIST_TEXT,
+  const text = [greeting, ...paragraphs.slice(0, above), ...ctas.map(([label, url]) => `${label}: ${url}`), ...paragraphs.slice(above), SPECIALIST_TEXT,
     COMPANY_LEGAL + "\n" + COMPANY_LICENSE, context.address, `Unsubscribe: ${unsubscribe}`].join("\n\n");
   return { subject, preheader, body: paragraphs.join("\n\n"), html, text, ctas };
 }

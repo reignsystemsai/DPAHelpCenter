@@ -17,8 +17,12 @@ test("the call back text says the right time and its link opens that time", () =
 });
 test("Daisy tells them where they are and what comes next, and never asks", () => {
   const b = (status, kind = "first") => welcomeBrief({ name: "Ann Lee", kind, now: "today", status });
-  assert.match(b({ state: "opened", page: "Employment and income", step: 4 }), /I see you started your application and got to employment and income\. Great start!" Then: "Have a pay stub/); assert.match(b({ state: "opened" }), /When can you sit down for 10 minutes and finish it\?/);
+  assert.match(b({ state: "opened", page: "Employment and income", step: 4 }), /I see you started your application and got to employment and income\. Great start!" Then: "It saved your place, so let's get it finished\. Can you open the email from us now\?"/); assert.match(b({ state: "opened", step: 4 }), /Perfect\. Tap Start my application\. Have a pay stub in front of you/); assert.match(b({ state: "opened", step: 8 }), /Then: "It's 16 quick questions/); assert.match(b({ state: "opened" }), /When can you sit down for 10 minutes and finish it\?/);
   assert.match(b({ state: "submitted" }, "callback"), /calling back like we said\. I see you completed your application\. Congratulations!/); assert.match(b({ state: "submitted", booked: "Friday, January 2 at 3:00 PM Eastern" }), /DPA specialist, Friday, January 2/);
   assert.match(b({ state: "new" }, "callback"), /I see your application isn't started yet/); assert.match(b({}), /We just emailed you the link/);
   for (const s of [{}, { state: "opened" }, { state: "submitted" }]) assert.doesNotMatch(b(s), /undefined|Did you get|Where did you stop/);
+});
+test("the voicemail matches where their application is", () => {
+  const v = status => welcomeClosings({ name: "Ann Lee", kind: "first", status }).voicemail;
+  assert.match(v({ state: "opened" }), /I see you started your application\. Great start!/); assert.match(v({ state: "submitted" }), /Congratulations on finishing your application!.*We sent you the link/); assert.match(v({ state: "submitted", booked: "Friday, January 8 at 3:00 PM Eastern" }), /your call with a DPA specialist, Friday, January 8/); assert.match(v(undefined), /you're 100% ready!/);
 });

@@ -40,3 +40,10 @@ test("someone who finished credit gets the emoji text with their application lin
   const t = await makeJourneySms(credit, { step: "ready", lead_id: lead, first_name: "Nury" });
   assert.match(t, /Nury, you did it 🎉/); assert.match(t, /👇/); assert.ok(t.includes("https://dpahelpcenter.com/j/#abcdefghijklmnopqrstuv")); assert.equal(t.match(/Reply STOP/g).length, 1);
 });
+
+test("someone who already booked sees their time, not a button to book", async () => {
+  const base = db({ state: "FL" }), job = { step: "application_submitted", lead_id: lead, first_name: "Maria" }, s = { business: "DPA", address: "x", unsubscribeUrl: "https://a.b/u", state: "FL" };
+  const at = "Friday, January 8 at 3:00 PM Eastern", e = await makeJourneyEmail({ ...base, rpc: async n => n === "dpa_booked_call" ? { data: at } : base.rpc(n) }, job, s, null), n = await makeJourneyEmail(base, job, s, null), none = await makeJourneyEmail(base, { ...job, first_name: "" }, s, null);
+  assert.ok(e.text.includes("your call with a DPA specialist, " + at)); assert.equal(e.ctas.length, 0); assert.equal(n.subject, "Maria, we got your application! 🎉"); assert.equal(none.subject, "We got your application! 🎉");
+  assert.ok(n.html.indexOf("Book my call") < n.html.indexOf("Until you close")); assert.doesNotMatch(n.text + e.text, /\bI\b|I’ll|undefined|[{}]/);
+});

@@ -1,11 +1,11 @@
 // Motherboard: Today, Texts, Emails, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
-import { road, shownNo } from './road.mjs?v=3';
-import { stepBody } from './steps.mjs?v=2';
+import { road, shownNo } from './road.mjs?v=4';
+import { stepBody } from './steps.mjs?v=3';
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
-import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=27';
+import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=28';
 import { inboxes } from './inboxes.mjs?v=4';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
@@ -353,7 +353,7 @@ const circuit = (tree, phone, eng = {}, crossed = 0) => {
 const WELCOME = [['call', 'calls'], ['sms', 'texts'], ['email', 'emails']]; let dpaNow = [], prepNow = [];
 const reached = (x, ch) => x.m.filter(q => q.ch === ch && q.out && !/fail|cancel|undeliver|bounce/i.test(q.st || ''));
 // The words behind a line: the message as it reads today for this person.
-let WORDS = null; const words = async () => WORDS ||= Promise.all([import('./dpa-readiness-templates.mjs?v=17'), import('./text-spacing.mjs'), import('./dpa-welcome-v2.mjs'), import('./first-text.mjs')]);
+let WORDS = null; const words = async () => WORDS ||= Promise.all([import('./dpa-readiness-templates.mjs?v=18'), import('./text-spacing.mjs'), import('./dpa-welcome-v2.mjs'), import('./first-text.mjs')]);
 const message = async (x, ch) => {
   const [T, S, W, F1] = await words(), a = x.as || {}, u = 'https://www.dpahelpcenter.com/', f = x.n.split(' ')[0], short = T.savingsShort(a), high = T.priceHigh(a), k = short?.hold ? 'nosave' : high ? 'price' : 'ready';
   const c = { firstName: f, state: 'FL', address: '30 N Gould St, Ste R, Sheridan, WY 82801', unsubscribeUrl: u, applicationUrl: u, savingsUrl: u, bookUrl: u, short, high };
