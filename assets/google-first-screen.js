@@ -16,6 +16,7 @@
       copy.insertAdjacentHTML("afterbegin", '<div class="gl-eye">Florida Hometown Heroes</div>');
       copy.querySelector(".ga-title").insertAdjacentHTML("afterend",
         '<div class="gl-amount">Get Up to <span>$35<i>K</i></span></div>');
+      copy.querySelector(".ga-hero-line").textContent = "See if you’re eligible for help with your down payment / closing costs.";
       copy.insertAdjacentHTML("beforeend", '<ul class="gl-points"><li>Could lower the cash you need to close</li>' +
         "<li>No credit check to see your score</li><li>Takes about 2 minutes</li></ul>");
       const card = page.querySelector(".ga-glass");
