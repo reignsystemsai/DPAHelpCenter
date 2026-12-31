@@ -96,6 +96,17 @@
     g.innerHTML = `<div><button class="x" type="button" aria-label="Close"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2 2 14"/></svg></button>${CONTACT}</div>`;
     document.body.append(g); g.onclose = () => g.remove(); $('.x', g).onclick = () => g.close(); g.onclick = (e) => { if (e.target === g) g.close(); }; g.showModal();
   });
+  // The front page meter fills slowly to 100% and back, to show what they'd be checking. It stops when they leave the page.
+  const tease = (el) => {
+    const v = $('.v', el), t = $('b', el), UP = 5000, TOP = 1400, DOWN = 3500, LOW = 700, from = performance.now(), ease = (x) => (1 - Math.cos(Math.PI * x)) / 2;
+    el.setAttribute('aria-label', 'Readiness meter'); v.style.transition = 'none';
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const tick = (now) => {
+      if (!el.isConnected) return;
+      const at = Math.max(0, now - from) % (UP + TOP + DOWN + LOW), n = 100 * (at < UP ? ease(at / UP) : at < UP + TOP ? 1 : at < UP + TOP + DOWN ? 1 - ease((at - UP - TOP) / DOWN) : 0);
+      v.setAttribute('stroke-dasharray', `${n.toFixed(2)} 100`); v.style.stroke = n < .4 ? 'transparent' : ''; t.textContent = Math.round(n) + '%'; requestAnimationFrame(tick);
+    }; requestAnimationFrame(tick);
+  };
   const S = {
     home() {
       const d = put(`<section class="hero"><div class="say"><h1>First-time homebuyers, get up to <span class="red">$35K</span></h1><p>You're in the right place. We only help people buy their first home, from getting ready to getting the keys.</p><p class="mut">First-time homebuyers are people who haven't owned a home in the past three years.</p><a class="btn" href="#check">Check my readiness</a></div>
@@ -103,7 +114,7 @@
         <section class="band"><div class="est"><h2>See what you could get</h2><div class="pair"><span class="mut">Home price</span><strong id="pr"></strong></div><input id="rng" type="range" aria-label="Home price" min="200000" max="700000" step="5000" value="${lead.price}"><div><span class="mut">You could get up to</span><div class="big" id="am"></div></div><a class="btn" href="#check">Check my readiness</a></div></section>
         <section class="how"><div><div><h2>Only buyers. Only your first home.</h2><p class="mut" style="margin-top:14px;max-width:34ch">FT stands for First-Time. We don't list homes for sellers or handle rentals. Everything here is built to get you ready and get you home.</p></div><ol><li><b>Check where you stand</b><span class="mut">A few quick questions about you. No credit pull.</span></li><li><b>Fix what's missing</b><span class="mut">You get a plan for credit, income, work history and taxes, and the right person to help with each.</span></li><li><b>Get pre-approved</b><span class="mut">We take your application and process your file.</span></li></ol></div></section>
         <section class="prog"><h2>Florida homebuyer programs</h2><div><details name="prog"><summary><span><b>Florida Hometown Heroes</b></span><em>Up to $35,000</em></summary><p>Assistance toward your down payment / closing costs for eligible Florida homebuyers.</p><a class="btn" href="#check">Check my readiness</a></details><details name="prog"><summary><span><b>Florida Bond Program</b></span><em>Up to $12,500</em></summary><p>A 30-year fixed-rate home loan through Florida Housing, with assistance toward your down payment / closing costs. For eligible first-time homebuyers. Income and purchase price limits apply.</p><a class="btn" href="#check">Check my readiness</a></details><details name="prog"><summary><span><b>Orange County Down Payment Assistance</b><small>General applications paused</small></span><em>Up to $70,000</em></summary><p>For eligible first-time homebuyers buying in Orange County. The amount depends on household income and size. The county lists exceptions for certain newly built homes.</p><a class="btn" href="#check">Check my readiness</a></details><details name="prog"><summary><span><b>Lender Down Payment Assistance</b></span><em>Up to 5%</em></summary><p>Up to 5% of the home price toward your down payment / closing costs, with an FHA home loan. Credit scores from 600. The 5% option is repaid monthly over 10 years.</p><a class="btn" href="#check">Check my readiness</a></details></div><p class="mut">Assistance amounts vary by program. This is not an approval. Programs are subject to availability, change, lender qualification and real estate contract negotiations.</p></section>`);
-      const draw = () => { $('#pr', d).textContent = money(lead.price); $('#am', d).textContent = money(help(lead.price)); }; $('#rng', d).oninput = (e) => { lead.price = +e.target.value; draw(); }; draw();
+      const draw = () => { $('#pr', d).textContent = money(lead.price); $('#am', d).textContent = money(help(lead.price)); }; $('#rng', d).oninput = (e) => { lead.price = +e.target.value; draw(); }; draw(); tease($('.gl .ring', d));
     },
     check() {
       if (sent) return S.result();
