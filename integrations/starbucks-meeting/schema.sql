@@ -61,3 +61,6 @@ grant execute on function public.meet_slots(), public.meet_book(uuid,uuid,timest
 create table if not exists public.meet_stores (id text primary key, name text not null, address text not null default '', lat double precision not null, lng double precision not null);
 alter table public.meet_stores enable row level security;
 revoke all on public.meet_stores from anon, authenticated;
+
+-- Other sit-down cafes, same source. brand is what the customer sees; hours are [open, close] minutes per day, Sunday first (null = not checked).
+alter table public.meet_stores add column if not exists brand text not null default 'Starbucks', add column if not exists hours jsonb;

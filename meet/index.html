@@ -21,16 +21,16 @@ header{display:flex;align-items:center;gap:24px;padding-top:26px!important;paddi
 .kick{font-size:9px;font-weight:900;letter-spacing:3px;text-transform:uppercase;margin-top:9px;white-space:nowrap}
 header i{flex:1;height:1px;background:#AEB9CF}header a{font-size:13px;font-weight:500;letter-spacing:2px;color:inherit;text-underline-offset:3px;white-space:nowrap}
 @media(max-width:560px){header i{display:none}header{justify-content:space-between;gap:12px}header a{letter-spacing:.5px}.logo{font-size:21px}}
-[hidden]{display:none!important}.hero{position:relative;min-height:500px;display:flex;align-items:center;background:url(/assets/georgia-homebuyers-hero.webp) right 22%/auto 150% no-repeat}
+[hidden]{display:none!important}.hero{position:relative;min-height:500px;display:flex;align-items:center;background:url(/assets/cafe-table-hero.webp) right 78%/auto 125% no-repeat}
 .hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff 39%,#ffffffe0 46%,#fff0 68%)}
 .hero .wrap{position:relative;width:100%}
 h1{font-size:clamp(40px,5.1vw,66px);line-height:1.03;letter-spacing:-.045em;max-width:10.5em;text-wrap:balance}
 .line{font-size:clamp(21px,2.1vw,27px);line-height:1.18;font-weight:600;letter-spacing:-.01em;color:var(--red);margin-top:22px}
-@media(min-width:1241px){.hero{background-size:62% auto;background-position:right 25%}}
-@media(max-width:760px){.hero{display:block;min-height:0;background:none;padding-bottom:0}.hero::before{display:none}.hero::after{content:"";display:block;height:290px;margin-top:26px;background:url(/assets/georgia-homebuyers-hero.webp) 60% 20%/cover}}
+@media(min-width:1241px){.hero{background-size:62% auto;background-position:right 62%}}
+@media(max-width:760px){.hero{display:block;min-height:0;background:none;padding-bottom:0}.hero::before{display:none}.hero::after{content:"";display:block;height:290px;margin-top:26px;background:url(/assets/cafe-table-hero.webp) 58% 72%/cover}}
 </style>
 <header class="wrap"><div><img src="/assets/logo/dpa-help-center.svg" alt="DPA Help Center" width="121" height="68" style="display:block;width:auto;height:68px;"></div><i></i><a href="tel:+18333028953">(833) 302-8953</a></header>
-<section class="hero"><div class="wrap"><h1>Meet your realtor at a Starbucks near you</h1><p class="line">Pick a time. Pick a Starbucks.</p></div></section>
+<section class="hero"><div class="wrap"><h1>Meet your realtor at a cafe near you</h1><p class="line">Pick a time. Pick a cafe.</p></div></section>
 
 <style>
 #view{padding-top:56px;padding-bottom:40px}
@@ -48,7 +48,7 @@ h2{font-size:38px;line-height:1.05;letter-spacing:-.034em;margin-bottom:22px}
 .pick h2{white-space:nowrap}.shop b{line-height:1.2}.ask h2:first-child{color:var(--red)}
 @media(max-width:900px){.pick{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.shop>div{display:grid}.shop b{font-size:19px;line-height:1.2}.shop span{font-size:15px}.shop .btn{padding:0 14px}.pick .date{width:182px;font-size:19px}}
-.shop>div{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}
+.shop>div{display:grid;gap:4px}
 .eye{font-size:14px;font-weight:600;color:var(--red);margin-bottom:14px}
 .text{border-left:3px solid var(--red);padding:4px 0 4px 24px;white-space:pre-line;font-size:20px;line-height:1.5}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.yn .btn{flex:1;min-height:92px;font-size:30px}
@@ -57,14 +57,14 @@ h2{font-size:38px;line-height:1.05;letter-spacing:-.034em;margin-bottom:22px}
 footer{border-top:1px solid var(--rule);text-align:center;font-size:13px;color:var(--mute);padding:22px 20px 100px}
 </style>
 <main class="wrap" id="view" aria-live="polite"><p>One moment…</p></main>
-<footer>The Down Payment Assistance Help Center LLC<br>Company NMLS #2927423 · Florida Mortgage Broker License MBR8865 · Equal Housing Opportunity<br>Starbucks locations © OpenStreetMap contributors</footer>
+<footer>The Down Payment Assistance Help Center LLC<br>Company NMLS #2927423 · Florida Mortgage Broker License MBR8865 · Equal Housing Opportunity<br>Cafe locations © OpenStreetMap contributors</footer>
 </div>
 <script>{
 const $=i=>document.getElementById(i),key=location.hash.slice(1),realtor=/^r[a-f0-9]{32}$/.test(key)?key.slice(1):'';
 let slots=[],stores=[],t='',ask=false,busy=false,note='',k=null;
 const api=async b=>{const r=await fetch('https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/starbucks-meeting',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...b,...(realtor?{realtor}:{token:key})})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(j.error||'Something went wrong. Please try again.'),{code:r.status});return j};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const what=()=>['Starbucks',k.store.address||k.store.name,k.when].filter(Boolean).map(esc).join('\n');
+const what=()=>[k.store.brand||'Starbucks',k.store.address||k.store.name,k.when].filter(Boolean).map(esc).join('\n');
 const screen=(title,text,acts='')=>`<div class="two"><h2>${title}</h2><div><div class="text">${text}</div>${acts}</div></div>`;
 const btn=(a,l,c='')=>`<button class="btn ${c}" data-a="${a}">${l}</button>`;
 function realtorView(){const c=esc(k.client);
@@ -75,7 +75,7 @@ function customerView(){
  if(k)return k.status==='pending'?screen("We're confirming your meeting",what()+'\n\nWatch for a text from us.'):screen('Your meeting has been confirmed',what()+'\n\nLook out for a phone call from your preferred realtor.');
  if(!slots.length||!stores.length)return screen('No times are open right now','Please check back soon.');
  return `<div class="pick"><div class="${ask?'ask':''}"><h2>Pick a time</h2><div class="rows">${slots.map(x=>`<button type="button" aria-pressed="${t===x.at}" class="${t===x.at?'on':''}" data-t="${esc(x.at)}"><i></i><span class="date">${esc(x.day)}</span><b>${esc(x.time)}</b></button>`).join('')}</div></div>
- <div><h2>Pick a Starbucks</h2><div class="rows">${stores.map(x=>`<div class="shop"><div><b>${esc(x.name)}</b><span>${esc(x.mi)} mi</span></div><button type="button" class="btn" data-book="${esc(x.id)}">Book my meeting</button></div>`).join('')}</div></div></div>`}
+ <div><h2>Pick a cafe</h2><div class="rows">${stores.filter(x=>!(x.closed||[]).includes(t)).map(x=>`<div class="shop"><div><b>${esc(x.brand||'Starbucks')}</b><span>${esc(x.name)} · ${esc(x.mi)} mi</span></div><button type="button" class="btn" data-book="${esc(x.id)}">Book my meeting</button></div>`).join('')}</div></div></div>`}
 function draw(){$('view').innerHTML=(note?`<p class="red" role="alert" style="font-weight:600;margin-bottom:28px">${esc(note)}</p>`:'')+(realtor?realtorView():customerView())}
 async function load(b={action:'get'}){busy=true;try{const j=await api(b);if(realtor)k=j;else{k=j.booking||null;slots=j.slots||[];stores=j.stores||[]}note='';draw()}
  catch(e){if(e.code===409){t='';busy=false;await load();note=e.message;draw()}else if(b.action==='get')$('view').innerHTML=screen('We couldn\'t open this page',esc(e.message));else{note=e.message;draw()}}busy=false}

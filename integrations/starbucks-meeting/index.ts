@@ -1,4 +1,4 @@
-// Meet your realtor at a Starbucks near you. Its own function on purpose: nothing here is shared with PREPHUB or live booking.
+// Meet your realtor at a cafe near you. Its own function on purpose: nothing here is shared with PREPHUB or live booking.
 // LOCKED: texts go only to numbers in public.dpa_ready_allow.
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { applicationKey, decryptApplication } from "./crypto.mjs";
@@ -34,7 +34,8 @@ async function text(p: { id: string; phone: string; can_text: boolean; stopped_a
   }
   await db.from("dpa_ready_log").insert({ person_id: p.id, channel: "text", step, body, status, provider_id: id });
 }
-const place = (b: any) => `Starbucks\n${b.store.address || b.store.name}\n${when(b.slot)}`;
+const spot = (s: any) => s.brand || "Starbucks";
+const place = (b: any) => `${spot(b.store)}\n${b.store.address || b.store.name}\n${when(b.slot)}`;
 const STOP = "\n\nReply STOP to opt out.";
 const asRealtor = (p: any, r: any) => ({ id: p.id, phone: r.phone, can_text: true, about: p.phone });
 const say = {
@@ -45,7 +46,7 @@ const say = {
   moved: (p: any, b: any) => text(p, "meet_rescheduled", `DPA Help Center\n\nYour realtor needs to reschedule.\n\n${place(b)}\n\nTap to pick a new time:\n${PAGE}${p.token}${STOP}`),
 };
 
-// ---- Where the customer lives, and the Starbucks around it. Looked up once, then kept.
+// ---- Where the customer lives, and the cafes around it. Looked up once, then kept.
 async function home(p: any) {
   let line = "", zip = "";
   if (p.lead_id) {
@@ -69,11 +70,14 @@ async function around(p: any) {
   const had = take(await db.from("meet_places").select("*").eq("person_id", p.id).maybeSingle());
   if (had?.stores?.length && Date.now() - Date.parse(had.at) < 30 * 864e5) return had;
   const at = had ? { lat: had.lat, lng: had.lng } : await home(p); if (!at) return null;
-  // Our own copy of every Florida Starbucks, so the page never waits on anyone else.
+  // Our own copy of every Florida Starbucks and cafe, so the page never waits on anyone else.
   const seen = new Set<string>(), box = 0.5;
-  const list = take(await db.from("meet_stores").select("id,name,address,lat,lng").gte("lat", at.lat - box).lte("lat", at.lat + box).gte("lng", at.lng - box).lte("lng", at.lng + box));
-  const stores = list.map((s: any) => ({ ...s, mi: +miles(at, s).toFixed(1) })).sort((a: any, b: any) => a.mi - b.mi)
-    .filter((s: any) => !seen.has(s.name) && seen.add(s.name)).slice(0, 5);
+  const list = take(await db.from("meet_stores").select("id,name,address,lat,lng,brand,hours").gte("lat", at.lat - box).lte("lat", at.lat + box).gte("lng", at.lng - box).lte("lng", at.lng + box));
+  const near = list.map((s: any) => ({ ...s, mi: +miles(at, s).toFixed(1) })).sort((a: any, b: any) => a.mi - b.mi)
+    .filter((s: any) => !seen.has(s.name) && seen.add(s.name));
+  // Up to three cafes close by, the rest Starbucks, nearest first.
+  const cafes = near.filter((s: any) => s.brand !== "Starbucks" && s.mi <= 15).slice(0, 3);
+  const stores = [...cafes, ...near.filter((s: any) => s.brand === "Starbucks").slice(0, 5 - cafes.length)].sort((a: any, b: any) => a.mi - b.mi);
   const row = { person_id: p.id, ...at, stores, at: new Date().toISOString() };
   take(await db.from("meet_places").upsert(row).select("person_id")); return row;
 }
@@ -90,8 +94,15 @@ async function times(realtor: string, to: any) {
   const others = take(await db.from("meet_bookings").select("slot,store").eq("realtor_id", realtor).in("status", ["pending", "confirmed"])).map((o: any) => ({ at: Date.parse(o.slot), lat: o.store.lat, lng: o.store.lng }));
   return slots.filter((s: number) => reachable(s, to, phone, others, Date.now()));
 }
+// A cafe with known hours must be open for the whole hour. Hours are [open, close] in minutes, Sunday first.
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function isOpen(s: any, at: number) {
+  if (!s.hours) return true;
+  const h = s.hours[DAYS.indexOf(fmt(at, { weekday: "short" }))], [hh, mm] = fmt(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":").map(Number);
+  return !!h && hh * 60 + mm >= h[0] && hh * 60 + mm + 60 <= h[1];
+}
 const active = async (id: string) => take(await db.from("meet_bookings").select("*").eq("person_id", id).in("status", ["pending", "confirmed"]).gt("slot", new Date(Date.now() - 36e5).toISOString()).maybeSingle());
-const view = (b: any) => ({ status: b.status, when: when(b.slot), store: { name: b.store.name, address: b.store.address } });
+const view = (b: any) => ({ status: b.status, when: when(b.slot), store: { brand: spot(b.store), name: b.store.name, address: b.store.address } });
 async function reschedule(p: any, b: any) { if (await take(await db.rpc("meet_set", { p_id: b.id, p_from: "confirmed", p_to: "rescheduled" }))) await say.moved(p, b); }
 
 // ---- Every five minutes: can each realtor still make it?
@@ -138,7 +149,7 @@ Deno.serve(async (req) => {
     if (b.action === "book") {
       const store = near?.stores.find((s: any) => s.id === b.store), at = Date.parse(b.slot);
       const gone = () => reply({ error: "That time was just taken. Pick another one." }, 409);
-      if (!store || !(await times(r.id, store)).includes(at)) return gone();
+      if (!store || !isOpen(store, at) || !(await times(r.id, store)).includes(at)) return gone();
       const slot = new Date(at).toISOString(), t = take(await db.rpc("meet_book", { p_person: p.id, p_realtor: r.id, p_slot: slot, p_store: store, p_name: p.first_name, p_phone: p.phone }));
       if (!t) return gone();
       await say.ask(p, r, { slot, store, respond_token: t });
@@ -146,6 +157,6 @@ Deno.serve(async (req) => {
     }
     const slots = near?.stores.length ? pick(await times(r.id, near), (s: number) => fmt(s, { dateStyle: "short" })) : [];
     return reply({ slots: slots.map((s: number) => ({ at: new Date(s).toISOString(), day: fmt(s, { weekday: "long", month: "short", day: "numeric" }), time: fmt(s, { hour: "numeric", minute: "2-digit" }) })),
-      stores: (near?.stores || []).map((s: any) => ({ id: s.id, name: s.name, mi: s.mi })) });
+      stores: (near?.stores || []).map((s: any) => ({ id: s.id, brand: spot(s), name: s.name, mi: s.mi, closed: slots.filter((x: number) => !isOpen(s, x)).map((x: number) => new Date(x).toISOString()) })) });
   } catch (e) { console.error("starbucks-meeting", e instanceof Error ? e.message : e); return reply({ error: "Something went wrong. Please try again." }, 500); }
 });
