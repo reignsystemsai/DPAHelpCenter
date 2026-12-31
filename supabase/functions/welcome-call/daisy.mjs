@@ -11,7 +11,7 @@ const HI = (n, back) => `Hi ${n}, this is Daisy, the virtual assistant with DPA 
 export function opening({ name, kind = "first", status = {} }) {
   const n = first(name), back = kind === "callback", hi = HI(n, back), stop = stopAt(status.step), page = stop ? ` and got to ${stop.at}` : "";
   if (status.state === "submitted") return `"${hi} I see you completed your application. Congratulations!" Then go to NEXT STEP AFTER THE APPLICATION. Don't stop to ask anything first.`;
-  if (status.state === "opened") return `"${hi} ${back ? "" : "Congratulations, you're 100% ready! "}I see you started your application${page}. ${stop && status.step >= 8 ? "You're almost done!" : "Great start!"}" Then: "${stop ? stop.say + " " : ""}${status.step === 8 ? "" : "Let's get it finished. Open the email from us and tap Start my application. It takes you right back to where you stopped. Can you open it now?"}"`;
+  if (status.state === "opened") return `"${hi} ${back ? "" : "Congratulations, you're 100% ready! "}I see you started your application${page}. ${stop && status.step >= 8 ? "You're almost done!" : "Great start!"}" Then: "${Number(status.step) === 8 ? stop.say : "It saved your place, so let's get it finished. Can you open the email from us now?"}"`;
   if (back) return `"${hi} I see your application isn't started yet, so let's do it together. It takes about 5 to 10 minutes. Can you open your email now?"`;
   return kind === "retry" ? `"${hi} Congratulations on being 100% ready!" Then: "Your next step is your application. We emailed you the link, and it takes about 5 to 10 minutes. Can you start it now?"`
     : `"${hi} You just filled out our form. Congratulations, you're 100% ready!" Then: "Your next step is your application. We just emailed you the link, and it takes about 5 to 10 minutes. Can you start it now?"`;
@@ -19,8 +19,12 @@ export function opening({ name, kind = "first", status = {} }) {
 export const nextStep = (status = {}) => status.booked ? `"Your next step is your call with a DPA specialist, ${status.booked}. They'll go over your numbers with you, so have your questions ready." Then go to the GOODBYE.`
   : `"Your next step is a call with a DPA specialist to go over your numbers. I'm texting you the link to pick your time." Call text_booking_link. If it says sent: "It's on its way. Pick the time that works best for you." If it was not sent: ask what day and time work for them, save it with save_note, and say "I'll have our team set that up and call you." Then go to the GOODBYE.`;
 const WHERE = (s = {}) => s.state === "submitted" ? "They COMPLETED and sent in their application." : s.state === "opened" ? `They STARTED their application and have not finished it.${stopAt(s.step) ? ` They stopped at the page called ${stopAt(s.step).page}. The help for that page: ${stopAt(s.step).say}` : ""}` : "They have NOT started their application.";
-export const voicemail = ({ name, kind }) => kind === "callback"
+export const voicemail = ({ name, kind, status = {} }) => status.state === "submitted"
+  ? `Hi ${first(name)}, this is Daisy, the virtual assistant with DPA Help Center. Congratulations on finishing your application! ${status.booked ? `Your next step is your call with a DPA specialist, ${status.booked}.` : "Your next step is a call with a DPA specialist to go over your numbers. We sent you the link to pick your time."} If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`
+  : kind === "callback"
   ? `Hi ${first(name)}, it's Daisy, the virtual assistant with DPA Help Center. I'm calling back about your application, like we said. If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`
+  : status.state === "opened"
+  ? `Hi ${first(name)}, this is Daisy, the virtual assistant with DPA Help Center. I see you started your application. Great start! It saved your place, and the link is in your email. If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`
   : `Hi ${first(name)}, this is Daisy, the virtual assistant with DPA Help Center. Congratulations, you're 100% ready! Your application link is in your email. It takes about 5 to 10 minutes. If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`;
 export function welcomeBrief({ name, kind = "first", now, status = {} }) {
   const n = first(name), going = status.state === "opened", verb = going ? "finish" : "start";
@@ -47,7 +51,7 @@ START: your first line has already been said: "Hi, is ${n} available?" Don't say
 
 OPENING: ${opening({ name, kind, status })} Then stop and listen.
 NEXT STEP AFTER THE APPLICATION, only when they completed it: ${nextStep(status)}
-YES, THEY CAN DO IT NOW: call starting_now silently, then say: "Great! Open the email from DPA Help Center and tap Start my application. I'll wait while you open it." Stay quiet and give them time.
+YES, THEY CAN DO IT NOW: call starting_now silently, then say: "${going ? `Perfect. Tap Start my application. ${stopAt(status.step)?.say || "It takes you right back to where you stopped."} I'll wait while you open it.` : "Great! Open the email from DPA Help Center and tap Start my application. I'll wait while you open it."}" Stay quiet and give them time.
 - They're looking and haven't said anything: ask once, "Do you see it?"
 - THEY SEE IT, or it's open: "Perfect. You can take it from there." Then go to SET THE FOLLOW-UP.
 - THEY DON'T SEE IT: call send_link_email right away. It takes a second or two. If it says sent, say: "${RESEND}" If it says it was not sent: "It didn't go through from my end. I'll have our team send it to you." Never say you sent it unless the result says sent. Never tell them to look in spam or junk.
@@ -114,12 +118,12 @@ Never use preambles. Use tools silently, with nothing said before or about them.
 - The line closes by itself after your goodbye, so never say "goodbye", "bye", "take care" or "have a nice day" until you are completely finished.`;
 }
 export const TRANSFER = { line: "Of course. One moment while I connect you.", line_es: "Claro. Un momento, le comunico.", missed: "I'm sorry, nobody could get to the phone. Someone from our team will call you back. You can also reach us at 8 3 3, 3 0 2, 8 9 5 3. Goodbye." };
-export function welcomeClosings({ name, kind }) {
+export function welcomeClosings({ name, kind, status }) {
   const adios = "Gracias por tu tiempo. Será un gusto trabajar contigo. Que tengas un buen día. Adiós.";
   return { started: GOODBYE, callback: GOODBYE, finished: GOODBYE, talked: GOODBYE, started_es: adios, callback_es: adios, finished_es: adios, talked_es: adios,
     not_interested: "I understand. Thank you for your time. Have a nice day. Goodbye.", not_interested_es: "Entiendo. Gracias por tu tiempo. Que tengas un buen día. Adiós.",
     stopped: "Of course. I'll take you off our call list. Take care. Goodbye.", stopped_es: "Claro. Te quito de nuestra lista de llamadas. Cuídate. Adiós.",
-    wrong_person: "No problem, thank you. Have a nice day. Goodbye.", wrong_person_es: "No hay problema, gracias. Que tenga un buen día. Adiós.", voicemail: voicemail({ name, kind }) };
+    wrong_person: "No problem, thank you. Have a nice day. Goodbye.", wrong_person_es: "No hay problema, gracias. Que tenga un buen día. Adiós.", voicemail: voicemail({ name, kind, status }) };
 }
 const tool = (name, description, properties = {}) => ({ type: "function", name, description, parameters: { type: "object", properties, required: Object.keys(properties), additionalProperties: false } });
 export const welcomeTools = () => [

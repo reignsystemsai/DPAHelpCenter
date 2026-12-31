@@ -1,7 +1,7 @@
 // Lead to closing, step by step. Each step shows what goes out when they are engaged, when they are not, and when they are on hold.
 // The words come from the same file that sends them, with a sample client filled in. The timing matches home_ladder() in the database.
-import { CALLS, HOLDS, ROAD, STAFF, trackLetter, trackText } from './home-track.mjs?v=2';
-import { shownNo } from './road.mjs?v=3';
+import { CALLS, HOLDS, ROAD, STAFF, trackLetter, trackText } from './home-track.mjs?v=3';
+import { shownNo } from './road.mjs?v=4';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && x !== '' && e.append(x)); return e; };
 const X = { first: 'Maria', last: 'Lopez', phone: '3055550100', city: 'Miami', price: 400000, realtor: 'Ana Diaz', in_house: false, papers: [['Photo ID', 1], ['Pay stubs', 0], ['W-2s', 0], ['Bank statements', 0]].map(([label, done]) => ({ label, done: !!done })), book: '[their booking page]', docs: '[their documents]', meet: '[pick a time with the realtor]', home: '[their home purchase page]', app: '[their application]', called: '[tap when called]' };
@@ -19,7 +19,7 @@ const ME = [5, 8, 11, 13, 15]; // on these, the check back goes to the team
 const PLAN = (n, ready) => { const r = (...i) => i.map(q => ready[q]).filter(Boolean); return [null,
   ['Never opened the application, or missed Daisy’s call', r(0, 1, 6), [...r(7, 9, 11, 13, 14, 16), again(1), ...r(19, 20, 21, 29, 30)], [['If savings or price is the problem', r(2, 3, 4, 5)]]],
   ['The exact page they stopped on', r(17, 18, 31), [...r(8, 10, 12, 15), again(2), ...r(22, 23, 24, 25, 26, 27, 28)]],
-  ['No call booked, or they missed it', [note('They book: the confirmation and reminders come from your booking page.')], [item('book2', 'text', '24 hours'), item('book3', 'call', '48 hours'), item('book5', 'email', 'Day 4'), monthly]],
+  ['No call booked, or they missed it', [note('They book: the confirmation and reminders come from your booking page.')], [item('book2', 'text', 'The next day'), item('book3', 'call', 'The next day · 6 PM'), item('book5', 'email', 'Day 4'), monthly]],
   ['The papers still missing, by name', [item('papers1', 'text', 'Right after your call', 'Papers missing'), item('papersin', 'text', 'When every paper is in')], [item('papers2', 'text', '24 hours'), item('papers4', 'call', '48 hours'), item('papers6', 'text', 'Day 4'), monthly]],
   ['Sent to the lender, no answer yet', [item('approved', 'email', 'You push Send congratulations', 'The letter is attached'), item('approved', 'text', 'You push Send congratulations'), item('approvedcall', 'call', '10 minutes later')], [team('owner', 'stucklender', '48 hours')]],
   ['Approved, but hasn’t talked with the realtor', [item('meetday', 'text', 'The morning they meet')], [item('meet2', 'text', '24 hours'), item('meet3', 'call', '48 hours'), item('meet4', 'text', 'Day 4'), monthly], [['To your team', [team('realtor', 'approved', 'You push Send congratulations'), team('realtor', 'called1', '1 hour, no call yet'), team('realtor', 'time', 'They give Daisy a day and time'), team('owner', 'calledeod', '6 PM, still no call')]]]],

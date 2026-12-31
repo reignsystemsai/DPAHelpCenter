@@ -13,7 +13,7 @@ for (const [stage, letter] of Object.entries(READY_LETTERS).filter(([k]) => k !=
     assert.ok(e.html.includes(publisher.address) && e.html.includes(`href="${publisher.unsubscribeUrl}"`));
     assert.deepEqual(e.ctas.map(([l]) => l), letter.buttons);
     if (stage === "nosave") assert.doesNotMatch(e.html + e.text, /Book my call|\/book\//); else assert.match(e.html, /Book my call/);
-    assert.doesNotMatch(e.subject + e.text, /[—⏰👀🏡]|\{|undefined|STARTED|Reel|Georgia|payment and closing/);
+    assert.doesNotMatch(e.subject + e.text, /[—⏰👀🏡]|\{|undefined|STARTED|Reel|Georgia|payment and closing/u);
     if (state !== "FL") assert.doesNotMatch(e.text, /\$[1-9]|Hometown/);
   }
   const plain = renderDpaReadinessEmail(stage, { ...publisher, ...links, firstName: "" });

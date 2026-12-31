@@ -75,7 +75,12 @@ export async function makeJourneyEmail(db:any,job:any,settings:{business:string,
  }
  const stage=stageFor(job.step);
  if(!stage)throw Error("Unknown DPA readiness milestone");
- let near;
+ let near,booked="";
+ if(stage==="submitted"){
+   // Already picked a time: the letter says when. If that can't be read, they get the regular one.
+   const {data,error}=await db.rpc("dpa_booked_call",{p_lead:job.lead_id});
+   if(error)console.error("dpa-journey booked call",error.message);else booked=String(data||"");
+ }
  const {buttons}=letterWords(stage),needs=(label:RegExp)=>buttons.some((b:string)=>label.test(b));
  const app=needs(/application/)?await application(db,job.lead_id):undefined;
  if(stage==="ready" && app) {
@@ -87,7 +92,7 @@ export async function makeJourneyEmail(db:any,job:any,settings:{business:string,
    if(instagramHandoff(lead.assessment)) return instagramEmail(job.first_name,tracking?tracking.link(app):app,settings);
  }
  return renderDpaReadinessEmail(stage,{
-  ...settings,short:near,firstName:job.first_name,bookUrl:await bookingLink(job.lead_id),
+  ...settings,short:near,booked,firstName:job.first_name,bookUrl:await bookingLink(job.lead_id),
   workshopUrl:needs(/video/)?await workshop(db,job.lead_id,job.workshop_id):undefined,
   applicationUrl:app&&tracking?tracking.link(app):app
  });
