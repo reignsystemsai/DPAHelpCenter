@@ -13,8 +13,9 @@
       ['Still needs', b.dpaReady ? 'Nothing, 100% ready' : [...new Set((b.focus || []).map(f => NEED[String(f).toLowerCase()] || plain(f)))].join(', ')], ['Came from', b.source + (a.utm_term ? ' · searched “' + a.utm_term + '”' : '')], ['Came in', b.cameIn]];
   };
   // say: { call, text, email, app }. call 'terms' means they may call us, but Daisy may not call them.
-  const agreed = say => [['Calls', { yes: 'Agreed', terms: 'Only when they call us', no: 'Didn’t agree' }[say.call]], ['Texts', { yes: 'Agreed', no: 'Didn’t agree' }[say.text]], ['Emails', { yes: 'Agreed', no: 'Didn’t agree' }[say.email]]];
-  const tile = ([label, value], none) => { const d = document.createElement('div'), s = document.createElement('span'), v = document.createElement('strong'); d.className = 'detail'; s.textContent = label; v.textContent = value || none; if (/^(Didn’t agree|Only when)/.test(value || '')) v.style.color = '#D22630'; d.append(s, v); return d; };
+  const SAID = { yes: 'Agreed', terms: 'Only when they call us', no: 'Didn’t agree', stopped: 'Asked us to stop' };
+  const agreed = say => [['Calls', SAID[say.call]], ['Texts', SAID[say.text]], ['Emails', SAID[say.email]]];
+  const tile = ([label, value], none) => { const d = document.createElement('div'), s = document.createElement('span'), v = document.createElement('strong'); d.className = 'detail'; s.textContent = label; v.textContent = value || none; if (/^(Didn’t agree|Only when|Asked us)/.test(value || '')) v.style.color = '#D22630'; d.append(s, v); return d; };
   const section = (title, rows, none) => {
     const s = document.createElement('section'), b = document.createElement('button'), body = document.createElement('div'), grid = document.createElement('div'); s.className = 'drawer-section'; b.className = 'drawer-section-toggle'; b.type = 'button'; b.setAttribute('aria-expanded', 'true'); b.innerHTML = '<span></span><i>⌄</i>'; b.firstChild.textContent = title;
     body.className = 'drawer-section-body'; grid.className = 'detail-grid'; grid.append(...rows.map(r => tile(r, none))); body.append(grid); s.append(b, body); b.onclick = () => b.setAttribute('aria-expanded', String(!s.classList.toggle('collapsed'))); return s;
