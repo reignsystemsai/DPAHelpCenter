@@ -49,6 +49,11 @@ function intakeAttribution(payload: Record<string, unknown>) {
   return { ...fields, referrer };
 }
 
+// The site sends "fthomebuyers.com" and the iPhone app sends "FT Homebuyers iPhone app".
+function fromFtHomebuyers(payload: Record<string, unknown>) {
+  return /^(fthomebuyers\.com|FT Homebuyers iPhone app)$/.test(clean(payload.site, 60));
+}
+
 function bool(value: unknown): boolean | null {
   if (value === true || value === "Yes") return true;
   if (value === false || value === "No") return false;
@@ -421,7 +426,7 @@ Deno.serve(async (req: Request) => {
           first_home: "no",
           first_time_buyer: "no",
           submit_type: "repeat_buyer_capture",
-          source: "DPA Help Center Desktop Funnel",
+          source: fromFtHomebuyers(payload) ? "FT Homebuyers" : "DPA Help Center Desktop Funnel",
           state,
           city,
           zip,
@@ -476,7 +481,7 @@ Deno.serve(async (req: Request) => {
     delete payload.manychat;
     Object.assign(payload, intakeAttribution(payload));
     const campaignSource = clean(payload.utm_source,150);
-    payload.source = /^(ig|instagram|instagram\.com)$/i.test(campaignSource) ? "Instagram (website)" : "DPA Help Center Desktop Funnel";
+    payload.source = /^(ig|instagram|instagram\.com)$/i.test(campaignSource) ? "Instagram (website)" : fromFtHomebuyers(payload) ? "FT Homebuyers" : "DPA Help Center Desktop Funnel";
     payload.website_readiness_submitted_at = new Date().toISOString();
 
     // SMS permission is separate from phone/email contact details. Never infer opt-in.
