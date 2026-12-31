@@ -83,3 +83,8 @@ html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
 #fields>a{display:inline-block;margin:0 0 22px}
 
 #application-code{display:grid;gap:14px;max-width:420px;margin:22px 0}#application-code input{height:58px;font-size:28px;letter-spacing:.18em}#application-code .primary{min-height:56px;font-size:17px}
+
+/* People who came from fthomebuyers.com */
+html:not(.ft) .ft-only,html.ft .dpa-only{display:none!important}
+.ft .brand .logo{height:44px}.powered{margin-top:44px;padding:28px 20px 32px;border-top:4px solid var(--red);background:var(--navy);color:#CBDAF0;text-align:center}.powered p{max-width:760px;margin:0 auto;font-size:13px;line-height:1.6}.powered p:first-child{margin-bottom:8px;font-size:18px}.powered b{color:#fff;font-weight:600}
+@media(min-width:900px){.ft .brand .logo{height:56px}}

@@ -262,6 +262,7 @@
   }
   function invitationLink() {
     const url = new URL('/application/','https://www.dpahelpcenter.com');
+    if (window.DpaApplicationBrand?.ft) url.searchParams.set('from','ft');
     url.searchParams.set('coBorrower',jointInvitation);
     const share = document.createElement('input');
     share.type='url';share.value=url.href;share.readOnly=true;share.setAttribute('aria-label','Co-borrower link');
@@ -539,7 +540,7 @@
       draft.borrowers.forEach(person=>{
         if (person.ssn) {person.ssnOnFile = true;person.ssn = '';}
       });
-      if (exit) {location.assign(coBorrowerOnly?location.pathname+location.search:'/');return;}
+      if (exit) {location.assign(coBorrowerOnly?location.pathname+location.search:window.DpaApplicationBrand?.home||'/');return;}
       step=target;status.textContent='Saved';if(redraw)render();
     } catch(error) {status.textContent=error.message;previousFocus?.focus?.();if(!redraw)throw error;}
     finally {busy=false;editor.inert=false;el('steps').inert=false;}
@@ -763,6 +764,7 @@
   async function openApplication(session,selectedLead,leadReference='') {
     token=session.access_token;
     const result=await request('load',selectedLead?{leadId:selectedLead}:{leadReference});
+    if (!coBorrowerOnly) window.DpaApplicationBrand?.set(result.brand);
     qa=result.qa===true;
     // The same list the server checks (supabase/functions/prephub-application/complete.mjs).
     rules=await import('/supabase/functions/prephub-application/complete.mjs?v=4');

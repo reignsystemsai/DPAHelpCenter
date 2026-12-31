@@ -1,2 +1,4 @@
-import test from "node:test"; import assert from "node:assert/strict"; import { sourceOf } from "../manager/lead-source.mjs";
+import test from "node:test"; import assert from "node:assert/strict"; import { sourceOf, fromFt } from "../manager/lead-source.mjs";
 test("Google and Instagram clients are told apart", () => { for (const a of [{ gclid: "x" }, { referrer: "https://www.google.com" }, { utm_source: "google" }]) assert.equal(sourceOf(a), "G"); for (const a of [{ utm_source: "instagram" }, { utm_source: "ig" }, { referrer: "https://l.instagram.com" }, { source: "Instagram (website)" }, { manychat: {} }]) assert.equal(sourceOf(a), "IG"); for (const a of [null, {}, { referrer: "direct" }]) assert.equal(sourceOf(a), ""); });
+
+test("clients from fthomebuyers.com are tagged, on their latest visit", () => { assert.ok(fromFt({ site: "fthomebuyers.com" })); assert.ok(fromFt({ latest_booking: { site: "fthomebuyers.com" } })); assert.ok(fromFt({ site: "FT Homebuyers iPhone app" })); for (const a of [null, {}, { site: "dpahelpcenter.com" }, { source: "DPA Help Center Desktop Funnel" }]) assert.ok(!fromFt(a)); });

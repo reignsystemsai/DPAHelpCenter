@@ -188,6 +188,7 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
       const record=await result.json();
       if (!panel.isConnected || panel.closest('[aria-hidden=true]')) return;
       status.textContent='Submitted '+new Date(record.submittedAt).toLocaleString();
+      appendValue('Came from',record.cameFrom);
       const checklist=uwmChecklist(record);
       details.append(checklist);
       record.draft.borrowers.forEach(({ssn,ssnOnFile,...borrower},index)=>{

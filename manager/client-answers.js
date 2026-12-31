@@ -10,7 +10,7 @@
     const a = b.assessment || {}, years = Array.isArray(a.tax_years_filed) ? a.tax_years_filed : null;
     return [['Saved toward a home', SAVED[a.savings_range]], ['People in the home', a.household_size >= 6 ? '6+' : a.household_size || ''], ['Job history', WORK[b.employment] || plain(b.employment)], ['How they’re paid', PAY[a.pay_type]],
       ['Healthcare, school, first responder or military', a.hometown_job === undefined ? '' : yes(a.hometown_job)], ['Taxes filed', years?.length ? years.join(', ') : years ? 'Didn’t file' : b.taxes === 'filed_2_years' ? 'Last 2 years' : plain(b.taxes)], ['First home', yes(a.first_home)],
-      ['Still needs', b.dpaReady ? 'Nothing, 100% ready' : [...new Set((b.focus || []).map(f => NEED[String(f).toLowerCase()] || plain(f)))].join(', ')], ['Came from', b.source + (a.utm_term ? ' · searched “' + a.utm_term + '”' : '')], ['Came in', b.cameIn]];
+      ['Still needs', b.dpaReady ? 'Nothing, 100% ready' : [...new Set((b.focus || []).map(f => NEED[String(f).toLowerCase()] || plain(f)))].join(', ')], ['Came from', (/^(fthomebuyers\.com|FT Homebuyers iPhone app)$/.test(a.latest_booking?.site || a.site || '') ? 'FT Homebuyers' : b.source) + (a.utm_term ? ' · searched “' + a.utm_term + '”' : '')], ['Came in', b.cameIn]];
   };
   // say: { call, text, email, app }. call 'terms' means they may call us, but Daisy may not call them.
   const SAID = { yes: 'Agreed', terms: 'Only when they call us', no: 'Didn’t agree', stopped: 'Asked us to stop' };
