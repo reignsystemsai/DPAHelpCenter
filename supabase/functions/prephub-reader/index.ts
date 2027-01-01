@@ -27,7 +27,7 @@ Deno.serve(async(req:Request)=>{
   if(body.action!=='read'||!uuid(body.id))throw new Problem('Choose a saved file.');
   const done=await db.from('prephub_reads').select('facts').eq('document_id',body.id).eq('lead_id',leadId).maybeSingle();if(done.error)throw done.error;if(done.data)return reply({facts:done.data.facts});
 
-  const key=Deno.env.get('ANTHROPIC_API_KEY');if(!key)return reply({facts:null,off:true});
+  const key=Deno.env.get('PREPHUB_READER_KEY');if(!key)return reply({facts:null,off:true});
   const since=new Date(Date.now()-864e5).toISOString(),[mine,all]=await Promise.all([db.from('prephub_reads').select('document_id',{count:'exact',head:true}).eq('lead_id',leadId).gte('created_at',since),db.from('prephub_reads').select('document_id',{count:'exact',head:true}).gte('created_at',since)]);
   if(mine.error||all.error)throw mine.error||all.error;if((mine.count||0)>=DAY_LEAD||(all.count||0)>=DAY_ALL)return reply({facts:null,busy:true});
 
