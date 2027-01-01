@@ -36,6 +36,12 @@ async function openEntry(){
 }
 
 const begin=()=>openEntry().catch(error=>{
+ // They have a password now, or the link is old. Same place, one step: sign in with their email filled in. Still signed in? Straight in.
+ if(error.signin?.email){
+  try{localStorage.setItem("dpa_prephub_email",error.signin.email);localStorage.setItem("dpa_prephub_require_email","1");if(!error.signin.password)sessionStorage.setItem("dpa_prephub_oldlink","1");}catch{/* They can type it. */}
+  const next=new URL("/prephub/",location.origin);if(["overview","credit","income","employment","taxes","documents","savings","money"].includes(view))next.searchParams.set("view",view);
+  return location.replace(next.href);
+ }
  statusNode.textContent=error.message;
  document.querySelector("#fallback").hidden=false;
 });

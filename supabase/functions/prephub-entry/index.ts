@@ -7,13 +7,14 @@ const cors={"Access-Control-Allow-Origin":site,"Access-Control-Allow-Headers":"c
 const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:cors});
 
-async function exchange(token:string){
+async function exchange(token:string,have=""){
  let {data:recipient,error}=await db.rpc("prephub_redeem_entry_link",{p_token:token});
  if(!error&&!recipient)({data:recipient,error}=await db.rpc("prephub_credit_qa_redeem",{p_token:token}));
  if(error)throw Error("Sign-in is temporarily unavailable.");
  if(!recipient)return null;
  // A link from their email proves it is theirs. The no-code link from the website does not, so it is left out.
- const proved=await db.rpc("prephub_email_proved",{p_email:recipient.email,p_token:token});
+ const proved=await db.rpc("prephub_email_proved",{p_email:recipient.email,p_token:token,
+   p_same:!!have&&(await db.auth.getUser(have)).data.user?.email?.toLowerCase()===String(recipient.email).toLowerCase()});
  if(proved.error)throw Error("Sign-in is temporarily unavailable.");
  const generated=await db.auth.admin.generateLink({type:"magiclink",email:recipient.email});
  if(generated.error||!generated.data.properties?.hashed_token)throw Error("Could not open your account. Request a fresh link.");
@@ -78,11 +79,13 @@ Deno.serve(async request=>{
  try{
   if(new URL(request.url).searchParams.get("action")==="test-doug")return await testDoug(request);
   const raw=await request.text();
-  if(raw.length>250)return reply({error:"Invalid sign-in request"},400);
-  const {token}=JSON.parse(raw);
+  if(raw.length>6000)return reply({error:"Invalid sign-in request"},400);
+  const {token,have}=JSON.parse(raw);
   if(typeof token!=="string"||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(token))
    return reply({error:"This sign-in link is invalid."},400);
-  const exchanged=await exchange(token);
+  const exchanged=await exchange(token,typeof have==="string"?have:"");
+  // They have a password now, or the link is too old: send them to sign in with their email filled in.
+  if(!exchanged){const {data:who}=await db.rpc("prephub_entry_link_signin",{p_token:token});if(who?.email)return reply({error:"Sign in to open your PREPHUB.",signin:who},409);}
   // Already opened, and there is saved work behind it: they get a code at their own email instead of a form to fill out.
   if(!exchanged){const {data:owner}=await db.rpc("prephub_entry_link_owner",{p_token:token});if(owner?.email)return reply({error:"This sign-in link was already used.",resume:owner},409);}
   return exchanged?reply(exchanged):reply({error:"This sign-in link expired or was already used."},404);

@@ -24,12 +24,13 @@ Deno.serve(async req=>{
    return reply({ai_configured:!!key,email_configured:!!Deno.env.get('RESEND_API_KEY'),...(body.verify_ai===true?{model,model_access_verified:modelCheck?.accepted||false,model_check_status:modelCheck?.status||0}:{})});
   }
   if(preview)return reply({error:'Use your signed-in PrepHub account for private actions'},403);
-  if(action==='send_login'){
+  if(action==='send_login'||action==='send_reset'){
+   const reset=action==='send_reset';
    const email=clean(body.email,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({error:'Enter a valid email'},400);
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email)))).map(b=>b.toString(16).padStart(2,'0')).join('');
    const limit=await db.rpc('reserve_workbook_login',{p_email_hash:hash});if(limit.error)throw limit.error;if(!limit.data)return reply({error:'Please wait before requesting another sign-in code'},429);
    const lead=await db.from('prephub_leads').select('id').ilike('email',email).limit(1).maybeSingle();if(lead.error)throw lead.error;
-   const generic={message:'If this email has a PrepHub profile, a sign-in code has been sent.'};if(!lead.data){const invited=await db.from('prephub_shares').select('id').eq('email',email).neq('status','off').limit(1).maybeSingle();if(invited.error)throw invited.error;if(!invited.data)return reply(generic);}
+   const generic={message:reset?'If this email has a PREPHUB, a link has been sent.':'If this email has a PrepHub profile, a sign-in code has been sent.'};if(!lead.data){const invited=await db.from('prephub_shares').select('id').eq('email',email).neq('status','off').limit(1).maybeSingle();if(invited.error)throw invited.error;if(!invited.data)return reply(generic);}
    const key=Deno.env.get('RESEND_API_KEY');if(!key)return reply({error:'Email sign-in is temporarily unavailable'},503);
    const link=await db.auth.admin.generateLink({type:'magiclink',email});if(link.error||!link.data.properties?.email_otp)return reply({error:'Sign-in is temporarily unavailable'},503);
    const code=link.data.properties.email_otp;
@@ -37,7 +38,25 @@ Deno.serve(async req=>{
    // The button opens the code box for this email. It never carries the code, so a forwarded or scanned link can't sign anyone in.
    const invite=/^[0-9a-f-]{36}$/i.test(clean(body.invite,40))?'?invite='+clean(body.invite,40):'';
    const box='https://www.dpahelpcenter.com/prephub/'+invite+'#code='+btoa(String.fromCharCode(...new TextEncoder().encode(email))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+   // The reset key sits after the #, so it never reaches a server log, and opening the link alone changes nothing.
+   if(reset){
+    const key2=link.data.properties.hashed_token,url='https://www.dpahelpcenter.com/prephub/#reset='+key2+'.'+box.split('#code=')[1];
+    const mail=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:'Create your new PREPHUB password',html:renderDpaAccessEmail("password-reset",{...publisher,accessUrl:url}),text:`Tap this link to create your new PREPHUB password. It works once.\n\n${url}\n\nIf you didn’t ask for this, you can ignore this email.`})});
+    if(!mail.ok)return reply({error:'The link could not be sent. Please try again later.'},503);return reply(generic);
+   }
    const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:`${code} is your PREPHUB sign-in code`,html:renderDpaAccessEmail("workbook-code",{...publisher,code,accessUrl:box}),text:`Your PREPHUB sign-in code is ${code}.\n\nCopy it, then enter it here: ${box}\n\nUse it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
+  }
+  if(action==='reset_password'){
+   const password=typeof body.password==='string'?body.password:'';if(password.length<8||new TextEncoder().encode(password).length>72)return reply({error:'Use 8 to 72 characters.'},400);
+   const auth=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{auth:{persistSession:false}});
+   const opened=await auth.auth.verifyOtp({token_hash:clean(body.key,200),type:'email'});
+   if(opened.error||!opened.data.session)return reply({error:'That link doesn’t work anymore. Ask for a new one.'},401);
+   const s=opened.data.session,proved=await db.rpc('prephub_email_proved',{p_email:s.user.email,p_keep:sessionId(s.access_token)});if(proved.error)throw proved.error;
+   const done=await db.auth.admin.updateUserById(s.user.id,{password,user_metadata:{...s.user.user_metadata,pw:true}});
+   // The link is used up now, so even a password that was turned down still signs them in to try again.
+   const claim=await db.from('prephub_leads').update({user_id:s.user.id,claimed_at:new Date().toISOString()}).ilike('email',s.user.email!).is('user_id',null);if(claim.error)throw claim.error;
+   if(!done.error)await auth.auth.signOut({scope:'others'});
+   return reply({saved:!done.error,session:{access_token:s.access_token,refresh_token:s.refresh_token}});
   }
   if(action==='set_password'){
    const token=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,''),who=token?await db.auth.getUser(token):null;if(!who?.data.user)return reply({error:'Sign in again, then create your password.'},401);

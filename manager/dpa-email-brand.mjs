@@ -70,6 +70,11 @@ export function renderDpaAccessEmail(kind, context) {
       title: "Your DPA Help Center application sign-in code",
       bodyHtml: "<p>Enter this one-time code on the DPA Help Center application page.</p>" + codeHtml + "<p>If you did not request this code, you can ignore this email.</p>"
     },
+    "password-reset": {
+      title: "Create a new password.",
+      bodyHtml: "<p>Tap the button to create your new PREPHUB password. Then you’re right back in.</p><p>The link works once. If you didn’t ask for this, you can ignore this email and your password stays the same.</p>",
+      actions: [{label:"Create my new password",url:context.accessUrl}]
+    },
     "workbook-code": {
       title: "Your PREPHUB sign-in code",
       bodyHtml: codeHtml + "<p>Copy the code, tap the button, and paste it in.</p><p>Use it only in PREPHUB. Do not share it with anyone.</p>",

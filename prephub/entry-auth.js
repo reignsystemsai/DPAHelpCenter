@@ -6,13 +6,15 @@ window.dpaPersonalEntry = (() => {
 
   async function redeem(client, token, destination) {
     if (!uuid.test(token || "")) throw Error("Open the personal sign-in link from your message.");
+    // Already signed in on this browser? Say so, and nothing about their sign-in changes.
+    const have = (await client.auth.getSession().catch(() => null))?.data?.session?.access_token;
     const response = await fetch(service + "/functions/v1/prephub-entry", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({token}),
+      body: JSON.stringify(have ? {token, have} : {token}),
     });
     const entry = await response.json();
-    if (!response.ok) throw Object.assign(Error(entry.error || "Could not open your account."), {resume: entry.resume || null});
+    if (!response.ok) throw Object.assign(Error(entry.error || "Could not open your account."), {resume: entry.resume || null, signin: entry.signin || null});
     if (!entry.lead_id || !["prephub", "application"].includes(entry.destination) ||
         (destination && entry.destination !== destination)) {
       throw Error("This sign-in link does not open this page. Use the link from your message.");
