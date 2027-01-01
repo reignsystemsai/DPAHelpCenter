@@ -1,11 +1,11 @@
 // Motherboard: Today, Texts, Emails, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
-import { road, shownNo } from './road.mjs?v=6';
-import { stepBody } from './steps.mjs?v=5';
+import { road, shownNo } from './road.mjs?v=7';
+import { stepBody } from './steps.mjs?v=6';
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
-import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=103';
+import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=104';
 import { inboxes } from './inboxes.mjs?v=4';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';

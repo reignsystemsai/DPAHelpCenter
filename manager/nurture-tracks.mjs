@@ -8,7 +8,7 @@ import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=102';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
 import { stopAt } from './application-stops.mjs';
-import { stepsCard } from './steps.mjs?v=5';
+import { stepsCard } from './steps.mjs?v=6';
 import { READY_LETTERS, FIRST_DAYS, firstDaysText, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=102';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
 import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=102';
