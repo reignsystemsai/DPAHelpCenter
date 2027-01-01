@@ -1424,5 +1424,6 @@ async function readOld(){if(!liveOn)return;const done=S.readIds??=[],todo=[];
  S.people.forEach(p=>p.jobs.forEach(j=>{const all=Object.keys(j.files).filter(q=>/^pay/.test(q)).flatMap(q=>j.files[q]);if(all.length<2||!all.some(x=>x.to))return;all.sort((a,b)=>(b.to||'').localeCompare(a.to||''));for(let q=0;q<5;q++)j.files['pay'+q]=[];all.forEach((x,i)=>j.files['pay'+Math.min(i,4)].push(x));}));
  if(typing()&&!hit)return;if(hit)for(const p of S.people)p.types.w2=true;draw();paint(1);changed();}
 
-boot();start2().catch(x=>{document.body.classList.remove('load'),document.body.classList.add('out');$('gate').hidden=false;$('gt').textContent='We couldn’t open it yet.';$('gmsg').textContent=x.message;});
+// Opening the emailed link on another device signs this one out on purpose. They get the normal sign-in box, not an error.
+boot();start2().catch(async x=>{if(x.code===401){await db.auth.signOut({scope:'local'}).catch(()=>{});return signIn();}document.body.classList.remove('load'),document.body.classList.add('out');$('gate').hidden=false;$('gt').textContent='We couldn’t open it yet.';$('gmsg').textContent=x.message;});
 }</script></body></html>
