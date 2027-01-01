@@ -27,14 +27,15 @@ function choose(now, ...taps) {
 test('only the needed years earn the tax points', () => {
   assert.equal(choose(NOW, 2025, 2024).tax_returns_2yrs, true);
   assert.equal(choose(NOW, 2025, 2024).tax_return_history, 'filed_2_years');
-  const one = choose(NOW, 2024, 2026); assert.equal(one.tax_returns_2yrs, false); assert.equal(one.tax_return_history, 'filed_1_year'); assert.deepEqual(one.tax_years_filed, [2024, 2026]);
-  assert.equal(choose(NOW, 2025, 2026).tax_returns_2yrs, false); // 2026 can't be filed until 2027
+  const one = choose(NOW, 2024); assert.equal(one.tax_returns_2yrs, false); assert.equal(one.tax_return_history, 'filed_1_year'); assert.deepEqual(one.tax_years_filed, [2024]);
+  for (const day of ['2027-01-01T15:00:00Z', '2027-01-31T15:00:00Z']) { assert.deepEqual(site(new Date(day)).offered, [2024, 2025]); assert.equal(choose(new Date(day), 2025).tax_returns_2yrs, false); assert.equal(choose(new Date(day), 2025, 2024).tax_returns_2yrs, true); }
+  assert.deepEqual(site(new Date('2027-02-01T15:00:00Z')).offered, [2024, 2025, 2026]); assert.deepEqual(site(new Date('2027-05-01T15:00:00Z')).offered, [2025, 2026]);
   assert.equal(choose(new Date('2027-02-10T15:00:00Z'), 2026, 2025).tax_returns_2yrs, true);
   assert.equal(choose(new Date('2027-05-01T15:00:00Z'), 2025).tax_returns_2yrs, false);
 });
-test('The form shows 2024, 2025 and 2026, and Didn’t file clears them, and un-tapping everything blocks the button', () => {
+test('The form shows only years people can have filed, and Didn’t file clears them, and un-tapping everything blocks the button', () => {
   const none = choose(NOW, 2025, 'not_filed_recently'); assert.deepEqual([none.tax_years_filed, none.tax_return_history, none.tax_returns_2yrs], [[], 'not_filed_recently', false]);
-  assert.deepEqual(none.tax_years_asked, [2024, 2025, 2026]);
+  assert.deepEqual(none.tax_years_asked, [2024, 2025]);
   assert.equal(choose(NOW, 'not_filed_recently', 2025).tax_return_history, 'filed_1_year');
   assert.equal(choose(NOW, 2025, 2025).disabled, true);
 });
