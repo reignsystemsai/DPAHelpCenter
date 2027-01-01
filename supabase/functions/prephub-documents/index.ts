@@ -54,6 +54,13 @@ Deno.serve(async(req:Request)=>{
   if(action==='load'){
    const [workspace,documents,packets]=await Promise.all([storedWorkspace(uid),db.from('prephub_documents').select(fileFields).eq('user_id',uid).eq('state','saved').order('created_at'),db.from('prephub_document_packets').select('id,recipient,state,document_ids,created_at,sent_at,expires_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(10)]);check(documents.error||packets.error);return reply({profile:{first_name:lead.data.first_name,last_name:lead.data.last_name},workspace,files:documents.data.map(fileOutput),packets:packets.data,max_file_bytes:MAX_FILE});
   }
+  // Their pre-approval letter. The database only hands it over after the owner pushes Send congratulations.
+  if(action==='letter'||action==='letter_view'){
+   const r=await db.rpc('prephub_letter',{p_lead:leadId});check(r.error);const {path,...letter}=(r.data||{}) as any;
+   if(action==='letter')return reply(letter);
+   if(!letter.ready||!path)throw new Problem('Your letter isn’t here yet.',404);
+   const signed=await db.storage.from('ft-documents').createSignedUrl(path,300);check(signed.error);return reply({url:signed.data.signedUrl});
+  }
   if(action==='save_workspace'){
    const content=workspaceContent(body.content),existing=await storedWorkspace(uid),revision=Number(body.revision)||0;
    if(existing&&existing.revision!==revision)throw new Problem('This document packet changed in another window. Reload it before saving.',409);
