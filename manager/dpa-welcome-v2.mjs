@@ -11,7 +11,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const safe = v => { try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password ? u.href : ""; } catch { return ""; } };
 const STATES = { FL: "Florida" };
 
-export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeUrl, subject, nextStep }) {
+export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeUrl, subject, nextStep, match }) {
   const book = safe(bookUrl), unsub = safe(unsubscribeUrl);
   if (!book || !unsub) throw new Error("Welcome v2 needs a booking link and an unsubscribe link");
   const pct = Math.max(0, Math.min(100, Number(score) || 0));
@@ -37,6 +37,18 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
   </tr></table>
   <div style="height:1px;background:${LINE};margin:34px 0;font-size:0;line-height:0">&nbsp;</div>` : "";
 
+  // Their PREPHUB score isn't the whole story. Other programs have other rules, and they may be ready for one now.
+  const num = (v, top) => { const n = Math.floor(Number(v)); return n > 0 && n <= top ? n : 0; };
+  const now = ready ? 0 : num(match?.now, 3), close = ready ? 0 : num(match?.close, 3), cash = now ? num(match?.cash, 50000) : 0;
+  const nowWords = now ? `You could be ready for ${now === 1 ? "another program" : now + " other programs"} right now.${cash ? ` That could be up to $${cash.toLocaleString("en-US")} toward your down payment / closing costs.` : ""}` : "";
+  const closeWords = close ? `You&rsquo;re close to ${close === 1 ? "1" : close}${now ? " more" : ""} program${close === 1 ? "" : "s"}. We&rsquo;ll show you what&rsquo;s left.` : "";
+  const other = nowWords || closeWords ? `
+ <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:26px;background:${N};border-radius:6px"><tr><td style="padding:22px 24px">
+  <div style="font:800 11px/1 ${SANS};letter-spacing:.2em;color:#ffffff">THERE&rsquo;S ANOTHER WAY IN</div>
+  ${nowWords ? `<div style="font:800 30px/1.15 ${SANS};letter-spacing:-.02em;color:#ffffff;margin:12px 0 6px">100% <span style="font-size:17px;letter-spacing:0">Other program readiness</span></div><div style="font:400 16px/1.5 ${SANS};color:#DCE5F5">${nowWords}</div>` : ""}
+  ${closeWords ? `<div style="font:400 16px/1.5 ${SANS};color:#DCE5F5;margin-top:${nowWords ? 10 : 12}px">${closeWords}</div>` : ""}
+  <a href="${esc(book)}" style="display:inline-block;margin-top:14px;color:#ffffff;font:700 15px/1.4 ${SANS};text-decoration:underline">Ask about ${now + close === 1 ? "it" : "them"} on your call &rarr;</a>
+ </td></tr></table>` : "";
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><title>${esc(subject || "DPA Help Center")}</title>
 <style>
@@ -67,7 +79,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
    <div style="font:700 17px/1.3 ${SANS};color:${N}">Your Readiness Score</div>
    ${!ready && nextStep ? `<div style="font:400 15px/1.4 ${SANS};color:${M};margin:3px 0 4px">Your next step: ${esc(nextWords(nextStep))}</div>` : ""}
    ${a(next, "font-size:14px")}
-  </td></tr></table>
+  </td></tr></table>${other}
 
  <div style="height:1px;background:${LINE};margin:30px 0 14px;font-size:0;line-height:0">&nbsp;</div>
 
@@ -99,6 +111,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
     `Congratulations${name ? ", " + name : ""}!`, sub.replace(/&rsquo;/g, "’"),
     `Your Readiness Score: ${pct}%`,
     !ready && nextStep ? "Your next step: " + nextWords(nextStep) : "",
+    [nowWords, closeWords].filter(Boolean).join(" ").replace(/&rsquo;/g, "’"),
     "You’re closer to homeownership than you think. And we want to tell you why.",
     "Book your call: " + book,
     offer.amount ? `Get up to ${offer.amount} toward your down payment / closing costs${where ? " in " + where : ""}. For those who qualify.` : "",
