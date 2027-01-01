@@ -19,7 +19,9 @@ Deno.serve(async req=>{
   const raw=await req.text();if(raw.length>180000)return reply({error:'Request too large'},413);const body=JSON.parse(raw);const action=clean(body.action,40);
   const token=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
   const user=await db.auth.getUser(token);if(user.error||!user.data.user)return reply({error:'Sign in to your PrepHub profile to continue'},401);
-  const uid=user.data.user.id;
+  const self=user.data.user.id;let uid=self;
+  // Someone the client is buying with works in the client's PREPHUB. Their access is checked on every request.
+  if(body.share){const s=/^[0-9a-f-]{36}$/i.test(String(body.share))?await db.from('prephub_shares').select('owner_id').eq('id',body.share).eq('member_id',self).eq('role','co').eq('status','on').maybeSingle():{data:null,error:null};if(s.error)throw s.error;if(!s.data)return reply({error:'You don’t have access to this PREPHUB anymore.'},403);uid=s.data.owner_id;}
   let profileQuery=db.from('prephub_leads').select('*').eq('user_id',uid);if(body.lead_id)profileQuery=profileQuery.eq('lead_id',clean(body.lead_id,100));const profile=await profileQuery.order('created_at',{ascending:false}).limit(1).maybeSingle();if(profile.error)throw profile.error;if(!profile.data)return reply({error:'No PrepHub profile is linked to this account'},404);const lead=profile.data;
   let planTarget=lead;
   if(action==='load'||action==='plan'){
@@ -37,8 +39,11 @@ Deno.serve(async req=>{
    const [workbook,reports]=await Promise.all([db.from('prephub_credit_workbooks').select('content,updated_at').eq('lead_id',lead.id).maybeSingle(),db.from('prephub_credit_reports').select('id,bureau,storage_path,extracted_text,reviewed_by_customer,created_at').eq('lead_id',lead.id).order('created_at',{ascending:false})]);if(workbook.error||reports.error)throw workbook.error||reports.error;
    return reply({profile:{id:lead.id,first_name:lead.first_name,credit_plan_request:planTarget.credit_plan_request},workbook:workbook.data,reports:reports.data});
   }
+  if(action==='stamp'){const s=await db.from('prephub_credit_workbooks').select('updated_at').eq('lead_id',lead.id).maybeSingle();if(s.error)throw s.error;return reply({updated_at:s.data?.updated_at||null});}
   if(action==='save'){
    const content=body.content;if(!content||typeof content!=='object'||Array.isArray(content)||JSON.stringify(content).length>140000)return reply({error:'Invalid workbook content'},400);
+   // Two people can work at once. If the other one saved first, hand their version back so nothing is lost.
+   if(body.base!==undefined){const now=await db.from('prephub_credit_workbooks').select('content,updated_at').eq('lead_id',lead.id).maybeSingle();if(now.error)throw now.error;if(now.data&&now.data.updated_at!==body.base)return reply({conflict:true,content:now.data.content,updated_at:now.data.updated_at});}
    const saved=await db.from('prephub_credit_workbooks').upsert({lead_id:lead.id,user_id:uid,content,updated_at:new Date().toISOString()}).select('updated_at').single();if(saved.error)throw saved.error;return reply({saved:true,updated_at:saved.data.updated_at});
   }
   if(action==='plan'){
@@ -48,8 +53,8 @@ Deno.serve(async req=>{
   }
   if(action==='report'){
    const bureau=clean(body.bureau,20);if(!['experian','equifax','transunion'].includes(bureau))return reply({error:'Choose a bureau'},400);
-   const path=clean(body.storage_path,300);if(!path.startsWith(uid+'/')||path.includes('..'))return reply({error:'Invalid report path'},400);
-   const parts=path.split('/');if(parts.length!==2)return reply({error:'Invalid report path'},400);const files=await db.storage.from('prephub-credit-reports').list(uid,{search:parts[1]});if(files.error||!files.data.some(f=>f.name===parts[1]))return reply({error:'Upload the report before saving its review'},400);
+   const path=clean(body.storage_path,300);if(!path.startsWith(self+'/')||path.includes('..'))return reply({error:'Invalid report path'},400);
+   const parts=path.split('/');if(parts.length!==2)return reply({error:'Invalid report path'},400);const files=await db.storage.from('prephub-credit-reports').list(self,{search:parts[1]});if(files.error||!files.data.some(f=>f.name===parts[1]))return reply({error:'Upload the report before saving its review'},400);
    const saved=await db.from('prephub_credit_reports').upsert({lead_id:lead.id,user_id:uid,bureau,storage_path:path,extracted_text:clean(body.extracted_text,60000),reviewed_by_customer:body.reviewed_by_customer===true},{onConflict:'storage_path'}).select('id,created_at').single();if(saved.error)throw saved.error;return reply({saved:true,report:saved.data});
   }
   const book=await db.from('prephub_credit_workbooks').select('content').eq('lead_id',lead.id).maybeSingle();if(book.error)throw book.error;
