@@ -1838,7 +1838,7 @@ document.getElementById("resultsIntro").textContent="We’re saving your results
 
 const repair=leadData.credit_score<580;
 const match=window.DpaProgramMatch?await window.DpaProgramMatch.find(leadData)||null:null;
-leadData.program_match=repair?{count:0,apply:false,track:"credit"}:match?{count:match.count,apply:match.apply,track:match.track||""}:undefined;
+leadData.program_match=repair?{count:0,apply:false,track:"credit"}:match?{count:match.count,apply:match.apply,track:match.track||"",now:match.now,close:match.close,cash:match.cash}:undefined;
 let intakeResult={};
 try{
 intakeResult=await sendPrepHubIntake("qualification_final");

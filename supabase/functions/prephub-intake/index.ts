@@ -241,7 +241,7 @@ async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string
   }
   const score=Math.max(0,Math.min(100,Number(lead.current_readiness_score)||0));
   const subject=planSubject(firstName,score);
-  const v2=renderWelcomeV2({firstName,score,state:resolveDpaOfferState(lead),bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject,nextStep});
+  const v2=renderWelcomeV2({firstName,score,state:resolveDpaOfferState(lead),bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject,nextStep,match:lead.assessment?.program_match});
   return {subject,html:v2.html,text:v2.text};
 }
 

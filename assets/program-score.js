@@ -58,7 +58,8 @@
     const f = await ask(d), list = options(d, f), statements = bank(d); if (statements) { list.unshift({ amt: 0, name: 'Home loan with bank statements', miss: [], note: '12 months of statements show your 1099 income. 10% down.', bank: true }); list.length = Math.min(3, list.length); }
     const ready = list.find((x) => !x.miss.length), full = areas(d).every((a) => a[1]);
     // apply and track drive the follow-up emails. The application opens at 100% with money they are ready for.
-    return { count: list.length, apply: full && !!ready || statements, track: statements ? 'bank' : Number(d.credit_score) < 580 ? 'credit' : ready && !ready.amt ? 'fha' : '', list, ready, full, d, near: f?.near || [], county: f?.county, hero: f?.hero, funds: f };
+    const m = { list, d, near: f?.near || [] }, near3 = Number(d.credit_score) < 580 && !ready ? { ok: [], no: [] } : closest(m);
+    return { now: near3.ok.length, close: near3.no.length, cash: Math.max(0, ...near3.ok.filter((x) => !x.on && x.amt <= 50000).map((x) => x.amt)), count: list.length, apply: full && !!ready || statements, track: statements ? 'bank' : Number(d.credit_score) < 580 ? 'credit' : ready && !ready.amt ? 'fha' : '', list, ready, full, d, near: f?.near || [], county: f?.county, hero: f?.hero, funds: f };
   }
 
   // What they're ready for, and the 3 they're closest to with the reason. Amounts over $50,000 stay out. Never a program's name.
