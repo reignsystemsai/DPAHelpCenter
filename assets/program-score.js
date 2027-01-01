@@ -18,7 +18,11 @@
     ['Work history', d.job_history_2yrs === true, 'Show your last 2 years of work.'],
     ['Income', Number(d.household_income) >= INCOME_FLOOR, 'Show $70,000 a year or more.'],
     ['Credit', Number(d.credit_score) >= CREDIT, 'Get your score to 640 or higher.'],
-    ['Taxes', d.tax_returns_2yrs === true, 'File your last 2 years.']];
+    ['Taxes', d.tax_returns_2yrs === true, 'File your last 2 years.'],
+    ['Savings & fees', saved(d) >= Math.round(Number(d.home_price) * 0.01 + 1000), 'Have money set aside for your escrow deposit and other fees.']];
+  // Before we know their other debts, the house payment has to fit in half of their income, or less when that program says so. The same rule as Program Tracks.
+  const HOUSE = 50, debtOf = (d) => Math.round(payment(Number(d.home_price)) / (d.household_income / 12) * 100), cap = (x) => Math.min(HOUSE, Number(x?.d) || HOUSE);
+  const tooMuch = (x, d) => Number(x.a) > 0 && saved(d) > Number(x.a); // some cities turn down people with more than a set amount in savings
 
   async function ask(d) {
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
@@ -33,10 +37,11 @@
   const bank = (d) => { const P = Number(d.home_price); return d.pay_type === '1099' && d.job_history_2yrs === true && d.tax_returns_2yrs !== true && Number(d.household_income) >= INCOME_FLOOR && d.credit_score >= 660 && P * 0.9 >= 100000 && P <= d.household_income * 4.5 && saved(d) >= P * 0.1 + 1000; };
   // What each amount still needs from them.
   function options(d, f) {
-    const price = Number(d.home_price), have = saved(d), score = Number(d.credit_score), high = payment(price) / (d.household_income / 12) > 0.57;
-    const need = (c, cash) => [score < c && 'credit', high && 'income', d.job_history_2yrs !== true && 'work history', d.tax_returns_2yrs !== true && 'taxes', have < cash && 'savings'].filter(Boolean);
+    const price = Number(d.home_price), have = saved(d), score = Number(d.credit_score), debt = debtOf(d);
+    const need = (c, cash, x) => [score < c && 'credit', debt > cap(x) && 'income', d.job_history_2yrs !== true && 'work history', d.tax_returns_2yrs !== true && 'taxes', have < cash && 'savings'].filter(Boolean);
     if (score < 580) return [];
-    const all = (f?.fit || []).map((x) => ({ amt: Number(x.amt), name: 'Up to ' + money(x.amt), c: x.c, miss: need(x.c, x.need), note: x.two ? 'Two funds used together.' : x.low ? 'The money is limited, so it can run out.' : '' })).sort((a, b) => b.amt - a.amt);
+    const best = {}, all = (f?.fit || []).filter((x) => !tooMuch(x, d)).map((x) => ({ amt: Number(x.amt), d: x.d, name: 'Up to ' + money(x.amt), c: x.c, miss: need(x.c, x.need, x), note: x.two ? 'Two funds used together.' : x.low ? 'The money is limited, so it can run out.' : '' }))
+      .sort((a, b) => b.amt - a.amt || a.miss.length - b.miss.length).filter((x) => !best[x.amt] && (best[x.amt] = true)); // one line for each amount, the easier one
     const top = all.slice(0, 3), ok = all.find((x) => !x.miss.length);
     if (ok && !top.includes(ok)) top[2] = ok; // never only things they can't have yet
     if (price * 0.965 <= Number(f?.fha_limit || FHA_LIMIT) && (top.length < 3 || score < 600)) {
@@ -54,20 +59,21 @@
   }
 
   // What they're ready for, and the 3 they're closest to with the reason. Amounts over $50,000 stay out. Never a program's name.
-  const VIEW = { Credit: 'credit', 'Income & debt': 'income', 'Work history': 'income', Income: 'income', Taxes: 'taxes', Savings: 'savings' };
+  const VIEW = { 'Savings & fees': 'savings', Credit: 'credit', 'Income & debt': 'income', 'Work history': 'income', Income: 'income', Taxes: 'taxes', Savings: 'savings' };
   function closest(m) {
-    const d = m.d, score = Number(d.credit_score), price = Number(d.home_price), have = saved(d), debt = Math.round(payment(price) / (d.household_income / 12) * 100);
-    const why = (c, short, fha) => [
+    const d = m.d, score = Number(d.credit_score), price = Number(d.home_price), have = saved(d), debt = debtOf(d), fits = Math.floor(price * HOUSE / debt / 10000) * 10000;
+    const why = (c, short, fha, x) => [
       score < c && ['Credit', `You have ${score}. You need ${c}, so you’re ${c - score} points away.`],
-      debt > 57 && ['Income & debt', `Your house payment would be about ${debt}% of your income. It needs to be under 57%.`],
+      debt > cap(x) && ['Income & debt', `Your house payment would be about ${debt}% of your income. Keep it at ${cap(x)}% or less, so there’s room for your other bills.${debt > HOUSE && fits >= 50000 ? ` Homes around ${money(fits)} fit better.` : ''}`],
       d.job_history_2yrs !== true && ['Work history', 'Show 2 years of work.'],
       d.tax_returns_2yrs !== true && ['Taxes', 'File your last 2 years.'],
       short && ['Savings', fha ? `3.5% down on a ${money(price)} home is ${money(price * 0.035)}, plus fees. ${have ? `You have ${money(have)}.` : 'You told us $0.'}` : have ? `You have ${money(have)}. You need a little more for your escrow deposit and other fees.` : 'You told us $0. You need some money for your escrow deposit and other fees.']].filter(Boolean);
-    const l = m.list.filter((x) => x.amt <= 50000).map((x) => ({ name: x.name, amt: x.amt, why: why(x.miss.includes('credit') ? x.c || 580 : 0, x.miss.includes('savings'), !x.amt), fha: !x.amt, text: x.amt ? `You have ${money(have)} for your escrow deposit and other fees.` : x.note }));
+    const l = m.list.filter((x) => x.amt <= 50000).map((x) => ({ name: x.name, amt: x.amt, why: x.bank ? [] : why(x.miss.includes('credit') ? x.c || 580 : 0, x.miss.includes('savings'), !x.amt, x), fha: !x.amt && !x.bank, bank: x.bank, text: x.amt ? `You have ${money(have)} for your escrow deposit and other fees.` : x.note }));
     for (const x of m.near) {
+      if (tooMuch(x, d)) continue;
       if (!x.on && l.some((y) => y.amt === x.amt)) continue;
       const big = x.amt > 50000;
-      l.push({ name: x.on ? `${x.co} County${big ? '' : ': up to ' + money(x.amt)}` : big ? `${x.co} County money` : 'Up to ' + money(x.amt), amt: x.amt, on: x.on, why: why(x.c, have < x.need), text: x.on ? `You’ll be ready the day it opens: ${long(x.on)}.` : (x.city ? `For homes in ${x.city}. ` : '') + 'How much depends on your income and the home.' });
+      l.push({ name: x.on ? `${x.co} County${big ? '' : ': up to ' + money(x.amt)}` : big ? `${x.co} County money` : 'Up to ' + money(x.amt), amt: x.amt, on: x.on, why: why(x.c, have < x.need, false, x), text: x.on ? `You’ll be ready the day it opens: ${long(x.on)}.` : (x.city ? `For homes in ${x.city}. ` : '') + 'How much depends on your income and the home.' });
     }
     return { ok: l.filter((x) => !x.why.length).sort((a, b) => !!a.on - !!b.on || b.amt - a.amt).slice(0, 3), no: l.filter((x) => x.why.length).sort((a, b) => a.why.length - b.why.length || b.amt - a.amt).slice(0, 3) };
   }
@@ -77,7 +83,7 @@
 
   function show(box, m, who, gaps, go) {
     if (!m) return false;
-    const { d, ready } = m, a = areas(d), miss = a.filter((x) => !x[1]), { ok, no } = Number(d.credit_score) < 580 && !ready ? { ok: [], no: [] } : closest(m), total = 100 - miss.length * 25, parts = [];
+    const { d, ready } = m, a = areas(d), miss = a.filter((x) => !x[1]), { ok, no } = Number(d.credit_score) < 580 && !ready ? { ok: [], no: [] } : closest(m), total = 100 - miss.length * 20, parts = [];
     // 1. Their PREPHUB score, what to work on, and what 100% means
     const one = make('section', '', 'ps-two'), h = make('h2', miss.length ? `Your PREPHUB readiness score is ${total}%.` : 'Congratulations! You’re 100% ready.', 'big pm-h'); h.tabIndex = -1;
     one.append(h, make('p', !miss.length ? (m.apply ? 'Start your application now.' : 'Now finalize your preparation. You told us. Now show us.') : `${miss.length === 1 ? 'This is the area' : `These are the ${miss.length} areas`} holding you back. Tap ${miss.length === 1 ? 'it' : 'one'} to start.`, 'sub'));
@@ -85,7 +91,7 @@
     miss.forEach((x, i) => one.append(tap(x[0], x[2], () => go.open(VIEW[x[0]]), i || m.apply ? '' : ' first')));
     if (miss.length) {
       const bm = make('div', '', 'ps-bm'), u = make('ul'), by = Object.fromEntries(a.map((x) => [x[0], x[1]]));
-      for (const [k, t] of [['Credit', '640 credit'], ['Income', '$70,000 a year'], ['Taxes', '2 years of tax returns'], ['Work history', '2 years of job history']]) { const li = make('li', '', by[k] ? 'y' : ''); li.append(make('i', by[k] ? '✓' : ''), make('span', t)); u.append(li); }
+      for (const [k, t] of [['Credit', '640 credit'], ['Income', '$70,000 a year'], ['Taxes', '2 years of tax returns'], ['Work history', '2 years of job history'], ['Savings & fees', 'Savings and fees set aside']]) { const li = make('li', '', by[k] ? 'y' : ''); li.append(make('i', by[k] ? '✓' : ''), make('span', t)); u.append(li); }
       bm.append(make('b', 'What 100% means'), u, make('p', 'This is PREPHUB’s benchmark. ' + (ok.length ? 'It doesn’t mean you’re not ready for other programs. You are. Look below.' : no.length ? 'It doesn’t mean other programs are out of reach. Look below.' : 'Funds start at a 580 score, so credit comes first for you.'))); one.append(bm);
     }
     parts.push(one);

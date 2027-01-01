@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><script src="/assets/lead-attribution.js?v=20261230-names"></script><script src="/assets/google-first-screen.js?v=20261231-line"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261229-onetap" defer></script><script src="/assets/home-steps.js?v=20261231-score" defer></script>
-<script src="/assets/program-score.js?v=2" defer></script>
+<script src="/assets/program-score.js?v=3" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -1167,10 +1167,13 @@ return n||leadData.email||leadData.phone||(leadData.city&&leadData.zip?"DPA Lead
 const INCOME_FLOOR=70000; // the one income mark. Same number as private.income_floor() in the database; test/income-floor.test.mjs keeps them equal.
 function calculateScore(){
 let s=0;
-if(leadData.credit_answered&&leadData.credit_score>=640)s+=25; // the PREPHUB standard is 640. Money that opens sooner shows on its own.
-if(leadData.income_answered&&leadData.household_income>=INCOME_FLOOR)s+=25;
-if(leadData.employment_answered&&leadData.job_history_2yrs===true)s+=25;
-if(leadData.taxes_answered&&leadData.tax_returns_2yrs===true)s+=25;
+if(leadData.credit_answered&&leadData.credit_score>=640)s+=20; // the PREPHUB standard is 640. Money that opens sooner shows on its own.
+if(leadData.income_answered&&leadData.household_income>=INCOME_FLOOR)s+=20;
+if(leadData.employment_answered&&leadData.job_history_2yrs===true)s+=20;
+if(leadData.taxes_answered&&leadData.tax_returns_2yrs===true)s+=20;
+
+// Savings counts once they pick it: 1% of the home price for the escrow deposit, plus $1,000 for the appraisal and inspection. Ranges count from the low end.
+if(leadData.savings_range&&Number((String(leadData.savings_range).match(/\d+/)||[0])[0])>=Math.round((Number(leadData.home_price)||0)*.01+1000))s+=20;
 
 leadData.credit_640_plus=leadData.credit_answered?leadData.credit_score>=640:null;
 leadData.credit_ready=leadData.credit_answered?leadData.credit_score>=640:null;
@@ -1789,7 +1792,7 @@ function dpaMatchRing(match){
 document.querySelector("#screenFinal .four").classList.remove("wait");
 const num=document.getElementById("finalScoreNum");
 num.dataset.ring=String(leadData.readiness_score);num.textContent=leadData.readiness_score+"%";
-document.getElementById("finalScoreStatus").textContent=match.ready?"Ready for money now":leadData.readiness_score===100?"All 4 areas are done":"You have a plan";
+document.getElementById("finalScoreStatus").textContent=match.ready?"Ready for money now":leadData.readiness_score===100?"All 5 areas are done":"You have a plan";
 }
 
 let savedLeadId=""; // the lead their answers were saved on
@@ -1849,7 +1852,7 @@ return;
 
 four.classList.remove("wait");
 document.getElementById("finalScoreNum").textContent=leadData.readiness_score+"%";
-document.getElementById("finalScoreStatus").textContent=leadData.readiness_score===100?"Strong Match":leadData.readiness_score===75?"Almost Prepared":"Your plan is saved";
+document.getElementById("finalScoreStatus").textContent=leadData.readiness_score===100?"Strong Match":leadData.readiness_score>=75?"Almost Prepared":"Your plan is saved";
 if(leadData.readiness_score===100){
 document.getElementById("finalTitle").textContent="Your preparation plan is saved.";
 document.getElementById("resultsIntro").textContent="Your DPA welcome email includes the workshop and your personal application link.";
