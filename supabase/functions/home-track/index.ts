@@ -1,6 +1,9 @@
 // From a finished application to the keys. Who gets what, and when, is decided in the database (20261230260000_home_track.sql).
-// The pre-approval is the owner's: he uploads the letter and pushes the button, and only then does anything go out.
+// The pre-approval is the owner's: he fills in the letter and finalizes it, and only then does it get a signature and does anything go out.
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
+import * as PDF from "npm:pdf-lib@1.17.1";
+import fontkit from "npm:@pdf-lib/fontkit@1.1.1";
+import { letterPdf, readLetter } from "./letter-pdf.mjs";
 import { STAFF, trackLetter, trackText } from "../../../manager/home-track.mjs";
 import { spaceText } from "../../../manager/text-spacing.mjs";
 import { renderTrackEmail } from "./email.mjs";
@@ -75,6 +78,21 @@ async function letter(req: Request, q: URLSearchParams) {
   const ext = ({ "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg" } as any)[type], path = `approval/${lead}/${crypto.randomUUID()}.${ext}`, up = await db.storage.from(BUCKET).upload(path, b, { contentType: type }); if (up.error) throw Error(up.error.message);
   await rpc("home_letter", { p_lead: lead, p_path: path, p_name: "Pre-approval letter." + ext, p_type: type, p_size: b.length, p_until: until }); return { ok: true };
 }
+// The DPA Help Center letter. Looking at it never saves or signs anything. Finalizing signs it, files it and, the first time, sends the congratulations.
+const SIGNATURE = "approval/signature/owner", today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const signature = async () => { const { data, error } = await db.storage.from(BUCKET).download(SIGNATURE); return error || !data ? null : new Uint8Array(await data.arrayBuffer()); };
+async function saveSignature(req: Request) {
+  const b = new Uint8Array(await req.arrayBuffer()), type = KIND(b); if (!["image/png", "image/jpeg"].includes(type) || b.length > 2 * 1024 * 1024) return { error: "Choose a JPG or PNG picture of your signature." };
+  const up = await db.storage.from(BUCKET).upload(SIGNATURE, b, { contentType: type, upsert: true }); if (up.error) throw Error(up.error.message); return { ok: true };
+}
+async function finalize(lead: string, x: unknown) {
+  const d = readLetter(x, today()) as any; if (d.error) return { error: d.error }; const sig = await signature(); if (!sig) return { error: "Add your signature first." };
+  const form = await rpc("home_letter_form", { p_lead: lead }); if (!form) return { error: "We couldn’t find that client." };
+  const full = { ...d, issued: today(), no: today().slice(2).replace(/-/g, "") + "-" + [...crypto.getRandomValues(new Uint8Array(4))].map((n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32]).join("") };
+  const pdf = await letterPdf(PDF, fontkit, full, sig), path = `approval/${lead}/${crypto.randomUUID()}.pdf`, up = await db.storage.from(BUCKET).upload(path, pdf, { contentType: "application/pdf" }); if (up.error) throw Error(up.error.message);
+  await rpc("home_letter_final", { p_lead: lead, p_path: path, p_name: "Pre-approval letter.pdf", p_size: pdf.length, p_until: d.until, p_letter: full });
+  if (form.live) return { replaced: true }; const o = await rpc("home_approve", { p_lead: lead }); if (o?.error) return o; return { sent: await send(o.ids || []), texts: o.texts, emails: o.emails };
+}
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin") || "", h: Record<string, string> = { "Content-Type": "application/json", "Cache-Control": "no-store", Vary: "Origin", ...([SITE, "https://dpahelpcenter.com"].includes(origin) ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization,apikey,content-type", "Access-Control-Allow-Methods": "POST,OPTIONS" } : {}) };
   const reply = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: h });
@@ -82,9 +100,16 @@ Deno.serve(async (req) => {
   try {
     const q = new URL(req.url).searchParams;
     if (q.get("action") === "letter") { if ((await manager(req))?.role !== "owner") return reply({ error: "Only the owner can add a pre-approval." }, 403); const o = await letter(req, q) as any; return reply(o, o.error ? 400 : 200); }
+    if (q.get("action") === "signature") { if ((await manager(req))?.role !== "owner") return reply({ error: "Only the owner can add a signature." }, 403); const o = await saveSignature(req) as any; return reply(o, o.error ? 400 : 200); }
     const b = await req.json().catch(() => ({}));
     if (b.action === "read") return same(req.headers.get("x-worker-secret") || "", String(await rpc("prephub_autopilot_secret") || "")) ? reply(await read(Array.isArray(b.ids) ? b.ids : [])) : reply({ error: "locked" }, 401);
     if (b.action === "send") return same(req.headers.get("x-worker-secret") || "", String(await rpc("prephub_autopilot_secret") || "")) ? reply(await send(Array.isArray(b.ids) ? b.ids : [])) : reply({ error: "locked" }, 401);
+    if (b.action === "letter_form" || b.action === "letter_look" || b.action === "finalize") {
+      if ((await manager(req))?.role !== "owner") return reply({ error: "Only the owner can do this." }, 403); if (!uuid(b.lead)) return reply({ error: "Pick a client first." }, 400);
+      if (b.action === "letter_form") return reply({ ...(await rpc("home_letter_form", { p_lead: b.lead }) || {}), signature: !!(await signature()) });
+      if (b.action === "letter_look") { const d = readLetter(b.letter, today()) as any; return d.error ? reply(d, 400) : reply({ pdf: base64(await letterPdf(PDF, fontkit, { ...d, issued: today() })) }); }
+      const o = await finalize(b.lead, b.letter) as any; return reply(o, o.error ? 409 : 200);
+    }
     if (b.action === "approve" || b.action === "not_yet" || b.action === "see_letter") {
       if ((await manager(req))?.role !== "owner") return reply({ error: "Only the owner can do this." }, 403); if (!uuid(b.lead)) return reply({ error: "Pick a client first." }, 400);
       if (b.action === "see_letter") { const f = (await rpc("home_letter_path", { p_lead: b.lead })) as string; if (!f) return reply({ error: "There's no letter yet." }, 404); const s = await db.storage.from(BUCKET).createSignedUrl(f, 300); if (s.error) throw Error(s.error.message); return reply({ url: s.data.signedUrl }); }
