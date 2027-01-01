@@ -571,7 +571,7 @@ Deno.serve(async (req: Request) => {
         lead_id: lead.id,
         task_key: key,
         ...taskCatalog[key],
-        score_value: 20,
+        score_value: 20, // five parts, 20 points each
       }));
       const { error: taskError } = await supabase
         .from("preparation_tasks")
