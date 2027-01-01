@@ -760,10 +760,10 @@ function credNow(k=0){const have={},score={},again=[],seen=new Map(),o={have,sco
   if(!all&&b&&at&&at!==b&&(copy||have[b]||score[b]||(S.rep[b]||[]).some(x=>x!==f)))again.push([at,b,only,id]);
   for(const x of to)(only?score:have)[x]=id;}
  for(const b in BUR)if(!have[b]&&score[b])o.note[b]=`This shows your ${BUR[b][0]} score. We still need the full report, with your accounts and payments.`;else if(have[b]&&!k&&!(S.rep[b]||[]).length)o.note[b]='A report you already added covers this one.';
- o.miss=Object.keys(BUR).filter(b=>!have[b]);o.n=3-o.miss.length;return o;}
+ o.miss=Object.keys(BUR).filter(b=>!have[b]);o.n=3-o.miss.length;for(const [at,b,only] of o.again)if(!have[at])o.note[at]=`This is your ${BUR[b][0]} ${only?'score':'report'} again. Add your full ${BUR[at][0]} report here.`;return o;}
 const names3=l=>{const a=l.map(b=>BUR[b][0]);return a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||'';};
 function credSlot(b,C){let h=slot('rep.'+b,BUR[b][0],'The full report. PDF or clear photos.','z');const on=(S.rep[b]||[]).length;if(C.have[b]&&!on)h=h.replace('class="row "><i aria-hidden="true">','class="row on"><i aria-hidden="true">✓').replace('class="btn red"','class="btn "');if(!C.have[b]&&on)h=h.replace('class="row on"><i aria-hidden="true">✓','class="row"><i aria-hidden="true">').replace('Add another','Add').replace('class="btn "','class="btn red"');
- return h+(C.note[b]?`<div class="qs ${C.have[b]?'go':'bad'}"><b>${C.have[b]?'✓':'!'}</b><span>${C.note[b]}</span></div>`:'');}
+ return h+(C.note[b]?`<div class="qs ${C.have[b]?'go':'bad'}" style="margin:4px 0 20px"><b>${C.have[b]?'✓':'!'}</b><span>${C.note[b]}</span></div>`:'');}
 function docsOf(k){const p=S.people[k],b='people.'+k,js=p.jobs,boss=p.types.self&&!p.types.w2,two=S.people.length>1,ff=k?'taxfb':'taxf',past=p.past||[],C=credNow(k),pr=p.report||[],
   cat=(...l)=>l.flatMap(x=>x||[]),pays=j=>cat(...Object.keys(j.files).filter(x=>/^pay/.test(x)).map(x=>j.files[x])),
   l=[['Photo ID','Driver’s license or passport.',p.ids||[],b+'.ids',''],['Credit report',C.files&&C.n<3?(C.n?`${C.n} of 3 are in. Add the rest${k?'':' in Step 2'}.`:`We have your score. We still need the full reports.`):'All 3 reports.',cat(pr,...(k?[]:Object.values(S.rep))),k?b+'.report':'STEP1',!k&&C.files?'Step 2':'Step 1',C.n===3]];
