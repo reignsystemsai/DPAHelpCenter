@@ -31,3 +31,7 @@ test('one person counts once', () => { const p = (id, first, phone, came, archiv
   assert.deepEqual(ids([p(1, 'Kay', '3055550100', '2026-12-01', false), p(2, 'Kay', '3055550100', '2026-12-05', true)]), [1]); });
 test('credit stays until the report is reviewed', () => { globalThis.window = { mbPeople: () => [{ id: 1, rc: 1 }, { id: 2, rc: 1, rv: 1 }] };
   const a = [{ id: 1, bucket: 'ask', blocks: ['ask'] }, { id: 2, bucket: 'ask', blocks: ['ask'] }, { id: 3, bucket: 'taxes', blocks: ['taxes'] }, { id: 4, bucket: 'cherry', blocks: [] }]; assert.equal(count(a, 'credit'), 2); assert(!has(a[1], 'credit')); assert(!has(a[3], 'credit')); });
+
+import { forProgram } from '../manager/program-tracks.mjs';
+test('inside a program, Ready means ready for that program', () => { const x = { bucket: 'cherry', blocks: [], programs: [{ slug: 'zero', miss: [] }, { slug: 'city', miss: ['confirm'] }, { slug: 'tampa', miss: ['over'] }, { slug: 'hero', miss: ['savings'], need: 5000 }] };
+  assert.equal(forProgram(x, 'zero').bucket, 'cherry'); assert.equal(forProgram(x, 'city').bucket, 'confirm'); assert.equal(forProgram(x, 'tampa').bucket, 'none'); assert.deepEqual([forProgram(x, 'hero').bucket, forProgram(x, 'hero').need], ['savings', 5000]); });

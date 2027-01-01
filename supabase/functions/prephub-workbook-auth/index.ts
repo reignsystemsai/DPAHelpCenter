@@ -28,7 +28,7 @@ Deno.serve(async req=>{
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email)))).map(b=>b.toString(16).padStart(2,'0')).join('');
    const limit=await db.rpc('reserve_workbook_login',{p_email_hash:hash});if(limit.error)throw limit.error;if(!limit.data)return reply({error:'Please wait before requesting another sign-in code'},429);
    const lead=await db.from('prephub_leads').select('id').ilike('email',email).limit(1).maybeSingle();if(lead.error)throw lead.error;
-   const generic={message:'If this email has a PrepHub profile, a sign-in code has been sent.'};if(!lead.data)return reply(generic);
+   const generic={message:'If this email has a PrepHub profile, a sign-in code has been sent.'};if(!lead.data){const invited=await db.from('prephub_shares').select('id').eq('email',email).neq('status','off').limit(1).maybeSingle();if(invited.error)throw invited.error;if(!invited.data)return reply(generic);}
    const key=Deno.env.get('RESEND_API_KEY');if(!key)return reply({error:'Email sign-in is temporarily unavailable'},503);
    const link=await db.auth.admin.generateLink({type:'magiclink',email});if(link.error||!link.data.properties?.email_otp)return reply({error:'Sign-in is temporarily unavailable'},503);
    const code=link.data.properties.email_otp;

@@ -10,8 +10,8 @@ const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 // [key, menu name, first word, second word, what it takes]
 export const TRACKS = [['local', 'City and county', 'CITY ', '+ COUNTY', '600+ score'], ['florida', 'Florida programs', 'FLORIDA ', 'PROGRAMS', '640+ score'], ['zero', 'Zero down', 'ZERO ', 'DOWN', 'no income limit'], ['fha', 'FHA loan', 'FHA ', 'LOAN', '580 to 599'], ['bank', '1099 loan', '1099 ', 'LOAN', '660+, statements']];
 export const STOPS = [['cherry', 'Ready', 'money saved and every mark met, go now'], ['ask', 'Ask savings', 'nobody has asked yet'], ['savings', 'Savings', 'everything lines up, they need the money'], ['price', 'Home price', 'high for their income, talk about a lower price'],
-  ['credit', 'Credit', 'the score is only the start, the report still needs a look'], ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $70,000'], ['info', 'Missing info', 'no home price or city on file'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
-export const SAVED = [['0', '$0'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
+  ['credit', 'Credit', 'the score is only the start, the report still needs a look'], ['taxes', 'Taxes', 'two years of returns first'], ['job', 'Job history', 'two years of work first'], ['income', 'Income', 'under $70,000'], ['info', 'Missing info', 'no home price or city on file'], ['confirm', 'Confirm the money', 'they fit, call the program to see if the money is there'], ['none', 'No program yet', 'nothing open fits them today'], ['score', 'Score not sure', 'ask their score, then they drop into a program']];
+export const SAVED = [['0', '$0'], ['1-2500', 'Under $2,500'], ['2500-5000', '$2,500 to $5,000'], ['5000-10000', '$5,000 to $10,000'], ['10000-15000', '$10,000 to $15,000'], ['15000-20000', '$15,000 to $20,000'], ['20000-30000', '$20,000 to $30,000'], ['30000-50000', '$30,000 to $50,000'], ['50000+', '$50,000+']];
 const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' }, rank = v => SAVED.findIndex(s => s[0] === (v === '20000+' ? '20000-30000' : v));
 const AR = {
   'Fort Lauderdale area': /lauderdale|lauderhill|tamarac|sunrise|plantation|hollywood|oakland park|coconut creek|pompano|coral springs|davie|miramar|pembroke|margate|weston|deerfield|cooper city|hallandale|dania/,
@@ -32,6 +32,11 @@ export const inL = (x, l) => l === 'All Florida' || (l.startsWith('c:') ? ck(x.c
 export const inDays = (x, v, now = Date.now()) => { if (v === 'all') return true; const [a, b] = range(v, now), t = +new Date(x.came); return t >= a && t < b + (v === '1' ? 0 : 1); };
 /** Test clients only ever show under Test clients. They never count with real people. */
 export const inWho = (x, w) => w === 'test' ? !!x.test : !x.test && (w === 'open' ? !x.archived : w === 'arch' ? !!x.archived : true);
+/** Looking at one program: Ready is ready for that program, by its own marks. Anything else shows what that program still needs. */
+export function forProgram(x, slug) {
+  const p = x.programs.find(q => q.slug === slug); if (!p?.miss) return x;
+  const b = p.miss.filter(k => k !== 'over'); return p.miss.includes('over') ? { ...x, bucket: 'none', blocks: ['none'] } : { ...x, bucket: b[0] || 'cherry', blocks: b, need: p.need ?? x.need };
+}
 /** Ready means money saved, on top of every other mark. A 100% lead nobody has asked about savings goes to the top of Ask savings. */
 export function settle(x) {
   const b = x.blocks || []; if (x.track === 'unsure' || !b.length || !(x.ready >= 100)) return x;
@@ -46,10 +51,10 @@ export function keep(x, f) {
   if (f.pay && !(x.pay === f.pay || x.pay === 'both')) return false;
   return !f.income || (x.income || 0) >= Number(f.income);
 }
-const base = l => P.filter(x => (x.track !== 'credit' || stay.has(x.id)) && inL(x, l) && inDays(x, F.cur) && inWho(x, F.who) && keep(x, F)), mine = a => page === 'programs' ? a : a.filter(x => x.track === page);
+const base = l => P.filter(x => (x.track !== 'credit' || stay.has(x.id)) && inL(x, l) && inDays(x, F.cur) && inWho(x, F.who) && keep(x, F)).map(x => F.program ? forProgram(x, F.program) : x), mine = a => page === 'programs' ? a : a.filter(x => x.track === page);
 
 const WHY = { score: () => 'They’re not sure of their score', taxes: () => 'Two years of tax returns', job: () => 'Two years of work history', income: () => 'Income under $70,000', price: x => `Home price high for their income. About ${money(x.fits_price)} fits.`, ask: () => 'Savings not asked yet',
-  savings: x => `Savings. They need about ${money(x.need)}${x.gap ? ` and are around ${money(x.gap)} short` : ''}.`, none: () => 'No open program fits them today', info: x => !x.price ? 'No home price on file' : 'City or ZIP not on file' };
+  savings: x => `Savings. They need about ${money(x.need)}${x.gap ? ` and are around ${money(x.gap)} short` : ''}.`, none: () => 'No open program fits them today', confirm: () => 'They fit. Nobody has confirmed the money yet', info: x => !x.price ? 'No home price on file' : 'City or ZIP not on file' };
 /** Same name and same phone is one person, even with two emails. An open record wins over an archived one, then the newest. */
 export function once(a) {
   const best = new Map(), key = x => { const p = String(x.phone || '').replace(/\D/g, '').slice(-10), n = `${x.first || ''} ${x.last || ''}`.toLowerCase().replace(/[^a-z]/g, ''); return p.length === 10 && n ? n + p : x.id; };
@@ -65,7 +70,7 @@ export function move(x) {
   if (b === 'price') return `Talk about homes around ${money(x.fits_price)}`;
   if (b === 'savings') return `Needs about ${money(x.need)}. It may be a gift`;
   if (b === 'taxes') return x.score >= 660 && !x.pay && x.work_ok ? 'Ask if they’re 1099. Bank statements could work' : 'Help them file';
-  return { job: 'Build two years of work', income: 'PREPHUB. Reopens at $70,000 with a co-borrower or other income', info: 'Ask for the home price and city', none: 'Watch for new programs' }[b];
+  return { job: 'Build two years of work', income: 'PREPHUB. Reopens at $70,000 with a co-borrower or other income', info: 'Ask for the home price and city', none: 'Watch for new programs', confirm: 'Call the program. Is the money there?' }[b];
 }
 
 // The bar everyone knows: state, city with counts, and days.
@@ -81,11 +86,11 @@ function bar(a, b) {
     select('City', [['All Florida', `Florida (${c('All Florida')})`], { group: 'Cities with leads', items: with_.map(([n, q]) => ['c:' + n, `${n} (${q})`]) }, { group: 'Areas', items: [...AREAS, 'Other Florida'].map(n => [n, `${n} (${c(n)})`]) }, { group: 'All other Florida cities', items: FLC.filter(n => !have.has(n)).map(n => ['c:' + n, n]) }], F.loc, v => go('loc', v)),
     select('Time', [['all', 'All time'], ...SPANS], F.cur, v => go('cur', v)));
 }
-function filters(rows) {
-  const n = {}; rows.forEach(x => x.programs.forEach(p => { if (!p.later) (n[p.slug] ||= [p.name, 0])[1]++; })); const go = k => v => { F[k] = v; draw(); };
-  if (F.program && !n[F.program]) n[F.program] = [P.flatMap(x => x.programs).find(p => p.slug === F.program)?.name || 'Program', 0];
+function filters(rows) { // counts come from everyone in view, so a program shows who is ready for it
+  const n = {}; rows.forEach(x => x.programs.forEach(p => { if (!p.later) { const e = n[p.slug] ||= [p.name, 0, 0]; e[1]++; if (p.miss && !p.miss.length) e[2]++; } })); const go = k => v => { F[k] = v; draw(); };
+  if (F.program && !n[F.program]) n[F.program] = [P.flatMap(x => x.programs).find(p => p.slug === F.program)?.name || 'Program', 0, 0];
   return H('div', 'bar pt-f', select('Who', [['all', 'Everyone'], ['open', 'Open only'], ['arch', 'Archive only'], ['test', 'Test clients']], F.who, v => { const t = F.who === 'test' || v === 'test'; F.who = v; t ? load() : draw(); }),
-    select('Program', [['', 'Program'], ...Object.entries(n).sort((p, q) => q[1][1] - p[1][1]).map(([s, [t, q]]) => [s, `${t} (${q})`])], F.program, go('program')),
+    select('Program', [['', 'Program'], ...Object.entries(n).sort((p, q) => q[1][2] - p[1][2] || q[1][1] - p[1][1]).map(([s, [t, q, k]]) => [s, `${t} (${k} ready of ${q})`])], F.program, go('program')),
     select('Score', [['', 'Score'], ...[580, 600, 640, 660, 700].map(q => [String(q), q + '+'])], F.score, go('score')),
     select('Savings', [['', 'Savings'], ['ask', 'Savings not asked'], ...SAVED.slice(1).map(([v, t]) => [v, t.replace(/ to .*/, '').replace('+', '') + '+ saved'])], F.saved, go('saved')),
     select('Pay', [['', 'Pay'], ['w2', 'W-2'], ['1099', '1099']], F.pay, go('pay')), select('Income', [['', 'Income'], ...[60000, 70000, 90000, 120000].map(q => [String(q), money(q) + '+'])], F.income, go('income')));
@@ -106,7 +111,7 @@ function comb(nodes, wires, trails, box, cls) {
         : `<rect class="lb" x="${x - wide / 2}" y="${low - (tiny ? 13 : 15)}" width="${wide}" height="${(lines.length + (s ? 1 : 0)) * lh + 4}" rx="8"/>${lines.map((q, i) => `<text class="a m" x="${x}" y="${low + i * lh}">${q}</text>`).join('')}${s ? `<text class="b m" x="${x}" y="${low + lines.length * lh}">${s}</text>` : ''}`) + '</g>'; }).join('');
   return `<svg class="${cls}" viewBox="0 0 ${box.join(' ')}" style="--navy:url(#${id}) #021124" role="group" aria-label="Where did the leads go"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17407A"/><stop offset=".55" stop-color="#021124"/></linearGradient></defs>${w}${lights}${chips}</svg>`;
 }
-const OTHER = [['credit', 'Credit'], ['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['info', 'Missing|info']];
+const OTHER = [['credit', 'Credit'], ['ask', 'Ask|savings'], ['savings', 'Savings'], ['price', 'Home|price'], ['taxes', 'Taxes'], ['job', 'Job|history'], ['income', 'Income'], ['confirm', 'Confirm|the money'], ['info', 'Missing|info']];
 // A problem fills with everyone who has it. PREPHUB itself still counts each person once.
 // A score they typed in isn't a credit check. Everyone in Prep stays in Credit until their report has been reviewed.
 const file = x => (window.mbPeople?.() || []).find(p => (p.ids || [p.id]).includes(x.id)) || {};
@@ -202,7 +207,7 @@ function row(x) {
   const ph = String(x.phone || '').replace(/\D/g, '').slice(-10), a = H('a', '', ph.length === 10 ? `(${ph.slice(0, 3)}) ${ph.slice(3, 6)}-${ph.slice(6)}` : 'No phone'), top = x.programs.filter(p => !p.later).reduce((m, p) => Math.max(m, p.amount || 0), 0), n = x.programs.filter(p => !p.later).length; if (ph.length === 10) a.href = 'tel:+1' + ph;
   const who = btn('pt-n', H('strong', '', `${x.first || ''} ${x.last || ''}`.trim() || 'No name'), H('em', '', `${x.city || 'No city'} · ${new Date(x.came).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}${x.archived ? ' · archive' : ''}`)), on = seen.has(x.id); who.setAttribute('aria-expanded', on);
   who.onclick = () => { on ? seen.delete(x.id) : seen.add(x.id); draw(); };
-  return H('div', 'pt-p' + (on ? ' open' : ''), H('div', 'pr', who, H('div', '', a), H('div', '', H('strong', '', x.score || '—'), H('em', '', money(x.income) || 'No income')), H('div', '', H('strong', '', money(x.price) || 'No price'), H('em', '', x.saved ? SAVED[rank(x.saved)]?.[1] + ' saved' : 'savings not asked')),
+  return H('div', 'pt-p' + (on ? ' open' : ''), H('div', 'pr', who, H('div', '', a), H('div', '', H('strong', '', x.score || '—'), H('em', '', money(x.income) || 'No income')), H('div', '', H('strong', '', money(x.price) || 'No price'), H('em', '', x.saved ? (Number.isFinite(x.have) && x.have < 50000 ? '$' + x.have.toLocaleString('en-US') : SAVED[rank(x.saved)]?.[1]) + ' saved' : 'savings not asked')),
     H('div', '', H('strong', '', x.track === 'fha' ? money(x.price * .035) : x.bank ? '10% down' : top ? money(top) : '—'), H('em', '', x.track === 'fha' ? '3.5% down' : x.bank ? 'bank statements' : n ? n + (n === 1 ? ' program' : ' programs') : 'none yet')), H('div', 'nx' + (['cherry', 'ask'].includes(x.bucket) ? ' red' : ''), note[x.id] ? H('strong', 'pt-moved', note[x.id]) : null, move(x), x.blocks.length > 1 ? H('em', '', 'Then: ' + x.blocks.slice(1).map(b => STOPS.find(q => q[0] === b)?.[1].toLowerCase()).join(', ')) : null)), on ? detail(x) : null);
 }
 function group(b, title, sub, rows, total) {

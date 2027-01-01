@@ -43,8 +43,10 @@ Deno.serve(async(req:Request)=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers});if(req.method!=='POST')return reply({error:'Use POST.'},405);
  try{
   const token=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');if(!token)throw new Problem('Sign in to save your documents.',401);
-  const auth=await db.auth.getUser(token);if(auth.error||!auth.data.user)throw new Problem('Sign in to your PrepHub account.',401);const user=auth.data.user,uid=user.id;
+  const auth=await db.auth.getUser(token);if(auth.error||!auth.data.user)throw new Problem('Sign in to your PrepHub account.',401);const user=auth.data.user;let uid=user.id;
   const raw=await req.text();if(raw.length>100000)throw new Problem('Document request is too large.');let body:any;try{body=JSON.parse(raw);}catch{throw new Problem('Invalid document request.');}
+  // Someone the client is buying with works in the client's packet. Their access is checked on every request.
+  if(body.share){const s=uuid(body.share)?await db.from('prephub_shares').select('owner_id').eq('id',body.share).eq('member_id',uid).eq('role','co').eq('status','on').maybeSingle():{data:null,error:null};check(s.error);if(!s.data)throw new Problem('You don’t have access to this PREPHUB anymore.',403);uid=s.data.owner_id;}
   let profileQuery=db.from('prephub_leads').select('id,first_name,last_name').eq('user_id',uid);if(body.lead_id)profileQuery=profileQuery.eq('lead_id',clean(body.lead_id,100));const lead=await profileQuery.order('created_at',{ascending:false}).limit(1).maybeSingle();check(lead.error);if(!lead.data)throw new Problem('No PrepHub profile is connected to this account.',404);
   const leadId=lead.data.id,action=clean(body.action,30);
   if(action==='load'){

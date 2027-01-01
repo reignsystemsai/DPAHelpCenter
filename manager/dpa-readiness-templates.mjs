@@ -111,9 +111,10 @@ function stageOf(stage) {
 }
 // What they said they have saved, and the most that answer could mean. Same rule as the website: short means even the most
 // isn't enough for a 1% deposit, a $600 appraisal and a $400 inspection on the home price they picked.
-const SAID = { 0: ["$0", 0], "2500-5000": ["$2,500 to $5,000", 5000], "5000-10000": ["$5,000 to $10,000", 10000], "10000-15000": ["$10,000 to $15,000", 15000], "15000-20000": ["$15,000 to $20,000", 20000], "20000-30000": ["$20,000 to $30,000", 30000], "30000-50000": ["$30,000 to $50,000", 50000], "50000+": ["more than $50,000", Infinity] };
+const SAID = { 0: ["$0", 0], "1-2500": ["under $2,500", 2500], "2500-5000": ["$2,500 to $5,000", 5000], "5000-10000": ["$5,000 to $10,000", 10000], "10000-15000": ["$10,000 to $15,000", 15000], "15000-20000": ["$15,000 to $20,000", 20000], "20000-30000": ["$20,000 to $30,000", 30000], "30000-50000": ["$30,000 to $50,000", 50000], "50000+": ["more than $50,000", Infinity] };
+const saidOf = a => { const n = a?.savings_amount; return a?.savings_range && Number.isFinite(n) && n < 50000 ? ["$" + n.toLocaleString("en-US"), n] : SAID[String(a?.savings_range ?? "")]; };
 export function savingsShort(assessment) {
-  const said = SAID[String(assessment?.savings_range ?? "")], price = Number(assessment?.home_price) || 0;
+  const said = saidOf(assessment), price = Number(assessment?.home_price) || 0;
   const gap = said ? price * 0.01 + 1000 - said[1] : 0;
   // hold: $0, or $5,000 or more away. Savings comes first. Closer than that is a heads up in the regular letter, and they keep moving.
   return gap > 0 ? { said: said[0], price, gap, hold: said[1] === 0 || gap >= 5000 } : null;
@@ -125,7 +126,7 @@ export function priceHigh(assessment) {
 }
 /** The loan the website matched them to, with the numbers it showed them. Null when it was down payment assistance or nothing. */
 export function loanMatch(assessment) {
-  const track = assessment?.program_match?.track, said = SAID[String(assessment?.savings_range ?? "")], price = Number(assessment?.home_price) || 0;
+  const track = assessment?.program_match?.track, said = saidOf(assessment), price = Number(assessment?.home_price) || 0;
   if (!(track === "fha" || track === "bank") || !said || !price) return null;
   const down = price * (track === "fha" ? 0.035 : 0.1), gap = Math.max(0, down + 1000 - said[1]);
   return { letter: track === "bank" ? "bank" : gap >= 5000 ? "fhasave" : "fha", price, down, said: said[0], gap };
