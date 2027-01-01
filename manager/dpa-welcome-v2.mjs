@@ -1,19 +1,18 @@
 // DPA Help Center first welcome email (v2, Dec 19 2026).
-// One goal: book the call. Every link and button opens the lead's booking page.
+// For people under 100%. One goal: open PREPHUB. Booking a call is only for people at 100%.
 import { dpaStateOffer } from "./dpa-state-offer.mjs";
 import { nextWords } from "./next-step.mjs";
 import { LIT_STYLE, lit } from "./specialist-signature.mjs";
 
 const N = "#021124", R = "#D22630", M = "#52617c", LINE = "#DDE4F0";
 const SANS = "Inter,'Helvetica Neue',Arial,sans-serif";
-const CAL = "https://fklchtsxahepzfzgcqdp.supabase.co/functions/v1/dpa-email-assets/calendar.png";
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const safe = v => { try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password ? u.href : ""; } catch { return ""; } };
 const STATES = { FL: "Florida" };
 
-export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeUrl, subject, nextStep, match, applyUrl }) {
-  const book = safe(bookUrl), unsub = safe(unsubscribeUrl);
-  if (!book || !unsub) throw new Error("Welcome v2 needs a booking link and an unsubscribe link");
+export function renderWelcomeV2({ firstName, score, state, planUrl, unsubscribeUrl, subject, nextStep, match, applyUrl }) {
+  const plan = safe(planUrl), unsub = safe(unsubscribeUrl);
+  if (!plan || !unsub) throw new Error("Welcome v2 needs a PREPHUB link and an unsubscribe link");
   const pct = Math.max(0, Math.min(100, Number(score) || 0));
   const ready = pct >= 100;
   const name = /^[\p{L}\p{M}’' -]{1,40}$/u.test(firstName || "") ? String(firstName).trim() : "";
@@ -21,11 +20,9 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
   const where = STATES[String(state || "").toUpperCase()] || "";
   const sub = ready ? "On reaching 100% readiness." : "On taking your first step toward homeownership.";
   const next = ready ? "See your next step &rarr;" : "See what&rsquo;s left to reach 100% &rarr;";
-  const bullets = ready
-    ? ["The programs you may qualify for", "How much you could get", "Starting your application together"]
-    : ["What you may qualify for", "What&rsquo;s holding your score back", "Your fastest path to 100%"];
-  const a = (t, st = "") => `<a href="${esc(book)}" style="color:${R};font-weight:700;text-decoration:none;${st}">${t}</a>`;
-  const button = t => `<a href="${esc(book)}" style="display:inline-block;background:${R} linear-gradient(${R},${R});color:#ffffff;text-decoration:none;font:800 15px/1 ${SANS};letter-spacing:.06em;padding:16px 26px;border-radius:4px;white-space:nowrap">${lit(t)}</a>`;
+  const bullets = ["See what&rsquo;s left to reach 100%", "Work on it one step at a time, at your own pace", "See how much help you could get"];
+  const a = (t, st = "") => `<a href="${esc(plan)}" style="color:${R};font-weight:700;text-decoration:none;${st}">${t}</a>`;
+  const button = t => `<a href="${esc(plan)}" style="display:inline-block;background:${R} linear-gradient(${R},${R});color:#ffffff;text-decoration:none;font:800 15px/1 ${SANS};letter-spacing:.06em;padding:16px 26px;border-radius:4px;white-space:nowrap">${lit(t)}</a>`;
   const money = offer.amount ? `
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="stack"><tr>
    <td valign="middle" style="padding-right:16px">
@@ -33,7 +30,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
     <div class="money" style="font:900 52px/1 ${SANS};letter-spacing:-.04em;color:${N};margin:6px 0 8px">${esc(offer.amount)}</div>
     <div style="font:400 15px/1.5 ${SANS};color:${M}">toward your down payment / closing costs${where ? " in " + where : ""}. For those who qualify.</div>
    </td>
-   <td valign="middle" align="right" class="pad-top">${a("Check your eligibility &rarr;", "font-size:15px;white-space:nowrap")}</td>
+   <td valign="middle" align="right" class="pad-top">${a("See my next step &rarr;", "font-size:15px;white-space:nowrap")}</td>
   </tr></table>
   <div style="height:1px;background:${LINE};margin:34px 0;font-size:0;line-height:0">&nbsp;</div>` : "";
 
@@ -60,11 +57,10 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
  .pct{font-size:64px!important}.pct-label{display:block!important;padding:8px 0 0!important}
  .big{font-size:32px!important}.why-line{font-size:17px!important;white-space:normal!important}.br{display:inline!important}
  .why{font-size:64px!important;margin-top:22px!important}.money{font-size:44px!important}
- .cal{width:84px!important;height:auto!important}
 }
 </style>${LIT_STYLE}</head>
 <body class="body" style="margin:0;padding:0;background:#EFF5FF">
-<div style="display:none;max-height:0;overflow:hidden">You&rsquo;re closer to homeownership than you think. Book your call.</div>
+<div style="display:none;max-height:0;overflow:hidden">You&rsquo;re closer to homeownership than you think. Open your PREPHUB.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EFF5FF"><tr><td class="wrap" align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:600px;background:#ffffff;border-radius:6px"><tr><td class="in" style="padding:36px 40px;font-family:${SANS};color:${N}">
 
@@ -86,20 +82,19 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
 
  <div style="text-align:center;padding:14px 0">
   <div class="why-line" style="font:700 22px/1.3 ${SANS};letter-spacing:-.01em;color:${N}">You&rsquo;re closer to homeownership<span class="br" style="display:none"><br></span> than you think.</div>
-  <div class="why-line" style="font:700 22px/1.3 ${SANS};letter-spacing:-.01em;color:${N};margin-top:4px">And we want to tell you</div>
+  <div class="why-line" style="font:700 22px/1.3 ${SANS};letter-spacing:-.01em;color:${N};margin-top:4px">And we want to show you</div>
   <div class="why" style="font:900 76px/1 ${SANS};letter-spacing:-.04em;color:${N};margin-top:28px">${a("why", `color:${N};font-weight:900`)}</div>
   <div style="font:700 28px/1 ${SANS};color:${R};margin:6px 0 20px">&darr;</div>
-  ${button("BOOK YOUR CALL")}
+  ${button("OPEN MY PREPHUB")}
  </div>
 
  <div style="height:34px;font-size:0;line-height:0">&nbsp;</div>
  ${money}
 
- <a href="${esc(book)}" style="float:right;margin:0 0 10px 18px"><img class="cal" src="${CAL}" width="110" height="103" alt="Pick a time" style="display:block;border:0"></a>
- <div style="font:800 11px/1 ${SANS};letter-spacing:.2em;color:${R};margin:2px 0 8px">YOUR CALL</div>
- <div style="font:800 22px/1.25 ${SANS};letter-spacing:-.025em;color:${N};margin:0 0 10px">Fifteen minutes with a DPA specialist</div>
+ <div style="font:800 11px/1 ${SANS};letter-spacing:.2em;color:${R};margin:2px 0 8px">DPA HELP CENTER + PREPHUB</div>
+ <div style="font:800 22px/1.25 ${SANS};letter-spacing:-.025em;color:${N};margin:0 0 10px">Your first-time home buyer journey begins here</div>
  <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:16px">${bullets.map(t => `<tr><td style="padding:3px 10px 3px 0;color:${R};font-weight:900;vertical-align:top;font-family:${SANS}">&#10003;</td><td style="padding:3px 0;font:400 15px/1.5 ${SANS};color:${N}">${t}</td></tr>`).join("")}</table>
- <div style="font:400 16px/1.5 ${SANS};color:${N};clear:both"><b>Let&rsquo;s talk now.</b> ${a("Pick a time that works for you &rarr;", "white-space:nowrap")}</div>
+ <div style="font:400 16px/1.5 ${SANS};color:${N};clear:both"><b>We&rsquo;re with you every step of the way.</b> ${a("Open my PREPHUB &rarr;", "white-space:nowrap")}</div>
 
  <p style="font:400 12px/1.5 ${SANS};color:#7A86A3;margin:28px 0 0">Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary. Program rules apply.</p>
 </td></tr></table>
@@ -114,12 +109,12 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
     !ready && nextStep ? "Your next step: " + nextWords(nextStep) : "",
     [nowWords, closeWords].filter(Boolean).join(" ").replace(/&rsquo;/g, "’"),
     apply ? "Start my application: " + apply : "",
-    "You’re closer to homeownership than you think. And we want to tell you why.",
-    "Book your call: " + book,
+    "You’re closer to homeownership than you think. And we want to show you why.",
+    "Open my PREPHUB: " + plan,
     offer.amount ? `Get up to ${offer.amount} toward your down payment / closing costs${where ? " in " + where : ""}. For those who qualify.` : "",
-    "Your call: fifteen minutes with a DPA specialist.",
+    "Your first-time home buyer journey begins here.",
     ...bullets.map(b => "- " + b.replace(/&rsquo;/g, "’")),
-    "Let’s talk now. Pick a time that works for you: " + book,
+    "We’re with you every step of the way. Open my PREPHUB: " + plan,
     "Your readiness score is based on your responses and is not a loan approval. Program availability and qualification requirements vary. Program rules apply.",
     "Unsubscribe: " + unsub
   ].filter(Boolean).join("\n\n");

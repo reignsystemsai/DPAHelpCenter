@@ -40,7 +40,7 @@ test('a 600 to 639 client shows money now against what 640 adds', () => {
   assert.equal(c(20000, [{ amount: 12500 }], 92500), 'wait');
 });
 test('the program email keeps the disclaimer and says what is holding them back', () => {
-  const base = { address: 'A', unsubscribeUrl: 'https://x.co/u', applyUrl: 'https://x.co/a', bookUrl: 'https://x.co/b', prephubUrl: 'https://x.co/p', firstName: 'Ana', score: 75, route: 'dti_review|taxes_review', programs: [{ slug: 'a', name: 'City <b>', agency: 'C', amount: 5000 }] };
+  const base = { address: 'A', unsubscribeUrl: 'https://x.co/u', applyUrl: 'https://x.co/a', prephubUrl: 'https://x.co/p', firstName: 'Ana', score: 75, route: 'dti_review|taxes_review', programs: [{ slug: 'a', name: 'City <b>', agency: 'C', amount: 5000 }] };
   const almost = possibilitiesEmail({ ...base, bucket: 'almost' }), ready = possibilitiesEmail({ ...base, bucket: 'ready' });
   for (const m of [almost, ready]) { assert.ok(m.html.includes(DISCLAIMER) && m.text.includes(DISCLAIMER)); assert.ok(!/City|name|agency C/.test(m.text.replace(/firstName/g, ''))); assert.ok(!m.html.includes('City')); assert.match(m.text, /1 program/); }
   assert.match(almost.text, /your debt and income and your tax returns/); assert.match(ready.text, /Finish my application/);

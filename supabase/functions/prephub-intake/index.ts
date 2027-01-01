@@ -1,6 +1,5 @@
 import { instagramEmail, instagramHandoff } from "../_shared/prephub-instagram-handoff.ts";
-import {resolveDpaOfferState,letsTalkEmailParts} from "../../../manager/dpa-state-offer.mjs";
-import {bookingLink} from "../_shared/booking-link.ts";
+import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {renderWelcomeV2} from "../../../manager/dpa-welcome-v2.mjs";
 import {planSubject} from "../../../manager/next-step.mjs";
 import {preparationEmailHtml,preparationEmailText} from "../../../manager/prephub-plan-email.mjs";
@@ -226,9 +225,9 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
   return {subject:letter.subject,html:letter.html,text:letter.text,secureEntry:Boolean(url)};
 }
 
-// First email for leads who are not 100% ready: "Let's talk" + book a free 15-minute call, with their state's offer.
-async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,_accessUrl:string,nextStep="",tracking?:Awaited<ReturnType<typeof emailActivity>>) {
-  // Welcome v2 (Dec 19 2026): keeps the subject that earned the best opens; one goal, book the call.
+// First email for leads who are not 100% ready: their score, and one way forward, into PREPHUB. No call.
+async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,accessUrl:string,nextStep="",tracking?:Awaited<ReturnType<typeof emailActivity>>) {
+  const planUrl=accessUrl||"https://www.dpahelpcenter.com/prephub/";
   const publisher=await dpaEmailPublisher(db,email);
   // The website matched them to FHA or a bank statement loan: say that, with the same numbers and the same next step.
   const loan=loanMatch(lead.assessment);
@@ -236,14 +235,14 @@ async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string
     const track=(url:string)=>url&&tracking?tracking.link(url):url;
     const save=loan.letter==="fhasave";
     const go=await (save?savingsPage(db,lead.id):application(db,lead.id)).catch(()=>save?"https://www.dpahelpcenter.com/prephub/?view=savings":"https://www.dpahelpcenter.com/application/");
-    const letter=renderDpaReadinessEmail(loan.letter,{...publisher,loan,firstName,bookUrl:await bookingLink(lead.id),...(save?{savingsUrl:track(go)}:{applicationUrl:track(go)})});
+    const letter=renderDpaReadinessEmail(loan.letter,{...publisher,loan,firstName,planUrl,...(save?{savingsUrl:track(go)}:{applicationUrl:track(go)})});
     return {subject:letter.subject,html:letter.html,text:letter.text};
   }
   const score=Math.max(0,Math.min(100,Number(lead.current_readiness_score)||0));
   const subject=planSubject(firstName,score);
   // Ready for another program now: they can start right from the email.
   const match=lead.assessment?.program_match,start=Number(match?.now)>0?await application(db,lead.id).catch(()=>""):"";
-  const v2=renderWelcomeV2({firstName,score,state:resolveDpaOfferState(lead),bookUrl:await bookingLink(lead.id),unsubscribeUrl:publisher.unsubscribeUrl,subject,nextStep,match,applyUrl:start&&tracking?tracking.link(start):start});
+  const v2=renderWelcomeV2({firstName,score,state:resolveDpaOfferState(lead),planUrl,unsubscribeUrl:publisher.unsubscribeUrl,subject,nextStep,match,applyUrl:start&&tracking?tracking.link(start):start});
   return {subject,html:v2.html,text:v2.text};
 }
 
@@ -629,7 +628,7 @@ Deno.serve(async (req: Request) => {
       provider: "resend",
       template_key: letsTalk ? "prephub_intake_lets_talk" : dpa ? "prephub_intake_dpa_welcome" : "prephub_intake_welcome",
       subject: handoff?.subject || letsTalk?.subject || override?.subject || planSubject(firstName,score),
-      summary: letsTalk ? "Let's talk: book a free 15-minute call" : dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
+      summary: letsTalk ? "Welcome email: open PREPHUB" : dpa ? "DPA Help Center welcome email" : "Personal readiness preparation plan email",
       status: emailSent ? "sent" : "failed",
       provider_message_id: emailProviderId,
       metadata: { email_status: emailStatus, readiness_score: score, offer_state:resolveDpaOfferState(lead), secure_entry_link_sent: Boolean(emailSent&&(handoff||loginUrl||dpaWelcome?.secureEntry)), ...(cohort?{test:true,cohort_round:cohort.round_key}:{}) },

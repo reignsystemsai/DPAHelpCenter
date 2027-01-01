@@ -6,7 +6,7 @@ import { signedOptOut } from "../_shared/webinar-email.ts";
 import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../_shared/dpa-email-publisher.ts";
 import { dpaEmailParagraphs, renderDpaEmail } from "../../../manager/dpa-email-brand.mjs";
 import { bookingLink } from "../_shared/booking-link.ts";
-import { BOOK, EVENT, PROGRAMS, TOPICS, fill } from "../../../manager/event-track.mjs";
+import { BOOK, EVENT, PREP, PREP_LINE, PROGRAMS, TOPICS, fill } from "../../../manager/event-track.mjs";
 
 const get = (name: string) => Deno.env.get(name) || "";
 const project = get("SUPABASE_URL");
@@ -69,15 +69,17 @@ async function deliver(job: any) {
   const step=EVENT.find(s=>s.id===job.piece); if(!step)return ["held",null];
   const token=job.id+"."+await signature(job.id), key=await shortKey(job.id), link=(action: string)=>route+"?action="+action+"&token="+token;
   const links: Record<string,string>={register:link("register"),join:link("join"),prephub:site+"/prephub/",friend:site+"/invite/"};
-  const book=Boolean(step.call&&job.call&&job.lead); if(book)links.book=await bookingLink(job.lead);
+  // Only someone at 100% is offered a call. Everyone else gets their way into PREPHUB.
+  const mine=step.call&&job.lead?(await db.from("prephub_leads").select("current_readiness_score").eq("id",job.lead).maybeSingle()).data:null;
+  const book=Boolean(step.call&&job.call&&Number(mine?.current_readiness_score)>=100), prep=Boolean(step.call&&job.lead&&!book); if(book)links.book=await bookingLink(job.lead);
   const first=String(job.first||"").trim().split(/\s+/)[0]||"there", words={subject:job.edit?.subject||step.subject,body:job.edit?.body||step.body};
   const values={first,date:longDate(job.event),next:longDate(job.event),topic:TOPICS[job.event as keyof typeof TOPICS]||"your next step toward a home",programs:PROGRAMS.FL,join:site+"/live/?k="+key+(step.id==="spotSms"?"&s=1":"")};
   let response: Response|null;
   if(job.channel==="email"){
     if(!get("RESEND_API_KEY"))return ["held",null];
-    const email=String(job.email||"").trim().toLowerCase(), publisher=await dpaEmailPublisher(db,email), subject=fill(words.subject,values), body=fill(words.body,values)+(book?"\n\n"+step.call:"");
+    const email=String(job.email||"").trim().toLowerCase(), publisher=await dpaEmailPublisher(db,email), subject=fill(words.subject,values), body=fill(words.body,values)+(book?"\n\n"+step.call:prep?"\n\n"+PREP_LINE:"");
     const day=new Intl.DateTimeFormat("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"}).format(new Date(job.event+"T12:00Z")).toUpperCase();
-    const actions=[...(book?[BOOK]:[]),...(step.buttons||[])].map(([label,to]: string[])=>({label,url:links[to]}));
+    const actions=[...(book?[BOOK]:prep?[PREP]:[]),...(step.buttons||[])].map(([label,to]: string[])=>({label,url:links[to]}));
     const html=renderDpaEmail({...publisher,title:subject,preheader:step.about,eyebrow:"PREPHUB LIVE · "+day+" · 7 PM ET",bodyHtml:dpaEmailParagraphs(body),actions,closing:true,business:"DPA Help Center"})
       +'<img src="'+esc(link("open"))+'" width="1" height="1" alt="" style="display:block">';
     response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(8000),

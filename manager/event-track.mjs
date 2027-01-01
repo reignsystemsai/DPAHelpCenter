@@ -45,7 +45,9 @@ export const EVENT = [
 ];
 
 export const PROGRAMS = { FL: 'state programs like Florida Hometown Heroes and the Florida bond program, county programs, and lender programs' };
-// The call button for the morning after. It goes to their own booking page, and it is left off when a call is already coming up.
+// The call button for the morning after, only for people at 100%. It goes to their own booking page, and it is left off when a call is already coming up.
 export const BOOK = ['Book my call', 'book'];
+// Under 100%, the same spot sends them back to PREPHUB.
+export const PREP = ['Open my PREPHUB', 'prephub'], PREP_LINE = 'Your next step is waiting for you in PREPHUB. Pick up where you left off and keep moving toward 100%.';
 export const FIELDS = ['first', 'date', 'next', 'topic', 'programs', 'join'];
 export const fill = (text, values) => String(text || '').replace(/\{([a-z]+)\}/g, (m, k) => values[k] ?? m);

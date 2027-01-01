@@ -47,6 +47,8 @@ async function sign(leadId: string) {
   return Array.from(mac.slice(0, 8)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 const stateOfZip = (z: string) => { const p = Number(String(z || "").slice(0, 3)); return p >= 320 && p <= 349 ? "FL" : (p >= 300 && p <= 319) || p === 398 || p === 399 ? "GA" : null; };
+// A new call is only for someone at 100%. Calls booked before this rule can still be seen, moved or canceled.
+const PREP_FIRST = "Your next step is PREPHUB. Calls open up at 100% ready.";
 async function leadFromToken(t: unknown) {
   const m = String(t || "").match(/^([0-9a-f-]{36})\.([0-9a-f]{16})$/i);
   if (!m || (await sign(m[1].toLowerCase())) !== m[2].toLowerCase()) throw new HttpError(403, "This booking link is not valid. Use the link in your email or text.");
@@ -63,17 +65,21 @@ async function myLink(auth: string | null, b: Record<string, any>) {
   const jwt = String(auth || "").replace(/^Bearer\s+/i, "");
   const { data: u } = jwt ? await db.auth.getUser(jwt) : { data: null } as any;
   if (!u?.user) throw new HttpError(401, "Please sign in.");
-  let q = db.from("prephub_leads").select("id").eq("user_id", u.user.id);
+  let q = db.from("prephub_leads").select("id,current_readiness_score").eq("user_id", u.user.id);
   if (b.lead) q = q.eq("lead_id", String(b.lead).slice(0, 80));
   const { data: l } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!l) throw new HttpError(404, "No profile found.");
+  if ((Number(l.current_readiness_score) || 0) < 100) return { url: SITE + "/prephub/" };
   return { url: "https://www.dpahelpcenter.com/book/?t=" + l.id + "." + (await sign(l.id)) };
 }
 async function sendLink(b: Record<string, any>) {
   const email = String(b.email || "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, "Enter your email.");
-  const { data: l } = await db.from("prephub_leads").select("id,first_name").ilike("email", email).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (l) {
+  const { data: l } = await db.from("prephub_leads").select("id,first_name,current_readiness_score").ilike("email", email).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (l && (Number(l.current_readiness_score) || 0) < 100) {
+    await mail([email], "Your next step is in PREPHUB",
+      dpaShell(`<p style="font-size:18px;font-weight:800">Your next step is in PREPHUB</p><p>Hi ${String(l.first_name || "there").replace(/[&<>"]/g, "")}, you’re closer than you think. Open PREPHUB to see what’s left to reach 100%.</p>${btn(SITE + "/prephub/", "Open my PREPHUB")}`), true, undefined, true);
+  } else if (l) {
     const link = "https://www.dpahelpcenter.com/book/?t=" + l.id + "." + (await sign(l.id));
     await mail([email], "Your personal link to book your free call",
       `<p style="font-size:18px;font-weight:800">Here's your personal booking link</p><p>Hi ${l.first_name || "there"}, use the button below to book your free 15-minute call.</p><p><a href="${link}" style="display:inline-block;background:#D22630;color:#fff;text-decoration:none;font-weight:800;padding:14px 24px;border-radius:999px">Book my free call now</a></p><p style="color:#5B6A8E;font-size:13px">This link is just for you.</p>`, true);
@@ -285,6 +291,7 @@ async function slots(b: Record<string, any>) {
 
 async function book(b: Record<string, any>) {
   const g = await leadFromToken(b.t);
+  if (g.track !== "homebuyer") throw new HttpError(409, PREP_FIRST);
   const L = g.lead;
   const cs = Number(L.credit_score ?? L.assessment?.credit_score) || 0, rs = Number(L.current_readiness_score) || 0;
   const info = [cs ? `Credit score: ${cs}` : "", rs ? `Homebuyer readiness: ${rs}%` : "", [L.city, g.state, L.zip].filter(Boolean).join(", ")].filter(Boolean).join("<br>");

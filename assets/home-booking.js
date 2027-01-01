@@ -144,6 +144,7 @@
       const box = document.getElementById('homeBooking'); if (!box) return false;
       try {
         const first = await call(who, 'slots');
+        if (first.prephub) return false; // under 100%: PREPHUB, not a calendar
         box.hidden = false;
         side(who, first);
         if (first.booked) booked(box, who, { ...first, already: true }); else schedule(box, who, first);

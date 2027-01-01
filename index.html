@@ -850,7 +850,7 @@ app.innerHTML=`
 <div class="fx-end">
 <div id="homeBooking" hidden></div>
 <div id="finalSaving">
-<div class="dpa-question-kicker">Your readiness score</div>
+<div class="dpa-question-kicker">Almost done</div>
 <div id="finalTitle" class="dpa-route-title">Getting your results ready...</div>
 <div id="resultsIntro" class="dpa-route-copy">This only takes a few seconds.</div>
 <button type="button" id="retryResultsBtn" class="dpa-final-btn" style="display:none" onclick="dpaSubmitQualification()">Try again</button>
@@ -1834,9 +1834,11 @@ leadData.final_submitted=true;
 leadData.final_submitted_at=new Date().toISOString();
 leadData.submission_stage=leadData.readiness_score===100?"Submit Final - Qualification Qualified":"Submit Final - Redirected To Results Page";
 
-// One score, shown once: nothing in the circle until the result is final.
+// The circle carries on from the questions, so their final score never goes missing while we save.
 const four=document.querySelector("#screenFinal .four");
-four.classList.add("wait");
+document.getElementById("finalScoreNum").textContent=leadData.readiness_score+"%";
+document.getElementById("finalScoreStatus").textContent="Opening your PREPHUB";
+const shownAt=Date.now();
 
 updateHiddenPayload();
 
@@ -1866,6 +1868,7 @@ await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadDat
 if(match)try{
 const d=leadData,home=new URL("/prephub/",window.location.href);
 sessionStorage.setItem("dpa_prephub_guest",JSON.stringify({at:Date.now(),enter:intakeResult.enter||"",funds:match.funds||null,lead:{lead_id:intakeResult.lead_id||"",first_name:d.first_name,last_name:d.last_name,email:d.email,city:d.city,zip:d.zip,home_price:d.home_price,credit_score:d.credit_score,household_income:d.household_income,employment_history:d.employment_history||"",tax_return_history:d.tax_return_history||"",current_readiness_score:d.readiness_score,nurture_track:match.apply?"dpa":"prephub",assessment:{savings_range:d.savings_range,savings_amount:d.savings_amount,job_history_2yrs:d.job_history_2yrs,tax_returns_2yrs:d.tax_returns_2yrs,tax_years_filed:d.tax_years_filed,pay_type:d.pay_type,household_size:d.household_size,hometown_job:d.hometown_job,state:d.state}}}));
+await new Promise(r=>setTimeout(r,Math.max(0,1500-(Date.now()-shownAt))));
 window.top.location.assign(home.href);
 return;
 }catch(error){console.warn("Showing the result here instead.");}
@@ -1877,8 +1880,8 @@ dpaMatchRing(match);
 return;
 }
 
-// Next step: book the call. 100% ready opens Doug's calendar, under 100% opens Daisy's (the server decides from the saved score).
-if(window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,last:leadData.last_name,repair,gaps:buildDeficiencyList().map(i=>i.key)})){
+// Only someone at 100% is ever offered a call. Everyone else goes to PREPHUB.
+if(leadData.readiness_score===100&&window.DpaHomeBooking&&await window.DpaHomeBooking.open({leadId:intakeResult.lead_id,email:leadData.email,phone:leadData.phone,name:leadData.first_name,last:leadData.last_name,repair})){
 document.getElementById("finalSaving").hidden=true;
 return;
 }
@@ -1915,7 +1918,7 @@ const score=calculateScore();
 // The live meter: the real readiness score, 20% for each area as they answer.
 const left=4-[leadData.credit_answered,leadData.income_answered,leadData.employment_answered,leadData.taxes_answered].filter(Boolean).length;
 document.getElementById("readinessScore").textContent=score+"%";
-document.getElementById("readinessStatus").textContent=left?left+(left===1?" question":" questions")+" to go":"Getting your results";
+document.getElementById("readinessStatus").textContent=left?left+(left===1?" question":" questions")+" to go":"That’s your score";
 
 updateHiddenPayload();
 }

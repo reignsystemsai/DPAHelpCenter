@@ -7,7 +7,7 @@ test('each person gets the next step from their own record', () => {
   assert.deepEqual([nextStep({ found: false }).id, id({ logged_in: false }), id({}), id({ reports: 1 }), id({ reports: 3 }), id({ section: 'taxes' }), id({ section: 'dti' }), id({ section: 'job' }), id({ section: null })],
     ['start', 'login', 'credit_reports', 'credit_reports_rest', 'credit_review', 'taxes', 'income', 'job', 'open']);
   assert.deepEqual([id({ track: 'dpa' }), id({ track: 'dpa', app_started: true }), id({ track: 'dpa', app_started: true, app_submitted: true }), id({ track: 'dpa', app_submitted: true, preapproved: true })], ['application', 'finish_application', 'preapproval', 'realtor']);
-  assert.equal(id({ missed_call_at: 'x' }), 'rebook'); assert.equal(id({ missed_call_at: 'x', next_call_at: 'y' }), 'credit_reports');
+  assert.equal(id({ track: 'dpa', missed_call_at: 'x' }), 'rebook'); assert.equal(id({ missed_call_at: 'x' }), 'credit_reports'); // calls are only for people at 100%
 });
 test('private details never reach the model', () => {
   const s = scrub('Pat Sample\npat@example.com\n1 Test St Tampa 33600\n8135550100\n1234\n01/02/1980');
