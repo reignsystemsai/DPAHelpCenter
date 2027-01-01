@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id), fx = $('fx');
   if (!fx) return;
   const LINES = ['How close are you to owning a home? Find out in about 2 minutes.',
-    'You’re one step away from your match. Funds are first come, first served.'];
+    'You’re one step away from your score. Funds are first come, first served.'];
   let ready = false;
   const show = () => ready && setTimeout(() => fx.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   window.DpaSteps = {

@@ -7,7 +7,7 @@ const step = (id, now, link, more = "") => ({ id, now, link, more });
 
 // One next step per person, taken from their own PREPHUB record.
 export function nextStep(p) {
-  if (!p?.found) return step("start", "Answer a few questions to see your match. It takes about 2 minutes, with no credit check.", "start");
+  if (!p?.found) return step("start", "Answer a few questions to see your readiness score. It takes about 2 minutes, with no credit check.", "start");
   if (p.missed_call_at && !p.next_call_at) return step("rebook", "Pick a new time for the call that was missed.", "book", "After that: " + track(p).now);
   return track(p);
 }
@@ -73,8 +73,8 @@ ENDING
 
 FACTS YOU MAY USE
 - Programs in Florida can go up to $35,000 toward the down payment / closing costs, for those who qualify. We serve Florida only right now.
-- The match questions are free, take about 2 minutes, and have no credit check. PREPHUB goes from 0 to 100% ready to be matched, 25% for each area: credit, income and debts, work history, taxes.
-- PREPHUB is their free online checklist. It prepares them to be matched to a program that works for them. At 100% they move to the application. Being matched is not an approval.
+- The readiness questions are free, take about 2 minutes, and have no credit check. The readiness score goes from 0 to 100%, 20% for each area: credit, income and debts, work history, taxes, savings and fees.
+- PREPHUB is their free online checklist. It shows them what to work on. At 100% they move to the application. A 100% score is not an approval.
 - Getting into PREPHUB: they already have an account from the form they filled out. The link you send opens it, no password needed. If they go to the site instead, they enter the same email they used on the form and we email them a sign-in link.
 - Income in PREPHUB: hourly people enter their regular hourly pay before taxes and their regular weekly hours. Leave overtime out. Salaried people enter the gross pay on each paycheck. There is a place to say how often they are paid.
 - Taxes in PREPHUB: the checklist needs the last two years of returns. Not having filed yet does not stop them from getting everything else ready. That area stays open until the return is uploaded. Ask when they expect to file.

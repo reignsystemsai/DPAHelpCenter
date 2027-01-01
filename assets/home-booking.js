@@ -114,13 +114,13 @@
       busy = false; draw();
     };
     const gaps = AREAS.filter(([k]) => (who.gaps || []).includes(k)).map((a) => a[1]);
-    const fix = who.repair && !first.ready, h = heading(fix ? `${who.name ? who.name + ', let’s' : 'Let’s'} work on your credit first.` : first.ready ? `You’re ${first.score}% ready to be matched.` : `You’re ${first.score}% ready, and we’re here to help you get to 100%.`), head = make('div', '', 'hd'), nav = make('div'), cal = make('div', '', 'cal');
-    nav.append(back, more); head.append(make('h3', first.ready ? 'Book your match call' : fix ? 'Book your free credit call' : `Book your free ${first.minutes}-minute call`), nav);
+    const fix = who.repair && !first.ready, h = heading(fix ? `${who.name ? who.name + ', let’s' : 'Let’s'} work on your credit first.` : first.ready ? `You’re ${first.score}% ready.` : `You’re ${first.score}% ready, and we’re here to help you get to 100%.`), head = make('div', '', 'hd'), nav = make('div'), cal = make('div', '', 'cal');
+    nav.append(back, more); head.append(make('h3', first.ready ? 'Book your call' : fix ? 'Book your free credit call' : `Book your free ${first.minutes}-minute call`), nav);
     if (!first.ready) h.classList.add('go');
     const fine = make('p', 'By tapping Book my call, you agree to our ', 'fine'), terms = make('a', 'Terms');
     terms.href = '/terms/'; terms.target = '_blank'; terms.rel = 'noopener'; fine.append(terms, '. Times are Eastern.');
     cal.append(head, strip, parts, times, note, go, fine);
-    box.replaceChildren(make('div', fix ? 'Your next step' : 'Your match score', 'dpa-question-kicker'), h, make('p', first.ready ? 'You did the hard part. Pick a time for your next step toward your home.'
+    box.replaceChildren(make('div', fix ? 'Your next step' : 'Your readiness score', 'dpa-question-kicker'), h, make('p', first.ready ? 'You did the hard part. Pick a time for your next step toward your home.'
       : fix ? 'An FHA loan starts at a 580 score, and down payment assistance starts at 600. Pick a time and our credit team will go over what’s holding your score down and how to raise it.'
       : `${gaps.length ? named(gaps) + (gaps.length > 1 || gaps[0] === 'Taxes' ? ' are' : ' is') + ' all that’s left. ' : ''}Pick a time and we’ll go over it with you.`, 'sub'), cal);
     load(first.slots);
