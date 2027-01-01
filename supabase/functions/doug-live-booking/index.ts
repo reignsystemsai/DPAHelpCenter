@@ -144,7 +144,7 @@ async function sendInviteText(notice: InviteText) {
 }
 
 // Every booked call, Doug's and the team's: YES or NO, the 15-minute email for people without texts, "did you talk?", and a new time when it was missed.
-type Watched = { id: string; kind: string; token: string; lead_id: string; who: string; taker: string | null; owner: boolean; name: string; phone: string; email: string; slot: string; answered: boolean; text_ok: boolean; email_ok: boolean };
+type Watched = { id: string; kind: string; token: string; lead_id: string; who: string; taker: string | null; owner: boolean; name: string; phone: string; email: string; slot: string; answered: boolean; text_ok: boolean; email_ok: boolean; prep?: boolean };
 async function clientMail(call: Watched, message: { subject: string; text: string; html: string }) {
   const response = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(8000),
     headers: { Authorization: "Bearer " + environment("RESEND_API_KEY"), "Content-Type": "application/json", "Idempotency-Key": `call-watch/${call.id}/${call.kind}` },
@@ -166,6 +166,8 @@ async function watchCalls() {
     if (call.kind === "talk") await step("taker", () => textNotice(taker, talkText(call)));
     if (call.kind === "soon") await step("client_email", () => clientMail(call, soonMail(call)));
     if (call.kind === "missed" || call.kind === "declined") {
+      const score = await admin.from("prephub_leads").select("current_readiness_score").eq("id", call.lead_id).maybeSingle();
+      call.prep = !score.error && Number(score.data?.current_readiness_score || 0) < 100;
       const message = movedMessage(call, await personalLink(call.lead_id), await shortBook(call.lead_id));
       if (call.text_ok) await step("client_text", () => textNotice(call.phone, message.sms));
       if (call.email_ok) await step("client_email", () => clientMail(call, { subject: message.subject, text: message.text, html: message.html }));

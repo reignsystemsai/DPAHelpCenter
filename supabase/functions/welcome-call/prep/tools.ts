@@ -33,8 +33,6 @@ export async function prepTools({ db, rpc, act, sendText }: Kit, id: string, nam
   if (name === "send_page_link") return await sendLink(String(args?.page || "")).catch((e) => { console.error("prep-call link", (e as Error).message); return { sent: false }; });
   if (name === "credit_referral") return await go("tank");
   if (name === "tax_help") return await go("tax_help");
-  if (name === "move_to_dpa_ready") return await go("ready");
-  if (name === "book_specialist") return await go("book", { slot: args?.slot });
   if (name === "save_follow_up") return await go("follow", { when: heardTime(args?.when, args?.said) });
   if (name === "save_call_notes") return await go("note", { note: args?.note });
   if (name === "end") { // after the call: close the booking, and confirm the check-in by text
