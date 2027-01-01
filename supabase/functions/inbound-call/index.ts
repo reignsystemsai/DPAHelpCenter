@@ -65,6 +65,8 @@ async function voice(b: any) {
   const id = String(b.call_id || ""); if (!uuid(id)) throw new Problem(400, "No call.");
   if (b.action === "voice_tool") {
     const a = b.args || {};
+    // Her own calls push for a check-in after the notes. People who call us only get one if they ask or agree to a time.
+    if (b.name === "save_call_notes") { const r: any = await prepTools(kit as any, id, "save_call_notes", a); return { saved: r?.saved === true }; }
     if (prepNames.has(String(b.name))) return await prepTools(kit as any, id, String(b.name), a);
     if (b.name === "look_up_programs") { const r = await rpc("inbound_programs", { p_place: String(a.place || ""), p_words: String(a.name || "") }); return { ...r, programs: (r?.programs || []).map(safeProgram), next: "Tell them about two at most, one short sentence each, then ask if they want to hear about another." }; }
     if (b.name === "send_sign_in_link") return await tried(send(id, "signin"));
