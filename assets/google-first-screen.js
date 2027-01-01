@@ -11,7 +11,7 @@
         '<div class="gl-amount">Get Up to <span>$35<i>K</i></span></div>');
       copy.querySelector(".ga-hero-line").textContent = "See if you’re eligible for help with your down payment / closing costs.";
       copy.insertAdjacentHTML("beforeend", '<ul class="gl-points"><li>Could lower the cash you need to close</li>' +
-        "<li>No credit check to see your score</li><li>Takes about 2 minutes</li></ul>");
+        "<li>No credit check to see your score</li><li>Takes about 2 minutes</li><li>Funds subject to availability</li></ul>");
       const card = page.querySelector(".ga-glass");
       card.setAttribute("aria-label", "Are you a first-time homebuyer?");
       card.setAttribute("role", "group");
