@@ -108,7 +108,14 @@ summary{min-height:44px;display:flex;align-items:center;justify-content:space-be
   }
   function watchZip() { const z = document.querySelector('#f [name=zip]'); if (!z) return;
     z.addEventListener('input', () => { if (/^\d{5}$/.test(z.value)) { const st = stOf(z.value); if (st && st !== S.st) { S.st = st; const o = document.getElementById('offer'); if (o) o.outerHTML = offer(); } } }); }
+  // No personal link, like the button in our Instagram messages: if they're signed in to PREPHUB on this phone, open their own page right away.
+  async function mine() {
+    let jwt = ''; try { const s = JSON.parse(localStorage.getItem('dpa-prephub-auth-v2') || 'null'); jwt = s?.access_token || s?.currentSession?.access_token || ''; } catch { /* they type their email instead */ }
+    if (!jwt) return '';
+    try { const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + jwt }, body: JSON.stringify({ action: 'my_link', lead: localStorage.getItem('dpa_prephub_lead_id') || '' }) }); return r.ok ? (await r.json()).url || '' : ''; } catch { return ''; }
+  }
   async function start() {
+    if (!S.t) { app.innerHTML = '<h2 role="status" style="margin-top:30px">Opening your calendar…</h2>'; const url = await mine(); if (url) return location.replace(url); }
     if (!/^[0-9a-f-]{36}\.[0-9a-f]{16}$/i.test(S.t)) return gate();
     app.innerHTML = '<p class="muted" style="margin-top:30px">Loading your booking…</p>';
     try {
@@ -127,7 +134,7 @@ summary{min-height:44px;display:flex;align-items:center;justify-content:space-be
     document.getElementById('mine').onclick = (e) => { e.preventDefault(); S.manage = true; manage(); };
   }
   function gate(note = '') {
-    app.innerHTML = `<h1>Start with your readiness score.</h1><p class="muted">Calls are for people who are 100% ready. Everyone else gets their own plan in PREPHUB.</p>
+    app.innerHTML = `<h1>${q.get('from') === 'ig' ? 'Let’s find your calendar.' : 'Start with your readiness score.'}</h1><p class="muted">Calls are for people who are 100% ready. Everyone else gets their own plan in PREPHUB.</p>
       ${note ? `<div class="card"><span class="err">${esc(note)}</span></div>` : ''}
       <div class="card"><h2>Already completed it?</h2><p class="muted" style="margin:0">Enter your email and we'll send you the link to your next step.</p>
       <form id="g" class="stack"><input class="field" name="email" type="email" required placeholder="Your email" autocomplete="email"><button class="btn" type="submit">Send me my link</button><div class="msg" id="gm"></div></form></div>
