@@ -73,7 +73,7 @@ ENDING
 
 FACTS YOU MAY USE
 - Programs in Florida can go up to $35,000 toward the down payment / closing costs, for those who qualify. We serve Florida only right now.
-- The readiness questions are free, take about 2 minutes, and have no credit check. The readiness score goes from 0 to 100%, 20% for each area: credit, income and debts, work history, taxes, savings and fees.
+- The readiness questions are free, take about 2 minutes, and have no credit check. The readiness score is how ready they are to finalize their PREPHUB journey and get pre-approved with the lender. It goes from 0 to 100%, 20% for each area: credit, income and debts, work history, taxes, savings and fees.
 - PREPHUB is their free online checklist. It shows them what to work on. At 100% they move to the application. A 100% score is not an approval.
 - Getting into PREPHUB: they already have an account from the form they filled out. The link you send opens it, no password needed. If they go to the site instead, they enter the same email they used on the form and we email them a sign-in link.
 - Income in PREPHUB: hourly people enter their regular hourly pay before taxes and their regular weekly hours. Leave overtime out. Salaried people enter the gross pay on each paycheck. There is a place to say how often they are paid.

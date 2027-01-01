@@ -34,7 +34,10 @@ Deno.serve(async req=>{
    const link=await db.auth.admin.generateLink({type:'magiclink',email});if(link.error||!link.data.properties?.email_otp)return reply({error:'Sign-in is temporarily unavailable'},503);
    const code=link.data.properties.email_otp;
    const publisher=await dpaEmailPublisher(db,email);
-   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:"Your PREPHUB sign-in code",html:renderDpaAccessEmail("workbook-code",{...publisher,code}),text:`Your PREPHUB sign-in code is ${code}. Use it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
+   // The button opens the code box for this email. It never carries the code, so a forwarded or scanned link can't sign anyone in.
+   const invite=/^[0-9a-f-]{36}$/i.test(clean(body.invite,40))?'?invite='+clean(body.invite,40):'';
+   const box='https://www.dpahelpcenter.com/prephub/'+invite+'#code='+btoa(String.fromCharCode(...new TextEncoder().encode(email))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:"Your PREPHUB sign-in code",html:renderDpaAccessEmail("workbook-code",{...publisher,code,accessUrl:box}),text:`Your PREPHUB sign-in code is ${code}.\n\nCopy it, then enter it here: ${box}\n\nUse it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
   }
   if(action==='verify_login'){
    const auth=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{auth:{persistSession:false}});

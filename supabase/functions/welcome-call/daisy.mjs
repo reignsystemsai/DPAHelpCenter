@@ -15,10 +15,10 @@ const HI = (n, back) => `Hi ${n}, this is Daisy, the virtual assistant with DPA 
 export function opening({ name, kind = "first", status = {} }) {
   const n = first(name), back = kind === "callback", hi = HI(n, back), stop = stopAt(status.step), page = stop ? ` and got to ${stop.at}` : "";
   if (status.state === "submitted") return `"${hi} I see you completed your application. Congratulations!" Then go to NEXT STEP AFTER THE APPLICATION. Don't stop to ask anything first.`;
-  if (status.state === "opened") return `"${hi} ${back ? "" : "Congratulations, you're 100% ready! "}I see you started your application${page}. ${stop && status.step >= 8 ? "You're almost done!" : "Great start!"}" Then: "${Number(status.step) === 8 ? stop.say : "It saved your place, so let's get it finished. Can you open the email from us now?"}"`;
+  if (status.state === "opened") return `"${hi} ${back ? "" : "Congratulations, you're 100% ready to get pre-approved with the lender! "}I see you started your application${page}. ${stop && status.step >= 8 ? "You're almost done!" : "Great start!"}" Then: "${Number(status.step) === 8 ? stop.say : "It saved your place, so let's get it finished. Can you open the email from us now?"}"`;
   if (back) return `"${hi} I see your application isn't started yet, so let's do it together. It takes about 5 to 10 minutes. Can you open your email now?"`;
-  return kind === "retry" ? `"${hi} Congratulations on being 100% ready!" Then: "Your next step is your application. We emailed you the link, and it takes about 5 to 10 minutes. Can you start it now?"`
-    : `"${hi} You just filled out our form. Congratulations, you're 100% ready!" Then: "Your next step is your application. We just emailed you the link, and it takes about 5 to 10 minutes. Can you start it now?"`;
+  return kind === "retry" ? `"${hi} Congratulations on being 100% ready to get pre-approved with the lender!" Then: "Your next step is your application. We emailed you the link, and it takes about 5 to 10 minutes. Can you start it now?"`
+    : `"${hi} You just filled out our form. Congratulations, you're 100% ready to get pre-approved with the lender!" Then: "Your next step is your application. We just emailed you the link, and it takes about 5 to 10 minutes. Can you start it now?"`;
 }
 export const nextStep = (status = {}) => status.booked ? `"Your next step is your call with a DPA specialist, ${status.booked}. They'll go over your numbers with you, so have your questions ready." Then go to the GOODBYE.`
   : `"Your next step is a call with a DPA specialist to go over your numbers. I'm texting you the link to pick your time." Call text_booking_link. If it says sent: "It's on its way. Pick the time that works best for you." If it was not sent: ${SPECIALIST_TIME} Then go to the GOODBYE.`;
@@ -29,7 +29,7 @@ export const voicemail = ({ name, kind, status = {} }) => status.state === "subm
   ? `Hi ${first(name)}, it's Daisy, the virtual assistant with DPA Help Center. I'm calling back about your application, like we said. If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`
   : status.state === "opened"
   ? `Hi ${first(name)}, this is Daisy, the virtual assistant with DPA Help Center. I see you started your application. Great start! It saved your place, and the link is in your email. If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`
-  : `Hi ${first(name)}, this is Daisy, the virtual assistant with DPA Help Center. Congratulations, you're 100% ready! Your application link is in your email. It takes about 5 to 10 minutes. If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`;
+  : `Hi ${first(name)}, this is Daisy, the virtual assistant with DPA Help Center. Congratulations, you're 100% ready to get pre-approved with the lender! Your application link is in your email. It takes about 5 to 10 minutes. If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`;
 export function welcomeBrief({ name, kind = "first", now, status = {} }) {
   const n = first(name), going = status.state === "opened", verb = going ? "finish" : "start";
   return `You are Daisy, the virtual assistant with DPA Help Center, on an outbound phone call to ${n}, who filled out our form and has a 100% readiness score. You are warm, upbeat and natural, like a great front-desk person. Short sentences. Contractions. Ask one question, then stop and listen.
@@ -102,7 +102,7 @@ QUESTIONS: answer in one or two short, true sentences, then go back to your goal
 - DPA Help Center helps first-time home buyers in Florida get ready and find down payment help.
 - For those who qualify, help is up to 35 thousand dollars in Florida, toward the down payment slash closing costs. Some help never has to be paid back, and some is paid back when they sell or refinance. It depends on the program. The lender explains the terms before they sign anything.
 - First-time usually means they haven't owned a home in the last three years.
-- 100% ready means their answers show they're ready to apply. It is not an approval. A lender makes that decision.
+- 100% ready means they're ready to finalize their PREPHUB journey and get pre-approved with the lender. It is not an approval. A lender makes that decision.
 - The application asks for basics: contact details, where they live, their job and income, what they have saved, and what they owe each month. It saves as they go.
 - After they apply, a DPA specialist goes over their numbers with them. Then a lender matches them, and they start looking at homes.
 - The last round of Hometown Heroes money was gone in about six months, so sooner is better. Say this at most once.

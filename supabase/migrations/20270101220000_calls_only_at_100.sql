@@ -303,7 +303,7 @@ declare t jsonb := $tpl$[
  {
   "id": "c2-day-30-text",
   "was": "{{first_name}}, the last Hometown Heroes round had $50 million, gone in about six months. Your reports are already in. Let's finish before the next one. Reply CREDIT and we'll call you, or pick a time:\nQuestions? Just reply. We answer fast. Reply STOP to opt out.",
-  "body": "{{first_name}}, the last Hometown Heroes round was gone in about six months. Your reports are already in. See what to fix first:\nQuestions? Just reply. We answer fast. Reply STOP to opt out.",
+  "body": "{{first_name}}, the last Hometown Heroes round was gone in six months. Your reports are in. See what to fix first:\nQuestions? Just reply. We answer fast. Reply STOP to opt out.",
   "buttons": [
    {
     "url": "{{credit_url}}",
@@ -355,7 +355,7 @@ declare t jsonb := $tpl$[
  {
   "id": "o-any-day-text-2",
   "was": "Sorry I missed you, {{first_name}}. It's Daisy, the AI assistant at DPA Help Center. I was calling about your credit. Pick a time that works for you:\nQuestions? Just reply. We answer fast. Reply STOP to opt out.",
-  "body": "Sorry I missed you, {{first_name}}. It's Daisy, the AI assistant at DPA Help Center. I was calling about your credit. Your next step is in PREPHUB:\nQuestions? Just reply. We answer fast. Reply STOP to opt out.",
+  "body": "Sorry I missed you, {{first_name}}. It's Daisy, the AI assistant at DPA Help Center. Your next credit step is in PREPHUB:\nQuestions? Just reply. We answer fast. Reply STOP to opt out.",
   "buttons": [
    {
     "url": "{{credit_url}}",

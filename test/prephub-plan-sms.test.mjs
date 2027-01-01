@@ -53,7 +53,7 @@ test("the first text under 100% opens PREPHUB, with no call, in two segments or 
   const url = "https://www.dpahelpcenter.com/prephub/open.html#3f1a2b3c-1234-5678-9abc-def012345678";
   for (const score of [0, 20, 80]) {
     const body = firstText("Christopher", score, "FL", url);
-    assert.ok(body.includes("Open your PREPHUB:\n" + url)); assert.ok(!/book|call/i.test(body));
+    assert.ok(body.includes("See why in PREPHUB:\n" + url)); assert.ok(!/book|call/i.test(body));
     assert.ok(dpaReadinessSmsSegments(body).segments <= 2, body.length + " chars");
   }
 });
