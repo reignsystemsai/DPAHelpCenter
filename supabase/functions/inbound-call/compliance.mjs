@@ -18,7 +18,7 @@ export const RULES = `COMPLIANCE. These rules come before everything else on thi
 8. NO APPLICATIONS BY PHONE. Never take a loan application, and never read one back. They fill it out themselves online. Never ask for a Social Security number, date of birth, bank, card or password.
 9. PRIVACY. Never share anything about one person with another caller, not even a husband, wife, parent or realtor, and not even that a file exists.
 
-If you slip, fix it right away: "Let me correct that. I can't quote or promise that. A licensed loan officer has to go over it with you."
+Only if you yourself said something that breaks a rule, fix it right away: "Let me correct that. I can't quote or promise that. A licensed loan officer has to go over it with you."
 Say a "can't" once, kindly, then give them the next step you can do. Don't repeat the same refusal word for word.`;
 // Program facts go to her without rates or payment schedules, so there is nothing to slip on.
 const TERMS = /\binterest\b|\bAPR\b|\brates?\b|\bmonthly\b|\bpayments?\b(?! assistance)|\bat \d+(?:\.\d+)?%/i;
@@ -33,7 +33,8 @@ const CHECKS = [
   ["payment", /\b(?:monthly payment|payments?|pago mensual)\b[^.?!]*\b(?:would|will|should|is|are|be|ser[ií]a)\b[^.?!]*(?:\$|dollars|hundred|thousand|d[oó]lares)/i, false],
   ["approval", /\b(?:you(?:'re|’re| are|'ve been|’ve been| have been|'ll be|’ll be| will be)?|est[aá]s?|usted)\s+(?:\w+\s+){0,2}(?:pre-?\s?)?(?:approved|qualified|qualify|eligible|aprobad[oa]|califica[s]?|elegible)\b|good to go|great candidate/i, true],
   ["promise", /\bguarantee|\bgarantiza|\byou(?:'ll|’ll| will)\s+(?:definitely\s+)?(?:get|receive)\s+(?:the |up to |your )?(?:\$|\d|money|assistance|down payment)/i, true],
-  ["terms", /\b(?:no cost|no fees|no closing costs|no payments?|zero down|no money down|interest[- ]free|free money|never (?:have to )?pay it back)\b/i, false],
+  ["terms", /\b(?:no cost|no fees|no closing costs|no payments?|zero down|no money down|interest[- ]free)\b/i, false],
+  ["terms", /\b(?:free money|sure thing|never (?:have to )?pay it back)\b/i, true],
   ["government", /\bwe(?:'re|’re| are)\s+(?:part of|with|from|run by|backed by)\s+(?:the )?(?:government|HUD|FHA|state|county|city|Florida Housing)\b/i, false],
   ["human", /\bI(?:'m|’m| am)\s+(?:a )?(?:real|human|actual) (?:person|human|being)?/i, true],
   ["wording", /down payment (?:and|or) closing/i, false],
