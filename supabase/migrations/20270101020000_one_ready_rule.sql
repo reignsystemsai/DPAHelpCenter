@@ -4,6 +4,19 @@
 --    Savings ranges count from the low end. $70,000 is PREPHUB's mark for 100%, not a rule for other programs, so it no longer keeps someone out of a program they're ready for.
 -- 3. The PREPHUB score is five parts at 20%, so "almost ready" is 75 to 99, not exactly 75.
 -- The house payment as a share of income: 7.25%, 3.5% down, mortgage insurance, taxes and home insurance. Same estimate as assets/program-score.js.
+-- The website asks savings with a slider, so there is an exact amount. It counts only while the saved range still agrees with it (a range changed by hand in the Manager wins).
+create or replace function private.saved_exact(a jsonb) returns numeric language sql immutable set search_path to '' as $f$
+ select case when a->>'savings_range' = case when n<=0 then '0' when n<2500 then '1-2500' when n<5000 then '2500-5000' when n<10000 then '5000-10000' when n<15000 then '10000-15000' when n<20000 then '15000-20000' when n<30000 then '20000-30000' when n<50000 then '30000-50000' else '50000+' end then n end
+ from (select case when a->>'savings_amount' ~ '^[0-9]{1,9}$' then (a->>'savings_amount')::numeric end n) q $f$;
+revoke all on function private.saved_exact(jsonb) from public, anon, authenticated;
+alter table private.program_lane_answers drop constraint if exists program_lane_answers_saved_check;
+alter table private.program_lane_answers add constraint program_lane_answers_saved_check check (saved in ('0','1-2500','2500-5000','5000-10000','10000-15000','15000-20000','20000-30000','30000-50000','50000+'));
+-- Same rule as before, with the exact amount when there is one.
+create or replace function private.savings_hold(p_assessment jsonb) returns boolean language sql immutable set search_path to '' as $f$
+ select coalesce(s.top = 0 and s.price * 0.01 + 1000 > 0 or s.price * 0.01 + 1000 - s.top >= 5000, false)
+ from (select coalesce(case when p_assessment->>'savings_range'<>'50000+' then private.saved_exact(p_assessment) end, case p_assessment->>'savings_range' when '0' then 0 when '1-2500' then 2500 when '2500-5000' then 5000 when '5000-10000' then 10000 when '10000-15000' then 15000 when '15000-20000' then 20000
+   when '20000-30000' then 30000 when '30000-50000' then 50000 when '50000+' then 1e12 end)::numeric as top,
+  case when p_assessment->>'home_price' ~ '^[0-9]+(\.[0-9]+)?$' then (p_assessment->>'home_price')::numeric else 0 end as price) s $f$;
 create or replace function private.house_ratio(p_price numeric, p_income numeric) returns numeric language sql immutable set search_path to '' as $$
  select case when p_income>0 and p_price>0 then round(((p_price*0.965*1.0175)*(0.0725/12)/(1-power(1+0.0725/12,-360))+p_price*(0.965*0.0055+0.011+0.015)/12)/(p_income/12)*100) end $$;
 revoke all on function private.house_ratio(numeric,numeric) from public, anon, authenticated;
@@ -98,8 +111,8 @@ with raw as materialized (
  from raw r left join lateral (select y.* from public.dpa_tool_zips y where y.zip=left(r.zip,5) or (coalesce(r.city,'')<>'' and left(r.zip,2) in ('32','33','34') and exists(select 1 from unnest(y.cities) c where lower(regexp_replace(c,'[^A-Za-z]','','g'))=lower(regexp_replace(r.city,'[^A-Za-z]','','g')))) order by y.zip=left(r.zip,5) desc, y.zip limit 1) z on true where rn=1 and (p_tests or not test)
 ), s as materialized (
  select f.*, case when zip5 ~ '^[0-9]{5}$' and zip5 !~ '^3[234]' then 'area' when cs>=660 then '660' when cs>=640 then '640' when cs>=600 then '600' when cs>=580 then '580' when cs=0 and a->>'credit_score'='0' then 'unsure' else 'credit' end lane,
-  case saved when '0' then 0 when '2500-5000' then 2500 when '5000-10000' then 5000 when '10000-15000' then 10000 when '15000-20000' then 15000
-   when '20000-30000' then 20000 when '20000+' then 20000 when '30000-50000' then 30000 when '50000+' then 50000 end::numeric low
+  coalesce(case when saved=a->>'savings_range' then private.saved_exact(a) end, case saved when '0' then 0 when '1-2500' then 0 when '2500-5000' then 2500 when '5000-10000' then 5000 when '10000-15000' then 10000 when '15000-20000' then 15000
+   when '20000-30000' then 20000 when '20000+' then 20000 when '30000-50000' then 30000 when '50000+' then 50000 end)::numeric low
  from f
 ), p as materialized (
  select s.*, case when cs>=600 and z is not null and price between 50000 and 2000000 and inc is not null then (
@@ -138,7 +151,7 @@ with raw as materialized (
 )
 select b.id, b.lane, coalesce(b.blocks[1],'cherry'), b.blocks, jsonb_build_object('id',b.id,'lane',b.lane,'track',case when b.lane in ('area','credit','unsure') then b.lane when b.lane='580' then 'fha' when b.bank then 'bank' else coalesce((select case when x->>'where'<>'state' then 'local' when (x->>'bond')::boolean then 'florida' else 'zero' end from jsonb_array_elements(coalesce(b.progs,'[]')) x where not (x->>'later')::boolean order by x->'miss'='[]'::jsonb desc, x->>'funding' in ('open','limited') desc, (x->>'amount')::numeric desc nulls last limit 1),case when b.go then 'fha' else 'zero' end) end,'bucket',coalesce(b.blocks[1],'cherry'),'blocks',b.blocks,
  'first',b.first_name,'last',b.last_name,'phone',b.phone,'email',b.email,'city',coalesce(b.mcity,b.city),'zip',b.zip5,'score',nullif(b.cs,0),'income',b.inc,'price',b.price,'fits_price',case when b.bank then floor(b.inc*4.5/10000)*10000 else floor(b.price*57/nullif(private.house_ratio(b.price,b.inc),0)/10000)*10000 end,
- 'saved',b.saved,'need',round(b.need),'gap',case when b.low is not null and not b.go then greatest(0,round(b.need-b.low)) else 0 end,'ready_for',(select coalesce(jsonb_agg(x->>'slug'),'[]') from jsonb_array_elements(b.ready_progs) x),'pay',b.pay,'household',b.hh,'hero_job',b.job,'work_ok',b.work_ok,'tax_ok',b.tax_ok,'bank',coalesce(b.bank,false),
+ 'saved',b.saved,'have',case when b.saved=b.a->>'savings_range' then private.saved_exact(b.a) end,'need',round(b.need),'gap',case when b.low is not null and not b.go then greatest(0,round(b.need-b.low)) else 0 end,'ready_for',(select coalesce(jsonb_agg(x->>'slug'),'[]') from jsonb_array_elements(b.ready_progs) x),'pay',b.pay,'household',b.hh,'hero_job',b.job,'work_ok',b.work_ok,'tax_ok',b.tax_ok,'bank',coalesce(b.bank,false),
  'only_open',b.fit>0 and b.only_open,'fit',b.fit,'programs',coalesce(b.progs,'[]'::jsonb),'ready',coalesce(b.current_readiness_score,0),'archived',b.archived_at is not null,'test',b.test,'came',b.created_at,'source',b.a->>'source',
  'approved',exists(select 1 from public.lead_operations q where q.lead_id=b.id and q.preapproval_received) or exists(select 1 from private.ml_clients q where q.lead_id=b.id and q.approved_at is not null),
  'app',(select case when bool_or(x.submitted_at is not null) then 'submitted' when count(*)>0 then 'started' end from public.prephub_applications x where x.lead_id=b.id),

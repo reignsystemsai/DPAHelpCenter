@@ -7,8 +7,8 @@
   const FINE = 'Programs change, sometimes daily, and money can run out. This is not an approval or a promise. A DPA specialist confirms what’s open and what you qualify for.';
   // The PREPHUB standard. The income mark is the same number as private.income_floor() in the database.
   const CREDIT = 640, INCOME_FLOOR = 70000, FHA_LIMIT = 541287;
-  const SAVED = { 0: 0, '2500-5000': 2500, '5000-10000': 5000, '10000-15000': 10000, '15000-20000': 15000, '20000-30000': 20000, '30000-50000': 30000, '50000+': 50000 };
-  const saved = (d) => SAVED[d.savings_range] ?? 0;
+  const SAVED = { 0: 0, '1-2500': 0, '2500-5000': 2500, '5000-10000': 5000, '10000-15000': 10000, '15000-20000': 15000, '20000-30000': 20000, '30000-50000': 30000, '50000+': 50000 };
+  const saved = (d) => d.savings_range && Number.isFinite(d.savings_amount) ? d.savings_amount : SAVED[d.savings_range] ?? 0; // the amount from the slider; the ranges are from before it
   // 7.25%, 3.5% down, 1.75% upfront insurance financed, yearly mortgage insurance, taxes and home insurance. The same estimate as PREPHUB.
   const payment = (price) => { const loan = price * 0.965 * 1.0175, r = 0.0725 / 12; return loan * r / (1 - (1 + r) ** -360) + price * (0.965 * 0.0055 + 0.011 + 0.015) / 12; };
   const days = (on) => Math.round((Date.parse(on) - Date.parse(new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }))) / 864e5);

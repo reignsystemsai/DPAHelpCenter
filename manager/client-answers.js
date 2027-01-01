@@ -1,6 +1,6 @@
 // What a client told us on the website, and what they agreed to, inside their file in the Manager.
 (() => {
-  const SAVED = { 0: '$0', '2500-5000': '$2,500 to $5,000', '5000-10000': '$5,000 to $10,000', '10000-15000': '$10,000 to $15,000', '15000-20000': '$15,000 to $20,000', '20000-30000': '$20,000 to $30,000', '30000-50000': '$30,000 to $50,000', '50000+': '$50,000+' };
+  const SAVED = { 0: '$0', '1-2500': 'Under $2,500', '2500-5000': '$2,500 to $5,000', '5000-10000': '$5,000 to $10,000', '10000-15000': '$10,000 to $15,000', '15000-20000': '$15,000 to $20,000', '20000-30000': '$20,000 to $30,000', '30000-50000': '$30,000 to $50,000', '50000+': '$50,000+' };
   const WORK = { employed_2_years: 'Same employer, past two years', switched_jobs_2_years: 'Switched jobs, worked two years', switched_jobs_continuous_2_years: 'Switched jobs, worked two years', recent_college_graduate: 'Just graduated college', in_and_out_of_work: 'In and out of work' };
   const PAY = { w2: 'W-2', 1099: '1099', both: 'W-2 and 1099' };
   const NEED = { credit: 'Credit', dti: 'Income and debts', income: 'Income and debts', job: 'Job history', employment: 'Job history', taxes: 'Taxes', tax: 'Taxes' };
@@ -8,7 +8,7 @@
   const plain = v => v ? String(v).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : '';
   const answers = b => {
     const a = b.assessment || {}, years = Array.isArray(a.tax_years_filed) ? a.tax_years_filed : null;
-    return [['Saved toward a home', SAVED[a.savings_range]], ['People in the home', a.household_size >= 6 ? '6+' : a.household_size || ''], ['Job history', WORK[b.employment] || plain(b.employment)], ['How they’re paid', PAY[a.pay_type]],
+    return [['Saved toward a home', a.savings_range && Number.isFinite(a.savings_amount) && a.savings_amount < 50000 ? '$' + a.savings_amount.toLocaleString('en-US') : SAVED[a.savings_range]], ['People in the home', a.household_size >= 6 ? '6+' : a.household_size || ''], ['Job history', WORK[b.employment] || plain(b.employment)], ['How they’re paid', PAY[a.pay_type]],
       ['Healthcare, school, first responder or military', a.hometown_job === undefined ? '' : yes(a.hometown_job)], ['Taxes filed', years?.length ? years.join(', ') : years ? 'Didn’t file' : b.taxes === 'filed_2_years' ? 'Last 2 years' : plain(b.taxes)], ['First home', yes(a.first_home)],
       ['Still needs', b.dpaReady ? 'Nothing, 100% ready' : [...new Set((b.focus || []).map(f => NEED[String(f).toLowerCase()] || plain(f)))].join(', ')], ['Came from', b.source + (a.utm_term ? ' · searched “' + a.utm_term + '”' : '')], ['Came in', b.cameIn]];
   };

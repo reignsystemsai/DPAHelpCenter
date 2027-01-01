@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><script src="/assets/lead-attribution.js?v=20261230-names"></script><script src="/assets/google-first-screen.js?v=20261231-line"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261229-onetap" defer></script><script src="/assets/home-steps.js?v=20261231-score" defer></script>
-<script src="/assets/program-score.js?v=4" defer></script>
+<script src="/assets/program-score.js?v=5" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -620,7 +620,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20261230-oneline">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20270101-save">
 <link rel="stylesheet" href="/assets/google-first-screen.css?v=20261231">
 <div id="dpaApp"></div>
 
@@ -1123,6 +1123,7 @@ credit_score:680,
 household_income:90000,
 household_size:0,
 savings_range:"",
+savings_amount:null,
 pay_type:"",
 income_moved:false,
 hometown_job:false,
@@ -1173,7 +1174,7 @@ if(leadData.employment_answered&&leadData.job_history_2yrs===true)s+=20;
 if(leadData.taxes_answered&&leadData.tax_returns_2yrs===true)s+=20;
 
 // Savings counts once they pick it: 1% of the home price for the escrow deposit, plus $1,000 for the appraisal and inspection. Ranges count from the low end.
-if(leadData.savings_range&&Number((String(leadData.savings_range).match(/\d+/)||[0])[0])>=Math.round((Number(leadData.home_price)||0)*.01+1000))s+=20;
+if(leadData.savings_range&&Number(leadData.savings_amount)>=Math.round((Number(leadData.home_price)||0)*.01+1000))s+=20;
 
 leadData.credit_640_plus=leadData.credit_answered?leadData.credit_score>=640:null;
 leadData.credit_ready=leadData.credit_answered?leadData.credit_score>=640:null;
@@ -1241,6 +1242,7 @@ credit_score:Number(leadData.credit_score)||0,
 household_income:Number(leadData.household_income)||0,
 household_size:Number(leadData.household_size)||0,
 savings_range:leadData.savings_range||"",
+savings_amount:leadData.savings_range?Number(leadData.savings_amount)||0:null,
 pay_type:leadData.pay_type||"",
 hometown_job:leadData.hometown_job===true,
 program_match:leadData.program_match,
@@ -1614,7 +1616,11 @@ wrap.innerHTML=`
 <input id="incomeSlider" class="dpa-range" type="range" min="60000" max="200000" step="1000" value="${leadData.household_income}" oninput="dpaUpdatePremiumIncome(this.value)">
 <div class="dpa-range-labels"><span>$60K</span><span>$130K</span><span>$200K</span></div>
 <div class="hh" role="group" aria-label="People who will live in the home"><span>People in the home</span><div>${[1,2,3,4,5,6].map(n=>`<button type="button" aria-pressed="${leadData.household_size===n}" onclick="dpaSelectHousehold(this,${n})">${n===6?"6+":n}</button>`).join("")}</div></div>
-<div class="hh hh-save" role="group" aria-label="Money set aside to go toward purchasing a home"><span>How much money do you have set aside to go toward purchasing a home?</span><div>${[["0","$0"],["2500-5000","$2,500 to $5,000"],["5000-10000","$5,000 to $10,000"],["10000-15000","$10,000 to $15,000"],["15000-20000","$15,000 to $20,000"],["20000-30000","$20,000 to $30,000"],["30000-50000","$30,000 to $50,000"],["50000+","$50,000+"]].map(([v,t])=>`<button type="button" aria-pressed="${leadData.savings_range===v}" onclick="dpaSelectSavings(this,'${v}')">${t}</button>`).join("")}</div></div>
+<div class="hh-slide"><div class="dpa-premium-title">Roughly how much do you have saved?</div>
+<div id="savingsDisplay" class="dpa-premium-value">${leadData.savings_range?dpaSavedWords():"$"}</div>
+<div class="dpa-premium-explain">Slide to your best guess. Include your 401(k) if you have one.</div>
+<input id="savingsSlider" class="dpa-range" type="range" min="0" max="80" step="1" value="${leadData.savings_range?dpaSavedSpot(leadData.savings_amount):40}" aria-label="Roughly how much do you have saved?" oninput="dpaUpdateSavings(this.value)" onpointerup="dpaUpdateSavings(this.value)">
+<div class="dpa-range-labels"><span>$0</span><span>$10K</span><span>$50K+</span></div></div>
 <button type="button" id="incomeNextBtn" class="dpa-submit" onclick="dpaIncomeNext()" disabled>Continue</button>
 </div>`;
 }
@@ -1700,9 +1706,20 @@ next.disabled=!ok;
 next.classList.toggle("ready",ok);
 }
 
-window.dpaSelectSavings=function(btn,v){
-leadData.savings_range=v;
-for(const b of btn.parentElement.children)b.setAttribute("aria-pressed",String(b===btn));
+// The first half of the bar goes up $250 at a time to $10,000, where most buyers are. The second half goes up $1,000 at a time to $50,000.
+function dpaSavedAt(v){v=Number(v);return v<=40?v*250:10000+(v-40)*1000;}
+function dpaSavedSpot(n){return n<=10000?Math.round(n/250):40+Math.round((n-10000)/1000);}
+function dpaSavedWords(){return fmt(leadData.savings_amount)+(leadData.savings_amount>=50000?"+":"");}
+function dpaSavedRange(n){return n<=0?"0":n<2500?"1-2500":n<5000?"2500-5000":n<10000?"5000-10000":n<15000?"10000-15000":n<20000?"15000-20000":n<30000?"20000-30000":n<50000?"30000-50000":"50000+";}
+window.dpaUpdateSavings=function(v){
+const n=leadData.savings_amount=dpaSavedAt(v);
+leadData.savings_range=dpaSavedRange(n);
+const el=document.getElementById("savingsDisplay"),low=n<Math.round((Number(leadData.home_price)||0)*.01+1000);
+el.textContent=dpaSavedWords();
+el.classList.toggle("dpa-premium-good",!low);
+el.classList.toggle("dpa-premium-warn",low);
+document.getElementById("savingsSlider").setAttribute("aria-valuetext",dpaSavedWords());
+leadData.submission_stage="Savings Slider Updated";
 dpaIncomeReady();
 updateHiddenPayload();
 };
@@ -1840,7 +1857,7 @@ await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadDat
 // One home screen: their PREPHUB opens right here with their score on it. The first thing they tap asks for their 6-digit code.
 if(match)try{
 const d=leadData,home=new URL("/prephub/",window.location.href);
-sessionStorage.setItem("dpa_prephub_guest",JSON.stringify({at:Date.now(),funds:match.funds||null,lead:{lead_id:intakeResult.lead_id||"",first_name:d.first_name,last_name:d.last_name,email:d.email,city:d.city,zip:d.zip,home_price:d.home_price,credit_score:d.credit_score,household_income:d.household_income,employment_history:d.employment_history||"",tax_return_history:d.tax_return_history||"",current_readiness_score:d.readiness_score,nurture_track:match.apply?"dpa":"prephub",assessment:{savings_range:d.savings_range,job_history_2yrs:d.job_history_2yrs,tax_returns_2yrs:d.tax_returns_2yrs,tax_years_filed:d.tax_years_filed,pay_type:d.pay_type,household_size:d.household_size,hometown_job:d.hometown_job,state:d.state}}}));
+sessionStorage.setItem("dpa_prephub_guest",JSON.stringify({at:Date.now(),funds:match.funds||null,lead:{lead_id:intakeResult.lead_id||"",first_name:d.first_name,last_name:d.last_name,email:d.email,city:d.city,zip:d.zip,home_price:d.home_price,credit_score:d.credit_score,household_income:d.household_income,employment_history:d.employment_history||"",tax_return_history:d.tax_return_history||"",current_readiness_score:d.readiness_score,nurture_track:match.apply?"dpa":"prephub",assessment:{savings_range:d.savings_range,savings_amount:d.savings_amount,job_history_2yrs:d.job_history_2yrs,tax_returns_2yrs:d.tax_returns_2yrs,tax_years_filed:d.tax_years_filed,pay_type:d.pay_type,household_size:d.household_size,hometown_job:d.hometown_job,state:d.state}}}));
 window.top.location.assign(home.href);
 return;
 }catch(error){console.warn("Showing the result here instead.");}

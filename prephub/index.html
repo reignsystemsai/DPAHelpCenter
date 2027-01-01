@@ -846,7 +846,7 @@ const title=c=>String(c||'').trim().toLowerCase().replace(/(^|[\s-])\S/g,x=>x.to
 // ---- their website answers
 function fromLead(){const a=L.assessment||{},filed=(Array.isArray(a.tax_years_filed)?a.tax_years_filed:[]).map(Number),both=yes(a.tax_returns_2yrs)||/2.?_?years/i.test(L.tax_return_history||''),h=L.employment_history||'';
  const fl=y=>filed.length?(filed.includes(y)?'yes':'no'):both?'yes':a.tax_returns_2yrs===undefined&&!L.tax_return_history?'':'no';
- return {city:title(L.city)||'Florida',zip:String(L.zip||'').slice(0,5),price:(num(L.home_price)||270000).toLocaleString('en-US'),credit:L.credit_score?String(L.credit_score):'',income:String(num(L.household_income)||0),saved:a.savings_range||'0',savedKnown:!!a.savings_range,
+ return {city:title(L.city)||'Florida',zip:String(L.zip||'').slice(0,5),price:(num(L.home_price)||270000).toLocaleString('en-US'),credit:L.credit_score?String(L.credit_score):'',income:String(num(L.household_income)||0),saved:a.savings_range&&Number.isFinite(a.savings_amount)?String(a.savings_amount):a.savings_range||'0',savedKnown:!!a.savings_range,
   job:/switched/i.test(h)?'switched':/college|graduat/i.test(h)?'grad':yes(a.job_history_2yrs)||/^(employed|self_employed|school|military|retire|yes)/i.test(h)?'same':'inout',pay:['w2','1099','both'].includes(a.pay_type)?a.pay_type:'w2',y1:fl(Y),y2:fl(Y-1),hh:String(Math.min(8,num(a.household_size)||1)),hero:yes(a.hometown_job)?'yes':'no'};}
 
 // ---- documents: where each upload on the page is filed
