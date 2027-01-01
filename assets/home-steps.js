@@ -20,7 +20,7 @@
       if (step > 1) show();
     },
   };
-  for (const id of ['finalScoreNum']) {
+  for (const id of ['readinessScore', 'finalScoreNum']) {
     const num = $(id), ring = num.parentElement;
     const draw = () => {
       const v = Number(num.dataset.ring) || parseInt(num.textContent, 10) || 0;
