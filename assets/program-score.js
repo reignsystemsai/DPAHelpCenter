@@ -70,7 +70,7 @@
       short && ['Savings', fha ? `3.5% down on a ${money(price)} home is ${money(price * 0.035)}, plus fees. ${have ? `You have ${money(have)}.` : 'You told us $0.'}` : have ? `You have ${money(have)}. You need a little more for your escrow deposit and other fees.` : 'You told us $0. You need some money for your escrow deposit and other fees.']].filter(Boolean);
     const l = m.list.filter((x) => x.amt <= 50000).map((x) => ({ name: x.name, amt: x.amt, why: x.bank ? [] : why(x.miss.includes('credit') ? x.c || 580 : 0, x.miss.includes('savings'), !x.amt, x), fha: !x.amt && !x.bank, bank: x.bank, text: x.amt ? `You have ${money(have)} for your escrow deposit and other fees.` : x.note }));
     for (const x of m.near) {
-      if (tooMuch(x, d)) continue;
+      if (x.on || tooMuch(x, d)) continue; // not open yet means not shown
       if (!x.on && l.some((y) => y.amt === x.amt)) continue;
       const big = x.amt > 50000;
       l.push({ name: x.on ? `${x.co} County${big ? '' : ': up to ' + money(x.amt)}` : big ? `${x.co} County money` : 'Up to ' + money(x.amt), amt: x.amt, on: x.on, why: why(x.c, have < x.need, false, x), text: x.on ? `You’ll be ready the day it opens: ${long(x.on)}.` : (x.city ? `For homes in ${x.city}. ` : '') + 'How much depends on your income and the home.' });
