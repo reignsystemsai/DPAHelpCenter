@@ -25,7 +25,9 @@ Deno.serve(async(req:Request)=>{
 
   if(body.action==='list'){const r=await db.from('prephub_reads').select('document_id,facts').eq('lead_id',leadId);if(r.error)throw r.error;return reply({reads:Object.fromEntries(r.data.map((x:any)=>[x.document_id,x.facts]))});}
   if(body.action!=='read'||!uuid(body.id))throw new Problem('Choose a saved file.');
-  const done=await db.from('prephub_reads').select('facts').eq('document_id',body.id).eq('lead_id',leadId).maybeSingle();if(done.error)throw done.error;if(done.data)return reply({facts:done.data.facts});
+  const done=await db.from('prephub_reads').select('facts').eq('document_id',body.id).eq('lead_id',leadId).maybeSingle();if(done.error)throw done.error;
+  // Bank statements read before paychecks were saved, job letters, and files we couldn't name before, get read one more time.
+  const was=done.data?.facts;if(done.data&&!(was?.kind==='bank_statement'&&!Array.isArray(was.deposits)||['other','offer_letter'].includes(was?.kind)&&!was.v))return reply({facts:done.data.facts});
 
   const key=Deno.env.get('PREPHUB_READER_KEY');if(!key)return reply({facts:null,off:true});
   const since=new Date(Date.now()-864e5).toISOString(),[mine,all]=await Promise.all([db.from('prephub_reads').select('document_id',{count:'exact',head:true}).eq('lead_id',leadId).gte('created_at',since),db.from('prephub_reads').select('document_id',{count:'exact',head:true}).gte('created_at',since)]);
