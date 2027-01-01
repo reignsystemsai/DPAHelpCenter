@@ -2,6 +2,7 @@
 // One goal: book the call. Every link and button opens the lead's booking page.
 import { dpaStateOffer } from "./dpa-state-offer.mjs";
 import { nextWords } from "./next-step.mjs";
+import { LIT_STYLE, lit } from "./specialist-signature.mjs";
 
 const N = "#021124", R = "#D22630", M = "#52617c", LINE = "#DDE4F0";
 const SANS = "Inter,'Helvetica Neue',Arial,sans-serif";
@@ -24,7 +25,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
     ? ["The programs you may qualify for", "How much you could get", "Starting your application together"]
     : ["What you may qualify for", "What&rsquo;s holding up your match", "Your fastest path to a match"];
   const a = (t, st = "") => `<a href="${esc(book)}" style="color:${R};font-weight:700;text-decoration:none;${st}">${t}</a>`;
-  const button = t => `<a href="${esc(book)}" style="display:inline-block;background:${R};color:#ffffff;text-decoration:none;font:800 15px/1 ${SANS};letter-spacing:.06em;padding:16px 26px;border-radius:4px;white-space:nowrap">${t}</a>`;
+  const button = t => `<a href="${esc(book)}" style="display:inline-block;background:${R} linear-gradient(${R},${R});color:#ffffff;text-decoration:none;font:800 15px/1 ${SANS};letter-spacing:.06em;padding:16px 26px;border-radius:4px;white-space:nowrap">${lit(t)}</a>`;
   const money = offer.amount ? `
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="stack"><tr>
    <td valign="middle" style="padding-right:16px">
@@ -48,13 +49,13 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
  .why{font-size:64px!important;margin-top:22px!important}.money{font-size:44px!important}
  .cal{width:84px!important;height:auto!important}
 }
-</style></head>
-<body style="margin:0;padding:0;background:#EFF5FF">
+</style>${LIT_STYLE}</head>
+<body class="body" style="margin:0;padding:0;background:#EFF5FF">
 <div style="display:none;max-height:0;overflow:hidden">You&rsquo;re closer to homeownership than you think. Book your call.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EFF5FF"><tr><td class="wrap" align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:600px;background:#ffffff;border-radius:6px"><tr><td class="in" style="padding:36px 40px;font-family:${SANS};color:${N}">
 
- <img src="https://www.dpahelpcenter.com/assets/logo/dpa-help-center.png" alt="DPA HELP CENTER" width="128" height="72" style="display:block;border:0;color:#021124;font:800 16px/1.2 Arial,sans-serif">
+ <img src="https://www.dpahelpcenter.com/assets/logo/dpa-help-center-email.png" alt="DPA HELP CENTER" width="143" height="87" style="display:block;border:0;color:#021124;font:800 16px/1.2 Arial,sans-serif">
  <div style="height:3px;width:56px;background:${R};margin:14px 0 30px;font-size:0;line-height:0">&nbsp;</div>
 
  <h1 class="big" style="margin:0;font:800 40px/1.1 ${SANS};letter-spacing:-.025em;color:${N}">Congratulations${name ? ", " + esc(name) : ""} &#127881;</h1>

@@ -48,7 +48,7 @@ test("a home price over 4.5 times their income gets what fits, and no booking li
   const high = priceHigh({ home_price: 700000, household_income: 65000 }), e = renderDpaReadinessEmail("price", { ...publisher, ...links, high }), sms = spaceText(renderCompactDpaReadinessSms("price", { firstName: "Christopher", high }));
   assert.deepEqual(high, { price: 700000, income: 65000, fit: 290000 });
   assert.match(e.text, /\$700,000 home\. On a \$65,000 income, homes up to about \$290,000/); assert.deepEqual(e.ctas.map(([l]) => l), ["Start my application"]);
-  assert.doesNotMatch(e.html + e.text + sms, /\/book\/|Book my call|\{|undefined|NaN|—/); assert.match(e.text, /not an approval/);
+  assert.doesNotMatch(e.html.replace(/<style>.*?<\/style>/gs, "") + e.text + sms, /\/book\/|Book my call|\{|undefined|NaN|—/); assert.match(e.text, /not an approval/);
   assert.match(sms, /\$290,000/); assert.ok(dpaReadinessSmsSegments(sms).segments <= 2); assert.equal(dpaReadinessSmsSegments(sms).encoding, "GSM-7");
   assert.equal(priceHigh({ home_price: 292500, household_income: 65000 }), null); assert.equal(priceHigh({ home_price: 290000, household_income: 65000 }), null);
   assert.equal(priceHigh({ home_price: 700000 }), null); assert.equal(priceHigh(null), null);
@@ -59,7 +59,7 @@ test("the 100% ready welcome has one goal: start the application", () => {
   for (const state of ["FL", null]) {
     const e = renderDpaReadinessEmail("ready", { ...publisher, ...links, state });
     assert.equal(e.subject, "Welcome, Maria! You’re 100% ready 🎉"); assert.match(e.html, /Welcome to DPA Help Center, Maria 🎉/);
-    assert.deepEqual(e.ctas, [["Start my application", links.applicationUrl]]); assert.doesNotMatch(e.html + e.text, /Book my call|\/book\/|\{|undefined|—|payment and closing/);
+    assert.deepEqual(e.ctas, [["Start my application", links.applicationUrl]]); assert.doesNotMatch(e.html.replace(/<style>.*?<\/style>/gs, "") + e.text, /Book my call|\/book\/|\{|undefined|—|payment and closing/);
     assert.match(e.html, /Your DPA Specialist/); assert.match(e.html, /white-space:nowrap">\(833\)&nbsp;302-8953/); assert.doesNotMatch(e.html + e.text, /doug|thompson|689-/i);
     for (const t of [e.html, e.text]) { assert.match(t, /not an approval/); assert.match(t, /The Down Payment Assistance Help Center LLC/); assert.match(t, /Company NMLS #2927423 · Florida Mortgage Broker License MBR8865/); assert.doesNotMatch(t, /1577487/); assert.match(t, /Equal Housing Opportunity/); assert.ok(t.includes(publisher.address) && t.includes(publisher.unsubscribeUrl)); }
     if (state !== "FL") assert.doesNotMatch(e.html + e.text, /\$[1-9]|Hometown|In Florida/); else assert.match(e.html, /\$35,000/);

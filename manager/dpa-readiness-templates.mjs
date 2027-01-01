@@ -1,7 +1,7 @@
 // The 100% ready track. These are the best people, so every email here is a letter, not a flyer, signed by their DPA specialist:
 // a plain page, one thing to do, and a question they can answer. A reply stops the track until someone has answered it.
 import { dpaStateOffer } from "./dpa-state-offer.mjs";
-import { COMPANY_LEGAL, COMPANY_LICENSE, SPECIALIST_CARD, SPECIALIST_TEXT } from "./specialist-signature.mjs";
+import { COMPANY_LEGAL, COMPANY_LICENSE, SPECIALIST_CARD, SPECIALIST_TEXT, LIT_STYLE, lit } from "./specialist-signature.mjs";
 
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
 const APPLY = "Start my application", FINISH = "Finish my application", CALL = "Book my call", VIDEO = "Watch the video", SAVE = "See Savings & Fees";
@@ -163,20 +163,21 @@ function renderReadyWelcome(context) {
   const p = (t, more = "") => `<p style="margin:0 0 18px;${F};font-size:17px;line-height:1.55;color:${N};${more}">${t}</p>`;
   const h2 = t => `<h2 style="margin:0 0 12px;${F};font-size:21px;line-height:1.3;font-weight:800;color:${N}">${t}</h2>`;
   const line = `<div style="height:1px;background:#E1E7F2;margin:26px 0;font-size:0;line-height:0">&nbsp;</div>`;
-  const button = `<a href="${esc(url)}" style="display:inline-block;background:${R};color:#FFFFFF;text-decoration:none;${F};font-weight:700;font-size:17px;line-height:1.2;padding:16px 24px;border-radius:8px">${esc(buttons[0])}</a>`;
+  const button = `<a href="${esc(url)}" style="display:inline-block;background:${R} linear-gradient(${R},${R});color:#FFFFFF;text-decoration:none;${F};font-weight:700;font-size:17px;line-height:1.2;padding:16px 24px;border-radius:8px">${lit(esc(buttons[0]))}</a>`;
   const headsup = paragraphs.find(t => t.startsWith("One heads up on savings."));
   const step = (n, title, words) => `<tr><td style="vertical-align:top;padding:0 14px 16px 0"><div style="width:30px;height:30px;border-radius:15px;background:${N};color:#FFFFFF;text-align:center;${F};font-size:15px;font-weight:800;line-height:30px">${n}</div></td><td style="vertical-align:top;padding:2px 0 16px;${F};font-size:17px;line-height:1.5;color:${N}"><strong>${title}</strong> ${words}</td></tr>`;
-  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
-<body style="margin:0;padding:0;background:#FFFFFF">
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title>
+${LIT_STYLE}</head>
+<body class="body" style="margin:0;padding:0;background:#FFFFFF">
 <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
 <div style="max-width:560px;margin:0 auto;padding:28px 22px;box-sizing:border-box;${F};color:${N}">
-<img src="${site}/assets/logo/dpa-help-center.png" width="128" height="72" alt="DPA Help Center" style="display:block;width:128px;height:72px;border:0">
+<img src="${site}/assets/logo/dpa-help-center-email.png" width="143" height="87" alt="DPA Help Center" style="display:block;width:143px;height:87px;border:0">
 <div style="height:3px;width:56px;background:${R};margin:14px 0 26px;font-size:0;line-height:0">&nbsp;</div>
 <h1 style="margin:0 0 14px;${F};font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:${N}">Welcome to DPA Help Center${first ? ", " + esc(first) : ""} 🎉</h1>
 ${p("Congratulations! You’re <strong>100% ready</strong> to be matched to a down payment assistance program. A lot of people work for months to get where you are right now.")}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${N}" style="background:${N};border-radius:14px;padding:24px 22px">
-<div style="${F};font-size:21px;line-height:1.3;font-weight:800;color:#FFFFFF;margin:0 0 6px">Your next step: your application</div>
-<div style="${F};font-size:16px;line-height:1.5;color:#D5DEEE;margin:0 0 18px">It takes about 5 to 10 minutes. You don’t need a house picked out.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${N}" style="background:${N} linear-gradient(${N},${N});border-radius:14px;padding:24px 22px">
+<div style="${F};font-size:21px;line-height:1.3;font-weight:800;color:#FFFFFF;margin:0 0 6px">${lit("Your next step: your application")}</div>
+<div style="${F};font-size:16px;line-height:1.5;color:#D5DEEE;margin:0 0 18px">${lit("It takes about 5 to 10 minutes. You don’t need a house picked out.")}</div>
 ${button}</td></tr></table>
 ${headsup ? `<div style="height:22px;font-size:0;line-height:0">&nbsp;</div>${p(esc(headsup), "margin-bottom:0")}` : ""}
 ${line}
@@ -209,10 +210,10 @@ export function renderDpaReadinessEmail(stage, context = {}) {
   const preheader = paragraphs[0];
   const site = "https://www.dpahelpcenter.com", font = "font-family:Inter,Arial,sans-serif";
   const button = ([label, url], i) => i === 0
-    ? `<a href="${esc(url)}" style="display:inline-block;margin:0 18px 12px 0;background:#D22630;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:16px;padding:14px 24px;border-radius:6px">${esc(label)}</a>`
+    ? `<a href="${esc(url)}" style="display:inline-block;margin:0 18px 12px 0;background:#D22630 linear-gradient(#D22630,#D22630);color:#FFFFFF;text-decoration:none;font-weight:700;font-size:16px;padding:14px 24px;border-radius:6px">${lit(esc(label))}</a>`
     : `<a href="${esc(url)}" style="display:inline-block;margin:0 0 12px;padding:14px 0;color:#021124;font-weight:700;font-size:16px;text-decoration:underline">${esc(label)}</a>`;
-  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
-<body style="margin:0;padding:0;background:#FFFFFF">
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title>${LIT_STYLE}</head>
+<body class="body" style="margin:0;padding:0;background:#FFFFFF">
 <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
 <div style="max-width:560px;margin:0 auto;padding:28px 22px;box-sizing:border-box;${font};font-size:17px;line-height:1.6;color:#021124">
 <p style="margin:0 0 18px">${esc(greeting)}</p>
