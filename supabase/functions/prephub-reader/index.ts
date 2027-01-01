@@ -27,16 +27,27 @@ Deno.serve(async(req:Request)=>{
   if(body.action==='list'){const r=await db.from('prephub_reads').select('document_id,facts').eq('lead_id',leadId);if(r.error)throw r.error;return reply({reads:Object.fromEntries(r.data.map((x:any)=>[x.document_id,x.facts]))});}
   // Every document together, before the buyer is asked anything.
   if(body.action==='review'){
+<<<<<<< HEAD
+   const qs=(Array.isArray(body.questions)?body.questions:[]).slice(0,20).filter((x:any)=>Array.isArray(x)).map((x:any)=>[clean(x[0],120),clean(x[1],600)]),none={known:[],settled:[],clue:[],ask:[]},test=adminId(body.share)&&body.test===true&&Array.isArray(body.facts);
+   let facts:any[],docIds:string[]=[];if(test)facts=body.facts.slice(0,40);else{const r=await db.from('prephub_reads').select('document_id,facts').eq('lead_id',leadId).order('document_id').limit(80);if(r.error)throw r.error;const ids=new Set((Array.isArray(body.ids)?body.ids:[]).filter(uuid));const mine=r.data.filter((x:any)=>ids.has(x.document_id));docIds=mine.map((x:any)=>x.document_id);facts=mine.map((x:any)=>{const {hash:_,...f}=x.facts||{};return f;});}
+   if(!facts.length)return reply({review:none});
+   const told=JSON.stringify(body.told||{}).slice(0,900),sum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([READ,3,facts,qs,told]))))).map(b=>b.toString(16).padStart(2,'0')).join('');
+=======
    const qs=(Array.isArray(body.questions)?body.questions:[]).slice(0,20).filter((x:any)=>Array.isArray(x)).map((x:any)=>[clean(x[0],120),clean(x[1],600)]),none={known:[],settled:[],ask:[]},test=adminId(body.share)&&body.test===true&&Array.isArray(body.facts);
    let facts:any[],docIds:string[]=[];if(test)facts=body.facts.slice(0,40);else{const r=await db.from('prephub_reads').select('document_id,facts').eq('lead_id',leadId).order('document_id').limit(80);if(r.error)throw r.error;const ids=new Set((Array.isArray(body.ids)?body.ids:[]).filter(uuid));const mine=r.data.filter((x:any)=>ids.has(x.document_id));docIds=mine.map((x:any)=>x.document_id);facts=mine.map((x:any)=>{const {hash:_,...f}=x.facts||{};return f;});}
    if(!facts.length)return reply({review:none});
    const told=JSON.stringify(body.told||{}).slice(0,900),sum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([READ,1,facts,qs,told]))))).map(b=>b.toString(16).padStart(2,'0')).join('');
+>>>>>>> origin/release/network-manager-live
    const had=test?{data:null,error:null}:await db.from('prephub_reviews').select('hash,result,runs,day').eq('lead_id',leadId).maybeSingle();if(had.error)throw had.error;if(had.data?.hash===sum)return reply({review:had.data.result});
    const today=new Date().toISOString().slice(0,10),runs=had.data?.day===today?had.data.runs:0,ai0=Deno.env.get('PREPHUB_READER_KEY');if(!ai0||runs>=25)return reply({review:had.data?.result||none,off:true});
    const model=Deno.env.get('PREPHUB_READER_MODEL')||'claude-sonnet-5-6',ask=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':ai0,'anthropic-version':'2023-06-01'},signal:AbortSignal.timeout(75000),body:JSON.stringify({model,max_tokens:3000,system:lookPrompt,output_config:{format:{type:'json_schema',schema:lookSchema}},messages:[{role:'user',content:`Today: ${today}\nWhat they told us: ${told}\nDocuments:\n${facts.map((f,i)=>`doc ${i+1}: ${JSON.stringify(f)}`).join('\n')}\nQuestions we are about to ask:\n${qs.map((q:any)=>`${q[0]} | ${q[1]}`).join('\n')||'none'}`}]})});
    const o=await ask.json().catch(()=>null);if(!ask.ok||o?.stop_reason!=='end_turn'){console.error('review',ask.status,o?.error?.type||o?.stop_reason);return reply({review:had.data?.result||none,retry:true});}
    let out:any;try{out=decide(JSON.parse((o.content||[]).filter((x:any)=>x.type==='text').map((x:any)=>x.text).join('')),{docs:facts.length,open:qs.map((q:any)=>q[0])});}catch{return reply({review:none,retry:true});}
+<<<<<<< HEAD
+   if(!test)for(const l of [out.known,out.settled,out.clue,out.ask])for(const a of l)a.docs=a.docs.map((n:number)=>docIds[n-1]);
+=======
    if(!test)for(const l of [out.known,out.settled,out.ask])for(const a of l)a.docs=a.docs.map((n:number)=>docIds[n-1]);
+>>>>>>> origin/release/network-manager-live
    if(!test){const k=await db.from('prephub_reviews').upsert({lead_id:leadId,hash:sum,result:out,model,runs:runs+1,day:today,created_at:new Date().toISOString()});if(k.error)throw k.error;}
    return reply({review:out});
   }

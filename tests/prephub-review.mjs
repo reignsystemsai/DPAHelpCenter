@@ -10,4 +10,5 @@ assert.equal(go({ask:[{...ask,docs:['9']}]}).ask.length,0);assert.equal(go({ask:
 const s=(key,docs=['1'])=>go({settled:[{key,because:'Your promotion letter explains it.',docs}]}).settled.length;
 assert.equal(s('paychg:2026-06-25'),1);assert.equal(s('w2gap:2025'),0);assert.equal(s('made:up'),0);assert.equal(s('old:2026-09-11',[]),0);
 assert.deepEqual(go({known:[{say:'Your letter explains why your pay changed in June.',docs:['3']},{say:'You are approved for this home.',docs:['1']}]}).known.length,1);
-assert.deepEqual(go(null),{known:[],settled:[],ask:[]});assert.deepEqual(schema.required,Object.keys(schema.properties));console.log('review ok');
+const c=(key,say)=>go({clue:[{key,say,docs:['2']}]}).clue.length;assert.equal(c('w2gap:2025','Your tax return lists W-2s that add up to $42,490, but the wages line says $102,490.'),1);assert.equal(c('made:up','Your tax return lists W-2s that add up to less.'),0);assert.equal(c('w2gap:2025','Is this a mistake on your tax return?'),0);
+assert.deepEqual(go(null),{known:[],settled:[],clue:[],ask:[]});assert.deepEqual(schema.required,Object.keys(schema.properties));console.log('review ok');
