@@ -37,7 +37,14 @@ Deno.serve(async req=>{
    // The button opens the code box for this email. It never carries the code, so a forwarded or scanned link can't sign anyone in.
    const invite=/^[0-9a-f-]{36}$/i.test(clean(body.invite,40))?'?invite='+clean(body.invite,40):'';
    const box='https://www.dpahelpcenter.com/prephub/'+invite+'#code='+btoa(String.fromCharCode(...new TextEncoder().encode(email))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:"Your PREPHUB sign-in code",html:renderDpaAccessEmail("workbook-code",{...publisher,code,accessUrl:box}),text:`Your PREPHUB sign-in code is ${code}.\n\nCopy it, then enter it here: ${box}\n\nUse it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
+   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:`${code} is your PREPHUB sign-in code`,html:renderDpaAccessEmail("workbook-code",{...publisher,code,accessUrl:box}),text:`Your PREPHUB sign-in code is ${code}.\n\nCopy it, then enter it here: ${box}\n\nUse it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
+  }
+  if(action==='set_password'){
+   const token=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,''),who=token?await db.auth.getUser(token):null;if(!who?.data.user)return reply({error:'Sign in again, then create your password.'},401);
+   const password=typeof body.password==='string'?body.password:'';if(password.length<8||new TextEncoder().encode(password).length>72)return reply({error:'Use 8 to 72 characters.'},400);
+   const done=await db.auth.admin.updateUserById(who.data.user.id,{password,user_metadata:{...who.data.user.user_metadata,pw:true}});
+   if(done.error)return reply({error:(done.error as any).code==='weak_password'?'That one is too easy to guess. Try a longer one.':'We couldn’t save that. Try again.'},(done.error as any).code==='weak_password'?400:503);
+   return reply({saved:true});
   }
   if(action==='verify_login'){
    const auth=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{auth:{persistSession:false}});

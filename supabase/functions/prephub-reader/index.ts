@@ -1,7 +1,7 @@
 // Reads one uploaded file and returns only the facts PREPHUB needs. Called when a file finishes uploading.
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { adminId, adminLead } from '../_shared/prephub-admin.ts';
-import { clean, prompt, READ, schema, tidy } from '../_shared/prephub-reader.mjs';
+import { again, agree, clean, prompt, READ, schema, settle, tidy } from '../_shared/prephub-reader.mjs';
 import { decide, prompt as lookPrompt, schema as lookSchema } from '../_shared/prephub-review.mjs';
 
 const origins=new Set(['https://www.dpahelpcenter.com','https://dpahelpcenter.com']),DAY_LEAD=60,DAY_ALL=600;
@@ -56,12 +56,18 @@ Deno.serve(async(req:Request)=>{
   const link=await db.storage.from(bucket).createSignedUrl(file.storage_path,300);if(link.error)throw link.error;
 
   const model=Deno.env.get('PREPHUB_READER_MODEL')||'claude-sonnet-5-6';
-  const ai=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},signal:AbortSignal.timeout(140000),body:JSON.stringify({model,max_tokens:6000,system:prompt,output_config:{format:{type:'json_schema',schema}},messages:[{role:'user',content:[{type:file.mime_type==='application/pdf'?'document':'image',source:{type:'url',url:link.data.signedUrl}},{type:'text',text:'Read this file. Return only what it shows.'}]}]})});
-  const out=await ai.json().catch(()=>null);if(!ai.ok){console.error('reader',ai.status,out?.error?.type);return reply({facts:was,retry:ai.status===429||ai.status>=500});}
-  if(out.stop_reason!=='end_turn')return reply({facts:was});
-  let facts:any;try{facts=tidy(JSON.parse((out.content||[]).filter((x:any)=>x.type==='text').map((x:any)=>x.text).join('')));}catch{return reply({facts:was});}
+  // Look twice, at the same time. When the two don't match, look a third time and keep what two of them saw.
+  let used=[0,0],slow=false;
+  const look=async(system:string,ms:number)=>{const ai=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},signal:AbortSignal.timeout(ms),body:JSON.stringify({model,max_tokens:6000,system,output_config:{format:{type:'json_schema',schema}},messages:[{role:'user',content:[{type:file.mime_type==='application/pdf'?'document':'image',source:{type:'url',url:link.data.signedUrl}},{type:'text',text:'Read this file. Return only what it shows.'}]}]})});
+   const out=await ai.json().catch(()=>null);if(!ai.ok){console.error('reader',ai.status,out?.error?.type);slow||=ai.status===429||ai.status>=500;return null;}
+   used[0]+=out.usage?.input_tokens||0;used[1]+=out.usage?.output_tokens||0;if(out.stop_reason!=='end_turn')return null;
+   try{return tidy(JSON.parse((out.content||[]).filter((x:any)=>x.type==='text').map((x:any)=>x.text).join('')));}catch{return null;}};
+  const safe=(system:string,ms:number)=>look(system,ms).catch(()=>null);
+  const two=(await Promise.all([safe(prompt,85000),safe(prompt+again,85000)])).filter(Boolean) as any[];
+  if(!two.length)return reply({facts:was,...(slow?{retry:true}:{})});
+  let facts:any=two[0];if(two.length===2){if(agree(two[0],two[1]))facts={...two[0],looks:2};else{const third=await safe(prompt+again,50000);facts=settle(third?[...two,third]:two);}}
   if(file.checksum)facts.hash=file.checksum;if(hint&&!facts.bureau)facts.bureau=hint;
-  const saved=await db.from('prephub_reads').upsert({document_id:body.id,lead_id:leadId,source,facts,model,tokens_in:out.usage?.input_tokens||0,tokens_out:out.usage?.output_tokens||0});if(saved.error)throw saved.error;
+  const saved=await db.from('prephub_reads').upsert({document_id:body.id,lead_id:leadId,source,facts,model,tokens_in:used[0],tokens_out:used[1]});if(saved.error)throw saved.error;
   return reply({facts});
  }catch(e){if(e instanceof Problem)return reply({error:e.message},e.code);console.error('reader',(e as any)?.code||(e as Error)?.name);return reply({error:'We couldn’t read that file right now.'},500);}
 });
