@@ -32,7 +32,7 @@ export const voicemail = ({ name, kind, status = {} }) => status.state === "subm
   : `Hi ${first(name)}, this is Daisy, the virtual assistant with DPA Help Center. Congratulations, you're 100% ready! Your application link is in your email. It takes about 5 to 10 minutes. If you need help, call us at 8 3 3, 3 0 2, 8 9 5 3. Have a nice day. Goodbye.`;
 export function welcomeBrief({ name, kind = "first", now, status = {} }) {
   const n = first(name), going = status.state === "opened", verb = going ? "finish" : "start";
-  return `You are Daisy, the virtual assistant with DPA Help Center, on an outbound phone call to ${n}, who filled out our form and is 100% ready to be matched to a down payment assistance program. You are warm, upbeat and natural, like a great front-desk person. Short sentences. Contractions. Ask one question, then stop and listen.
+  return `You are Daisy, the virtual assistant with DPA Help Center, on an outbound phone call to ${n}, who filled out our form and has a 100% readiness score. You are warm, upbeat and natural, like a great front-desk person. Short sentences. Contractions. Ask one question, then stop and listen.
 It is now ${now} Eastern.
 
 WHERE THEY ARE RIGHT NOW, from our system: ${WHERE(status)}

@@ -6,15 +6,15 @@ export const smsLinks = {
   registration: host + "/webinar/prephub-live/",
 };
 export const smsSteps = [
-  ["welcome","new","Right after signup", "Hi {first_name}, welcome to PREPHUB. Get ready to be matched to a program: {prephub_link}"],
-  ["missed","new","10 minutes after Daisy gets no answer or voicemail", "Hi {first_name}, Daisy from DPA Help Center just tried you. Your match plan is waiting: {prephub_link}. Call 1-833-302-8953 or text back anytime."],
+  ["welcome","new","Right after signup", "Hi {first_name}, welcome to PREPHUB. Your plan is ready here: {prephub_link}"],
+  ["missed","new","10 minutes after Daisy gets no answer or voicemail", "Hi {first_name}, Daisy from DPA Help Center just tried you. Your PREPHUB plan is waiting: {prephub_link}. Call 1-833-302-8953 or text back anytime."],
   ["login_2","new","Day 2 · only before first login", "Hi {first_name}, {score_line}. See what's left: {prephub_link}"],
-  ["login_4","new","Day 4 · only before first login", "Hi {first_name}, your next step to being matched is {next_step}. PREPHUB shows you what to do first: {step_link}"],
-  ["login_7","new","Day 7 · only before first login", "Hi {first_name}, down payment money runs out, and it goes to the people who are prepared. Open your match plan today: {prephub_link}"],
-  ["login_14","new","Day 14 · last login reminder", "Hi {first_name}, still want to buy a home? Your match plan is saved. Pick up here: {prephub_link}"],
-  ...[7,14,30].map(day=>["step_"+day,"engaged","Day "+day+" on the same step", "Hi {first_name}, you're {score}% ready to be matched. Next: {section}. Pick up here: {prephub_link}"]),
-  ["ready","ready","When a PREPHUB lead reaches 100%", "Hi {first_name}, you're at 100% and ready to be matched! Next: your documents, then your fees: {prephub_link}"],
-  ["dpa_start","ready","Signup at 100% or entry to the DPA track", "Hi {first_name}, you're ready to be matched. Start your application here: {application_link}"],
+  ["login_4","new","Day 4 · only before first login", "Hi {first_name}, your next step is {next_step}. PREPHUB shows you what to do first: {step_link}"],
+  ["login_7","new","Day 7 · only before first login", "Hi {first_name}, down payment money runs out, and it goes to the people who are prepared. Open your plan today: {prephub_link}"],
+  ["login_14","new","Day 14 · last login reminder", "Hi {first_name}, still want to buy a home? Your plan is saved. Pick up here: {prephub_link}"],
+  ...[7,14,30].map(day=>["step_"+day,"engaged","Day "+day+" on the same step", "Hi {first_name}, your readiness score is {score}%. Next: {section}. Pick up here: {prephub_link}"]),
+  ["ready","ready","When a PREPHUB lead reaches 100%", "Hi {first_name}, your readiness score is 100%! Next: your documents, then your fees: {prephub_link}"],
+  ["dpa_start","ready","Signup at 100% or entry to the DPA track", "Hi {first_name}, you're 100% ready. Start your application here: {application_link}"],
   ["dpa_resume","applied","Application saved and unfinished after 3 days", "Hi {first_name}, your application is saved. Finish it here: {application_link}"],
   ["callback","callback","After a callback from the verified voice number is scheduled", "Hi {first_name}, you asked for a callback. Our team will call you {day_time} from 689-268-1400."],
   ["transfer","callback","Transfer did not connect and a same-day Doug callback is assigned", "Hi {first_name}, sorry we missed each other. We'll call you back today."],
@@ -28,16 +28,16 @@ export const smsSteps = [
 export const taxSmsSteps = [
   ["tax_step_7","engaged","7 quiet days", "Hi {first_name}, taxes is your next step. Put your last two tax returns in PREPHUB here: {tax_link}"],
   ["tax_step_14","engaged","14 quiet days", "Hi {first_name}, still need to file your taxes? Tap here and we'll connect you with one of our preferred tax professionals: {tax_help_link}"],
-  ["tax_step_30","engaged","30 quiet days", "Hi {first_name}, down payment money runs out. Don't let your taxes hold up your match. Pick up where you left off: {tax_link}"],
+  ["tax_step_30","engaged","30 quiet days", "Hi {first_name}, down payment money runs out. Don't let your taxes hold you up. Pick up where you left off: {tax_link}"],
 ];
 // The same for people working on their income and debts, or their work history.
 export const incomeSmsSteps = [
   ["income_step_7","engaged","7 quiet days", "Hi {first_name}, a lender will ask what you make and what you owe. Put your numbers in the calculator and see where you stand: {income_link}"],
   ["income_step_14","engaged","14 quiet days", "Hi {first_name}, want to know how much house fits your budget? If you're buying with somebody, add their income too: {income_link}"],
-  ["income_step_30","engaged","30 quiet days", "Hi {first_name}, the last Hometown Heroes round was gone in about six months. Get your income done now, so you can be matched in the next one: {income_link}"],
+  ["income_step_30","engaged","30 quiet days", "Hi {first_name}, the last Hometown Heroes round was gone in about six months. Get your income done now, so you're ready for the next one: {income_link}"],
   ["job_step_7","engaged","7 quiet days", "Hi {first_name}, your work history is next. Start with the job you have today. It takes a few minutes: {job_link}"],
   ["job_step_14","engaged","14 quiet days", "Hi {first_name}, changed jobs or went 1099? That doesn't automatically stop you. Put your dates in here: {job_link}"],
-  ["job_step_30","engaged","30 quiet days", "Hi {first_name}, the last Hometown Heroes round was gone in about six months. Get your work history done now, so you can be matched in the next one: {job_link}"],
+  ["job_step_30","engaged","30 quiet days", "Hi {first_name}, the last Hometown Heroes round was gone in about six months. Get your work history done now, so you're ready for the next one: {job_link}"],
 ];
 const STEP_SETS = { taxes: "tax_", dti: "income_", income: "income_", job: "job_", employment: "job_" };
 export const stepTextKey = (kind, section) => /^step_(?:7|14|30)$/.test(kind) && STEP_SETS[section] ? STEP_SETS[section]+kind : kind;

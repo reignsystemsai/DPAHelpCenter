@@ -1,4 +1,4 @@
-// Who is on a PREPHUB: the buyer, who they're buying with, and their realtor. Invites go out by email; everyone signs in with their own 6-digit code.
+// Who is on a PREPHUB: the buyer, who they're buying with, and their realtor. Invites go out by email; everyone signs in with their own 8-digit code.
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { adminId, adminLead, adminNote } from '../_shared/prephub-admin.ts';
 import { renderDpaEmail, escapeDpaEmail } from '../../../manager/dpa-email-brand.mjs';
@@ -29,11 +29,11 @@ async function crew(lead:any,ownerId:string){
 async function send(share:any,lead:any){
  const key=Deno.env.get('RESEND_API_KEY');if(!key)throw new Problem('Invites are not available right now.',503);
  const from=nameOf(lead),first=lead.first_name||from,co=share.role==='co',link='https://www.dpahelpcenter.com/prephub/?invite='+share.id,e=escapeDpaEmail;
- const html=renderDpaEmail({...await dpaEmailPublisher(db,share.email),eyebrow:'YOU’RE INVITED',title:co?`${first} wants to get ready for a home with you.`:`${first} invited you to follow their PREPHUB.`,preheader:'Sign in with a 6-digit code. No password.',
-  bodyHtml:co?`<p>Hi ${e(share.name.split(' ')[0])},</p><p>${e(from)} is getting ready to buy a home with PREPHUB and wants to do it with you. You’ll both see the same plan and work on it together.</p><p>You get your own login. Tap the button, and we’ll send you a 6-digit code. No password.</p>`
-   :`<p>Hi ${e(share.name.split(' ')[0])},</p><p>${e(from)} is getting ready to buy a home with PREPHUB and wants you to follow along as their realtor. You’ll see how ready they are and what’s left.</p><p>You get your own login. Tap the button, and we’ll send you a 6-digit code. No password.</p>`,
+ const html=renderDpaEmail({...await dpaEmailPublisher(db,share.email),eyebrow:'YOU’RE INVITED',title:co?`${first} wants to get ready for a home with you.`:`${first} invited you to follow their PREPHUB.`,preheader:'Sign in with an 8-digit code. No password.',
+  bodyHtml:co?`<p>Hi ${e(share.name.split(' ')[0])},</p><p>${e(from)} is getting ready to buy a home with PREPHUB and wants to do it with you. You’ll both see the same plan and work on it together.</p><p>You get your own login. Tap the button, and we’ll send you an 8-digit code. No password.</p>`
+   :`<p>Hi ${e(share.name.split(' ')[0])},</p><p>${e(from)} is getting ready to buy a home with PREPHUB and wants you to follow along as their realtor. You’ll see how ready they are and what’s left.</p><p>You get your own login. Tap the button, and we’ll send you an 8-digit code. No password.</p>`,
   actions:[{label:co?'Join '+first:'See '+first+'’s progress',url:link}]})+`<p style="font:12px Arial,sans-serif;color:#5B6A8E;text-align:center">If you don’t know ${e(from)}, you can ignore this email.</p>`;
- const r=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(12000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[share.email],reply_to:'info@dpahelpcenter.com',subject:co?`${first} invited you to their PREPHUB`:`${first} wants you to follow their PREPHUB`,html,text:`${from} invited you to their PREPHUB. Join here: ${link}\n\nWe’ll send you a 6-digit code to sign in. No password.\n\nIf you don’t know ${from}, you can ignore this email.`})});
+ const r=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(12000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[share.email],reply_to:'info@dpahelpcenter.com',subject:co?`${first} invited you to their PREPHUB`:`${first} wants you to follow their PREPHUB`,html,text:`${from} invited you to their PREPHUB. Join here: ${link}\n\nWe’ll send you an 8-digit code to sign in. No password.\n\nIf you don’t know ${from}, you can ignore this email.`})});
  if(!r.ok){console.error('prephub-team email',r.status);throw new Problem('We couldn’t send that email. Check the address and try again.',502);}
  must(await db.from('prephub_shares').update({sent_at:new Date().toISOString()}).eq('id',share.id));
 }

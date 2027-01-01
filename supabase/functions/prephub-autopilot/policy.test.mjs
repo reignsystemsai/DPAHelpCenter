@@ -88,8 +88,8 @@ test("uses current lead fields and the approved pinned Reel targets", () => {
   const jordan={first_name:"Jordan",assessment:{state:"GA"},current_readiness_score:86,next_section:"savings"};
   const florida=renderNurtureEmail("engaged",{...publisher,...nurtureLeadContext(alex)});
   const georgia=renderNurtureEmail("engaged",{...publisher,...nurtureLeadContext(jordan)});
-  assert.match(florida.html,/Hi Alex,.*42% ready to be matched to a program\. Open Credit/);
-  assert.match(georgia.html,/Hi Jordan,.*86% ready to be matched to a program\. Open Savings &amp; Fees/);
+  assert.match(florida.html,/Hi Alex,.*Your readiness score is 42%\. Open Credit/);
+  assert.match(georgia.html,/Hi Jordan,.*Your readiness score is 86%\. Open Savings &amp; Fees/);
   for (const key of ["welcome","welcome-back","dpa-welcome"]) {
     const {html}=renderNurtureEmail(key,{...publisher,...nurtureLeadContext(alex)});
     assert.match(html,/<a href="https:\/\/www\.instagram\.com\/reel\/Dgbp_4iRogS\/">Watch it here\.<\/a><br><small>For those who qualify, program rules apply\.<\/small>/);
