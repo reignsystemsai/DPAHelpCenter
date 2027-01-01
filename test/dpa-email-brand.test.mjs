@@ -19,7 +19,7 @@ const branded = html => {
 
 test('readiness, intake, all access variants, and consent share the publisher shell', () => {
   branded(preparationEmailHtml('Alex',75,['taxes'],accessUrl,publisher));
-  for (const kind of ['prephub','application','application-code','workbook-code','password-reset']) {
+  for (const kind of ['prephub','application','application-code','workbook-code']) {
     branded(renderDpaAccessEmail(kind,{...publisher,code:'123456'}));
   }
   const consent = renderDpaAuditEmail('consent',{...publisher,subject:'Call preference',contactUrl:accessUrl});

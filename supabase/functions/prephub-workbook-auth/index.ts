@@ -1,3 +1,4 @@
+import {renderPasswordEmail} from "../../../manager/dpa-password-email.mjs";
 import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher} from "../_shared/dpa-email-publisher.ts";
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
@@ -32,7 +33,7 @@ Deno.serve(async req=>{
    const email=clean(body.email,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({error:'Enter a valid email'},400);
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email)))).map(b=>b.toString(16).padStart(2,'0')).join('');
    const limit=await db.rpc('reserve_workbook_login',{p_email_hash:hash});if(limit.error)throw limit.error;if(!limit.data)return reply({error:'Please wait before requesting another sign-in code'},429);
-   const lead=await db.from('prephub_leads').select('id').ilike('email',email).limit(1).maybeSingle();if(lead.error)throw lead.error;
+   const lead=await db.from('prephub_leads').select('id,first_name,zip').ilike('email',email).order('created_at',{ascending:false}).limit(1).maybeSingle();if(lead.error)throw lead.error;
    const generic={message:reset?'If this email has a PREPHUB, a link has been sent.':'If this email has a PrepHub profile, a sign-in code has been sent.'};if(!lead.data){const invited=await db.from('prephub_shares').select('id').eq('email',email).neq('status','off').limit(1).maybeSingle();if(invited.error)throw invited.error;if(!invited.data)return reply(generic);}
    const key=Deno.env.get('RESEND_API_KEY');if(!key)return reply({error:'Email sign-in is temporarily unavailable'},503);
    const link=await db.auth.admin.generateLink({type:'magiclink',email});if(link.error||!link.data.properties?.email_otp)return reply({error:'Sign-in is temporarily unavailable'},503);
@@ -43,8 +44,9 @@ Deno.serve(async req=>{
    const box='https://www.dpahelpcenter.com/prephub/'+invite+'#code='+btoa(String.fromCharCode(...new TextEncoder().encode(email))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
    // The reset key sits after the #, so it never reaches a server log, and opening the link alone changes nothing.
    if(reset){
-    const key2=link.data.properties.hashed_token,url='https://www.dpahelpcenter.com/prephub/#reset='+key2+'.'+box.split('#code=')[1];
-    const mail=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:'Create your new PREPHUB password',html:renderDpaAccessEmail("password-reset",{...publisher,accessUrl:url}),text:`Tap this link to create your new PREPHUB password. It works once.\n\n${url}\n\nIf you didn’t ask for this, you can ignore this email.`})});
+    const key2=link.data.properties.hashed_token,url='https://www.dpahelpcenter.com/prephub/#reset='+key2+'.'+box.split('#code=')[1],
+     note=renderPasswordEmail({...publisher,firstName:lead.data?.first_name,florida:/^3[234]/.test(String(lead.data?.zip||'')),url});
+    const mail=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:note.subject,html:note.html,text:note.text})});
     if(!mail.ok)return reply({error:'The link could not be sent. Please try again later.'},503);return reply(generic);
    }
    const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:`${code} is your PREPHUB sign-in code`,html:renderDpaAccessEmail("workbook-code",{...publisher,code,accessUrl:box}),text:`Your PREPHUB sign-in code is ${code}.\n\nCopy it, then enter it here: ${box}\n\nUse it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
