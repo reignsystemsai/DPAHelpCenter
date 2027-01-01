@@ -38,6 +38,10 @@ revoke all on function private.prephub_sections_count() from public, anon, authe
 alter table public.preparation_tasks alter column score_value set default 20;
 
 -- The one-time move to five parts. Nobody at 100% changes. Triggers are off for just this step, so no email, text, call or alert goes out.
+-- The scores as they were, so this can be put back.
+create table private.prephub_scores_before_five as select id, current_readiness_score, initial_readiness_score, now() saved_at from public.prephub_leads;
+alter table private.prephub_scores_before_five enable row level security;
+revoke all on private.prephub_scores_before_five from public,anon,authenticated;
 alter table public.preparation_tasks disable trigger user;
 alter table public.prephub_leads disable trigger user;
 update public.preparation_tasks set score_value=20 where score_value=25;
