@@ -3,7 +3,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { dpaEmailPublisher, dpaUnsubscribeHeaders } from "../_shared/dpa-email-publisher.ts";
 import { prephubEntry } from "../_shared/prephub-entry.ts";
-import { bookingLink } from "../_shared/booking-link.ts";
 import { possibilitiesEmail } from "./email.mjs";
 const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json" };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
@@ -43,7 +42,7 @@ Deno.serve(async (req) => {
     const publisher = await dpaEmailPublisher(db, to), ready = run.data.bucket === "ready", demo = "https://www.dpahelpcenter.com/";
     const mail = possibilitiesEmail({ ...publisher, firstName: String(lead.data.first_name || "").trim(), bucket: run.data.bucket, score: Math.max(0, Math.min(100, Number(lead.data.current_readiness_score) || 0)),
       city: String(lead.data.city || "").trim().toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()), route: lead.data.route, programs: run.data.programs, stacks: run.data.stacks, at640: run.data.at_640,
-      applyUrl: send && ready ? await prephubEntry(db, id, "application") : demo, prephubUrl: send && !ready ? await prephubEntry(db, id) : demo, bookUrl: send ? await bookingLink(id) : demo });
+      applyUrl: send && ready ? await prephubEntry(db, id, "application") : demo, prephubUrl: send && !ready ? await prephubEntry(db, id) : demo });
     if (!send) return reply({ ok: true, to, subject: mail.subject, html: mail.html, recent: before.data?.[0]?.occurred_at || null });
     const key = Deno.env.get("RESEND_API_KEY"); if (!key) return reply({ error: "Email is not set up" }, 503);
     const week = Math.floor(Date.now() / (7 * 864e5));

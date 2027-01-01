@@ -4,7 +4,7 @@ import { dpaStateOffer } from "./dpa-state-offer.mjs";
 import { COMPANY_LEGAL, COMPANY_LICENSE, SPECIALIST_CARD, SPECIALIST_TEXT, LIT_STYLE, lit } from "./specialist-signature.mjs";
 
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
-const APPLY = "Start my application", FINISH = "Finish my application", CALL = "Book my call", VIDEO = "Watch the video", SAVE = "See Savings & Fees";
+const APPLY = "Start my application", FINISH = "Finish my application", CALL = "Book my call", VIDEO = "Watch the video", SAVE = "See Savings & Fees", PLAN = "Open my PREPHUB";
 
 // subject, letter, buttons (first one is the main one), and the text that follows it. {money} is filled in for Florida only.
 export const READY_LETTERS = Object.freeze({
@@ -84,13 +84,13 @@ const EXAMPLE = "This is a bare minimum example. Your numbers will vary based on
 export const MATCH_LETTERS = Object.freeze({
   fha: { label: "580 to 599, matched to FHA", when: "Right after signup", subject: "{first}, you may qualify for an FHA home loan",
     body: "From what you told us, you may qualify for an FHA home loan now.\n\nFHA loans start at 3.5% down. On a {price} home, that’s {down}, plus about $1,000 for your appraisal and inspection. Plan for at least {need}.\n\n{near}Closing costs could be another {low} to {high}. The seller may cover them, depending on how your contract is negotiated. Your down payment may be a gift. You won’t get it back at closing, because it goes toward your home.\n\n" + EXAMPLE + "\n\nYou don’t have to wait on us. Start your application now, and a DPA specialist will be in contact with you shortly.\n\n" + DISCLAIMER,
-    buttons: [APPLY, CALL] },
+    buttons: [APPLY, PLAN] },
   fhasave: { label: "580 to 599, FHA, and $5,000 or more short", when: "Right after signup", subject: "{first}, you may qualify for an FHA home loan, except for one thing",
     body: "From what you told us, you may qualify for an FHA home loan. The one thing that could hold you back is your savings.\n\nFHA loans start at 3.5% down. On a {price} home, that’s {down}, plus about $1,000 for your appraisal and inspection. Plan for at least {need}. You told us you have {said} saved.\n\nClosing costs could be another {low} to {high}. The seller may cover them, depending on how your contract is negotiated.\n\nYour down payment may be a gift. If you’re getting one, reply and tell me before any money moves. A lower home price would also bring these numbers down.\n\n" + EXAMPLE + "\n\nSavings & Fees in PREPHUB breaks it all down.\n\n" + DISCLAIMER,
     buttons: [SAVE] },
   bank: { label: "1099 without two filed tax returns, matched on bank statements", when: "Right after signup", subject: "{first}, you may qualify using your bank statements",
     body: "You told us you’re 1099 and don’t have your last two tax returns filed. You may still qualify for a home loan using 12 months of bank statements to show your income.\n\nThis loan starts at 10% down. On a {price} home, that’s {down}, plus about $1,000 for your appraisal and inspection. Plan for at least {need}.\n\n{near}You’ll also need closing costs and about six months of house payments in savings. This loan is separate from down payment assistance.\n\n" + EXAMPLE + "\n\nStart pulling your last 12 months of bank statements now. Every page, even the blank ones.\n\nYou don’t have to wait on us. Start your application now, and a DPA specialist will be in contact with you shortly.\n\n" + DISCLAIMER,
-    buttons: [APPLY, CALL] },
+    buttons: [APPLY, PLAN] },
   price: { label: "100% ready, but the home price is over 4.5 times their income", when: "In place of the ready email and text", subject: "{first}, you’re 100% ready, except for one thing",
     body: "You made it to 100%. That’s how ready you are to get pre-approved with the lender. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing in your way is the home price. You picked a {price} home. On a {income} income, homes up to about {fit} are a better fit.\n\nThis is an estimate. Your lender sets the final number, based on your income, your debts and your interest rate.\n\nIf homes around {fit} work for you, start your application now.\n\n" + DISCLAIMER,
     buttons: [APPLY],
@@ -205,7 +205,7 @@ export function renderDpaReadinessEmail(stage, context = {}) {
   const { subject, greeting, paragraphs, buttons, under = 0 } = letterWords(stage, context), above = paragraphs.length - under;
   const unsubscribe = safeUrl(context.unsubscribeUrl);
   if (!context.address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
-  const links = { [APPLY]: safeUrl(context.applicationUrl), [FINISH]: safeUrl(context.applicationUrl), [CALL]: safeUrl(context.bookUrl), [VIDEO]: safeUrl(context.workshopUrl), [SAVE]: safeUrl(context.savingsUrl) };
+  const links = { [APPLY]: safeUrl(context.applicationUrl), [FINISH]: safeUrl(context.applicationUrl), [CALL]: safeUrl(context.bookUrl), [PLAN]: safeUrl(context.planUrl), [VIDEO]: safeUrl(context.workshopUrl), [SAVE]: safeUrl(context.savingsUrl) };
   const ctas = buttons.map(label => [label, links[label]]).filter(([, url]) => url);
   const preheader = paragraphs[0];
   const site = "https://www.dpahelpcenter.com", font = "font-family:Inter,Arial,sans-serif";

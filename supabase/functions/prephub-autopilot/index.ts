@@ -6,8 +6,7 @@ import {postWithContactCardFallback,withFirstContactCard} from "../_shared/preph
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
-import { bookingLink } from "../_shared/booking-link.ts";
-import { brandPrepHub, nurtureLeadContext, callOffer, strongBuyer, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
+import { brandPrepHub, nurtureLeadContext, renderNurtureEmail, templateKey } from "../../../manager/nurture-templates.mjs";
 import {callGuard, callZone, plan, spaceProgressEmails, stillQuiet, onlyIfQuiet, filedBoth} from "./policy.mjs";
 import { nextPrepHubWebinar, webinarLabel } from "../../../manager/prephub-webinar-schedule.mjs";
 import { signedOptOut } from "../_shared/webinar-email.ts";
@@ -442,17 +441,12 @@ async function dispatch(job:any) {
     oneTap.searchParams.set("ref",applicationRef);
     applicationURL=tracking.link(oneTap.href);
   }
-  // Skipped when they already have a call booked.
-  const strong = recipient.nurture_track==="prephub" && strongBuyer(check(await db.from("prephub_leads").select("credit_score,household_income").eq("id",recipient.id).single()));
-  const offersCall = callOffer(key,recipient.next_section,strong);
-  const booked = offersCall && check(await db.from("ws_bookings").select("id").eq("client_email",String(recipient.email).trim().toLowerCase()).is("canceled_at",null).neq("status","canceled").limit(1)).length>0;
-  const callUrl = offersCall && !booked ? await bookingLink(recipient.id) : "";
   const handoff = ["welcome","dpa-welcome"].includes(key) && instagramHandoff(recipient.assessment);
   const {subject,html}=handoff ? instagramEmail(recipient.first_name,
     key === "dpa-welcome" ? applicationURL || await prephubEntry(db,recipient.id,"application") : login,
     {...details,unsubscribeUrl:details.unsubscribe}) : buildup ? renderLivePiece(buildup,{event,first:recipient.first_name,state:nurtureLeadContext(recipient).state,
     register,address:details.address,unsubscribe:details.unsubscribe,photo:MONTHLY_PHOTO}) : renderNurtureEmail(key,{
-    ...details,...nurtureLeadContext(recipient),stage:job.stage,login,callUrl,strong,video,applicationURL,monthlyCycle:/^month-email-(\d+)$/.exec(job.step_key)?.[1],webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
+    ...details,...nurtureLeadContext(recipient),stage:job.stage,login,video,applicationURL,monthlyCycle:/^month-email-(\d+)$/.exec(job.step_key)?.[1],webinarDate:reminder?webinarLabel(nextPrepHubWebinar()):""
   },override||{});
   if(check(await db.rpc("prephub_access_priority_pending",{p_lead:recipient.id}))){
     await deferCall(job,"Priority one-tap access email is pending");

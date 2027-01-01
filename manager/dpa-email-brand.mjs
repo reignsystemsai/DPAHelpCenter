@@ -72,7 +72,8 @@ export function renderDpaAccessEmail(kind, context) {
     },
     "workbook-code": {
       title: "Your PREPHUB sign-in code",
-      bodyHtml: codeHtml + "<p>Use it only in PREPHUB. Do not share it with anyone.</p>"
+      bodyHtml: codeHtml + "<p>Copy the code, tap the button, and paste it in.</p><p>Use it only in PREPHUB. Do not share it with anyone.</p>",
+      actions: context.accessUrl ? [{label:"Enter my code",url:context.accessUrl}] : []
     }
   };
   const copy = versions[kind];

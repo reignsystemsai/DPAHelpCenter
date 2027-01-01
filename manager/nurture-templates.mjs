@@ -123,13 +123,6 @@ export function templateKey(step) {
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
 // Before the first login: one button that signs them in and opens their next step. Day 5 also carries the short video.
 export const startButton = (key, section) => ({ "day-2": ["See my next step", nextPage(section)], "day-5": ["Open my plan", "overview"], "day-14": ["Open my plan", nextPage(section)], "day-21": ["Add my pay stub", "documents"], "day-30": ["Pick up where I left off", nextPage(section)] })[key] || null;
-// People whose next step is credit also get the way to the credit team, no login needed.
-export const creditCall = ["Want help with your credit? A 640 score could open the door to up to $35,000 toward your down payment / closing costs, if you qualify. Book a free 15-minute call and our credit team will show you what’s holding your score back.", "Book my credit call"];
-export const offersCreditCall = (key, section) => section === "credit" && ["day-2", "day-14", "day-30"].includes(key);
-// 640+ credit and $70K or more, but not at 100% yet: they get Doug's own calendar on every income, tax and getting started email.
-export const strongBuyer = lead => Number(lead?.credit_score) >= 640 && Number(lead?.household_income) >= 70000;
-export const strongCall = ["From what you told us, your credit and your income are in good shape. You may be closer than you think. Book a free call with me and we’ll go over what’s left.", "Book my call"];
-export const callOffer = (key, section, strong) => strong && /^(?:income-|taxes-|day-(?:2|14|30)$)/.test(key) ? strongCall : offersCreditCall(key, section) ? creditCall : null;
 // Income and tax emails open right on the page they talk about, already signed in.
 export const incomeButton = (key, section) => key.startsWith("taxes-") ? ["Open my tax page", "taxes"] : !key.startsWith("income-") ? null : key.startsWith("income-job") || key === "income-month" && section === "job" ? ["Open my work history", "employment"] : ["Open my calculator", "income"];
 // Tax emails that offer help carry a second button. It opens the tax page with the request ready to send.
@@ -170,7 +163,6 @@ export function renderNurtureEmail(key, context, override = {}) {
     <p><strong>Real buyers, real results</strong><br>${action(...testimonial)}<br>
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
   const reminder = key.startsWith("webinar-live-"), start = startButton(key, context.sectionKey), income = start || incomeButton(key, context.sectionKey);
-  const offer1 = callOffer(key, context.sectionKey, context.strong);
   const main = (!start || key === "day-5") && (key === "dpa-welcome" || httpsUrl(context.video));
 
   const comment = dpa
@@ -182,7 +174,6 @@ export function renderNurtureEmail(key, context, override = {}) {
     bodyHtml:`
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
     ${income ? `<div>${dpaEmailButton(income[0],at(context.login,income[1]))}${taxHelpButton(key) ? dpaEmailButton(taxHelpButton(key),at(context.login,"taxes",true),{secondary:true}) : ""}</div>` : ""}
-    ${offer1 && httpsUrl(context.callUrl) ? `<p>${esc(offer1[0])}</p><div>${dpaEmailButton(offer1[1],context.callUrl,{secondary:true})}</div>` : ""}
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
     ${main ? `<div>${dpaEmailButton(key === "dpa-welcome" ? offer.headline : (reminder ? "Join the PREPHUB live room" : "Watch the video"),
       key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}</div>` : ""}

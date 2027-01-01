@@ -8,7 +8,7 @@ const step = (id, now, link, more = "") => ({ id, now, link, more });
 // One next step per person, taken from their own PREPHUB record.
 export function nextStep(p) {
   if (!p?.found) return step("start", "Answer a few questions to see your readiness score. It takes about 2 minutes, with no credit check.", "start");
-  if (p.missed_call_at && !p.next_call_at) return step("rebook", "Pick a new time for the call that was missed.", "book", "After that: " + track(p).now);
+  if (p.track === "dpa" && p.missed_call_at && !p.next_call_at) return step("rebook", "Pick a new time for the call that was missed.", "book", "After that: " + track(p).now);
   return track(p);
 }
 function track(p) {
@@ -61,7 +61,7 @@ HOW YOU WRITE
 - In your very first text, say hi with their first name, then "I'm Daisy, DPA Help Center's AI assistant." After that, do not use their name or introduce yourself again.
 - If they only said hello, say hi, tell them their next step in plain words, and ask if they want help with it.
 - If they write in Spanish, answer in Spanish.
-- If they say they missed a call or want a new time, believe them and send the book link, even when NEXT STEP is something else.
+- The book link is only for someone who is 100% ready. If a 100% ready person says they missed a call or wants a new time, believe them and send the book link, even when NEXT STEP is something else. Anyone else who asks for a call: help them here, and send the prephub link.
 - Do not repeat yourself. If they said they are busy, ask what day is better and leave it there.
 - If you already passed something to the team, do not pass the same thing again. Say the team has it, and help with anything else.
 

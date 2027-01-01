@@ -1,5 +1,5 @@
 // Homepage booking: the step right after the homepage questions.
-// 100% ready goes to Doug's calendar. Under 100% goes to Daisy's, through the live leadleve-booking function.
+// 100% ready goes to Doug's calendar. Under 100% goes to PREPHUB: no call.
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import { bookingLink } from "../_shared/booking-link.ts";
 
@@ -8,14 +8,6 @@ const db = createClient(project, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { a
 const site = "https://www.dpahelpcenter.com";
 class Problem extends Error { constructor(public status: number, message: string) { super(message); } }
 
-async function bobby(body: Record<string, unknown>) {
-  const response = await fetch(project + "/functions/v1/leadleve-booking", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(25000),
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Problem(response.status, result.error || "Booking is temporarily unavailable.");
-  return result;
-}
 async function doug(lead: string, action: string, slot: string | null = null) {
   const { data, error } = await db.rpc("doug_ready_calendar", { p_lead: lead, p_action: action, p_slot: slot });
   if (error) throw error;
@@ -80,16 +72,8 @@ Deno.serve(async (request) => {
     const slot = Number.isFinite(Date.parse(body.slot)) ? new Date(body.slot).toISOString() : null;
     if (body.action === "book" && !slot) throw new Problem(400, "Pick a time.");
 
-    if (!ready) {
-      if (body.action === "slots") return reply({ ready, score, minutes: 15, slots: (await bobby({ action: "pub_slots" })).slots });
-      const booked = await bobby({ action: "ig_book", lead_id: lead.lead_id, email: lead.email, slot,
-        sms: lead.assessment?.sms_consent?.opted_in === true });
-      // Last step after booking: PREPHUB, opened in one tap for a new lead. Everyone else signs in with their email.
-      const { data: entry, error: entryError } = await db.rpc("home_prephub_link", { p_lead: lead.id });
-      if (entryError) console.error("home-booking prephub link", entryError.code);
-      return reply({ ready, booked: booked.starts_at, already: booked.already === true,
-        prephub: entry ? `${site}/prephub/open.html#${encodeURIComponent(entry)}` : `${site}/prephub/` });
-    }
+    // Calls are only for people at 100%. Everyone else goes to PREPHUB.
+    if (!ready) return reply({ ready, score, prephub: `${site}/prephub/` });
 
     const calendar = await doug(lead.id, body.action === "book" ? "book" : "list", slot);
     if (calendar.slots) return reply({ ready, score, minutes: 30, slots: calendar.slots });
