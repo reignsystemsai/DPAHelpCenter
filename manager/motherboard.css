@@ -247,6 +247,6 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 .mbx .who{cursor:pointer}.mbx .who:hover strong{color:#D22630}.mbx .who:focus{outline:none}.mbx .who:focus-visible{box-shadow:0 0 0 2px #D22630;border-radius:8px}
 
 /* New 1003s, on top of Lead to closing until they are downloaded */
-.rd-ready{display:grid;gap:12px;margin:0 0 16px;padding:16px;border-radius:18px;background:#E3ECFA}.mbx .rd-ready h4{margin:0;font:800 17px/1.3 Inter,Arial,sans-serif;color:#021124}
+.rd-ready{display:grid;gap:12px;margin:14px 0 16px;padding:16px;border-radius:18px;background:#E3ECFA}.mbx .rd-ready h4{margin:0;font:800 17px/1.3 Inter,Arial,sans-serif;color:#021124}
 .rd-get{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 14px}.rd-get>div{grid-column:1/-1}.rd-get>div:has(>.rd-note:empty):has(>.two-factor:empty),.rd-get>div:empty{display:none}.mbx .rd-get .rd-who{display:grid;gap:2px;min-height:48px;padding:0;border:0;background:none;text-align:left;color:#021124;font:500 14px/1.4 Inter,Arial,sans-serif;cursor:pointer}.rd-get .rd-who strong{font-size:16px}.rd-get .rd-b{width:auto;min-height:48px;padding:8px 18px;font-size:15px}.rd-note{margin:0;font-size:14px;color:#46516a}.rd-note:empty{display:none}
 @media(max-width:640px){.rd-get{grid-template-columns:1fr}.rd-get .rd-b{width:100%}}
