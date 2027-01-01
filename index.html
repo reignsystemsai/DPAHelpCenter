@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20270101-latest"></script><script src="/assets/google-first-screen.js?v=20261231-line"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20270101-score" defer></script><script src="/assets/home-steps.js?v=20270101-score" defer></script>
-<script src="/assets/program-score.js?v=6" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20270101-latest"></script><script src="/assets/google-first-screen.js?v=20261231-line"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20270101-score" defer></script><script src="/assets/home-steps.js?v=20270101-meter" defer></script>
+<script src="/assets/program-score.js?v=7" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -620,7 +620,7 @@ border-radius:16px;
 #dpa-desktop-funnel .dpa-sms-consent input:focus-visible,#dpa-desktop-funnel a:focus-visible{outline:3px solid #174f9a;outline-offset:3px}
 #dpa-desktop-funnel .dpa-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;padding:22px 20px;font-size:12px;color:#52617c;border-top:1px solid #e4e9f1;margin-top:28px}
 </style>
-<link rel="stylesheet" href="/assets/home-steps.css?v=20270101-save">
+<link rel="stylesheet" href="/assets/home-steps.css?v=20270101-meter">
 <link rel="stylesheet" href="/assets/google-first-screen.css?v=20261231">
 <div id="dpaApp"></div>
 
@@ -825,9 +825,16 @@ app.innerHTML=`
 </div>
 
 <div id="screenThree" class="dpa-step-screen">
+<div class="fx-three live">
+<div class="dpa-score-top">
+<div class="dpa-score-label">YOUR READINESS SCORE</div>
+<div class="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="t" cx="110" cy="110" r="98"/><circle class="v" cx="110" cy="110" r="98" stroke-dasharray="615.8" stroke-dashoffset="615.8"/><g><circle cx="110" cy="12" r="11"/></g></svg><div id="readinessScore" class="dpa-score-num">0%</div></div>
+<div id="readinessStatus" class="dpa-score-status" role="status">4 questions to go</div>
+</div>
 <div class="fx-ask">
 <div class="fx-q"><p><b>Get up to $35,000</b><span>No credit check</span></p><div id="fxSegs" class="fx-segs" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
 <div id="premiumQuestionWrap"></div>
+</div>
 </div>
 </div>
 
@@ -1799,6 +1806,7 @@ dpaUpdateScore();
 if(qIndex<questions.length-1){
 qIndex++;
 dpaRenderQuestion();
+document.getElementById("fx").scrollIntoView({behavior:"smooth",block:"start"}); // the meter fills where they can see it
 dpaSaveStart(questions[qIndex].type);
 }else{
 dpaSubmitQualification();
@@ -1857,7 +1865,7 @@ await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadDat
 // One home screen: their PREPHUB opens right here with their score on it. The first thing they tap asks for their 6-digit code.
 if(match)try{
 const d=leadData,home=new URL("/prephub/",window.location.href);
-sessionStorage.setItem("dpa_prephub_guest",JSON.stringify({at:Date.now(),funds:match.funds||null,lead:{lead_id:intakeResult.lead_id||"",first_name:d.first_name,last_name:d.last_name,email:d.email,city:d.city,zip:d.zip,home_price:d.home_price,credit_score:d.credit_score,household_income:d.household_income,employment_history:d.employment_history||"",tax_return_history:d.tax_return_history||"",current_readiness_score:d.readiness_score,nurture_track:match.apply?"dpa":"prephub",assessment:{savings_range:d.savings_range,savings_amount:d.savings_amount,job_history_2yrs:d.job_history_2yrs,tax_returns_2yrs:d.tax_returns_2yrs,tax_years_filed:d.tax_years_filed,pay_type:d.pay_type,household_size:d.household_size,hometown_job:d.hometown_job,state:d.state}}}));
+sessionStorage.setItem("dpa_prephub_guest",JSON.stringify({at:Date.now(),enter:intakeResult.enter||"",funds:match.funds||null,lead:{lead_id:intakeResult.lead_id||"",first_name:d.first_name,last_name:d.last_name,email:d.email,city:d.city,zip:d.zip,home_price:d.home_price,credit_score:d.credit_score,household_income:d.household_income,employment_history:d.employment_history||"",tax_return_history:d.tax_return_history||"",current_readiness_score:d.readiness_score,nurture_track:match.apply?"dpa":"prephub",assessment:{savings_range:d.savings_range,savings_amount:d.savings_amount,job_history_2yrs:d.job_history_2yrs,tax_returns_2yrs:d.tax_returns_2yrs,tax_years_filed:d.tax_years_filed,pay_type:d.pay_type,household_size:d.household_size,hometown_job:d.hometown_job,state:d.state}}}));
 window.top.location.assign(home.href);
 return;
 }catch(error){console.warn("Showing the result here instead.");}
@@ -1903,7 +1911,11 @@ document.getElementById("resultsIntro").textContent="Check your inbox for your p
 };
 
 function dpaUpdateScore(){
-calculateScore();
+const score=calculateScore();
+// The live meter: the real readiness score, 20% for each area as they answer.
+const left=4-[leadData.credit_answered,leadData.income_answered,leadData.employment_answered,leadData.taxes_answered].filter(Boolean).length;
+document.getElementById("readinessScore").textContent=score+"%";
+document.getElementById("readinessStatus").textContent=left?left+(left===1?" question":" questions")+" to go":"Getting your results";
 
 updateHiddenPayload();
 }
