@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { tidy, schema, KINDS } from '../supabase/functions/_shared/prephub-reader.mjs';
+import { tidy, schema, KINDS, READ } from '../supabase/functions/_shared/prephub-reader.mjs';
 const b={kind:'pay_stub',sure:true,person:'Maria Lopez 123-45-6789',employer:'Sunshine Hospital',title:'',hired:'June 1',from:'2026-08-29',to:'2026-09-11',gross:'$2,250.30',ytd:'61191.81',frequency:'Bi-Weekly',year:'2026',wages:'',salary:'',business:'',profit:'',addback:'',versions:[],bureau:'',balance:'',debts:[]};
 const r=tidy(b);assert.equal(r.person,'Maria Lopez');assert.equal(r.gross,'2250.3');assert.equal(r.hired,undefined);assert.equal(r.frequency,undefined);assert.equal(r.title,undefined);
 const t=tidy({...b,kind:'tax_return',profit:'-69200',versions:['-69,200','-49,100']});assert.equal(t.profit,'-69200');assert.deepEqual(t.versions,['-49100']);
 const c=tidy({...b,kind:'credit_report',debts:[{name:'Bank 123456789',type:'x',monthly:'',balance:'538',past_due:'',deferred:false},{name:'',type:'card',monthly:'1',balance:'',past_due:'',deferred:false}]});assert.equal(c.debts.length,1);assert.equal(c.debts[0].name,'Bank');assert.equal(c.debts[0].type,'loan');
 const k=tidy({...b,kind:'bank_statement',to:'2026-09-30',balance:'0.00',deposits:[{date:'2026-09-17',from:'One Hope United 123456789',amount:'1,387.78'},{date:'9/2',from:'X'}]});assert.deepEqual(k.deposits,[{on:'2026-09-17',from:'One Hope United',amount:'1387.78'}]);assert.equal(k.balance,'0');assert.deepEqual(tidy({...b,kind:'bank_statement'}).deposits,[]);assert.equal(r.deposits,undefined);
-const L=tidy({...b,kind:'offer_letter',salary:'60,000',change:'promotion',from:'2026-05-23'});assert.deepEqual([L.salary,L.change,L.from,L.v],['60000','promotion','2026-05-23',2]);
+const L=tidy({...b,kind:'offer_letter',salary:'60,000',change:'promotion',from:'2026-05-23'});assert.deepEqual([L.salary,L.change,L.from,L.v],['60000','promotion','2026-05-23',READ]);
+const N=tidy({...b,about:'Pay stub',notes:['Child support $312.00 taken out of this check','123-45-6789']});assert.deepEqual([N.about,N.notes],['Pay stub',['Child support $312.00 taken out of this check']]);
 const w=tidy({...b,kind:'benefit',benefit:'workers_comp',status:'part_denied',to:'2026-10-05'});assert.equal(w.status,'part_denied');assert.equal(w.to,'2026-10-05');assert.equal(tidy({...b,kind:'other',status:'denied'}).status,undefined);
 assert.throws(()=>tidy({kind:'recipe'}));assert.deepEqual(schema.required,Object.keys(schema.properties));assert.equal(KINDS.length,10);console.log('reader ok');

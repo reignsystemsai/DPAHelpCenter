@@ -2,7 +2,7 @@
 // The words come from the same files and tables that send them, so this page can't drift from what people really get.
 import { templates, taxHelpButton, startButton, creditCall, offersCreditCall, strongCall } from './nurture-templates.mjs?v=101';
 import { firstText } from './first-text.mjs?v=101';
-import { renderWelcomeV2 } from './dpa-welcome-v2.mjs?v=101';
+import { renderWelcomeV2 } from './dpa-welcome-v2.mjs?v=102';
 import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
 import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=101';
