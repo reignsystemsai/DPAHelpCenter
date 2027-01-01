@@ -31,5 +31,5 @@ export function tank(people, marks = {}, now = new Date()) {
   const sum = m => { const a = see(m), n = f => a.filter(f).length, v = f => a.filter(f).reduce((s, p) => s + (p.x.hp || 0), 0), at = f => ROWS.map((_, r) => a.filter(p => p.row === r && f(p)).length); return { m, all: a, came: n(p => !p.carried), carried: n(p => p.carried), engaged: n(p => p.hot), moved: n(p => p.state === 'moved'), closed: n(p => p.state === 'closed'), stayed: n(p => p.state === 'stayed' || p.state === 'quiet'), volume: v(p => p.state === 'closed'), rows: at(p => p.state !== 'moved'), lit: at(p => ['engaged', 'carried', 'closed'].includes(p.state)), gone: at(p => p.state === 'moved') }; };
   // Moves that happened by themselves and aren't kept yet, with how far each person was.
   const fresh = () => all.flatMap(p => p.path.filter(q => q.auto).map(q => ({ id: p.x.id, month: q.m, row: q.left })));
-  return { today, sum, fresh };
+  return { today, sum, fresh, find: id => all.find(p => (p.x.ids || [p.x.id]).includes(id)) };
 }
