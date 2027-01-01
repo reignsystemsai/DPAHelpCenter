@@ -225,6 +225,17 @@ async function renderDpaIntakeWelcome(db:any, lead:any, email:string,tracking?:A
   return {subject:letter.subject,html:letter.html,text:letter.text,secureEntry:Boolean(url)};
 }
 
+// One person, one PREPHUB.
+async function alreadyHere(db:any,email:string,phone:string,first:string,last:string):Promise<{id:string,hint:string,opened:boolean}|null>{
+  const {data,error}=await db.rpc("prephub_same_person",{p_email:email,p_phone:phone,p_first:first,p_last:last});
+  if(error){console.error("Same person check unavailable",error.code);return null;}
+  return data?.id?data:null;
+}
+// A note on the account they already have, so the team can see they came back with another email.
+async function noteReturn(db:any,lead:string,door:string,email:string){
+  const {error}=await db.from("integration_events").insert({lead_id:lead,integration:"prephub",event_type:"returned_other_email",status:"succeeded",response_payload:{door,email},attempted_at:new Date().toISOString()});
+  if(error)console.error("Return note not saved",error.code);
+}
 // First email for leads who are not 100% ready: their score, and one way forward, into PREPHUB. No call.
 async function renderLetsTalkEmail(db:any,lead:any,email:string,firstName:string,accessUrl:string,nextStep="",tracking?:Awaited<ReturnType<typeof emailActivity>>) {
   const planUrl=accessUrl||"https://www.dpahelpcenter.com/prephub/";
@@ -415,6 +426,15 @@ Deno.serve(async (req: Request) => {
       }
 
       const route = "repeat_buyer_review";
+      // Sent twice, or already here under another email: keep the one we have.
+      const { data: again, error: againError } = await supabase.from("prephub_leads").select("id,phone").eq("email", email).limit(20);
+      if (againError) throw againError;
+      const here = (again || []).find((p:any) => String(p.phone || "").replace(/\D/g, "").slice(-10) === phone.slice(-10));
+      const other = here ? null : await alreadyHere(supabase, email, phone, firstName, lastName);
+      if (here || other) {
+        await noteReturn(supabase, here?.id || other!.id, "repeat_buyer", email);
+        return json({ ok: true, lead_id: leadId, route, first_time_buyer: "no" }, 200, origin);
+      }
       const { data: saved, error } = await supabase.from("prephub_leads").upsert({
         lead_id: leadId,
         email,
@@ -528,7 +548,21 @@ Deno.serve(async (req: Request) => {
       const hidden = new Set((ops || []).filter((o:any) => o.archived_at || o.deleted_at || o.purging_at).map((o:any) => o.lead_id));
       const active = opsError ? [] : matches.filter((p:any) => !hidden.has(p.id));
       // Prefer the lead they already signed in to.
-      const old = active.find((p:any) => p.user_id) || active[0];
+      let old = active.find((p:any) => p.user_id) || active[0];
+      // Same name and phone, different email: they already have a PREPHUB. Nothing is saved or changed until they prove it's theirs.
+      const known = old ? null : await alreadyHere(supabase, email, phone, firstName, lastName);
+      // Never opened, so that first email was never proved (often a typo). Today's answers and email take its place.
+      if (known && !known.opened) {
+        const first = await supabase.from("prephub_leads").select("id,lead_id,user_id,email,phone,first_name,last_name,city,zip,home_price,estimated_dpa,credit_score,household_income,employment_history,tax_return_history,initial_readiness_score,current_readiness_score,focus_areas,route,results_url,assessment").eq("id", known.id).is("user_id", null).maybeSingle();
+        if (first.error) throw first.error;
+        if (first.data) { old = first.data; payload.earlier_emails = [...(old.assessment?.earlier_emails || []), old.email]; }
+      }
+      if (known && !old) {
+        await noteReturn(supabase, known.id, "website", email);
+        captured = true;
+        await saveReceipt(null, known.id).catch(() => console.warn("PREPHUB receipt confirmation unavailable"));
+        return json({ existing: true, hint: known.hint, error: `You already have a PREPHUB under ${known.hint}. Use that email to open it.` }, 409, origin);
+      }
       if (old) {
         // Booking pages, and anyone with a PREPHUB sign-in, keep the plan they already have.
         const ranged = Boolean(old.user_id) || /^\/(info|ig-call)\/?/.test(String(payload.landing_path || ""));

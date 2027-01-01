@@ -9,8 +9,8 @@ test('a pre-approval letter only reaches the client after Send congratulations, 
   assert.match(fn, /rpc\('prephub_letter',\{p_lead:leadId\}\)/); // the lead comes from who is signed in, never from the request
   assert.match(fn, /const \{path,\.\.\.letter\}=/); assert.match(fn, /if\(action==='letter'\)return reply\(letter\)/); // the file path never leaves the server
 });
-test('the menu keeps programs, what’s next and PREPHUB Live apart, and a phone reaches the letter too', () => {
+test('the menu keeps programs, the journey and PREPHUB Live apart, and a phone reaches the letter too', () => {
   const side = page.match(/^ return `<div class="stk">.*$/m)[0], at = (x) => side.indexOf(x);
-  assert.ok(at('My programs') < at('What’s next') && at('What’s next') < at('My application') && at('My application') < at('My pre-approval letter') && at('My pre-approval letter') < at('PREPHUB Live'));
+  assert.ok(at('My programs') < at('Next on my journey') && at('Next on my journey') < at('My application') && at('My application') < at('My pre-approval letter') && at('My pre-approval letter') < at('PREPHUB Live'));
   assert.match(page, /class="wn"><button data-page="app">.*<button data-page="letter">/);
 });

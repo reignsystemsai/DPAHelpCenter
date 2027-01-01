@@ -1313,6 +1313,7 @@ keepalive:true
 });
 
 const result=await response.json().catch(()=>({}));
+if(result.existing&&result.hint)throw Object.assign(new Error(result.error),{existing:result.hint});
 if(!response.ok)throw new Error(result.error||"PREPHUB could not save your plan.");
 if(repeatBuyer){
 if(result.route!=="repeat_buyer_review"||result.first_time_buyer!=="no"||result.lead_id!==p.lead_id){
@@ -1855,6 +1856,13 @@ try{
 intakeResult=await sendPrepHubIntake("qualification_final");
 }catch(error){
 qualificationSubmitted=false;
+if(error?.existing){
+document.getElementById("finalTitle").textContent="Welcome back. You already have a PREPHUB.";
+document.getElementById("resultsIntro").textContent="It’s under "+error.existing+". Sign in with that email to pick up where you left off. Can’t get into that email? Call us at (833) 302-8953.";
+try{localStorage.removeItem("dpa_prephub_email")}catch{}
+const go=document.getElementById("retryResultsBtn");go.textContent="Sign in to my PREPHUB";go.onclick=()=>window.top.location.assign("/prephub/?signed_out=1");go.style.display="block";
+return;
+}
 document.getElementById("finalTitle").textContent="We couldn’t save your plan yet.";
 document.getElementById("resultsIntro").textContent=(error&&error.message?error.message:"Please try again.")+" Tap Try again to finish saving.";
 document.getElementById("retryResultsBtn").style.display="block";
