@@ -108,7 +108,7 @@ export function preparationEmailText(firstName,score,focusAreas,loginUrl,state) 
 
 ${firstName}, you're not denied. You're just a little unprepared.
 
-Your first-time homebuyer readiness score is ${score}%.
+Your first-time homebuyer readiness score is ${score}%. That’s how ready you are to get pre-approved with the lender.
 
 You’re closer than you think.
 ${prepHubIntroduction}

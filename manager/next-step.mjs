@@ -7,5 +7,5 @@ export const nextWords = key => WORDS[key] || "your checklist";
 export const nextPage = key => PAGES[key] || "overview";
 // A very low score is no way to say hello.
 const low = score => score == null || !(Number(score) >= 25);
-export const scoreLine = score => low(score) ? "Your PREPHUB plan is ready." : "Your readiness score is " + Math.min(100, Math.round(Number(score))) + "%.";
+export const scoreLine = score => low(score) ? "Your PREPHUB plan is ready." : "Your readiness score is " + Math.min(100, Math.round(Number(score))) + "%. That’s how ready you are to get pre-approved with the lender.";
 export const scoreText = score => low(score) ? "your PREPHUB plan is ready" : "your readiness score is " + Math.min(100, Math.round(Number(score))) + "%";

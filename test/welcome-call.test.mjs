@@ -24,7 +24,7 @@ test("Daisy tells them where they are and what comes next, and never asks", () =
 });
 test("the voicemail matches where their application is", () => {
   const v = status => welcomeClosings({ name: "Ann Lee", kind: "first", status }).voicemail;
-  assert.match(v({ state: "opened" }), /I see you started your application\. Great start!/); assert.match(v({ state: "submitted" }), /Congratulations on finishing your application!.*We sent you the link/); assert.match(v({ state: "submitted", booked: "Friday, January 8 at 3:00 PM Eastern" }), /your call with a DPA specialist, Friday, January 8/); assert.match(v(undefined), /you're 100% ready!/);
+  assert.match(v({ state: "opened" }), /I see you started your application\. Great start!/); assert.match(v({ state: "submitted" }), /Congratulations on finishing your application!.*We sent you the link/); assert.match(v({ state: "submitted", booked: "Friday, January 8 at 3:00 PM Eastern" }), /your call with a DPA specialist, Friday, January 8/); assert.match(v(undefined), /you're 100% ready to get pre-approved with the lender!/);
 });
 test("she says who she is before anything else, even when they talk first", () => {
   for (const kind of ["first", "retry", "callback"]) assert.match(welcomeBrief({ name: "Ann Lee", kind, now: "today", status: {} }), /your first words are still "Hi Ann, this is Daisy, the virtual assistant with DPA Help Center/);

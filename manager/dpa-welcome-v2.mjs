@@ -78,6 +78,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
   <td valign="middle" style="padding-right:18px"><div class="pct" style="font:900 72px/1 ${SANS};letter-spacing:-.04em;color:${N}">${pct}%</div></td>
   <td valign="middle" class="pct-label">
    <div style="font:700 17px/1.3 ${SANS};color:${N}">Your Readiness Score</div>
+   <div style="font:400 15px/1.4 ${SANS};color:${M};margin:3px 0 4px">How ready you are to finalize your PREPHUB journey and get pre-approved with the lender</div>
    ${!ready && nextStep ? `<div style="font:400 15px/1.4 ${SANS};color:${M};margin:3px 0 4px">Your next step: ${esc(nextWords(nextStep))}</div>` : ""}
    ${a(next, "font-size:14px")}
   </td></tr></table>${other}
@@ -110,7 +111,7 @@ export function renderWelcomeV2({ firstName, score, state, bookUrl, unsubscribeU
 
   const text = [
     `Congratulations${name ? ", " + name : ""}!`, sub.replace(/&rsquo;/g, "’"),
-    `Your Readiness Score: ${pct}%`,
+    `Your Readiness Score: ${pct}%. That’s how ready you are to finalize your PREPHUB journey and get pre-approved with the lender.`,
     !ready && nextStep ? "Your next step: " + nextWords(nextStep) : "",
     [nowWords, closeWords].filter(Boolean).join(" ").replace(/&rsquo;/g, "’"),
     apply ? "Start my application: " + apply : "",
