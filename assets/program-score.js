@@ -9,8 +9,11 @@
   const CREDIT = 640, INCOME_FLOOR = 70000, FHA_LIMIT = 541287;
   const SAVED = { 0: 0, '1-2500': 0, '2500-5000': 2500, '5000-10000': 5000, '10000-15000': 10000, '15000-20000': 15000, '20000-30000': 20000, '30000-50000': 30000, '50000+': 50000 };
   const saved = (d) => d.savings_range && Number.isFinite(d.savings_amount) ? d.savings_amount : SAVED[d.savings_range] ?? 0; // the amount from the slider; the ranges are from before it
-  // 7.25%, 3.5% down, 1.75% upfront insurance financed, yearly mortgage insurance, taxes and home insurance. The same estimate as PREPHUB.
-  const payment = (price) => { const loan = price * 0.965 * 1.0175, r = 0.0725 / 12; return loan * r / (1 - (1 + r) ** -360) + price * (0.965 * 0.0055 + 0.011 + 0.015) / 12; };
+  // The daily average for 30-year FHA loans, the same one PREPHUB and the Manager use. 7.02 is the last one we had.
+  let rate = 7.02;
+  fetch(API.replace('dpa_my_funds', 'home_rate'), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY }, body: '{}' }).then((r) => r.ok ? r.json() : null).then((d) => { const n = Number(d?.rate); if (n >= 2 && n <= 15) rate = n; }).catch(() => {});
+  // That rate, 3.5% down, 1.75% upfront insurance financed, yearly mortgage insurance, taxes and home insurance. The same estimate as PREPHUB.
+  const payment = (price) => { const loan = price * 0.965 * 1.0175, r = rate / 1200; return loan * r / (1 - (1 + r) ** -360) + price * (0.965 * 0.0055 + 0.011 + 0.015) / 12; };
   const days = (on) => Math.round((Date.parse(on) - Date.parse(new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }))) / 864e5);
   const long = (on) => new Date(on + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
