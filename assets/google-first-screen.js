@@ -1,12 +1,5 @@
-// First screen for people who click a Google ad. Everyone else keeps the regular homepage.
-// Approved by Doug Dec 31, 2026. To see it without clicking an ad: dpahelpcenter.com/?look=google
+// The "Get Up to $35K" first screen. Built for Google ad clicks on Dec 31, 2026. Doug opened it to everyone on Jan 1, 2027.
 (() => {
-  const query = new URLSearchParams(location.search), touch = window.DpaLeadAttribution || {};
-  const clicked = (from) => ["gclid", "gbraid", "wbraid"].some((key) => from(key));
-  const fromInstagram = /^(ig|instagram|facebook|fb)$/i.test(query.get("utm_source") || "") || query.has("fbclid");
-  const google = query.get("look") === "google" || clicked((key) => query.get(key)) ||
-    (!fromInstagram && clicked((key) => touch[key]));
-  if (!google) return;
   document.documentElement.classList.add("from-google");
 
   // The page calls this as soon as its first screen is on the page, before it is drawn.

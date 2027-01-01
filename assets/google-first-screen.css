@@ -1,4 +1,4 @@
-/* First screen for people who click a Google ad. Every rule needs .from-google, so nobody else sees it. */
+/* The "Get Up to $35K" first screen, for everyone. The page gets .from-google from google-first-screen.js. */
 .from-google #dpa-desktop-funnel #gaPage :is(.ga-primary,.ga-glass-offer,.ga-glass-action){display:none}
 .from-google .gl-eye{margin:0 0 10px;font-size:14px;line-height:1.3;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dpa-red)}
 .from-google #dpa-desktop-funnel #gaPage .ga-hero-copy{padding:20px 0}
