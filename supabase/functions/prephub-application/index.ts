@@ -110,6 +110,10 @@ async function sendApplicationLink(body: Record<string, unknown>, resume: boolea
       throw new RequestError('Enter your name, a valid phone number, and Florida.',400);
     }
     details = {firstName,lastName,phone:'+1'+phone,state};
+    // One person, one PREPHUB: the same name and phone under another email opens the account they have.
+    const known = await db.rpc('prephub_same_person',{p_email:email,p_phone:phone,p_first:firstName,p_last:lastName});
+    if (known.error) console.error('same person check',known.error.code);
+    else if (known.data?.opened) throw new RequestError(`You already have a PREPHUB under ${known.data.hint}. Use that email to open your application.`,409);
   }
 
   if (resume) {
