@@ -1,4 +1,4 @@
 {
   "functions": [],
-  "migrations": ["supabase/migrations/20270101020000_one_ready_rule.sql"]
+  "migrations": []
 }

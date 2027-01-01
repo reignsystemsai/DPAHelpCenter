@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
+import { adminId, adminLead, adminNote } from '../_shared/prephub-admin.ts';
 const origins=new Set(['https://dpa-prephub-credit-staging.reign-ai-sys-8696.chatgpt.site','https://www.dpahelpcenter.com','https://dpahelpcenter.com']);
 const plans={self:{title:'Instant Credit Prep Plan',price_cents:4997},review:{title:'Credit Review + Plan',price_cents:9700},full:{title:'First-Time Homebuyer Credit Pathway',price_cents:24900},sweep:{title:'Credit Sweep + Tradeline Assessment',price_cents:69900}};
 const clean=(v:unknown,n=1000)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -21,7 +22,8 @@ Deno.serve(async req=>{
   const user=await db.auth.getUser(token);if(user.error||!user.data.user)return reply({error:'Sign in to your PrepHub profile to continue'},401);
   const self=user.data.user.id;let uid=self;
   // Someone the client is buying with works in the client's PREPHUB. Their access is checked on every request.
-  if(body.share){const s=/^[0-9a-f-]{36}$/i.test(String(body.share))?await db.from('prephub_shares').select('owner_id').eq('id',body.share).eq('member_id',self).eq('role','co').eq('status','on').maybeSingle():{data:null,error:null};if(s.error)throw s.error;if(!s.data)return reply({error:'You don’t have access to this PREPHUB anymore.'},403);uid=s.data.owner_id;}
+  if(adminId(body.share)){const a=await adminLead(db,self,body.share);if(!a)return reply({error:'You don’t have access to this PREPHUB.'},403);if(!a.user_id)return reply({error:'They haven’t signed in to PREPHUB yet, so there is nothing to save to.'},409);uid=a.user_id;body.lead_id=a.lead_id;if(action==='save'||action==='report')await adminNote(db,self,a.id,'admin_'+action);}
+  else if(body.share){const s=/^[0-9a-f-]{36}$/i.test(String(body.share))?await db.from('prephub_shares').select('owner_id').eq('id',body.share).eq('member_id',self).eq('role','co').eq('status','on').maybeSingle():{data:null,error:null};if(s.error)throw s.error;if(!s.data)return reply({error:'You don’t have access to this PREPHUB anymore.'},403);uid=s.data.owner_id;}
   let profileQuery=db.from('prephub_leads').select('*').eq('user_id',uid);if(body.lead_id)profileQuery=profileQuery.eq('lead_id',clean(body.lead_id,100));const profile=await profileQuery.order('created_at',{ascending:false}).limit(1).maybeSingle();if(profile.error)throw profile.error;if(!profile.data)return reply({error:'No PrepHub profile is linked to this account'},404);const lead=profile.data;
   let planTarget=lead;
   if(action==='load'||action==='plan'){

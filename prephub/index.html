@@ -15,7 +15,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}:focus-visi
 <style>.pv{background:var(--ink);color:#fff;font-size:15px}.pv .w{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;padding:6px 0}.pv span{flex:1 1 300px}.pv button{border:0;background:none;color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:4px;min-height:44px;padding:0 4px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:22px 0}.top b{font-size:25px;font-weight:900;letter-spacing:-.05em}.top i{font-style:normal;color:var(--red)}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:44px;align-items:center;padding:20px 0 0}.hero h1{font-size:clamp(33px,4.6vw,48px)}.hero p{font-size:19px;color:var(--soft);margin:18px 0 24px;max-width:460px}@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr);gap:28px}}</style>
-<section id="gate" hidden><div class="gbox"><div class="ghead"></div><h1 id="gt">Open your PREPHUB.</h1><p>Type your email. We’ll send you a 6-digit code. No password.</p><form id="gform"><input id="gmail" type="email" autocomplete="email" required aria-label="Your email" placeholder="you@email.com"><button class="cta" id="gbtn">Send my code →</button></form><p id="gmsg" role="status"></p><p class="fine2">Need help? Call 1-833-302-8953 or text 689-268-1400.</p></div></section><div id="sv-note" role="status" hidden></div>
+<style>#adminbar{position:sticky;top:0;z-index:40;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:#021124;color:#fff;padding:12px 22px;font:400 16px/1.4 Inter,Arial,sans-serif}#adminbar b{display:block;font-size:18px}#adminbar a{color:#fff;font-weight:700;border:0;background:#D22630;border-radius:8px;padding:10px 16px;text-decoration:none}</style><section id="gate" hidden><div class="gbox"><div class="ghead"></div><h1 id="gt">Open your PREPHUB.</h1><p>Type your email. We’ll send you a 6-digit code. No password.</p><form id="gform"><input id="gmail" type="email" autocomplete="email" required aria-label="Your email" placeholder="you@email.com"><button class="cta" id="gbtn">Send my code →</button></form><p id="gmsg" role="status"></p><p class="fine2">Need help? Call 1-833-302-8953 or text 689-268-1400.</p></div></section><div id="sv-note" role="status" hidden></div>
 <style>
 .pgl{display:none!important}body.out #pages,body.out .nav,body.out .run{display:none!important}#gate{min-height:88vh;display:flex;align-items:center;justify-content:center;padding:24px}#gate[hidden]{display:none}.gbox{margin:auto;background:#fff;border-radius:30px;box-shadow:0 24px 70px rgba(2,17,36,.13);padding:clamp(24px,5vw,54px);width:min(620px,100%);display:grid;gap:18px}#gform{display:grid;gap:14px}#gform input{border:1px solid #c5d3ec;border-radius:18px;min-height:68px;padding:0 20px;font-size:21px}#sv-note{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:16px;padding:12px 20px;z-index:30;max-width:92vw}#pg-home .frame{display:flex;flex-direction:column}#pg-home .live-bar{order:5}#pg-home .intro{display:none}.nav .w{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.nav button{flex:none}#appgo{display:block;text-align:center;text-decoration:none;margin-top:18px}
 .nav{position:sticky;top:0;z-index:7;background:var(--ink);color:#fff}.nav .w{width:min(1240px,100% - 24px);display:flex;gap:12px;padding:8px 0;align-items:center;font-size:15px}.nav label{min-width:0}.nav select{font:inherit;font-weight:700;border:0;border-radius:10px;min-height:40px;padding:0 12px;max-width:min(420px,60vw);background:#fff;color:var(--ink)}.nav button{border:0;border-radius:10px;min-height:40px;min-width:44px;padding:0 12px;background:#ffffff22;color:#fff;font-weight:700;font-size:15px}.nav .z{margin-left:auto;display:flex;gap:6px}:root{--spt:0px}.nav{display:none!important}[data-meter]{display:none}
@@ -172,15 +172,18 @@ function frequency(stubs){
 // Months worked in the year of the check, up to the last day it covers.
 function monthsIn(to,start){const b=day(to);if(!b)return 0;const at=d=>d.getMonth()+(d.getDate()-1)/last(d),s=day(start),end=b.getMonth()+b.getDate()/last(b);return Math.max(0,end-(s&&s.getFullYear()===b.getFullYear()?at(s):0));}
 function fullYear(year,start){const s=day(start);if(!s||s.getFullYear()<year)return 12;return s.getFullYear()>year?0:12-s.getMonth()-(s.getDate()-1)/last(s);}
-const PAY={ot:['Overtime',/overtime|\bo\.?t\.?\b|time (?:and|&) a? ?half/i],bonus:['Bonuses',/bonus|incentive/i],comm:['Commission',/commission|\bcomm\b/i],shift:['Night or weekend pay',/shift|differential|\bdiff\b|night|weekend|evening/i],tips:['Tips',/\btips?\b|gratuit/i],base:['Regular pay',/\bregular\b|\breg\b|\bsalary\b|base pay|\bhourly\b|holiday|vacation|\bpto\b|\bsick\b|paid time off/i]};
+const PAY={ot:['Overtime',/overtime|\bo\.?t\.?\b|time (?:and|&) a? ?half/i],bonus:['Bonuses',/bonus|incentive/i],comm:['Commission',/commission|\bcomm\b/i],shift:['Night or weekend pay',/shift|differential|\bdiff\b|night|weekend|evening/i],tips:['Tips',/\btips?\b|gratuit/i],base:['Regular pay',/\bregular\b|\breg\b|\bsalary\b|base pay|\bhourly\b|holiday|vacation|\bpto\b|\bsick\b|\bhol\b|\bvac\b|paid time off/i]};
+// Some stubs (Paylocity, Paycom) print the year's hours between this check and the year's pay. Without this, 936 hours reads as a $936 check.
+const yearHours=t=>/current\s+ytd\s+hours?(?:\s*\/\s*units?)?\s+ytd|hours?(?:\s*\/\s*units?)?\s+ytd\s+(?:amount|earnings)?\s*$/im.test(t);
 // Sorts each pay line into its own place: regular, overtime, bonus, commission, night pay, tips. Holiday and time off count as regular pay.
 function readPay(text){
- const out={},n=x=>Number(x.replace(/,/g,''));
+ const out={},n=x=>Number(x.replace(/,/g,'')),yh=yearHours(text);
  for(const line of String(text).split('\n')){
   if(/balance|accru|available|\btotal|\bgross|\bnet\b|\btax|deduct|withh|medicare|insur|pay period/i.test(line))continue;
   const nums=(line.match(/\d[\d,]*\.\d{2,4}/g)||[]).map(n);if(!nums.length)continue;
   const k=Object.keys(PAY).find(x=>PAY[x][1].test(line.replace(/[\d.,$]+/g,' ')));if(!k)continue;
   // rate × hours = this check. Otherwise the last two numbers are this check and the year so far.
+  if(yh){if(nums.length<2)continue;const o=out[k]??={now:0,ytd:null};o.now=Math.round((o.now+(nums.length>2?nums[nums.length-3]:0))*100)/100;o.ytd=Math.round(((o.ytd||0)+nums[nums.length-1])*100)/100;continue;}
   let now,ytd=null;const i=nums.length>2?nums.findIndex((_,q)=>q+2<nums.length&&Math.abs(nums[q]*nums[q+1]-nums[q+2])<=Math.max(.06,nums[q+2]*.004)):-1;
   if(i>=0){now=nums[i+2];ytd=nums[i+3]??null;}else if(nums.length>1){now=nums[nums.length-2];ytd=nums[nums.length-1];if(ytd<now)now=0;}else now=nums[0];
   const o=out[k]??={now:0,ytd:null};o.now=Math.round((o.now+now)*100)/100;if(ytd!==null)o.ytd=Math.round(((o.ytd||0)+ytd)*100)/100;
@@ -276,11 +279,12 @@ function readStub(text){
  if(span){out.from=iso(span[1]);out.to=iso(span[2]);}else{const a=new RegExp('period (?:begin(?:ning)?|start)[^0-9]{0,20}'+D,'i').exec(t),b=new RegExp('period end(?:ing)?[^0-9]{0,20}'+D,'i').exec(t);out.from=a?iso(a[1]):'';out.to=b?iso(b[1]):'';}
  const row=w=>{const m=new RegExp('\\b(?:'+w+')\\b[^0-9$]{0,25}((?:\\$?\\s?[\\d,]+\\.\\d{2,4}\\s*){1,5})','i').exec(t);return m?m[1].match(/[\d,]+\.\d{2,4}/g).map(x=>x.replace(/,/g,'')):[];};
  const r=row('regular(?: pay| earnings)?|salary'),g=row('gross(?: pay| earnings| wages)?|total earnings');
- if(r.length>=2)out.gross=r[r.length-2];else if(g.length)out.gross=g[0];
+ if(yearHours(text)){if(r.length>2)out.gross=r[r.length-3];else if(g.length)out.gross=g[0];}else if(r.length>=2)out.gross=r[r.length-2];else if(g.length)out.gross=g[0];
  if(g.length>=2)out.ytd=g[g.length-1];else if(r.length>=2)out.ytd=r[r.length-1];
  return out;
 }
-const readW2=t=>(/medicare wages(?: and tips)?[^0-9]{0,40}([\d,]+\.\d\d)/i.exec(t.replace(/\s+/g,' '))||[])[1]||'';
+// Box 5. Many W-2s print all the labels first and the amounts after, so look a little further when it isn't right next to its label.
+const readW2=t=>{const s=t.replace(/\s+/g,' ');return (/medicare wages(?: and tips)?[^0-9]{0,40}([\d,]+\.\d\d)/i.exec(s)||/medicare wages(?:,? (?:and )?tips)?.{0,200}?(?<![\d.-])(\d{1,3}(?:,\d{3})+\.\d\d|\d{3,7}\.\d\d)(?!\d)/i.exec(s)||[])[1]||'';};
 const readC=t=>{const s=t.replace(/\s+/g,' '),p=/net profit or \(loss\).{0,260}?\b31\s+(\(?-?[\d,]{3,}\)?)/i.exec(s),d=/depreciation and section 179.{0,160}?\b13\s+([\d,]{3,})/i.exec(s);return {profit:p?p[1]:'',dep:d?d[1]:''};};
 return {num,unseen,readPay,PAY,history,frequency,monthsIn,job,self,other,person,debt,shortOut,dti,payment,range,HOME,readStub,readW2,readC,FREQ,OTHER,KIND};
 })();
@@ -778,11 +782,12 @@ let SHARE='',CREW={owner:'',photo:'',co:null,agent:null},MINE={own:false,shares:
 const myName=()=>SHARE?(CREW.co?.name||'You'):[L?.first_name,L?.last_name].filter(Boolean).join(' ')||'You',together=()=>!!SHARE||!!CREW.co;
 const team=(action,body={})=>fn('prephub-team',{action,...body});
 function crewIn(c){CREW={owner:c.owner||'',photo:c.photo||'',co:c.co,agent:c.agent};}
-function teamPaint(){const face=(n,ph)=>ph?`<img src="${ph}" alt="">`:ini(n),p=(x,k,add,name)=>x?bubble(k,esc(name),x.on?face(x.name,x.photo):'…',x.on?'in':'wait',x.on?'':'Invited'):bubble(k,add,'+','add');
+function teamPaint(){if(ADMIN)return adminTeam();const face=(n,ph)=>ph?`<img src="${ph}" alt="">`:ini(n),p=(x,k,add,name)=>x?bubble(k,esc(name),x.on?face(x.name,x.photo):'…',x.on?'in':'wait',x.on?'':'Invited'):bubble(k,add,'+','add');
  const co=SHARE?{name:CREW.owner,on:true,photo:CREW.photo}:CREW.co,me=SHARE?CREW.co?.photo:CREW.photo;
  const h=bubble('me','You',face(myName(),me),'in')+p(co,'co','Add co-buyer',co?.name.split(' ')[0]||'')+(SHARE&&!CREW.agent?'':p(CREW.agent,'agent','Add realtor','Realtor'))+bubble('loan','Loan officer',LOGO,'in dpa');
  document.querySelectorAll('[data-team]').forEach(e=>{if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h;}});}
-function teamBox(k,msg=''){const no=msg?`<p class="note" style="background:#fdecee">${esc(msg)}</p>`:'',X='<button class="opt" data-close="1">Close</button>',ph=SHARE?CREW.co?.photo:CREW.photo;
+function adminTeam(){const face=(n,ph)=>ph?`<img src="${ph}" alt="">`:ini(n),p=(x,k,t)=>x?bubble(k,esc(x.name.split(' ')[0]),x.on?face(x.name,x.photo):'…',x.on?'in':'wait',x.on?t:'Invited'):'';const h=bubble('me',esc(CREW.owner.split(' ')[0]),face(CREW.owner,CREW.photo),'in','Client')+p(CREW.co,'co','Co-buyer')+p(CREW.agent,'agent','Realtor')+bubble('loan','Loan officer',LOGO,'in dpa');document.querySelectorAll('[data-team]').forEach(e=>{if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h;}});}
+function teamBox(k,msg=''){if(ADMIN&&k!=='loan'){const x=k==='me'?{name:CREW.owner,to:L.email,on:true}:CREW[k];return ask3(`<h3 id="askt">${esc(x?.name||'')}</h3><p>${k==='me'?'This is the client.':k==='co'?'They’re buying together and share this PREPHUB.':x?.see==='docs'?'Their realtor. Can see the score and documents.':'Their realtor. Can see the score only.'}</p><p>${esc(x?.to||'')}</p><button class="opt" data-close="1">Close</button>`);}const no=msg?`<p class="note" style="background:#fdecee">${esc(msg)}</p>`:'',X='<button class="opt" data-close="1">Close</button>',ph=SHARE?CREW.co?.photo:CREW.photo;
  if(k==='me'){const other=[...(MINE.own?[['own','My own PREPHUB']]:[]),...MINE.shares.filter(s=>s.role==='co').map(s=>[s.id,s.name+'’s PREPHUB']),...(MINE.shares.some(s=>s.role==='agent')?[['agent','My clients']]:[])].filter(x=>x[0]!==(SHARE||(AGENT?'agent':'own')));
   return ask3(`<h3 id="askt">Your profile picture</h3><div class="face">${ph?`<img src="${ph}" alt="Your picture">`:ini(myName())}</div>${no}<label class="btn red pick1">${ph?'Change my picture':'Add my picture'}<input type="file" accept="image/png,image/jpeg,image/webp" id="tmphoto"></label>${ph?'<button class="opt" data-tmdo="nophoto">Delete my picture</button>':''}${other.map(([v,t])=>`<button class="opt" data-tmgo="${esc(v)}">Open ${esc(t)} →</button>`).join('')}<button class="opt" data-out="1">Sign out</button>${X}`);}
  if(k==='loan')return ask3(`<h3 id="askt">Your loan officer</h3><div class="face dpa">${LOGO}</div><p>DPA Help Center is your loan officer. We’re on every PREPHUB, so there’s nobody to invite.</p><a class="btn red pick1" href="tel:+18333028953">Call 1-833-302-8953</a>${X}`);
@@ -834,7 +839,9 @@ async function clientBox(id){const x=AGENT.clients.find(c=>c.id===id);let d='<p>
 // ---------- Live: sign-in, saving, uploads and the DPA matrix ----------
 const SB='https://fklchtsxahepzfzgcqdp.supabase.co',KEY='sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk';
 const qs=new URLSearchParams(location.search),store={get:k=>{try{return localStorage.getItem(k);}catch{return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);}catch{}},del:k=>{try{localStorage.removeItem(k);}catch{}}};
-const db=window.supabase.createClient(SB,KEY,{auth:{storageKey:'dpa-prephub-auth-v2'}});window.PrepHubAccount=db;
+// ?admin=<client> is the owner's back-end view. It uses the Manager's own sign-in, and the server checks that on every request.
+const ADMIN=/^[0-9a-f-]{36}$/i.test(new URLSearchParams(location.search).get('admin')||'')?new URLSearchParams(location.search).get('admin'):'';
+const db=window.supabase.createClient(SB,KEY,ADMIN?{}:{auth:{storageKey:'dpa-prephub-auth-v2'}});window.PrepHubAccount=db;
 let L=null,BOOK={},WS=null,REV=0,DOCS=[],REPORTS=[],FUNDS=null,fundKey='',dirtyN=0,saveT,saving=Promise.resolve(),liveOn=false;
 const VIEWS={overview:'home',credit:'credit',income:'income',employment:'income',taxes:'taxes',documents:'docs',savings:'save',money:'prog'},PANEL={home:'overview',income:'income',credit:'credit',taxes:'taxes',docs:'documents',save:'savings',prog:'money'};
 const err=t=>{$('sv-note').textContent=t;$('sv-note').hidden=!t;};
@@ -920,9 +927,9 @@ const paint0=paint;paint=function(full){paint0(full);ask2();show2();};
 
 // ---- pages
 let cur='home';
-function show2(){if(!L&&!AGENT)return;if(AGENT){PAGES.forEach(p=>{const e=$('pg-'+p[0]);if(e)e.hidden=p[0]!=='agent';});return;}PAGES.forEach(p=>{const e=$('pg-'+p[0]);if(e)e.hidden=p[0]!==cur;});const me=document.querySelectorAll('.who b');me.forEach(x=>x.textContent=SHARE?myName():[L.first_name,L.last_name].filter(Boolean).join(' ')||'My PREPHUB');const a=$('appgo');if(a){a.hidden=!!SHARE||L.nurture_track!=='dpa'&&!S.sent;a.href='/application/?lead='+encodeURIComponent(L.lead_id);}}
+function show2(){if(!L&&!AGENT)return;if(AGENT){PAGES.forEach(p=>{const e=$('pg-'+p[0]);if(e)e.hidden=p[0]!=='agent';});return;}PAGES.forEach(p=>{const e=$('pg-'+p[0]);if(e)e.hidden=p[0]!==cur;});const me=document.querySelectorAll('.who b');me.forEach(x=>x.textContent=ADMIN?CREW.owner:SHARE?myName():[L.first_name,L.last_name].filter(Boolean).join(' ')||'My PREPHUB');const a=$('appgo');if(a){a.hidden=!!SHARE||L.nurture_track!=='dpa'&&!S.sent;a.href='/application/?lead='+encodeURIComponent(L.lead_id);}}
 only1=function(id){cur=$('pg-'+(id||'home'))?(id||'home'):'home';show2();nav(cur);runbar();const u=new URL(location.href);u.searchParams.set('view',PANEL[cur]||'overview');history.replaceState(null,'',u);};
-page=function(id,part){if(id==='site')id='home';if(id==='app'&&SHARE)return say2('Only '+esc(CREW.owner)+' can open this.','The loan application opens from their own login.');if(id==='app')return location.assign('/application/?lead='+encodeURIComponent(L.lead_id));only1(id);scrollTo(0,0);if(part!==undefined&&id==='income')openStep(part);};
+page=function(id,part){if(id==='site')id='home';if(id==='app'&&SHARE)return ADMIN?say2('Open it from your Manager.','Their application has its own button on their record, with your 6-digit code.'):say2('Only '+esc(CREW.owner)+' can open this.','The loan application opens from their own login.');if(id==='app')return location.assign('/application/?lead='+encodeURIComponent(L.lead_id));only1(id);scrollTo(0,0);if(part!==undefined&&id==='income')openStep(part);};
 nav=function(){};
 
 // ---- real buttons
@@ -967,7 +974,8 @@ function guest(){let g;try{g=JSON.parse(sessionStorage.getItem('dpa_prephub_gues
 async function agentStart(s){const r=await team('clients');AGENT={...r,email:s.user.email};draw0();agentPage();show2();document.body.classList.remove('out');setInterval(async()=>{if(document.hidden||$('ask').open)return;try{const n=await team('clients');if(JSON.stringify(n.clients)!==JSON.stringify(AGENT.clients)){Object.assign(AGENT,n);agentPage();}}catch{}},60000);}
 function draw0(){S=fresh();L={first_name:'',last_name:'',assessment:{}};S.lead=fromLead();lead();draw();paint(1);L=null;}
 window.PrepHubAccountReady=(async()=>{const {data}=await db.auth.getSession();return data.session;})();
-async function start2(){const s=await window.PrepHubAccountReady,mail=(store.get('dpa_prephub_email')||'').toLowerCase();
+async function start2(){
+ if(ADMIN){const {data:{session:m}}=await db.auth.getSession();if(!m)throw Error('Sign in to your Manager first, then open this client again.');const o=await team('open',{share:'admin:'+ADMIN});SHARE='admin:'+ADMIN;L=o.lead;crewIn(o.crew);CODE.in=true;adminBar(o.signed_in);document.title=CREW.owner+' | PREPHUB back end';return openUp(m,!o.signed_in);}const s=await window.PrepHubAccountReady,mail=(store.get('dpa_prephub_email')||'').toLowerCase();
  if(s&&store.get('dpa_prephub_require_email')&&mail&&s.user.email?.toLowerCase()!==mail){await db.auth.signOut({scope:'local'});if(guest())return;return signIn();}
  if(!s){if(!qs.get('invite')&&!qs.has('signed_out')&&guest())return;return signIn();}CODE.in=true;store.del('dpa_prephub_require_email');try{sessionStorage.removeItem('dpa_prephub_guest');}catch{}
  MINE=await team('me',{invite:qs.get('invite')||''});const pick=qs.get('invite')||store.get('dpa_prephub_with')||'',sh=MINE.shares.find(x=>x.id===pick),agents=MINE.shares.some(x=>x.role==='agent');
@@ -981,11 +989,11 @@ async function start2(){const s=await window.PrepHubAccountReady,mail=(store.get
  if(s.user.email)store.set('dpa_prephub_email',s.user.email);store.set('dpa_prephub_return_url',location.origin+'/prephub/');
  if(qs.get('return_to')==='application'&&L.nurture_track==='dpa')return location.replace('/application/?lead='+encodeURIComponent(L.lead_id));
  crewIn(await team('team').catch(()=>({})));return openUp(s);}
-async function openUp(s){
- const [w,d]=await Promise.all([fn('prephub-credit-workbook',{action:'load'}),fn('prephub-documents',{action:'load'})]);BOOK=w.workbook?.content||{};REPORTS=(w.reports||[]).map(x=>({id:x.id,bureau:x.bureau}));WS=d.workspace?.content||null;REV=d.workspace?.revision||0;DOCS=d.files||[];
+async function openUp(s,look){
+ const [w,d]=look?[{},{}]:await Promise.all([fn('prephub-credit-workbook',{action:'load'}),fn('prephub-documents',{action:'load'})]);BOOK=w.workbook?.content||{};REPORTS=(w.reports||[]).map(x=>({id:x.id,bureau:x.bureau}));WS=d.workspace?.content||null;REV=d.workspace?.revision||0;DOCS=d.files||[];
  S=fresh();S.lead=fromLead();lead();const sv=BOOK.prephub2;
  if(sv?.people){const l=S.lead;boot2(sv);S.lead=l;}else oldWork();
- BASE=JSON.parse(JSON.stringify(sv||{}));STAMP=w.workbook?.updated_at??null;place();draw();paint(1);liveOn=true;setInterval(poll,15000);document.body.classList.remove('out');
+ BASE=JSON.parse(JSON.stringify(sv||{}));STAMP=w.workbook?.updated_at??null;place();draw();paint(1);liveOn=!look;setInterval(poll,15000);readOld().catch(()=>{});document.body.classList.remove('out');
  const v=VIEWS[qs.get('view')||store.get('dpa_prephub_next_view')||({credit:'credit',dti:'income',employment:'income',taxes:'taxes'})[location.pathname.split('/')[1]]]||'home';store.del('dpa_prephub_next_view');only1(v);if(qs.get('invite'))history.replaceState(null,'','/prephub/');if(SHARE)return;
  if(qs.get('tax_help')==='1'){try{await db.rpc('prephub_tax_help',{p_ask:true});say2('We’ll connect you.','A tax professional will reach out.');}catch{}}
  for(const u of ['/prephub/my-home.js?v=2','/prephub/page-presence.js?v=20261231'])document.head.append(Object.assign(document.createElement('script'),{src:u}));
@@ -997,6 +1005,25 @@ window.goneLive=async id=>{if(!liveOn)return;try{if(DOCS.some(x=>x.id===id)){DOC
  else if(REPORTS.some(x=>x.id===id)){REPORTS=REPORTS.filter(x=>x.id!==id);const r=await db.rpc('prephub_remove_report',{p_id:id});if(r.error)throw r.error;if(r.data)await db.storage.from('prephub-credit-reports').remove([r.data]);}}catch(x){err('We couldn’t delete that file. '+x.message);}};
 const idsIn=o=>{const l=[];(function w(x){if(!x||typeof x!=='object')return;if(x.id&&x.name!==undefined&&x.sum)l.push(x.id);Object.values(x).forEach(w);})(o);return l;};
 addEventListener('click',e=>{const b=e.target.closest?.('[data-del],[data-act^="drop"],[data-add="drop"],[data-miscdel]');if(!b||!liveOn||!b.dataset.sure)return;const d=b.dataset,p=S.people[S.at],o=d.del?(get(d.del)||[])[+d.i||0]:d.act==='dropjob'?p.jobs[+d.i]:d.act==='droppast'?p.past[+d.i]:d.act==='dropother'?p.other[+d.i]:d.miscdel!==undefined?S.misc[+d.miscdel]:d.add==='drop'?[S.people[1],S.taxfb]:null;idsIn(o).forEach(goneLive);if(d.add==='drop')S.taxfb={1:[],2:[]};},true);
+
+// ---- the owner's back-end view of a client's PREPHUB
+function adminBar(signed){const b=document.createElement('div');b.id='adminbar';b.innerHTML=`<div><b>Back-end view: ${esc(CREW.owner)}</b><span>${signed?'You can check, add, change or delete. It saves to their PREPHUB.':'They haven’t signed in yet. This is what they told us on the website, so you can look but not save.'}</span></div><a href="/manager/">Back to Manager</a>`;document.body.prepend(b);document.body.classList.add('adm');}
+
+// ---- documents that were uploaded before this PREPHUB could read them. Read each one once and fill in the numbers.
+async function readOld(){if(!liveOn)return;const done=S.readIds??=[],todo=[];
+ S.people.forEach((p,k)=>p.jobs.forEach((j,n)=>{for(const key in j.files||{})for(const x of j.files[key])if(x.id&&x.sum===x.id&&!done.includes(x.id)&&/^(pay|w[12]|e[12])/.test(key))todo.push([k,n,key,x]);}));
+ if(!todo.length)return;let hit=0;
+ for(const [k,n,key,x] of todo){const f=DOCS.find(q=>q.id===x.id);if(!f||f.type!=='application/pdf'){done.push(x.id);continue;}
+  let t='';try{const v=await fn('prephub-documents',{action:'view',id:x.id}),r=await fetch(v.url);if(!r.ok)continue;t=await words(await r.arrayBuffer());}catch{continue;}
+  const j=S.people[k]?.jobs[n];if(!j)continue;done.push(x.id);
+  if(/^w/.test(key)){const v=Income.readW2(t);if(v){const z='sum'+key;if(j[key]&&!j[z])continue;j[z]=(j[z]||0)+Income.num(v);j[key]=j[z].toLocaleString('en-US');hit++;}continue;}
+  if(/^e/.test(key)){const g=Income.readPay(t);if(Object.keys(g).length){j['got'+key.slice(1)]=g;sync(j);hit++;}continue;}
+  const st=Income.readStub(t),pay=Income.readPay(t);if(!st.to&&!st.gross)continue;x.to=st.to;(j.stubs??=[]).push({...st,sum:x.sum});hit++;
+  if(!j.to||st.to>=j.to){Object.assign(j,Object.fromEntries(Object.entries(st).filter(([,v])=>v)));if(pay.base){j.ytdAll=st.ytd;j.got=pay;if(pay.base.now)j.gross=pay.base.now.toLocaleString('en-US');if(pay.base.ytd)j.ytd=pay.base.ytd.toLocaleString('en-US');const had=j.mix||{};j.mix={};for(const [q] of MIX)if(pay[q])j.mix[q]=had[q]||'';if(!picked(j).length&&!j.vary)j.mix={base:true};sync(j);}}
+  j.freq=j.freq||Income.frequency(j.stubs);j.good=false;j.fix=!(j.gross&&j.freq);}
+ // One stub to a spot, newest first.
+ S.people.forEach(p=>p.jobs.forEach(j=>{const all=Object.keys(j.files).filter(q=>/^pay/.test(q)).flatMap(q=>j.files[q]);if(all.length<2||!all.some(x=>x.to))return;all.sort((a,b)=>(b.to||'').localeCompare(a.to||''));for(let q=0;q<5;q++)j.files['pay'+q]=[];all.forEach((x,i)=>j.files['pay'+Math.min(i,4)].push(x));}));
+ if(typing()&&!hit)return;if(hit)for(const p of S.people)p.types.w2=true;draw();paint(1);changed();}
 
 boot();start2().catch(x=>{document.body.classList.add('out');$('gate').hidden=false;$('gt').textContent='We couldn’t open it yet.';$('gmsg').textContent=x.message;});
 }</script></body></html>
