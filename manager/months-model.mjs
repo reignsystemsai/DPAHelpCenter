@@ -19,9 +19,9 @@ export function tank(people, moves = {}, now = new Date()) {
   });
   const see = m => all.flatMap(p => {
     const k = p.path.findIndex(q => q.m === m); if (k < 0) return [];
-    const last = k === p.path.length - 1, hot = p.acts.some(a => a >= m), row = last ? p.row : p.path[k].left ?? p.row;
+    const last = k === p.path.length - 1, row = last ? p.row : p.path[k].left ?? p.row, hot = row >= 2 || p.acts.some(a => a >= m); // under contract or further is always engaged
     return [{ ...p, row, carried: k > 0, to: last ? '' : p.path[k + 1].m, hot, state: !last ? 'moved' : row === 4 ? 'closed' : hot ? 'engaged' : m < today ? 'stayed' : 'quiet' }];
   });
-  const sum = m => { const a = see(m), n = f => a.filter(f).length, v = f => a.filter(f).reduce((s, p) => s + (p.x.hp || 0), 0); return { m, all: a, came: n(p => !p.carried), carried: n(p => p.carried), engaged: n(p => p.hot), moved: n(p => p.state === 'moved'), closed: n(p => p.state === 'closed'), stayed: n(p => p.state === 'stayed' || p.state === 'quiet'), ready: a.filter(p => p.state === 'engaged'), volume: v(p => p.state === 'closed'), rows: ROWS.map((_, r) => a.filter(p => p.row === r && p.state !== 'moved').length), gone: ROWS.map((_, r) => a.filter(p => p.row === r && p.state === 'moved').length) }; };
+  const sum = m => { const a = see(m), n = f => a.filter(f).length, v = f => a.filter(f).reduce((s, p) => s + (p.x.hp || 0), 0); return { m, all: a, came: n(p => !p.carried), carried: n(p => p.carried), engaged: n(p => p.hot), moved: n(p => p.state === 'moved'), closed: n(p => p.state === 'closed'), stayed: n(p => p.state === 'stayed' || p.state === 'quiet'), ready: a.filter(p => p.state === 'engaged'), volume: v(p => p.state === 'closed'), rows: ROWS.map((_, r) => a.filter(p => p.row === r && p.state !== 'moved').length), lit: ROWS.map((_, r) => a.filter(p => p.row === r && ['engaged', 'closed'].includes(p.state)).length), gone: ROWS.map((_, r) => a.filter(p => p.row === r && p.state === 'moved').length) }; };
   return { today, sum };
 }

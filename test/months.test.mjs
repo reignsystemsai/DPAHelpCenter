@@ -12,3 +12,9 @@ test("nobody this month is called archived, and only engaged people are ready to
   const t = tank([A, Q, N], {}, now); assert.deepEqual(t.sum("2027-02").all.map(x => x.state), ["quiet"]); assert.deepEqual(t.sum("2027-01").ready.map(x => x.x.id), ["a"]);
 });
 test("months follow Florida time and roll over the year", () => { assert.equal(monthOf(new Date("2027-01-01T03:00:00Z")), "2026-12"); assert.equal(shift("2026-12", 1), "2027-01"); });
+test("hiding people who aren't engaged changes what shows, never what is counted", () => { const j = tank([A, Q, C], {}, now).sum("2027-01"); assert.equal(j.rows[0], 1); assert.equal(j.lit[0], 0); assert.equal(j.lit[4], 1); assert.equal(j.came, 3); });
+test("a text back, a login later on, or an upload is engaged; our own messages are not", () => {
+  const hot = o => tank([p("z", "2027-02-01T15:00:00Z", o)], {}, now).sum("2027-02").engaged, d = new Date("2027-02-02T15:00:00Z");
+  assert.equal(hot({ m: [{ out: false, t: d }] }), 1); assert.equal(hot({ e: { lg: [d] } }), 1); assert.equal(hot({ e: { up: [d] } }), 1);
+  assert.equal(hot({ m: [{ out: true, t: d }] }), 0); assert.equal(hot({ e: { lg: [new Date("2027-02-01T15:05:00Z")] } }), 0);
+});
