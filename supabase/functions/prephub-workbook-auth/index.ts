@@ -1,6 +1,7 @@
 import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher} from "../_shared/dpa-email-publisher.ts";
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
+const sessionId=(jwt:string)=>{try{return JSON.parse(atob(jwt.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).session_id||null;}catch{return null;}};
 const origins=new Set(['https://dpa-prephub-credit-staging.reign-ai-sys-8696.chatgpt.site','https://www.dpahelpcenter.com','https://dpahelpcenter.com']);
 let modelCheck:{checked_at:number;accepted:boolean;status:number}|null=null;
 const plans={self:{title:'Instant Credit Prep Plan',price_cents:4997},review:{title:'Credit Review + Plan',price_cents:9700},full:{title:'First-Time Homebuyer Credit Pathway',price_cents:24900},sweep:{title:'Credit Sweep + Tradeline Assessment',price_cents:59900}};
@@ -40,6 +41,7 @@ Deno.serve(async req=>{
    const verified=await auth.auth.verifyOtp({email:clean(body.email,254).toLowerCase(),token:clean(body.code,12),type:'email'});
    if(verified.error||!verified.data.session)return reply({error:'That code could not be verified'},401);
    const session=verified.data.session;
+   const proved=await db.rpc('prephub_email_proved',{p_email:session.user.email,p_keep:sessionId(session.access_token)});if(proved.error)throw proved.error;
    const claim=await db.from('prephub_leads').update({user_id:session.user.id,claimed_at:new Date().toISOString()}).ilike('email',session.user.email!).is('user_id',null);if(claim.error)throw claim.error;
    return reply({session:{access_token:session.access_token,refresh_token:session.refresh_token,expires_at:session.expires_at,user:{id:session.user.id}}});
   }

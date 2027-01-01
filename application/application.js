@@ -10,6 +10,9 @@
   }
   const client = window.supabase.createClient(apiUrl,publishableKey,{auth:{storageKey:'dpa-prephub-auth-v2'}});
   const params = new URLSearchParams(location.search);
+  // Time in the application counts as being here, so PREPHUB doesn't ask for a code right after.
+  const here = () => { try { if (!document.hidden && localStorage.getItem('dpa-prephub-auth-v2')) localStorage.setItem('dpa_prephub_here',String(Date.now())); } catch { /* private mode */ } };
+  setInterval(here,30000); addEventListener('pagehide',here);
   const coBorrowerToken = params.get('coBorrower');
   const coBorrowerOnly = coBorrowerToken !== null;
   if (!coBorrowerOnly) window.DpaGoogleTracking?.event("begin_application");
@@ -605,8 +608,8 @@
     el('opening').textContent = 'Welcome back. Enter the code we sent to '+email.replace(/^(.)[^@]*/,'$1•••')+'.';
     const form = document.createElement('form'), input = document.createElement('input');
     form.id = 'application-code';
-    input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 10; input.required = true;
-    const label = node('label','Your code','field'); label.append(input);
+    input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 8; input.required = true;
+    const label = node('label','Your 8-digit code','field'); label.append(input);
     const open = node('button','Open my application','primary'); open.type = 'submit';
     const again = node('button','Send a new code'); again.type = 'button';
     form.append(label,open,again);

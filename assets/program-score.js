@@ -63,7 +63,7 @@
   }
 
   // What they're ready for, and the 3 they're closest to with the reason. Amounts over $50,000 stay out. Never a program's name.
-  const VIEW = { 'Savings & fees': 'savings', Credit: 'credit', 'Income & debt': 'income', 'Work history': 'income', Income: 'income', Taxes: 'taxes', Savings: 'savings' };
+  const VIEW = { 'Savings & fees': 'savings', Credit: 'credit', 'Income & debt': 'income', 'Work history': 'income', Income: 'income', Taxes: 'taxes', Savings: 'savings', 'Bank statements': 'income' };
   function closest(m) {
     const d = m.d, score = Number(d.credit_score), price = Number(d.home_price), have = saved(d), debt = debtOf(d), fits = (x) => Math.floor(price * cap(x) / debt / 10000) * 10000;
     const why = (c, short, fha, x) => [
@@ -72,7 +72,7 @@
       d.job_history_2yrs !== true && ['Work history', 'Show 2 years of work.'],
       d.tax_returns_2yrs !== true && ['Taxes', 'File your last 2 years.'],
       short && ['Savings', fha ? `3.5% down on a ${money(price)} home is ${money(price * 0.035)}, plus fees. ${have ? `You have ${money(have)}.` : 'You told us $0.'}` : have ? `You have ${money(have)}. You need a little more for your escrow deposit and other fees.` : 'You told us $0. You need some money for your escrow deposit and other fees.']].filter(Boolean);
-    const l = m.list.filter((x) => x.amt <= 50000).map((x) => ({ name: x.name, amt: x.amt, why: x.bank ? [] : why(x.miss.includes('credit') ? x.c || 580 : 0, x.miss.includes('savings'), !x.amt, x), fha: !x.amt && !x.bank, bank: x.bank, text: x.amt ? `You have ${money(have)} for your escrow deposit and other fees.` : x.note }));
+    const l = m.list.filter((x) => x.amt <= 50000).map((x) => ({ name: x.name, amt: x.amt, why: x.bank ? [['Bank statements', 'Add your last 12 months so we can verify your income.']] : why(x.miss.includes('credit') ? x.c || 580 : 0, x.miss.includes('savings'), !x.amt, x), fha: !x.amt && !x.bank, bank: x.bank, text: x.amt ? `You have ${money(have)} for your escrow deposit and other fees.` : x.note }));
     for (const x of m.near) {
       if (x.on || tooMuch(x, d)) continue; // not open yet means not shown
       if (!x.on && l.some((y) => y.amt === x.amt)) continue;
@@ -109,7 +109,7 @@
     if (no.length) {
       const three = make('section', '', 'ps-two'); three.append(make('h2', 'Programs you’re close to.', 'big pm-h'), make('p', 'Here’s what’s left for each one. Tap it to work on it.', 'sub'));
       for (const x of no) { const c = make('article', '', 'ps-near'), n = 100 - Math.min(4, x.why.length) * 20, top = make('div', '', 'ps-nh'), t = make('div'), o = make('div', n + '%', 'ps-mini'); o.style.setProperty('--p', n + '%'); t.append(make('b', x.name), make('span', (x.why.length === 1 ? '1 thing left' : x.why.length + ' things left') + (x.on ? `. Opens ${long(x.on)}` : ''))); top.append(o, t); c.append(top, ...x.why.map((w) => tap(w[0], w[1], () => go.open(VIEW[w[0]]))));
-        const left = x.why.map((w) => w[0]), have = [['Savings', `Savings: you have ${money(saved(d))} for your ${x.fha ? '3.5% down and fees' : 'escrow deposit and other fees'}`], ['Credit', 'Credit score'], ['Income & debt', 'Income & debt'], ['Work history', '2 years of work'], ['Taxes', '2 years of taxes']].filter((y) => !left.includes(y[0]));
+        const left = x.why.map((w) => w[0]), have = [['Savings', `Savings: you have ${money(saved(d))} for your ${x.fha ? '3.5% down and fees' : 'escrow deposit and other fees'}`], ['Credit', 'Credit score'], ['Income & debt', 'Income & debt'], ['Work history', '2 years of work'], ['Taxes', '2 years of taxes']].filter((y) => !left.includes(y[0]) && !(x.bank && y[0] === 'Taxes'));
         if (have.length) { const u = make('ul', '', 'ps-dn'); u.append(make('li', 'You already have', 't')); for (const y of have) u.append(make('li', y[1])); c.append(u); } three.append(c); }
       parts.push(three);
     }
