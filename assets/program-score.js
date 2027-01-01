@@ -4,7 +4,7 @@
   const API = 'https://fklchtsxahepzfzgcqdp.supabase.co/rest/v1/rpc/dpa_my_funds', KEY = 'sb_publishable_TUIi5-8ISzGLtdFKxO-k6g_HCHz7nOk';
   const make = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
   const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
-  const FINE = 'This is not an approval. Programs are subject to availability, change, lender qualification and real estate contract negotiations.';
+  const FINE = 'Programs change, sometimes daily, and money can run out. This is not an approval or a promise. A DPA specialist confirms what’s open and what you qualify for.';
   // The PREPHUB standard. The income mark is the same number as private.income_floor() in the database.
   const CREDIT = 640, INCOME_FLOOR = 70000, FHA_LIMIT = 541287;
   const SAVED = { 0: 0, '2500-5000': 2500, '5000-10000': 5000, '10000-15000': 10000, '15000-20000': 15000, '20000-30000': 20000, '30000-50000': 30000, '50000+': 50000 };
@@ -92,13 +92,13 @@
     if (miss.length) {
       const bm = make('div', '', 'ps-bm'), u = make('ul'), by = Object.fromEntries(a.map((x) => [x[0], x[1]]));
       for (const [k, t] of [['Credit', '640 credit'], ['Income', '$70,000 a year'], ['Taxes', '2 years of tax returns'], ['Work history', '2 years of job history'], ['Savings & fees', 'Savings and fees set aside']]) { const li = make('li', '', by[k] ? 'y' : ''); li.append(make('i', by[k] ? '✓' : ''), make('span', t)); u.append(li); }
-      bm.append(make('b', 'What 100% means'), u, make('p', 'This is PREPHUB’s benchmark. ' + (ok.length ? 'It doesn’t mean you’re not ready for other programs. You are. Look below.' : no.length ? 'It doesn’t mean other programs are out of reach. Look below.' : 'Funds start at a 580 score, so credit comes first for you.'))); one.append(bm);
+      bm.append(make('b', 'What 100% means'), u, make('p', 'This is PREPHUB’s benchmark. ' + (ok.length ? 'It doesn’t mean you’re not ready for other programs. You could be. Look below.' : no.length ? 'It doesn’t mean other programs are out of reach. Look below.' : 'Funds start at a 580 score, so credit comes first for you.'))); one.append(bm);
     }
     parts.push(one);
     // 2. What they're ready for now
     if (ok.length) {
-      const two = make('section', '', 'ps-two'), cash = Math.max(0, ...ok.filter((x) => !x.on && x.amt <= 50000).map((x) => x.amt)), u = make('ul', '', 'ps-list'); for (const x of ok) u.append(row(x.name, x.text, '100% ready'));
-      two.append(ring(100), make('h2', 'Your readiness score for other programs is 100%.', 'big pm-h'), make('p', cash ? `You look ready for up to ${money(cash)} toward your down payment / closing costs.` : ready?.bank ? 'You may qualify with 12 months of bank statements.' : 'You don’t have to wait.', 'sub'), u);
+      const two = make('section', '', 'ps-two'), cash = Math.max(0, ...ok.filter((x) => !x.on && x.amt <= 50000).map((x) => x.amt)), u = make('ul', '', 'ps-list'); for (const x of ok) u.append(row(x.name, x.text, 'Could be ready'));
+      two.append(ring(100), make('h2', 'You could be 100% ready for other programs.', 'big pm-h'), make('p', cash ? `You could get up to ${money(cash)} toward your down payment / closing costs.` : ready?.bank ? 'You may qualify with 12 months of bank statements.' : 'You don’t have to wait.', 'sub'), u);
       const b = make('button', 'See my programs', 'dpa-final-btn'); b.type = 'button'; b.onclick = () => go.open('money'); if (!m.apply) two.append(b); parts.push(two);
     }
     // 3. What they're close to, and why
