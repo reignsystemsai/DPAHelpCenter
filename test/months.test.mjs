@@ -16,5 +16,5 @@ test("hiding people who aren't engaged changes what shows, never what is counted
 test("a text back, a login later on, or an upload is engaged; our own messages are not", () => {
   const hot = o => tank([p("z", "2027-02-01T15:00:00Z", o)], {}, now).sum("2027-02").engaged, d = new Date("2027-02-02T15:00:00Z");
   assert.equal(hot({ m: [{ out: false, t: d }] }), 1); assert.equal(hot({ e: { lg: [d] } }), 1); assert.equal(hot({ e: { up: [d] } }), 1);
-  assert.equal(hot({ m: [{ out: true, t: d }] }), 0); assert.equal(hot({ e: { lg: [new Date("2027-02-01T15:05:00Z")] } }), 0);
+  assert.equal(hot({ m: [{ out: true, ch: 'call', hit: true, t: d }] }), 1); assert.equal(hot({ m: [{ out: true, ch: 'email', hit: true, t: d }] }), 0); assert.equal(hot({ m: [{ out: true, t: d }] }), 0); assert.equal(hot({ e: { lg: [new Date("2027-02-01T15:05:00Z")] } }), 0);
 });
