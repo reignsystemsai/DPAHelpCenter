@@ -76,3 +76,4 @@
   .mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb :is(.crm-name,.credit-name),.mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb :is(.crm-head,.workflow-grid-head,.credit-grid-head)>:nth-child(2){left:42px}
   .mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb :is(.workflow-field,.credit-status){font-size:16px!important}
 }
+.mb-on #view-crm .ldb.ldb .crm-tier{position:sticky;left:0;display:flex;align-items:center;gap:10px;width:max-content;padding:18px 24px 10px;color:#021124}.crm-tier strong{font:800 16px/1.2 Inter,Arial,sans-serif}.crm-tier b{display:grid;place-items:center;min-width:28px;height:28px;padding:0 7px;box-sizing:border-box;border-radius:14px;background:#D22630;color:#fff;font:700 13px Inter,Arial,sans-serif}
