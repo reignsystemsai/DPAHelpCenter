@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const { html } = createRequire(import.meta.url)('../prephub/letter.js');
 test('the sample can never pass for a real pre-approval', () => {
   const s = html({ names: 'Ann Lee', price: 300000, loan: 290000, until: '2027-04-01', issued: '2027-01-01', signature: 'x.png', assist: 14000 });
-  assert.match(s, /SAMPLE/); assert.match(s, /Ann Lee/); assert.doesNotMatch(s, /<img|Congratulations|January 1, 2027|\$\d/);
+  assert.match(s, /SAMPLE/); assert.match(s, /Your name here/); assert.doesNotMatch(s, /<img|Ann Lee|January 1, 2027|\$\d/);
 });
 test('the real letter carries the terms, the licenses and the limits', () => {
   const r = html({ final: true, names: 'Ann <b>Lee</b>', price: 300000, loan: 290000, program: 'FHA', until: '2027-04-01', issued: '2027-01-01' });

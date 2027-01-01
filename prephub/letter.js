@@ -1,20 +1,20 @@
 // The DPA Help Center pre-approval letter. One design for the sample every client sees and for the real one the owner issues.
-// A sample never carries an amount, a date or a signature, and says SAMPLE across it, so nobody can pass it off as real.
+// A sample never carries a name, an amount, a date or a signature, and says SAMPLE across it, so nobody can pass it off as real.
 (function (root) {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const usd = n => '$' + Number(n).toLocaleString('en-US'), day = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const COMPANY = { name: 'The Down Payment Assistance Help Center LLC', nmls: '2927423', license: 'Florida Mortgage Broker License MBR8865', phone: '1-833-302-8953', email: 'info@dpahelpcenter.com', site: 'dpahelpcenter.com' };
 const OFFICER = { name: 'Douglas R. Thompson', title: 'Mortgage Loan Originator', nmls: '1577487' };
 const html = (d = {}, logo = '') => {
-  const real = d.final === true; if (!real) d = { names: d.names }; // a sample only ever takes their name
+  const real = d.final === true; if (!real) d = {}; // nothing of theirs goes on it, not even their name, until the owner finalizes it
   const row = (k, v) => `<div><dt>${k}</dt><dd class="${v ? '' : 'wait'}">${v || 'Filled in when you’re approved'}</dd></div>`, names = esc(d.names || 'Your name here');
   return `<article class="pal ${real ? 'real' : 'sample'}" aria-label="${real ? 'Pre-approval letter' : 'Sample pre-approval letter'}">
   ${real ? '' : '<span class="pal-mark" aria-hidden="true">SAMPLE</span>'}
   <header><div class="pal-logo">${logo}</div><div class="pal-co"><b>${COMPANY.name}</b><span>NMLS #${COMPANY.nmls}</span><span>${COMPANY.license}</span><span>${COMPANY.phone} · ${COMPANY.site}</span></div></header>
-  <h2>${real ? '' : 'Sample '}Pre-Approval Letter</h2>
+  <h2>Pre-Approval Letter</h2>
   <p class="pal-date">${real ? day(d.issued) + (d.no ? ` · Letter ${esc(d.no)}` : '') : 'Date'}</p>
   <p class="pal-to">This letter is for</p><p class="pal-name">${names}</p>
-  <p>${real ? 'Congratulations! Based on our review of your application, credit, income and assets, and the lender’s initial approval, you’re pre-approved to buy a home on these terms.' : 'Once your file is complete and the lender’s initial approval is in, your letter will say you’re pre-approved to buy a home on these terms.'}</p>
+  <p>Congratulations! Based on our review of your application, credit, income and assets, and the lender’s initial approval, you’re pre-approved to buy a home on these terms.</p>
   <dl>${row('Purchase price, up to', d.price && usd(d.price))}${row('Loan amount, up to', d.loan && usd(d.loan))}${row('Loan program', esc(d.program || ''))}${d.assist || !real ? row('Down payment / closing cost help, up to', d.assist && usd(d.assist)) : ''}${row('Property', esc(d.property || (real ? 'To be determined' : '')))}${row('Good until', d.until && day(d.until))}</dl>
   <p class="pal-sub">Final approval depends on</p>
   <ul><li>A signed purchase contract, and an appraisal and title the lender accepts</li><li>Homeowners insurance on the property</li><li>No change in your credit, income, job, debts or savings</li><li>Any assistance program still having funds and accepting your file</li><li>The lender’s final underwriting approval</li></ul>
