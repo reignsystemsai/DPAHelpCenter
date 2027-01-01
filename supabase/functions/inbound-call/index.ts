@@ -1,6 +1,7 @@
 // The line people call in on. Who is calling, what she may do and what gets saved is decided in the database (20261231000000_inbound_calls.sql).
 import { createClient } from "npm:@supabase/supabase-js@2.112.3";
 import * as script from "./script.mjs";
+import { audit, safeProgram } from "./compliance.mjs";
 import { prepTools } from "../welcome-call/prep/tools.ts";
 import { linkText, pageEmail, PAGES } from "../prep-call/words.mjs";
 import { linkEmail } from "../welcome-call/link-email.mjs";
@@ -52,16 +53,20 @@ async function send(id: string, what: string) {
 }
 const tried = (p: Promise<any>) => p.catch((e) => { console.error("inbound-call send", (e as Error).message); return { sent: false }; });
 async function voice(b: any) {
+  // The phone menu: who to ring for "speak to an agent", and the record of the call. Works even when Daisy can't start.
+  if (b.action === "voice_menu") { const id = await rpc("inbound_open", { p_from: String(b.from || ""), p_sid: String(b.sid || "") || null }), x = await rpc("inbound_context", { p_id: id }); return { call_id: id, transfer_to: x?.transfer_to || null }; }
   if (b.action === "voice_context") {
     const id = uuid(b.call_id) ? b.call_id : await rpc("inbound_open", { p_from: String(b.from || ""), p_sid: String(b.sid || "") || null });
     const x = await rpc("inbound_context", { p_id: id }); if (!x?.open) throw new Problem(403, "locked");
+    if (script.TOPICS.includes(String(b.topic))) { x.topic = b.topic; await act(id, "save", { menu: b.topic }); }
+    if (x.topic === "message") x.transfer_to = null; // we just tried the phones
     return { call_id: id, phone: "+1" + x.phone, name: String(x.first || "there").trim().split(/\s+/)[0], kind: "inbound", opening: script.opening(x), mode: x.scene ? "loop" : "phone", instructions: script.brief(x), tools: script.tools(x), closings: script.closings(), minutes: 15, pause: 800, ...(x.transfer_to ? { transfer: { to: x.transfer_to, ...script.TRANSFER } } : {}), buyer: x.scene || "" };
   }
   const id = String(b.call_id || ""); if (!uuid(id)) throw new Problem(400, "No call.");
   if (b.action === "voice_tool") {
     const a = b.args || {};
     if (prepNames.has(String(b.name))) return await prepTools(kit as any, id, String(b.name), a);
-    if (b.name === "look_up_programs") { const r = await rpc("inbound_programs", { p_place: String(a.place || ""), p_words: String(a.name || "") }); return { ...r, next: "Tell them about two at most, one short sentence each, then ask if they want to hear about another." }; }
+    if (b.name === "look_up_programs") { const r = await rpc("inbound_programs", { p_place: String(a.place || ""), p_words: String(a.name || "") }); return { ...r, programs: (r?.programs || []).map(safeProgram), next: "Tell them about two at most, one short sentence each, then ask if they want to hear about another." }; }
     if (b.name === "send_sign_in_link") return await tried(send(id, "signin"));
     if (b.name === "send_start_link") return await tried(send(id, "start"));
     if (b.name === "send_application_link") return await tried(send(id, "apply"));
@@ -75,7 +80,12 @@ async function voice(b: any) {
     if (b.name === "end_call") { await act(id, "save", { outcome: a.outcome }); return { ended: true }; }
     return { error: "Unknown tool" };
   }
-  if (b.action === "voice_end") { const r = await act(id, "end", { status: b.status, transcript: b.transcript || [] }); if (!r?.again) await prepTools(kit as any, id, "end", {}).catch((e) => console.error("inbound-call end", (e as Error).message)); return r; }
+  if (b.action === "voice_end") {
+    const lines = Array.isArray(b.transcript) ? b.transcript : [], flags = audit(lines); if (flags.length) { console.error("inbound-call compliance", id, flags.map((f) => f.rule).join(",")); }
+    await act(id, "save", { compliance: flags });
+    // They pressed 4, nobody picked up, and they left no message. The team still needs to know.
+    if (b.topic === "message" && !lines.some((l: any) => l?.role === "system" && /^take_message /.test(String(l.text)))) await act(id, "transfer", { answered: false, status: "no message" });
+    const r = await act(id, "end", { status: b.status, transcript: b.transcript || [] }); if (!r?.again) await prepTools(kit as any, id, "end", {}).catch((e) => console.error("inbound-call end", (e as Error).message)); return r; }
   throw new Problem(400, "Unknown action.");
 }
 Deno.serve(async (req) => {
