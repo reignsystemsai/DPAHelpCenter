@@ -1,3 +1,4 @@
+import { canBook } from "../_shared/can-book.ts";
 import { spaceText } from "../../../manager/text-spacing.mjs";
 import {creditBooking,creditEmail,creditHandoff,creditTemplate} from "../_shared/prephub-credit-delivery.mjs";
 import {dpaEmailPublisher,dpaUnsubscribeHeaders} from "../_shared/dpa-email-publisher.ts";
@@ -166,8 +167,8 @@ async function watchCalls() {
     if (call.kind === "talk") await step("taker", () => textNotice(taker, talkText(call)));
     if (call.kind === "soon") await step("client_email", () => clientMail(call, soonMail(call)));
     if (call.kind === "missed" || call.kind === "declined") {
-      const score = await admin.from("prephub_leads").select("current_readiness_score").eq("id", call.lead_id).maybeSingle();
-      call.prep = !score.error && Number(score.data?.current_readiness_score || 0) < 100;
+      const score = await admin.from("prephub_leads").select("current_readiness_score,assessment").eq("id", call.lead_id).maybeSingle();
+      call.prep = !score.error && !canBook(score.data);
       const message = movedMessage(call, await personalLink(call.lead_id), await shortBook(call.lead_id));
       if (call.text_ok) await step("client_text", () => textNotice(call.phone, message.sms));
       if (call.email_ok) await step("client_email", () => clientMail(call, { subject: message.subject, text: message.text, html: message.html }));

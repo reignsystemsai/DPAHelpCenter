@@ -1,5 +1,6 @@
 // LeadLeve booked calls. Separate from workspace-api on purpose.
 // Public: slots, book (called from PrepHub). Members (x-ws-session): prefs_get, prefs_save.
+import { canBook } from "../_shared/can-book.ts";
 import { makeAgents } from "./agents.ts";
 import { makeIg } from "./ig.ts";
 import { blockingBooking } from "./rebook.mjs";
@@ -47,7 +48,7 @@ async function sign(leadId: string) {
   return Array.from(mac.slice(0, 8)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 const stateOfZip = (z: string) => { const p = Number(String(z || "").slice(0, 3)); return p >= 320 && p <= 349 ? "FL" : (p >= 300 && p <= 319) || p === 398 || p === 399 ? "GA" : null; };
-// A new call is only for someone at 100%. Calls booked before this rule can still be seen, moved or canceled.
+// A new call is only for someone at 100%, in PREPHUB or for another program. Calls booked before this rule can still be seen, moved or canceled.
 const PREP_FIRST = "Your next step is PREPHUB. Calls open up at 100% ready.";
 async function leadFromToken(t: unknown) {
   const m = String(t || "").match(/^([0-9a-f-]{36})\.([0-9a-f]{16})$/i);
@@ -57,7 +58,7 @@ async function leadFromToken(t: unknown) {
   const score = Number(l.current_readiness_score) || 0, credit = Number(l.credit_score ?? l.assessment?.credit_score) || 0;
   const st = String(l.assessment?.state || "").toUpperCase();
   const state = ["FL", "GA"].includes(st) ? st : stateOfZip(l.zip);
-  const track = score >= 100 ? "homebuyer" : credit >= 640 ? "prep" : "credit";
+  const track = canBook(l) ? "homebuyer" : credit >= 640 ? "prep" : "credit";
   return { lead: l, state, track, allowed: track === "homebuyer" ? ["real estate", "mortgage"] : track === "prep" ? ["mortgage"] : ["credit repair"] };
 }
 // Signed-in PrepHub / application leads: return their own personal booking link.
@@ -65,18 +66,18 @@ async function myLink(auth: string | null, b: Record<string, any>) {
   const jwt = String(auth || "").replace(/^Bearer\s+/i, "");
   const { data: u } = jwt ? await db.auth.getUser(jwt) : { data: null } as any;
   if (!u?.user) throw new HttpError(401, "Please sign in.");
-  let q = db.from("prephub_leads").select("id,current_readiness_score").eq("user_id", u.user.id);
+  let q = db.from("prephub_leads").select("id,current_readiness_score,assessment").eq("user_id", u.user.id);
   if (b.lead) q = q.eq("lead_id", String(b.lead).slice(0, 80));
   const { data: l } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!l) throw new HttpError(404, "No profile found.");
-  if ((Number(l.current_readiness_score) || 0) < 100) return { url: SITE + "/prephub/" };
+  if (!canBook(l)) return { url: SITE + "/prephub/" };
   return { url: "https://www.dpahelpcenter.com/book/?t=" + l.id + "." + (await sign(l.id)) };
 }
 async function sendLink(b: Record<string, any>) {
   const email = String(b.email || "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, "Enter your email.");
-  const { data: l } = await db.from("prephub_leads").select("id,first_name,current_readiness_score").ilike("email", email).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (l && (Number(l.current_readiness_score) || 0) < 100) {
+  const { data: l } = await db.from("prephub_leads").select("id,first_name,current_readiness_score,assessment").ilike("email", email).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (l && !canBook(l)) {
     await mail([email], "Your next step is in PREPHUB",
       dpaShell(`<p style="font-size:18px;font-weight:800">Your next step is in PREPHUB</p><p>Hi ${String(l.first_name || "there").replace(/[&<>"]/g, "")}, you’re closer than you think. Open PREPHUB to see what’s left to reach 100%.</p>${btn(SITE + "/prephub/", "Open my PREPHUB")}`), true, undefined, true);
   } else if (l) {
