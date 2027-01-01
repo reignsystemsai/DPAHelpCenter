@@ -27,8 +27,8 @@
     const saved = savedTouch();
     const campaign = touch => !!(touch?.utm_source || touch?.gclid || touch?.gbraid || touch?.wbraid);
     const external = touch => touch?.referrer && touch.referrer !== "direct";
-    // A prior direct visit never takes priority over a later identifiable visit.
-    if (campaign(saved) || (!campaign(fields) && (external(saved) || !external(fields)) && saved)) return saved;
+    // The newest ad or tagged link gets the credit. A later direct visit never erases it.
+    if (saved && !campaign(fields) && (campaign(saved) || external(saved) || !external(fields))) return saved;
     try {
       localStorage.setItem(key, JSON.stringify({expiresAt: Date.now() + lifetime, fields}));
     } catch { /* A blocked storage setting must not prevent lead submission. */ }

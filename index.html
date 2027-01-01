@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20261230-names"></script><script src="/assets/google-first-screen.js?v=20261231-line"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261229-onetap" defer></script><script src="/assets/home-steps.js?v=20261231-score" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20270101-latest"></script><script src="/assets/google-first-screen.js?v=20261231-line"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20270101-score" defer></script><script src="/assets/home-steps.js?v=20270101-score" defer></script>
 <script src="/assets/program-score.js?v=5" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -749,7 +749,7 @@ app.innerHTML=`
 </section>
 
 <div class="fx" id="fx">
-<ol class="fx-road" id="fxRoad"><li><b>1</b><span><em>Your </em>start</span></li><li><b>2</b><span><em>Your </em>details</span></li><li><b>3</b><span><em>Your </em>answers</span></li><li><b>4</b><span><em>Your </em>match</span></li><i aria-hidden="true"></i></ol>
+<ol class="fx-road" id="fxRoad"><li><b>1</b><span><em>Your </em>start</span></li><li><b>2</b><span><em>Your </em>details</span></li><li><b>3</b><span><em>Your </em>answers</span></li><li><b>4</b><span><em>Your </em>score</span></li><i aria-hidden="true"></i></ol>
 <div class="hook" id="hook"><p id="hookText"></p><strong>No credit check</strong></div>
 <section class="ga-entry-stage" id="gaEntryStage"><div class="ga-entry-program" id="gaEntryProgram"></div>
 <div id="screenOne" class="dpa-step-screen show">
@@ -1613,7 +1613,7 @@ wrap.innerHTML=`
 <div class="dpa-premium-title">What is your household income?</div>
 <div id="incomeDisplay" class="dpa-premium-value">${leadData.income_moved?fmt(leadData.household_income):"$"}</div>
 <div class="dpa-premium-explain">Slide to the yearly total for everyone 18 and older in the home.</div>
-<input id="incomeSlider" class="dpa-range" type="range" min="60000" max="200000" step="1000" value="${leadData.household_income}" oninput="dpaUpdatePremiumIncome(this.value)">
+<input id="incomeSlider" class="dpa-range" type="range" min="60000" max="200000" step="1000" value="${leadData.household_income}" aria-label="What is your household income?" oninput="dpaUpdatePremiumIncome(this.value)" onpointerup="dpaUpdatePremiumIncome(this.value)">
 <div class="dpa-range-labels"><span>$60K</span><span>$130K</span><span>$200K</span></div>
 <div class="hh" role="group" aria-label="People who will live in the home"><span>People in the home</span><div>${[1,2,3,4,5,6].map(n=>`<button type="button" aria-pressed="${leadData.household_size===n}" onclick="dpaSelectHousehold(this,${n})">${n===6?"6+":n}</button>`).join("")}</div></div>
 <div class="hh-slide"><div class="dpa-premium-title">Roughly how much do you have saved?</div>

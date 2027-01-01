@@ -1,4 +1,4 @@
-import { templates, templateKey } from "./nurture-templates.mjs?v=16";
+import { templates, templateKey } from "./nurture-templates.mjs?v=101";
 
 const panel = document.querySelector("#nurtureDirectory");
 const tracks = {
