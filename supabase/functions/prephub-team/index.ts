@@ -1,5 +1,6 @@
 // Who is on a PREPHUB: the buyer, who they're buying with, and their realtor. Invites go out by email; everyone signs in with their own 6-digit code.
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
+import { adminId, adminLead, adminNote } from '../_shared/prephub-admin.ts';
 import { renderDpaEmail, escapeDpaEmail } from '../../../manager/dpa-email-brand.mjs';
 import { dpaEmailPublisher } from '../_shared/dpa-email-publisher.ts';
 
@@ -59,6 +60,10 @@ Deno.serve(async(req:Request)=>{
    return reply({own:!!own,shares:list.map((s:any)=>({id:s.id,role:s.role,see:s.see,name:nameOf(s.lead)}))});
   }
   if(action==='photo'){const p=body.photo===null?null:typeof body.photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(body.photo)&&body.photo.length<=90000?body.photo:undefined;if(p===undefined)throw new Problem('Choose a smaller picture.');must(await db.from('prephub_profiles').upsert({user_id:uid,photo:p,updated_at:new Date().toISOString()}));return reply({saved:true});}
+  if(action==='open'&&adminId(body.share)){ // the owner, from the Manager
+   const lead=await adminLead(db,uid,body.share,LEAD+',user_id');if(!lead)throw new Problem('You don’t have access to this PREPHUB.',403);await adminNote(db,uid,lead.id,'admin_open');const {user_id:owner,...rest}=lead;
+   return reply({lead:rest,signed_in:!!owner,crew:owner?await crew(lead,owner):{owner:nameOf(lead),photo:'',co:null,agent:null}});
+  }
   if(action==='open'){ // the person they're buying with opens the shared PREPHUB
    if(!uuid(body.share))throw new Problem('Choose a PREPHUB.');const s=must(await db.from('prephub_shares').select(SHARE).eq('id',body.share).eq('member_id',uid).eq('role','co').eq('status','on').maybeSingle());if(!s)throw new Problem('You don’t have access to this PREPHUB anymore.',403);
    const lead=must(await db.from('prephub_leads').select(LEAD).eq('id',s.lead_id).single());return reply({lead,crew:await crew(lead,s.owner_id)});

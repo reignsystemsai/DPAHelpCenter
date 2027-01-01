@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
+import { adminId, adminLead, adminNote } from '../_shared/prephub-admin.ts';
 
 const BUCKET='prephub-documents',MAX_FILE=50*1024*1024,MAX_FILES=200,LINK_SECONDS=7*86400,OUR_LENDER='info@dpahelpcenter.com';
 const origins=new Set(['https://www.dpahelpcenter.com','https://dpahelpcenter.com','https://dpahelpcenter-pr-46.onrender.com']);
@@ -46,7 +47,8 @@ Deno.serve(async(req:Request)=>{
   const auth=await db.auth.getUser(token);if(auth.error||!auth.data.user)throw new Problem('Sign in to your PrepHub account.',401);const user=auth.data.user;let uid=user.id;
   const raw=await req.text();if(raw.length>100000)throw new Problem('Document request is too large.');let body:any;try{body=JSON.parse(raw);}catch{throw new Problem('Invalid document request.');}
   // Someone the client is buying with works in the client's packet. Their access is checked on every request.
-  if(body.share){const s=uuid(body.share)?await db.from('prephub_shares').select('owner_id').eq('id',body.share).eq('member_id',uid).eq('role','co').eq('status','on').maybeSingle():{data:null,error:null};check(s.error);if(!s.data)throw new Problem('You don’t have access to this PREPHUB anymore.',403);uid=s.data.owner_id;}
+  const admin=adminId(body.share)?user.id:'';if(admin){const a=await adminLead(db,admin,body.share);if(!a)throw new Problem('You don’t have access to this PREPHUB.',403);if(!a.user_id)throw new Problem('They haven’t signed in to PREPHUB yet, so there is nothing to save to.',409);uid=a.user_id;body.lead_id=a.lead_id;if(['remove','restore','reserve','view','send'].includes(body.action))await adminNote(db,admin,a.id,'admin_document_'+body.action,{document:typeof body.id==='string'?body.id.slice(0,40):null,name:clean(body.name,200)||null});}
+  else if(body.share){const s=uuid(body.share)?await db.from('prephub_shares').select('owner_id').eq('id',body.share).eq('member_id',uid).eq('role','co').eq('status','on').maybeSingle():{data:null,error:null};check(s.error);if(!s.data)throw new Problem('You don’t have access to this PREPHUB anymore.',403);uid=s.data.owner_id;}
   let profileQuery=db.from('prephub_leads').select('id,first_name,last_name').eq('user_id',uid);if(body.lead_id)profileQuery=profileQuery.eq('lead_id',clean(body.lead_id,100));const lead=await profileQuery.order('created_at',{ascending:false}).limit(1).maybeSingle();check(lead.error);if(!lead.data)throw new Problem('No PrepHub profile is connected to this account.',404);
   const leadId=lead.data.id,action=clean(body.action,30);
   if(action==='load'){
