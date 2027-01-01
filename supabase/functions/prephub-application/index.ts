@@ -4,6 +4,7 @@ import {dpaEmailPublisher} from "../_shared/dpa-email-publisher.ts";
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { applicationKey, encryptApplication, decryptApplication } from './crypto.mjs';
 import { exportMismo } from './mismo.mjs';
+import { canApply } from '../_shared/can-apply.ts';
 import { lastStep, missingFromPerson, missingFromLoan, purchaseOnly, recordPermission } from './complete.mjs';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -390,8 +391,10 @@ Deno.serve(async (req: Request) => {
     const access = await db.from('prephub_application_access').select('lead_id').eq('user_id',uid).order('started_at',{ascending:false});
     check(access.error);
     const granted = access.data?.map(row=>row.lead_id).filter(uuid) || [];
-    let leadQuery = db.from('prephub_leads').select('id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price,intake_state:assessment->>state,terms:assessment->application_terms,returning_terms:assessment->latest_booking->application_terms');
-    leadQuery = granted.length
+    // Their application first. If none is theirs yet, whichever PREPHUB is, so they can be told what is left.
+    const findLead = async (anyTrack: boolean) => {
+    let leadQuery = db.from('prephub_leads').select('nurture_track,current_readiness_score,program_match:assessment->program_match,id,lead_id,user_id,first_name,last_name,email,phone,city,zip,home_price,intake_state:assessment->>state,terms:assessment->application_terms,returning_terms:assessment->latest_booking->application_terms');
+    if (!anyTrack) leadQuery = granted.length
       ? leadQuery.or('nurture_track.eq.dpa,id.in.('+granted.join(',')+')')
       : leadQuery.eq('nurture_track','dpa');
     const verifiedEmail = auth.user.email_confirmed_at ? auth.user.email?.trim().toLowerCase() : '';
@@ -403,8 +406,12 @@ Deno.serve(async (req: Request) => {
     if (uuid(body?.leadId)) leadQuery = leadQuery.eq('id',body.leadId);
     else if (clean(body?.leadReference, 100)) leadQuery = leadQuery.eq('lead_id',clean(body.leadReference, 100));
     else if (granted.length) leadQuery = leadQuery.eq('id',granted[0]);
-    const lead = await leadQuery.order('created_at',{ascending:false}).limit(1).maybeSingle();
-    check(lead.error);
+    const found = await leadQuery.order('created_at',{ascending:false}).limit(1).maybeSingle();
+    check(found.error);
+    return found;
+    };
+    let lead: any = await findLead(false);
+    if (!lead.data) lead = await findLead(true);
     if (!lead.data) throw new RequestError('No application is linked to this account yet.', 404);
     const record = lead.data;
     const [operation, row, prepared] = await Promise.all([
@@ -415,6 +422,9 @@ Deno.serve(async (req: Request) => {
     check(operation.error);
     if (operation.data?.deleted_at || operation.data?.archived_at) {
       throw new RequestError('This application record is unavailable.',404);
+    }
+    if (!canApply({...record,assessment:{program_match:record.program_match}},!!row.data)) {
+      return reply({error:'Your application opens when your home buying readiness is complete.',notReady:true,score:Number(record.current_readiness_score) || 0,leadReference:record.lead_id},403);
     }
     if (!record.user_id) {
       const borrower = createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{

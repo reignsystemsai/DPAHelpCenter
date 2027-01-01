@@ -453,8 +453,24 @@
       body:JSON.stringify({action,...body,...(coBorrowerOnly?{coBorrowerToken}: {})}),
     });
     const result = await response.json();
+    if (result.notReady) {notReady(result); return new Promise(()=>{});}
     if (!response.ok) throw new Error(result.error || 'The application is unavailable. Try again later.');
     return result;
+  }
+
+  // Not 100% ready yet: show where they are, and take them to the place that gets them there.
+  function notReady({score,leadReference}) {
+    showIntro();
+    startForm.hidden = resume.hidden = true;
+    el('application-code')?.remove();
+    loginStatus.textContent = '';
+    el('opening').textContent = (score > 0 && score < 100 ? 'Your home buying readiness score is '+score+'%. ' : '')+'Finish your steps in PREPHUB, and you can start your application as soon as you’re 100% ready.';
+    const title = el('intro').querySelector('h1'); if (title) title.textContent = 'Your next step is in PREPHUB';
+    const go = node('a','Open my PREPHUB','button');
+    go.id = 'application-prephub';
+    go.href = '/prephub/?lead='+encodeURIComponent(leadReference || '');
+    el('application-prephub')?.remove();
+    startForm.before(go);
   }
 
   const firstStep = () => skippedSteps.has(0) ? 1 : 0;
