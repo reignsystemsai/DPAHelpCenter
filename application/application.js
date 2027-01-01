@@ -455,32 +455,8 @@
   }
 
   const firstStep = () => skippedSteps.has(0) ? 1 : 0;
-  // Their home price and the DPA we'd estimate at that price, on every step. It never blocks the application.
-  let dealFor = null, dealSeen = null;
-  const cash = n => '$'+Math.round(n).toLocaleString('en-US');
-  function deal() {
-    const box = el('deal');
-    if (!box) return;
-    if (coBorrowerOnly || qa || !opened || !leadId || !draft) {box.hidden = true;return;}
-    const typed = Number(String(draft.loan?.value || '').replace(/[^0-9.]/g,'')) || 0, asked = typed>=50000 && typed<=2000000 ? typed : 0;
-    const show = () => {
-      const now = typed || dealSeen?.price || 0;
-      box.hidden = !now && !dealSeen?.est;
-      const left = node('div',''), right = node('div','');
-      left.append(node('small','Home price'),node('strong',now?cash(now):'Not added yet'));
-      if (step!==7) {const change = button(now?'Change':'Add',()=>persist(7));left.append(change);}
-      right.append(node('small','Estimated DPA'),node('strong',dealSeen?.est?'Up to '+cash(dealSeen.est):'We’re checking for you'));
-      if (dealSeen?.est) right.append(node('small','For your down payment / closing costs. It changes with the home price.'));
-      box.replaceChildren(left,right);
-    };
-    show();
-    if (dealFor===asked) return;
-    dealFor = asked;
-    Promise.resolve(client.rpc?.('prephub_my_funds',{p_lead:leadId,p_price:asked||null})).then(result=>{if(result?.data && dealFor===asked){dealSeen=result.data;deal();}}).catch(()=>{});
-  }
   function render() {
     fields.replaceChildren();
-    deal();
     el('steps').replaceChildren();
     el('step-title').textContent = steps[step];
     el('progress').textContent = 'Step '+steps.slice(0,step+1).filter((_,i)=>!skippedSteps.has(i)).length+' of '+(steps.length-skippedSteps.size);
@@ -602,7 +578,6 @@
     }
     persist(nextStep(1),false,last);
   });
-  editor.addEventListener('change',()=>{if(step===7)deal();});
   el('back').addEventListener('click',()=>persist(nextStep(-1)));
   el('save').addEventListener('click',()=>persist(step,true));
   window.addEventListener('pagehide',()=>{if (draft) {draft=null;fields.replaceChildren();} });
