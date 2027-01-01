@@ -11,6 +11,8 @@ const approvedFunctions = new Set([
   'track-site-visit',
   'daisy-texts',
   'prephub-documents',
+  'prephub-credit-workbook',
+  'prephub-team',
   'mail-ingest',
   'leadleve-booking',
   'bdm',
