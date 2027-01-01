@@ -1,4 +1,4 @@
 {
-  "functions": [],
-  "migrations": []
+  "functions": ["prephub-intake"],
+  "migrations": ["supabase/migrations/20270102013000_one_score.sql"]
 }
