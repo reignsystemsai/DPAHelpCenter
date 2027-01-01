@@ -20,8 +20,8 @@
     ['Credit', Number(d.credit_score) >= CREDIT, 'Get your score to 640 or higher.'],
     ['Taxes', d.tax_returns_2yrs === true, 'File your last 2 years.'],
     ['Savings & fees', saved(d) >= Math.round(Number(d.home_price) * 0.01 + 1000), 'Have money set aside for your escrow deposit and other fees.']];
-  // Before we know their other debts, the house payment has to fit in half of their income, or less when that program says so. The same rule as Program Tracks.
-  const HOUSE = 50, debtOf = (d) => Math.round(payment(Number(d.home_price)) / (d.household_income / 12) * 100), cap = (x) => Math.min(HOUSE, Number(x?.d) || HOUSE);
+  // Each program's own debt limit from the matrix. FHA's 57% when the matrix has none. The same rule as Program Tracks.
+  const FHA_DTI = 57, debtOf = (d) => Math.round(payment(Number(d.home_price)) / (d.household_income / 12) * 100), cap = (x) => Math.min(FHA_DTI, Number(x?.d) || FHA_DTI);
   const tooMuch = (x, d) => Number(x.a) > 0 && saved(d) > Number(x.a); // some cities turn down people with more than a set amount in savings
 
   async function ask(d) {
@@ -61,10 +61,10 @@
   // What they're ready for, and the 3 they're closest to with the reason. Amounts over $50,000 stay out. Never a program's name.
   const VIEW = { 'Savings & fees': 'savings', Credit: 'credit', 'Income & debt': 'income', 'Work history': 'income', Income: 'income', Taxes: 'taxes', Savings: 'savings' };
   function closest(m) {
-    const d = m.d, score = Number(d.credit_score), price = Number(d.home_price), have = saved(d), debt = debtOf(d), fits = Math.floor(price * HOUSE / debt / 10000) * 10000;
+    const d = m.d, score = Number(d.credit_score), price = Number(d.home_price), have = saved(d), debt = debtOf(d), fits = (x) => Math.floor(price * cap(x) / debt / 10000) * 10000;
     const why = (c, short, fha, x) => [
       score < c && ['Credit', `You have ${score}. You need ${c}, so you’re ${c - score} points away.`],
-      debt > cap(x) && ['Income & debt', `Your house payment would be about ${debt}% of your income. Keep it at ${cap(x)}% or less, so there’s room for your other bills.${debt > HOUSE && fits >= 50000 ? ` Homes around ${money(fits)} fit better.` : ''}`],
+      debt > cap(x) && ['Income & debt', `Your house payment would be about ${debt}% of your income. The limit here is ${cap(x)}%, and that counts your other bills too.${fits(x) >= 50000 ? ` Homes around ${money(fits(x))} fit better.` : ''}`],
       d.job_history_2yrs !== true && ['Work history', 'Show 2 years of work.'],
       d.tax_returns_2yrs !== true && ['Taxes', 'File your last 2 years.'],
       short && ['Savings', fha ? `3.5% down on a ${money(price)} home is ${money(price * 0.035)}, plus fees. ${have ? `You have ${money(have)}.` : 'You told us $0.'}` : have ? `You have ${money(have)}. You need a little more for your escrow deposit and other fees.` : 'You told us $0. You need some money for your escrow deposit and other fees.']].filter(Boolean);

@@ -1,6 +1,6 @@
 -- One rule for who is ready, on the website, in PREPHUB and on Program Tracks.
 -- 1. Each amount now carries that program's own debt limit (d) and savings limit (a), so nobody is told yes when that program would say no.
--- 2. Program Tracks uses the same rule as the client sees: confirmed money, the program's own marks, a house payment at 50% of income or less until their debts are in.
+-- 2. Program Tracks uses the same rule as the client sees: confirmed money, the program's own marks, and that program's own debt limit from the matrix (57%, the FHA limit, when the matrix has none).
 --    Savings ranges count from the low end. $70,000 is PREPHUB's mark for 100%, not a rule for other programs, so it no longer keeps someone out of a program they're ready for.
 -- 3. The PREPHUB score is five parts at 20%, so "almost ready" is 75 to 99, not exactly 75.
 -- The house payment as a share of income: 7.25%, 3.5% down, mortgage insurance, taxes and home insurance. Same estimate as assets/program-score.js.
@@ -107,7 +107,7 @@ with raw as materialized (
     select distinct on (e->>'slug') jsonb_build_object('slug',e->>'slug','name',e->>'program','agency',e->>'agency','amount',(e->>'est_max_amount')::numeric,'later',e->>'result'='NO FUNDS NOW',
      'opens_on',g.opens_on,'funding',e->>'funding_status','no_cap',g.no_income_cap,'bond',g.is_bond,'where',g.area_type,
      'miss',to_jsonb(array_remove(array[case when e->>'result'='NO FUNDS NOW' then 'wait' when g.funding_status not in ('open','limited') then 'confirm' end, case when not s.tax_ok then 'taxes' end, case when not s.work_ok then 'job' end,
-      case when private.house_ratio(s.price,s.inc)>least(50,coalesce(g.max_dti,50)) or (g.slug='nhf-fha' and s.price*0.965>coalesce((select k.fha_limit_1unit from public.dpa_tool_counties k where k.county=s.zco limit 1),541287)) then 'price' end, case when s.saved is null then 'ask' when s.low<private.dpa_bring(g.buyer_contribution,s.price) then 'savings' end, case when s.low>g.max_assets then 'over' end],null)),
+      case when private.house_ratio(s.price,s.inc)>least(57,coalesce(g.max_dti,57)) or (g.slug='nhf-fha' and s.price*0.965>coalesce((select k.fha_limit_1unit from public.dpa_tool_counties k where k.county=s.zco limit 1),541287)) then 'price' end, case when s.saved is null then 'ask' when s.low<private.dpa_bring(g.buyer_contribution,s.price) then 'savings' end, case when s.low>g.max_assets then 'over' end],null)),
      'need',private.dpa_bring(g.buyer_contribution,s.price)) q
     from unnest(array['FHA','Conventional']) prod cross join lateral jsonb_array_elements(public.dpa_tool_search(s.z,coalesce(s.hh,1),s.inc,s.price,null,s.mcity,prod,true,s.cs,null,null,false,s.job)->'programs') e
     join public.dpa_tool_programs g on g.slug=e->>'slug'
@@ -123,7 +123,7 @@ with raw as materialized (
 ), y as materialized (
  -- Ready means the same thing here, on the website and in PREPHUB: money we can confirm, and every one of that program's own marks is met.
  select m.*, coalesce(jsonb_array_length(ready_progs)>0 or (coalesce(bank,false) and inc>=private.income_floor() and price<=inc*4.5 and low>=need)
-  or (lane in ('580','600','640','660') and work_ok and tax_ok and price*0.965<=541287 and private.house_ratio(price,inc)<=50 and low>=round(price*0.035)+1000),false) go from m
+  or (lane in ('580','600','640','660') and work_ok and tax_ok and price*0.965<=541287 and private.house_ratio(price,inc)<=57 and low>=round(price*0.035)+1000),false) go from m
 ), b as materialized (
  select y.*, case when go then '{}'::text[] else coalesce(nullif(array_remove(array[
    case when lane='area' then 'area' end, case when lane='unsure' then 'score' when cs<580 then 'credit' end,
@@ -132,12 +132,12 @@ with raw as materialized (
    case when not work_ok then 'job' end,
    case when coalesce(bank,false) and inc<private.income_floor() then 'income' end,
    case when cs>=600 and z is not null and price is not null and inc is not null and fit=0 and not coalesce(bank,false) then 'none' end,
-   case when private.house_ratio(price,inc)>50 or (coalesce(bank,false) and price>inc*4.5) or (lane='580' and price*0.965>541287) then 'price' end,
+   case when private.house_ratio(price,inc)>57 or (coalesce(bank,false) and price>inc*4.5) or (lane='580' and price*0.965>541287) then 'price' end,
    case when saved is null then 'ask' when low<need then 'savings' end],null),'{}'),array['none']) end blocks
  from y
 )
 select b.id, b.lane, coalesce(b.blocks[1],'cherry'), b.blocks, jsonb_build_object('id',b.id,'lane',b.lane,'track',case when b.lane in ('area','credit','unsure') then b.lane when b.lane='580' then 'fha' when b.bank then 'bank' else coalesce((select case when x->>'where'<>'state' then 'local' when (x->>'bond')::boolean then 'florida' else 'zero' end from jsonb_array_elements(coalesce(b.progs,'[]')) x where not (x->>'later')::boolean order by x->'miss'='[]'::jsonb desc, x->>'funding' in ('open','limited') desc, (x->>'amount')::numeric desc nulls last limit 1),case when b.go then 'fha' else 'zero' end) end,'bucket',coalesce(b.blocks[1],'cherry'),'blocks',b.blocks,
- 'first',b.first_name,'last',b.last_name,'phone',b.phone,'email',b.email,'city',coalesce(b.mcity,b.city),'zip',b.zip5,'score',nullif(b.cs,0),'income',b.inc,'price',b.price,'fits_price',floor(b.inc*4.5/10000)*10000,
+ 'first',b.first_name,'last',b.last_name,'phone',b.phone,'email',b.email,'city',coalesce(b.mcity,b.city),'zip',b.zip5,'score',nullif(b.cs,0),'income',b.inc,'price',b.price,'fits_price',case when b.bank then floor(b.inc*4.5/10000)*10000 else floor(b.price*57/nullif(private.house_ratio(b.price,b.inc),0)/10000)*10000 end,
  'saved',b.saved,'need',round(b.need),'gap',case when b.low is not null and not b.go then greatest(0,round(b.need-b.low)) else 0 end,'ready_for',(select coalesce(jsonb_agg(x->>'slug'),'[]') from jsonb_array_elements(b.ready_progs) x),'pay',b.pay,'household',b.hh,'hero_job',b.job,'work_ok',b.work_ok,'tax_ok',b.tax_ok,'bank',coalesce(b.bank,false),
  'only_open',b.fit>0 and b.only_open,'fit',b.fit,'programs',coalesce(b.progs,'[]'::jsonb),'ready',coalesce(b.current_readiness_score,0),'archived',b.archived_at is not null,'test',b.test,'came',b.created_at,'source',b.a->>'source',
  'approved',exists(select 1 from public.lead_operations q where q.lead_id=b.id and q.preapproval_received) or exists(select 1 from private.ml_clients q where q.lead_id=b.id and q.approved_at is not null),
