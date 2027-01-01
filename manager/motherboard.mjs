@@ -782,14 +782,16 @@ const page = {
   },
 };
 
-// The original boards stay in place; rows outside the chosen city and dates are hidden, never removed. The DPA board holds everyone to work, whatever day they came in.
+// The original boards stay in place; rows outside the chosen city and dates are hidden, never removed.
 const boards = () => {
-  const inn = new Set(sel().map(x => x.n.toLowerCase())), here = new Set(P.filter(x => inL(x)).map(x => x.n.toLowerCase())), known = P.map(x => x.n.toLowerCase());
+  const inn = new Set(sel().map(x => x.n.toLowerCase())), known = P.map(x => x.n.toLowerCase());
   document.querySelectorAll('#view-crm .crm-row,#view-credit .credit-grid-row,#view-tax .credit-grid-row,#view-review .credit-grid-row').forEach(r => {
     const c = r.querySelector('.crm-name,.credit-name'); if (!c) return;
-    const t = c.textContent.replace(/\s+/g, ' ').toLowerCase(), k = known.find(n => t.includes(n)), hide = k ? !(r.closest('#view-crm') ? here : inn).has(k) : F.loc !== 'All states';
+    const t = c.textContent.replace(/\s+/g, ' ').toLowerCase(), k = known.find(n => t.includes(n)), hide = k ? !inn.has(k) : F.loc !== 'All states';
     if (r.classList.contains('mbhide') !== hide) r.classList.toggle('mbhide', hide);
   });
+  // Each group's number follows the same city and dates, and an empty group closes up.
+  document.querySelectorAll('#kanbanBoard .crm-tier').forEach(h => { let n = 0; for (let e = h.nextElementSibling; e && !e.classList.contains('crm-tier'); e = e.nextElementSibling) n += !e.classList.contains('mbhide'); const b = h.querySelector('b'); if (b.textContent !== String(n)) b.textContent = n; if (h.hidden !== !n) h.hidden = !n; });
 };
 // Menu badges and the original PREPHUB counters follow the same state, city and days.
 const badges = () => {
