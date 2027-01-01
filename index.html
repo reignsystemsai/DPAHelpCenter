@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><script src="/assets/lead-attribution.js?v=20261230-names"></script><script src="/assets/google-first-screen.js?v=20261231-line"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261229-onetap" defer></script><script src="/assets/home-steps.js?v=20261229-onetap" defer></script>
-<script src="/assets/program-match.js?v=14" defer></script>
+<head><script src="/assets/lead-attribution.js?v=20261230-names"></script><script src="/assets/google-first-screen.js?v=20261231-line"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261229-onetap" defer></script><script src="/assets/home-steps.js?v=20261231-score" defer></script>
+<script src="/assets/program-score.js?v=1" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -834,7 +834,7 @@ app.innerHTML=`
 <div id="screenFinal" class="dpa-step-screen">
 <div class="fx-three four">
 <div class="dpa-score-top">
-<div class="dpa-score-label">YOUR MATCH SCORE</div>
+<div class="dpa-score-label">YOUR READINESS SCORE</div>
 <div class="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="t" cx="110" cy="110" r="98"/><circle class="v" cx="110" cy="110" r="98" stroke-dasharray="615.8" stroke-dashoffset="615.8"/><g><circle cx="110" cy="12" r="11"/></g></svg><div id="finalScoreNum" class="dpa-score-num">0%</div></div>
 <div id="finalScoreStatus" class="dpa-score-status">Saving your plan</div>
 <div class="dpa-score-bar"><div id="finalScoreFill" class="dpa-score-fill"></div></div>
@@ -843,7 +843,7 @@ app.innerHTML=`
 <div class="fx-end">
 <div id="homeBooking" hidden></div>
 <div id="finalSaving">
-<div class="dpa-question-kicker">Your match score</div>
+<div class="dpa-question-kicker">Your readiness score</div>
 <div id="finalTitle" class="dpa-route-title">Getting your results ready...</div>
 <div id="resultsIntro" class="dpa-route-copy">This only takes a few seconds.</div>
 <button type="button" id="retryResultsBtn" class="dpa-final-btn" style="display:none" onclick="dpaSubmitQualification()">Try again</button>
@@ -1167,13 +1167,13 @@ return n||leadData.email||leadData.phone||(leadData.city&&leadData.zip?"DPA Lead
 const INCOME_FLOOR=70000; // the one income mark. Same number as private.income_floor() in the database; test/income-floor.test.mjs keeps them equal.
 function calculateScore(){
 let s=0;
-if(leadData.credit_answered&&leadData.credit_score>=600)s+=25; // 600 finishes credit, 640 opens more programs
+if(leadData.credit_answered&&leadData.credit_score>=640)s+=25; // the PREPHUB standard is 640. Money that opens sooner shows on its own.
 if(leadData.income_answered&&leadData.household_income>=INCOME_FLOOR)s+=25;
 if(leadData.employment_answered&&leadData.job_history_2yrs===true)s+=25;
 if(leadData.taxes_answered&&leadData.tax_returns_2yrs===true)s+=25;
 
 leadData.credit_640_plus=leadData.credit_answered?leadData.credit_score>=640:null;
-leadData.credit_ready=leadData.credit_answered?leadData.credit_score>=600:null;
+leadData.credit_ready=leadData.credit_answered?leadData.credit_score>=640:null;
 leadData.income_70k_plus=leadData.income_answered?leadData.household_income>=INCOME_FLOOR:null;
 leadData.income_ready=leadData.income_answered?leadData.household_income>=INCOME_FLOOR:null;
 leadData.readiness_score=s;
@@ -1788,19 +1788,8 @@ dpaSubmitQualification();
 function dpaMatchRing(match){
 document.querySelector("#screenFinal .four").classList.remove("wait");
 const num=document.getElementById("finalScoreNum");
-document.querySelector("#screenFinal .dpa-score-label").textContent="PROGRAM MATCH";
-num.dataset.ring=match.count?"100":"0";num.textContent=match.track==="fha"?"FHA":match.track==="bank"?"1099":match.track==="price"||match.apply&&match.short?"100%":String(match.count);
-document.getElementById("finalScoreStatus").textContent=match.track==="price"?"One thing left: home price":match.apply&&match.short?"One thing left: savings":match.track==="fha"||match.track==="bank"?"Home loan match":match.count===0?"No matches right now":!match.apply?"Within reach":match.count===1?"Program to go after":"Programs to go after";
-}
-
-// They tapped the price that fits. It's saved on their lead in the background, and their match shows right away.
-function dpaUsePrice(price,match){
-leadData.home_price=price;
-leadData.estimated_dpa=Math.round(price*.05);
-leadData.program_match={count:match.count,apply:true,track:""};
-updateHiddenPayload();
-setTimeout(()=>dpaMatchRing(match),0); // the match works out savings first
-fetch(PREPHUB_INTAKE_URL,{method:"POST",keepalive:true,headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:"fit_price",lead_id:leadData.lead_id,email:leadData.email})}).catch(()=>{});
+num.dataset.ring=String(leadData.readiness_score);num.textContent=leadData.readiness_score+"%";
+document.getElementById("finalScoreStatus").textContent=match.ready?"Ready for money now":leadData.readiness_score===100?"All 4 areas are done":"You have a plan";
 }
 
 let savedLeadId=""; // the lead their answers were saved on
@@ -1827,9 +1816,8 @@ dpaGoToStep(4);
 document.getElementById("finalTitle").textContent="Saving your personal plan...";
 document.getElementById("resultsIntro").textContent="We’re saving your results. Your PREPHUB sign-in email follows shortly.";
 
-// Under 580 nothing we have fits yet, so they go straight to credit repair.
 const repair=leadData.credit_score<580;
-const match=!repair&&window.DpaProgramMatch?await window.DpaProgramMatch.find(leadData)||null:null;
+const match=window.DpaProgramMatch?await window.DpaProgramMatch.find(leadData)||null:null;
 leadData.program_match=repair?{count:0,apply:false,track:"credit"}:match?{count:match.count,apply:match.apply,track:match.track||""}:undefined;
 let intakeResult={};
 try{
@@ -1846,9 +1834,8 @@ savedLeadId=intakeResult.lead_id||"";
 window.DpaGoogleTracking?.event("results_view");
 await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadData.readiness_score);
 
-// Programs fit: they go straight to the application, or to PREPHUB when something is still open. No call in between.
-const gaps=buildDeficiencyList().map(i=>i.key).filter(k=>!(k==="credit"&&leadData.credit_score>=600&&buildDeficiencyList().some(i=>i.key!=="credit")));
-if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city,saved:leadData.savings_range,price:leadData.home_price},gaps,{apply:dpaStartApplication,price:dpaUsePrice,savings:()=>{const u=new URL("/prephub/",window.location.origin);u.searchParams.set("view","savings");if(leadData.lead_id)u.searchParams.set("lead",leadData.lead_id);window.top.location.assign(u.href);},prephub:()=>window.top.location.assign(destination)})){
+// Their score and the money they may get. 100% opens the application, everyone else opens PREPHUB. No call in between.
+if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city,saved:leadData.savings_range,price:leadData.home_price},[],{apply:dpaStartApplication,open:view=>{const u=new URL(destination,window.location.href);u.searchParams.set("view",view);if(intakeResult.lead_id)u.searchParams.set("lead",intakeResult.lead_id);window.top.location.assign(u.href);}})){
 document.getElementById("finalSaving").hidden=true;
 dpaMatchRing(match);
 return;
