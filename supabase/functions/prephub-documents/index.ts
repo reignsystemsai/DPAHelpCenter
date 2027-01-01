@@ -1,5 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { adminId, adminLead, adminNote } from '../_shared/prephub-admin.ts';
+import { renderDpaEmail } from '../../../manager/dpa-email-brand.mjs';
+import { dpaEmailPublisher } from '../_shared/dpa-email-publisher.ts';
 
 const BUCKET='prephub-documents',MAX_FILE=50*1024*1024,MAX_FILES=200,LINK_SECONDS=7*86400,OUR_LENDER='info@dpahelpcenter.com';
 const origins=new Set(['https://www.dpahelpcenter.com','https://dpahelpcenter.com','https://dpahelpcenter-pr-46.onrender.com']);
@@ -9,6 +11,7 @@ const clean=(x:any,n=100)=>typeof x==='string'?x.trim().slice(0,n):'';
 const escape=(x:any)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
 const fileFields='id,person_id,category,slot_id,period_label,filename,mime_type,size_bytes,created_at,saved_at,state';
+const letterName=(l:any,path:string)=>('Pre-approval letter '+[l.first_name,l.last_name].filter(Boolean).join(' ')).replace(/[^\p{L}\p{N} .-]/gu,'').trim()+'.'+(path.split('.').pop()||'pdf');
 class Problem extends Error{constructor(message:string,public code=400){super(message);}}
 function check(error:any){if(error)throw new Problem('Could not save your document work. Please retry.',503);}
 function workspaceContent(x:any){
@@ -47,19 +50,34 @@ Deno.serve(async(req:Request)=>{
   const auth=await db.auth.getUser(token);if(auth.error||!auth.data.user)throw new Problem('Sign in to your PrepHub account.',401);const user=auth.data.user;let uid=user.id;
   const raw=await req.text();if(raw.length>100000)throw new Problem('Document request is too large.');let body:any;try{body=JSON.parse(raw);}catch{throw new Problem('Invalid document request.');}
   // Someone the client is buying with works in the client's packet. Their access is checked on every request.
-  const admin=adminId(body.share)?user.id:'';if(admin){const a=await adminLead(db,admin,body.share);if(!a)throw new Problem('You don’t have access to this PREPHUB.',403);if(!a.user_id)throw new Problem('They haven’t signed in to PREPHUB yet, so there is nothing to save to.',409);uid=a.user_id;body.lead_id=a.lead_id;if(['remove','restore','reserve','view','send'].includes(body.action))await adminNote(db,admin,a.id,'admin_document_'+body.action,{document:typeof body.id==='string'?body.id.slice(0,40):null,name:clean(body.name,200)||null});}
+  const admin=adminId(body.share)?user.id:'';if(admin){const a=await adminLead(db,admin,body.share);if(!a)throw new Problem('You don’t have access to this PREPHUB.',403);if(!a.user_id)throw new Problem('They haven’t signed in to PREPHUB yet, so there is nothing to save to.',409);uid=a.user_id;body.lead_id=a.lead_id;if(['remove','restore','reserve','view','send','letter_send'].includes(body.action))await adminNote(db,admin,a.id,'admin_document_'+body.action,{document:typeof body.id==='string'?body.id.slice(0,40):null,name:clean(body.name,200)||null});}
   else if(body.share){const s=uuid(body.share)?await db.from('prephub_shares').select('owner_id').eq('id',body.share).eq('member_id',uid).eq('role','co').eq('status','on').maybeSingle():{data:null,error:null};check(s.error);if(!s.data)throw new Problem('You don’t have access to this PREPHUB anymore.',403);uid=s.data.owner_id;}
   let profileQuery=db.from('prephub_leads').select('id,first_name,last_name').eq('user_id',uid);if(body.lead_id)profileQuery=profileQuery.eq('lead_id',clean(body.lead_id,100));const lead=await profileQuery.order('created_at',{ascending:false}).limit(1).maybeSingle();check(lead.error);if(!lead.data)throw new Problem('No PrepHub profile is connected to this account.',404);
   const leadId=lead.data.id,action=clean(body.action,30);
   if(action==='load'){
    const [workspace,documents,packets]=await Promise.all([storedWorkspace(uid),db.from('prephub_documents').select(fileFields).eq('user_id',uid).eq('state','saved').order('created_at'),db.from('prephub_document_packets').select('id,recipient,state,document_ids,created_at,sent_at,expires_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(10)]);check(documents.error||packets.error);return reply({profile:{first_name:lead.data.first_name,last_name:lead.data.last_name},workspace,files:documents.data.map(fileOutput),packets:packets.data,max_file_bytes:MAX_FILE});
   }
-  // Their pre-approval letter. The database only hands it over after the owner pushes Send congratulations.
+  // Their pre-approval letter. The database only hands it over after the owner finalizes it.
   if(action==='letter'||action==='letter_view'){
    const r=await db.rpc('prephub_letter',{p_lead:leadId});check(r.error);const {path,...letter}=(r.data||{}) as any;
    if(action==='letter')return reply(letter);
    if(!letter.ready||!path)throw new Problem('Your letter isn’t here yet.',404);
-   const signed=await db.storage.from('ft-documents').createSignedUrl(path,300);check(signed.error);return reply({url:signed.data.signedUrl});
+   const signed=await db.storage.from('ft-documents').createSignedUrl(path,300,body.save===true?{download:letterName(lead.data,path)}:undefined);check(signed.error);return reply({url:signed.data.signedUrl});
+  }
+  // They send it to their own realtor, from us, with the letter attached.
+  if(action==='letter_send'){
+   const key=Deno.env.get('RESEND_API_KEY');if(!key)throw new Problem('Email is not available right now.',503);
+   const name=clean(body.name,60).replace(/\s+/g,' '),to=clean(body.email,254).toLowerCase();if(name.length<2||!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]{2,}$/.test(to))throw new Problem('Add your realtor’s name and a working email.');
+   const o=await db.rpc('prephub_letter_send',{p_lead:leadId,p_name:name,p_email:to});check(o.error);const job=o.data as any;if(job.error)throw new Problem(job.error,409);
+   let provider:string|null=null;
+   try{
+    const f=await db.storage.from('ft-documents').download(job.path);if(f.error)throw Error(f.error.message);const bin=new Uint8Array(await f.data.arrayBuffer());let s='';for(let i=0;i<bin.length;i+=8192)s+=String.fromCharCode(...bin.subarray(i,i+8192));
+    const who=[lead.data.first_name,lead.data.last_name].filter(Boolean).join(' ')||'Your client',first=lead.data.first_name||who,until=new Date(job.until+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}),hi=name.split(' ')[0];
+    const html=renderDpaEmail({...await dpaEmailPublisher(db,to),eyebrow:'PRE-APPROVAL LETTER',title:`${first} is pre-approved.`,preheader:`${who}’s pre-approval letter is attached.`,bodyHtml:`<p>Hi ${escape(hi)},</p><p>${escape(who)} asked us to send you their pre-approval letter. It’s attached, and it’s good until ${until}.</p><p>Need a letter for a certain price or property? Reply to this email or call us at 1-833-302-8953.</p>`,actions:[]});
+    const r=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'prephub-letter/'+job.id},body:JSON.stringify({from:'DPA Help Center <ready@mail.dpahelpcenter.com>',to:[to],reply_to:'info@dpahelpcenter.com',subject:`${who}’s pre-approval letter`,html,text:`Hi ${hi},\n\n${who} asked us to send you their pre-approval letter. It’s attached, and it’s good until ${until}.\n\nNeed a letter for a certain price or property? Reply to this email or call us at 1-833-302-8953.\n\nDPA Help Center`,attachments:[{filename:letterName(lead.data,job.path),content:btoa(s)}]})});
+    const j=await r.json().catch(()=>({}));if(!r.ok||!j.id)throw Error('email refused '+r.status);provider=j.id;
+   }catch(x){console.error('prephub-documents letter',(x as Error).message);}
+   await db.rpc('prephub_letter_sent',{p_id:job.id,p_provider:provider});if(!provider)throw new Problem('We couldn’t send that email. Check the address and try again.',502);return reply({sent:{name,at:new Date().toISOString()}});
   }
   if(action==='save_workspace'){
    const content=workspaceContent(body.content),existing=await storedWorkspace(uid),revision=Number(body.revision)||0;
