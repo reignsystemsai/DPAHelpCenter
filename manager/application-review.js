@@ -40,7 +40,15 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
     if (style) item.style.cssText = style;
     return item;
   }
-  async function unlock() {
+  // The 1003 as UWM takes it, named for the client so the right one is easy to find on the upload screen.
+  async function save1003(name) {
+    const result=await request('adminExport');
+    const url=URL.createObjectURL(await result.blob());
+    const link=document.createElement('a');
+    link.href=url;link.download=window.name1003(name);link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  async function unlock(then = () => review.click()) {
     const {data,error} = await client.auth.mfa.listFactors();
     if (error) throw error;
     const ready = data.totp.find(factor=>factor.status==='verified');
@@ -85,7 +93,7 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
       go.disabled = false;
       if (checked.error) {status.textContent='That code didn’t work. Try the newest one.';input.select();return;}
       lock.replaceChildren();
-      review.click();
+      then();
     });
     lock.append(form);
     status.textContent = '';
@@ -199,16 +207,13 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
       appendValue('Loan',record.draft.loan);
       const exportButton=document.createElement('button');
       exportButton.type='button';
-      exportButton.textContent='Download MISMO 3.4 XML';
+      exportButton.textContent='Download 1003 for UWM';
       exportButton.disabled=!record.canExport;
       exportButton.addEventListener('click',async()=>{
         exportButton.disabled=true;
         try {
-          const result=await request('adminExport');
-          const url=URL.createObjectURL(await result.blob());
-          const link=document.createElement('a');
-          link.href=url;link.download='mortgage-application.xml';link.click();
-          setTimeout(()=>URL.revokeObjectURL(url),1000);
+          const main=record.draft.borrowers[0] || {};
+          await save1003([main.firstName,main.lastName].filter(Boolean).join(' '));
         } catch(error){
           status.textContent=error.message;
           if (error.twoFactor) await unlock().catch(problem=>{status.textContent='Two-factor could not start: '+problem.message;});
@@ -249,4 +254,6 @@ window.mountPrepHubApplicationReview = function(container, client, leadId) {
   });
   const drawer=container.closest('.drawer');
   if (drawer) observer.observe(drawer,{attributes:true,attributeFilter:['aria-hidden'],subtree:true});
+  return {request,unlock,lock,status,save1003};
 };
+window.name1003 = name => (String(name || '').replace(/[^\p{L}\p{N} .'-]/gu,'').trim() || 'Client')+' - 1003.xml';
