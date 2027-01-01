@@ -12,6 +12,9 @@ async function exchange(token:string){
  if(!error&&!recipient)({data:recipient,error}=await db.rpc("prephub_credit_qa_redeem",{p_token:token}));
  if(error)throw Error("Sign-in is temporarily unavailable.");
  if(!recipient)return null;
+ // A link from their email proves it is theirs. The no-code link from the website does not, so it is left out.
+ const proved=await db.rpc("prephub_email_proved",{p_email:recipient.email,p_token:token});
+ if(proved.error)throw Error("Sign-in is temporarily unavailable.");
  const generated=await db.auth.admin.generateLink({type:"magiclink",email:recipient.email});
  if(generated.error||!generated.data.properties?.hashed_token)throw Error("Could not open your account. Request a fresh link.");
  return {otp:generated.data.properties.hashed_token,lead_id:recipient.lead_id,destination:recipient.destination};

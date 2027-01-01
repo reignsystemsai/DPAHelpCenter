@@ -24,6 +24,7 @@ window.dpaPersonalEntry = (() => {
     const claimed = entry.destination === "application" ? {} : await client.rpc("claim_prephub_lead", {p_lead_id: entry.lead_id});
     if (claimed.error) throw Error("Your account was authenticated, but your record could not be opened.");
     try {
+      localStorage.setItem("dpa_prephub_here", String(Date.now()));
       localStorage.removeItem("dpa_prephub_require_email");
       localStorage.removeItem("dpa_prephub_next_view");
       if (data.user?.email) localStorage.setItem("dpa_prephub_email", data.user.email);

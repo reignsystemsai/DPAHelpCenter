@@ -659,7 +659,13 @@ Deno.serve(async (req: Request) => {
     if (!keepPlan) EdgeRuntime.waitUntil(Promise.allSettled([sendResultsEmail()]).then(results => {
       for (const result of results) if (result.status === 'rejected') console.error('Intake background delivery failed', result.reason instanceof Error ? result.reason.message : 'Unknown');
     }));
-    return json({ok:true,lead_id:leadId,email_sent:false,email_status:'queued',auto_call:autoCall},200,origin);
+    // Brand new here: they go straight into PREPHUB, no code. Anyone we already know signs in with a code.
+    let enter="";
+    if(!cohort&&!keepPlan&&payload.submit_type==="qualification_final"){
+      const first=await supabase.rpc("prephub_first_visit",{p_lead:lead.id});
+      if(first.error)console.error("First visit unavailable",first.error.code);else enter=String(first.data||"");
+    }
+    return json({ok:true,lead_id:leadId,email_sent:false,email_status:'queued',auto_call:autoCall,...(enter?{enter}:{})},200,origin);
   } catch (error) {
     const failure = typeof error === "object" && error && "code" in error ? String(error.code) : "capture_failed";
     console.error("PREPHUB intake failed", failure);

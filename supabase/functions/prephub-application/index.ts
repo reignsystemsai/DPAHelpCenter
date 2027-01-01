@@ -272,6 +272,9 @@ Deno.serve(async (req: Request) => {
       const redemption = await db.rpc('redeem_prephub_application_start',{p_start:body.startId,p_actor:uid});
       if (redemption.error?.code === 'P0002') throw new RequestError('Application link is invalid or expired.',404);
       check(redemption.error);
+      // They got here with a code or a link from their email, so the email is theirs.
+      let keep: string | null = null; try { keep = JSON.parse(atob(token!.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).session_id || null; } catch { /* keep none */ }
+      if (keep && auth.user.email) check((await db.rpc('prephub_email_proved',{p_email:auth.user.email,p_keep:keep})).error);
       return reply({leadId:redemption.data});
     }
     if (clean(body.leadReference,100).startsWith('qa-credit-1003-')) {
