@@ -83,3 +83,9 @@ html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
 #fields>a{display:inline-block;margin:0 0 22px}
 
 #application-code{display:grid;gap:14px;max-width:420px;margin:22px 0}#application-code input{height:58px;font-size:28px;letter-spacing:.18em}#application-code .primary{min-height:56px;font-size:17px}
+
+#deal:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:20px;background:#f3f7ff;border-radius:22px;padding:20px 24px;margin-bottom:26px}
+#deal small{display:block;color:#51617f;font-size:15px}
+#deal strong{display:block;font-size:26px;line-height:1.2;color:#021124}
+#deal button{margin-top:10px}
+@media(max-width:560px){#deal:not([hidden]){grid-template-columns:1fr}}
