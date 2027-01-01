@@ -94,3 +94,13 @@ end $$;
 revoke all on function private.prephub_keep_new_work() from public, anon, authenticated;
 drop trigger if exists a_prephub_keep_new_work on public.prephub_credit_workbooks;
 create trigger a_prephub_keep_new_work before update of content on public.prephub_credit_workbooks for each row execute function private.prephub_keep_new_work();
+
+-- Clients can delete a credit report they added by mistake: the record, what we read from it, and the file.
+create or replace function public.prephub_remove_report(p_id uuid) returns text
+language sql security definer set search_path to '' as $$
+ delete from public.prephub_credit_reports r where r.id=p_id and r.user_id=(select auth.uid()) returning r.storage_path $$;
+revoke all on function public.prephub_remove_report(uuid) from public, anon;
+grant execute on function public.prephub_remove_report(uuid) to authenticated;
+drop policy if exists "Delete own credit report files" on storage.objects;
+create policy "Delete own credit report files" on storage.objects for delete to authenticated
+ using (bucket_id='prephub-credit-reports' and (storage.foldername(name))[1]=(select auth.uid())::text);
