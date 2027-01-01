@@ -18,7 +18,7 @@ const act = (id: string, action: string, p: unknown = {}) => rpc("inbound_act", 
 const uuid = (v: unknown) => /^[0-9a-f-]{36}$/.test(String(v || ""));
 // Her credit, income and tax tools, pointed at this line's own records.
 const kit = { db, act, sendText, rpc: (name: string, args: Record<string, unknown> = {}) => rpc(({ prep_tool: "inbound_tool", prep_reach: "inbound_reach" } as any)[name] || name, args) };
-const prepNames = new Set(["save_answers", "send_page_link", "credit_referral", "tax_help", "move_to_dpa_ready", "book_specialist", "save_follow_up", "save_call_notes"]);
+const prepNames = new Set(["save_answers", "send_page_link", "credit_referral", "tax_help", "save_follow_up", "save_call_notes"]);
 async function sendText(phone: string, words: string) {
   const body = spaceText(words);
   try {
