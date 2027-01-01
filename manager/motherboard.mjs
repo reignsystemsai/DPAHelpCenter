@@ -1,6 +1,6 @@
 // Motherboard: Today, Texts, Emails, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
-import { road, shownNo } from './road.mjs?v=7';
+import { road, shownNo } from './road.mjs?v=8';
 import { stepBody } from './steps.mjs?v=6';
 import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
@@ -87,7 +87,7 @@ async function load() {
     rpc('manager_prephub_files').catch(e => { console.warn('Client files unavailable:', e.message); return null; }),
     rpc('manager_daisy_calendar').catch(e => { console.warn('Daisy’s calendar unavailable:', e.message); return null; }),
     rpc('manager_first_days').catch(e => { console.warn('First days unavailable:', e.message); return null; }),
-    rpc('manager_home_track').catch(e => { console.warn('Lead to closing unavailable:', e.message); return null; }),
+    Promise.all([rpc('manager_home_track'), rpc('manager_1003s').catch(e => { console.warn('1003 list unavailable:', e.message); return null; })]).then(([h, f]) => { RD.set1003(f); return h; }).catch(e => { console.warn('Lead to closing unavailable:', e.message); return null; }),
     rpc('manager_prep_calls').catch(e => { console.warn('Daisy’s PREPHUB calls unavailable:', e.message); return null; }),
   ]);
   UNDONE = FS; REFS = TH; DCAL = DC; YOURS = Array.isArray(FD) ? FD : []; RD.set(HT); PREP = PC;
