@@ -1,3 +1,4 @@
+import { carryOver } from './carry.mjs';
 import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher} from "../_shared/dpa-email-publisher.ts";
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
@@ -486,7 +487,7 @@ Deno.serve(async (req: Request) => {
             : income.pay === 'hourly' ? Number(fields.rate)*Number(fields.hours)*52/12 : Number(fields.gross)*multiplier[fields.frequency];
           if (Number.isFinite(monthly) && monthly > 0) current[0].monthly=monthly.toFixed(2);
         }
-        draft = {borrowers:[{firstName:record.first_name,lastName:record.last_name,email:record.email,phone:record.phone,employment}],
+        draft = {borrowers:[{firstName:record.first_name,lastName:record.last_name,email:record.email,phone:record.phone,employment,...carryOver(workbook.data?.content)}],
           loan:{city:record.city,postal:record.zip,value:record.home_price || ''}};
       }
       const savedState = clean(record.intake_state || draft.loan?.state, 20).toUpperCase();

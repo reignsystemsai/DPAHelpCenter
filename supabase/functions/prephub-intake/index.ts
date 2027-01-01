@@ -1,3 +1,4 @@
+import { addComeBack } from "../../../manager/dpa-come-back.mjs";
 import { instagramEmail, instagramHandoff } from "../_shared/prephub-instagram-handoff.ts";
 import {resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {renderWelcomeV2} from "../../../manager/dpa-welcome-v2.mjs";
@@ -647,12 +648,14 @@ Deno.serve(async (req: Request) => {
       await dpaEmailPublisher(supabase,email)) : undefined;
     let letsTalk:any;
     if(letsTalkFirst)try{
-      const access=dpa?await prephubEntry(supabase,lead.id,"application").catch(()=>""):loginUrl;
+      const access=dpa?await prephubEntry(supabase,lead.id).catch(()=>""):loginUrl;
       letsTalk=await renderLetsTalkEmail(supabase,lead,email,firstName,access?(tracking?.link(access)||access):"",focusAreas[0]||"",tracking);
     }catch(error){console.error("Lets-talk email unavailable",error instanceof Error?error.message:"Unknown");}
     const override=handoff||letsTalk||dpaWelcome||(dpa&&letsTalkFirst?await renderDpaIntakeWelcome(supabase,lead,email,tracking):undefined);
+    // Every welcome email ends with their own way back in.
+    const back=loginUrl||await prephubEntry(supabase,lead.id).then(url=>tracking?.link(url)||url).catch(()=>"https://www.dpahelpcenter.com/prephub/");
     const result=dpa||loginUrl||letsTalk ? await sendPrepHubEmail(supabase, email,firstName,score,focusAreas,loginUrl,
-      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,override,tracking,resolveDpaOfferState(lead),dpa||Boolean(letsTalk)) : {ok:false,status:"temporarily_unavailable"};
+      `intake-welcome-${lead.id}-${dpa?"dpa":"prephub"}`,override?addComeBack(override,back,email):undefined,tracking,resolveDpaOfferState(lead),dpa||Boolean(letsTalk)) : {ok:false,status:"temporarily_unavailable"};
     const emailSent=result.ok,emailStatus=result.status,emailProviderId="id" in result ? result.id : null;
 
     await supabase.from("lead_communications").insert({
