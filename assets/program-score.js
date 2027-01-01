@@ -9,8 +9,11 @@
   const CREDIT = 640, INCOME_FLOOR = 70000, FHA_LIMIT = 541287;
   const SAVED = { 0: 0, '1-2500': 0, '2500-5000': 2500, '5000-10000': 5000, '10000-15000': 10000, '15000-20000': 15000, '20000-30000': 20000, '30000-50000': 30000, '50000+': 50000 };
   const saved = (d) => d.savings_range && Number.isFinite(d.savings_amount) ? d.savings_amount : SAVED[d.savings_range] ?? 0; // the amount from the slider; the ranges are from before it
-  // 7.25%, 3.5% down, 1.75% upfront insurance financed, yearly mortgage insurance, taxes and home insurance. The same estimate as PREPHUB.
-  const payment = (price) => { const loan = price * 0.965 * 1.0175, r = 0.0725 / 12; return loan * r / (1 - (1 + r) ** -360) + price * (0.965 * 0.0055 + 0.011 + 0.015) / 12; };
+  // The daily average for 30-year FHA loans, the same one PREPHUB and the Manager use. 7.02 is the last one we had.
+  let rate = 7.02;
+  fetch(API.replace('dpa_my_funds', 'home_rate'), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY }, body: '{}' }).then((r) => r.ok ? r.json() : null).then((d) => { const n = Number(d?.rate); if (n >= 2 && n <= 15) rate = n; }).catch(() => {});
+  // That rate, 3.5% down, 1.75% upfront insurance financed, yearly mortgage insurance, taxes and home insurance. The same estimate as PREPHUB.
+  const payment = (price) => { const loan = price * 0.965 * 1.0175, r = rate / 1200; return loan * r / (1 - (1 + r) ** -360) + price * (0.965 * 0.0055 + 0.011 + 0.015) / 12; };
   const days = (on) => Math.round((Date.parse(on) - Date.parse(new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }))) / 864e5);
   const long = (on) => new Date(on + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
@@ -55,7 +58,8 @@
     const f = await ask(d), list = options(d, f), statements = bank(d); if (statements) { list.unshift({ amt: 0, name: 'Home loan with bank statements', miss: [], note: '12 months of statements show your 1099 income. 10% down.', bank: true }); list.length = Math.min(3, list.length); }
     const ready = list.find((x) => !x.miss.length), full = areas(d).every((a) => a[1]);
     // apply and track drive the follow-up emails. The application opens at 100% with money they are ready for.
-    return { count: list.length, apply: full && !!ready || statements, track: statements ? 'bank' : Number(d.credit_score) < 580 ? 'credit' : ready && !ready.amt ? 'fha' : '', list, ready, full, d, near: f?.near || [], county: f?.county, hero: f?.hero, funds: f };
+    const m = { list, d, near: f?.near || [] }, near3 = Number(d.credit_score) < 580 && !ready ? { ok: [], no: [] } : closest(m);
+    return { now: near3.ok.length, close: near3.no.length, cash: Math.max(0, ...near3.ok.filter((x) => !x.on && x.amt <= 50000).map((x) => x.amt)), count: list.length, apply: full && !!ready || statements, track: statements ? 'bank' : Number(d.credit_score) < 580 ? 'credit' : ready && !ready.amt ? 'fha' : '', list, ready, full, d, near: f?.near || [], county: f?.county, hero: f?.hero, funds: f };
   }
 
   // What they're ready for, and the 3 they're closest to with the reason. Amounts over $50,000 stay out. Never a program's name.
