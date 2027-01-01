@@ -25,7 +25,7 @@ async function openEntry(){
  const next=new URL(destination==="application"?"/application/":"/prephub/",location.origin);
  next.searchParams.set("lead",leadId);
  if(destination==="application"&&trackingRef)next.searchParams.set("ref",trackingRef);
- if(destination!=="application"&&["overview","credit","income","employment","taxes","documents","savings"].includes(view))
+ if(destination!=="application"&&["overview","credit","income","employment","taxes","documents","savings","money"].includes(view))
   next.searchParams.set("view",view);
  if(destination==="prephub" && view==="credit" && /^[a-z0-9-]{1,30}$/.test(creditAction||""))
   next.searchParams.set("credit_action",creditAction);
