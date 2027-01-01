@@ -28,11 +28,13 @@ export function renderDpaEmail({ title, preheader = "", eyebrow = "PREPHUB", bod
     <div style="width:100%;max-width:640px;box-sizing:border-box;margin:0 auto;background:#EFF5FF;font-family:Inter,Arial,sans-serif;color:#021124;padding:24px 0">
       <div style="display:none;max-height:0;overflow:hidden">${escapeDpaEmail(preheader)}</div>
       <div style="margin:0 24px;background:#FFFFFF;border-radius:6px;overflow:hidden">
-        <div style="background:#021124;padding:40px 40px 44px;color:#FFFFFF">
-          <img src="https://www.dpahelpcenter.com/assets/logo/dpa-help-center-white.png" alt="DPA HELP CENTER" width="128" height="72" style="display:block;border:0;color:#FFFFFF;font:800 16px/1.2 Arial,sans-serif">
-          <div style="height:2px;width:56px;background:#D22630;margin:18px 0"></div>
-          <div style="font-size:12px;letter-spacing:0.28em;color:#C9D6F2;font-weight:600">${escapeDpaEmail(eyebrow)}</div>
-          <h1 style="margin:14px 0 0;font-family:Gelasio,Georgia,serif;font-weight:700;font-size:36px;line-height:1.08;color:#FFFFFF">${escapeDpaEmail(title)}</h1>
+        <div style="background:#021124 linear-gradient(#021124,#021124);padding:28px 40px">
+          <img src="https://www.dpahelpcenter.com/assets/logo/dpa-help-center-navy-tile.png" alt="DPA HELP CENTER" width="128" height="72" style="display:block;border:0;color:#FFFFFF;font:800 16px/1.2 Arial,sans-serif">
+        </div>
+        <div style="padding:32px 40px 0">
+          <div style="font-size:12px;letter-spacing:0.28em;color:#5B6A8E;font-weight:600">${escapeDpaEmail(eyebrow)}</div>
+          <h1 style="margin:12px 0 0;font-family:Gelasio,Georgia,serif;font-weight:700;font-size:34px;line-height:1.1;color:#021124">${escapeDpaEmail(title)}</h1>
+          <div style="height:2px;width:56px;background:#D22630;margin:18px 0 0"></div>
         </div>
         <div style="padding:24px 40px 36px;font-size:16px;line-height:1.6">
           ${bodyHtml}
