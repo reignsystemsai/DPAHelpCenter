@@ -27,3 +27,4 @@ test("a text back, a login later on, or an upload is engaged; our own messages a
   assert.equal(hot({ m: [{ out: false, t: d }] }), 1); assert.equal(hot({ e: { lg: [d] } }), 1); assert.equal(hot({ e: { up: [d] } }), 1);
   assert.equal(hot({ m: [{ out: true, ch: 'call', hit: true, t: d }] }), 1); assert.equal(hot({ m: [{ out: true, ch: 'email', hit: true, t: d }] }), 0); assert.equal(hot({ m: [{ out: true, t: d }] }), 0); assert.equal(hot({ e: { lg: [new Date("2027-02-01T15:05:00Z")] } }), 0);
 });
+test("someone who came over engaged still shows when people who aren't engaged are hidden", () => { const f = tank([{ ...A, stg: "New Leads" }, N], {}, now).sum("2027-02"); assert.deepEqual(f.all.map(x => x.state), ["carried", "quiet"]); assert.equal(f.lit[1], 1); assert.equal(f.stayed, 1); });

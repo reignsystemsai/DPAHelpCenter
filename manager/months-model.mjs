@@ -22,12 +22,13 @@ export function tank(people, marks = {}, now = new Date()) {
     for (let n = 0; n < 120; n++) { const q = path.at(-1), k = mk[q.m], goes = k ? k.act === 'go' : q.m < today && (row === 4 ? q.m < end : row >= 2 || acts.some(a => a >= q.m)); if (!goes) { q.held = k?.act === 'stay'; break; } q.left = k?.row ?? row; q.auto = !k; path.push({ m: shift(q.m, 1) }); }
     return { x, came, path, at: path.at(-1).m, row, acts };
   });
+  // carried: they came in engaged from last month and have done nothing yet this month. They still show when people who aren't engaged are hidden.
   const see = m => all.flatMap(p => {
     const k = p.path.findIndex(q => q.m === m); if (k < 0) return [];
     const last = k === p.path.length - 1, row = last ? p.row : p.path[k].left, hot = row >= 2 || p.acts.some(a => a >= m); // under contract or further is always engaged
-    return [{ ...p, row, m, carried: k > 0, to: last ? '' : p.path[k + 1].m, hot, state: !last ? 'moved' : row === 4 ? 'closed' : m < today ? 'stayed' : hot ? 'engaged' : 'quiet' }];
+    return [{ ...p, row, m, carried: k > 0, to: last ? '' : p.path[k + 1].m, hot, state: !last ? 'moved' : row === 4 ? 'closed' : m < today ? 'stayed' : hot ? 'engaged' : k > 0 ? 'carried' : 'quiet' }];
   });
-  const sum = m => { const a = see(m), n = f => a.filter(f).length, v = f => a.filter(f).reduce((s, p) => s + (p.x.hp || 0), 0), at = f => ROWS.map((_, r) => a.filter(p => p.row === r && f(p)).length); return { m, all: a, came: n(p => !p.carried), carried: n(p => p.carried), engaged: n(p => p.hot), moved: n(p => p.state === 'moved'), closed: n(p => p.state === 'closed'), stayed: n(p => p.state === 'stayed' || p.state === 'quiet'), volume: v(p => p.state === 'closed'), rows: at(p => p.state !== 'moved'), lit: at(p => ['engaged', 'closed'].includes(p.state)), gone: at(p => p.state === 'moved') }; };
+  const sum = m => { const a = see(m), n = f => a.filter(f).length, v = f => a.filter(f).reduce((s, p) => s + (p.x.hp || 0), 0), at = f => ROWS.map((_, r) => a.filter(p => p.row === r && f(p)).length); return { m, all: a, came: n(p => !p.carried), carried: n(p => p.carried), engaged: n(p => p.hot), moved: n(p => p.state === 'moved'), closed: n(p => p.state === 'closed'), stayed: n(p => p.state === 'stayed' || p.state === 'quiet'), volume: v(p => p.state === 'closed'), rows: at(p => p.state !== 'moved'), lit: at(p => ['engaged', 'carried', 'closed'].includes(p.state)), gone: at(p => p.state === 'moved') }; };
   // Moves that happened by themselves and aren't kept yet, with how far each person was.
   const fresh = () => all.flatMap(p => p.path.filter(q => q.auto).map(q => ({ id: p.x.id, month: q.m, row: q.left })));
   return { today, sum, fresh };
