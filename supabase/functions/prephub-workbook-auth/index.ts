@@ -7,6 +7,9 @@ let modelCheck:{checked_at:number;accepted:boolean;status:number}|null=null;
 const plans={self:{title:'Instant Credit Prep Plan',price_cents:4997},review:{title:'Credit Review + Plan',price_cents:9700},full:{title:'First-Time Homebuyer Credit Pathway',price_cents:24900},sweep:{title:'Credit Sweep + Tradeline Assessment',price_cents:59900}};
 const clean=(v:unknown,n=1000)=>typeof v==='string'?v.trim().slice(0,n):'';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
+// Saving a password signs the account out everywhere, this browser included. Sign this one back in with it.
+async function fresh(email:string,password:string){const auth=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{auth:{persistSession:false}});
+ const {data,error}=await auth.auth.signInWithPassword({email,password});if(error||!data.session){console.error('password sign-in after save',error?.code);return null;}return {access_token:data.session.access_token,refresh_token:data.session.refresh_token};}
 Deno.serve(async req=>{
  const origin=req.headers.get('origin')||'';const preview=origin==='http://terminal.local:4173';
  const headers={'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':(origins.has(origin)||preview)?origin:'https://www.dpahelpcenter.com','Access-Control-Allow-Headers':'authorization,apikey,content-type','Access-Control-Allow-Methods':'POST,OPTIONS','Vary':'Origin'};
@@ -53,17 +56,17 @@ Deno.serve(async req=>{
    if(opened.error||!opened.data.session)return reply({error:'That link doesn’t work anymore. Ask for a new one.'},401);
    const s=opened.data.session,proved=await db.rpc('prephub_email_proved',{p_email:s.user.email,p_keep:sessionId(s.access_token)});if(proved.error)throw proved.error;
    const done=await db.auth.admin.updateUserById(s.user.id,{password,user_metadata:{...s.user.user_metadata,pw:true}});
-   // The link is used up now, so even a password that was turned down still signs them in to try again.
    const claim=await db.from('prephub_leads').update({user_id:s.user.id,claimed_at:new Date().toISOString()}).ilike('email',s.user.email!).is('user_id',null);if(claim.error)throw claim.error;
-   if(!done.error)await auth.auth.signOut({scope:'others'});
-   return reply({saved:!done.error,session:{access_token:s.access_token,refresh_token:s.refresh_token}});
+   // The link is used up now. If the password was turned down, they still get in and can try again from PREPHUB.
+   if(done.error)return reply({saved:false,session:{access_token:s.access_token,refresh_token:s.refresh_token}});
+   return reply({saved:true,session:await fresh(s.user.email!,password)});
   }
   if(action==='set_password'){
    const token=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,''),who=token?await db.auth.getUser(token):null;if(!who?.data.user)return reply({error:'Sign in again, then create your password.'},401);
    const password=typeof body.password==='string'?body.password:'';if(password.length<8||new TextEncoder().encode(password).length>72)return reply({error:'Use 8 to 72 characters.'},400);
    const done=await db.auth.admin.updateUserById(who.data.user.id,{password,user_metadata:{...who.data.user.user_metadata,pw:true}});
    if(done.error)return reply({error:(done.error as any).code==='weak_password'?'That one is too easy to guess. Try a longer one.':'We couldn’t save that. Try again.'},(done.error as any).code==='weak_password'?400:503);
-   return reply({saved:true});
+   return reply({saved:true,session:await fresh(who.data.user.email!,password)});
   }
   if(action==='verify_login'){
    const auth=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{auth:{persistSession:false}});
