@@ -5,8 +5,7 @@ import { instagramHandoff, instagramMessage } from "../_shared/prephub-instagram
 import { approvalRcsChip, approvalRcsConfig } from "../_shared/approval-rcs.mjs";
 import {helixVoiceMedia, transcribeHelixVoice} from "./helix-voice.mjs";
 import {ownerForwardLeadId,suppressOwnerLeadAlert} from "../_shared/prephub-owner-ready-alert.mjs";
-import {prephubPlanSms,resolveDpaOfferState,letsTalkSms} from "../../../manager/dpa-state-offer.mjs";
-import {bookingLink} from "../_shared/booking-link.ts";
+import {prephubPlanSms,resolveDpaOfferState} from "../../../manager/dpa-state-offer.mjs";
 import {prephubEntry} from "../_shared/prephub-entry.ts";
 import {dpaReadinessSmsSegments} from "../../../manager/dpa-readiness-templates.mjs";
 import {makeJourneySms} from "../_shared/dpa-journey.ts";
@@ -150,14 +149,6 @@ async function dispatchOwnerReminder(service:string,account:string,key?:string) 
   return true;
 }
 
-// Short personal booking link for texts: dpahelpcenter.com/book?CODE.
-async function shortBookLink(leadId:string,state:string|null){
-  const full=await bookingLink(leadId);
-  const token=new URL(full).searchParams.get("t")||"";
-  const code=await rpc("dpa_book_short_issue",{p_lead:leadId,p_token:token}).catch(()=>null);
-  if(typeof code!=="string"||!/^[A-HJ-NP-Z2-9]{6}$/.test(code))return full;
-  return "dpahelpcenter.com/book?"+code;
-}
 async function planIntakeBody(details:any){
   const url=await prephubEntry(db,details.lead_id);
   const lead=await db.from("prephub_leads").select("assessment").eq("id",details.lead_id).single();
@@ -165,9 +156,9 @@ async function planIntakeBody(details:any){
   if(instagramHandoff(lead.data?.assessment)) {
     return approvedSmsFormat(instagramMessage(details.first_name) + " " + url);
   }
-  // Welcome text v2 (Dec 19 2026): score + one goal, book the call, on a short personal link.
+  // Under 100%: score + one goal, open PREPHUB. Booking a call is only for people at 100%.
   const state=resolveDpaOfferState(details);
-  const body=firstText(details.first_name,Number(details.score)||0,state,await shortBookLink(details.lead_id,state));
+  const body=firstText(details.first_name,Number(details.score)||0,state,url);
   if(dpaReadinessSmsSegments(body).segments>2)throw Error("PREPHUB plan text exceeds two segments");
   return body;
 }

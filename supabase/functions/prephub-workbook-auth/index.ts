@@ -1,6 +1,7 @@
 import {renderDpaAccessEmail} from "../../../manager/dpa-email-brand.mjs";
 import {dpaEmailPublisher} from "../_shared/dpa-email-publisher.ts";
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
+const sessionId=(jwt:string)=>{try{return JSON.parse(atob(jwt.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).session_id||null;}catch{return null;}};
 const origins=new Set(['https://dpa-prephub-credit-staging.reign-ai-sys-8696.chatgpt.site','https://www.dpahelpcenter.com','https://dpahelpcenter.com']);
 let modelCheck:{checked_at:number;accepted:boolean;status:number}|null=null;
 const plans={self:{title:'Instant Credit Prep Plan',price_cents:4997},review:{title:'Credit Review + Plan',price_cents:9700},full:{title:'First-Time Homebuyer Credit Pathway',price_cents:24900},sweep:{title:'Credit Sweep + Tradeline Assessment',price_cents:59900}};
@@ -33,13 +34,17 @@ Deno.serve(async req=>{
    const link=await db.auth.admin.generateLink({type:'magiclink',email});if(link.error||!link.data.properties?.email_otp)return reply({error:'Sign-in is temporarily unavailable'},503);
    const code=link.data.properties.email_otp;
    const publisher=await dpaEmailPublisher(db,email);
-   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:"Your PREPHUB sign-in code",html:renderDpaAccessEmail("workbook-code",{...publisher,code}),text:`Your PREPHUB sign-in code is ${code}. Use it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
+   // The button opens the code box for this email. It never carries the code, so a forwarded or scanned link can't sign anyone in.
+   const invite=/^[0-9a-f-]{36}$/i.test(clean(body.invite,40))?'?invite='+clean(body.invite,40):'';
+   const box='https://www.dpahelpcenter.com/prephub/'+invite+'#code='+btoa(String.fromCharCode(...new TextEncoder().encode(email))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:"Your PREPHUB sign-in code",html:renderDpaAccessEmail("workbook-code",{...publisher,code,accessUrl:box}),text:`Your PREPHUB sign-in code is ${code}.\n\nCopy it, then enter it here: ${box}\n\nUse it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
   }
   if(action==='verify_login'){
    const auth=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{auth:{persistSession:false}});
    const verified=await auth.auth.verifyOtp({email:clean(body.email,254).toLowerCase(),token:clean(body.code,12),type:'email'});
    if(verified.error||!verified.data.session)return reply({error:'That code could not be verified'},401);
    const session=verified.data.session;
+   const proved=await db.rpc('prephub_email_proved',{p_email:session.user.email,p_keep:sessionId(session.access_token)});if(proved.error)throw proved.error;
    const claim=await db.from('prephub_leads').update({user_id:session.user.id,claimed_at:new Date().toISOString()}).ilike('email',session.user.email!).is('user_id',null);if(claim.error)throw claim.error;
    return reply({session:{access_token:session.access_token,refresh_token:session.refresh_token,expires_at:session.expires_at,user:{id:session.user.id}}});
   }

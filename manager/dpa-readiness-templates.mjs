@@ -4,16 +4,16 @@ import { dpaStateOffer } from "./dpa-state-offer.mjs";
 import { COMPANY_LEGAL, COMPANY_LICENSE, SPECIALIST_CARD, SPECIALIST_TEXT, LIT_STYLE, lit } from "./specialist-signature.mjs";
 
 export const DPA_READINESS_REEL_URL = "https://www.instagram.com/reel/Dgb3AwNxzg7/";
-const APPLY = "Start my application", FINISH = "Finish my application", CALL = "Book my call", VIDEO = "Watch the video", SAVE = "See Savings & Fees";
+const APPLY = "Start my application", FINISH = "Finish my application", CALL = "Book my call", VIDEO = "Watch the video", SAVE = "See Savings & Fees", PLAN = "Open my PREPHUB";
 
 // subject, letter, buttons (first one is the main one), and the text that follows it. {money} is filled in for Florida only.
 export const READY_LETTERS = Object.freeze({
   ready: { label: "They reach 100%", when: "Right away", subject: "Welcome, {first}! You’re 100% ready 🎉", preheader: "Your next step takes about 5 to 10 minutes.",
-    body: "Welcome to DPA Help Center!\n\nCongratulations! Your readiness score is 100%. A lot of people work for months to get where you are right now.\n\nYour next step is your application. It takes about 5 to 10 minutes. You don’t need a house picked out.\n\n{money}{headsup}You won’t do this alone. You apply, and we’re a phone call away if you get stuck. We review it with you: a DPA specialist goes over your numbers and what comes next. Then a lender matches you, and you start looking at homes.\n\nWhy start today? {runsout}Questions? Reply to this email or call (833) 302-8953.\n\nThis is not an approval. Programs are subject to availability, change and lender qualification.",
+    body: "Welcome to DPA Help Center!\n\nCongratulations! Your readiness score is 100%. That means you’re ready to finalize your PREPHUB journey and get pre-approved with the lender. A lot of people work for months to get where you are right now.\n\nYour next step is your application. It takes about 5 to 10 minutes. You don’t need a house picked out.\n\n{money}{headsup}You won’t do this alone. You apply, and we’re a phone call away if you get stuck. We review it with you: a DPA specialist goes over your numbers and what comes next. Then a lender matches you, and you start looking at homes.\n\nWhy start today? {runsout}Questions? Reply to this email or call (833) 302-8953.\n\nThis is not an approval. Programs are subject to availability, change and lender qualification.",
     buttons: [APPLY],
-    text: "Hi {first} 👋, welcome to DPA Help Center!\n\nCongratulations, your readiness score is 100% 🎉\n\nYour next step is your application. It takes about 5 to 10 minutes. Start here:\n{apply}\n\nCheck your email for more details.\n\nReply STOP to opt out." },
+    text: "Hi {first} 👋, welcome to DPA Help Center!\n\nCongratulations, you're 100% ready to get pre-approved with the lender 🎉\n\nYour next step is your application. It takes about 5 to 10 minutes. Start here:\n{apply}\n\nCheck your email for more details.\n\nReply STOP to opt out." },
   nosave: { label: "They reach 100% but have $0 saved, or are $5,000 or more short", when: "Right away, then once a month until they have it", subject: "{first}, you’re 100% ready, except for one thing",
-    body: "You made it to 100%. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing that could hold you back is your savings. You told us you have {saved} set aside.\n\nEven with down payment assistance, you’ll need money for your escrow deposit, your appraisal and your inspection. Those come up before closing, so it’s good to start now.\n\n{plan}Savings & Fees in PREPHUB breaks it down. That money may be a gift. If you’re getting one, reply and tell me before any money moves.\n\nAnd depending on how your contract is negotiated, you could get all, some or none of it back at closing.",
+    body: "You made it to 100%. That’s how ready you are to get pre-approved with the lender. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing that could hold you back is your savings. You told us you have {saved} set aside.\n\nEven with down payment assistance, you’ll need money for your escrow deposit, your appraisal and your inspection. Those come up before closing, so it’s good to start now.\n\n{plan}Savings & Fees in PREPHUB breaks it down. That money may be a gift. If you’re getting one, reply and tell me before any money moves.\n\nAnd depending on how your contract is negotiated, you could get all, some or none of it back at closing.",
     buttons: [SAVE],
     text: "Hi {first}, it's DPA Help Center. You're at 100%. The one thing that could hold you back is savings. You'll need a deposit, appraisal and inspection. See how much: {save} Reply STOP to opt out." },
   unwatched: { label: "No call, no application", when: "The next day", subject: "Before you apply",
@@ -84,15 +84,15 @@ const EXAMPLE = "This is a bare minimum example. Your numbers will vary based on
 export const MATCH_LETTERS = Object.freeze({
   fha: { label: "580 to 599, matched to FHA", when: "Right after signup", subject: "{first}, you may qualify for an FHA home loan",
     body: "From what you told us, you may qualify for an FHA home loan now.\n\nFHA loans start at 3.5% down. On a {price} home, that’s {down}, plus about $1,000 for your appraisal and inspection. Plan for at least {need}.\n\n{near}Closing costs could be another {low} to {high}. The seller may cover them, depending on how your contract is negotiated. Your down payment may be a gift. You won’t get it back at closing, because it goes toward your home.\n\n" + EXAMPLE + "\n\nYou don’t have to wait on us. Start your application now, and a DPA specialist will be in contact with you shortly.\n\n" + DISCLAIMER,
-    buttons: [APPLY, CALL] },
+    buttons: [APPLY, PLAN] },
   fhasave: { label: "580 to 599, FHA, and $5,000 or more short", when: "Right after signup", subject: "{first}, you may qualify for an FHA home loan, except for one thing",
     body: "From what you told us, you may qualify for an FHA home loan. The one thing that could hold you back is your savings.\n\nFHA loans start at 3.5% down. On a {price} home, that’s {down}, plus about $1,000 for your appraisal and inspection. Plan for at least {need}. You told us you have {said} saved.\n\nClosing costs could be another {low} to {high}. The seller may cover them, depending on how your contract is negotiated.\n\nYour down payment may be a gift. If you’re getting one, reply and tell me before any money moves. A lower home price would also bring these numbers down.\n\n" + EXAMPLE + "\n\nSavings & Fees in PREPHUB breaks it all down.\n\n" + DISCLAIMER,
     buttons: [SAVE] },
   bank: { label: "1099 without two filed tax returns, matched on bank statements", when: "Right after signup", subject: "{first}, you may qualify using your bank statements",
     body: "You told us you’re 1099 and don’t have your last two tax returns filed. You may still qualify for a home loan using 12 months of bank statements to show your income.\n\nThis loan starts at 10% down. On a {price} home, that’s {down}, plus about $1,000 for your appraisal and inspection. Plan for at least {need}.\n\n{near}You’ll also need closing costs and about six months of house payments in savings. This loan is separate from down payment assistance.\n\n" + EXAMPLE + "\n\nStart pulling your last 12 months of bank statements now. Every page, even the blank ones.\n\nYou don’t have to wait on us. Start your application now, and a DPA specialist will be in contact with you shortly.\n\n" + DISCLAIMER,
-    buttons: [APPLY, CALL] },
+    buttons: [APPLY, PLAN] },
   price: { label: "100% ready, but the home price is over 4.5 times their income", when: "In place of the ready email and text", subject: "{first}, you’re 100% ready, except for one thing",
-    body: "You made it to 100%. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing in your way is the home price. You picked a {price} home. On a {income} income, homes up to about {fit} are a better fit.\n\nThis is an estimate. Your lender sets the final number, based on your income, your debts and your interest rate.\n\nIf homes around {fit} work for you, start your application now.\n\n" + DISCLAIMER,
+    body: "You made it to 100%. That’s how ready you are to get pre-approved with the lender. Your credit, your income, your taxes and your work history are where they need to be.\n\nThe one thing in your way is the home price. You picked a {price} home. On a {income} income, homes up to about {fit} are a better fit.\n\nThis is an estimate. Your lender sets the final number, based on your income, your debts and your interest rate.\n\nIf homes around {fit} work for you, start your application now.\n\n" + DISCLAIMER,
     buttons: [APPLY],
     text: "Hi {first}, it's DPA Help Center. You're at 100%. The home price you picked is high for your income. Homes up to about {fit} are a better fit. Check your email for your next step. Reply STOP to opt out." }
 });
@@ -174,7 +174,7 @@ ${LIT_STYLE}</head>
 <img src="${site}/assets/logo/dpa-help-center-email.png" width="143" height="87" alt="DPA Help Center" style="display:block;width:143px;height:87px;border:0">
 <div style="height:3px;width:56px;background:${R};margin:14px 0 26px;font-size:0;line-height:0">&nbsp;</div>
 <h1 style="margin:0 0 14px;${F};font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:${N}">Welcome to DPA Help Center${first ? ", " + esc(first) : ""} 🎉</h1>
-${p("Congratulations! Your readiness score is <strong>100%</strong>. A lot of people work for months to get where you are right now.")}
+${p("Congratulations! Your readiness score is <strong>100%</strong>. That means you’re ready to finalize your PREPHUB journey and get pre-approved with the lender. A lot of people work for months to get where you are right now.")}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${N}" style="background:${N} linear-gradient(${N},${N});border-radius:14px;padding:24px 22px">
 <div style="${F};font-size:21px;line-height:1.3;font-weight:800;color:#FFFFFF;margin:0 0 6px">${lit("Your next step: your application")}</div>
 <div style="${F};font-size:16px;line-height:1.5;color:#D5DEEE;margin:0 0 18px">${lit("It takes about 5 to 10 minutes. You don’t need a house picked out.")}</div>
@@ -205,7 +205,7 @@ export function renderDpaReadinessEmail(stage, context = {}) {
   const { subject, greeting, paragraphs, buttons, under = 0 } = letterWords(stage, context), above = paragraphs.length - under;
   const unsubscribe = safeUrl(context.unsubscribeUrl);
   if (!context.address?.trim() || !unsubscribe) throw new Error("DPA email requires a publisher address and unsubscribe link");
-  const links = { [APPLY]: safeUrl(context.applicationUrl), [FINISH]: safeUrl(context.applicationUrl), [CALL]: safeUrl(context.bookUrl), [VIDEO]: safeUrl(context.workshopUrl), [SAVE]: safeUrl(context.savingsUrl) };
+  const links = { [APPLY]: safeUrl(context.applicationUrl), [FINISH]: safeUrl(context.applicationUrl), [CALL]: safeUrl(context.bookUrl), [PLAN]: safeUrl(context.planUrl), [VIDEO]: safeUrl(context.workshopUrl), [SAVE]: safeUrl(context.savingsUrl) };
   const ctas = buttons.map(label => [label, links[label]]).filter(([, url]) => url);
   const preheader = paragraphs[0];
   const site = "https://www.dpahelpcenter.com", font = "font-family:Inter,Arial,sans-serif";

@@ -1,17 +1,17 @@
 // PrepHub > Nurture tracks: every track in one place. Tap a track to see each step, tap a step to read the exact words.
 // The words come from the same files and tables that send them, so this page can't drift from what people really get.
-import { templates, taxHelpButton, startButton, creditCall, offersCreditCall, strongCall } from './nurture-templates.mjs?v=101';
-import { firstText } from './first-text.mjs?v=101';
+import { templates, taxHelpButton, startButton } from './nurture-templates.mjs?v=102';
+import { firstText } from './first-text.mjs?v=102';
 import { renderWelcomeV2 } from './dpa-welcome-v2.mjs?v=102';
 import { helpText, partnerText } from './tax-help-words.mjs?v=2';
 import { spaceText } from './text-spacing.mjs?v=1';
-import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=101';
+import { smsSteps, taxSmsSteps, incomeSmsSteps } from './prephub-sms-plan.mjs?v=102';
 import { rows as PATHS } from './credit-journey-model.mjs?v=2';
 import { stopAt } from './application-stops.mjs';
 import { stepsCard } from './steps.mjs?v=4';
-import { READY_LETTERS, FIRST_DAYS, firstDaysText, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=101';
+import { READY_LETTERS, FIRST_DAYS, firstDaysText, MATCH_LETTERS, letterWords, loanMatch, priceHigh, renderCompactDpaReadinessSms } from './dpa-readiness-templates.mjs?v=102';
 import { SPECIALIST_TEXT } from './specialist-signature.mjs';
-import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=101';
+import { EVENT, TOPICS, PROGRAMS, BOOK } from './event-track.mjs?v=102';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && e.append(x)); return e; };
 const NAME = { email: 'Email', text: 'Text', call: 'Daisy calls', note: 'Note' };
 const mail = (k, when, sent, extra = {}) => { const [subject, , body] = templates[k]; return { when, ch: 'email', subject, body, sent, ...extra }; };
@@ -30,15 +30,15 @@ const income = () => { const DTI = 'If it’s their income and debts', JOB = 'If
     const d = s.ch === 'text' && /^\d+/.exec(s.when)?.[0]; return d ? [['income', DTI], ['job', JOB]].map(([k, about]) => ({ ...text(k + '_step_' + d, s.when), about })) : [s]; }); };
 const taxes = () => [...helped('taxes', 'taxes', 'taxes', [['copy', 'If they filed and need their copy'], ['file', 'If they haven’t filed both years']], 'Open my tax page'), mail('taxes-season', 'Once a year, in late January', /taxes-season-/, { buttons: buttons('taxes-season', 'Open my tax page') }), { when: 'The moment they tap Help me file my taxes', ch: 'text', subject: 'Text', about: 'To the client', body: helpText({ first: '{first_name}' }) }, { when: 'The moment they tap Help me file my taxes', ch: 'text', subject: 'Text', about: 'To your tax professional', body: partnerText({ name: 'Maria Lopez', phone: '3055550100' }) }];
 // Getting started: the welcome text and email shown here are the ones that really go out at signup.
-const welcomeEmail = () => renderWelcomeV2({ firstName: 'Maria', score: 75, state: 'FL', nextStep: 'credit', bookUrl: 'https://www.dpahelpcenter.com/', unsubscribeUrl: 'https://www.dpahelpcenter.com/' }).text.split('\n\n').filter(l => !/^Unsubscribe/.test(l)).map(l => l.replace(/: https:\S+$/, ' [their booking page]')).join('\n\n');
-const first = (k, when) => mail(k, when, new RegExp('autopilot_' + k + '$'), { ...(offersCreditCall(k, 'credit') ? { body: templates[k][2] + '\n\nIf credit is their next step, it also says:\n' + creditCall[0] } : {}), buttons: [...(k === 'day-5' ? [['Watch the video']] : []), startButton(k, 'credit'), ...(offersCreditCall(k, 'credit') ? [[creditCall[1]]] : [])] });
+const welcomeEmail = () => renderWelcomeV2({ firstName: 'Maria', score: 75, state: 'FL', nextStep: 'credit', planUrl: 'https://www.dpahelpcenter.com/', unsubscribeUrl: 'https://www.dpahelpcenter.com/' }).text.split('\n\n').filter(l => !/^Unsubscribe/.test(l)).map(l => l.replace(/: https:\S+$/, ' [their PREPHUB link]')).join('\n\n');
+const first = (k, when) => mail(k, when, new RegExp('autopilot_' + k + '$'), { buttons: [...(k === 'day-5' ? [['Watch the video']] : []), startButton(k, 'credit')] });
 // People the website matched to a loan get one of these in place of the general welcome email.
 const MATCHED = { fha: [300000, '5000-10000', 'fha'], fhasave: [450000, '5000-10000', 'fha'], bank: [300000, '30000-50000', 'bank'] };
 const HIGH = priceHigh({ home_price: 700000, household_income: 65000 });
 const matched = () => Object.entries(MATCH_LETTERS).filter(([k]) => k !== 'price').map(([k, l]) => { const [home_price, savings_range, track] = MATCHED[k], w = letterWords(k, { firstName: 'Maria', loan: loanMatch({ home_price, savings_range, program_match: { track } }) });
   return { when: 'Right after signup', ch: 'email', subject: w.subject, about: l.label + ', in place of the welcome email', body: [w.greeting, ...w.paragraphs, SPECIALIST_TEXT].join('\n\n'), buttons: w.buttons.map(b => [b]) }; });
-const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text', body: firstText('Maria', 75, 'FL', '[their booking page]'), sent: /^prephub_sms_welcome$/ },
-  { when: 'Right after signup', ch: 'email', subject: 'Maria, your 75% PREPHUB plan is ready', body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [['Book your call']] }, ...matched(),
+const starting = () => [{ when: 'Right after signup', ch: 'text', subject: 'Text', body: firstText('Maria', 75, 'FL', '[their PREPHUB link]'), sent: /^prephub_sms_welcome$/ },
+  { when: 'Right after signup', ch: 'email', subject: 'Maria, your 75% PREPHUB plan is ready', body: welcomeEmail(), sent: /intake_(welcome|lets_talk)$/, buttons: [['Open my PREPHUB']] }, ...matched(),
   call('Right after signup', 'Daisy’s welcome call', 'She welcomes them, tells them about PREPHUB and offers the link.'), text('missed'), text('login_2', 'Day 2, if they haven’t logged in'), first('day-2', 'Day 2'),
   call('Day 3', 'Daisy calls', 'Second try, at a different time of day.'), text('login_4', 'Day 4, if they haven’t logged in'), first('day-5', 'Day 5'), text('login_7', 'Day 7, if they haven’t logged in'),
   call('Day 10', 'Daisy calls', 'Third try.'), first('day-14', 'Day 14'), text('login_14', 'Day 14, last login reminder'), first('day-21', 'Day 21'), first('day-30', 'Day 30'), mail('monthly', 'Every month after that', /autopilot_month-email/)];
@@ -132,12 +132,12 @@ export function nurture({ people, client, redraw, road = () => [] }) {
     where = t.id;
     if (t.event) return [...board(), eventFlow()];
     if (t.id === 'ready') return [...[['These come from you.', 'Every email is a plain letter with your name and photo. Texts say it’s you.'], ['When they answer, you take over.', 'A text or email back stops everything, and their reply goes straight to your phone.'], ['Call on your calendar? It stays quiet.', 'Nothing goes out until after the call. Then the count starts over.']].map(([h, w]) => H('div', 'nt-k', H('strong', '', h), H('span', '', w))), arrow(), flow(t.steps())];
-    if (!t.credit) return [...(/^(taxes|income)$/.test(t.id) ? [H('div', 'nt-k', H('strong', '', 'Working on it? We leave them alone.'), H('span', '', 'Opening PREPHUB, finishing a step, or texting or calling us back starts the count over.')), H('div', 'nt-k', H('strong', '', '640+ credit and $70K+ income? They get your calendar.'), H('span', '', 'Every email here adds “' + strongCall[0] + '” with a Book my call button.')), arrow()] : []), flow(t.steps())];
+    if (!t.credit) return [...(/^(taxes|income)$/.test(t.id) ? [H('div', 'nt-k', H('strong', '', 'Working on it? We leave them alone.'), H('span', '', 'Opening PREPHUB, finishing a step, or texting or calling us back starts the count over.')), H('div', 'nt-k', H('strong', '', 'No calls offered here.'), H('span', '', 'Booking a call is only for people at 100%. Everyone else goes to PREPHUB.')), arrow()] : []), flow(t.steps())];
     if (!credit) return [H('p', 'nt-s', 'Loading…')];
     const all = creditSteps();
     const note = (t, w) => H('div', 'nt-k', H('strong', '', t), H('span', '', w));
     return [note('Nobody gets all of these.', 'Each person only gets the set that fits where they are. Someone who goes quiet gets about 5 emails and 3 texts in their first month, and never more than 3 in a week.'),
-      note('Working on it, or call booked? We leave them alone.', 'Opening PREPHUB, finishing a step, answering us, or booking a call with the credit team starts the count over. Once they are a credit repair client, it stops.'), ...Object.entries(PATHS).map(([k, name]) => { const q = all.filter(z => z.path === k); if (!q.length) return null; const d = H('details', 'nt-p', H('summary', '', H('strong', '', name), H('span', '', q.length + (q.length === 1 ? ' step' : ' steps'))), flow(q)); d.open = shown.has('path' + k); d.ontoggle = () => shown[d.open ? 'add' : 'delete']('path' + k); return d; }).filter(Boolean)];
+      note('Working on it? We leave them alone.', 'Opening PREPHUB, finishing a step or answering us starts the count over. Once they are a credit repair client, it stops.'), ...Object.entries(PATHS).map(([k, name]) => { const q = all.filter(z => z.path === k); if (!q.length) return null; const d = H('details', 'nt-p', H('summary', '', H('strong', '', name), H('span', '', q.length + (q.length === 1 ? ' step' : ' steps'))), flow(q)); d.open = shown.has('path' + k); d.ontoggle = () => shown[d.open ? 'add' : 'delete']('path' + k); return d; }).filter(Boolean)];
   };
   // One full-width row for each track. Tap it and it drops down.
   const row = t => {

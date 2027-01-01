@@ -80,12 +80,12 @@ export const templates = {
   "taxes-file-21": ["Don’t let a tax return cost you the money", "Down payment help runs out. Get filed before the next round is gone.", "Down payment money doesn’t wait for anybody. The last Hometown Heroes round had $50 million, and it was gone in about six months.\n\nIf your taxes aren’t filed when the money is there, somebody else gets it.\n\nNow is the time to get started. Tap “Help me file my taxes” and we’ll connect you with one of our preferred tax professionals."],
   "taxes-month": ["Are your taxes ready for a lender?", "A quick check before the next round of money.", "Your readiness score is {{score}}%, and taxes is your next step.\n\nWe can’t control when the down payment money runs out. We can control how ready you are.\n\nOpen your tax page. If you filed, add your return. If you haven’t, tap “Help me file my taxes” and we’ll connect you with one of our preferred tax professionals."],
   "taxes-season": ["It’s tax season. Let’s get this done", "The best time of year to get your returns ready for a lender.", "This is the best time of the year to get your taxes ready for a lender.\n\nFile this year’s return and save a copy. If you’re missing an older year, do that one at the same time.\n\nGetting a refund? It can go toward your down payment / closing costs.\n\nThe deadline is in the middle of April, and tax offices get busy. Tap “Help me file my taxes” and we’ll connect you with one of our preferred tax professionals."],
-  completed: ["You moved up in PREPHUB", "See your new readiness score.", "You finished a section. Your readiness score is now {{score}}%. Take a minute to look at {{section}}, then pick the next item you can finish."],
+  completed: ["You moved up in PREPHUB", "See your new readiness score.", "You finished a section. Your readiness score is now {{score}}%. That’s how ready you are to get pre-approved with the lender. Take a minute to look at {{section}}, then pick the next item you can finish."],
   "almost-ready": ["You’re almost there", "You’re close to 100%.", "You’ve put real work into your plan. Watch my video to see what happens at 100%, and go back to PREPHUB and finish the last few items."],
   "webinar-live-7d": ["I’m going live next week", "Join my monthly live PREPHUB webinar.", "I’ll be live in the PREPHUB room on {{webinarDate}}. Bring your questions about buying your first home and getting down payment / closing costs assistance."],
   "webinar-live-1d": ["See you tomorrow in the PREPHUB live room", "Bring your questions to my live webinar.", "Our monthly live PREPHUB webinar is tomorrow, {{webinarDate}}. I’ll answer questions and help you plan your next step."],
   "webinar-live-1h": ["I’m going live in one hour", "Open the PREPHUB live room to join me.", "I go live at {{webinarDate}}. Come as you are, bring a question, and I’ll help you work through the next step."],
-  "dpa-welcome": ["Welcome to the DPA Help Center", "See what comes next with DPA and watch my video about down payment assistance.", "You’re 100% ready for your next step. Use the button below to open your application."],
+  "dpa-welcome": ["Welcome to the DPA Help Center", "See what comes next with DPA and watch my video about down payment assistance.", "You’re 100% ready to get pre-approved with the lender. Use the button below to open your application."],
   ready: ["Your next step with the DPA Help Center", "Watch my video and see what happens after you start.", "When you’re ready, sign in to start or resume your application. My team can help you understand what to prepare and how we review down payment / closing costs assistance."],
   application: ["You started your application", "Pick up where you left off and stay connected.", "I’m glad you’re working on your application. Use the link below to pick up where you left off. You can also follow me on Instagram for the next homebuying walkthrough."]
 };
@@ -123,13 +123,6 @@ export function templateKey(step) {
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
 // Before the first login: one button that signs them in and opens their next step. Day 5 also carries the short video.
 export const startButton = (key, section) => ({ "day-2": ["See my next step", nextPage(section)], "day-5": ["Open my plan", "overview"], "day-14": ["Open my plan", nextPage(section)], "day-21": ["Add my pay stub", "documents"], "day-30": ["Pick up where I left off", nextPage(section)] })[key] || null;
-// People whose next step is credit also get the way to the credit team, no login needed.
-export const creditCall = ["Want help with your credit? A 640 score could open the door to up to $35,000 toward your down payment / closing costs, if you qualify. Book a free 15-minute call and our credit team will show you what’s holding your score back.", "Book my credit call"];
-export const offersCreditCall = (key, section) => section === "credit" && ["day-2", "day-14", "day-30"].includes(key);
-// 640+ credit and $70K or more, but not at 100% yet: they get Doug's own calendar on every income, tax and getting started email.
-export const strongBuyer = lead => Number(lead?.credit_score) >= 640 && Number(lead?.household_income) >= 70000;
-export const strongCall = ["From what you told us, your credit and your income are in good shape. You may be closer than you think. Book a free call with me and we’ll go over what’s left.", "Book my call"];
-export const callOffer = (key, section, strong) => strong && /^(?:income-|taxes-|day-(?:2|14|30)$)/.test(key) ? strongCall : offersCreditCall(key, section) ? creditCall : null;
 // Income and tax emails open right on the page they talk about, already signed in.
 export const incomeButton = (key, section) => key.startsWith("taxes-") ? ["Open my tax page", "taxes"] : !key.startsWith("income-") ? null : key.startsWith("income-job") || key === "income-month" && section === "job" ? ["Open my work history", "employment"] : ["Open my calculator", "income"];
 // Tax emails that offer help carry a second button. It opens the tax page with the request ready to send.
@@ -170,7 +163,6 @@ export function renderNurtureEmail(key, context, override = {}) {
     <p><strong>Real buyers, real results</strong><br>${action(...testimonial)}<br>
     <small>Results vary. For those who qualify, program rules apply.</small></p>` : "";
   const reminder = key.startsWith("webinar-live-"), start = startButton(key, context.sectionKey), income = start || incomeButton(key, context.sectionKey);
-  const offer1 = callOffer(key, context.sectionKey, context.strong);
   const main = (!start || key === "day-5") && (key === "dpa-welcome" || httpsUrl(context.video));
 
   const comment = dpa
@@ -182,7 +174,6 @@ export function renderNurtureEmail(key, context, override = {}) {
     bodyHtml:`
     <p>Hi ${esc(context.first || "there")},</p><p>${esc(body).replace(/\n/g,"<br>")}</p>
     ${income ? `<div>${dpaEmailButton(income[0],at(context.login,income[1]))}${taxHelpButton(key) ? dpaEmailButton(taxHelpButton(key),at(context.login,"taxes",true),{secondary:true}) : ""}</div>` : ""}
-    ${offer1 && httpsUrl(context.callUrl) ? `<p>${esc(offer1[0])}</p><div>${dpaEmailButton(offer1[1],context.callUrl,{secondary:true})}</div>` : ""}
     ${assistance ? `<p>${esc(assistance)}</p>` : ""}
     ${main ? `<div>${dpaEmailButton(key === "dpa-welcome" ? offer.headline : (reminder ? "Join the PREPHUB live room" : "Watch the video"),
       key === "dpa-welcome" ? httpsUrl(context.video)||FIRST_TIME_HOMEBUYER_WEBINAR : context.video)}</div>` : ""}

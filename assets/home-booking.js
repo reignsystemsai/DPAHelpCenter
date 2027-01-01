@@ -114,7 +114,7 @@
       busy = false; draw();
     };
     const gaps = AREAS.filter(([k]) => (who.gaps || []).includes(k)).map((a) => a[1]);
-    const fix = who.repair && !first.ready, h = heading(fix ? `${who.name ? who.name + ', let’s' : 'Let’s'} work on your credit first.` : first.ready ? `You’re ${first.score}% ready.` : `You’re ${first.score}% ready, and we’re here to help you get to 100%.`), head = make('div', '', 'hd'), nav = make('div'), cal = make('div', '', 'cal');
+    const fix = who.repair && !first.ready, h = heading(fix ? `${who.name ? who.name + ', let’s' : 'Let’s'} work on your credit first.` : first.ready ? `You’re ${first.score}% ready to get pre-approved with the lender.` : `You’re ${first.score}% ready to get pre-approved with the lender, and we’re here to help you get to 100%.`), head = make('div', '', 'hd'), nav = make('div'), cal = make('div', '', 'cal');
     nav.append(back, more); head.append(make('h3', first.ready ? 'Book your call' : fix ? 'Book your free credit call' : `Book your free ${first.minutes}-minute call`), nav);
     if (!first.ready) h.classList.add('go');
     const fine = make('p', 'By tapping Book my call, you agree to our ', 'fine'), terms = make('a', 'Terms');
@@ -144,6 +144,7 @@
       const box = document.getElementById('homeBooking'); if (!box) return false;
       try {
         const first = await call(who, 'slots');
+        if (first.prephub) return false; // under 100%: PREPHUB, not a calendar
         box.hidden = false;
         side(who, first);
         if (first.booked) booked(box, who, { ...first, already: true }); else schedule(box, who, first);

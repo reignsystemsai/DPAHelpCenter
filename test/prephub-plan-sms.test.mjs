@@ -48,14 +48,12 @@ test("75% and lower readiness use the lead's next section and a one-tap link", a
   }
 });
 
-test("not-ready leads get the state-specific Let's talk text with a personal link in two segments or fewer", async () => {
-  const { letsTalkSms } = await import("../manager/dpa-state-offer.mjs");
-  const url = "https://www.dpahelpcenter.com/book/?t=3f1a2b3c-1234-5678-9abc-def012345678.0123456789abcdef";
-  for (const [state, amount] of [["FL","$35,000 toward down payment / closing costs in FL"],["GA",null],[null,null]]) {
-    const body = letsTalkSms({ firstName: "Christopher", state, url });
-    assert.ok(body.startsWith("DPA Help Center: Christopher, let's talk. You're closer than you think!"));
-    if (amount) assert.ok(body.includes(amount)); else assert.ok(!/\$\d/.test(body));
-    assert.ok(body.endsWith(url + " Reply STOP to opt out."));
+test("the first text under 100% opens PREPHUB, with no call, in two segments or fewer", async () => {
+  const { firstText } = await import("../manager/first-text.mjs");
+  const url = "https://www.dpahelpcenter.com/prephub/open.html#3f1a2b3c-1234-5678-9abc-def012345678";
+  for (const score of [0, 20, 80]) {
+    const body = firstText("Christopher", score, "FL", url);
+    assert.ok(body.includes("See why in PREPHUB:\n" + url)); assert.ok(!/book|call/i.test(body));
     assert.ok(dpaReadinessSmsSegments(body).segments <= 2, body.length + " chars");
   }
 });

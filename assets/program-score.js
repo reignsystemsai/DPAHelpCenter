@@ -63,7 +63,7 @@
   }
 
   // What they're ready for, and the 3 they're closest to with the reason. Amounts over $50,000 stay out. Never a program's name.
-  const VIEW = { 'Savings & fees': 'savings', Credit: 'credit', 'Income & debt': 'income', 'Work history': 'income', Income: 'income', Taxes: 'taxes', Savings: 'savings' };
+  const VIEW = { 'Savings & fees': 'savings', Credit: 'credit', 'Income & debt': 'income', 'Work history': 'income', Income: 'income', Taxes: 'taxes', Savings: 'savings', 'Bank statements': 'income' };
   function closest(m) {
     const d = m.d, score = Number(d.credit_score), price = Number(d.home_price), have = saved(d), debt = debtOf(d), fits = (x) => Math.floor(price * cap(x) / debt / 10000) * 10000;
     const why = (c, short, fha, x) => [
@@ -72,7 +72,7 @@
       d.job_history_2yrs !== true && ['Work history', 'Show 2 years of work.'],
       d.tax_returns_2yrs !== true && ['Taxes', 'File your last 2 years.'],
       short && ['Savings', fha ? `3.5% down on a ${money(price)} home is ${money(price * 0.035)}, plus fees. ${have ? `You have ${money(have)}.` : 'You told us $0.'}` : have ? `You have ${money(have)}. You need a little more for your escrow deposit and other fees.` : 'You told us $0. You need some money for your escrow deposit and other fees.']].filter(Boolean);
-    const l = m.list.filter((x) => x.amt <= 50000).map((x) => ({ name: x.name, amt: x.amt, why: x.bank ? [] : why(x.miss.includes('credit') ? x.c || 580 : 0, x.miss.includes('savings'), !x.amt, x), fha: !x.amt && !x.bank, bank: x.bank, text: x.amt ? `You have ${money(have)} for your escrow deposit and other fees.` : x.note }));
+    const l = m.list.filter((x) => x.amt <= 50000).map((x) => ({ name: x.name, amt: x.amt, why: x.bank ? [['Bank statements', 'Add your last 12 months so we can verify your income.']] : why(x.miss.includes('credit') ? x.c || 580 : 0, x.miss.includes('savings'), !x.amt, x), fha: !x.amt && !x.bank, bank: x.bank, text: x.amt ? `You have ${money(have)} for your escrow deposit and other fees.` : x.note }));
     for (const x of m.near) {
       if (x.on || tooMuch(x, d)) continue; // not open yet means not shown
       if (!x.on && l.some((y) => y.amt === x.amt)) continue;
@@ -90,13 +90,13 @@
     const { d, ready } = m, a = areas(d), miss = a.filter((x) => !x[1]), { ok, no } = Number(d.credit_score) < 580 && !ready ? { ok: [], no: [] } : closest(m), total = 100 - miss.length * 20, parts = [];
     // 1. Their PREPHUB score, what to work on, and what 100% means
     const one = make('section', '', 'ps-two'), h = make('h2', miss.length ? `Your PREPHUB readiness score is ${total}%.` : 'Congratulations! You’re 100% ready.', 'big pm-h'); h.tabIndex = -1;
-    one.append(h, make('p', !miss.length ? (m.apply ? 'Start your application now.' : 'Now finalize your preparation. You told us. Now show us.') : `${miss.length === 1 ? 'This is the area' : `These are the ${miss.length} areas`} holding you back. Tap ${miss.length === 1 ? 'it' : 'one'} to start.`, 'sub'));
+    one.append(h, make('p', !miss.length ? (m.apply ? 'You’re ready to get pre-approved with the lender. Start your application now.' : 'You’re ready to finalize your PREPHUB journey and get pre-approved with the lender. You told us. Now show us.') : `${miss.length === 1 ? 'This is the area' : `These are the ${miss.length} areas`} holding you back. Tap ${miss.length === 1 ? 'it' : 'one'} to start.`, 'sub'));
     if (m.apply || !miss.length) { const b = make('button', m.apply ? 'Start my application' : 'Finalize my preparation', 'dpa-final-btn'); b.type = 'button'; b.onclick = m.apply ? go.apply : () => go.open('overview'); one.append(b); }
     miss.forEach((x, i) => one.append(tap(x[0], x[2], () => go.open(VIEW[x[0]]), i || m.apply ? '' : ' first')));
     if (miss.length) {
       const bm = make('div', '', 'ps-bm'), u = make('ul'), by = Object.fromEntries(a.map((x) => [x[0], x[1]]));
       for (const [k, t] of [['Credit', '640 credit'], ['Income', '$70,000 a year'], ['Taxes', '2 years of tax returns'], ['Work history', '2 years of job history'], ['Savings & fees', 'Savings and fees set aside']]) { const li = make('li', '', by[k] ? 'y' : ''); li.append(make('i', by[k] ? '✓' : ''), make('span', t)); u.append(li); }
-      bm.append(make('b', 'What 100% means'), u, make('p', 'This is PREPHUB’s benchmark. ' + (ok.length ? 'It doesn’t mean you’re not ready for other programs. You could be. Look below.' : no.length ? 'It doesn’t mean other programs are out of reach. Look below.' : 'Funds start at a 580 score, so credit comes first for you.'))); one.append(bm);
+      bm.append(make('b', 'What 100% ready means'), make('p', 'You’re ready to finalize your PREPHUB journey and get pre-approved with the lender.'), u, make('p', 'This is PREPHUB’s benchmark. ' + (ok.length ? 'It doesn’t mean you’re not ready for other programs. You could be. Look below.' : no.length ? 'It doesn’t mean other programs are out of reach. Look below.' : 'Funds start at a 580 score, so credit comes first for you.'))); one.append(bm);
     }
     parts.push(one);
     // 2. What they're ready for now
@@ -109,7 +109,7 @@
     if (no.length) {
       const three = make('section', '', 'ps-two'); three.append(make('h2', 'Programs you’re close to.', 'big pm-h'), make('p', 'Here’s what’s left for each one. Tap it to work on it.', 'sub'));
       for (const x of no) { const c = make('article', '', 'ps-near'), n = 100 - Math.min(4, x.why.length) * 20, top = make('div', '', 'ps-nh'), t = make('div'), o = make('div', n + '%', 'ps-mini'); o.style.setProperty('--p', n + '%'); t.append(make('b', x.name), make('span', (x.why.length === 1 ? '1 thing left' : x.why.length + ' things left') + (x.on ? `. Opens ${long(x.on)}` : ''))); top.append(o, t); c.append(top, ...x.why.map((w) => tap(w[0], w[1], () => go.open(VIEW[w[0]]))));
-        const left = x.why.map((w) => w[0]), have = [['Savings', `Savings: you have ${money(saved(d))} for your ${x.fha ? '3.5% down and fees' : 'escrow deposit and other fees'}`], ['Credit', 'Credit score'], ['Income & debt', 'Income & debt'], ['Work history', '2 years of work'], ['Taxes', '2 years of taxes']].filter((y) => !left.includes(y[0]));
+        const left = x.why.map((w) => w[0]), have = [['Savings', `Savings: you have ${money(saved(d))} for your ${x.fha ? '3.5% down and fees' : 'escrow deposit and other fees'}`], ['Credit', 'Credit score'], ['Income & debt', 'Income & debt'], ['Work history', '2 years of work'], ['Taxes', '2 years of taxes']].filter((y) => !left.includes(y[0]) && !(x.bank && y[0] === 'Taxes'));
         if (have.length) { const u = make('ul', '', 'ps-dn'); u.append(make('li', 'You already have', 't')); for (const y of have) u.append(make('li', y[1])); c.append(u); } three.append(c); }
       parts.push(three);
     }
