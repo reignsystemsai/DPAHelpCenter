@@ -43,7 +43,7 @@ Deno.serve(async(req:Request)=>{
   if(body.action!=='read'||!uuid(body.id))throw new Problem('Choose a saved file.');
   const done=await db.from('prephub_reads').select('facts').eq('document_id',body.id).eq('lead_id',leadId).maybeSingle();if(done.error)throw done.error;
   // A file read before the reader learned more gets read one more time. If that fails, what we had still counts.
-  const was=done.data?.facts||null;if(was?.v===READ)return reply({facts:done.data.facts});
+  const was=done.data?.facts||null;if(was?.v===READ&&!(was.kind==='credit_report'&&!was.scope))return reply({facts:done.data.facts});
 
   const key=Deno.env.get('PREPHUB_READER_KEY');if(!key)return reply({facts:was,off:true});
   const since=new Date(Date.now()-864e5).toISOString(),[mine,all]=await Promise.all([db.from('prephub_reads').select('document_id',{count:'exact',head:true}).eq('lead_id',leadId).gte('created_at',since),db.from('prephub_reads').select('document_id',{count:'exact',head:true}).gte('created_at',since)]);
