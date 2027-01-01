@@ -1,0 +1,28 @@
+/* Launch Plan: one column a day, slides sideways when the screen is narrow. */
+#launchPlan{color:#021124;font:500 15px/1.45 Inter,Arial,sans-serif}
+#launchPlan p,#launchPlan ul{margin:0}
+#launchPlan .lp-title{margin:6px 0 8px;font:900 32px/1.08 Inter,Arial,sans-serif;letter-spacing:-.04em}
+#launchPlan .lp-intro{margin-bottom:24px;color:#3b465a}
+#launchPlan .lp-row{display:grid;grid-template-columns:repeat(6,minmax(218px,1fr));gap:18px;align-items:start;overflow-x:auto;scrollbar-width:none;padding:2px 2px 18px}
+#launchPlan .lp-row::-webkit-scrollbar{display:none}
+#launchPlan .lp-col{display:grid;gap:14px;min-width:0}
+#launchPlan h3{margin:0;font:800 21px/1.2 Inter,Arial,sans-serif;letter-spacing:-.02em;color:#021124}
+#launchPlan .lp-focus{margin-top:-10px;color:#5A6478}
+#launchPlan .lp-card{padding:16px 17px;border-radius:16px;background:#E3ECFA;box-shadow:0 10px 24px rgba(2,17,36,.07)}
+#launchPlan .lp-card>p:first-child{font-size:16px;margin-bottom:6px}
+#launchPlan .lp-card ul{padding-left:17px;display:grid;gap:3px}
+#launchPlan .lp-card ul+p{margin-top:8px}
+#launchPlan .lp-card.red{background:#D22630;color:#fff}
+#launchPlan .lp-card.red b{color:#fff}
+#launchPlan .lp-card.gray{background:#E4E6EA}
+#launchPlan .lp-card.big{text-align:center;padding:28px 14px;font-size:19px}
+#launchPlan .lp-card.big>p:first-child{font-size:26px}
+#launchPlan .lp-ask{display:grid;gap:14px;margin-top:10px}
+#launchPlan .lp-ask label{display:grid;gap:6px;font-weight:600}
+#launchPlan .lp-ask input{width:100%;min-height:44px;padding:0 13px;border:0;border-radius:12px;background:#fff;box-shadow:0 8px 22px rgba(2,17,36,.1);font:500 16px Inter,Arial,sans-serif;color:#021124}
+#launchPlan .lp-ask input:focus-visible{outline:2px solid #D22630}
+#launchPlan .lp-ask small{min-height:16px;font-size:12.5px;color:#5A6478}
+#launchPlan .lp-live{margin:14px 0 12px}
+#launchPlan .lp-dates{grid-template-columns:repeat(12,minmax(104px,1fr));gap:12px}
+#launchPlan .lp-date{padding:13px 6px;border-radius:14px;background:#E3ECFA;text-align:center;font-size:14px;box-shadow:inset 0 0 0 1.5px #E3ECFA}
+#launchPlan .lp-date.open{background:none;box-shadow:inset 0 0 0 1.5px #021124}

@@ -275,6 +275,7 @@
             Dashboards<span class="nav-count nav-group-count" hidden></span><span class="nav-group-chevron" aria-hidden="true"></span>
           </button>
           <div class="nav-group-links" id="nav-group-dashboards">
+            <button class="nav-btn" data-view="launch-plan">Launch Plan</button>
             <button class="nav-btn" data-view="prephub">PrepHub<span class="nav-count"></span></button>
             <button class="nav-btn active" data-view="crm">DPA Department<span class="nav-count" id="dpaNavCount" hidden>0</span></button>
             <button class="nav-btn" data-view="credit">Credit Department</button>
@@ -450,6 +451,7 @@
         <section class="view" id="view-calendar"><div id="dougCalendar"></div></section>
         <section class="view" id="view-scenario-desk"><div id="scenarioDesk"></div></section>
         <section class="view" id="view-referral-agreements"><div id="referralAgreements"></div></section>
+        <section class="view" id="view-launch-plan"><div id="launchPlan"><p>Loading the plan…</p></div></section>
         <section class="view" id="view-buyer-agreements"><div id="buyerAgreements"></div></section>
         <section class="view" id="view-prephub">
           <div class="page-head"><div><div class="eyebrow">Buyer Preparation Pipeline</div></div><button class="primary" id="addPrepCustomer" type="button">+ ADD CUSTOMER</button></div>
@@ -1310,7 +1312,7 @@
 
     const titles={
       calendar:["Calendar","Calls 2–4 PM · Showings 5–8 PM · Classes and webinars blocked."],
-      "scenario-desk":["DPA Scenario Desk","Put in one buyer and see the programs and program stacking that fit."],"buyer-agreements":["Buyer Agreements","Every agreement buyers sign on FT Homebuyers."],"referral-agreements":["Referral Agreements","Every La Rosa Realty Referral Agreement signed in RealtorLeve."],"build-board":["Build Board","GitHub work cards by worker"],
+      "scenario-desk":["DPA Scenario Desk","Put in one buyer and see the programs and program stacking that fit."],"launch-plan":["Launch Plan","Day by day to January 6."],"buyer-agreements":["Buyer Agreements","Every agreement buyers sign on FT Homebuyers."],"referral-agreements":["Referral Agreements","Every La Rosa Realty Referral Agreement signed in RealtorLeve."],"build-board":["Build Board","GitHub work cards by worker"],
       crm:["DPA Department","Qualified buyers moving from readiness to closing."],
       credit:["Credit Department","Credit readiness, bureau work, disputes and PrepHub routing."],
       tax:["Tax Department","Tax-filing readiness, active work and PrepHub return routing."],
@@ -2674,6 +2676,8 @@
 <link rel="stylesheet" href="/manager/mobile.css?v=3">
 <script type="module" src="/manager/referral-agreements.mjs?v=2"></script>
 <script type="module" src="/manager/buyer-agreements.mjs?v=1"></script>
+<link rel="stylesheet" href="/manager/launch-plan.css?v=1">
+<script type="module" src="/manager/launch-plan.mjs?v=1"></script>
 <link rel="stylesheet" href="/manager/scenario-desk.css?v=5">
 <script type="module" src="/manager/scenario-desk.mjs?v=11"></script>
 <link rel="stylesheet" href="/manager/program-tracks.css?v=3">
@@ -2681,7 +2685,7 @@
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-2"></script>
-<script type="module" src="/manager/motherboard.mjs?v=104"></script>
+<script type="module" src="/manager/motherboard.mjs?v=105"></script>
 <script type="module" src="/manager/mobile.mjs?v=1"></script>
 <script type="module" src="/manager/house.mjs?v=1"></script>
 <script type="module" src="/manager/call-journey.mjs?v=4"></script>
