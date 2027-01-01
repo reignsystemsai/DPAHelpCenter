@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><script src="/assets/lead-attribution.js?v=20261230-names"></script><script src="/assets/google-first-screen.js?v=20261231-line"></script><script src="/assets/partner-link.js?v=20261223-started" defer></script><script src="/assets/google-tracking.js?v=20261213-first-touch" defer></script><script src="/assets/home-booking.js?v=20261229-onetap" defer></script><script src="/assets/home-steps.js?v=20261231-score" defer></script>
-<script src="/assets/program-score.js?v=3" defer></script>
+<script src="/assets/program-score.js?v=4" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPA Help Center | Down Payment Assistance</title><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -1836,6 +1836,14 @@ return;
 savedLeadId=intakeResult.lead_id||"";
 window.DpaGoogleTracking?.event("results_view");
 await window.DpaGoogleTracking?.lead(intakeResult.lead_id,leadData.state,leadData.readiness_score);
+
+// One home screen: their PREPHUB opens right here with their score on it. The first thing they tap asks for their 6-digit code.
+if(match)try{
+const d=leadData,home=new URL("/prephub/",window.location.href);
+sessionStorage.setItem("dpa_prephub_guest",JSON.stringify({at:Date.now(),funds:match.funds||null,lead:{lead_id:intakeResult.lead_id||"",first_name:d.first_name,last_name:d.last_name,email:d.email,city:d.city,zip:d.zip,home_price:d.home_price,credit_score:d.credit_score,household_income:d.household_income,employment_history:d.employment_history||"",tax_return_history:d.tax_return_history||"",current_readiness_score:d.readiness_score,nurture_track:match.apply?"dpa":"prephub",assessment:{savings_range:d.savings_range,job_history_2yrs:d.job_history_2yrs,tax_returns_2yrs:d.tax_returns_2yrs,tax_years_filed:d.tax_years_filed,pay_type:d.pay_type,household_size:d.household_size,hometown_job:d.hometown_job,state:d.state}}}));
+window.top.location.assign(home.href);
+return;
+}catch(error){console.warn("Showing the result here instead.");}
 
 // Their score and the money they may get. 100% opens the application, everyone else opens PREPHUB. No call in between.
 if(match&&window.DpaProgramMatch.show(document.getElementById("homeBooking"),match,{name:leadData.first_name,city:leadData.city,saved:leadData.savings_range,price:leadData.home_price},[],{apply:dpaStartApplication,open:view=>{const u=new URL(destination,window.location.href);u.searchParams.set("view",view);if(intakeResult.lead_id)u.searchParams.set("lead",intakeResult.lead_id);window.top.location.assign(u.href);}})){

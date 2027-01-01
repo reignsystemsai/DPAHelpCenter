@@ -12,7 +12,9 @@ const must=(r:any)=>{if(r.error){console.error('prephub-team',r.error.code);thro
 const SHARE='id,lead_id,owner_id,role,see,name,email,status,member_id,sent_at';
 const LEAD='id,lead_id,first_name,last_name,email,city,zip,home_price,credit_score,household_income,employment_history,tax_return_history,current_readiness_score,assessment,nurture_track';
 const nameOf=(l:any)=>[l?.first_name,l?.last_name].filter(Boolean).join(' ')||'A client';
-const AREAS:[string,string][]=[['employment','work history'],['income','income & debt'],['credit','credit'],['taxes','taxes']];
+const AREAS:[string,string][]=[['employment','work history'],['income','income & debt'],['credit','credit'],['taxes','taxes'],['savings','savings & fees']];
+// Five parts, 20% each. The same number the client sees.
+const done=(r:any,k:string)=>k==='savings'?r?.savings===true:Number(r?.sections?.[k])>0;
 
 async function ownLead(uid:string,ref:unknown){let q=db.from('prephub_leads').select(LEAD).eq('user_id',uid);if(typeof ref==='string'&&ref)q=q.eq('lead_id',ref.slice(0,100));return must(await q.order('created_at',{ascending:false}).limit(1).maybeSingle());}
 // The client's own share rows. Only the client can change who is on their PREPHUB.
@@ -67,7 +69,7 @@ Deno.serve(async(req:Request)=>{
    const list=must(await db.from('prephub_shares').select('id,see,accepted_at,lead:prephub_leads(id,first_name,last_name,city,current_readiness_score)').eq('member_id',uid).eq('role','agent').eq('status','on').order('accepted_at',{ascending:false}).limit(300));
    const books=list.length?must(await db.from('prephub_credit_workbooks').select('lead_id,updated_at,ready:content->credit_inputs->prepHubReadiness').in('lead_id',list.map((s:any)=>s.lead.id))):[];
    const me=must(await db.from('prephub_profiles').select('photo').eq('user_id',uid).maybeSingle());
-   return reply({photo:me?.photo||'',clients:list.map((s:any)=>{const b=books.find((x:any)=>x.lead_id===s.lead.id),q=b?.ready?.sections;return {id:s.id,n:nameOf(s.lead),city:s.lead.city||'',see:s.see,p:q?AREAS.reduce((n,[k])=>n+(Number(q[k])||0),0):Number(s.lead.current_readiness_score)||0,l:q?AREAS.filter(([k])=>!(Number(q[k])>0)).map(x=>x[1]):[],w:b?.updated_at||s.accepted_at};})});
+   return reply({photo:me?.photo||'',clients:list.map((s:any)=>{const b=books.find((x:any)=>x.lead_id===s.lead.id),q=b?.ready?.sections?b.ready:null;return {id:s.id,n:nameOf(s.lead),city:s.lead.city||'',see:s.see,p:q?AREAS.filter(([k])=>done(q,k)).length*20:Number(s.lead.current_readiness_score)||0,l:q?AREAS.filter(([k])=>!done(q,k)).map(x=>x[1]):[],w:b?.updated_at||s.accepted_at};})});
   }
   if(action==='client_docs'||action==='client_file'){
    const s=await clientShare(uid,body.share);if(s.see!=='docs')throw new Problem('This client keeps their documents private.',403);
