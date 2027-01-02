@@ -71,8 +71,8 @@ export function renderDpaAccessEmail(kind, context) {
       bodyHtml: "<p>Enter this one-time code on the DPA Help Center application page.</p>" + codeHtml + "<p>If you did not request this code, you can ignore this email.</p>"
     },
     "workbook-code": {
-      title: "Your PREPHUB sign-in code",
-      bodyHtml: codeHtml + "<p>Copy the code, tap the button, and paste it in.</p><p>Use it only in PREPHUB. Do not share it with anyone.</p>",
+      title: context.realtor ? "Your realtor sign-in code" : "Your PREPHUB sign-in code",
+      bodyHtml: (context.realtor ? "<p>Use this code to follow your client’s home buying journey.</p>" : "") + codeHtml + "<p>Copy the code, tap the button, and paste it in.</p><p>Use it only in PREPHUB. Do not share it with anyone.</p>",
       actions: context.accessUrl ? [{label:"Enter my code",url:context.accessUrl}] : []
     }
   };
