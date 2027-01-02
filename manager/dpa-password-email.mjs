@@ -14,14 +14,14 @@ export function renderPasswordEmail({ firstName, florida, url, address, unsubscr
   const button = t => `<a class="go" href="${esc(go)}" style="display:inline-block;background:${R} linear-gradient(${R},${R});color:#ffffff;text-decoration:none;font:800 18px/1 ${S};padding:20px 32px;border-radius:8px">${lit(t)}</a>`;
   const cell = t => `<td style="padding:7px 0;font:700 17px/1.3 ${S};color:#ffffff"><span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:${R};color:#ffffff;font:800 12px/20px ${S};text-align:center;margin-right:8px">&#10003;</span>${esc(t)}</td>`;
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title>
-<style>.go{transition:background .2s,box-shadow .2s}.go:hover{background:#B81E27!important;box-shadow:0 10px 26px rgba(210,38,48,.4)!important}@media only screen and (max-width:480px){.wrap{padding:0!important}.card{border-radius:0!important}.in{padding:26px 22px!important}.big{font-size:32px!important}}</style>${LIT_STYLE}</head>
+<style>.go{transition:background .2s,box-shadow .2s}.go:hover{background:#B81E27!important;box-shadow:0 10px 26px rgba(210,38,48,.4)!important}@media only screen and (max-width:480px){.wrap{padding:0!important}.card{border-radius:0!important}.in{padding:26px 22px!important}.top{padding-top:${florida ? 8 : 26}px!important}.big{font-size:32px!important}}</style>${LIT_STYLE}</head>
 <body class="body" style="margin:0;padding:0;background:#EFF5FF">
 <div style="display:none;max-height:0;overflow:hidden">Create your password and pick up right where you left off.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EFF5FF"><tr><td class="wrap" align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:600px;background:#ffffff;border-radius:10px;overflow:hidden">
 <tr><td style="background:${N};padding:20px 26px"><img src="https://www.dpahelpcenter.com/assets/logo/dpa-help-center-navy-tile.png" alt="DPA HELP CENTER" width="112" height="63" style="display:block;border:0;color:#ffffff;font:800 16px/1.2 Arial,sans-serif"></td></tr>
 ${florida ? `<tr><td><img src="${esc(photo)}" alt="A Florida home with palm trees" width="600" style="display:block;width:100%;height:auto;border:0"></td></tr>` : ""}
-<tr><td class="in" style="padding:34px 40px 30px;font-family:${S};color:${N}">
+<tr><td class="in top" style="padding:${florida ? 10 : 34}px 40px 30px;font-family:${S};color:${N}">
  <h1 class="big" style="margin:0 0 16px;font:800 38px/1.1 ${S};letter-spacing:-.03em;color:${N}">${esc(title)}</h1>
  ${why.map(p => `<p style="margin:0 0 14px;font:400 17px/1.55 ${S};color:${N}">${esc(p)}</p>`).join("")}
  <div style="padding:12px 0 6px">${button("Create my password &rarr;")}</div>
