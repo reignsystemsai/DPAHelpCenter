@@ -1,7 +1,7 @@
 // Puts the months on the DPA page, and keeps every move.
-import { months } from './months.mjs?v=1';
-import { tank } from './months-model.mjs?v=1';
-const root = document.createElement('div'); root.className = 'mt'; document.getElementById('monthPanel').append(root);
+import { months } from './months.mjs?v=3';
+import { tank } from './months-model.mjs?v=2';
+const root = document.getElementById('monthPanel');
 const rpc = async (n, a) => { const { data, error } = await supabaseClient.rpc(n, a); if (error) throw Error('That didn’t save. Try again.'); return data; };
 // A step move waits 10 seconds before it is saved, because Under Contract can start a client's texts and calls. Undo inside that time means nothing ever went out.
 const WAIT = 10000, held = new Map(); window.mbHeld = id => held.get(id)?.to;
@@ -21,5 +21,4 @@ const load = async () => {
   try { const marks = await rpc('manager_months'); view.set(P, marks); const fresh = tank(P, marks).fresh(); if (fresh.length || load.day !== new Date().toDateString()) { await rpc('manager_month_keep', { p_rows: fresh }); load.day = new Date().toDateString(); fresh.forEach(f => { (marks[f.id] ||= {})[f.month] ||= { act: 'go', row: f.row }; }); } } catch (e) { console.warn('Months unavailable:', e.message); if (!load.day) root.replaceChildren(Object.assign(document.createElement('p'), { className: 'mt-none', textContent: 'The months didn’t load. Refresh to try again.' })); } finally { busy = false; }
 };
 addEventListener('mb-people', load); load();
-document.getElementById('forecastToggle').addEventListener('click', () => view.set(window.mbPeople()));
 new MutationObserver(() => view.move.paint()).observe(document.getElementById('kanbanBoard'), { childList: true });

@@ -1,6 +1,6 @@
 // Motherboard: Today, Texts, Emails, and the live PREPHUB / Credit / Taxes / Income / DPA panels that sit above the existing boards.
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
-import { road, shownNo } from './road.mjs?v=9';
+import { road, shownNo } from './road.mjs?v=11';
 import { stepBody } from './steps.mjs?v=6';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
@@ -10,7 +10,7 @@ import { inboxes } from './inboxes.mjs?v=4';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
 import { sourceOf } from './lead-source.mjs?v=1';
-import { hiding, quiet, rowOf, setHiding, tierOf } from './months-model.mjs?v=1';
+import { hiding, quiet, rowOf, savingsOf, setHiding, tierOf } from './months-model.mjs?v=2';
 import { clientFiles } from './client-files.mjs?v=5';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
@@ -71,7 +71,7 @@ const oneClient = a => samePerson(a).map(g => {
 async function load() {
   const half = 180 * 864e5; // the calendars can page six months each way
   const [LD, OP, AU, TS, AC, NU, SM, MR, DA, RF, BC, JF, FS, TH, CF, DC, FD, HT, PC] = await Promise.all([
-    get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,tax_return_history,assessment,initial_readiness_score,current_readiness_score,created_at,claimed_at,dpa_entered_at,household_income'),
+    get('prephub_leads', 'id,first_name,last_name,email,phone,city,zip,credit_score,home_price,estimated_dpa,focus_areas,nurture_state,nurture_track,tax_return_history,assessment,initial_readiness_score,current_readiness_score,created_at,claimed_at,dpa_entered_at,household_income,employment_history'),
     get('lead_operations', 'lead_id,app_started,application_submitted_at,preapproval_received,archived_at,deleted_at,updated_at,pipeline_stage,transaction_workflow'),
     get('prephub_audit_leads', 'lead_id,activity'),
     get('preparation_tasks', 'lead_id,task_key,completed,completed_at'),
@@ -145,7 +145,7 @@ async function load() {
     };
     Object.keys(e).forEach(q => x[q] = e[q].length > 0);
     x.R = x.I || x.J; x.D = l.nurture_track === 'dpa' || (x.ap && !(x.C || x.R || x.T)); x.ok = x.ct;
-    x.txh = l.tax_return_history || ''; x.tier = tierOf(x);
+    x.txh = l.tax_return_history || ''; x.jb = l.employment_history || ''; x.tier = tierOf(x);
     x.in = x.D && l.dpa_entered_at ? new Date(l.dpa_entered_at) : x.t;
     x.last = new Date(Math.max(x.t, x.in, ...Object.values(e).flat(), ...x.tx));
     return x;
@@ -181,6 +181,7 @@ async function load() {
   window.mbHide = on => on === undefined ? hiding() : setHiding(on);
   window.mbCame = id => byId.get(id)?.t || null;
   window.mbTier = id => byId.get(id)?.ids[0] === id ? byId.get(id).tier : 0;
+  window.mbScore = id => byId.get(id)?.sc ?? null;
   window.mbPeople = () => P; window.dispatchEvent(new Event('mb-people')); // the Call journey counts its goals from the same people
 }
 
@@ -763,6 +764,16 @@ const page = {
     [['Asked for help filing', 'they tapped Help me file my taxes', x => x.th && !x.dT], ['Needs a live call', 'nobody has reached them yet', x => !x.th && !x.ok && !x.dT], ['Get the returns uploaded', 'contacted, not finished', x => !x.th && x.ok && !x.dT], ['Taxes done', 'finished', x => x.dT]]); all.splice(1, 0, referrals('tax'), page.strong('Tstrong')); return all; },
   review: () => { const all = page.dept('R', 'Income', 'goal: income, debts and 2 years of work history', [['Contacted', 'ct'], ['Income + debts done', 'dI'], ['Job history done', 'dJ']],
     [['Needs a live call', 'nobody has reached them yet', x => !x.ok && !rDone(x)], ['Go over income and work history', 'contacted, not finished', x => x.ok && !rDone(x)], ['Income done', 'finished', rDone]]); all.splice(1, 0, page.strong('Rstrong')); return all; },
+  // Ready for another program except for the savings. Every date, because nobody here is being worked yet.
+  savings() {
+    const A = P.filter(x => x.st === 'FL' && !x.arc && savingsOf(x)).sort((a, b) => b.t - a.t), usd = n => n ? '$' + Number(n).toLocaleString('en-US') : '–';
+    const JOB = { employed_2_years: '2 yrs, same job', switched_jobs_2_years: '2 yrs, switched jobs', switched_jobs_continuous_2_years: '2 yrs, switched jobs', recent_college_graduate: 'Recent graduate' };
+    const card = (k, t, sub, a) => { const id = 'sv' + k, is = opened.has(id), b = btn('mt-hb', H('strong', '', t), H('span', '', a.length), H('em', '', sub)), hd = H('div', 'mt-hd', b, H('i', 'mt-i')), bd = H('div', 'sv-b', H('div', 'sv-r h', ...['Name', 'Savings', 'Came in', 'Phone', 'Credit', 'Income', 'Job history', 'Taxes filed', 'Home price', 'Email'].map(q => H('span', '', q))), ...a.map(x => {
+        const n = btn('sv-n', x.n), c = H('a', '', x.ph ? tel(x.ph) : 'No phone'); n.onclick = () => jump(x); if (x.ph) c.href = 'tel:+1' + x.ph;
+        return H('div', 'sv-r', n, H('span', '', k === 'zero' ? '$0' : 'Not answered'), H('span', '', arrived(x.t)), c, H('span', '', x.cr), H('span', '', usd(x.inc)), H('span', '', JOB[x.jb] || '2 years'), H('span', '', '2 years'), H('span', '', usd(x.hp)), H('span', '', x.em)); }), a.length ? null : H('p', 'note', 'Nobody here right now.')), s = H('section', 'mt-card', hd, bd);
+      bd.hidden = !is; b.setAttribute('aria-expanded', is); hd.onclick = () => { const on = bd.hidden; bd.hidden = !on; opened[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); }; return s; };
+    return [card('zero', 'Needs savings', 'told us they have $0 saved', A.filter(x => savingsOf(x) === 'zero')), card('ask', 'Savings not answered', 'never told us what they have saved', A.filter(x => savingsOf(x) === 'ask'))];
+  },
   // Everyone with an application in, step by step to the keys, with their files and what went out to them.
   closing() { return [RD.card(), FILES(P.filter(x => inL(x) && x.D && !isArc(x))), messages('D', sel().filter(x => x.D))]; },
   crm() {
@@ -781,8 +792,8 @@ const boards = () => {
     const g = r.querySelector('[data-grab]'); if (g) { const x = P.find(q => q.ids.includes(g.dataset.grab)); hide = !x || !inL(x) || !born(x); } // the DPA lists go only by the day they came in, the same as the numbers on top
     if (r.classList.contains('mbhide') !== hide) r.classList.toggle('mbhide', hide);
   });
-  // Each group's number follows the same city and dates, and an empty group closes up.
-  document.querySelectorAll('#kanbanBoard .tier-card').forEach(c => { const n = c.querySelectorAll('.crm-row:not(.mbhide)').length, b = c.querySelector('.crm-tier b'); if (b.textContent !== String(n)) b.textContent = n; if (c.hidden !== !n) c.hidden = !n; });
+  // With nobody in the chosen city and dates, the empty list closes up.
+  document.querySelectorAll('#kanbanBoard .tier-card').forEach(c => { const n = c.querySelectorAll('.crm-row:not(.mbhide)').length; if (c.hidden !== !n) c.hidden = !n; });
 };
 // Menu badges and the original PREPHUB counters follow the same state, city and days.
 const badges = () => {
@@ -874,6 +885,7 @@ function build() {
   $('#nav-group-dashboards').prepend(home, nav('launch-plan'), nav('crm'), mk('closing', 'Lead to closing', 'Lead to closing', 'Everyone with an application, step by step to the keys.'), nav('scenario-desk'));
   const subs = H('div'); subs.id = 'mbSubs'; nav('prephub').after(subs);
   ['credit', 'tax', 'review'].forEach(v => { const b = nav(v); b.firstChild.textContent = b.firstChild.textContent.replace(' Department', ''); subs.append(b); });
+  subs.append(mk('savings', 'Savings', 'Savings', 'Ready for another program, except for the savings.')); $('#view-savings').append(H('div', 'page-head', H('div', '', H('div', 'eyebrow', 'PREPHUB'), H('h2', '', 'Savings ', H('span', '', 'Department')), H('p', '', 'Credit, job and taxes are good for another program. Savings is what is missing.'))));
   const tracks = mk('nurture', 'Nurture tracks', 'Nurture tracks', 'Every text, email and call, track by track.'); tracks.addEventListener('click', () => NT.close(), true); subs.append(tracks);
   // LeadLeve sends people to its Leves, the same way PrepHub has its own sections.
   const lead = mk('leadleve', 'LeadLeve', 'LeadLeve', 'Booked calls, and which Leve they went to.'), leves = H('div'); leves.id = 'mbLeves';
@@ -895,7 +907,7 @@ function build() {
   document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => setTimeout(all, 50)));
   ['home', 'closing', 'nurture', 'dauto', 'dcalls', 'dtexts', 'demails', 'bdm', 'leadleve', ...LEVES.map(q => q[0])].forEach(v => mount(v));
   $('#view-bdm').append(BT.box);
-  ['prephub', 'credit', 'tax', 'review', 'crm'].forEach(v => mount(v, $('#view-' + v + ' .page-head')));
+  ['prephub', 'credit', 'tax', 'review', 'crm', 'savings'].forEach(v => mount(v, $('#view-' + v + ' .page-head')));
   ['credit', 'tax', 'review'].forEach(v => { const p = $('#view-' + v + ' .panel'), b = btn('fb', 'Full board', H('span', '', 'owner, workflow and every column')); p.classList.add('boxed'); b.onclick = () => p.classList.toggle('boxed'); p.before(b); });
   const records = btn('fb', 'Full lead records and DPA handoff steps'); records.onclick = () => document.body.classList.toggle('phsOpen'); $('#prepCrmBoard').after(records);
   IN.pane.append(H('h3', '', 'Pick a conversation'), H('p', 'note', 'Client texts show here. Emails have their own page.'));

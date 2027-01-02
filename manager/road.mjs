@@ -21,7 +21,7 @@ const inkOnly = async f => { const b = await createImageBitmap(f), k = Math.min(
   const edge = a => [a.findIndex(n => n > 1), a.length - 1 - [...a].reverse().findIndex(n => n > 1)], [y0, y1] = edge(rows), [x0, x1] = edge(cols); if (y0 < 0 || x1 - x0 < 20) throw Error('We can’t see the signature. Use dark ink on white paper, in good light.'); x.putImageData(d, 0, 0);
   const o = H('canvas'), m = 6; o.width = x1 - x0 + m * 2; o.height = y1 - y0 + m * 2; o.getContext('2d').drawImage(c, x0 - m, y0 - m, o.width, o.height, 0, 0, o.width, o.height); return await new Promise(r => o.toBlob(r, 'image/png')); };
 export const road = ({ rpc, client, glass, shut, people, reload, toast }) => {
-  let list = [], ready = [];
+  let list = [], ready = [], show1003 = false;
   // The 1003: made fresh from their application each time, so a co-borrower or a fix is always in it.
   const app = (lead, say) => { const a = window.mountPrepHubApplicationReview(H('div'), client, lead); a.status.className = 'rd-note'; say.append(a.status, a.lock); return a; };
   const get1003 = (d, n, say) => { const b = H('button', 'rd-b' + (d.got ? ' o' : ''), d.got ? 'Download again' : 'Download 1003 for UWM'); let a; b.type = 'button';
@@ -95,11 +95,13 @@ export const road = ({ rpc, client, glass, shut, people, reload, toast }) => {
     if (q.sent?.length) body.append(part('What went out', ...q.sent.map(s => { const d = H('details', 'rd-s'), to = { client: '', realtor: ' to the realtor', owner: ' to you' }[s.who]; d.append(H('summary', '', H('strong', '', { sms: 'Text', email: 'Email', call: 'Daisy’s call' }[s.ch] + to + ': ' + (NAMES[s.t] || s.t)), H('em', '', { sent: stamp(s.at), claimed: 'Going out', sending: 'Going out', failed: 'Didn’t go', canceled: 'Not needed' }[s.st] || s.st)), H('p', '', s.w || (s.ch === 'call' ? 'See Daisy’s calendar for how it went.' : ''))); return d; })));
     body.append(err); glass(n, body);
   };
-  // New 1003s sit on top until they are downloaded.
-  const waiting = () => { const rows = ready.filter(d => !d.got || (d.co === 'in' && d.co_at > d.got)).map(d => [d, list.find(q => q.id === d.id), who(d)]).filter(r => r[1] && r[2] && r[1].step >= 3 && r[1].step <= 5); if (!rows.length) return null;
-    return H('div', 'rd-ready', H('h4', '', rows.length === 1 ? '1 new 1003, ready for UWM' : rows.length + ' new 1003s, ready for UWM'), ...rows.map(([d, q, x]) => { const say = H('div'), name = H('button', 'rd-who', H('strong', '', x.n), H('span', '', facts(d))); name.type = 'button'; name.onclick = () => open(q); return H('div', 'rd-get', name, get1003(d, x.n, say), say); })); };
+  // Every finished application stays here to download until the lender approves it. New ones first.
+  const waiting = () => { const fresh = d => !d.got || (d.co === 'in' && d.co_at > d.got), rows = ready.map(d => [d, list.find(q => q.id === d.id), who(d)]).filter(r => r[1] && r[2] && r[1].step >= 3 && r[1].step <= 5).sort((a, b) => fresh(b[0]) - fresh(a[0]) || (a[0].at < b[0].at ? 1 : -1)); if (!rows.length) return null; const n = rows.filter(r => fresh(r[0])).length;
+    // A white card that opens and closes. Each finished 1003 is its own box.
+    const head = H('button', 'mt-hb', H('strong', '', '1003s'), H('span', '', rows.length), H('em', '', [n && n + ' new', rows.length - n && rows.length - n + ' already downloaded'].filter(Boolean).join(', '))), bar = H('div', 'mt-hd', head, H('i', 'mt-i')); head.type = 'button';
+    const box = H('div', 'rd-ready', ...rows.map(([d, q, x]) => { const say = H('div'), name = H('button', 'rd-who', H('strong', '', x.n), H('span', '', facts(d))); name.type = 'button'; name.onclick = () => open(q); return H('div', 'rd-get', name, get1003(d, x.n, say), say); })); box.hidden = !show1003; head.setAttribute('aria-expanded', show1003); bar.onclick = () => { show1003 = !show1003; box.hidden = !show1003; head.setAttribute('aria-expanded', show1003); }; return [bar, box]; };
   return { set: v => { list = Array.isArray(v) ? v : []; }, set1003: v => { ready = Array.isArray(v) ? v : []; }, count: () => list.length,
-    ready: () => { const w = waiting(); return w && H('div', 'card rf road', w); },
+    ready: () => { const w = waiting(); return w && H('div', 'mt-card rd-1003', w); },
     card: () => { const rows = list.map(q => [q, who(q)]).filter(r => r[1]), box = H('div', 'card rf road', H('h3', '', 'Lead to closing')); if (!rows.length) { box.append(H('p', 'note', 'Clients show here once their application is in.')); return box; }
       const rank = q => q.week ? 0 : q.lane === 'quiet' ? 1 : q.lane === 'hold' ? 3 : 2, n = k => rows.filter(r => r[0].lane === k).length; box.append(H('p', 'note', n('engaged') + ' engaged · ' + n('quiet') + ' not engaged · ' + n('hold') + ' on hold'));
       const line = ([q, x]) => { const b = H('button', '', H('strong', '', x.n), H('span', '', stepName(q)), H('i', 'l-' + (q.week ? 'week' : q.lane), laneOf(q)), H('time', '', 'Day ' + Math.max(1, q.days))); b.type = 'button'; b.onclick = () => open(q); return b; }, all = rows.sort((a, b) => rank(a[0]) - rank(b[0]) || b[0].step - a[0].step || b[0].days - a[0].days), l = H('div', 'rd-l', ...all.slice(0, 8).map(line)); box.append(l);
