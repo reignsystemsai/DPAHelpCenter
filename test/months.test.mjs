@@ -28,3 +28,8 @@ test("a text back, a login later on, or an upload is engaged; our own messages a
   assert.equal(hot({ m: [{ out: true, ch: 'call', hit: true, t: d }] }), 1); assert.equal(hot({ m: [{ out: true, ch: 'email', hit: true, t: d }] }), 0); assert.equal(hot({ m: [{ out: true, t: d }] }), 0); assert.equal(hot({ e: { lg: [new Date("2027-02-01T15:05:00Z")] } }), 0);
 });
 test("someone who came over engaged still shows when people who aren't engaged are hidden", () => { const f = tank([{ ...A, stg: "New Leads" }, N], {}, now).sum("2027-02"); assert.deepEqual(f.all.map(x => x.state), ["carried", "quiet"]); assert.equal(f.lit[1], 1); assert.equal(f.stayed, 1); });
+test("only managers reach the saved months, and the archive rules wait for the month to end", async () => {
+  const sql = await (await import("node:fs/promises")).readFile(new URL("../supabase/migrations/20270102150000_month_tank.sql", import.meta.url), "utf8");
+  for (const n of ["manager_months", "manager_month_move", "manager_month_undo", "manager_month_keep"]) assert.match(sql, new RegExp(`function public\\.${n}\\([\\s\\S]*?private\\.is_manager\\(\\)`));
+  assert.match(sql, /tank_month\(who\) >= private\.month_now\(\)/); assert.match(sql, /revoke all on public\.lead_month_marks from public, anon, authenticated/);
+});
