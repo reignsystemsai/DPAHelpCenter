@@ -11,7 +11,7 @@ ok('link in email carries the invite',mails[0].html.includes(co));
 r=await team(X,{action:'me',invite:co});ok('stranger with the link gets nothing',r[1].shares.length===0,r);
 r=await book(A,{action:'load',share:co});ok('no access before joining',r[0]===403,r);
 r=await team(A,{action:'me'});ok('co joins by own email',r[1].shares[0]?.role==='co'&&!r[1].own,r);
-r=await team(D,{action:'me'});ok('realtor joins',r[1].shares[0]?.role==='agent',r);
+r=await team(D,{action:'me'});ok('realtor joins',r[1].shares[0]?.role==='agent',r);ok('and lands on RealtorLeve’s list once',T.realtorleve_applications?.length===1&&T.realtorleve_applications[0].email==='dana@x.com',T.realtorleve_applications);
 for(const [n,w,s] of [['stranger',X,co],['realtor w/ co id',D,co],['realtor w/ own id',D,ag],['co w/ agent id',A,ag]]){r=await book(w,{action:'load',share:s});ok(n+' cannot open credit book',r[0]===403,r);r=await docs(w,{action:'load',share:s});ok(n+' cannot open documents',r[0]===403,r);r=await team(w,{action:'open',share:s});ok(n+' cannot open plan',r[0]===403,r);}
 r=await book(A,{action:'load',share:co});ok('co opens the book',r[0]===200&&r[1].workbook?.content?.secret==='maria',r);r=await docs(A,{action:'load',share:co});ok('co opens documents',r[0]===200&&r[1].files?.length===1,r);
 r=await team(D,{action:'clients'});ok('realtor sees 80% and taxes left',r[1].clients[0].p===80&&r[1].clients[0].hold.map(x=>x.t).join()==='Taxes'&&!JSON.stringify(r).includes('secret'),r);
