@@ -2,10 +2,10 @@
 // Every number comes from the database at load and refreshes each minute. If loading fails, the original Manager is left as it was.
 import { road, shownNo } from './road.mjs?v=9';
 import { stepBody } from './steps.mjs?v=6';
-import FLC from './florida-cities.mjs?v=1';
 import { bookedCalls } from './booked-calls.mjs?v=1';
 import { formStarted } from './form-started.mjs?v=2';
 import { nurture, readySteps, cleanWords } from './nurture-tracks.mjs?v=104';
+import { cityMenu, cityOpen } from './city-menu.mjs?v=1';
 import { inboxes } from './inboxes.mjs?v=4';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
@@ -38,7 +38,7 @@ async function loadLive() {
 }
 const spot = x => (x.ids || [x.id]).map(i => LIVE.get(i)).find(Boolean), on = x => !!spot(x), onNow = a => a.filter(on).length;
 const lamp = n => H('i', 'lamp' + (n ? ' lit' : ''));
-const F = { loc: 'All states', cur: 'Today' };
+const F = { loc: 'All Florida', cur: 'Today' };
 
 // Someone who filled out the form twice (same email or same phone) is one person: the newest form, the earliest date, every step from both.
 const samePerson = a => {
@@ -190,7 +190,6 @@ const STOP = () => F.cur === 'Yesterday' ? mid : new Date(8e15);
 const inT = d => d && d >= FROM() && d < STOP();
 const PAST = () => F.cur === 'Today' || F.cur === 'Yesterday' ? F.cur : 'Past ' + F.cur.replace(/^1 /, '');
 const ck = s => String(s || '').toLowerCase().replace(/^debart$/, 'debary').replace(/\bsaint\b/g, 'st').replace(/[^a-z]/g, '');
-const stOf = l => l === 'All states' ? l : l === 'Georgia' || l.startsWith('g:') ? 'Georgia' : 'All Florida';
 const inL = (x, l = F.loc) => l.startsWith('g:') ? x.st === 'GA' && ck(x.city) === ck(l.slice(2)) : l.startsWith('c:') ? x.st === 'FL' && ck(x.city) === ck(l.slice(2)) : l === 'All states' || (l === 'All Florida' ? x.st === 'FL' : x.area === l);
 // New means the day the lead came in. The top of every page, the menus, the badges and the map all use this one rule.
 const born = x => inT(x.t0 || x.t);
@@ -290,23 +289,12 @@ const flow = (t, sub, ss) => {
   ss.forEach(q => r.append(H('div', 'flc' + (q[1] ? '' : ' z'), H('b', '', q[1]), H('small', '', q[0]), H('em', '', q[2] || ''))));
   return H('div', 'card fl', H('h3', '', t, H('span', '', sub)), r);
 };
+const cities = a => cityMenu(a, { loc: F.loc, set: v => { F.loc = v; all(); }, did: x => !quiet(x) || Object.keys(x.s || {}).length > 0 });
 const bar = (t, f = () => 1, inWin = born, src = P) => {
-  const s0 = H('select'), s1 = H('select'), s2 = H('select'), state = stOf(F.loc); s0.setAttribute('aria-label', 'State'); s1.setAttribute('aria-label', 'City'); s2.setAttribute('aria-label', 'Time');
-  const count = v => src.filter(x => f(x) && inL(x, v) && inWin(x)).length;
-  const ad = (g, v, t, n = count(v)) => { const e = H('option', '', n === null ? t : t + ' (' + n + ')'); e.value = v; e.selected = v === F.loc; g.append(e); };
-  const og = t => { const g = H('optgroup'); g.label = t; s1.append(g); return g; };
-  [['All Florida', 'Florida'], ['All states', 'All states']].forEach(([v, t]) => { ad(s0, v, t); s0.lastChild.selected = v === state; });
-  if (state === 'All Florida') {
-  ad(s1, 'All Florida', 'All cities');
-  const has = FLC.map(n => [n, count('c:' + n)]).filter(q => q[1]).sort((a, b) => b[1] - a[1]), hs = new Set(has.map(q => q[0]));
-  const g1 = og('Cities with clients'); has.forEach(q => ad(g1, 'c:' + q[0], q[0], q[1]));
-  const g2 = og('Areas'); [...Object.keys(AR), 'Other Florida'].forEach(n => ad(g2, n, n));
-  const g3 = og('All other Florida cities'); FLC.forEach(n => { if (!hs.has(n)) ad(g3, 'c:' + n, n, null); });
-  }
+  const s2 = H('select'); s2.setAttribute('aria-label', 'Time');
   Object.keys(PER).forEach(o => { const e = H('option', '', o); e.value = o; e.selected = o === F.cur; s2.append(e); });
-  s0.onchange = () => { F.loc = s0.value; all(); };
-  s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); window.dispatchEvent(new Event('mb-people')); };
-  return H('div', 'bar', t ? H('h2', '', t) : null, H('span', 'dt', noon(mid).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), s0, state === 'All states' ? null : s1, s2);
+  s2.onchange = () => { F.cur = s2.value; all(); window.dispatchEvent(new Event('mb-people')); };
+  return H('div', 'bar', t ? H('h2', '', t) : null, H('span', 'dt', noon(mid).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), cities(src.filter(x => f(x) && x.st === 'FL' && inWin(x))), s2);
 };
 const note = f => {
   const tot = P.filter(x => !x.arc && f(x)).length, sh = sel().filter(x => !x.arc && f(x)).length;
@@ -647,7 +635,7 @@ const HOME = {
 };
 
 const RD = road({ rpc, client: supabaseClient, glass, shut: () => GLASS.close(), people: () => P, reload: () => load().then(() => all()).catch(e => console.warn('Refresh failed:', e.message)), toast: t => typeof showToast === 'function' && showToast(t) });
-const BT = bdmTeams({ client: supabaseClient, inTime: inT, redraw: () => all(), top: () => { const t = bar('', () => 0); [...t.querySelectorAll('select')].slice(0, -1).forEach(q => q.remove()); t.prepend(H('h2', 'cv-wm', 'DOUG’S ', H('span', '', 'TEAM'))); return t; } });
+const BT = bdmTeams({ client: supabaseClient, inTime: inT, redraw: () => all(), top: () => { const t = bar('', () => 0); [...t.querySelectorAll('select')].slice(0, -1).forEach(q => q.remove()); t.querySelector('.city')?.remove(); t.prepend(H('h2', 'cv-wm', 'DOUG’S ', H('span', '', 'TEAM'))); return t; } });
 
 const NT = nurture({ road: () => RD.at(), people: () => P, client: supabaseClient, redraw: () => all() });
 
@@ -665,13 +653,10 @@ const activeRow = () => {
   return b;
 };
 const phoneBar = () => {
-  const s1 = H('select'), s2 = H('select'), ad = (e, v, t, on) => { const o = H('option', '', t); o.value = v; o.selected = on; e.append(o); }; if (!F.loc.startsWith('c:')) F.loc = 'All Florida';
-  const fl = P.filter(x => x.st === 'FL' && born(x)), by = {}; fl.forEach(x => { const k = ck(x.city); (by[k] ||= [x.city, 0])[1]++; }); s1.setAttribute('aria-label', 'City'); s2.setAttribute('aria-label', 'Time');
-  ad(s1, 'All Florida', 'Florida (' + fl.length + ')', F.loc === 'All Florida'); Object.values(by).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).forEach(([c, n]) => ad(s1, c ? 'c:' + c : 'c:', (c || 'No city yet') + ' (' + n + ')', F.loc === 'c:' + c));
-  if (F.loc.startsWith('c:') && !by[ck(F.loc.slice(2))]) ad(s1, F.loc, F.loc.slice(2) + ' (0)', true);
-  Object.keys(PER).forEach(o => ad(s2, o, o, o === F.cur)); s1.onchange = () => { F.loc = s1.value; all(); }; s2.onchange = () => { F.cur = s2.value; all(); window.dispatchEvent(new Event('mb-people')); };
+  const s2 = H('select'), ad = (e, v, t, on) => { const o = H('option', '', t); o.value = v; o.selected = on; e.append(o); }; s2.setAttribute('aria-label', 'Time');
+  Object.keys(PER).forEach(o => ad(s2, o, o, o === F.cur)); s2.onchange = () => { F.cur = s2.value; all(); window.dispatchEvent(new Event('mb-people')); };
   const d = (v, y) => noon(v).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', ...(y ? { year: 'numeric' } : {}) }), one = F.cur === 'Today' || F.cur === 'Yesterday';
-  return H('div', 'bar pbar', H('label', '', s1), H('label', '', s2, H('span', 'dt', one ? d(FROM(), 1) : PER[F.cur] > 95 ? '' : d(FROM()) + ' – ' + d(mid))));
+  return H('div', 'bar pbar', cities(P.filter(x => x.st === 'FL' && born(x))), H('label', '', s2, H('span', 'dt', one ? d(FROM(), 1) : PER[F.cur] > 95 ? '' : d(FROM()) + ' – ' + d(mid))));
 };
 const phoneHome = () => {
   if (!F.loc.startsWith('c:')) F.loc = 'All Florida'; // Florida only, before anything is counted
@@ -927,12 +912,12 @@ function build() {
 let started = false, busy = false;
 const refresh = async () => {
   if (busy || document.hidden) return; busy = true;
-  try { await Promise.all([load(), loadLive()]); if (!document.activeElement?.closest?.('.mbx .bar')) all(); await inboxList(); await MAIL.refresh(); } catch (e) { console.warn('Motherboard refresh:', e.message); } finally { busy = false; }
+  try { await Promise.all([load(), loadLive()]); if (!cityOpen() && !document.activeElement?.closest?.('.mbx .bar')) all(); await inboxList(); await MAIL.refresh(); } catch (e) { console.warn('Motherboard refresh:', e.message); } finally { busy = false; }
 };
 // Lights follow people within 15 seconds; the page only redraws when someone comes or goes.
 const watch = async () => {
   if (busy || document.hidden) return; const was = JSON.stringify([liveOk, GUESTS, ...LIVE]); await loadLive(); if (R.home && PHONE.matches) R.home.querySelector('.actBtn')?.replaceWith(activeRow());
-  if (was !== JSON.stringify([liveOk, GUESTS, ...LIVE]) && !document.activeElement?.closest?.('.mbx .bar')) all();
+  if (was !== JSON.stringify([liveOk, GUESTS, ...LIVE]) && !cityOpen() && !document.activeElement?.closest?.('.mbx .bar')) all();
 };
 // Every 5 seconds: has anything about any lead changed? If so, reload the numbers right away.
 let stamp = null, asking = false;

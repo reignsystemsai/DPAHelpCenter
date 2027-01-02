@@ -1,6 +1,7 @@
 // Program Tracks (2.0): every lead falls into the program with the most money open to them, then to Ready or the other side.
 // The sorting runs in Supabase (program_lanes). Same look, city list and days as the DPA Department page. Credit, Taxes and Income stay as they are.
-import FLC from './florida-cities.mjs?v=1';
+import { cityMenu, cityOpen } from './city-menu.mjs?v=1';
+import { quiet } from './months-model.mjs?v=1';
 import { SPANS, range } from './call-journey-goals.mjs?v=4';
 const db = () => (typeof supabaseClient !== 'undefined' ? supabaseClient : window.supabaseClient);
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && x !== '' && e.append(x)); return e; };
@@ -22,7 +23,6 @@ const AR = {
 // The rest of the state goes by ZIP, so a lead from any city lands in a named area.
 const ZIPS = { 'Palm Beach area': /^334/, 'Daytona Beach area': /^321/, 'Space Coast area': /^329/, 'Treasure Coast area': /^349/, 'Southwest Florida area': /^(339|341)/, 'Sarasota area': /^342/, 'Gainesville and Ocala area': /^(326|344)/, 'Panhandle area': /^32[45]/,
   'Fort Lauderdale area': /^(333|3300[49]|33019|3302[0-9]|330[6-9])/, 'Miami area': /^33(0(1[0-8]|3|5[4-6])|1|2)/, 'Tampa area': /^(33[5-8]|346)/, 'Orlando area': /^(327|328|347)/, 'Jacksonville area': /^32[02]/, 'Tallahassee area': /^323/ };
-const AREAS = [...new Set([...Object.keys(AR), ...Object.keys(ZIPS)])];
 const ck = s => String(s || '').toLowerCase().trim().replace(/[\s,]+(florida|fl)\.?$/, '').replace(/^debart$/, 'debary').replace(/^pompano$/, 'pompano beach').replace(/\bsaint\b/g, 'st').replace(/[^a-z]/g, '');
 const F = { loc: 'All Florida', cur: 'all', who: 'all', program: '', score: '', saved: '', pay: '', income: '' };
 let P = [], page = 'programs', busy = false, error = '', at = null; const opened = new Set(), seen = new Set(), stay = new Map(), note = {};
@@ -80,10 +80,9 @@ function select(label, opts, now, set) {
   s.onchange = () => set(s.value); return s;
 }
 function bar(a, b) {
-  const c = l => mine(base(l)).length, with_ = FLC.map(n => [n, c('c:' + n)]).filter(q => q[1]).sort((x, y) => y[1] - x[1]), have = new Set(with_.map(q => q[0]));
   const go = (k, v) => { F[k] = v; draw(); };
   return H('div', 'bar', H('h2', 'cv-wm', a, H('span', '', b)), H('span', 'dt', new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })),
-    select('City', [['All Florida', `Florida (${c('All Florida')})`], { group: 'Cities with leads', items: with_.map(([n, q]) => ['c:' + n, `${n} (${q})`]) }, { group: 'Areas', items: [...AREAS, 'Other Florida'].map(n => [n, `${n} (${c(n)})`]) }, { group: 'All other Florida cities', items: FLC.filter(n => !have.has(n)).map(n => ['c:' + n, n]) }], F.loc, v => go('loc', v)),
+    cityMenu(mine(base('All Florida')), { loc: F.loc, set: v => go('loc', v), did: x => { const p = file(x); return !!p.t && !quiet(p); } }),
     select('Time', [['all', 'All time'], ...SPANS], F.cur, v => go('cur', v)));
 }
 function filters(rows) { // counts come from everyone in view, so a program shows who is ready for it
@@ -263,7 +262,7 @@ export function mount() {
 if (typeof document !== 'undefined' && document.body) {
   const ready = () => document.body.classList.contains('mb-on') && document.querySelector('.content') && document.querySelector('.nav-btn[data-view="crm"]');
   if (ready()) mount(); else { const o = new MutationObserver(() => { if (ready()) { o.disconnect(); setTimeout(mount); } }); o.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
-  window.addEventListener('mb-people', () => { if (P.length && document.getElementById('view-program-tracks')?.classList.contains('active') && !document.activeElement?.closest?.('#programTracks select, #programTracks input')) draw(); });
+  window.addEventListener('mb-people', () => { if (P.length && document.getElementById('view-program-tracks')?.classList.contains('active') && !cityOpen() && !document.activeElement?.closest?.('#programTracks select, #programTracks input')) draw(); });
   // Someone new came in or something changed: refresh, unless a person is mid-answer.
-  window.addEventListener('manager-data-changed', () => { if (document.getElementById('view-program-tracks')?.classList.contains('active') && !document.activeElement?.closest?.('#programTracks select, #programTracks input')) load(); });
+  window.addEventListener('manager-data-changed', () => { if (document.getElementById('view-program-tracks')?.classList.contains('active') && !cityOpen() && !document.activeElement?.closest?.('#programTracks select, #programTracks input')) load(); });
 }
