@@ -68,7 +68,7 @@ Deno.serve(async(req:Request)=>{
   if(action==='leave'){if(!uuid(body.share))throw new Problem('Choose a PREPHUB.');must(await db.from('prephub_shares').update({status:'off',ended_at:new Date().toISOString()}).eq('id',body.share).eq('member_id',uid));return reply({saved:true});}
   // ---- realtor
   if(action==='clients'){
-   const list=must(await db.from('prephub_shares').select('id,see,accepted_at,lead:prephub_leads(id,first_name,last_name,email,phone,city,zip,home_price,credit_score,household_income,employment_history,tax_return_history,assessment,created_at,updated_at)').eq('member_id',uid).eq('role','agent').eq('status','on').order('accepted_at',{ascending:false}).limit(300));
+   const list=must(await db.from('prephub_shares').select('id,see,accepted_at,lead:prephub_leads(id,first_name,last_name,email,phone,city,zip,home_price,estimated_dpa,credit_score,household_income,employment_history,tax_return_history,assessment,created_at,updated_at)').eq('member_id',uid).eq('role','agent').eq('status','on').order('accepted_at',{ascending:false}).limit(300));
    const ids=list.map((s:any)=>s.lead.id),[books,stages]:any=ids.length?await Promise.all([db.from('prephub_credit_workbooks').select('lead_id,updated_at,ci:content->credit_inputs,p2:content->prephub2').in('lead_id',ids).then(must),db.rpc('prephub_realtor_stages',{p_leads:ids}).then(must)]):[[],{}];
    const me=must(await db.from('prephub_profiles').select('photo').eq('user_id',uid).maybeSingle());
    return reply({photo:me?.photo||'',clients:list.map((s:any)=>clientRow(s,books.find((b:any)=>b.lead_id===s.lead.id),stages?.[s.lead.id]))});
