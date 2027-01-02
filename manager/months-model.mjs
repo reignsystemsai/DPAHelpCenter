@@ -6,9 +6,15 @@ export const monthOf = d => ET.format(d).slice(0, 7);
 export const shift = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 export const nameOf = (m, long) => new Date(m + '-15T12:00:00Z').toLocaleDateString('en-US', { month: long ? 'long' : 'short', timeZone: 'UTC' });
 export const rowOf = x => /^closed/i.test(x.stg || '') ? 4 : /^clear/i.test(x.stg || '') ? 3 : /^under/i.test(x.stg || '') ? 2 : (x.tier ?? +x.D) ? 1 : 0;
-// Who the DPA Department works: 100% DPA ready, 100% ready for another program, or one year of taxes short with the credit, income and job history in place. Everyone else is PREPHUB's.
-export const TIERS = ['', '100% DPA ready', '100% ready for another program', 'Only missing 1 year of taxes'];
-export const tierOf = x => x.D ? 1 : Number(x.as?.program_match?.now) > 0 ? 2 : x.cr >= 640 && !x.C && !x.I && !x.J && /^(filed_1_year|only 1 year filed)$/i.test(x.txh || '') ? 3 : 0;
+// Who the DPA Department works, in the order Doug calls them. Everyone else is PREPHUB's.
+// 1: 640+ credit, $70K+ income, two years of taxes and work. 2: 600+ with the taxes and work in place, and money saved. 3: 600+ and $70K+, one year of taxes short.
+export const TIERS = ['', '100% DPA ready', '100% other program', 'Missing 1 year taxes'];
+const two = x => /^(filed_2_years|filed taxes for the last 2 years)$/i.test(x.txh || ''), one = x => /^(filed_1_year|only 1 year filed)$/i.test(x.txh || ''), work = x => /^(employed_2_years|switched_jobs_(continuous_)?2_years|recent_college_graduate|employed past two years)$/i.test(x.jb || '');
+const other = x => x.cr >= 600 && two(x) && work(x) && !(x.cr >= 640 && x.inc >= 70000), kept = x => x.as?.savings_range;
+// Good for another program except for the savings: 'zero' said $0, 'ask' never answered. They live on PREPHUB's Savings page, never on the DPA page.
+export const savingsOf = x => !other(x) || rowOf({ ...x, tier: 0 }) > 1 ? '' : kept(x) === '0' ? 'zero' : kept(x) ? '' : 'ask';
+export const tierOf = x => other(x) ? (savingsOf(x) ? 0 : 2) : x.cr >= 640 && x.inc >= 70000 && two(x) && work(x) ? 1 : x.cr >= 600 && x.inc >= 70000 && one(x) && work(x) ? 3
+  : x.D ? 1 : 0; // anyone PREPHUB brought to 100% another way still belongs here
 // Engaged is something they did themselves after they came in. A call they answered counts. Our own texts and emails don't, and neither does the first look at PREPHUB right after the form.
 const DID = ['pu', 'rc', 'bk', 'ap', 'sb', 'lc', 'rp', 'up', 'dT', 'dI', 'dJ', 'dC', 'rB'];
 export const engagedAt = x => [...DID.flatMap(k => x.e?.[k] || x[k] || []).filter(d => d instanceof Date), ...(x.e?.lg || []).filter(d => d - x.t > 36e5), ...(x.m || []).filter(q => !q.out || (q.ch === 'call' && q.hit)).map(q => q.t)].filter(d => d >= x.t);
