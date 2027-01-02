@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { adminId, adminLead, adminNote } from '../_shared/prephub-admin.ts';
 import { renderDpaEmail, escapeDpaEmail } from '../../../manager/dpa-email-brand.mjs';
 import { dpaEmailPublisher } from '../_shared/dpa-email-publisher.ts';
+import { clientRow, realtorInvite } from './realtor.mjs';
 
 const origins=new Set(['https://www.dpahelpcenter.com','https://dpahelpcenter.com']);
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -13,10 +14,6 @@ const must=(r:any)=>{if(r.error){console.error('prephub-team',r.error.code);thro
 const SHARE='id,lead_id,owner_id,role,see,name,email,status,member_id,sent_at';
 const LEAD='id,lead_id,first_name,last_name,email,city,zip,home_price,credit_score,household_income,employment_history,tax_return_history,current_readiness_score,assessment,nurture_track';
 const nameOf=(l:any)=>[l?.first_name,l?.last_name].filter(Boolean).join(' ')||'A client';
-const AREAS:[string,string][]=[['employment','work history'],['income','income & debt'],['credit','credit'],['taxes','taxes'],['savings','savings & fees']];
-// Five parts, 20% each. The same number the client sees.
-const done=(r:any,k:string)=>k==='savings'?r?.savings===true:Number(r?.sections?.[k])>0;
-
 async function ownLead(uid:string,ref:unknown){let q=db.from('prephub_leads').select(LEAD).eq('user_id',uid);if(typeof ref==='string'&&ref)q=q.eq('lead_id',ref.slice(0,100));return must(await q.order('created_at',{ascending:false}).limit(1).maybeSingle());}
 // The client's own share rows. Only the client can change who is on their PREPHUB.
 async function mine(uid:string,lead:any,role:unknown){if(role!=='co'&&role!=='agent')throw new Problem('Choose who to change.');return must(await db.from('prephub_shares').select(SHARE).eq('lead_id',lead.id).eq('owner_id',uid).eq('role',role).neq('status','off').maybeSingle());}
@@ -29,11 +26,11 @@ async function crew(lead:any,ownerId:string){
 async function send(share:any,lead:any){
  const key=Deno.env.get('RESEND_API_KEY');if(!key)throw new Problem('Invites are not available right now.',503);
  const from=nameOf(lead),first=lead.first_name||from,co=share.role==='co',link='https://www.dpahelpcenter.com/prephub/?invite='+share.id,e=escapeDpaEmail;
- const html=renderDpaEmail({...await dpaEmailPublisher(db,share.email),eyebrow:'YOU’RE INVITED',title:co?`${first} wants to get ready for a home with you.`:`${first} invited you to follow their PREPHUB.`,preheader:'Sign in with an 8-digit code. No password.',
-  bodyHtml:co?`<p>Hi ${e(share.name.split(' ')[0])},</p><p>${e(from)} is getting ready to buy a home with PREPHUB and wants to do it with you. You’ll both see the same plan and work on it together.</p><p>You get your own login. Tap the button, and we’ll send you an 8-digit code. No password.</p>`
-   :`<p>Hi ${e(share.name.split(' ')[0])},</p><p>${e(from)} is getting ready to buy a home with PREPHUB and wants you to follow along as their realtor. You’ll see how ready they are and what’s left.</p><p>You get your own login. Tap the button, and we’ll send you an 8-digit code. No password.</p>`,
-  actions:[{label:co?'Join '+first:'See '+first+'’s progress',url:link}]})+`<p style="font:12px Arial,sans-serif;color:#5B6A8E;text-align:center">If you don’t know ${e(from)}, you can ignore this email.</p>`;
- const r=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(12000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[share.email],reply_to:'info@dpahelpcenter.com',subject:co?`${first} invited you to their PREPHUB`:`${first} wants you to follow their PREPHUB`,html,text:`${from} invited you to their PREPHUB. Join here: ${link}\n\nWe’ll send you an 8-digit code to sign in. No password.\n\nIf you don’t know ${from}, you can ignore this email.`})});
+ const m=co?{eyebrow:'YOU’RE INVITED',title:`${first} wants to get ready for a home with you.`,preheader:'Sign in with an 8-digit code. No password.',subject:`${first} invited you to their PREPHUB`,button:'Join '+first,
+  bodyHtml:`<p>Hi ${e(share.name.split(' ')[0])},</p><p>${e(from)} is getting ready to buy a home with PREPHUB and wants to do it with you. You’ll both see the same plan and work on it together.</p><p>You get your own login. Tap the button, and we’ll send you an 8-digit code. No password.</p>`,text:`${from} invited you to their PREPHUB. Join here: `}
+  :realtorInvite({first,from,name:share.name,esc:e});
+ const html=renderDpaEmail({...await dpaEmailPublisher(db,share.email),eyebrow:m.eyebrow,title:m.title,preheader:m.preheader,bodyHtml:m.bodyHtml,actions:[{label:m.button,url:link}]})+`<p style="font:12px Arial,sans-serif;color:#5B6A8E;text-align:center">If you don’t know ${e(from)}, you can ignore this email.</p>`;
+ const r=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(12000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[share.email],reply_to:'info@dpahelpcenter.com',subject:m.subject,html,text:`${m.text}${link}\n\nWe’ll email you an 8-digit code to sign in.\n\nIf you don’t know ${from}, you can ignore this email.`})});
  if(!r.ok){console.error('prephub-team email',r.status);throw new Problem('We couldn’t send that email. Check the address and try again.',502);}
  must(await db.from('prephub_shares').update({sent_at:new Date().toISOString()}).eq('id',share.id));
 }
@@ -71,10 +68,10 @@ Deno.serve(async(req:Request)=>{
   if(action==='leave'){if(!uuid(body.share))throw new Problem('Choose a PREPHUB.');must(await db.from('prephub_shares').update({status:'off',ended_at:new Date().toISOString()}).eq('id',body.share).eq('member_id',uid));return reply({saved:true});}
   // ---- realtor
   if(action==='clients'){
-   const list=must(await db.from('prephub_shares').select('id,see,accepted_at,lead:prephub_leads(id,first_name,last_name,city,current_readiness_score)').eq('member_id',uid).eq('role','agent').eq('status','on').order('accepted_at',{ascending:false}).limit(300));
-   const books=list.length?must(await db.from('prephub_credit_workbooks').select('lead_id,updated_at,ready:content->credit_inputs->prepHubReadiness').in('lead_id',list.map((s:any)=>s.lead.id))):[];
+   const list=must(await db.from('prephub_shares').select('id,see,accepted_at,lead:prephub_leads(id,first_name,last_name,email,phone,city,zip,home_price,estimated_dpa,credit_score,household_income,employment_history,tax_return_history,assessment,created_at,updated_at)').eq('member_id',uid).eq('role','agent').eq('status','on').order('accepted_at',{ascending:false}).limit(300));
+   const ids=list.map((s:any)=>s.lead.id),[books,stages]:any=ids.length?await Promise.all([db.from('prephub_credit_workbooks').select('lead_id,updated_at,ci:content->credit_inputs,p2:content->prephub2').in('lead_id',ids).then(must),db.rpc('prephub_realtor_stages',{p_leads:ids}).then(must)]):[[],{}];
    const me=must(await db.from('prephub_profiles').select('photo').eq('user_id',uid).maybeSingle());
-   return reply({photo:me?.photo||'',clients:list.map((s:any)=>{const b=books.find((x:any)=>x.lead_id===s.lead.id),q=b?.ready?.sections?b.ready:null;return {id:s.id,n:nameOf(s.lead),city:s.lead.city||'',see:s.see,p:q?AREAS.filter(([k])=>done(q,k)).length*20:Number(s.lead.current_readiness_score)||0,l:q?AREAS.filter(([k])=>!done(q,k)).map(x=>x[1]):[],w:b?.updated_at||s.accepted_at};})});
+   return reply({photo:me?.photo||'',clients:list.map((s:any)=>clientRow(s,books.find((b:any)=>b.lead_id===s.lead.id),stages?.[s.lead.id]))});
   }
   if(action==='client_docs'||action==='client_file'){
    const s=await clientShare(uid,body.share);if(s.see!=='docs')throw new Problem('This client keeps their documents private.',403);

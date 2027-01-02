@@ -13,3 +13,9 @@ test("their answers read in plain words", async () => { const [told] = await ope
 test("a question they never saw says so", async () => { const [told] = await open({ ...b, assessment: {} }, async () => ({})); assert.equal(told["Saved toward a home"], "Not answered"); });
 test("what they agreed to is never guessed", async () => { let [, p] = await open(b, async () => ({ call: "terms", text: "no", app: "Stopped on Borrower" })); assert.deepEqual(p, { Calls: "Only when they call us", Texts: "Didn’t agree", Emails: "No record", Application: "Stopped on Borrower" });
   [, p] = await open(b, async () => ({ call: "stopped", text: "stopped", email: "yes" })); assert.equal(p.Calls, "Asked us to stop"); console.warn = () => {}; [, p] = await open(b, async () => { throw Error("x"); }); assert.equal(p.Calls, "Could not load"); });
+test("savings picked on a call replaces the old exact amount, and a failed save goes back", async () => {
+  const src = readFileSync(new URL("../manager/client-answers.js", import.meta.url), "utf8"), sql = readFileSync(new URL("../supabase/migrations/20270102160000_savings_answer_replaces_amount.sql", import.meta.url), "utf8");
+  assert.match(sql, /p_field='saved' then coalesce\(assessment,'\{\}'::jsonb\)-'savings_amount'/); assert.match(src, /await save\(v\); was = v;/);
+  const [told] = await open({ ...b, assessment: { savings_range: "5000-10000", savings_amount: 0 } }, async () => ({})); assert.equal(told["Saved toward a home"], "$5,000 to $10,000");
+  const [exact] = await open({ ...b, assessment: { savings_range: "5000-10000", savings_amount: 7750 } }, async () => ({})); assert.equal(exact["Saved toward a home"], "$7,750");
+});

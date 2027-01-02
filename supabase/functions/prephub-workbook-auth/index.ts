@@ -40,7 +40,8 @@ Deno.serve(async req=>{
    const code=link.data.properties.email_otp;
    const publisher=await dpaEmailPublisher(db,email);
    // The button opens the code box for this email. It never carries the code, so a forwarded or scanned link can't sign anyone in.
-   const invite=/^[0-9a-f-]{36}$/i.test(clean(body.invite,40))?'?invite='+clean(body.invite,40):'';
+   const inviteId=/^[0-9a-f-]{36}$/i.test(clean(body.invite,40))?clean(body.invite,40):'',invite=inviteId?'?invite='+inviteId:'';
+   const realtor=!!inviteId&&!!(await db.from('prephub_shares').select('id').eq('id',inviteId).eq('email',email).eq('role','agent').neq('status','off').maybeSingle()).data;
    const box='https://www.dpahelpcenter.com/prephub/'+invite+'#code='+btoa(String.fromCharCode(...new TextEncoder().encode(email))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
    // The reset key sits after the #, so it never reaches a server log, and opening the link alone changes nothing.
    if(reset){
@@ -49,7 +50,7 @@ Deno.serve(async req=>{
     const mail=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:note.subject,html:note.html,text:note.text})});
     if(!mail.ok)return reply({error:'The link could not be sent. Please try again later.'},503);return reply(generic);
    }
-   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:`${code} is your PREPHUB sign-in code`,html:renderDpaAccessEmail("workbook-code",{...publisher,code,accessUrl:box}),text:`Your PREPHUB sign-in code is ${code}.\n\nCopy it, then enter it here: ${box}\n\nUse it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
+   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[email],subject:`${code} is your PREPHUB sign-in code`,html:renderDpaAccessEmail("workbook-code",{...publisher,code,realtor,accessUrl:box}),text:`Your PREPHUB sign-in code is ${code}.\n\nCopy it, then enter it here: ${box}\n\nUse it only in PREPHUB. Do not share it with anyone.`})});if(!sent.ok)return reply({error:'The code could not be sent. Please try again later.'},503);return reply(generic);
   }
   if(action==='reset_password'){
    const password=typeof body.password==='string'?body.password:'';if(password.length<8||new TextEncoder().encode(password).length>72)return reply({error:'Use 8 to 72 characters.'},400);

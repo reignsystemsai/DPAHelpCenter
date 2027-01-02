@@ -193,7 +193,7 @@
   <link rel="stylesheet" href="/manager/prephub-call-tracker.css?v=3">
   <link rel="stylesheet" href="/manager/prephub-phase-one.css">
   <link rel="stylesheet" href="/manager/prephub-sections.css?v=20261216-phone1">
-  <link rel="stylesheet" href="/manager/motherboard.css?v=32">
+  <link rel="stylesheet" href="/manager/motherboard.css?v=33">
   <link rel="stylesheet" href="/manager/booked-calls.css?v=3">
   <link rel="stylesheet" href="/manager/nurture-tracks.css?v=92">
   <link rel="manifest" href="/manager/manifest.webmanifest">
@@ -410,7 +410,7 @@
             <div class="crm-board" id="kanbanBoard"></div>
           </section>
 
-          <section class="panel month-panel collapsed" id="monthPanel"><div class="panel-head"><div><h3><button class="forecast-toggle" id="forecastToggle" type="button" aria-expanded="false" aria-label="Month by month"></button>Month by month</h3><small>Who came in each month, and what happened to them.</small></div></div></section>
+          <div id="monthPanel"></div>
         </section>
 
         <section class="view" id="view-credit">
@@ -1553,21 +1553,22 @@
       });
     }
 
-    // The DPA Department holds the people to work now, in three groups, plus anyone already Under Contract or further. Everyone else is in PrepHub.
-    const TIER_NAMES=["","100% DPA ready","100% ready for another program","Only missing 1 year of taxes"];
+    // The DPA Department holds the three kinds of people to work now, plus anyone already Under Contract or further. Everyone else is in PrepHub.
+    const TIER_NAMES=["","100% DPA ready","100% other program","Missing 1 year taxes"];
     function worksHere(lead){return window.mbTier?lead.stage!=="New Leads"&&!!lead.stage||!!window.mbTier(lead.dbId):lead.dpaReady||lead.appStarted==="Yes"}
     window.mbRework=()=>{if(!departmentLeads.length)return;buyers=departmentLeads.filter(worksHere);renderKanban();updateMetrics()};
     window.addEventListener("mb-people",window.mbRework);
     window.addEventListener("mb-hide",()=>renderKanban());
-    // Each group of New Leads is its own card with its own titles. Newest first, by the day they first came in.
-    const openTiers=new Set(); // closed until opened
-    function tierCards(rows,line,head){const at=b=>+(window.mbCame?.(b.dbId)||0);return [1,2,3].map(t=>{const list=rows.filter(b=>window.mbTier(b.dbId)===t).sort((a,b)=>at(b)-at(a));return list.length?`<div class="tier-card ${openTiers.has(t)?"":"shut"}"><button class="crm-tier tier-open" type="button" data-tier="${t}" aria-expanded="${openTiers.has(t)}"><i>${openTiers.has(t)?"−":"+"}</i><strong>${TIER_NAMES[t]}</strong><b>${list.length}</b></button>${head}${list.map(line).join("")}</div>`:""}).join("")}
+    // New Leads is one list: 100% DPA ready first, then other programs, then one year of taxes short, newest first. A tag by the name says which.
+    const nameTags=b=>{const t=window.mbTier?.(b.dbId)||0,now=window.mbScore?.(b.dbId);return t?`<em class="lt lt${t}">${TIER_NAMES[t]}</em>${t===1&&now!=null&&now<100?`<em class="lt lt2">${now}% in PREPHUB</em>`:""}`:""};
+    function tierCards(rows,line,head){const at=b=>+(window.mbCame?.(b.dbId)||0),tier=b=>window.mbTier(b.dbId),list=rows.filter(tier).sort((a,b)=>tier(a)-tier(b)||at(b)-at(a));return list.length?`<div class="tier-card">${head}${list.map(line).join("")}</div>`:""}
     function renderKanban(){
       const ready=buyers.filter(b=>!b.archived&&!window.mbQuiet?.(b.dbId));
       const headers=["Name","Owner","Came_In","lead_Id","Updated_Date","First_Name","Last_Name","Phone","Email","First_Home","City","Zip","Home_Price","Estimated_Dpa","Credit_Score","Household_Income","Employment","Taxes_Filed","Readiness_Score","App_started_confirm","Route","Source"];
       const prepByLeadId=new Map(prepCustomers.map(customer=>[customer.dbId,customer]));
-      const rowValues=b=>[b.name,b.owner,(window.mbCame?.(b.dbId)?cameIn(window.mbCame(b.dbId)):b.cameIn)||"—",b.leadId,b.updated,b.firstName,b.lastName,b.phone,b.email,b.firstHome,b.city,b.zip,b.home,b.dpa,b.credit,b.income,b.employment,b.taxes,`${b.prequalScore}%`,b.appStarted,b.route,prepValue(prepByLeadId.get(b.dbId)||{},"Lead Source")];
-      const line=(b,s)=>`<div class="crm-grid crm-row ${selectedBuyerIds.has(b.id)?"selected":""}" data-buyer="${b.id}" style="--group:${s.color}"><div class="crm-select-cell"><input class="lead-check" type="checkbox" data-buyer="${b.id}" aria-label="Select ${b.name}" ${selectedBuyerIds.has(b.id)?"checked":""}></div>${rowValues(b).map((v,i)=>`<div class="${i===0?"crm-name":""}">${i===0?`<button class="mv-grip" type="button" data-grab="${b.dbId}" title="Grab and move" aria-label="Grab ${b.name}"><i></i></button>${v}`:i===1?ownerButton(b):i===9?`<span class="crm-status ${v==="Yes"?"yes":"no"}">${v}</span>`:i===18?`<span class="crm-status score">${v}</span>`:i===19?`<span class="crm-status ${v==="Yes"?"yes":"no"}">${v}</span>`:v}</div>`).join("")}</div>`;
+      const rowValues=b=>[b.name,b.owner,(window.mbCame?.(b.dbId)?cameIn(window.mbCame(b.dbId)):b.cameIn)||"—",b.leadId,b.updated,b.firstName,b.lastName,b.phone,b.email,b.firstHome,b.city,b.zip,b.home,b.dpa,b.credit,b.income,b.employment,b.taxes,`${window.mbScore?.(b.dbId)??b.prequalScore}%`,b.appStarted,b.route,prepValue(prepByLeadId.get(b.dbId)||{},"Lead Source")];
+      const line=(b,s)=>`<div class="crm-grid crm-row ${selectedBuyerIds.has(b.id)?"selected":""}" data-buyer="${b.id}" style="--group:${s.color}"><div class="crm-select-cell"><input class="lead-check" type="checkbox" data-buyer="${b.id}" aria-label="Select ${b.name}" ${selectedBuyerIds.has(b.id)?"checked":""}></div>${rowValues(b).map((v,i)=>`<div class="${i===0?"crm-name":""}">${i===0?`<button class="mv-grip" type="button" data-grab="${b.dbId}" title="Grab and move" aria-label="Grab ${b.name}"><i></i></button><span class="ln">${v}${s.name==="New Leads"?nameTags(b):""}</span>`:i===1?ownerButton(b):i===9?`<span class="crm-status ${v==="Yes"?"yes":"no"}">${v}</span>`:i===18?`<span class="crm-status score">${v}</span>`:i===19?`<span class="crm-status ${v==="Yes"?"yes":"no"}">${v}</span>`:v}</div>`).join("")}</div>`;
+      const slid=kanban.querySelector(".tier-card")?.scrollLeft||0;
       kanban.innerHTML=stages.map(s=>{const rows=ready.filter(b=>b.stage===s.name);return `<section class="crm-group ${collapsedStages.has(s.name)?"collapsed":""} ${workflowStages.has(s.name)?"workflow-mode":""}" data-stage="${s.name}" data-drop="|${stages.indexOf(s)+1}" style="--group:${s.color}"><div class="crm-group-title"><button class="crm-collapse" type="button" aria-expanded="${!collapsedStages.has(s.name)}"><span class="crm-arrow">⌄</span>${s.name}</button><button class="workflow-toggle ${workflowStages.has(s.name)?"active":""}" type="button" data-workflow-stage="${s.name}">${workflowStages.has(s.name)?"LEAD VIEW":"WORKFLOW"}</button></div><div class="crm-grid crm-head"><div class="crm-select-cell"><input class="stage-check" type="checkbox" data-stage="${s.name}" aria-label="Select all ${s.name} leads" ${rows.length&&rows.every(b=>selectedBuyerIds.has(b.id))?"checked":""}></div>${headers.map(h=>`<div>${h}</div>`).join("")}</div><div class="group-body">${s.name==="New Leads"&&window.mbTier?tierCards(rows,b=>line(b,s),`<div class="crm-grid crm-head tier-head"><div class="crm-select-cell"></div>${headers.map(h=>`<div>${h}</div>`).join("")}</div>`):rows.map(b=>line(b,s)).join("")}</div><div class="stage-workflow">${rows.length?rows.map(workflowCard).join(""):`<div class="workflow-empty">No buyers are in ${s.name} yet. Their workflows will move here with them.</div>`}</div></section>`}).join("");
       kanban.querySelectorAll(".crm-group").forEach(group=>{const stage=group.dataset.stage,toggle=group.querySelector(".workflow-toggle"),leadToggle=group.querySelector(".crm-collapse"),workflowOpen=workflowStages.has(stage);leadToggle.innerHTML=`<span class="crm-arrow">${workflowOpen?"›":"⌄"}</span>${stage}`;leadToggle.setAttribute("aria-expanded",String(!workflowOpen));toggle.hidden=false;toggle.innerHTML=`<span aria-hidden="true">${workflowOpen?"⌄":"›"}</span> Transaction Workflow`});
       kanban.querySelectorAll(".crm-collapse").forEach(button=>button.addEventListener("click",()=>{const group=button.closest(".crm-group"),stage=group.dataset.stage;if(workflowStages.has(stage)){workflowStages.delete(stage);collapsedStages.delete(stage);renderKanban();return}const isCollapsed=group.classList.toggle("collapsed");button.setAttribute("aria-expanded",String(!isCollapsed));isCollapsed?collapsedStages.add(stage):collapsedStages.delete(stage)}));
@@ -1576,12 +1577,12 @@
       kanban.querySelectorAll("[data-workflow-field]").forEach(input=>{input.addEventListener("click",e=>e.stopPropagation());input.addEventListener("change",async()=>{const b=buyers.find(x=>x.id===Number(input.dataset.buyer));if(!b)return;const field=input.dataset.workflowField,value=input.value.trim()||"—";b[field]=value;b.transactionWorkflow={...(b.transactionWorkflow||{}),[field]:value};const approval=field==="preapprovalReceived";await updateLeadOperation(b,{transaction_workflow:b.transactionWorkflow,...(approval?{preapproval_received:value==="Yes"}:{})});if(approval){const {data:saved}=await supabaseClient.from("lead_operations").select("transaction_workflow").eq("lead_id",b.dbId).maybeSingle();if(saved?.transaction_workflow){b.transactionWorkflow=saved.transaction_workflow;b.realtorName=saved.transaction_workflow.realtorName||"—";b.realtorPhone=saved.transaction_workflow.realtorPhone||"—"}}renderKanban();showToast(`${b.name}'s transaction information was saved live.`)})});
       kanban.querySelectorAll("[data-pull-contract]").forEach(button=>button.addEventListener("click",e=>{e.stopPropagation();const b=buyers.find(x=>x.id===Number(button.dataset.pullContract));if(b.uploadedContractAddress){b.propertyAddress=b.uploadedContractAddress;renderKanban();showToast(`Property address pulled from ${b.name}'s PrepHub contract.`)}else showToast(`No property address was found in ${b.name}'s uploaded PrepHub documents yet.`)}));
       kanban.querySelectorAll("[data-run-daisy]").forEach(button=>button.addEventListener("click",e=>{e.stopPropagation();const b=buyers.find(x=>x.id===Number(button.dataset.runDaisy)),task=daisyNextTask(b);showToast(`${task} is Daisy's next task for ${b.name}. Live calls and emails will connect after workflow approval.`)}));
-      kanban.querySelectorAll(".tier-open").forEach(button=>button.addEventListener("click",()=>{const t=Number(button.dataset.tier),on=!openTiers.has(t);on?openTiers.add(t):openTiers.delete(t);button.setAttribute("aria-expanded",String(on));button.querySelector("i").textContent=on?"−":"+";button.parentElement.classList.toggle("shut",!on)}));
       kanban.querySelectorAll(".lead-check").forEach(check=>{check.addEventListener("click",e=>e.stopPropagation());check.addEventListener("change",()=>{const id=Number(check.dataset.buyer);check.checked?selectedBuyerIds.add(id):selectedBuyerIds.delete(id);renderKanban()})});
       kanban.querySelectorAll(".stage-check").forEach(check=>{const rows=ready.filter(b=>b.stage===check.dataset.stage),selected=rows.filter(b=>selectedBuyerIds.has(b.id));check.indeterminate=selected.length>0&&selected.length<rows.length;check.addEventListener("change",()=>{rows.forEach(b=>check.checked?selectedBuyerIds.add(b.id):selectedBuyerIds.delete(b.id));renderKanban()})});
       kanban.querySelectorAll(".crm-row").forEach(row=>{row.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",row.dataset.buyer));row.addEventListener("click",()=>openBuyer(row.dataset.buyer))});
       kanban.querySelectorAll(".owner-assign").forEach(button=>{button.addEventListener("mousedown",e=>e.stopPropagation());button.addEventListener("click",e=>{e.stopPropagation();openOwner(button.dataset.buyer)})});
       kanban.querySelectorAll(".crm-group").forEach(group=>{group.addEventListener("dragover",e=>{e.preventDefault();group.classList.add("drag-over")});group.addEventListener("dragleave",()=>group.classList.remove("drag-over"));group.addEventListener("drop",async e=>{e.preventDefault();group.classList.remove("drag-over");const b=buyers.find(x=>x.id===Number(e.dataTransfer.getData("text/plain")));if(b){b.stage=group.dataset.stage;renderKanban();updateMetrics();await updateLeadOperation(b,{pipeline_stage:b.stage});showToast(`${b.name} moved to ${b.stage} and saved live.`)}})});
+      const again=kanban.querySelector(".tier-card");if(again)again.scrollLeft=slid;
       updateBatchBar();
     }
     function ownerButton(b){const p=partners.find(x=>x.name===b.owner),avatar=p?.avatar?`<img src="${p.avatar}" alt="">`:p?.initials||"+";return `<button class="owner-assign" type="button" draggable="false" data-buyer="${b.id}" title="Assign owner"><span class="owner-avatar ${p?"":"unassigned"}">${avatar}</span><span>${p?safeHtml(p.name):"Assign"}</span></button>`}
@@ -2035,7 +2036,7 @@
         window.mountPrepHubApplicationReview?.(drawerContent,supabaseClient,b.dbId);
         const back=document.createElement("a");back.className="btn prephub-back";back.href="/prephub/?admin="+encodeURIComponent(b.dbId);back.target="_blank";back.rel="noopener";back.textContent="Open their PREPHUB";back.style.cssText="display:block;margin:14px 0;padding:14px 18px;border-radius:10px;background:#D22630;color:#fff;font-size:16px;font-weight:700;text-align:center;text-decoration:none";drawerContent.querySelector(".drawer-sub")?.after(back);
       }
-      if(b.dbId)window.mountClientAnswers?.(drawerContent,b,async id=>{const {data,error}=await supabaseClient.rpc("manager_client_say",{p_lead:id});if(error)throw error;return data});
+      if(b.dbId)window.mountClientAnswers?.(drawerContent,b,async id=>{const {data,error}=await supabaseClient.rpc("manager_client_say",{p_lead:id});if(error)throw error;return data},window.mbSavings?v=>window.mbSavings(b.dbId,v,b):null);
       document.getElementById("buyerWebinarActivity").addEventListener("click",()=>openLeadWebinarActivity(b.dbId));
       drawerContent.querySelectorAll("[data-doc-action]").forEach(button=>button.addEventListener("click",()=>showToast(button.dataset.docAction==="missing"?`${button.dataset.docName}: upload request is ready for the buyer's PrepHub.`:`${button.dataset.docName}: opening the mirrored PrepHub file.`)));
       drawerContent.querySelectorAll(".drawer-section-toggle").forEach(button=>button.addEventListener("click",()=>{const section=button.closest(".drawer-section"),collapsed=section.classList.toggle("collapsed");button.setAttribute("aria-expanded",String(!collapsed))}));
@@ -2592,7 +2593,6 @@
     document.getElementById("trashClose").addEventListener("click",closeTrash);
     document.getElementById("trashLayer").addEventListener("click",e=>{if(e.target.id==="trashLayer")closeTrash()});
     document.getElementById("batchClear").addEventListener("click",()=>{selectedBuyerIds.clear();selectedPrepIds.clear();selectedHeluxIds[activeHeluxBoard].clear();renderKanban();renderCredit();renderTax();renderReview();renderPrep();renderHelux()});
-    document.getElementById("forecastToggle").addEventListener("click",()=>{const panel=document.getElementById("monthPanel"),collapsed=panel.classList.toggle("collapsed"),button=document.getElementById("forecastToggle");button.setAttribute("aria-expanded",String(!collapsed));button.setAttribute("aria-label",`${collapsed?"Expand":"Collapse"} month by month`)});
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&leadEntryLayer.classList.contains("open"))closeLeadEntry();else if(e.key==="Escape"&&deleteLayer.classList.contains("open"))closeDelete();else if(e.key==="Escape"&&document.getElementById("trashLayer").classList.contains("open"))closeTrash();else if(e.key==="Escape"&&ownerLayer.classList.contains("open"))closeOwner();else if(e.key==="Escape"&&drawer.classList.contains("open"))document.getElementById("drawerClose").click()});
     const managerEmail=document.getElementById("managerEmail"),managerCode=document.getElementById("managerCode"),managerCodeField=document.getElementById("managerCodeField"),managerSendActions=document.getElementById("managerSendActions"),managerVerifyActions=document.getElementById("managerVerifyActions"),managerAuthMessage=document.getElementById("managerAuthMessage");
     const managerSendButtons=["managerSendCode","managerResendCode"].map(id=>document.getElementById(id));
@@ -2663,7 +2663,7 @@
 <script src="/manager/call-history.js?v=20261216-brand"></script>
 <script src="/manager/marketing-attribution.js?v=20261214-ladder-live" type="module"></script>
 <script src="/manager/application-review.js?v=5"></script>
-<script src="/manager/client-answers.js?v=1"></script>
+<script src="/manager/client-answers.js?v=2"></script>
 <script src="/manager/funnel-dashboard.js?v=5" type="module"></script>
 <script src="/manager/prephub-self-audit.js?v=14" type="module"></script>
 <script src="/manager/business-alerts.mjs?v=2" type="module"></script>
@@ -2679,7 +2679,7 @@
   <link rel="stylesheet" href="/manager/upcoming-slides.css?v=1"><script type="module" src="/manager/upcoming-slides.mjs?v=1"></script>
 <link rel="stylesheet" href="/manager/referral-agreements.css?v=2">
 <link rel="stylesheet" href="/manager/house.css?v=2">
-<link rel="stylesheet" href="/manager/boards.css?v=2">
+<link rel="stylesheet" href="/manager/boards.css?v=4">
 <link rel="stylesheet" href="/manager/call-journey.css?v=3">
 <link rel="stylesheet" href="/manager/mobile.css?v=3">
 <script type="module" src="/manager/referral-agreements.mjs?v=2"></script>
@@ -2689,19 +2689,19 @@
 <link rel="stylesheet" href="/manager/scenario-desk.css?v=5">
 <script type="module" src="/manager/scenario-desk.mjs?v=11"></script>
 <link rel="stylesheet" href="/manager/program-tracks.css?v=3">
-<script type="module" src="/manager/program-tracks.mjs?v=13"></script>
+<script type="module" src="/manager/program-tracks.mjs?v=14"></script>
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-2"></script>
-<script type="module" src="/manager/motherboard.mjs?v=109"></script>
+<script type="module" src="/manager/motherboard.mjs?v=112"></script>
 <script type="module" src="/manager/mobile.mjs?v=1"></script>
 <script type="module" src="/manager/house.mjs?v=1"></script>
 <script type="module" src="/manager/call-journey.mjs?v=4"></script>
 <script type="module" src="/manager/boards.mjs?v=2"></script>
 <script src="/manager/realtor-tools.js?v=3"></script>
 
-<link rel="stylesheet" href="/manager/months.css?v=1">
-<script type="module" src="/manager/months-page.mjs?v=1"></script>
-<link rel="stylesheet" href="/manager/plus.css?v=1">
+<link rel="stylesheet" href="/manager/months.css?v=4">
+<script type="module" src="/manager/months-page.mjs?v=3"></script>
+<link rel="stylesheet" href="/manager/plus.css?v=2">
 </body>
 </html>
