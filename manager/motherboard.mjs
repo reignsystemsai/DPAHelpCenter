@@ -458,7 +458,7 @@ const referrals = only => {
   return box;
 };
 
-// Credit mirrors CreditLeve CRM 2: same stages, points and people. Read-only here; Bobby works it in CreditLeve.
+// Credit mirrors CreditLeve CRM 2: same stages, points and people. Read-only here; it is worked in CreditLeve.
 const STAGES = [
   ['new', 'Not called', '#2B9BD7', "Haven't been called yet. Call, text and email them."], ['eng', 'Engaged', '#0B2A6B', 'They picked up. Get their credit report.'],
   ['proc', 'Processing', '#F5D21F', 'Credit report in. Finish their points and close them.'], ['closed', 'Closed', '#1F8A5B', 'Paid. They signed up.'],
@@ -751,7 +751,7 @@ const page = {
     const g = (t, nt, f, k, s) => group('h' + t, t, nt, act.filter(f), k, st(act.filter(f)), s);
     return [pulse(), bar(PAST(), () => 1, x => inT(x.t)), note(() => 1),
       tiles([['New clients', L.filter(x => inT(x.t)).length], ['Calls booked', n('bk')], ['Picked up', n('pu')], ['Reports collected', n('rc')], ['Texts sent', L.reduce((q, x) => q + x.tx.filter(inT).length, 0)], ['Calls coming up', new Set(L.filter(x => x.nx > new Date()).map(x => x.em || x.id)).size]]),
-      split(), daisyCalendar(), ...[prepLists()].filter(Boolean), referrals(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'Bobby, from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
+      split(), daisyCalendar(), ...[prepLists()].filter(Boolean), referrals(), g('DPA Department', '100% ready buyers', x => x.D, 'D'), g('PREPHUB', 'everyone under 100%', x => !x.D, 'P'), g('Credit', 'from CreditLeve', x => x.C && !x.D, 'C', 1), g('Taxes', 'last 2 returns filed and uploaded', x => x.T && !x.D, 'T', 1),
       g('Income', 'income, debts and work history', x => x.R && !x.D, 'R', 1), m];
   },
   prephub() {
