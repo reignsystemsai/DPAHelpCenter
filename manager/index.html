@@ -2036,7 +2036,7 @@
         window.mountPrepHubApplicationReview?.(drawerContent,supabaseClient,b.dbId);
         const back=document.createElement("a");back.className="btn prephub-back";back.href="/prephub/?admin="+encodeURIComponent(b.dbId);back.target="_blank";back.rel="noopener";back.textContent="Open their PREPHUB";back.style.cssText="display:block;margin:14px 0;padding:14px 18px;border-radius:10px;background:#D22630;color:#fff;font-size:16px;font-weight:700;text-align:center;text-decoration:none";drawerContent.querySelector(".drawer-sub")?.after(back);
       }
-      if(b.dbId)window.mountClientAnswers?.(drawerContent,b,async id=>{const {data,error}=await supabaseClient.rpc("manager_client_say",{p_lead:id});if(error)throw error;return data});
+      if(b.dbId)window.mountClientAnswers?.(drawerContent,b,async id=>{const {data,error}=await supabaseClient.rpc("manager_client_say",{p_lead:id});if(error)throw error;return data},window.mbSavings?v=>window.mbSavings(b.dbId,v,b):null);
       document.getElementById("buyerWebinarActivity").addEventListener("click",()=>openLeadWebinarActivity(b.dbId));
       drawerContent.querySelectorAll("[data-doc-action]").forEach(button=>button.addEventListener("click",()=>showToast(button.dataset.docAction==="missing"?`${button.dataset.docName}: upload request is ready for the buyer's PrepHub.`:`${button.dataset.docName}: opening the mirrored PrepHub file.`)));
       drawerContent.querySelectorAll(".drawer-section-toggle").forEach(button=>button.addEventListener("click",()=>{const section=button.closest(".drawer-section"),collapsed=section.classList.toggle("collapsed");button.setAttribute("aria-expanded",String(!collapsed))}));
@@ -2663,7 +2663,7 @@
 <script src="/manager/call-history.js?v=20261216-brand"></script>
 <script src="/manager/marketing-attribution.js?v=20261214-ladder-live" type="module"></script>
 <script src="/manager/application-review.js?v=5"></script>
-<script src="/manager/client-answers.js?v=1"></script>
+<script src="/manager/client-answers.js?v=2"></script>
 <script src="/manager/funnel-dashboard.js?v=5" type="module"></script>
 <script src="/manager/prephub-self-audit.js?v=14" type="module"></script>
 <script src="/manager/business-alerts.mjs?v=2" type="module"></script>
@@ -2693,14 +2693,14 @@
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-2"></script>
-<script type="module" src="/manager/motherboard.mjs?v=111"></script>
+<script type="module" src="/manager/motherboard.mjs?v=112"></script>
 <script type="module" src="/manager/mobile.mjs?v=1"></script>
 <script type="module" src="/manager/house.mjs?v=1"></script>
 <script type="module" src="/manager/call-journey.mjs?v=4"></script>
 <script type="module" src="/manager/boards.mjs?v=2"></script>
 <script src="/manager/realtor-tools.js?v=3"></script>
 
-<link rel="stylesheet" href="/manager/months.css?v=3">
+<link rel="stylesheet" href="/manager/months.css?v=4">
 <script type="module" src="/manager/months-page.mjs?v=3"></script>
 <link rel="stylesheet" href="/manager/plus.css?v=2">
 </body>
