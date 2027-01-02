@@ -59,14 +59,6 @@
 
 /* Top button, forecast and the bar that appears when leads are ticked */
 .mb-on #view-crm .page-head .primary{white-space:nowrap}
-.mb-on #monthPanel .panel-head{padding:18px 24px!important}.mb-on #monthPanel{border-radius:22px!important;background:rgba(255,255,255,.9)!important;box-shadow:0 12px 34px rgba(2,17,36,.07)!important;overflow:hidden!important}
-.mb-on #monthPanel .panel-head>div{position:relative;width:100%;padding-right:44px}
-.mb-on #monthPanel .forecast-toggle{position:absolute;inset:0;width:100%;height:100%;margin:0;background:none;font-size:0;transform:none!important}
-.mb-on #monthPanel .forecast-toggle::after{content:"";position:absolute;right:4px;top:50%;width:9px;height:9px;margin-top:-3px;border:solid #D22630;border-width:0 2px 2px 0;transform:rotate(225deg)}.mb-on #monthPanel.collapsed .forecast-toggle::after{transform:rotate(45deg);margin-top:-8px}
-.mb-on #monthPanel .month-strip{padding:4px 24px 14px;gap:12px;grid-template-columns:repeat(12,minmax(150px,1fr));scrollbar-width:none}
-.mb-on #monthPanel .month-card{padding:16px!important;background:#F3F6FF!important;box-shadow:none!important}.mb-on #monthPanel .month-card.active{background:#021124!important}.mb-on #monthPanel .month-card.active *{color:#fff!important}
-.mb-on #monthPanel .month-card b{font:700 13px Inter,Arial,sans-serif;text-transform:none;color:#5A6478}.mb-on #monthPanel .month-card strong{font:300 22px Inter,Arial,sans-serif}
-.mb-on #monthPanel .carry-note{padding:0 24px 20px;font:500 12.5px Inter,Arial,sans-serif}
 .mb-on .batch-bar{border:0;border-radius:20px;padding:10px 14px;background:rgba(255,255,255,.88)}.mb-on .batch-bar :is(.batch-count,.batch-action,.batch-move,.batch-month){font:700 13px Inter,Arial,sans-serif}
 @media(max-width:760px){
   .mb-on :is(#view-crm,#view-credit,#view-tax,#view-review) .ldb.ldb :is(.crm-group-title,.credit-group-title){padding:16px 18px!important}

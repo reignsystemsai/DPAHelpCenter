@@ -410,7 +410,7 @@
             <div class="crm-board" id="kanbanBoard"></div>
           </section>
 
-          <section class="panel month-panel collapsed" id="monthPanel"><div class="panel-head"><div><h3><button class="forecast-toggle" id="forecastToggle" type="button" aria-expanded="false" aria-label="Month by month"></button>Month by month</h3><small>Who came in each month, and what happened to them.</small></div></div></section>
+          <div id="monthPanel"></div>
         </section>
 
         <section class="view" id="view-credit">
@@ -2592,7 +2592,6 @@
     document.getElementById("trashClose").addEventListener("click",closeTrash);
     document.getElementById("trashLayer").addEventListener("click",e=>{if(e.target.id==="trashLayer")closeTrash()});
     document.getElementById("batchClear").addEventListener("click",()=>{selectedBuyerIds.clear();selectedPrepIds.clear();selectedHeluxIds[activeHeluxBoard].clear();renderKanban();renderCredit();renderTax();renderReview();renderPrep();renderHelux()});
-    document.getElementById("forecastToggle").addEventListener("click",()=>{const panel=document.getElementById("monthPanel"),collapsed=panel.classList.toggle("collapsed"),button=document.getElementById("forecastToggle");button.setAttribute("aria-expanded",String(!collapsed));button.setAttribute("aria-label",`${collapsed?"Expand":"Collapse"} month by month`)});
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&leadEntryLayer.classList.contains("open"))closeLeadEntry();else if(e.key==="Escape"&&deleteLayer.classList.contains("open"))closeDelete();else if(e.key==="Escape"&&document.getElementById("trashLayer").classList.contains("open"))closeTrash();else if(e.key==="Escape"&&ownerLayer.classList.contains("open"))closeOwner();else if(e.key==="Escape"&&drawer.classList.contains("open"))document.getElementById("drawerClose").click()});
     const managerEmail=document.getElementById("managerEmail"),managerCode=document.getElementById("managerCode"),managerCodeField=document.getElementById("managerCodeField"),managerSendActions=document.getElementById("managerSendActions"),managerVerifyActions=document.getElementById("managerVerifyActions"),managerAuthMessage=document.getElementById("managerAuthMessage");
     const managerSendButtons=["managerSendCode","managerResendCode"].map(id=>document.getElementById(id));
@@ -2679,7 +2678,7 @@
   <link rel="stylesheet" href="/manager/upcoming-slides.css?v=1"><script type="module" src="/manager/upcoming-slides.mjs?v=1"></script>
 <link rel="stylesheet" href="/manager/referral-agreements.css?v=2">
 <link rel="stylesheet" href="/manager/house.css?v=2">
-<link rel="stylesheet" href="/manager/boards.css?v=2">
+<link rel="stylesheet" href="/manager/boards.css?v=3">
 <link rel="stylesheet" href="/manager/call-journey.css?v=3">
 <link rel="stylesheet" href="/manager/mobile.css?v=3">
 <script type="module" src="/manager/referral-agreements.mjs?v=2"></script>
@@ -2693,15 +2692,15 @@
 <script src="/manager/nancy-nurture.js?v=20261214-design"></script>
 <script src="/manager/prephub-eod.js?v=20261214-design"></script>
 <script type="module" src="/manager/prephub-live-manager.mjs?v=event-page-2"></script>
-<script type="module" src="/manager/motherboard.mjs?v=109"></script>
+<script type="module" src="/manager/motherboard.mjs?v=110"></script>
 <script type="module" src="/manager/mobile.mjs?v=1"></script>
 <script type="module" src="/manager/house.mjs?v=1"></script>
 <script type="module" src="/manager/call-journey.mjs?v=4"></script>
 <script type="module" src="/manager/boards.mjs?v=2"></script>
 <script src="/manager/realtor-tools.js?v=3"></script>
 
-<link rel="stylesheet" href="/manager/months.css?v=1">
-<script type="module" src="/manager/months-page.mjs?v=1"></script>
-<link rel="stylesheet" href="/manager/plus.css?v=1">
+<link rel="stylesheet" href="/manager/months.css?v=2">
+<script type="module" src="/manager/months-page.mjs?v=2"></script>
+<link rel="stylesheet" href="/manager/plus.css?v=2">
 </body>
 </html>
