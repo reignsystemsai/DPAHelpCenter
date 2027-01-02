@@ -468,7 +468,8 @@ const SKIP=/\b(rent|verizon|t-?mobile|at&t|cell|phone|electric|power|water|gas b
 // Their credit reports are already here. One tap brings in the debts; they check each payment.
 const repsIn=()=>{const xt=new Set(credNow().extra||[]);return readsOf('credit_report').filter(r=>here2(r.id)&&!xt.has(r.id)&&r.sure!==false);};
 const pullNow=()=>{const n=S.debts.length;for(const r of repsIn())if(!(S.pulled||[]).includes(r.id))fillFrom(r,KIND2.credit_report,r.id);return S.debts.length-n;};
-function canPull(){const keep=JSON.stringify(S.debts),was=S.pulled?[...S.pulled]:null,n=pullNow();S.debts=JSON.parse(keep);if(was)S.pulled=was;else delete S.pulled;return n;}
+// Counts on a copy, so looking never touches the list on the page.
+function canPull(){const real=S.debts,was=S.pulled?[...S.pulled]:null;S.debts=JSON.parse(JSON.stringify(real));const n=pullNow();S.debts=real;if(was)S.pulled=was;else delete S.pulled;return n;}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-pull]'))return;pullNow();S.all=false;debts();calc();paint(1);window.changed?.();$('debts').scrollIntoView({behavior:'smooth',block:'start'});});
 function pullCard(){const n=canPull(),got=S.debts.filter(d=>d.src).length;return n?`<div class="pullc"><div><b>Your credit reports are already here.</b><p>We found ${n} ${n===1?'debt':'debts'} on them. Pull ${n===1?'it':'them'} in, then check each payment.</p></div><button class="btn red" data-pull="1">Pull from my credit reports →</button></div>`:got?`<div class="pullc y"><div><b>${CK} ${got} ${got===1?'debt':'debts'} from your credit reports</b></div></div>`:'';}
 function debts(){const l=S.debts,skip=Income.shortOut(S.people.reduce((n,p)=>n+Income.person(p,Y).total,0),l),ok=l.filter(d=>d.ok).length;
@@ -1044,6 +1045,8 @@ function fillFrom(r,src,id){if(id&&inMisc(id))return [];const out=[],[p,j]=id&&j
  if(r.kind==='pay_stub'&&r.sure!==false)put(j,'freq',oftenOf(j,r),'How often you’re paid',Income.FREQ[oftenOf(j,r)]?.[0]);
  if(r.kind==='w2'&&r.wages){const k=+r.year===Y?'w1':+r.year===Y-1?'w2':'';if(k)put(j,k,nn(r.wages).toLocaleString('en-US'),r.year+' W-2',usd(nn(r.wages)));}
  if(r.kind==='credit_report'){if(id&&!(S.pulled??=[]).includes(id))S.pulled.push(id);const had=[...S.debts],used=new Set();for(const d of r.debts||[]){
+  // Same kind of debt with the same balance is the same debt, whatever they named it.
+  const b0=nn(d.balance)>0&&had.find(x=>!used.has(x)&&x.k===(d.type||'loan')&&[x.bal,x.owe].some(v=>nn(v)===nn(d.balance)));if(b0){used.add(b0);if(!b0.owe)b0.owe=String(d.balance);continue;}
   // The other bureaus list the same debts, often a few dollars apart. Each one we already have can match once.
   const m0=had.find(x=>!used.has(x)&&twin(x,d));if(m0){used.add(m0);if(!m0.owe&&nn(d.balance))m0.owe=String(d.balance);if(m0.src&&!m0.ok&&!nn(m0.pay)&&nn(d.monthly)){m0.pay=String(d.monthly);m0.bal='';}continue;}
   // Past due with no payment set isn't a monthly bill. Same lender with the same payment or balance is already here.
