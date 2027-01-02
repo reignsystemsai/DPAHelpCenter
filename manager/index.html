@@ -1557,9 +1557,10 @@
     const TIER_NAMES=["","100% DPA ready","100% ready for another program","Only missing 1 year of taxes"];
     function worksHere(lead){return window.mbTier?lead.stage!=="New Leads"&&!!lead.stage||!!window.mbTier(lead.dbId):lead.dpaReady||lead.appStarted==="Yes"}
     window.addEventListener("mb-people",()=>{if(!departmentLeads.length)return;buyers=departmentLeads.filter(worksHere);renderKanban();updateMetrics()});
+    window.addEventListener("mb-hide",()=>renderKanban());
     function byTier(rows,stage){if(stage!=="New Leads"||!window.mbTier)return rows.map(b=>({b}));return [1,2,3].flatMap(t=>{const list=rows.filter(b=>window.mbTier(b.dbId)===t);return list.length?[{t,n:list.length},...list.map(b=>({b}))]:[]})}
     function renderKanban(){
-      const ready=buyers.filter(b=>!b.archived);
+      const ready=buyers.filter(b=>!b.archived&&!window.mbQuiet?.(b.dbId));
       const headers=["Name","Owner","Came_In","lead_Id","Updated_Date","First_Name","Last_Name","Phone","Email","First_Home","City","Zip","Home_Price","Estimated_Dpa","Credit_Score","Household_Income","Employment","Taxes_Filed","Readiness_Score","App_started_confirm","Route","Source"];
       const prepByLeadId=new Map(prepCustomers.map(customer=>[customer.dbId,customer]));
       const rowValues=b=>[b.name,b.owner,b.cameIn||"—",b.leadId,b.updated,b.firstName,b.lastName,b.phone,b.email,b.firstHome,b.city,b.zip,b.home,b.dpa,b.credit,b.income,b.employment,b.taxes,`${b.prequalScore}%`,b.appStarted,b.route,prepValue(prepByLeadId.get(b.dbId)||{},"Lead Source")];

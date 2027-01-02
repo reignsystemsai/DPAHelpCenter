@@ -1,4 +1,4 @@
-import { ROWS, engagedAt, nameOf, shift, tank } from './months-model.mjs?v=1';
+import { ROWS, engagedAt, hiding, setHiding, nameOf, shift, tank } from './months-model.mjs?v=1';
 import { mover } from './mover.mjs?v=1';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; e.append(...k.flat().filter(x => x != null && x !== '')); return e; };
 const B = (c, run, ...k) => { const b = H('button', c, ...k); b.type = 'button'; b.onclick = run; return b; };
@@ -8,7 +8,7 @@ const day = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' 
 const people = (n, one = 'person', many = 'people') => n + ' ' + (n === 1 ? one : many);
 // mark(id, month, act, row) keeps a move: 'go' sends them on from that month, 'stay' brings them back to it. open(x) opens that client's file.
 export function months(root, { mark, open = () => {}, stage = async () => {}, marks = {}, now = () => new Date() }) {
-  let P = [], year = +new Date(now()).getFullYear(), at = '', row = -1, note = '', seek = true, hide = false; try { hide = localStorage.getItem('mt-hide') === '1'; } catch { /* Shows everyone. */ } const shown = new Set(['engaged']);
+  let P = [], year = +new Date(now()).getFullYear(), at = '', row = -1, note = '', seek = true, hide = hiding(); addEventListener('mb-hide', () => { hide = hiding(); draw(); }); const shown = new Set(['engaged']);
   const put = async (p, month, act, done) => { const id = p.x.id; try { await mark(id, month, act, p.row); const k = marks[id] ||= {}; Object.keys(k).forEach(m => { if (m > month) delete k[m]; }); k[month] = { act, row: p.row }; note = `${p.x.n} is ${done}.`; last.undo = null; } catch (e) { note = e.message || 'That didn’t save. Try again.'; } draw(); };
   const last = { undo: null };
   const where = id => { const t = tank(P, marks, new Date(now())); return t.find(id); };
@@ -40,7 +40,7 @@ export function months(root, { mark, open = () => {}, stage = async () => {}, ma
       ...steps.flatMap(([l, r]) => [H('span', 'mt-r', l), ...cols.map(m => { const n = (hide ? S[m].lit : S[m].rows)[r], g = S[m].gone[r], c = B('mt-x' + (m === at ? ' on' : '') + (m === at && row === r ? ' pick' : '') + (r === 4 && n ? ' won' : ''), () => pick(m, row === r && m === at ? -1 : r), n ? H('b', '', n) : g ? '' : H('u'), n ? H('em', '', n === 1 ? 'person' : 'people') : null, g ? H('em', '', g + ' moved →') : null); c.dataset.drop = m + '|' + r; c.setAttribute('aria-label', `${nameOf(m, 1)}, ${l}: ${n} here, ${g} moved on`); return c; })]));
     grid.style.setProperty('--n', cols.length);
     const inRow = p => row < 0 || p.row === row, past = at < t.today, next = nameOf(shift(at, 1), 1), by = k => s.all.filter(p => p.state === k && inRow(p)).sort((a, b) => b.row - a.row || b.x.t - a.x.t);
-    const off = s.all.filter(p => ['quiet', 'stayed'].includes(p.state)).length, flip = B('mt-go' + (hide ? ' o' : ''), () => { hide = !hide; try { localStorage.setItem('mt-hide', hide ? '1' : '0'); } catch { /* This visit only. */ } draw(); }, hide ? 'Show everyone' : 'Hide not engaged'); flip.setAttribute('aria-pressed', hide);
+    const off = s.all.filter(p => ['quiet', 'stayed'].includes(p.state)).length, flip = B('mt-go' + (hide ? ' o' : ''), () => setHiding(!hide), hide ? 'Show everyone' : 'Hide not engaged'); flip.setAttribute('aria-pressed', hide);
     const tile = (v, l) => H('div', 'mt-t', H('b', '', v), H('span', '', l));
     root.replaceChildren(...[H('div', 'mt-top', B('mt-y', () => turn(-1), '‹ ' + (year - 1)), H('strong', '', year), B('mt-y', () => turn(1), (year + 1) + ' ›'), flip), hide ? H('p', 'mt-off', people(off) + ' in ' + nameOf(at, 1) + ' hidden. Nothing is deleted, and the numbers below still count them.') : null, grid,
       H('div', 'mt-h', H('h3', '', nameOf(at, 1) + ' ' + at.slice(0, 4) + (row >= 0 ? ': ' + ROWS[row] : '')), row >= 0 ? B('mt-u', () => pick(at, -1), 'All steps') : null, note ? H('p', 'mt-say', note, last.undo ? B('mt-u', undo, 'Undo') : null) : null), H('p', 'mt-auto', past ? 'Engaged people, Under Contract and Clear to Close went on to ' + next + ' by themselves.' : at === t.today ? 'On ' + nameOf(shift(at, 1), 1) + ' 1, engaged people, Under Contract and Clear to Close go on by themselves.' : 'People land here by themselves when ' + nameOf(shift(at, -1), 1) + ' ends.'),

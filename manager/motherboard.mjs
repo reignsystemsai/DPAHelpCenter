@@ -10,7 +10,7 @@ import { inboxes } from './inboxes.mjs?v=4';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
 import { sourceOf } from './lead-source.mjs?v=1';
-import { tierOf } from './months-model.mjs?v=1';
+import { hiding, quiet, setHiding, tierOf } from './months-model.mjs?v=1';
 import { clientFiles } from './client-files.mjs?v=5';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
@@ -177,6 +177,8 @@ async function load() {
   (CV || []).forEach(c => { const x = byId.get(c.id); if (x) x.m = c.m; c.m.forEach(q => { if (q.out && !q.auto && q.ch !== 'email') beat('hand', q.t); }); Object.values(c.s).forEach(d => beat('hand', d)); });
   window.mbAsked = () => (JF?.asked || []).map(a => ({ ...a, ph: String(a.ph || '').replace(/\D/g, '').slice(-10), t: new Date(a.t) }));
   window.mbDays = v => { if (v && v !== F.cur) { F.cur = v; all(); } return F.cur; };
+  window.mbQuiet = id => { const x = byId.get(id); return !!x && hiding() && quiet(x); };
+  window.mbHide = on => on === undefined ? hiding() : setHiding(on);
   window.mbTier = id => byId.get(id)?.ids[0] === id ? byId.get(id).tier : 0;
   window.mbPeople = () => P; window.dispatchEvent(new Event('mb-people')); // the Call journey counts its goals from the same people
 }

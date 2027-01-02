@@ -15,6 +15,12 @@ export const engagedAt = x => [...DID.flatMap(k => x.e?.[k] || x[k] || []).filte
 // The month they closed, when the closing date is on file.
 const closedIn = x => { const d = new Date(x.wf?.closingDateTime || ''); return isNaN(d) ? '' : monthOf(d); };
 // When a month ends, engaged people, Under Contract and Clear to Close go on to the next one by themselves.
+// Never did anything themselves, and not Under Contract or further.
+export const quiet = x => rowOf(x) < 2 && !engagedAt(x).length;
+// One choice for the whole page: the DPA lists and the months hide and show together.
+let HIDE = false; try { HIDE = localStorage.getItem('mt-hide') === '1'; } catch { /* Shows everyone. */ }
+export const hiding = () => HIDE;
+export const setHiding = on => { HIDE = on; try { localStorage.setItem('mt-hide', on ? '1' : '0'); } catch { /* This visit only. */ } globalThis.dispatchEvent?.(new Event('mb-hide')); };
 // marks: { id: { '2026-12': { act: 'go' | 'stay', row } } }. A mark is a move somebody made, or one already kept, and it always wins. row is how far they were that month.
 export function tank(people, marks = {}, now = new Date()) {
   const today = monthOf(now), all = people.map(x => {
