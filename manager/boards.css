@@ -80,3 +80,5 @@
 .mb-on #view-crm .ldb.ldb .crm-tier[hidden]{display:none}
 /* Column titles sit right on top of their own rows. */
 .mb-on #view-crm .ldb.ldb .crm-group:has(.tier-head)>.crm-head{display:none}.mb-on #view-crm .ldb.ldb .tier-head[hidden]{display:none}.mb-on #view-crm .ldb.ldb .crm-tier{padding:16px 24px 2px}.mb-on #view-crm .ldb.ldb .crm-head>*{min-height:30px;padding-bottom:6px!important;align-items:flex-end}.mb-on #view-crm .ldb.ldb .crm-head:not(.workflow-grid-head)>:nth-child(2){padding-left:60px!important}
+/* People are picked one by one; no select-all in the title row. */
+.mb-on #view-crm #kanbanBoard .crm-head:not(.workflow-grid-head) .crm-select-cell input{display:none!important}
