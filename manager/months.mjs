@@ -1,4 +1,4 @@
-import { ROWS, engagedAt, hiding, setHiding, nameOf, shift, tank } from './months-model.mjs?v=1';
+import { ROWS, engagedAt, hiding, setHiding, nameOf, shift, tank } from './months-model.mjs?v=2';
 import { mover } from './mover.mjs?v=1';
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; e.append(...k.flat().filter(x => x != null && x !== '')); return e; };
 const B = (c, run, ...k) => { const b = H('button', c, ...k); b.type = 'button'; b.onclick = run; return b; };

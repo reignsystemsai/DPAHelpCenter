@@ -1,6 +1,6 @@
 // Puts the months on the DPA page, and keeps every move.
-import { months } from './months.mjs?v=2';
-import { tank } from './months-model.mjs?v=1';
+import { months } from './months.mjs?v=3';
+import { tank } from './months-model.mjs?v=2';
 const root = document.getElementById('monthPanel');
 const rpc = async (n, a) => { const { data, error } = await supabaseClient.rpc(n, a); if (error) throw Error('That didn’t save. Try again.'); return data; };
 // A step move waits 10 seconds before it is saved, because Under Contract can start a client's texts and calls. Undo inside that time means nothing ever went out.

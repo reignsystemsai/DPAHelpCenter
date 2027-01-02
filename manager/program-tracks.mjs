@@ -1,7 +1,7 @@
 // Program Tracks (2.0): every lead falls into the program with the most money open to them, then to Ready or the other side.
 // The sorting runs in Supabase (program_lanes). Same look, city list and days as the DPA Department page. Credit, Taxes and Income stay as they are.
 import { cityMenu, cityOpen } from './city-menu.mjs?v=1';
-import { quiet } from './months-model.mjs?v=1';
+import { quiet } from './months-model.mjs?v=2';
 import { SPANS, range } from './call-journey-goals.mjs?v=4';
 const db = () => (typeof supabaseClient !== 'undefined' ? supabaseClient : window.supabaseClient);
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => x != null && x !== '' && e.append(x)); return e; };
