@@ -53,6 +53,8 @@ Deno.serve(async(req:Request)=>{
    // Joining takes the invite from their email. Someone with no PREPHUB of their own is only here because they were invited.
    let wanted=must(await db.from('prephub_shares').select(SHARE).eq('email',email).eq('status','invited'));if(own)wanted=wanted.filter((s:any)=>s.id===body.invite);
    for(const s of wanted)if(s.owner_id!==uid)must(await db.from('prephub_shares').update({status:'on',member_id:uid,accepted_at:new Date().toISOString()}).eq('id',s.id).eq('status','invited'));
+   // A realtor who came in through a client is on RealtorLeve's list too.
+   const re=wanted.find((s:any)=>s.role==='agent'&&s.owner_id!==uid);if(re){const on=must(await db.from('realtorleve_applications').select('id').eq('email',email).limit(1));if(!on?.length){const [f,...l]=String(re.name||'').trim().split(/\s+/);must(await db.from('realtorleve_applications').insert({first_name:f||'Realtor',last_name:l.join(' '),email,status:'client invite'}));}}
    const list=must(await db.from('prephub_shares').select('id,role,see,lead:prephub_leads(first_name,last_name)').eq('member_id',uid).eq('status','on').order('accepted_at'));
    return reply({own:!!own,shares:list.map((s:any)=>({id:s.id,role:s.role,see:s.see,name:nameOf(s.lead)}))});
   }
@@ -68,10 +70,10 @@ Deno.serve(async(req:Request)=>{
   if(action==='leave'){if(!uuid(body.share))throw new Problem('Choose a PREPHUB.');must(await db.from('prephub_shares').update({status:'off',ended_at:new Date().toISOString()}).eq('id',body.share).eq('member_id',uid));return reply({saved:true});}
   // ---- realtor
   if(action==='clients'){
-   const list=must(await db.from('prephub_shares').select('id,see,accepted_at,lead:prephub_leads(id,first_name,last_name,email,phone,city,zip,home_price,estimated_dpa,credit_score,household_income,employment_history,tax_return_history,assessment,created_at,updated_at)').eq('member_id',uid).eq('role','agent').eq('status','on').order('accepted_at',{ascending:false}).limit(300));
-   const ids=list.map((s:any)=>s.lead.id),[books,stages]:any=ids.length?await Promise.all([db.from('prephub_credit_workbooks').select('lead_id,updated_at,ci:content->credit_inputs,p2:content->prephub2').in('lead_id',ids).then(must),db.rpc('prephub_realtor_stages',{p_leads:ids}).then(must)]):[[],{}];
+   const list=must(await db.from('prephub_shares').select('id,see,name,accepted_at,lead:prephub_leads(id,first_name,last_name,email,phone,city,zip,home_price,estimated_dpa,credit_score,household_income,employment_history,tax_return_history,assessment,created_at,updated_at)').eq('member_id',uid).eq('role','agent').eq('status','on').order('accepted_at',{ascending:false}).limit(300));
+   const ids=list.map((s:any)=>s.lead.id),[books,stages]:any=ids.length?await Promise.all([db.from('prephub_credit_workbooks').select('lead_id,updated_at,ci:content->credit_inputs,p2:content->prephub2').in('lead_id',ids).then(must),db.rpc('prephub_realtor_stages',{p_leads:ids}).then(must)]):[[],{}],live:any=must(await db.rpc('prephub_realtor_activity',{p_leads:ids,p_email:email}));
    const me=must(await db.from('prephub_profiles').select('photo').eq('user_id',uid).maybeSingle());
-   return reply({photo:me?.photo||'',clients:list.map((s:any)=>clientRow(s,books.find((b:any)=>b.lead_id===s.lead.id),stages?.[s.lead.id]))});
+   return reply({photo:me?.photo||'',name:list[0]?.name||'',member:!!live?.member,next:live?.next||[],clients:list.map((s:any)=>clientRow(s,books.find((b:any)=>b.lead_id===s.lead.id),stages?.[s.lead.id],live?.clients?.[s.lead.id]))});
   }
   if(action==='client_docs'||action==='client_file'){
    const s=await clientShare(uid,body.share);if(s.see!=='docs')throw new Problem('This client keeps their documents private.',403);
