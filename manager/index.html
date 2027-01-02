@@ -1765,7 +1765,7 @@
       const stageLabels={"Contact not confirmed":"Contact unconfirmed","Follow-up review needed":"Follow-up needed","Call outcome missing":"Call needs review","Callback overdue":"Callback overdue","Callback scheduled":"Callback scheduled","Human follow-up needed":"Owner needed","Reply recorded · review needed":"Reply to review","Call outreach paused":"Calls paused","PrepHub account claimed":"Account claimed","Awaiting PrepHub sign-in":"Awaiting sign-in"};
       const callLabels={"Calling · needs verification":"Verify outcome","Calling · outcome unconfirmed":"Outcome pending","Queued · no attempt recorded":"Queued","Attempt recorded · outcome missing":"Outcome missing"};
       if(column==="Lead Source")return prepValue(customer,column);
-      if(column==="Name")return `<span class="stage-dot"></span><span class="grab-handle">⠿</span><button class="prep-name-toggle" type="button" data-prep-history="${customer.id}" aria-expanded="${prepWorkflowExpanded.has(customer.id)}">${prepWorkflowExpanded.has(customer.id)?"⌄":"›"} ${safeHtml(customer.name)}</button> <span class="credit-badge">${({FL:"Florida",GA:"Georgia"})[customer.nurtureState]||"Unknown state"}</span>`;
+      if(column==="Name")return `<span class="stage-dot"></span><span class="grab-handle">⠿</span><button class="prep-name-toggle" type="button" data-prep-history="${customer.id}" aria-expanded="${prepWorkflowExpanded.has(customer.id)}"><span class="pl"></span> ${safeHtml(customer.name)}</button> <span class="credit-badge">${({FL:"Florida",GA:"Georgia"})[customer.nurtureState]||"Unknown state"}</span>`;
       if(column==="Preparation Gap")return `<span title="${safeHtml(data.task?.preparation_area||data.needs.join(", ")||"Review preparation")}">${safeHtml(data.task?.preparation_area||data.needs.join(", ")||"Review preparation")}</span>`;
       if(column==="Daily Next Action")return `<span class="prep-next-action" title="${safeHtml(data.next)}">${safeHtml(data.next)}</span>`;
       if(column==="Due")return data.task?.due_at?`<span title="Internal task due date">${safeHtml(window.DaisyPreparationQueue.date(data.task.due_at))}</span>`:badge("Not scheduled");
@@ -2702,5 +2702,6 @@
 <script type="module" src="/manager/boards.mjs?v=1"></script>
 <script src="/manager/realtor-tools.js?v=3"></script>
 
+<link rel="stylesheet" href="/manager/plus.css?v=1">
 </body>
 </html>
