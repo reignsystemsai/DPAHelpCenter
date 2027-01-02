@@ -80,13 +80,14 @@ function holidays(year) {
     new Date(Date.UTC(year,5,19)),new Date(Date.UTC(year,6,4)),nth(8,1),nth(9,2),new Date(Date.UTC(year,10,11)),
     thanksgiving,new Date(Date.UTC(year,11,25)),new Date(Date.UTC(year+1,0,1))].map(observed));
 }
-export function deliveryWindow(now, zone, openingHour = 9) {
+// everyDay: the welcome text answers someone who just signed up, so Sundays and holidays count. The hours never change.
+export function deliveryWindow(now, zone, openingHour = 9, everyDay = false) {
   if (!zone) return null;
   if(zone==="Florida/Conservative"){
     let candidate=now;
     for(let step=0;step<8;step++){
-      const east=deliveryWindow(candidate,"America/New_York",openingHour);
-      const central=deliveryWindow(candidate,"America/Chicago",openingHour);
+      const east=deliveryWindow(candidate,"America/New_York",openingHour,everyDay);
+      const central=deliveryWindow(candidate,"America/Chicago",openingHour,everyDay);
       if(east===candidate&&central===candidate)return candidate;
       candidate=Math.max(east??Infinity,central??Infinity);
       if(!Number.isFinite(candidate))return null;
@@ -97,7 +98,7 @@ export function deliveryWindow(now, zone, openingHour = 9) {
   const businessDay = time => {
     const p=Object.fromEntries(formatter.formatToParts(time).map(({type,value})=>[type,value]));
     const key=p.year+"-"+p.month+"-"+p.day;
-    return {open:new Date(key+"T12:00:00Z").getUTCDay()!==0&&!holidays(Number(p.year)).has(key),minute:Number(p.hour)*60+Number(p.minute)};
+    return {open:everyDay||new Date(key+"T12:00:00Z").getUTCDay()!==0&&!holidays(Number(p.year)).has(key),minute:Number(p.hour)*60+Number(p.minute)};
   };
   const today=businessDay(now);
   if(today.open&&today.minute>=openingHour*60&&today.minute<1200)return now;
