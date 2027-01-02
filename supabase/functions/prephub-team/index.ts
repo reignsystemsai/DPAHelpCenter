@@ -4,6 +4,7 @@ import { adminId, adminLead, adminNote } from '../_shared/prephub-admin.ts';
 import { renderDpaEmail, escapeDpaEmail } from '../../../manager/dpa-email-brand.mjs';
 import { dpaEmailPublisher } from '../_shared/dpa-email-publisher.ts';
 import { clientRow, realtorInvite } from './realtor.mjs';
+import { bookingMail } from './booking.mjs';
 
 const origins=new Set(['https://www.dpahelpcenter.com','https://dpahelpcenter.com']);
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -21,7 +22,8 @@ async function crew(lead:any,ownerId:string){
  const shares=must(await db.from('prephub_shares').select(SHARE).eq('lead_id',lead.id).neq('status','off'));
  const ids=[ownerId,...shares.map((s:any)=>s.member_id).filter(Boolean)],photos=must(await db.from('prephub_profiles').select('user_id,photo').in('user_id',ids)),pic=(id:string)=>photos.find((p:any)=>p.user_id===id)?.photo||'';
  const one=(role:string)=>{const s=shares.find((x:any)=>x.role===role);return s?{name:s.name,to:s.email,on:s.status==='on',see:s.see,photo:s.member_id?pic(s.member_id):''}:null;};
- return {owner:nameOf(lead),photo:pic(ownerId),co:one('co'),agent:one('agent')};
+ const next=shares.some((s:any)=>s.role==='agent'&&s.status==='on')?must(await db.rpc('client_bookings',{p_lead:lead.id}))||[]:[];
+ return {owner:nameOf(lead),photo:pic(ownerId),co:one('co'),agent:one('agent'),next};
 }
 async function send(share:any,lead:any){
  const key=Deno.env.get('RESEND_API_KEY');if(!key)throw new Problem('Invites are not available right now.',503);
@@ -34,6 +36,14 @@ async function send(share:any,lead:any){
  if(!r.ok){console.error('prephub-team email',r.status);throw new Problem('We couldn’t send that email. Check the address and try again.',502);}
  must(await db.from('prephub_shares').update({sent_at:new Date().toISOString()}).eq('id',share.id));
 }
+// Booking is for RealtorLeve subscribers only. The database checks it every time; 402 tells the page to offer the subscription.
+const booked=(r:any)=>{const d=must(r);if(d?.error==='subscribe')throw new Problem('Booking comes with a RealtorLeve subscription.',402);if(!d||d.error)throw new Problem(d?.error||'We couldn’t book that. Try again.');return d;};
+async function tell(id:string,who:string[],canceled=false){const key=Deno.env.get('RESEND_API_KEY'),b=must(await db.rpc('realtor_booking',{p_id:id}));if(!key||!b)return false;let all=true;
+ for(const to of who){const addr=to==='client'?b.client_email:b.realtor_email;if(!addr){all=false;continue;}try{const m=bookingMail(b,to,canceled,escapeDpaEmail),html=renderDpaEmail({...await dpaEmailPublisher(db,addr),eyebrow:m.eyebrow,title:m.title,preheader:m.preheader,bodyHtml:m.bodyHtml,actions:[{label:m.button,url:m.url}]});
+  const r=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(12000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':`realtor-booking-${id}-${to}-${canceled?'off':'on'}`},body:JSON.stringify({from:'DPA Help Center PREPHUB <ready@mail.dpahelpcenter.com>',to:[addr],reply_to:'info@dpahelpcenter.com',subject:m.subject,html,text:m.text})});if(!r.ok)throw Error(String(r.status));}catch(x){all=false;console.error('realtor booking email',to,(x as Error).message);}}
+ return all;}
+const slot=(b:any)=>{const day=clean(b.day,10),time=clean(b.time,5);if(!/^\d{4}-\d\d-\d\d$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Problem('Choose a day and a time.');return {p_kind:clean(b.kind,10),p_day:day,p_time:time,p_place:clean(b.place,160)};};
+const month=(b:any)=>{const from=clean(b.from,10),d=new Date(from+'T00:00:00Z');if(!/^\d{4}-\d\d-01$/.test(from)||isNaN(+d))throw new Problem('Choose a month.');d.setUTCMonth(d.getUTCMonth()+1);return {p_from:from,p_to:d.toISOString().slice(0,10)};};
 async function clientShare(uid:string,id:unknown){if(!uuid(id))throw new Problem('Choose a client.');const s=must(await db.from('prephub_shares').select(SHARE).eq('id',id).eq('member_id',uid).eq('role','agent').eq('status','on').maybeSingle());if(!s)throw new Problem('This client isn’t sharing with you anymore.',403);return s;}
 
 Deno.serve(async(req:Request)=>{
@@ -63,6 +73,13 @@ Deno.serve(async(req:Request)=>{
    const lead=await adminLead(db,uid,body.share,LEAD+',user_id');if(!lead)throw new Problem('You don’t have access to this PREPHUB.',403);await adminNote(db,uid,lead.id,'admin_open');const {user_id:owner,...rest}=lead;
    return reply({lead:rest,signed_in:!!owner,crew:owner?await crew(lead,owner):{owner:nameOf(lead),photo:'',co:null,agent:null}});
   }
+  if(['realtor_desk','realtor_desk_book','realtor_desk_cancel'].includes(action)){ // the owner, from the Manager: put this client on their realtor's calendar
+   const lead=await adminLead(db,uid,body.share,'id,first_name');if(!lead)throw new Problem('You don’t have access to this client.',403);
+   const s=must(await db.from('prephub_shares').select(SHARE).eq('lead_id',lead.id).eq('role','agent').eq('status','on').maybeSingle());if(!s)return reply({realtor:null});
+   if(action==='realtor_desk'){const c:any=must(await db.rpc('realtor_calendar',{p_email:s.email,...month(body)}));return reply({realtor:s.name,member:!!c?.member,hours:c?.hours||[],items:(c?.items||[]).map((x:any)=>({day:x.day,t:x.t,kind:x.kind,place:x.share===s.id?x.place:'',n:x.share===s.id?x.n:'Busy',id:x.share===s.id?x.id:null}))});}
+   if(action==='realtor_desk_book'){const d=booked(await db.rpc('realtor_book',{p_share:s.id,p_by:'dpa',...slot(body)}));await adminNote(db,uid,lead.id,'realtor_booked',{booking:d.id});return reply({saved:true,told:await tell(d.id,['client','realtor'])});}
+   if(!uuid(body.id))throw new Problem('Choose a booking.');const d=booked(await db.rpc('realtor_unbook',{p_id:body.id,p_email:null,p_lead:lead.id}));await adminNote(db,uid,lead.id,'realtor_booking_canceled',{booking:d.id});return reply({saved:true,told:await tell(d.id,['client','realtor'],true)});
+  }
   if(action==='open'){ // the person they're buying with opens the shared PREPHUB
    if(!uuid(body.share))throw new Problem('Choose a PREPHUB.');const s=must(await db.from('prephub_shares').select(SHARE).eq('id',body.share).eq('member_id',uid).eq('role','co').eq('status','on').maybeSingle());if(!s)throw new Problem('You don’t have access to this PREPHUB anymore.',403);
    const lead=must(await db.from('prephub_leads').select(LEAD).eq('id',s.lead_id).single());return reply({lead,crew:await crew(lead,s.owner_id)});
@@ -75,6 +92,9 @@ Deno.serve(async(req:Request)=>{
    const me=must(await db.from('prephub_profiles').select('photo').eq('user_id',uid).maybeSingle());
    return reply({photo:me?.photo||'',name:list[0]?.name||'',member:!!live?.member,next:live?.next||[],clients:list.map((s:any)=>clientRow(s,books.find((b:any)=>b.lead_id===s.lead.id),stages?.[s.lead.id],live?.clients?.[s.lead.id]))});
   }
+  if(action==='calendar'){const c:any=must(await db.rpc('realtor_calendar',{p_email:email,...month(body)}));if(!c?.member)throw new Problem('Your calendar comes with a RealtorLeve subscription.',402);return reply(c);}
+  if(action==='book'){const s=await clientShare(uid,body.share),d=booked(await db.rpc('realtor_book',{p_share:s.id,p_by:'realtor',...slot(body)}));return reply({saved:true,told:await tell(d.id,['client'])});}
+  if(action==='unbook'){if(!uuid(body.id))throw new Problem('Choose a booking.');const d=booked(await db.rpc('realtor_unbook',{p_id:body.id,p_email:email,p_lead:null}));return reply({saved:true,told:await tell(d.id,['client'],true)});}
   if(action==='client_docs'||action==='client_file'){
    const s=await clientShare(uid,body.share);if(s.see!=='docs')throw new Problem('This client keeps their documents private.',403);
    if(action==='client_docs'){const [files,ws]=await Promise.all([db.from('prephub_documents').select('id,person_id,category,slot_id,filename,saved_at').eq('user_id',s.owner_id).eq('lead_id',s.lead_id).eq('state','saved').order('saved_at',{ascending:false}),db.from('prephub_document_workspaces').select('content').eq('user_id',s.owner_id).maybeSingle()]);const c:any=must(ws)?.content;
