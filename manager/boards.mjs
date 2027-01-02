@@ -19,7 +19,7 @@ const at = new Map(), slid = new Map();
 // Counts follow the state, city and days picked at the top: hidden rows are not counted.
 const put = (e, v) => { if (e && e.textContent !== String(v)) e.textContent = v; };
 const tally = group => {
-  put(group.querySelector('.bd-n'), group.querySelectorAll('.group-body>.crm-row:not(.mbhide),:scope>.credit-grid-row:not(.mbhide)').length);
+  put(group.querySelector('.bd-n'), group.querySelectorAll('.group-body .crm-row:not(.mbhide),:scope>.credit-grid-row:not(.mbhide)').length);
   group.querySelectorAll('.bd-road>button').forEach((b, n) => {
     const [, , , field, ok] = STOPS[n], c = [...group.querySelectorAll('.crm-row:not(.mbhide) [data-workflow-field="' + field + '"]')].filter(s => ok ? ok.includes(s.value) : s.value.trim()).length;
     put(b.querySelector('b'), c); if (b.classList.contains('z') === !!c) b.classList.toggle('z', !c);
@@ -42,6 +42,8 @@ const dress = (board, group) => {
     [['Leads', false], [label, true]].forEach(([t, on]) => { const b = el('button', on === flow ? 'on' : '', t); b.type = 'button'; b.setAttribute('aria-pressed', on === flow); b.onclick = () => { if (on !== flow) hit('.workflow-toggle'); if (shut() && on === flow) { hit('.crm-collapse,.credit-collapse'); mark(); } }; sw.append(b); });
     title.append(sw);
   }
+  // People who never did anything themselves step out of sight, here and in the months. Nothing is deleted.
+  if (board.id === 'kanbanBoard' && window.mbHide) { const on = window.mbHide(), b = el('button', 'bd-hide' + (on ? ' on' : ''), on ? 'Show everyone' : 'Hide not engaged'); b.type = 'button'; b.setAttribute('aria-pressed', on); b.onclick = () => window.mbHide(!on); title.querySelector('.bd-sw')?.before(b); }
   title.append(el('i', 'bd-ch'));
   group.querySelectorAll('.crm-head>div,.credit-grid-head>div').forEach(c => { if (!c.children.length) c.textContent = nice(c.textContent.trim()); });
 
