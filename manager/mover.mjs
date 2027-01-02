@@ -2,16 +2,17 @@
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; e.append(...k.flat().filter(x => x != null && x !== '')); return e; };
 const B = (c, run, ...k) => { const b = H('button', c, ...k); b.type = 'button'; b.onclick = run; return b; };
 // places() -> [[label, 'month|row'], ...]. Either half can be empty. move(ids, month, row) does the move. name(id) is the person's name.
-export function mover({ places, move, name, changed = () => {} }) {
+export function mover({ places, move, name, more, changed = () => {} }) {
   const sel = new Set(), tray = H('div', 'mv-tray'); tray.hidden = true; document.body.append(tray);
   const put = (ids, to) => { const [m, r] = to.split('|'); sel.clear(); paint(); move(ids, m, r === '' ? null : +r); };
   const say = ids => ids.length === 1 ? name(ids[0]) : ids.length + ' people';
   const paint = held => {
+    document.querySelectorAll('[data-grab]').forEach(g => g.closest('.crm-row,.mt-p')?.classList.toggle('picked', sel.has(g.dataset.grab)));
     const ids = held || [...sel]; tray.hidden = !ids.length; tray.classList.toggle('held', !!held); if (!ids.length) return;
-    tray.replaceChildren(H('strong', '', held ? 'Drop ' + say(ids) + ' on' : say(ids) + ' to'), ...places(ids).map(([l, to]) => { const b = B('mv-to', () => put(ids, to), l); b.dataset.drop = to; return b; }), held ? '' : B('mv-x', () => { sel.clear(); paint(); changed(); }, 'Clear'));
+    tray.replaceChildren(H('strong', '', held ? 'Drop ' + say(ids) + ' on' : say(ids) + ' to'), ...places(ids).map(([l, to]) => { const b = B('mv-to', () => put(ids, to), l); b.dataset.drop = to; return b; }), held || !more?.(ids) ? '' : B('mv-x', () => { const q = [...sel]; sel.clear(); paint(); more(q)(); }, 'More'), held ? '' : B('mv-x', () => { sel.clear(); paint(); changed(); }, 'Clear'));
   };
   const under = (x, y) => document.elementFromPoint(x, y)?.closest('[data-drop]');
-  const grip = id => { const g = B('mv-grip', null, H('i')); g.title = 'Grab and move'; g.setAttribute('aria-label', 'Grab ' + name(id)); g.dataset.grab = id; return g; };
+  const grip = id => { const g = B('mv-grip', null, H('i')); g.title = 'Drag to move, tap to pick'; g.setAttribute('aria-label', 'Grab ' + name(id)); g.dataset.grab = id; return g; };
   // One listener for every handle on the page, so a redraw never loses it.
   document.addEventListener('pointerdown', e => {
     const g = e.target.closest?.('[data-grab]'); if (!g || e.button) return; e.preventDefault(); e.stopPropagation();
@@ -23,7 +24,6 @@ export function mover({ places, move, name, changed = () => {} }) {
     const esc = q => { if (q.key === 'Escape') end(); };
     addEventListener('pointermove', go); addEventListener('pointerup', end); addEventListener('pointercancel', end); addEventListener('keydown', esc);
   }, true);
-  document.addEventListener('click', e => { if (e.target.closest?.('[data-grab]')) { e.preventDefault(); e.stopPropagation(); } }, true); // a tap on the handle never opens the file
-  const check = id => { const c = H('input', 'mv-c'); c.type = 'checkbox'; c.checked = sel.has(id); c.setAttribute('aria-label', 'Select ' + name(id)); c.onchange = () => { c.checked ? sel.add(id) : sel.delete(id); paint(); }; return c; };
-  return { grip, check, sel, put, clear: () => { sel.clear(); paint(); } };
+  document.addEventListener('click', e => { const g = e.target.closest?.('[data-grab]'); if (!g) return; e.preventDefault(); e.stopPropagation(); const id = g.dataset.grab; sel.has(id) ? sel.delete(id) : sel.add(id); paint(); }, true); // a tap on the dots picks the person, a drag moves them
+  return { grip, sel, put, paint: () => paint(), clear: () => { sel.clear(); paint(); } };
 }

@@ -10,7 +10,7 @@ import { inboxes } from './inboxes.mjs?v=4';
 import { bdmTeams } from './bdm-teams.mjs?v=2';
 import { SPANS, range, dayStart } from './call-journey-goals.mjs?v=4';
 import { sourceOf } from './lead-source.mjs?v=1';
-import { hiding, quiet, setHiding, tierOf } from './months-model.mjs?v=1';
+import { hiding, quiet, rowOf, setHiding, tierOf } from './months-model.mjs?v=1';
 import { clientFiles } from './client-files.mjs?v=5';
 
 const H = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; k.forEach(x => x != null && e.append(x)); return e; };
@@ -179,6 +179,7 @@ async function load() {
   window.mbDays = v => { if (v && v !== F.cur) { F.cur = v; all(); } return F.cur; };
   window.mbQuiet = id => { const x = byId.get(id); return !!x && hiding() && quiet(x); };
   window.mbHide = on => on === undefined ? hiding() : setHiding(on);
+  window.mbCame = id => byId.get(id)?.t || null;
   window.mbTier = id => byId.get(id)?.ids[0] === id ? byId.get(id).tier : 0;
   window.mbPeople = () => P; window.dispatchEvent(new Event('mb-people')); // the Call journey counts its goals from the same people
 }
@@ -508,6 +509,8 @@ const roadOf = (L, stops, chipOf, subOf) => {
 const first = k => x => x.e[k].length ? new Date(Math.min(...x.e[k])) : null;
 // Each step holds everyone who got at least that far, so the numbers only ever go down.
 const any = (...k) => x => { const d = k.flatMap(q => x.e[q]); return d.length ? new Date(Math.min(...d)) : null; }, engaged = any('ct', 'lg', 'bk', 'pu', 'rc', 'rv');
+// Everyone the DPA Department works: the three ready groups, and anyone Under Contract or further.
+const worked = x => x.tier > 0 || rowOf(x) > 1;
 const inW = x => came(x) || Object.keys(x.e).some(k => has(x, k));
 const track = (name, red, all, stops, f, subOf) => {
   const L = all.filter(born), act = L.filter(x => !isArc(x)), arc = L.length - act.length, far = x => stops.reduce((q, z, i) => z[1](x) ? i : q, 0), top = bar('', f); top.prepend(H('h2', 'cv-wm', name, H('span', '', red)));
@@ -778,8 +781,8 @@ const page = {
   // Everyone with an application in, step by step to the keys, with their files and what went out to them.
   closing() { return [RD.card(), FILES(P.filter(x => inL(x) && x.D && !isArc(x))), messages('D', sel().filter(x => x.D))]; },
   crm() {
-    const a = sel().filter(x => x.D && !isArc(x)), nw = a.filter(born), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(nw, 'hp'), cl = sum(nw.filter(x => /closed/i.test(x.stg || '')), 'hp');
-    return [track(...ROADS.D.slice(0, 2), pool(x => x.D), ROADS.D[2], x => x.D, q => M(sum(q, 'hp')) + ' in homes'),
+    const a = P.filter(x => inL(x) && worked(x) && !isArc(x)), nw = a.filter(born), sum = (q, k) => q.reduce((s, x) => s + x[k], 0), v = sum(nw, 'hp'), cl = sum(nw.filter(x => /closed/i.test(x.stg || '')), 'hp');
+    return [track(...ROADS.D.slice(0, 2), pool(worked), ROADS.D[2], worked, q => M(sum(q, 'hp')) + ' in homes'),
       tiles([['Active Buyers', nw.length], ['Pipeline Volume', M(v)], ['Potential Revenue', M(v * .025)], ['Actual Revenue', M(cl * .025)], ['Potential DPA Going Out', M(sum(nw, 'd'))]]), RD.ready()].filter(Boolean);
   },
 };
@@ -789,16 +792,17 @@ const boards = () => {
   const inn = new Set(sel().map(x => x.n.toLowerCase())), known = P.map(x => x.n.toLowerCase());
   document.querySelectorAll('#view-crm .crm-row,#view-credit .credit-grid-row,#view-tax .credit-grid-row,#view-review .credit-grid-row').forEach(r => {
     const c = r.querySelector('.crm-name,.credit-name'); if (!c) return;
-    const t = c.textContent.replace(/\s+/g, ' ').toLowerCase(), k = known.find(n => t.includes(n)), hide = k ? !inn.has(k) : F.loc !== 'All states';
+    const t = c.textContent.replace(/\s+/g, ' ').toLowerCase(), k = known.find(n => t.includes(n)); let hide = k ? !inn.has(k) : F.loc !== 'All states';
+    const g = r.querySelector('[data-grab]'); if (g) { const x = P.find(q => q.ids.includes(g.dataset.grab)); hide = !x || !inL(x) || !born(x); } // the DPA lists go only by the day they came in, the same as the numbers on top
     if (r.classList.contains('mbhide') !== hide) r.classList.toggle('mbhide', hide);
   });
   // Each group's number follows the same city and dates, and an empty group closes up.
-  document.querySelectorAll('#kanbanBoard .crm-tier').forEach(h => { let n = 0; for (let e = h.nextElementSibling; e && !e.classList.contains('crm-tier'); e = e.nextElementSibling) n += e.classList.contains('crm-row') && !e.classList.contains('mbhide'); const b = h.querySelector('b'); if (b.textContent !== String(n)) b.textContent = n; if (h.hidden !== !n) h.hidden = h.nextElementSibling.hidden = !n; });
+  document.querySelectorAll('#kanbanBoard .tier-card').forEach(c => { const n = c.querySelectorAll('.crm-row:not(.mbhide)').length, b = c.querySelector('.crm-tier b'); if (b.textContent !== String(n)) b.textContent = n; if (c.hidden !== !n) c.hidden = !n; });
 };
 // Menu badges and the original PREPHUB counters follow the same state, city and days.
 const badges = () => {
   const a = P.filter(x => inL(x) && born(x) && !isArc(x));
-  [['prephub', a.filter(x => !x.D).length], ['crm', a.filter(x => x.D).length]].forEach(([v, n]) => { const b = nav(v)?.querySelector('.nav-count'); if (b && b.textContent !== String(n)) b.textContent = n; });
+  [['prephub', a.filter(x => !x.D).length], ['crm', a.filter(worked).length]].forEach(([v, n]) => { const b = nav(v)?.querySelector('.nav-count'); if (b && b.textContent !== String(n)) b.textContent = n; });
 };
 let linkedDays = '';
 const linkDays = () => {

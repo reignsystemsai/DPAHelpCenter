@@ -19,7 +19,7 @@ const at = new Map(), slid = new Map();
 // Counts follow the state, city and days picked at the top: hidden rows are not counted.
 const put = (e, v) => { if (e && e.textContent !== String(v)) e.textContent = v; };
 const tally = group => {
-  put(group.querySelector('.bd-n'), group.querySelectorAll('.group-body>.crm-row:not(.mbhide),:scope>.credit-grid-row:not(.mbhide)').length);
+  put(group.querySelector('.bd-n'), group.querySelectorAll('.group-body .crm-row:not(.mbhide),:scope>.credit-grid-row:not(.mbhide)').length);
   group.querySelectorAll('.bd-road>button').forEach((b, n) => {
     const [, , , field, ok] = STOPS[n], c = [...group.querySelectorAll('.crm-row:not(.mbhide) [data-workflow-field="' + field + '"]')].filter(s => ok ? ok.includes(s.value) : s.value.trim()).length;
     put(b.querySelector('b'), c); if (b.classList.contains('z') === !!c) b.classList.toggle('z', !c);
