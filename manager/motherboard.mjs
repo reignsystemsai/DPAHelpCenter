@@ -791,7 +791,7 @@ const boards = () => {
     if (r.classList.contains('mbhide') !== hide) r.classList.toggle('mbhide', hide);
   });
   // Each group's number follows the same city and dates, and an empty group closes up.
-  document.querySelectorAll('#kanbanBoard .crm-tier').forEach(h => { let n = 0; for (let e = h.nextElementSibling; e && !e.classList.contains('crm-tier'); e = e.nextElementSibling) n += !e.classList.contains('mbhide'); const b = h.querySelector('b'); if (b.textContent !== String(n)) b.textContent = n; if (h.hidden !== !n) h.hidden = !n; });
+  document.querySelectorAll('#kanbanBoard .crm-tier').forEach(h => { let n = 0; for (let e = h.nextElementSibling; e && !e.classList.contains('crm-tier'); e = e.nextElementSibling) n += e.classList.contains('crm-row') && !e.classList.contains('mbhide'); const b = h.querySelector('b'); if (b.textContent !== String(n)) b.textContent = n; if (h.hidden !== !n) h.hidden = h.nextElementSibling.hidden = !n; });
 };
 // Menu badges and the original PREPHUB counters follow the same state, city and days.
 const badges = () => {
